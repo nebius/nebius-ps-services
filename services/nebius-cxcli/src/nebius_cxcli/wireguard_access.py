@@ -17,7 +17,7 @@ from .ssh_host_identity import _pair
 
 SCHEMA = 1
 ACCESS_FIELDS = {
-    "admin_group_id",
+    "operator_group_id",
     "connection_secret_id",
     "generation",
     "secretstash_ref",
@@ -30,12 +30,15 @@ def validate_access(row: Mapping[str, Any]) -> None:
     access = row.get("access", {})
     if not isinstance(access, Mapping) or set(access) - ACCESS_FIELDS:
         raise ValueError(
-            "WireGuard access must contain only admin_group_id and generated references"
+            "WireGuard access must contain only operator_group_id and generated references"
         )
     if any(not isinstance(value, str) or not value.strip() for value in access.values()):
         raise ValueError("WireGuard access references must be nonempty strings")
-    if row.get("enabled") and not access.get("admin_group_id"):
-        raise ValueError("Enabled WireGuard requires access.admin_group_id from live IAM groups")
+    if row.get("enabled") and not access.get("operator_group_id"):
+        raise ValueError(
+            "Enabled WireGuard requires access.operator_group_id: select the group in the "
+            "wizard or pass --wireguard-operator-group GROUP_ID"
+        )
     if access.get("lifecycle", "active") not in {"active", "retained"}:
         raise ValueError("WireGuard access.lifecycle must be active or retained")
     if row.get("enabled") or access.get("lifecycle") == "retained":

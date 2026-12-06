@@ -935,7 +935,15 @@ def _soperator_storage_mashed_kebab(value: Any) -> str:
 
 
 def _soperator_jail_storage_from_chart_row(row: Mapping[str, Any]) -> dict[str, str]:
+    from .soperator_adapter import active_jail_storage_names
+
     values = _as_mapping(row.get("values"))
+    try:
+        slot_owned = active_jail_storage_names(values)
+    except ValueError:
+        slot_owned = None  # Source validation reports an invalid rootfs contract.
+    if slot_owned is not None:
+        return slot_owned
     volume = _as_mapping(values.get("volume"))
     jail = _as_mapping(volume.get("jail"))
     volume_name = (

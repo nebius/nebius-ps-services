@@ -54,6 +54,16 @@ def load(config_path: Path, component: str | None) -> tuple[Any, Any, Any, dict[
     return cli, config, paths, selected[0]
 
 
+def prepare_backend(cli: Any, config: Any) -> None:
+    """Ensure canonical project credentials before reading Terraform or journal state.
+
+    Commands that observe or change live gateways read Terraform outputs and
+    Object Storage journals. Configuration-only commands do not call this.
+    """
+    cli._ensure_runtime_auth_material(config, need_terraform=False)
+    cli._ensure_backend_s3_env_aliases()
+
+
 def emit(value: dict[str, Any], as_json: bool) -> None:
     from . import cli
 

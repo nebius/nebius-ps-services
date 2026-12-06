@@ -60,7 +60,7 @@ Agentic SDLC checkpoints.
   cannot be invoked or resumed.
 - Do not create branches, switch branches, pull, merge, rebase, cherry-pick,
   revert, stash, reset, amend, squash, or repair divergence.
-- Do not stage a partial pathspec or project-scoped path. This skill always
+- For standalone root commits, do not stage a partial pathspec or project-scoped path. This skill always
   stages the complete repository diff with `git add -A` from the Git root.
 - Do not run formatters, dependency updates, tests, or broad repair commands
   just to create the commit unless the user separately requested them.
@@ -152,9 +152,12 @@ Agentic SDLC checkpoints.
      already-effective repository instructions, and the transaction's own Git,
      branch, Worktree, secret, and workflow-conflict checks. Project lifecycle
      attestations are not required for the current or any sibling scope.
-   - Implement and Agentic SDLC workers leave changes uncommitted. Their shared
-     coordinator-owned `task-finish` transition validates and commits the exact
-     assignment. Workers do not invoke this root commit transaction.
+   - Implement workers leave changes uncommitted. Its primary lead uses the
+     [native scoped local-commit owner](references/implement-local.md) for the
+     accepted combined slice. This separate private route binds finite slice
+     allowances, native worktrees and exact file scope while preserving unrelated
+     source and staging. It does not use archived `task-finish` or manufacture a
+     standalone root grant. Workers never invoke the commit owner themselves.
    - Use the canonical installed `commit_transaction.py prepare` helper with
      the hook-provided authorization and claim paths, exact Git root, and
      current session. Never invoke a source-tree or alternate helper.

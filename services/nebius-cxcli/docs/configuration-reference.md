@@ -189,6 +189,7 @@ Flux HTTP fetches still trust the upstream repository. See
 | `release.namespace`, `release.name` | App release defaults |
 | `release.timeout` | Flux timeout; otherwise inherits `cli.flux.release_timeout` |
 | `release.install_after` | App prerequisites, auto-selection, and Flux dependency edges |
+| `release.drift_detection` | Optional Flux Helm drift detection mode (`enabled` or `warn`); off when omitted |
 | `usage.lifecycle: transient` | Chart for a command-owned runtime flow |
 | `usage.config.ref` | Optional config activation field for a transient flow |
 
@@ -413,8 +414,9 @@ review the per-target policies before reactivation.
 
 ## WireGuard access
 
-New enabled `wireguard-gw` rows require `access.admin_group_id`, selected from
-complete live SDK listings of the tenant and selected project. This group is
+New enabled `wireguard-gw` rows require `access.operator_group_id`, selected from
+complete live SDK listings of the tenant and selected project, or supplied with
+`--wireguard-operator-group`. This group is
 externally managed; cxcli does not add users. `access.connection_secret_id` and
 `access.generation` are generated after verified installation. Preserve and share
 these nonsecret references with authorized administrators.
@@ -424,7 +426,7 @@ these nonsecret references with authorized administrators.
   instance_id: vpn
   enabled: true
   access:
-    admin_group_id: group-placeholder
+    operator_group_id: group-placeholder
   inputs:
     ssh_user_name: ubuntu
     # Other ordinary gateway/network/disk inputs omitted.

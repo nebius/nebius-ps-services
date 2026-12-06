@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+from urllib.parse import quote
 
+from ai_support.access.principals import member_candidates, reconcile_users
 from ai_support.domain import fail, identifier
 
 
@@ -60,9 +62,11 @@ class ProjectAccess:
     def members(self, page, group):
         self.owned_group(group)
         rows = self.db.execute(
-            "SELECT sha256(convert_to(user_id,'UTF8')) AS page_key,user_id,revision "
-            "FROM aep.group_memberships WHERE tenant_id=%s AND group_id=%s "
-            "AND sha256(convert_to(user_id,'UTF8'))>%s ORDER BY page_key LIMIT %s",
+            "SELECT sha256(convert_to(m.user_id,'UTF8')) AS page_key,m.user_id,m.revision,"
+            "p.display_name FROM aep.group_memberships m JOIN aep.principals p "
+            "ON p.tenant_id=m.tenant_id AND p.principal_id=m.user_id "
+            "WHERE m.tenant_id=%s AND m.group_id=%s "
+            "AND sha256(convert_to(m.user_id,'UTF8'))>%s ORDER BY page_key LIMIT %s",
             (self.tenant, group, page.after, page.limit + 1),
         ).fetchall()
         return page.response(
@@ -74,6 +78,7 @@ class ProjectAccess:
                         "group_id": group,
                         "user_id": row[1],
                         "revision": row[2],
+                        "display_name": row[3],
                     },
                 )
                 for row in rows
@@ -115,16 +120,7 @@ class ProjectAccess:
         return page.response(sorted(rows, key=lambda row: row[0]))
 
     def candidates(self, query, limit):
-        # Literal substring matching cannot turn a wildcard into a directory dump.
-        rows = self.db.execute(
-            "SELECT p.principal_id,p.display_name FROM aep.principals p "
-            "JOIN aep.identity_providers i USING (tenant_id,identity_provider_id) "
-            "WHERE p.tenant_id=%s AND p.access_state IN ('active','awaiting_assignment') "
-            "AND i.state='active' AND strpos(lower(p.display_name),lower(%s))>0 "
-            "ORDER BY p.display_name,p.principal_id LIMIT %s",
-            (self.tenant, query, limit),
-        ).fetchall()
-        return {"items": [{"user_id": user, "display_name": name} for user, name in rows]}
+        return member_candidates(self.db, self.tenant, query, limit)
 
     def group_permissions(self, group):
         roles = self.db.execute(
@@ -150,26 +146,7 @@ class ProjectAccess:
         ]
 
     def reconcile_users(self, users):
-        # Pending users become active only with a valid explicit assignment.
-        # Suspended users are never re-enabled by membership administration.
-        tenant_roles = [r["role_id"] for r in self.domain.roles.values() if r["scope"] == "tenant"]
-        project_roles = [
-            r["role_id"] for r in self.domain.roles.values() if r["scope"] == "project"
-        ]
-        self.db.execute(
-            "UPDATE aep.principals p SET authorization_revision=authorization_revision+1, "
-            "access_state=CASE WHEN EXISTS ("
-            "SELECT 1 FROM aep.group_memberships m JOIN aep.groups g USING (tenant_id,group_id) "
-            "JOIN aep.role_assignments a USING (tenant_id,group_id) "
-            "WHERE m.tenant_id=p.tenant_id AND m.user_id=p.principal_id "
-            "AND (g.application_project_id IS NULL OR g.application_project_id=a.application_project_id) "
-            "AND ((a.application_project_id IS NULL AND a.role_id=ANY(%s::text[])) "
-            "OR (a.application_project_id IS NOT NULL AND a.role_id=ANY(%s::text[])))) "
-            "THEN 'active' ELSE 'awaiting_assignment' END "
-            "WHERE p.tenant_id=%s AND p.principal_id=ANY(%s::text[]) "
-            "AND p.access_state IN ('active','awaiting_assignment')",
-            (tenant_roles, project_roles, self.tenant, users),
-        )
+        reconcile_users(self.db, self.domain.roles, self.tenant, users)
 
     def preserve_administrator(self):
         # Called after the proposed removal, before the enclosing transaction
@@ -207,7 +184,10 @@ class ProjectAccess:
         }
 
     def location(self, collection, resource):
-        return f"/v1/tenants/{self.tenant}/projects/{self.project}/access/{collection}/{resource}"
+        return (
+            f"/v1/tenants/{quote(self.tenant, safe='')}/projects/{quote(self.project, safe='')}/access/"
+            f"{quote(collection, safe='')}/{quote(resource, safe='')}"
+        )
 
     def create_group(self, body, _resource=None):
         group = identifier()

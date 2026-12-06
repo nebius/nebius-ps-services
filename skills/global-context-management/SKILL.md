@@ -54,7 +54,7 @@ when it is useful, focused validation, and final risk review.
   final summary.
 - For machine-level Codex installation or local file rendering, use
   `config-codex`; this skill owns the runtime work pattern, not setup.
-- For explicit `implement`, use its standalone current-checkout coding guidance.
+- For explicit `implement`, use its standalone isolated-worktree coding guidance.
   It does not require SDLC skills, lifecycle stages or a shared increment
   contract. The SDLC catalog is archived. This skill supplies concise checkpoints and
   host-resource support; reporting hooks do not reconnect or execute work.
@@ -211,11 +211,13 @@ Close monitors at task end. Global personal policy is maintained by
 
 CPU measurement and headroom policy also belong to this skill. Before concurrent
 heavy launches, use `scripts/host_load.py snapshot` or its observation API, reusing
-a fresh host-memory observation. Require the one-minute runnable-load average
-below 80 percent of logical CPU count; unknown, stale or overridden CPU readings
-pause new heavy admission. Recheck between launches and after a bounded wait when
-busy. Existing healthy workers may finish; CPU pressure does not authorize killing
-jobs. This is a sampled load guard, not CPU utilization or reserved cores. Workflow
+a fresh host-memory observation. Require measured CPU utilization at or below
+80 percent. Above that threshold, the helper defers the launch for up to a fixed
+60-second recovery window; two consecutive healthy readings allow recovery.
+Unknown, stale or overridden readings deny admission. Read the CPU section of
+the host-memory reference for deadline and cancellation semantics. Existing healthy
+workers may finish; CPU pressure does not authorize killing jobs. The sampled
+20 percent idle margin is an operational target, not reserved cores. Workflow
 owners call this shared policy alongside their native-slot, claim and memory gates;
 they must not duplicate the CPU threshold or alter the memory emergency rule.
 
@@ -309,12 +311,14 @@ risky near-final changes, and avoid multiple write-capable agents in one
 workspace unless the user explicitly asks for worktrees or parallel
 implementation.
 
-Ask helpers for concise final summaries. The parent must wait or close as
-appropriate, consolidate what matters, and close every spawned subagent handle
-with `close_agent` or equivalent close controls once it is completed or no
-longer needed. Completed agents remain open and can count toward concurrency
-until closed. Before the final response, perform a final lifecycle sweep over
-every spawned handle and report any handle that could not be closed.
+Ask helpers for concise final summaries and consolidate what matters. During
+active work, reuse a completed, quiescent helper for useful authorized work through
+the runtime's supported follow-up/resume control; otherwise close an unneeded
+handle when close controls exist. Do not wait for all helpers while independent
+ready work can proceed. Wait for results that are actual prerequisites or needed
+at finalization. Completed handles may still consume native capacity until closed;
+reconcile owned jobs before treating them as quiescent. Before the final response,
+perform a final lifecycle sweep and report any handle that could not be closed.
 
 ## Failure Handling
 

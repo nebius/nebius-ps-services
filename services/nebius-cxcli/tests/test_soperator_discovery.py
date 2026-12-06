@@ -1078,3 +1078,21 @@ def test_public_discovery_is_deterministic_and_publishes_matching_pairs(
     assert (report_dir / "report.md").read_text(encoding="utf-8") == committed_markdown
     assert not (report_dir / ".report.json.previous").exists()
     assert not (report_dir / ".report.md.previous").exists()
+
+
+@pytest.mark.parametrize(
+    ("label", "provider_name", "agrees"),
+    [
+        ("system", "mk8s-system", True),
+        ("mk8s-system", "mk8s-system", True),
+        ("", "mk8s-system", True),
+        ("worker", "mk8s-system", False),
+        ("system", "mk8s-filesystem", False),
+    ],
+)
+def test_node_group_key_label_agrees_with_the_provider_group_matched_by_id(
+    label: str, provider_name: str, agrees: bool
+) -> None:
+    from nebius_cxcli.soperator_discovery import _group_label_names_provider_group
+
+    assert _group_label_names_provider_group(label, provider_name) is agrees

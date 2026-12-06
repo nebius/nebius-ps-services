@@ -1,0 +1,42 @@
+# Selected tenant-budget content
+
+`verify_configuration_references` requires `raw_tenant_budget_policy`: concrete,
+immutable bytes containing exactly one canonical `TenantBudgetPolicy` JSON object,
+bounded to 1 MiB. It authenticates the original configuration and release bytes
+through the existing independent trust chains before checking budget content.
+No artifact is retrieved and no default budget is inferred.
+
+The policy's raw SHA-256 must match the assembled
+`project_execution.tenant_budget_policy_digest`. Exactly one release artifact in
+`policy:aep-policy` must carry that digest, with policy kind, first-party origin,
+HTTPS transport and blob digest kind. Its artifact ID must differ from the
+registry carrier. Neither an artifact name nor another family's equal digest is
+a substitute.
+
+The facade uses its single captured schema. The direct `compile_tenant_budget`
+entry point retains its own contract validation; both paths share the same
+private semantic checks. Revision is an exact integer from 1 through 2^53−1.
+Every limit and allocation is an exact integer from 0 through 2^53−1. Booleans,
+integral floats and nonfinite values are refused. All six dimensions must occur
+exactly once, domain allocations cannot exceed the tenant limit, and execution
+resource allocations belong only to `application_db`.
+
+`deployment_id` must equal the independently authenticated desired revision's
+deployment ID. Tenant and window IDs remain authenticated content claims. This
+check does not establish current tenant/window authority, global cross-tenant
+conservation, reservation continuity, import, activation or Run admission.
+
+The returned `tenant_budget_policy` observation contains detached immutable
+original bytes, artifact ID and digest. Its representation omits private content
+and `qualified_for_runtime` remains false. Full configuration dependency closure
+is still pending; this component supplies one necessary content predicate.
+
+## Verification
+
+Focused tests cover concrete byte bounds, canonical JSON, closed shape, exact
+numeric bounds, conservation, scope and carrier joins, immutable observations,
+and schema capture. Existing model, foundation and human-permission negatives
+remain in the verification set. Native tests use independently signed original
+configuration and release bytes, including re-signed invalid budgets, wrong
+trust and tampering. Run those with the pinned `AEP_COSIGN_EXECUTABLE` and OS
+network denial. Local cryptographic proof does not qualify deployed accounting.

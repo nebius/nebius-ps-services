@@ -41,6 +41,13 @@ INDICES = [
 ]
 assert len(INDICES) == 272 and len({VECTORS[i]["id"] for i in INDICES}) == 272
 WIRE = {row["id"]: row for row in CORPUS["wire_cases"]}
+# The historical corpus stays byte-exact. Only these two complete calls may
+# receive the current required correlation field; this is synthetic shape data,
+# not an admitted ASA command or execution authority.
+CURRENT_SUPPORT_CALLS = {
+    "S21-JOINS-04-support-link--support_with_case": "eb900a54101adf0a02d8b6eebbadb282c054dd34e322339fbc6108c8da6907a5",
+    "S21-JOINS-04-support-link--general_with_case": "2c5557f237369e04ae683942ff6d78cc0dd68fa3335b9d9187cf36ca95eaf213",
+}
 ERROR_CODES = {
     "schema",
     "catalog",
@@ -54,6 +61,36 @@ ERROR_CODES = {
     "eligibility",
 }
 MARKER = "S21_SYNTHETIC_VALUE_MUST_NOT_APPEAR"
+
+
+def current_support_value(identifier, call):
+    expected = CURRENT_SUPPORT_CALLS.get(identifier)
+    actual = hashlib.sha256(json.dumps(call, separators=(",", ":")).encode()).hexdigest()
+    if expected is None or actual != expected:
+        raise ValueError("Unrecognized historical support call")
+    value = deepcopy(call["value"])
+    value["support_case"]["admission_command_id"] = "s21-synthetic-investigate-command"
+    return value
+
+
+def support_composition_controls(identifier, call):
+    before = deepcopy(call)
+    with pytest.raises(ValueError, match="Unrecognized historical support call"):
+        current_support_value("unrecognized-vector", call)
+    other = next(key for key in CURRENT_SUPPORT_CALLS if key != identifier)
+    with pytest.raises(ValueError, match="Unrecognized historical support call"):
+        current_support_value(other, call)
+    for field, value in (
+        ("admission_command_id", "caller-supplied-command"),
+        ("case_generation", True),
+        ("case_id", "another-case"),
+        ("unexpected", "not-permitted"),
+    ):
+        changed = deepcopy(call)
+        changed["value"]["support_case"][field] = value
+        with pytest.raises(ValueError, match="Unrecognized historical support call"):
+            current_support_value(identifier, changed)
+    assert call == before
 
 
 def binding_fixture():
@@ -227,6 +264,19 @@ def execute_wire(index):
     row = WIRE[VECTORS[index]["id"]]
     for call in row["calls"]:
         value = deepcopy(call["value"])
+        if row["id"] in CURRENT_SUPPORT_CALLS:
+            support_composition_controls(row["id"], call)
+            missing_id = deepcopy(value)
+            with pytest.raises(ValueError):
+                ContractRegistry().validate("RunCreate", value)
+            assert value == missing_id
+            value = current_support_value(row["id"], call)
+            reference = value["support_case"]
+            assert ContractRegistry().validate("SupportCaseReference", reference) is reference
+            if value["entry_point"] == "project_run":
+                without_case = deepcopy(value)
+                without_case["support_case"] = None
+                assert ContractRegistry().validate("RunCreate", without_case) is without_case
         before = deepcopy(value)
         boundary, selector = call["boundary"], call["selector"]
         owner = None

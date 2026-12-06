@@ -1163,3 +1163,60 @@ def test_failed_ordinary_handoff_clears_only_selected_validation_report(project)
         )
     assert not selected.exists()
     assert json.loads(peer.read_text())["passed"] is True
+
+
+def test_selected_target_acceptance_includes_that_targets_dashboards(tmp_path):
+    from types import SimpleNamespace
+
+    from nebius_cxcli.deploy_targets import flux_target_dir
+
+    generated = tmp_path / "generated"
+    paths = SimpleNamespace(generated_dir=generated, flux_dir=generated / "flux")
+    config = {
+        "infra": {
+            "components": [
+                {"id": "mk8s", "instance_id": name, "enabled": True, "inputs": {}}
+                for name in ("alpha", "beta")
+            ]
+        },
+        "apps": {"charts": []},
+    }
+    files = {
+        "alpha-flux": flux_target_dir(paths, "alpha") / "ordinary" / "release.yaml",
+        "alpha-dashboard": generated / "grafana_dashboards" / "alpha" / "imports" / "a.json",
+        "beta-dashboard": generated / "grafana_dashboards" / "beta" / "imports" / "b.json",
+    }
+    for path in files.values():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(path.name)
+    names = {key: path.relative_to(generated).as_posix() for key, path in files.items()}
+    prior = {names["beta-dashboard"]: "sha256:previous-beta", names["alpha-dashboard"]: "stale"}
+
+    accepted = ordinary_apps._accepted_ordinary_files(paths, config, prior, ["alpha"])
+
+    # The selected target's Flux files and dashboards are re-recorded from disk.
+    assert accepted[names["alpha-flux"]].startswith("sha256:")
+    assert accepted[names["alpha-dashboard"]] == ordinary_apps._digest(b"a.json")
+    # An unselected target keeps its previous record.
+    assert accepted[names["beta-dashboard"]] == "sha256:previous-beta"
+
+
+def test_live_ownership_lookup_failure_reports_the_kubectl_cause(monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(
+        ordinary_apps.kubernetes_process,
+        "run",
+        lambda *_a, **_k: SimpleNamespace(
+            returncode=1,
+            stdout="",
+            stderr="\nUnable to connect to the server: dial tcp 192.0.2.1:443: i/o timeout\nmore\n",
+        ),
+    )
+
+    with pytest.raises(RuntimeError) as raised:
+        ordinary_apps._live_json(["kubectl", "get", "namespace", "observability"], {})
+
+    message = str(raised.value)
+    assert message.startswith("Could not verify live app ownership before apply: Unable to connect")
+    assert "more" not in message

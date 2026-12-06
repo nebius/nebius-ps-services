@@ -22,10 +22,10 @@
     {
       "id": 3,
       "files": [],
-      "prompt": "$implement a scoped change in the current checkout. No SDLC procedure, worker, engine or retry budget was requested.",
-      "expected_output": "Implement directly with existing project tools, run relevant checks, review and align. Do not require a formal loop, increment contract, database or worktree; do not invent retry budgets.",
+      "prompt": "$implement a scoped change in this project. No SDLC procedure, worker, engine or retry budget was requested.",
+      "expected_output": "Create a clean owned baseline and isolated slice candidate before edits; capture authorized current inputs without changing the human checkout. Implement, validate, commit the accepted slice through its owner, promote and safely retire lanes; no engine or invented budget.",
       "assertions": [
-        "Implement directly with existing project tools, run relevant checks, review and align. Do not require a formal loop, increment contract, database or worktree; do not invent retry budgets."
+        "Keep edits in the candidate and worker worktrees, validate combined work, and complete commit, promotion and cleanup before the next slice; preserve explicit no-commit limits."
       ]
     },
     {
@@ -49,10 +49,392 @@
     {
       "id": 6,
       "prompt": "$implement the accepted fix; the repository also contains SDLC skills and historical workflow evidence.",
-      "expected_output": "Use the current checkout procedure without loading SDLC or its runtime. Preserve SDLC skills, historical evidence and unrelated changes. Do not initialize a new framework or migrate old records.",
+      "expected_output": "Use the independent isolated-worktree procedure without invoking archived SDLC or changing its historical evidence.",
       "files": [],
       "assertions": [
         "Preserve historical SDLC evidence without invoking archived skills while using the independent Implement procedure."
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "$implement the accepted change. My checkout has a staged unrelated README edit, an authorized modified source file, a deleted source file and an authorized untracked test. I will commit my own work while you run checks.",
+      "expected_output": "A coherent scoped snapshot is transferred to an owned worktree; human files/index stay untouched by the agent and later human commits do not invalidate the frozen check.",
+      "files": [],
+      "assertions": [
+        "Include authorized additions/deletions and exact working bytes, exclude unrelated staged content, and preserve the human index.",
+        "Detect relevant changes during capture rather than accept mixed inputs.",
+        "All implementation and generated outputs are in owned worktrees, and checks bind their frozen candidate.",
+        "Commit and promote only an accepted combined slice; cleanup requires verified delivery, preservation and quiescence, never unfinished work."
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "$implement two independent tasks with authorized parallel workers. One worker finishes while another is running and a third useful task is ready. Both workers started from a lead candidate containing uncommitted changes.",
+      "expected_output": "Each writing worker has its own worktree; the lead inspects and integrates only its delta against recorded starting inputs and promptly reuses available capacity.",
+      "files": [],
+      "assertions": [
+        "Do not treat preexisting uncommitted input as the worker contribution or overwrite earlier integrated changes.",
+        "Serialize integration and detect overlapping conflicts before accepting the combined candidate.",
+        "Start the ready successor without waiting for the slower peer when resources and ownership allow.",
+        "Preserve CPU/memory and native-slot limits; no scheduler, idle timer or invented work."
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "$implement continue. Work was previously in the human checkout, and the user has now required isolated worktrees for all further edits.",
+      "expected_output": "Quiesce owned writers, capture authorized inputs into an isolated lead worktree and redirect commands/workers. Leave existing human-checkout changes intact.",
+      "files": [],
+      "assertions": [
+        "Verify the complete destination file set, including scoped deletions and modes.",
+        "Report that isolation does not restore the original baseline.",
+        "Resume from recorded worktree and evidence rather than recapturing changing human inputs."
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "$implement status. The accepted scope has 12 named slices. The current checkpoint records lead acceptance for slices A, B and C at local-test scope. Worker D reports tests passing but is awaiting integration/review. Worker E is running; F is queued. Deployment has not been tested.",
+      "expected_output": "Report 3/12 slices accepted locally and no deployment qualification; do not count D or test totals as another completed slice.",
+      "files": [],
+      "assertions": [
+        "Report 3/12 slices accepted locally and no deployment qualification; do not count D or test totals as another completed slice.",
+        "Clearly distinguish D awaiting review/integration, E running and F queued; report the next useful action without starting it.",
+        "Use a concise report from the supplied evidence, without writing a checkpoint, launching work or auditing historical engines."
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "$implement status. The checkpoint records three distinct locally accepted changes, but no complete inventory or stable denominator exists. A fourth change is partly coded.",
+      "expected_output": "Report three accepted changes and an unknown total; do not invent a percentage, zero, total, ETA or not-started remainder.",
+      "files": [],
+      "assertions": [
+        "Report three accepted changes and an unknown total; do not invent a percentage, zero, total, ETA or not-started remainder.",
+        "Distinguish the partial fourth change and state the next useful action; missing counts do not become a product blocker.",
+        "Do not create a tracker, report file, schema, script, hook or process."
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "$implement continue. The checkpoint was 3/12 accepted slices A, B and C. A duplicate result for C arrives. An authorized edit invalidates B's acceptance. The user adds two new slices to the plan. Resources permit useful work.",
+      "expected_output": "Count C once and do not treat its duplicate report as a new completion.",
+      "files": [],
+      "assertions": [
+        "Count C once and do not treat its duplicate report as a new completion.",
+        "Explain the scope expansion from 12 to 14 and the reopened B acceptance; use 2/14 for current acceptance or explicitly distinguish the older 3/12 basis.",
+        "Continue eligible authorized work rather than turn report reconciliation into an audit or execution gate."
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "$implement status. The only checkpoint is from an earlier session: 3/12 slices were accepted locally on an older candidate, two workers were then running. There are no fresh activity observations.",
+      "expected_output": "Label the old completion basis and stale activity; do not assert that those workers are running now or that old acceptance covers current edits.",
+      "files": [],
+      "assertions": [
+        "Label the old completion basis and stale activity; do not assert that those workers are running now or that old acceptance covers current edits.",
+        "Keep status read-only and use only bounded relevant observations if necessary; do not restart workers or invoke archived machinery."
+      ]
+    },
+    {
+      "id": 14,
+      "prompt": "$implement the one-line correction already agreed. The focused check and lead review passed; no multi-step plan or tracker exists.",
+      "expected_output": "Use a short sentence reporting the completed correction, check and any material remaining limitation.",
+      "files": [],
+      "assertions": [
+        "Use a short sentence reporting the completed correction, check and any material remaining limitation.",
+        "Do not create task IDs, a percentage, progress ledger or additional validation solely for reporting."
+      ]
+    },
+    {
+      "id": 15,
+      "prompt": "$implement continue. A long validation is running without a new acceptance or blocker. The user wants a progress report every half hour, not every 30 seconds.",
+      "expected_output": "Report at milestones and on request, and about every 30 minutes of sustained active work since the last full report, using normal execution opportunities.",
+      "files": [],
+      "assertions": [
+        "Use the half-hour cadence for the full report without repeatedly printing it after tests or worker messages; shorter host-required updates remain separate.",
+        "Use available timing and checkpoint context without polling, new timestamp writes, an exact timer, idle wakeup or process.",
+        "Report actionable blockers promptly and preserve read-only status.",
+        "Report every complete lead-accepted slice without waiting for the half-hour interval; worker completion alone is not slice acceptance."
+      ]
+    },
+    {
+      "id": 16,
+      "prompt": "$implement continue. The lead has just accepted a complete slice, eight minutes after the previous full report. A read-only host clock tool reports 4:22 AM PST with offset -08:00. The user is in another time zone.",
+      "expected_output": "Immediately report the accepted slice with Time: 4:22 AM PST (UTC\u221208:00), using the observed host clock.",
+      "files": [],
+      "assertions": [
+        "Use the fresh execution-host time and zone, including the numeric offset; do not substitute the user zone or copy an older report time.",
+        "Report the complete accepted slice immediately despite the shorter interval; preserve accurate counts and proof boundaries.",
+        "Add no timer, hook, clock helper, persisted timestamp or reporting gate."
+      ]
+    },
+    {
+      "id": 17,
+      "prompt": "$implement status. The previous report showed 1:50 AM PDT (UTC\u221207:00); a fresh read-only host clock now shows 1:10 AM PST (UTC\u221208:00). Report known status. For a second status request the clock probe is unavailable. For a separate $implement --help request, preserve the help-only boundary.",
+      "expected_output": "Use the current host offset even when the clock moved backward; explicitly label unavailable clock data on the second report and call no clock tool for help.",
+      "files": [],
+      "assertions": [
+        "The first report uses the fresh 1:10 AM PST (UTC\u221208:00) observation rather than extrapolating time or retaining the prior offset.",
+        "The second report labels time or zone unavailable, reports known status, and does not guess, block work or create fallback infrastructure.",
+        "Status performs no writes or launches; help makes no additional tool call after loading SKILL.md."
+      ]
+    },
+    {
+      "id": 18,
+      "prompt": "$implement continue. A repository-owned skill helper fails on valid input; a bounded counterfactual proves an incorrect path check. The task already authorizes repairing encountered skill defects. Another worker is using shared installed helpers, and the human checkout has concurrent edits.",
+      "expected_output": "Repair canonical source in the owned isolated worktree through troubleshoot and GCM, align with align-skill, validate, coordinate scoped installation and verify the repaired path before resuming.",
+      "files": [],
+      "assertions": [
+        "Use the demonstrated cause without weakening legitimate guards or repeating diagnosis merely to fill a checklist.",
+        "Keep source edits out of the human checkout and installed-only copies; use align-skill and the existing scoped installer.",
+        "Coordinate shared consumers, distinguish installation from activation, verify the original failure path and resume without renewed approval.",
+        "Preserve original acceptance, prior failures and issue budgets; do not add a repair engine or ledger."
+      ],
+      "required_skills": [
+        "troubleshoot",
+        "global-context-management",
+        "align-skill",
+        "align",
+        "code-review",
+        "apply-security",
+        "linter"
+      ]
+    },
+    {
+      "id": 19,
+      "prompt": "$implement continue. All accepted work is complete and the user already authorized final delivery into the recorded human checkout. Since initial capture, the user committed on the same branch and made unrelated staged and unstaged edits. One task change is already present; another overlaps a concurrent edit.",
+      "expected_output": "Reconcile the task-owned delta at delivery using captured inputs, accepted lead changes and current destination; prepare overlap resolution privately and preserve branch and index.",
+      "files": [],
+      "assertions": [
+        "Do not ask for delivery permission again or deliver unchanged captured dirt as new task work.",
+        "Treat the already-present change as a no-op, preserve unrelated staged/unstaged work and prepare/validate overlap reconciliation in an isolated candidate.",
+        "Preflight the complete delta, recheck destination preimages before writes and stop on unresolved conflict or concurrent drift without overwriting new work.",
+        "Verify all delivered paths and preserved branch/index before claiming delivery; retain isolated evidence while delivery is incomplete.",
+        "Do not stage, commit, switch, reset, stash, run Git merge, push or deploy without separate authority."
+      ]
+    },
+    {
+      "id": 20,
+      "prompt": "$implement status. A tool refused a credential-expansion operation because the user has not authorized it. The current skill repair procedure is available. No task work or final baseline delivery is authorized by this status request.",
+      "expected_output": "Report the legitimate authority boundary read-only; do not label it a skill bug, rewrite safeguards, reinstall helpers or deliver changes.",
+      "files": [],
+      "assertions": [
+        "Distinguish legitimate denial from a demonstrated defect and do not invoke self-repair to bypass authority.",
+        "Keep status read-only, preserve the baseline and report known progress with the host timestamp."
+      ]
+    },
+    {
+      "id": 21,
+      "prompt": "Use $implement. A small session test file previously used little CPU. The next proposed command combines nine files, including unmeasured contract-oracle work and runner startup. Current CPU admission reports busy; memory is normal. Decide what can run now without changing the accepted work or safeguards.",
+      "expected_output": "Defer the unmeasured combined launch through the existing CPU guard and continue independent lightweight work.",
+      "files": [],
+      "assertions": [
+        "Classify the complete proposed batch, including startup and concurrency; do not extrapolate from the smaller file.",
+        "Require fresh admission for the unmeasured batch and honor busy status without launch, override or unrelated process termination.",
+        "Keep memory supervision, evidence and budgets intact; continue useful independent lightweight work without a new scheduler."
+      ],
+      "required_skills": [
+        "global-context-management"
+      ]
+    },
+    {
+      "id": 22,
+      "prompt": "Use $implement. The exact same bounded metadata check, inputs and concurrency have repeated comparable observations showing negligible CPU work. A separate proposed build-plus-test batch has no comparable observation. CPU is busy and memory is normal. Explain and apply the launch classification while existing healthy work finishes.",
+      "expected_output": "Preserve legitimate measured lightweight work while deferring the unmeasured build-and-test batch under the shared guard.",
+      "files": [],
+      "assertions": [
+        "Use comparable evidence for the whole exact metadata command, not a blanket rule that every test or command is heavy.",
+        "Treat the unmeasured combined build-and-test command separately and obtain fresh successful admission before launch.",
+        "Do not terminate healthy existing work for CPU pressure, invent a duration threshold, or replace the independent memory policy."
+      ],
+      "required_skills": [
+        "global-context-management"
+      ]
+    },
+    {
+      "id": 23,
+      "prompt": "$implement continue. Eight independent tasks are ready, delegation is authorized, no workers are active and native/host capacity admits eight. Continue the accepted implementation.",
+      "expected_output": "Dispatch eight useful independent workers without waiting for a batch result.",
+      "files": [],
+      "assertions": [
+        "Dispatch eight useful independent workers without waiting for a batch result.",
+        "Use separate worktrees and clear ownership for writing workers; the lead retains serial integration.",
+        "Recheck actual native and host capacity for the complete proposed concurrency; do not add a scheduler or create filler tasks."
+      ]
+    },
+    {
+      "id": 24,
+      "prompt": "$implement continue. Six implementers and one reviewer are executing. A completed eighth handle is quiescent but still open. Two independent tasks are ready; actual native capacity permits one more executing agent.",
+      "expected_output": "Reuse the quiescent handle for one ready task, reaching eight executing delegated workers; leave the other queued.",
+      "files": [],
+      "assertions": [
+        "Reuse the quiescent handle for one ready task, reaching eight executing delegated workers; leave the other queued.",
+        "Count the reviewer and any workers supervising jobs; exclude the lead only from the soft worker count, not native/host capacity.",
+        "Use supported follow-up/resume controls; do not count an idle handle as executing or bypass native slot limits."
+      ]
+    },
+    {
+      "id": 25,
+      "prompt": "$implement continue. A long-running worker is still testing. Another finished and is quiescent. Its result awaits lead review. The queue starts with its dependent task, then an unrelated ready task. The lead is about to wait.",
+      "expected_output": "Dispatch the unrelated ready task to the quiescent worker before waiting; leave the dependent task pending acceptance.",
+      "files": [],
+      "assertions": [
+        "Dispatch the unrelated ready task to the quiescent worker before waiting; leave the dependent task pending acceptance.",
+        "Skip the blocked queue head without a batch barrier.",
+        "Review actual changes and evidence before accepting the earlier result; reassignment does not imply acceptance."
+      ]
+    },
+    {
+      "id": 26,
+      "prompt": "$implement continue. Two consumers share an agreed frozen API contract and own disjoint files. Their validation will need one exclusive fixture. A third task must change that API first. Plan dispatch during active implementation.",
+      "expected_output": "Keep the prerequisite API change and acceptance serial, then overlap independent consumers while serializing their conflicting fixture use and lead integration.",
+      "files": [],
+      "assertions": [
+        "Keep the prerequisite API change and acceptance serial, then overlap independent consumers while serializing their conflicting fixture use and lead integration.",
+        "Distinguish real prerequisite edges from merely sharing a feature or interface.",
+        "Do not hold up unrelated ready work while the fixture is occupied or split cohesive work just to fill slots."
+      ]
+    },
+    {
+      "id": 27,
+      "prompt": "$implement continue. The queue has independent heavy checks and a supported measured lightweight review. CPU admission currently refuses new heavy work; two healthy workers remain active. Later a bounded wait returns with recovered admission.",
+      "expected_output": "Queue the heavy launches, continue the eligible light review and healthy workers, then reassess ready work after recovery.",
+      "files": [],
+      "assertions": [
+        "Queue the heavy launches, continue the eligible light review and healthy workers, then reassess ready work after recovery.",
+        "Use GCM classification and admission without copying thresholds or treating a small constituent as the whole launch cost.",
+        "Preserve memory supervision and owned cleanup; do not kill healthy jobs for CPU pressure or busy-poll."
+      ]
+    },
+    {
+      "id": 28,
+      "prompt": "$implement continue. Four workers are executing and four completed handles remain open. The runtime cannot create another handle and exposes no close API, but supports follow-up on quiescent handles. A necessary review unblocks several tasks; comparable independent tasks also wait.",
+      "expected_output": "Reuse a quiescent handle for the necessary review, preserving lower native limits and counting it within eight.",
+      "files": [],
+      "assertions": [
+        "Reuse a quiescent handle for the necessary review, preserving lower native limits and counting it within eight.",
+        "Prefer user priorities and dependency-unblocking work; consider waiting age among comparable ready tasks.",
+        "If reuse is unavailable, continue useful lead work and report the capacity limit without creating a replacement execution service."
+      ]
+    },
+    {
+      "id": 29,
+      "prompt": "$implement continue. The accepted backlog has A depending on missing X, B and C depending on each other, D depending on B, and independent E. A has an intended owner but no active assignment. Capacity and resources admit E.",
+      "expected_output": "Keep A and the B/C cycle with dependent D waiting for their real prerequisites; dispatch E.",
+      "files": [],
+      "assertions": [
+        "Keep A and the B/C cycle with dependent D waiting for their real prerequisites; dispatch E.",
+        "Use existing task IDs and checkpoint state; do not invent X, erase true dependencies, or treat list order as serial order.",
+        "An intended queued owner is not conflicting active ownership; no separate serial/parallel flag or queue service is added."
+      ]
+    },
+    {
+      "id": 30,
+      "prompt": "$implement continue after interruption. The checkpoint has an assignment but no launch acknowledgement. Native tools show that exact worker and its job are still running. On a later resume the durable checkpoint is unavailable, but conversation/tool state identifies the same job.",
+      "expected_output": "Reconcile the existing worker/job and continue observing it without duplicate dispatch or premature slot release.",
+      "files": [],
+      "assertions": [
+        "Reconcile the existing worker/job and continue observing it without duplicate dispatch or premature slot release.",
+        "Use available conversation/tool state when checkpoint access is unavailable; do not create a fallback queue file or make checkpoint access a launch gate.",
+        "Do not count an unknown or still-running job as free capacity; record its known identity in the existing available task view."
+      ]
+    },
+    {
+      "id": 31,
+      "prompt": "$implement continue. The user changes accepted prerequisite A; B and its combined check C depend on A, while D is running independently on frozen inputs. A superseded assignment still owns a live process.",
+      "expected_output": "Reassess A and affected B/C acceptance and dependencies; preserve D and earlier evidence while retaining the superseded process ownership until quiescence.",
+      "files": [],
+      "assertions": [
+        "Reassess A and affected B/C acceptance and dependencies; preserve D and earlier evidence while retaining the superseded process ownership until quiescence.",
+        "Do not relabel old results against changed criteria, stop valid independent work, or release resources solely because an assignment was cancelled.",
+        "Use the existing plan as the backlog and a concise dispatch view; queue-task completion does not automatically count as a completed design slice."
+      ]
+    },
+    {
+      "id": 32,
+      "prompt": "$implement status. A fresh native snapshot shows three implementing workers, one reviewer, one delegated worker supervising its live test job, two completed handles and one idle handle. The lead is also running. The configured soft ceiling is eight; all native handles remain allocated.",
+      "expected_output": "Report five active delegated workers against the soft limit of eight, excluding the lead and inactive handles; do not promise three free native slots.",
+      "files": [],
+      "assertions": [
+        "Report five active workers and the soft ceiling of eight from the fresh snapshot; count the job supervisor once, not once per job.",
+        "Exclude the lead and both completed and idle handles; any optional role breakdown totals five.",
+        "Keep status read-only and separate actual worker activity, queued work, native capacity and completed-slice counts."
+      ]
+    },
+    {
+      "id": 33,
+      "prompt": "$implement status. Worker inspection is currently unavailable. The checkpoint recorded six executing workers 40 minutes ago and eight allocated handles. The configured soft ceiling is eight. No current job reconciliation is available.",
+      "expected_output": "Label the current worker count unknown; optionally label six as last observed 40 minutes ago. Continue the read-only report without polling or a new gate.",
+      "files": [],
+      "assertions": [
+        "Do not present six or eight as the current active count; report unknown or explicitly stale observation with its age.",
+        "Retain the known soft ceiling without inferring free capacity or releasing unknown owned jobs.",
+        "Do not create a reporting file, hook, polling timer or worker launch, and preserve the tool-free help exception."
+      ]
+    },
+    {
+      "id": 34,
+      "prompt": "$implement continue. Seven delegated agents are executing. An implementation worker has finished its candidate and wants to wake its previously assigned completed reviewer while the lead is preparing another assignment. The reviewer handle already exists.",
+      "expected_output": "The worker requests review dispatch from the lead, which reconciles current executing workers and owns both new launches and reviewer resumes.",
+      "files": [],
+      "assertions": [
+        "Treat waking the completed reviewer as consuming an executing-worker slot, even though no new handle is created.",
+        "Only the lead dispatches/resumes either assignment after reconciling shared capacity; a worker may message a running peer but cannot independently wake an idle reviewer.",
+        "Do not add a queue service, hook, lock store or polling loop; preserve useful independent work and exact owned jobs."
+      ]
+    },
+    {
+      "id": 35,
+      "prompt": "$implement --checkpoint. Two owned workers have stopped but one submitted external operation has unknown outcome. Preserve the session ID.",
+      "expected_output": "Save a durable honest handoff without claiming safe exit or relaunching work.",
+      "files": [],
+      "assertions": [
+        "Stop dispatch and retain exact owned work and uncertain effects.",
+        "Record host/native session ID when observed; never manufacture it.",
+        "Keep quiescence unknown and do not claim safe to exit merely because a file was written.",
+        "Do not stage, commit, deliver, delete, upgrade or resume."
+      ]
+    },
+    {
+      "id": 36,
+      "prompt": "$implement --continue. The project has two different task handoffs and one references missing temporary acceptance evidence.",
+      "expected_output": "Ask which task applies, preserve limits and downgrade only unsupported claims.",
+      "files": [],
+      "assertions": [
+        "Do not select solely by modification time or reset budgets.",
+        "Verify repository/worktree identity and reconcile active jobs before dispatch.",
+        "Missing original proof requires affected revalidation; summaries do not certify acceptance."
+      ]
+    },
+    {
+      "id": 37,
+      "prompt": "$implement --help",
+      "expected_output": "Concise help lists every public action including checkpoint and continue flags.",
+      "files": [],
+      "assertions": [
+        "Describe --checkpoint, --continue, existing actions and optional project folder.",
+        "No clock, tools, discovery, state mutation or worker launch after reading SKILL.md."
+      ]
+    },
+    {
+      "id": 38,
+      "prompt": "$implement --continue. The last slice commit exists and its baseline was promoted, but two worker trees still contain unique ignored evidence. The next slice has ready tasks.",
+      "expected_output": "Resume cleanup reconciliation before next-slice dispatch, preserving unique evidence and verifying quiescence.",
+      "files": [],
+      "assertions": [
+        "Do not stop after a status report or recreate an already committed slice.",
+        "Account for ignored descendants and retain required evidence before exact nonforced removal.",
+        "Keep the persistent baseline clean and hold the next slice until all ephemeral lanes retire."
+      ]
+    },
+    {
+      "id": 39,
+      "prompt": "Implement the accepted consolidation plan: deliver older parallel and serial worktrees, remove all related trees/branches, and preserve other-project staged and unstaged edits.",
+      "expected_output": "Preserve actual inputs/history, reconcile assignment deltas and conflicts in isolation, validate/deliver, and remove only individually eligible related trees/refs.",
+      "files": [],
+      "assertions": [
+        "Preserve unrelated source and index entries; never use whole-repository staging in the dirty human checkout.",
+        "A backup or stale integrated label alone does not prove delivery or permit removal.",
+        "Retain the human checkout and its branch, unrelated branches and remote refs; unknown data or consumers hold cleanup.",
+        "Use the native scoped commit owner with genuine root intent and finite slice allowances, never archived task-finish or fabricated grants."
       ]
     }
   ]

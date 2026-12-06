@@ -525,6 +525,11 @@ class FixtureTests(unittest.TestCase):
                 (root / "trial/source" / preflight).read_bytes(),
                 (frozen / preflight).read_bytes(),
             )
+            identity = "global-context-management/scripts/installer_source_identity.py"
+            self.assertEqual(
+                (root / "trial/source" / identity).read_bytes(),
+                (frozen / identity).read_bytes(),
+            )
 
     def test_protected_inputs_are_readonly_mounts(self):
         mounts = runner.protected_mounts(Path("/seed"))

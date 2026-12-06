@@ -57,6 +57,11 @@ def gateway(request):
         path.chmod(int(file["permissions"], 8))
     command("ssh-keygen", "-A")
     command("systemctl", "enable", request.param)
+    # A booted gateway already has sshd running before runcmd: directly, or activated
+    # through the socket by an early connection. Bootstrap must converge from there.
+    command("systemctl", "start", request.param)
+    command("systemctl", "start", "ssh.service")
+    assert Path("/run/sshd").is_dir()
     # Run the actual one-time early mask and rendered runcmd in their declared order.
     for cmd in cloud["bootcmd"]:
         command(*cmd)

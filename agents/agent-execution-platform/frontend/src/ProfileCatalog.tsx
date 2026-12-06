@@ -3,6 +3,7 @@ import type { SessionView } from "./lib/contracts";
 import type { createSessionClient } from "./lib/session";
 import { validateSpecialistContract } from "./lib/specialist-contracts";
 import type { SpecialistContracts } from "./lib/specialist-contracts";
+import { AgentDraftCreate } from "./AgentDraftCreate";
 
 export function ProfileCatalog({
   client,
@@ -36,7 +37,7 @@ export function ProfileCatalog({
     if (cursor) query.set("cursor", cursor);
     void client
       .query(["agent-profiles", cursor], `${path}?${query}`)
-      .then((value) => {
+      .then(({ value }) => {
         const result = validateSpecialistContract("AgentProfilePage", value);
         if (
           new Set(result.items.map((item) => item.profile_id)).size !==
@@ -65,8 +66,13 @@ export function ProfileCatalog({
     <section className="profile-catalog" aria-label="Agent profile catalog">
       <h3>Choose a starting profile</h3>
       <p>
-        Preview only. Saving and activating agents is coming next. Selecting a
-        profile starts no work and grants no tools or model access.
+        {session.project_permissions?.permissions.includes(
+          "project.agents.manage",
+        )
+          ? "Preview a starting profile or save an incomplete draft."
+          : "Preview only. Saving requires agent management access."}{" "}
+        Selecting a profile starts no work and grants no tools or model access.
+        Configuration checks and activation are not yet available.
       </p>
       {failed ? (
         <>
@@ -141,6 +147,14 @@ export function ProfileCatalog({
               Start with a blank General agent. Instructions, optional tools and
               model choices must be supplied explicitly.
             </p>
+          )}
+          {(profile || selected === "custom") && (
+            <AgentDraftCreate
+              client={client}
+              session={session}
+              profile={profile ?? null}
+              refreshAccess={refreshAccess}
+            />
           )}
           {page.next_cursor && (
             <button type="button" onClick={() => next(page.next_cursor)}>

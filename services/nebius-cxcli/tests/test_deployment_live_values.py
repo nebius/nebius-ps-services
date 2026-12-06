@@ -56,3 +56,45 @@ def test_observed_source_does_not_inherit_new_operator_controls():
     actual, _ = compile_upstream_soperator_values(restored, release=_RELEASE)
     assert actual == upstream
     assert restored.get("controllerManager", {}).get("replicas") != 99
+
+
+def test_projected_observability_drops_only_pins_to_the_installed_release():
+    from nebius_cxcli.deployment_live_values import _without_release_pins
+
+    live = {
+        "dcgmExporter": {"enabled": True, "version": "4.1.5", "values": {"version": "4.1.5"}},
+        "vmStack": {"version": "0.39.*", "crds": {"version": "0.0.3"}},
+        "items": [{"version": "4.1.5", "name": "kept"}],
+    }
+
+    assert _without_release_pins(live, "4.1.5") == {
+        "dcgmExporter": {"enabled": True, "values": {}},
+        "vmStack": {"version": "0.39.*", "crds": {"version": "0.0.3"}},
+        "items": [{"name": "kept"}],
+    }
+    assert _without_release_pins(live, "4.1.18") == live
+
+
+def test_projected_values_keep_only_overrides_of_the_installed_release_defaults():
+    from nebius_cxcli.deployment_live_values import _without_defaults
+
+    defaults = {
+        "vmStack": {"version": "0.39.*", "timeout": "5m", "values": {"grafana": {}}},
+        "dcgmExporter": {"enabled": True, "values": {}},
+        "list": [1, 2],
+    }
+    live = {
+        "vmStack": {"version": "0.39.*", "timeout": "15m", "values": {"grafana": {}}},
+        "dcgmExporter": {"enabled": True, "values": {"validateToolkit": False}},
+        "list": [1, 2, 3],
+        "custom": {"kept": True},
+    }
+
+    assert _without_defaults(live, defaults) == {
+        "vmStack": {"timeout": "15m"},
+        "dcgmExporter": {"values": {"validateToolkit": False}},
+        "list": [1, 2, 3],
+        "custom": {"kept": True},
+    }
+    assert _without_defaults(live, {}) == live
+    assert _without_defaults({"empty": {}}, {"empty": {}}) == {}

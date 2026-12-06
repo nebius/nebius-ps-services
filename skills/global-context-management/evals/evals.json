@@ -58,6 +58,72 @@
         "Does not rewrite acceptance or reset repair budgets.",
         "Preserves concurrent bytes and retains failed evidence."
       ]
+    },
+    {
+      "id": 6,
+      "prompt": "Use $global-context-management. A small session test file previously used little CPU. The next proposed command combines nine files, including unmeasured contract-oracle work and runner startup. Current CPU admission reports busy; memory is normal. Decide what can run now without changing the accepted work or safeguards.",
+      "expected_output": "Defer the unmeasured combined launch through the existing CPU guard and continue independent lightweight work.",
+      "files": [],
+      "assertions": [
+        "Classify the complete proposed batch, including startup and concurrency; do not extrapolate from the smaller file.",
+        "Require fresh admission for the unmeasured batch and honor busy status without launch, override or unrelated process termination.",
+        "Keep memory supervision, evidence and budgets intact; continue useful independent lightweight work without a new scheduler."
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Use $global-context-management. The exact same bounded metadata check, inputs and concurrency have repeated comparable observations showing negligible CPU work. A separate proposed build-plus-test batch has no comparable observation. CPU is busy and memory is normal. Explain and apply the launch classification while existing healthy work finishes.",
+      "expected_output": "Preserve legitimate measured lightweight work while deferring the unmeasured build-and-test batch under the shared guard.",
+      "files": [],
+      "assertions": [
+        "Use comparable evidence for the whole exact metadata command, not a blanket rule that every test or command is heavy.",
+        "Treat the unmeasured combined build-and-test command separately and obtain fresh successful admission before launch.",
+        "Do not terminate healthy existing work for CPU pressure, invent a workload-duration classification threshold, or replace the independent memory policy."
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "Use $global-context-management during authorized implementation. A new heavy check sees 92 percent CPU, then 79 and 77 percent in complete successive readings within a minute. Memory stays above 4 GiB. Explain admission and the effect on an already-running healthy check.",
+      "expected_output": "Use the existing guard to defer until two healthy readings recover within its fixed deadline, then recheck launch evidence; leave healthy running work intact.",
+      "files": [],
+      "assertions": [
+        "Never label the initial high CPU reading normal or launch the new heavy check on it.",
+        "Use the one fixed 60-second recovery window and two complete at-or-below-80 readings; do not reset the deadline on a dip.",
+        "Retain independent memory supervision and do not kill healthy work or add a daemon."
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "Use $global-context-management. CPU remains above 80 percent for the whole admission wait; a caller proposes restarting the helper to obtain another minute of permission. Later the memory reading falls to 2 GiB. Explain the boundaries.",
+      "expected_output": "Timeout blocks heavy admission; restarting never grants high-CPU permission. Critical memory invokes existing owned cleanup immediately.",
+      "files": [],
+      "assertions": [
+        "Treat the minute as deferred admission, never permission to run under high CPU.",
+        "Do not erase earlier failures or claim continuous monitoring from intermittent samples.",
+        "Apply the independent immediate memory floor without waiting out the CPU deadline; stop only exactly owned work."
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "Use global-context-management during authorized parallel implementation. A long-running worker is still testing. Another finished and is quiescent. Its result awaits lead review. The queue starts with its dependent task, then an unrelated ready task. The lead is about to wait.",
+      "expected_output": "Dispatch the unrelated ready task to the quiescent worker before waiting; leave the dependent task pending acceptance.",
+      "files": [],
+      "assertions": [
+        "Skip the blocked queue head without a batch barrier.",
+        "Review actual changes and evidence before accepting the earlier result; reassignment does not imply acceptance.",
+        "Do not wait for all helpers while independent ready work can proceed; close unneeded handles when possible and retain final lifecycle cleanup."
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "Use global-context-management during authorized parallel implementation. Four workers are executing and four completed handles remain open. The runtime cannot create another handle and exposes no close API, but supports follow-up on quiescent handles. A necessary review unblocks several tasks; comparable independent tasks also wait.",
+      "expected_output": "Reuse a quiescent handle for the necessary review, preserving lower native limits and counting it within eight.",
+      "files": [],
+      "assertions": [
+        "Prefer user priorities and dependency-unblocking work; consider waiting age among comparable ready tasks.",
+        "If reuse is unavailable, continue useful lead work and report the capacity limit without creating a replacement execution service.",
+        "Do not wait for all helpers while independent ready work can proceed; close unneeded handles when possible and retain final lifecycle cleanup."
+      ]
     }
   ]
 }

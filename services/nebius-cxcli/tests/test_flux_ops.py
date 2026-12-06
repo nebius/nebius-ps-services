@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -637,3 +638,130 @@ def test_flux_current_generation_conditions_keep_ready_and_terminal_behavior(
     )
     assert status.is_ready == (condition == "Ready")
     assert status.is_terminal_failure == (condition == "Stalled")
+
+
+@pytest.mark.parametrize(
+    ("declared", "suspend", "status_generation", "ready"),
+    [
+        (True, True, 3, True),
+        (True, False, 3, False),
+        (True, True, 2, False),
+        (False, True, 3, False),
+    ],
+)
+def test_flux_release_held_at_graph_declared_suspension_keeps_its_last_ready_condition(
+    declared, suspend, status_generation, ready
+):
+    target = flux_ops.FluxWaitTarget(
+        resource_type="helmrelease",
+        name="ns",
+        namespace="flux-system",
+        kind="HelmRelease",
+        is_source=False,
+        expected_suspended=declared,
+    )
+    status = flux_ops._format_flux_target_summary(
+        target,
+        {
+            "kind": "HelmRelease",
+            "metadata": {"generation": 3},
+            "spec": {"suspend": suspend},
+            "status": {
+                "observedGeneration": status_generation,
+                "conditions": [
+                    {
+                        "type": "Ready",
+                        "status": "True",
+                        "reason": "InstallSucceeded",
+                        "observedGeneration": 2,
+                    }
+                ],
+            },
+        },
+        "",
+    )
+    assert status.is_ready is ready
+
+
+def test_graph_declares_only_the_namespace_release_suspended():
+    assert flux_ops._graph_declares_suspended({"upstreamReleaseName": "soperator-fluxcd-ns"})
+    assert not flux_ops._graph_declares_suspended({"upstreamReleaseName": "soperator-fluxcd"})
+    assert not flux_ops._graph_declares_suspended(None)
+
+
+def test_delete_rendered_flux_removes_releases_then_frees_operator_finalizers_then_namespaces(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_paths = _fake_paths(tmp_path)
+    fake_paths.flux_dir.mkdir(parents=True, exist_ok=True)
+    (fake_paths.flux_dir / "kustomization.yaml").write_text(
+        "resources:\n  - namespace.yaml\n  - release.yaml\n", encoding="utf-8"
+    )
+    (fake_paths.flux_dir / "namespace.yaml").write_text(
+        "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: observability\n", encoding="utf-8"
+    )
+    (fake_paths.flux_dir / "release.yaml").write_text(
+        "apiVersion: helm.toolkit.fluxcd.io/v2\nkind: HelmRelease\n"
+        "metadata:\n  name: stack\n  namespace: observability\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        flux_ops.shutil, "which", lambda name: "/usr/bin/kubectl" if name == "kubectl" else None
+    )
+    monkeypatch.setattr(flux_ops, "flux_crds_installed", lambda *, extra_env=None: True)
+    events: list[str] = []
+    crds = {
+        "items": [
+            {
+                "spec": {
+                    "group": "operator.victoriametrics.com",
+                    "scope": "Namespaced",
+                    "names": {"plural": "vmagents"},
+                }
+            },
+            {"spec": {"group": "example.com", "scope": "Namespaced", "names": {"plural": "x"}}},
+        ]
+    }
+    agents = {
+        "items": [
+            {
+                "metadata": {
+                    "name": "agent",
+                    "finalizers": ["apps.victoriametrics.com/finalizer", "keep.example/me"],
+                }
+            },
+            {"metadata": {"name": "clean", "finalizers": []}},
+        ]
+    }
+
+    def _fake_run(cmd: list[str], **kwargs):
+        if cmd[:2] == ["kubectl", "cluster-info"]:
+            return SimpleNamespace(returncode=0, stdout="ok\n", stderr="")
+        if "delete" in cmd:
+            manifest = str(kwargs.get("input") or "")
+            events.append(
+                "delete:" + ("Namespace" if "kind: Namespace" in manifest else "HelmRelease")
+            )
+            assert ("kind: Namespace" in manifest) != ("kind: HelmRelease" in manifest)
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        if cmd[:3] == ["kubectl", "get", "customresourcedefinitions"]:
+            return SimpleNamespace(returncode=0, stdout=json.dumps(crds), stderr="")
+        if cmd[:3] == ["kubectl", "get", "vmagents.operator.victoriametrics.com"]:
+            assert cmd[3:5] == ["-n", "observability"]
+            return SimpleNamespace(returncode=0, stdout=json.dumps(agents), stderr="")
+        if cmd[:2] == ["kubectl", "patch"]:
+            events.append(f"patch:{cmd[3]}:{cmd[-1]}")
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        raise AssertionError(f"Unexpected kubectl invocation: {cmd}")
+
+    monkeypatch.setattr(flux_ops.kubernetes_process, "run", _fake_run)
+    messages: list[str] = []
+
+    flux_ops.delete_rendered_flux(fake_paths, emit=messages.append)
+
+    assert events == [
+        "delete:HelmRelease",
+        'patch:agent:{"metadata": {"finalizers": ["keep.example/me"]}}',
+        "delete:Namespace",
+    ]
+    assert any("Released orphaned finalizer" in message for message in messages)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -37,7 +38,7 @@ class FixturePathTests(unittest.TestCase):
                 case.upper() + ".ISSUER.EXAMPLE.INVALID.",
             ):
                 with self.subTest(host=host):
-                    self.assertIs(fixture.case_id_from_host(host), case)
+                    self.assertEqual(fixture.case_id_from_host(host), case)
 
     def test_unknown_and_malformed_hosts_are_rejected(self):
         for host in INVALID_HOSTS:
@@ -61,18 +62,48 @@ class FixturePathTests(unittest.TestCase):
                 handler.respond()
                 handler.send_error.assert_called_once_with(400)
 
-    def test_issuance_filenames_preserve_all_128_bit_code_values(self):
-        for code in ("0" * 32, "0" * 31 + "1", "0123456789abcdef" * 2, "f" * 32):
-            with self.subTest(code=code):
-                self.assertEqual(fixture.issuance_filename(code), code + ".json")
+    def test_issuance_files_are_selected_by_exact_128_bit_code(self):
+        class Selected(Exception):
+            pass
 
-    def test_issuance_filenames_reject_noncanonical_codes(self):
-        for code in ("../secret", "/secret", "a" * 31, "a" * 33, "A" * 32, " 1", "-1"):
-            with self.subTest(code=code), self.assertRaises(ValueError):
-                fixture.issuance_filename(code)
+        for code in ("0" * 32, "0" * 31 + "1", "0123456789abcdef" * 2, "f" * 32):
+            with self.subTest(code=code), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                for name in (code, "e" * 32):
+                    (root / (name + ".json")).write_text("{}")
+                body = urlencode({"code": code}).encode()
+                handler = object.__new__(fixture.AuthorityHandler)
+                handler.headers = {"Content-Length": str(len(body))}
+                handler.rfile = io.BytesIO(body)
+                with (
+                    patch.object(
+                        fixture, "case_file", side_effect=lambda _case, name, root=root: root / name
+                    ),
+                    patch.object(fixture, "read_json", side_effect=Selected) as read,
+                    self.assertRaises(Selected),
+                ):
+                    handler.token("approved-login", {}, "issuer")
+                read.assert_called_once_with(root / (code + ".json"))
+
+    def test_unissued_code_is_never_read(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ("e" * 32 + ".json")).write_text("{}")
+            body = urlencode({"code": "f" * 32}).encode()
+            handler = object.__new__(fixture.AuthorityHandler)
+            handler.headers = {"Content-Length": str(len(body))}
+            handler.rfile = io.BytesIO(body)
+            with (
+                patch.object(fixture, "case_file", side_effect=lambda _case, name: root / name),
+                patch.object(
+                    fixture, "read_json", side_effect=AssertionError("unexpected file read")
+                ),
+                self.assertRaises(FileNotFoundError),
+            ):
+                handler.token("approved-login", {}, "issuer")
 
     def test_invalid_token_filenames_never_reach_filesystem(self):
-        for code in ("", "../secret", "/secret", "..\\secret", "a" * 31, "a" * 33, "g" * 32):
+        for code in ("", "../secret", "/secret", "..\\secret", "a" * 31, "a" * 33, "g" * 32, "A" * 32, " 1", "-1"):
             with (
                 self.subTest(code=code),
                 patch.object(

@@ -175,3 +175,100 @@ def test_guest_readiness_requires_effective_security(identities, tmp_path, monke
         assert deployment.verify_guest(outputs, inputs, known_hosts=trust) == report
     assert "IdentitiesOnly=yes" in commands[0]
     assert "StrictHostKeyChecking=yes" in commands[0]
+
+
+def test_ssh_port_wait_retries_without_credentials_until_the_port_opens(monkeypatch):
+    attempts = []
+
+    class Connection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+    def connect(target, timeout):
+        attempts.append((target, timeout))
+        if len(attempts) < 3:
+            raise ConnectionRefusedError
+        return Connection()
+
+    monkeypatch.setattr(deployment.socket, "create_connection", connect)
+    monkeypatch.setattr(deployment.time, "sleep", lambda _seconds: None)
+
+    deployment.wait_for_ssh_port("192.0.2.1", seconds=60)
+
+    assert [target for target, _timeout in attempts] == [("192.0.2.1", 22)] * 3
+
+
+def test_ssh_port_wait_is_bounded(monkeypatch):
+    clock = iter(range(0, 1000, 10))
+    monkeypatch.setattr(deployment.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(deployment.time, "sleep", lambda _seconds: None)
+
+    def refuse(_target, timeout):
+        raise TimeoutError
+
+    monkeypatch.setattr(deployment.socket, "create_connection", refuse)
+
+    with pytest.raises(RuntimeError, match="did not open within 30 seconds"):
+        deployment.wait_for_ssh_port("192.0.2.1", seconds=30)
+
+
+def test_guest_verification_waits_for_startup_only_when_requested(monkeypatch, tmp_path):
+    from contextlib import contextmanager
+
+    @contextmanager
+    def selected(*_args):
+        yield ["-o", "IdentitiesOnly=yes"]
+
+    monkeypatch.setattr(deployment, "ssh_identity_options", selected)
+    waits = []
+    monkeypatch.setattr(
+        deployment,
+        "wait_for_ssh_port",
+        lambda address, *, seconds: waits.append((address, seconds)),
+    )
+    monkeypatch.setattr(
+        deployment.subprocess, "run", lambda args, **kw: NS(returncode=1, stdout="")
+    )
+    trust = tmp_path / "known_hosts"
+    trust.write_text("fixture")
+    inputs = {"ssh_user_name": "natadmin", "ssh_public_key": "ssh-ed25519 AAAA fixture"}
+    outputs = {"public_ip": "192.0.2.1/32", "guest_config_sha256": "expected"}
+
+    for seconds in (0, 300):
+        with pytest.raises(RuntimeError, match="readiness failed"):
+            deployment.verify_guest(
+                outputs,
+                inputs,
+                known_hosts=trust,
+                startup_wait_seconds=seconds,
+            )
+
+    assert waits == [("192.0.2.1", 300)]
+
+
+def test_identity_guidance_names_the_calling_component_and_its_key_option(identities, monkeypatch):
+    _, (_other, other_public) = identities
+    # No agent identity and no default key file matches the other key.
+    monkeypatch.setattr(auth, "_output", lambda _args: "")
+
+    with pytest.raises(RuntimeError) as nat, auth.ssh_identity_options(other_public):
+        pass
+    assert "NAT needs one usable private key" in str(nat.value)
+    assert "--ssh-private-key" in str(nat.value)
+
+    with (
+        pytest.raises(RuntimeError) as tailscale,
+        auth.ssh_identity_options(
+            other_public,
+            subject="Tailscale",
+            key_option="`tailscale auth configure --ssh-private-key-file`",
+        ),
+    ):
+        pass
+    message = str(tailscale.value)
+    assert message.startswith("Tailscale needs one usable private key")
+    assert "tailscale auth configure --ssh-private-key-file" in message
+    assert "NAT" not in message

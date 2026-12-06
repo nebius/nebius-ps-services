@@ -346,7 +346,11 @@ def test_guided_upgrade_preserves_resolved_controls_and_source_cas(
     )
     monkeypatch.setattr(cli, "apply_checks_proposal", checks)
     monkeypatch.setattr(cli, "normalize_runtime_config_payload", lambda *a, **kw: None)
-    monkeypatch.setattr(cli, "freeze_soperator_release", lambda *a, **kw: object())
+    release_repo = "oci://cr.example.invalid/soperator/helm-soperator-fluxcd"
+    frozen_release = SimpleNamespace(
+        snapshot=SimpleNamespace(chart_oci_url=lambda chart: release_repo)
+    )
+    monkeypatch.setattr(cli, "freeze_soperator_release", lambda *a, **kw: frozen_release)
 
     @contextmanager
     def frozen(_release):
@@ -379,6 +383,8 @@ def test_guided_upgrade_preserves_resolved_controls_and_source_cas(
         assert result.exit_code == 0, result.output
         authored = yaml.safe_load(config_path.read_text())
         assert authored["apps"]["charts"][0]["version"] == "4.1.7"
+        # The chart row follows the target release's own repository.
+        assert authored["apps"]["charts"][0]["repo"] == release_repo
         assert (
             freeze_jail_protection(authored["apps"]["charts"][0]["values"])
             == intent.jail_protection

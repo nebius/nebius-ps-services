@@ -306,7 +306,18 @@ def _accepted_ordinary_files(
             path.relative_to(paths.generated_dir).as_posix(): _digest(path.read_bytes())
             for path in files
         }
-    roots = tuple(flux_target_dir(paths, ref) / "ordinary" for ref in selected)
+    # A target owns its ordinary Flux subtree and its rendered or imported
+    # dashboards (generated/grafana_dashboards/<target>/...). Omitting the
+    # dashboards left them out of every selected-target acceptance, which then
+    # failed the next protected lifecycle render forever.
+    roots = tuple(
+        root
+        for ref in selected
+        for root in (
+            flux_target_dir(paths, ref) / "ordinary",
+            paths.generated_dir / "grafana_dashboards" / ref,
+        )
+    )
 
     def owned(path: Path) -> bool:
         return any(path.is_relative_to(root) for root in roots)
@@ -699,7 +710,14 @@ def _live_json(argv: list[str], env: Mapping[str, str]) -> Any:
         argv, env={**os.environ, **env}, capture_output=True, text=True, timeout=90
     )
     if result.returncode:
-        raise RuntimeError("Could not verify live app ownership before apply")
+        # kubectl reports the API or access failure on stderr; a failed read
+        # returns no object data. Keep one bounded line so the cause is visible.
+        detail = next(
+            (line.strip() for line in (result.stderr or "").splitlines() if line.strip()), ""
+        )[:200]
+        raise RuntimeError(
+            "Could not verify live app ownership before apply" + (f": {detail}" if detail else "")
+        )
     return json.loads(result.stdout or "{}")
 
 

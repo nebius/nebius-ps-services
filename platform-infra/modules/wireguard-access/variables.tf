@@ -8,13 +8,13 @@ variable "name" {
   type        = string
   nullable    = false
 }
-variable "admin_group_id" {
+variable "operator_group_id" {
   description = "Existing operator-managed group receiving login and connection payload access."
   type        = string
   nullable    = false
   validation {
-    condition     = length(trimspace(var.admin_group_id)) > 0
-    error_message = "An exact administrator group ID is required."
+    condition     = length(trimspace(var.operator_group_id)) > 0
+    error_message = "An exact operator group ID is required."
   }
 }
 variable "secret_ids" {

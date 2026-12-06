@@ -8,8 +8,24 @@ import os
 import tempfile
 from pathlib import Path
 
-from .snapshot import InvalidInput, Snapshot
+from .snapshot import DEPLOYMENT_MODULES, InvalidInput, Snapshot
 from .validation import Validator
+
+
+def verify_executing_code(snapshot):
+    """Bind both first-party code owners to the selected immutable input bytes."""
+    package = Path(__file__).parent
+    for path in package.rglob("*"):
+        if path.is_file() and path.suffix in {".py", ".json"} and path.name != "_version.py":
+            name = (
+                "tools/design-validation/src/aep_design_validation/"
+                + path.relative_to(package).as_posix()
+            )
+            if snapshot.data.get(name) != path.read_bytes():
+                raise InvalidInput("Executing validator differs from selected project: " + name)
+    for name, module in DEPLOYMENT_MODULES.items():
+        if snapshot.data.get(name) != Path(module.__file__).read_bytes():
+            raise InvalidInput("Executing validator differs from selected project: " + name)
 
 
 def main(argv=None):
@@ -27,22 +43,18 @@ def main(argv=None):
     args = parser.parse_args(argv)
     output = args.json_output.resolve() if args.json_output else None
     project = args.project_root.resolve()
-    if output and any(
-        output.is_relative_to(project / folder) for folder in ("docs", "tools/design-validation")
+    if output and (
+        any(
+            output.is_relative_to(project / folder)
+            for folder in ("docs", "tools/design-validation")
+        )
+        or any(output == (project / name).resolve() for name in DEPLOYMENT_MODULES)
     ):
         print("Design validation failed: JSON output must be outside validated input folders")
         return 1
     try:
         snapshot = Snapshot(args.project_root)
-        package = Path(__file__).parent
-        for path in package.rglob("*"):
-            if path.is_file() and path.suffix in {".py", ".json"} and path.name != "_version.py":
-                name = (
-                    "tools/design-validation/src/aep_design_validation/"
-                    + path.relative_to(package).as_posix()
-                )
-                if snapshot.data.get(name) != path.read_bytes():
-                    raise InvalidInput("Executing validator differs from selected project: " + name)
+        verify_executing_code(snapshot)
         report = Validator(snapshot).run()
         exit_code = 0 if report["status"] == "pass" else 1
     except (InvalidInput, ValueError, KeyError, TypeError) as exc:

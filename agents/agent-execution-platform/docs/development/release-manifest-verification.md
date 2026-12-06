@@ -34,7 +34,18 @@ executable into a private temporary directory while checking its digest, size
 and source stability. Only that verified copy runs, with fixed local input paths,
 a minimal environment, discarded output and a 30-second process bound. Timeout
 or launch failure is an operational error, never a passing policy rejection.
-Inputs and the executable snapshot are removed before return.
+Inputs and the executable snapshot are removed only after both the direct child
+is reaped and its process group is absent. If bounded cleanup cannot establish
+both conditions, the verifier reports an operational failure and retains private
+directory custody and the actual process handle for the owning caller.
+
+Every verification entry point requires the operation's `threading.Event` as
+`cancel_event`. Callers forward that same object through nested verification;
+it is never part of signed inputs, retained records or their hashes. Checks
+surround file copying, process launch and waits, archive traversal and return.
+Async callers retain and join the verification thread when cancellation arrives.
+Cancellation stops further work while preserving necessary cleanup and
+conservative bookkeeping for an already submitted operation.
 
 The fixed protected-key invocation uses `--insecure-ignore-tlog=true` intentionally:
 this profile authenticates the public-key signature and makes no transparency or

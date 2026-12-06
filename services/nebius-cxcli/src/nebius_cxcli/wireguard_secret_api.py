@@ -116,7 +116,7 @@ class SecretStashAPI:
             seen.add(token)
         raise RuntimeError("WireGuard discovery did not complete within its page bound")
 
-    def admin_groups(self, tenant: str, project: str) -> list[dict[str, str]]:
+    def operator_groups(self, tenant: str, project: str) -> list[dict[str, str]]:
         if not tenant or not project or tenant == project:
             raise RuntimeError("WireGuard requires exact tenant and project identities")
         result: dict[str, dict[str, str]] = {}
@@ -134,7 +134,7 @@ class SecretStashAPI:
     def validate_group(self, group_id: str, tenant: str, project: str) -> None:
         group = self.call(self.groups.get, iam.GetGroupRequest(id=group_id))
         if group.metadata.id != group_id or group.metadata.parent_id not in {tenant, project}:
-            raise RuntimeError("WireGuard administrator group is outside the selected scope")
+            raise RuntimeError("WireGuard operator group is outside the selected scope")
 
     def direct_broad_payload_grants(
         self, group_id: str, tenant: str, project: str
@@ -277,7 +277,7 @@ class SecretStashAPI:
         return resource
 
     def verify_access_resources(
-        self, resources: dict[str, str], *, project: str, admin_group: str, names: dict[str, str]
+        self, resources: dict[str, str], *, project: str, operator_group: str, names: dict[str, str]
     ) -> None:
         """Independent exact-ID metadata/IAM verification; never read payloads here."""
         required = {
@@ -334,8 +334,8 @@ class SecretStashAPI:
             raise RuntimeError("WireGuard VM group has unexpected access permits")
         for role, parent in (
             ("host", resources["group"]),
-            ("login", admin_group),
-            ("connection", admin_group),
+            ("login", operator_group),
+            ("connection", operator_group),
         ):
             permit = self.call(
                 permits.get, iam.GetAccessPermitRequest(id=resources[role + "-permit"])

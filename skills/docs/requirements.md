@@ -1170,7 +1170,7 @@ real user installation remains a later rollout.
 Users need one semantically explicit commit request to commit the complete local
 repository diff even when related changes span multiple project folders,
 without weakening repository instructions, Implement, Worktree,
-Agentic SDLC, or transaction-owned safety.
+or transaction-owned safety.
 
 #### Acceptance Criteria
 
@@ -1180,7 +1180,8 @@ Agentic SDLC, or transaction-owned safety.
   records only nonauthorizing current-turn metadata. Root task begin requires
   the agent's action assertion bound to that exact receipt before creating a
   scoped task grant; each commit attempt receives a single-use authorization. Skill selection alone grants no authority. Local
-  commit retains repository-root `git add -A`, normal hooks, and no push;
+  commit defaults to repository-root `git add -A`; an explicitly narrowed
+  file manifest uses the same owner with scoped staging, normal hooks and no push;
   commit-push owns its separate bounded publication workflow.
 - AC-001a: Eligible root capture failures emit fixed, nonblocking diagnostics
   for unavailable native identity, prompt, repository identity or receipt
@@ -1189,62 +1190,54 @@ Agentic SDLC, or transaction-owned safety.
   publication error may follow atomic replacement. Excluded generated events
   remain inert.
   Source and installed-fixture checks do not establish native hook dispatch.
-- AC-002: The reviewed candidate tree is computed from the current real index
-  plus the complete tracked and untracked worktree delta before the real index
-  is changed, then bound to the exact common Git directory, worktree, ref,
-  branch, base `HEAD`, index, status, explicit authorization, and one-shot claim.
-  Repository-shaping Git environment variables are rejected before discovery
-  or mutation so callers cannot redirect the canonical repository, worktree,
-  object store, configuration, or real index.
-- AC-003: Execution revalidates the claim under the repository/ref mutation
-  lock, requires the staged tree and committed tree to equal the reviewed tree,
-  and proves one single-parent direct-child commit with the expected final
-  checkout state.
+- AC-002: Whole-repository preview starts from the real index. Explicit scoped
+  preview starts from HEAD and stages only frozen literal file paths, including
+  additions, deletions and both rename endpoints. Neither changes the real index.
+  Bind candidate, repository/common directory, worktree/ref/HEAD, index, content,
+  authorization and one-shot claim. Reject repository-shaping Git environment.
+
+- AC-003: Under the existing mutation lock, revalidate exact authority and
+  source. Require the committed tree to equal the reviewed tree and one direct
+  child of the expected predecessor. Whole-repository staging equals that tree;
+  scoped staging equals its separately frozen expected full index. Preserve
+  every unselected staged, unstaged and untracked source entry, and prove the
+  selected paths clean. A dirty unrelated project is not failed scoped delivery.
+
 - AC-004: Changes under repository root files and any number of sibling project
   folders may commit together without project-lifecycle attestations. The
   original task authorization plus transaction-owned Git, branch, Worktree,
   secret, and workflow-conflict checks remain authoritative.
-- AC-005: Implement worker commits and Worktree integration commits use
-  their exact delegated claims, and interrupted exact-child adoption revalidates
-  that delegated ownership before completing the claim. Dirty Implement
-  source checkouts direct the user to a separate explicit `$commit`, and active
-  Agentic SDLC continues to require `sdlc-commit`. An SDLC objective mentioning
-  its eventual commit does not request root `begin` before admission or branch
-  preparation; prompt-hook guidance preserves that ownership distinction.
-  Task start and base-state
-  recovery return one transient canonical commit context with the exact
-  PATH-canonical Python-family executable, helper, exact scope cwd, worker
-  root, raw session ID, authorization, claim, and prepare argv; persisted
-  session fingerprints are never accepted as raw `--session-id` values. Task
-  start and recovery also return a transient result context with the exact
-  private result path and explicit external publication working directory;
-  workers never publish results from the selected project cwd. The context also
-  exposes an exact draft path and publisher argv; the helper, not the worker,
-  computes the final canonical digest, canonicalizes changed paths as a sorted
-  unique set, and atomically publishes the result. Coordinator acceptance does
-  not treat list order as scope authority and may revalidate only an exact
-  digest-and-commit-bound prior ordering rejection.
-- AC-005a: Task arm and rearm expose their opaque worker deadline only as the
-  canonical `start_lease` output consumed unchanged by `task-start`, together
-  with an exact assignment-derived start argv and scope cwd. A confirmed
-  running-task recovery exposes the equivalent exact recovery argv and scope
-  cwd. Internal task-plane `dispatched_at` state is not presented as a worker
-  command input, and coordinators do not manually reconstruct private paths.
+- AC-005: Implement local commits use the canonical commit owner without an
+  archived SDLC task-finish transition. Bind one immutable Implement task to the
+  real root receipt and human origin. Register exact same-repository native
+  execution worktrees and finite named slice allowances below that task; never
+  overwrite the origin grant or manufacture another root receipt. Each allowance
+  binds its worktree/ref, predecessor and explicit file scope and admits one
+  idempotent local commit. Workers do not allocate authority or commit directly.
+  Unregistered, foreign, replaced, default-branch or closed execution refuses.
+  Human checkout capture requires its separately explicit scoped allowance.
+
+- AC-005a: Archived workflow claims and deadlines remain historical evidence.
+  They cannot authorize new Implement effects, require an absent engine, or be
+  converted into a new native execution grant. Existing ordinary Worktree
+  ownership still prevents conflicting mutations.
+
 - AC-006: Interrupted execution can adopt only an exact staged state or exact
   direct-child commit, including from a fresh explicit invocation after the
   commit completed but claim persistence did not; a hook-modified committed
   tree remains review-required until that clean exact direct child is
-  explicitly reviewed, while merge commits, new dirt, failed hooks without a
+  explicitly reviewed, while merge commits, unexpected dirt, failed hooks without a
   commit, ref movement, or identity drift invalidate the attempt without reset, amend,
   unstage, or duplicate commit. Only proven no-commit failures at the unchanged
   authorized base may retry under the same task.
 
 - AC-007: One root-task grant binds the original receipt, requested action,
   native session, repository/worktree and selected targets before Git history
-  changes. `commit` and `commit-push` permit one actual local commit, including
+  changes. `commit` and `commit-push` permit one actual local commit per standalone task, including
   safe corrected no-commit retries; `create-pr` permits successive reviewed
   branch-owned repairs until completion. An unrelated turn does not revoke
-  an active task. Every attempt retains a fresh exact-tree claim and normal hooks.
+  an active task. Implement uses separately registered finite slice allowances without lifting
+  this standalone limit. Every attempt retains a fresh exact-tree claim and normal hooks.
 - AC-008: Clean/no-op tasks can begin and finish without a commit. Completion
   and cancellation permanently close task authority. Cancellation retires proven
   unused claims while permitting metadata-only review of actual commits. Unknown effects and
@@ -1269,9 +1262,16 @@ Agentic SDLC, or transaction-owned safety.
 
 - AC-014: The canonical owner binds private review execution to the original immutable receipt/grant, exact PR and frozen head/base. Subordinate execution has no independent root authority. Serialize source/delegated effects, prevent competing parent mutations, preserve recovery journals and reject forged, substituted, closed or stale execution contexts. Completion verifies delegated publication independently of caller dirt.
 
+- AC-015: Explicit file scope is immutable at task/slice admission and cannot
+  be supplied or broadened during execute. Reject directories, traversal, Git
+  pathspec expressions, symlink ancestors, submodules and unsupported index
+  layouts. Normal hooks remain enabled. Interrupted scoped execution adopts
+  only its exact original/staged index or exact committed result with the
+  preserved remainder; never restore an entire old index over concurrent work.
+
 #### Negative Criteria
 
-- NC-001: Raw `git add`, path-scoped staging, `git add .`, composed or wrapped
+- NC-001: Raw `git add`, owner-external scoped staging, `git add .`, composed or wrapped
   helper commands, alternate helpers, untrusted helper bytes, non-PATH or
   non-Python-family interpreters, stale sessions,
   claim replay, malformed Worktree ownership/coordination records, and
@@ -5341,14 +5341,25 @@ headroom without interfering with unrelated applications.
   hooks, roles, integrations and existing instruction text. An aligned repeat
   makes no writes or new backups.
 
-- AC-006: Global-context-management owns CPU measurement, admission policy and
-  resource-monitoring guidance alongside memory. New heavy admission requires a
-  fresh physical-host observation and one-minute runnable load below 80 percent
-  of logical CPU count. Unknown, stale, invalid or overridden CPU measurements
-  deny new heavy launches. Reobserve after bounded pressure waits; let healthy
-  existing work finish. Workflow owners consume these shared checks alongside
-  their task, native-slot and frozen memory limits without duplicating CPU policy.
-  The sampled 20 percent load margin is not guaranteed idle CPU or reserved cores.
+- AC-006: Global-context-management owns CPU measurement and admission alongside
+  memory. New heavy work requires fresh physical-host measurements with at least
+  20 percent measured idle CPU capacity. A reading above 80 percent utilization
+  defers the launch while observing for at most 60 seconds from the first high
+  reading. Two consecutive complete readings at or below 80 percent permit
+  recovery within that fixed deadline; transient dips never extend it. Timeout
+  blocks the launch. Unknown, stale, invalid or overridden measurements fail
+  closed; memory is refreshed while waiting and its independent 2 GiB stop floor
+  remains immediate. Healthy running work may finish; CPU admission never kills
+  jobs. Workflow owners consume the shared policy without duplicating it. This
+  sampled headroom target is not reserved CPU, an OS requirement or a guarantee
+  against sudden unrelated load. Repeated calls cannot grant launch permission
+  during high CPU, and no daemon or shared history ledger is introduced.
+
+- AC-007: Classify the complete proposed workload using comparable observed
+  scope, startup/build work and concurrency. A measured small constituent does
+  not establish that a new combined batch is lightweight. Without comparable
+  evidence, require the existing fresh CPU admission before launch; preserve
+  legitimate measured lightweight work and independent memory supervision.
 
 #### Negative Criteria
 
@@ -7418,17 +7429,24 @@ Do not infer whole-project delivery or unattended execution.
 #### User Story
 
 A laptop user can remove every SDLC skill and still use Implement for ordinary
-brownfield development in the current checkout with Codex or Claude.
+brownfield development in isolated Git worktrees with Codex or Claude while
+the human checkout remains available for independent edits and commits.
 
 #### Acceptance Criteria
 
 - AC-001: Implement has no required SDLC instruction, script, hook, runtime,
-  registry, database, controller, worktree or cached-runtime dependency.
+  registry, database, controller, managed-worktree engine or cached-runtime
+  dependency. Native Git worktrees provide isolation.
 - AC-002: Existing public session actions remain explicit-only instructions;
   they require no lifecycle stages, formal increment contracts or invented
   retry budgets. Respect explicit limits and preserve real failure evidence.
-- AC-003: Direct current-checkout editing is the default. Optional independent
-  workers retain the soft ceiling of eight and actual host/resource limits.
+- AC-003: Before repository writes, establish one owned persistent baseline
+  worktree/branch and a separate integration candidate. Keep the accepted
+  baseline clean and unchanged while a slice is developed and validated. Every
+  writing worker has a separate worktree and exact assignment commit/scope.
+  Keep the existing soft ceiling of eight executing workers and stricter actual
+  native/resource limits; the lead still consumes host capacity.
+
 - AC-004: Installation, generic hooks, ordinary spec publication and default
   Implement verification operate with all sdlc-* source and installed folders
   absent, with no ambient or cached fallback.
@@ -7442,6 +7460,97 @@ brownfield development in the current checkout with Codex or Claude.
   separate from the ordinary Implement verification profile.
 - AC-008: Scoped installations preserve unrelated skills and hooks. Distinguish
   source checks, installation parity and actual fresh-session evidence.
+
+- AC-009: Preserve the human checkout, index, branch and unrelated work. A
+  dirty baseline does not require cleanup: capture only authorized working
+  inputs coherently, including deletions and untracked files, or report the
+  specific ambiguity. Later human edits and commits do not block owned work.
+- AC-010: Integrate each worker delta against its recorded starting snapshot
+  serially into the lead worktree. Detect conflicts and preserve prior lead
+  changes. Never silently copy a whole dirty worker tree over the lead.
+- AC-011: Long checks use immutable candidate inputs captured once from owned
+  work, with evidence bound to that candidate. Freeze only the candidate, not
+  the human checkout or all independent implementation.
+- AC-012: Accepted Implement authority includes local slice commits and
+  cleanup of its owned temporary trees/branches unless explicitly restricted.
+  Use the canonical commit owner and frozen scope. Promote only an exact
+  validated candidate into the Implement baseline. Human delivery requires its
+  recorded authority and fresh conflict checks; no push/PR/deployment is implied.
+  Ordinary-worktree scoped installation requires no archived engine.
+
+- AC-013: During active work, give concise progress at meaningful milestones,
+  every complete lead-accepted slice and on request, using the accepted scope
+  and its existing unit names or IDs. Name
+  the completion boundary; distinguish accepted work from partial work, observed
+  activity, blockers and next action. Small tasks need only a sentence; long
+  active work also gets a report about every 30 minutes since the last full
+  report, at normal execution opportunities. Shorter host updates stay separate.
+  Full reports also show currently executing delegated workers and the configured
+  soft ceiling, using one current status observation and the dispatch counting
+  rule. Exclude the lead and idle/completed handles; label unavailable, partial
+  or stale observations. Unused soft capacity is not guaranteed native capacity.
+- AC-014: Reuse the existing private checkpoint and evidence. Establish a known
+  count once, then apply accepted changes without duplicate counting. Preserve
+  the scope basis, explain scope changes or reopened acceptance, and label stale
+  or unknown counts. Test totals and worker reports are not completed units.
+- AC-015: Reporting adds no tracker, files, schema, script, hook, timer, service,
+  mandatory percentage, ETA, historical audit or execution gate. Status stays
+  read-only; missing counts do not delay useful authorized work.
+- AC-016: Prefix every implementation progress or status report, including brief
+  updates and completion/handoff, with the execution host's current local clock
+  time and time zone, including the UTC offset. Read the clock at report time;
+  do not infer it from the user's location or reuse an earlier report timestamp.
+  If unavailable, label the missing time or zone and continue. Help remains
+  tool-free after the skill loads.
+- AC-017: Encountered skill, hook or helper defects and missing required steps
+  receive causal diagnosis through troubleshoot and source-first repair through
+  global-context-management. Repair in owned isolated worktrees, align changed
+  skills with align-skill, validate, install through the scoped owner, verify
+  activation and resume the original task. Preserve real denials, failed
+  evidence, budgets and consumer coordination; reuse existing task authority.
+- AC-018: Authorized human delivery reconciles the task delta against current
+  destination inputs in isolation, preserving unrelated project bytes and
+  staged/unstaged entries. Controlled scoped capture and delivery commits are
+  allowed within recorded authority; code editing stays in owned worktrees.
+  Fresh destination/ref/preimage checks reject drift; verified duplicate delivery
+  is a no-op. A dirty unrelated project never becomes implicit commit scope.
+
+- AC-019: Dispatch dependency-ready parallel work within the current slice,
+  with existing capacity and ownership checks. At its boundary stop dispatch,
+  finish/resolve all lanes, integrate serially, validate the combined candidate,
+  commit, promote the clean owned baseline and retire the slice workers and
+  branches before starting another slice. Unknown cleanup retains the slice and
+  its evidence; do not launch a new slice to hide a growing backlog.
+
+- AC-020: Use the accepted plan as the backlog and its existing task IDs or
+  references as the queue identity. Keep only a concise dispatch view in the
+  existing private checkpoint when available: task, prerequisites, observed
+  state and owner,
+  plus scarce resources or a waiting reason when relevant. Derive serial and
+  parallel execution from dependencies and conflicts, not separate fixed flags.
+  One lead owns assignments; prevent duplicate active ownership and reconcile
+  ambiguous launches before retrying. Missing dependencies or cycles hold the
+  affected work while independent ready work in the same slice continues. No queue service,
+  database, new state schema or duplicate full-plan ledger is required. Missing
+  checkpoint access does not block work or authorize a fallback queue file.
+
+- AC-021: Cleanup requires exact registered path/ref identity, ownership,
+  current consumer quiescence, delivered or explicitly superseded content and
+  recoverability. Inventory staged/unstaged/untracked/ignored content and nested
+  repositories. Preserve secrets only through their proper protected owner.
+  Clear only exact reconciled remnants in a retiring tree, then use non-forced
+  native worktree removal. Never blanket-clean/reset, follow symlinks, remove the
+  parent directory or delete unrelated refs. Verify each removal independently.
+- AC-022: A finite explicit recovery may consolidate existing linked worktrees
+  and associated obsolete branches to the human baseline, ending with zero
+  additional linked trees/related refs. Preserve unrelated local branches,
+  remote refs and other-project human edits. Future slice boundaries retain
+  one owned baseline; final task delivery retires it when safe.
+- AC-023: Continue resumes the existing objective and pending integration,
+  promotion or cleanup, revalidating actual effects and preserving acceptance
+  boundaries/failure budgets. Extend the existing private checkpoint with
+  exact baseline/candidate/delivery/cleanup identities, not a scheduler or
+  duplicate lifecycle database. Status/help remain read-only.
 
 #### Negative Criteria
 
@@ -7612,5 +7721,58 @@ checkpoints; enrollment rejection; existing release and reconciliation suites.
 Separate source, installed runtime and live publication evidence.
 
 <!-- /REQUIREMENT: REQ-102 -->
+<!-- REQUIREMENT: REQ-103 status=active priority=P0 type=feature -->
+### REQ-103: Manually invoked safe disk cleanup
+
+#### User Story
+
+Developers on macOS and Linux need an explicit disk cleanup skill that frees
+verified disposable storage without disturbing current projects, agent sessions,
+configured MCP tools or required recovery evidence.
+
+#### Acceptance Criteria
+
+- AC-001: Explicit invocation always reviews candidates and cleans proven safe
+  classes; 50 GB available is a warning, not an invocation or cleanup gate.
+- AC-002: Help is tool-free and report-only performs no cleanup. Native Codex
+  and Claude metadata disable implicit invocation.
+- AC-003: Cleanup ranks caches, unused Docker data and finished-work artifacts
+  before agent histories. Preserve task-state summaries and active or paused work.
+- AC-004: Unknown safety remains protected. Verified-inactive unique history
+  and unfamiliar cleanup classes require an exact disposition decision.
+- AC-005: Revalidate identities, dependencies, ownership, quiescence and full
+  native-operation effects; reject unsafe links, mounts and stale evidence.
+- AC-006: Report observed free-space changes separately from allocation estimates.
+  Install only the new skill without changing existing hooks or skills.
+- AC-007: Every ranked filesystem item shows its observed folder path, allocated
+  estimate and disposition. Home-relative display defines the home prefix and
+  preserves the full suffix. Grouped rows list all contributing paths unless
+  their measurement covers the complete shared parent. Native managed objects
+  retain their names or IDs separately from host storage paths; unknown paths
+  are explicit rather than inferred. Public examples use synthetic paths.
+
+#### Negative Criteria
+
+- NC-001: No scheduler, blanket cache/Docker deletion, automatic process stops,
+  forced lock removal, system-storage deletion or automatic session deletion.
+- NC-002: Age, names, missing open files or a user approval alone do not prove safety.
+- NC-003: Do not embed personal paths, historical IDs or secret config contents.
+
+#### Validation Method
+
+Validate native invocation controls, catalog integration and source/install parity.
+
+#### Test Method
+
+Use disposable filesystem fixtures and mocked native responses on macOS and Linux;
+exercise stale targets, mount boundaries, dependency holds and partial failure.
+
+#### Evaluation Method
+
+Keep static, installation, native trigger and comparative quality evidence separate;
+unavailable native evidence is not a pass. Never test deletion on real user data.
+
+<!-- /REQUIREMENT: REQ-103 -->
+
 <!-- maintain-project-specs:requirements:end -->
 <!-- markdownlint-enable MD001 MD024 -->

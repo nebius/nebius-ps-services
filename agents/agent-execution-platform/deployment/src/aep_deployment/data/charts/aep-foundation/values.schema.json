@@ -1,0 +1,183 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "deployment_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "not": {"pattern": "[\\x00-\\x1f\\x7f]"}
+    },
+    "owner_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "not": {"pattern": "[\\x00-\\x1f\\x7f]"}
+    },
+    "cluster_binding": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "not": {"pattern": "[\\x00-\\x1f\\x7f]"}
+    },
+    "instance_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "not": {"pattern": "[\\x00-\\x1f\\x7f]"}
+    },
+    "release_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 53,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+    },
+    "release_namespace": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+    },
+    "project_namespace_prefix": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20,
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "namespaces": {
+      "type": "object",
+      "properties": {
+        "control": {
+          "$ref": "#/definitions/namespace"
+        },
+        "integrations": {
+          "$ref": "#/definitions/namespace"
+        },
+        "data": {
+          "$ref": "#/definitions/namespace"
+        },
+        "temporal": {
+          "$ref": "#/definitions/namespace"
+        },
+        "observability": {
+          "$ref": "#/definitions/namespace"
+        }
+      },
+      "required": [
+        "control",
+        "integrations",
+        "data",
+        "temporal",
+        "observability"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "deployment_id",
+    "owner_id",
+    "cluster_binding",
+    "instance_id",
+    "release_name",
+    "release_namespace",
+    "project_namespace_prefix",
+    "namespaces"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "namespace": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 63,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+        },
+        "hard": {
+          "type": "object",
+          "properties": {
+            "requests.cpu": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 17,
+              "pattern": "^(0|[1-9][0-9]*)m$"
+            },
+            "limits.cpu": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 17,
+              "pattern": "^(0|[1-9][0-9]*)m$"
+            },
+            "requests.memory": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16,
+              "pattern": "^(0|[1-9][0-9]*)$"
+            },
+            "limits.memory": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16,
+              "pattern": "^(0|[1-9][0-9]*)$"
+            },
+            "requests.ephemeral-storage": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16,
+              "pattern": "^(0|[1-9][0-9]*)$"
+            },
+            "limits.ephemeral-storage": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16,
+              "pattern": "^(0|[1-9][0-9]*)$"
+            },
+            "pods": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16,
+              "pattern": "^(0|[1-9][0-9]*)$"
+            },
+            "count/jobs.batch": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16,
+              "pattern": "^(0|[1-9][0-9]*)$"
+            },
+            "persistentvolumeclaims": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16,
+              "pattern": "^(0|[1-9][0-9]*)$"
+            },
+            "requests.storage": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16,
+              "pattern": "^(0|[1-9][0-9]*)$"
+            }
+          },
+          "required": [
+            "requests.cpu",
+            "limits.cpu",
+            "requests.memory",
+            "limits.memory",
+            "requests.ephemeral-storage",
+            "limits.ephemeral-storage",
+            "pods",
+            "count/jobs.batch",
+            "persistentvolumeclaims",
+            "requests.storage"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "name",
+        "hard"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

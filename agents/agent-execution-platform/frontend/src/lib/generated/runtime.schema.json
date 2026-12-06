@@ -1,6 +1,111 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "AccessGroup": {
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "group_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "revision": { "type": "integer", "minimum": 0 },
+        "owner_scope": { "$ref": "#/$defs/AccessScope" }
+      },
+      "required": ["tenant_id", "group_id", "name", "revision", "owner_scope"],
+      "additionalProperties": false
+    },
+    "AccessGroupCreate": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 512 }
+      },
+      "required": ["name"],
+      "additionalProperties": false
+    },
+    "AccessGroupPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AccessGroup" },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "next_cursor": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["items", "next_cursor"],
+      "additionalProperties": false
+    },
+    "AccessGroupUpdate": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "expected_revision": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["name", "expected_revision"],
+      "additionalProperties": false
+    },
+    "AccessMembership": {
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "group_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "user_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "revision": { "type": "integer", "minimum": 0 },
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 512 }
+      },
+      "required": [
+        "tenant_id",
+        "group_id",
+        "user_id",
+        "revision",
+        "display_name"
+      ],
+      "additionalProperties": false
+    },
+    "AccessMembershipCommand": {
+      "type": "object",
+      "properties": {
+        "user_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "member": { "type": "boolean" },
+        "expected_revision": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["user_id", "member", "expected_revision"],
+      "additionalProperties": false
+    },
+    "AccessMembershipPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AccessMembership" },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "next_cursor": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["items", "next_cursor"],
+      "additionalProperties": false
+    },
+    "AccessMutationReceipt": {
+      "type": "object",
+      "properties": {
+        "resource_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "revision": { "type": "integer", "minimum": 0 },
+        "authorization_revision": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["resource_id", "revision", "authorization_revision"],
+      "additionalProperties": false
+    },
     "AccessProject": {
       "type": "object",
       "properties": {
@@ -64,6 +169,720 @@
       },
       "required": ["items", "next_cursor"],
       "additionalProperties": false
+    },
+    "AccessRevisionCommand": {
+      "type": "object",
+      "properties": {
+        "expected_revision": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["expected_revision"],
+      "additionalProperties": false
+    },
+    "AccessRole": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "role_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "kind": { "enum": ["builtin", "custom"] },
+        "scope": { "enum": ["platform", "tenant", "project"] },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "platform.tenants.manage",
+              "platform.recovery.manage",
+              "platform.environment.manage",
+              "tenant.access.manage",
+              "tenant.federation.manage",
+              "tenant.agent.manage",
+              "tenant.audit.read",
+              "chat.use",
+              "task.start",
+              "case.read",
+              "case.contribute",
+              "task.cancel",
+              "approval.decide",
+              "tenant.projects.create",
+              "tenant.projects.manage",
+              "project.access.manage",
+              "project.lifecycle.manage",
+              "project.agents.read",
+              "project.agents.manage",
+              "project.models.read",
+              "project.models.manage",
+              "project.integrations.read",
+              "project.integrations.manage",
+              "project.credentials.manage",
+              "project.audit.read",
+              "project.view",
+              "project.tools.install",
+              "project.tools.manage",
+              "tenant.tools.manage",
+              "project.runs.read",
+              "project.runs.create",
+              "project.runs.steer",
+              "project.runs.cancel",
+              "project.tools.read",
+              "project.models.use",
+              "tenant.models.manage",
+              "tenant.credentials.manage",
+              "project.repositories.read",
+              "project.repositories.write",
+              "project.repositories.merge",
+              "project.builds.execute",
+              "project.artifacts.read",
+              "project.artifacts.publish",
+              "project.releases.publish",
+              "project.workspaces.read",
+              "project.workspaces.create",
+              "project.workspaces.write",
+              "project.workspaces.tools.configure",
+              "project.workspaces.agents.configure",
+              "project.workspaces.authorize",
+              "project.specifications.read",
+              "project.specifications.write",
+              "project.specifications.accept",
+              "project.workspaces.share",
+              "project.workspaces.manage",
+              "project.workspaces.export",
+              "project.automations.read",
+              "project.automations.manage",
+              "project.runs.pause",
+              "project.runs.resume"
+            ]
+          },
+          "maxItems": 53,
+          "uniqueItems": true
+        },
+        "revision": { "type": "integer", "minimum": 0 }
+      },
+      "required": [
+        "tenant_id",
+        "role_id",
+        "name",
+        "kind",
+        "scope",
+        "permissions",
+        "revision"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "custom" } } },
+          "then": {
+            "properties": {
+              "scope": { "enum": ["tenant", "project"] },
+              "tenant_id": { "type": "string", "minLength": 1 },
+              "permissions": {
+                "items": {
+                  "enum": [
+                    "tenant.agent.manage",
+                    "tenant.audit.read",
+                    "chat.use",
+                    "task.start",
+                    "case.read",
+                    "case.contribute",
+                    "task.cancel",
+                    "approval.decide",
+                    "project.agents.read",
+                    "project.agents.manage",
+                    "project.models.read",
+                    "project.models.manage",
+                    "project.integrations.read",
+                    "project.integrations.manage",
+                    "project.credentials.manage",
+                    "project.audit.read",
+                    "project.view",
+                    "project.tools.install",
+                    "project.tools.manage",
+                    "tenant.tools.manage",
+                    "project.runs.read",
+                    "project.runs.create",
+                    "project.runs.steer",
+                    "project.runs.cancel",
+                    "project.tools.read",
+                    "project.models.use",
+                    "tenant.models.manage",
+                    "tenant.credentials.manage",
+                    "project.repositories.read",
+                    "project.repositories.write",
+                    "project.repositories.merge",
+                    "project.builds.execute",
+                    "project.artifacts.read",
+                    "project.artifacts.publish",
+                    "project.releases.publish",
+                    "project.workspaces.read",
+                    "project.workspaces.create",
+                    "project.workspaces.write",
+                    "project.workspaces.tools.configure",
+                    "project.workspaces.agents.configure",
+                    "project.workspaces.authorize",
+                    "project.specifications.read",
+                    "project.specifications.write",
+                    "project.specifications.accept",
+                    "project.workspaces.share",
+                    "project.workspaces.manage",
+                    "project.workspaces.export",
+                    "project.automations.read",
+                    "project.automations.manage",
+                    "project.runs.pause",
+                    "project.runs.resume"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "scope": { "const": "platform" } } },
+          "then": {
+            "properties": {
+              "kind": { "const": "builtin" },
+              "tenant_id": { "type": "null" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "builtin" } } },
+          "then": {
+            "oneOf": [
+              {
+                "properties": {
+                  "role_id": { "const": "platform-administrator" },
+                  "scope": { "const": "platform" },
+                  "permissions": {
+                    "const": [
+                      "platform.tenants.manage",
+                      "platform.recovery.manage",
+                      "platform.environment.manage"
+                    ]
+                  },
+                  "tenant_id": { "type": "null" }
+                }
+              },
+              {
+                "properties": {
+                  "role_id": { "const": "tenant-administrator" },
+                  "scope": { "const": "tenant" },
+                  "permissions": {
+                    "const": [
+                      "tenant.access.manage",
+                      "tenant.federation.manage",
+                      "tenant.audit.read",
+                      "tenant.projects.create",
+                      "tenant.projects.manage",
+                      "tenant.tools.manage"
+                    ]
+                  },
+                  "tenant_id": { "type": "null" }
+                }
+              },
+              {
+                "properties": {
+                  "role_id": { "const": "agent-administrator" },
+                  "scope": { "const": "tenant" },
+                  "permissions": { "const": ["tenant.agent.manage"] },
+                  "tenant_id": { "type": "null" }
+                }
+              },
+              {
+                "properties": {
+                  "role_id": { "const": "user" },
+                  "scope": { "const": "project" },
+                  "permissions": {
+                    "const": [
+                      "chat.use",
+                      "task.start",
+                      "case.read",
+                      "case.contribute",
+                      "task.cancel",
+                      "project.view"
+                    ]
+                  },
+                  "tenant_id": { "type": "null" }
+                }
+              },
+              {
+                "properties": {
+                  "role_id": { "const": "approver" },
+                  "scope": { "const": "project" },
+                  "permissions": {
+                    "const": ["approval.decide", "project.view"]
+                  },
+                  "tenant_id": { "type": "null" }
+                }
+              },
+              {
+                "properties": {
+                  "role_id": { "const": "auditor" },
+                  "scope": { "const": "tenant" },
+                  "permissions": { "const": ["tenant.audit.read"] },
+                  "tenant_id": { "type": "null" }
+                }
+              },
+              {
+                "properties": {
+                  "role_id": { "const": "project-creator" },
+                  "scope": { "const": "tenant" },
+                  "permissions": { "const": ["tenant.projects.create"] },
+                  "tenant_id": { "type": "null" }
+                }
+              },
+              {
+                "properties": {
+                  "role_id": { "const": "project-administrator" },
+                  "scope": { "const": "project" },
+                  "permissions": {
+                    "const": [
+                      "project.view",
+                      "project.access.manage",
+                      "project.lifecycle.manage",
+                      "project.audit.read",
+                      "project.tools.install",
+                      "project.tools.manage",
+                      "project.tools.read",
+                      "project.workspaces.read",
+                      "project.workspaces.create",
+                      "project.workspaces.write",
+                      "project.workspaces.tools.configure",
+                      "project.workspaces.agents.configure",
+                      "project.workspaces.authorize",
+                      "project.specifications.read",
+                      "project.specifications.write",
+                      "project.specifications.accept"
+                    ]
+                  },
+                  "tenant_id": { "type": "null" }
+                }
+              },
+              {
+                "properties": {
+                  "role_id": { "const": "project-viewer" },
+                  "scope": { "const": "project" },
+                  "permissions": {
+                    "const": ["project.view", "case.read", "project.runs.read"]
+                  },
+                  "tenant_id": { "type": "null" }
+                }
+              },
+              {
+                "properties": {
+                  "role_id": { "const": "run-operator" },
+                  "scope": { "const": "project" },
+                  "permissions": {
+                    "const": [
+                      "project.view",
+                      "project.runs.read",
+                      "project.runs.create",
+                      "project.runs.steer",
+                      "project.runs.cancel",
+                      "project.agents.read",
+                      "project.models.read",
+                      "project.models.use",
+                      "project.workspaces.read",
+                      "project.workspaces.create",
+                      "project.workspaces.write",
+                      "project.workspaces.tools.configure",
+                      "project.workspaces.agents.configure",
+                      "project.workspaces.authorize",
+                      "project.specifications.read",
+                      "project.specifications.write",
+                      "project.specifications.accept"
+                    ]
+                  },
+                  "tenant_id": { "type": "null" }
+                }
+              },
+              {
+                "properties": {
+                  "role_id": { "const": "project-agent-administrator" },
+                  "scope": { "const": "project" },
+                  "permissions": {
+                    "const": [
+                      "project.view",
+                      "project.agents.read",
+                      "project.agents.manage"
+                    ]
+                  },
+                  "tenant_id": { "type": "null" }
+                }
+              },
+              {
+                "properties": {
+                  "role_id": { "const": "model-administrator" },
+                  "scope": { "const": "project" },
+                  "permissions": {
+                    "const": [
+                      "project.view",
+                      "project.models.read",
+                      "project.models.manage"
+                    ]
+                  },
+                  "tenant_id": { "type": "null" }
+                }
+              },
+              {
+                "properties": {
+                  "role_id": { "const": "integration-administrator" },
+                  "scope": { "const": "project" },
+                  "permissions": {
+                    "const": [
+                      "project.view",
+                      "project.integrations.read",
+                      "project.integrations.manage"
+                    ]
+                  },
+                  "tenant_id": { "type": "null" }
+                }
+              },
+              {
+                "properties": {
+                  "role_id": { "const": "credential-administrator" },
+                  "scope": { "const": "project" },
+                  "permissions": {
+                    "const": [
+                      "project.view",
+                      "project.credentials.manage",
+                      "project.models.read",
+                      "project.integrations.read"
+                    ]
+                  },
+                  "tenant_id": { "type": "null" }
+                }
+              },
+              {
+                "properties": {
+                  "role_id": { "const": "tool-administrator" },
+                  "scope": { "const": "project" },
+                  "permissions": {
+                    "const": [
+                      "project.view",
+                      "project.tools.read",
+                      "project.tools.install",
+                      "project.tools.manage"
+                    ]
+                  },
+                  "tenant_id": { "type": "null" }
+                }
+              },
+              {
+                "properties": {
+                  "role_id": { "const": "project-auditor" },
+                  "scope": { "const": "project" },
+                  "permissions": {
+                    "const": ["project.view", "project.audit.read"]
+                  },
+                  "tenant_id": { "type": "null" }
+                }
+              },
+              {
+                "properties": {
+                  "role_id": { "const": "tenant-model-administrator" },
+                  "scope": { "const": "tenant" },
+                  "permissions": { "const": ["tenant.models.manage"] },
+                  "tenant_id": { "type": "null" }
+                }
+              },
+              {
+                "properties": {
+                  "role_id": { "const": "tenant-credential-administrator" },
+                  "scope": { "const": "tenant" },
+                  "permissions": { "const": ["tenant.credentials.manage"] },
+                  "tenant_id": { "type": "null" }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": { "properties": { "scope": { "const": "project" } } },
+          "then": {
+            "properties": {
+              "permissions": {
+                "items": {
+                  "enum": [
+                    "chat.use",
+                    "task.start",
+                    "case.read",
+                    "case.contribute",
+                    "task.cancel",
+                    "approval.decide",
+                    "project.access.manage",
+                    "project.lifecycle.manage",
+                    "project.agents.read",
+                    "project.agents.manage",
+                    "project.models.read",
+                    "project.models.manage",
+                    "project.integrations.read",
+                    "project.integrations.manage",
+                    "project.credentials.manage",
+                    "project.audit.read",
+                    "project.view",
+                    "project.tools.install",
+                    "project.tools.manage",
+                    "project.runs.read",
+                    "project.runs.create",
+                    "project.runs.steer",
+                    "project.runs.cancel",
+                    "project.tools.read",
+                    "project.models.use",
+                    "project.repositories.read",
+                    "project.repositories.write",
+                    "project.repositories.merge",
+                    "project.builds.execute",
+                    "project.artifacts.read",
+                    "project.artifacts.publish",
+                    "project.releases.publish",
+                    "project.workspaces.read",
+                    "project.workspaces.create",
+                    "project.workspaces.write",
+                    "project.workspaces.tools.configure",
+                    "project.workspaces.agents.configure",
+                    "project.workspaces.authorize",
+                    "project.specifications.read",
+                    "project.specifications.write",
+                    "project.specifications.accept",
+                    "project.workspaces.share",
+                    "project.workspaces.manage",
+                    "project.workspaces.export",
+                    "project.automations.read",
+                    "project.automations.manage",
+                    "project.runs.pause",
+                    "project.runs.resume"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "scope": { "const": "tenant" } } },
+          "then": {
+            "properties": {
+              "permissions": {
+                "items": {
+                  "enum": [
+                    "tenant.access.manage",
+                    "tenant.federation.manage",
+                    "tenant.agent.manage",
+                    "tenant.audit.read",
+                    "tenant.projects.create",
+                    "tenant.projects.manage",
+                    "tenant.tools.manage",
+                    "tenant.models.manage",
+                    "tenant.credentials.manage"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "AccessRoleAssignment": {
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "assignment_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "group_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "role_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "scope": { "$ref": "#/$defs/AccessScope" },
+        "revision": { "type": "integer", "minimum": 0 }
+      },
+      "required": [
+        "tenant_id",
+        "assignment_id",
+        "group_id",
+        "role_id",
+        "scope",
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "AccessRoleAssignmentCreate": {
+      "type": "object",
+      "properties": {
+        "group_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "role_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "scope": { "$ref": "#/$defs/AccessScope" }
+      },
+      "required": ["group_id", "role_id", "scope"],
+      "additionalProperties": false
+    },
+    "AccessRoleAssignmentPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AccessRoleAssignment" },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "next_cursor": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["items", "next_cursor"],
+      "additionalProperties": false
+    },
+    "AccessRolePage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AccessRole" },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "next_cursor": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["items", "next_cursor"],
+      "additionalProperties": false
+    },
+    "AccessScope": {
+      "type": "object",
+      "properties": {
+        "kind": { "enum": ["tenant", "project"] },
+        "application_project_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["kind", "application_project_id"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "tenant" } } },
+          "then": {
+            "properties": { "application_project_id": { "type": "null" } }
+          },
+          "else": {
+            "properties": {
+              "application_project_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        }
+      ]
+    },
+    "AgentAuthoringOptions": {
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "source": { "const": "startup_configuration" },
+        "release_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "declared_configuration_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "deployment_profile_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "projection_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "resource_profiles": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "$ref": "#/$defs/AgentResourceOption" }
+        },
+        "budget_profiles": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/AgentBudgetProfile" }
+        },
+        "qualified_for_runtime": { "const": false }
+      },
+      "required": [
+        "tenant_id",
+        "application_project_id",
+        "source",
+        "release_id",
+        "declared_configuration_digest",
+        "deployment_profile_sha256",
+        "projection_sha256",
+        "resource_profiles",
+        "budget_profiles",
+        "qualified_for_runtime"
+      ],
+      "additionalProperties": false,
+      "description": "Current-authorized, bounded choices from one immutable startup profile. Sorted by profile_id. projection_sha256 binds canonical JSON of this complete scoped response excluding that field. Declared configuration identity and content hashes do not prove signed or active configuration. No default or generation is inferred."
+    },
+    "AgentBudgetProfile": {
+      "type": "object",
+      "properties": {
+        "profile_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "max_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "max_tool_calls": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "max_cost_microunits": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "currency": { "const": "USD" },
+        "max_children": { "type": "integer", "minimum": 0, "maximum": 6 },
+        "max_parallel_children": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "max_model_steps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "max_duration_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "profile_id",
+        "max_tokens",
+        "max_tool_calls",
+        "max_cost_microunits",
+        "currency",
+        "max_children",
+        "max_parallel_children",
+        "max_model_steps",
+        "max_duration_ms"
+      ],
+      "additionalProperties": false,
+      "description": "Signed deployment-owned per-task ceiling; activation resolves exact profile. Run/task admission clamps against remaining parent/project/tenant/provider budgets and deadlines; this profile grants no spending authority. Parallel children cannot exceed total children."
     },
     "AgentConnectionBinding": {
       "type": "object",
@@ -355,6 +1174,17 @@
         "entitlement_required"
       ],
       "additionalProperties": false
+    },
+    "AgentResourceOption": {
+      "type": "object",
+      "properties": {
+        "profile_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "requests": { "$ref": "#/$defs/ResourceQuantities" },
+        "limits": { "$ref": "#/$defs/ResourceQuantities" }
+      },
+      "required": ["profile_id", "requests", "limits"],
+      "additionalProperties": false,
+      "description": "Allowlisted runtime resource choice from explicit startup configuration. No admission, reservation or runtime qualification."
     },
     "AgentSafeguards": {
       "type": "object",
@@ -821,6 +1651,177 @@
       "required": ["billing_class", "tokens"],
       "additionalProperties": false
     },
+    "Case": {
+      "type": "object",
+      "properties": {
+        "case_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "generation": { "type": "integer", "minimum": 1 },
+        "objective_revision": { "type": "integer", "minimum": 1 },
+        "phase": {
+          "type": "string",
+          "enum": [
+            "action_proposed",
+            "blocked",
+            "canceled",
+            "canceling",
+            "executing",
+            "investigating",
+            "needs_info",
+            "received",
+            "rejected",
+            "resolved",
+            "unresolved",
+            "verifying",
+            "waiting_approval"
+          ]
+        },
+        "execution_health": {
+          "type": "string",
+          "enum": ["healthy", "degraded", "recovery_required"],
+          "description": "Health of the deterministic Case workflow, not evidence of provisioned agents."
+        },
+        "projection_version": { "type": "integer", "minimum": 0 },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "delivery_status": {
+          "type": "string",
+          "enum": [
+            "not_requested",
+            "pending",
+            "delivered",
+            "delayed",
+            "expired",
+            "failed"
+          ]
+        },
+        "jira_binding_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "cleanup_pending": { "type": "boolean" },
+        "events_cursor": { "$ref": "#/$defs/EventCursor" },
+        "cancellation": {
+          "type": "object",
+          "properties": {
+            "cancellation_generation": { "type": "integer", "minimum": 1 },
+            "fence_committed": { "const": true },
+            "admitted_effects_may_complete": { "const": true }
+          },
+          "required": [
+            "cancellation_generation",
+            "fence_committed",
+            "admitted_effects_may_complete"
+          ],
+          "additionalProperties": false
+        },
+        "steering": {
+          "anyOf": [{ "$ref": "#/$defs/WorkSteeringState" }, { "type": "null" }]
+        },
+        "authorization": {
+          "anyOf": [
+            { "$ref": "#/$defs/WorkAuthorizationState" },
+            { "type": "null" }
+          ]
+        },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "run_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "investigation_command_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ],
+          "description": "Null before investigation; otherwise the stored investigate command whose existing receipt distinguishes pending, rejected, unknown and bound outcomes. Retain history and never infer failure from a missing Run."
+        }
+      },
+      "required": [
+        "case_id",
+        "generation",
+        "objective_revision",
+        "phase",
+        "execution_health",
+        "projection_version",
+        "updated_at",
+        "delivery_status",
+        "cleanup_pending",
+        "events_cursor",
+        "steering",
+        "authorization",
+        "application_project_id",
+        "run_id",
+        "investigation_command_id"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": { "investigation_command_id": { "type": "null" } },
+            "required": ["investigation_command_id"]
+          },
+          "then": {
+            "properties": {
+              "run_id": { "type": "null" },
+              "authorization": { "type": "null" },
+              "steering": { "type": "null" }
+            },
+            "not": { "required": ["cancellation"] }
+          }
+        },
+        {
+          "if": {
+            "properties": { "run_id": { "type": "string" } },
+            "required": ["run_id"]
+          },
+          "then": {
+            "properties": {
+              "investigation_command_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        }
+      ]
+    },
+    "CaseCreate": {
+      "type": "object",
+      "properties": {
+        "message": { "type": "string", "minLength": 1, "maxLength": 16000 },
+        "source_binding_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": ["message", "application_project_id"],
+      "additionalProperties": false,
+      "description": "Ticket-only intake: persist Case, command, receipt and deterministic CaseWorkflow start intent, with no Run, agents or execution reservation. AEP execution availability is not an intake prerequisite."
+    },
+    "CaseMessage": {
+      "type": "object",
+      "properties": {
+        "message": { "type": "string", "minLength": 1, "maxLength": 16000 },
+        "expected_objective_revision": { "type": "integer", "minimum": 1 },
+        "generation": { "type": "integer", "minimum": 1 }
+      },
+      "required": ["message", "expected_objective_revision", "generation"],
+      "additionalProperties": false,
+      "description": "Append information only; no objective change, execution authority or agent provisioning."
+    },
     "CheckVerdict": {
       "type": "object",
       "properties": {
@@ -839,6 +1840,330 @@
       "required": ["criterion_id", "verdict", "evidence_ids", "reason"],
       "additionalProperties": false
     },
+    "CloudWorkspace": {
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "cloud_workspace_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "name": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "owner_principal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "visibility": { "const": "private" },
+        "state": {
+          "type": "string",
+          "enum": ["active", "suspended", "archived", "deleting", "deleted"]
+        },
+        "head_revision_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "capability_selection_revision": { "type": "integer", "minimum": 1 },
+        "created_at": { "type": "string", "format": "date-time" },
+        "accepted_specification_head": {
+          "anyOf": [
+            { "$ref": "#/$defs/SpecificationHeadReference" },
+            { "type": "null" }
+          ]
+        },
+        "lifecycle_revision": { "type": "integer", "minimum": 0 }
+      },
+      "required": [
+        "tenant_id",
+        "application_project_id",
+        "cloud_workspace_id",
+        "name",
+        "owner_principal_id",
+        "visibility",
+        "state",
+        "head_revision_id",
+        "capability_selection_revision",
+        "created_at",
+        "accepted_specification_head",
+        "lifecycle_revision"
+      ],
+      "additionalProperties": false
+    },
+    "CloudWorkspaceCreate": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 }
+      },
+      "required": ["name"],
+      "additionalProperties": false
+    },
+    "CloudWorkspacePage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CloudWorkspace" },
+          "maxItems": 100,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "next_cursor": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["items", "next_cursor"],
+      "additionalProperties": false
+    },
+    "CommandReceipt": {
+      "type": "object",
+      "properties": {
+        "schema_version": { "const": 1 },
+        "command_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "case_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "generation": {
+          "anyOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }]
+        },
+        "sequence": { "type": "integer", "minimum": 1 },
+        "status": {
+          "type": "string",
+          "enum": [
+            "received",
+            "applied",
+            "rejected",
+            "expired",
+            "reconciliation_required"
+          ]
+        },
+        "projection_version": { "type": "integer", "minimum": 0 },
+        "reason_code": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "workflow_binding_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "run_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "command_id",
+        "case_id",
+        "generation",
+        "sequence",
+        "status",
+        "projection_version",
+        "workflow_binding_id",
+        "run_id"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": { "case_id": { "type": "null" } },
+            "required": ["case_id"]
+          },
+          "then": {
+            "properties": {
+              "run_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+              "generation": { "type": "null" }
+            }
+          },
+          "else": {
+            "properties": {
+              "case_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+              "generation": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      ],
+      "description": "One existing command journal: Case-owned commands have a real Case, positive generation and workflow binding, with nullable Run; standalone Run commands require a Run and null Case generation. Ownerless commands are forbidden. Current originating authority precedes replay."
+    },
+    "ConnectionCreate": {
+      "type": "object",
+      "properties": {
+        "environment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "integration_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "identity_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "authentication_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "auth_profile": {
+          "type": "string",
+          "enum": [
+            "none",
+            "service_api_key",
+            "service_oauth",
+            "delegated_oauth",
+            "github_app",
+            "workload_identity",
+            "ssh_key",
+            "smtp_password",
+            "smtp_app_password",
+            "smtp_expiring_token"
+          ]
+        },
+        "destination_binding_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "target": { "$ref": "#/$defs/ServiceTarget" },
+        "smtp_profile": {
+          "anyOf": [
+            { "$ref": "#/$defs/SmtpSubmissionProfile" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": [
+        "environment_id",
+        "target",
+        "integration_profile_id",
+        "identity_id",
+        "authentication_profile_id",
+        "auth_profile",
+        "destination_binding_id",
+        "application_project_id",
+        "smtp_profile"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "auth_profile": { "const": "none" } } },
+          "then": { "properties": { "identity_id": { "type": "null" } } },
+          "else": {
+            "properties": {
+              "identity_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "auth_profile": { "const": "ssh_key" } } },
+          "then": {
+            "properties": {
+              "target": { "properties": { "kind": { "const": "git" } } }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "target": { "properties": { "kind": { "const": "smtp" } } }
+            }
+          },
+          "then": {
+            "properties": {
+              "smtp_profile": { "$ref": "#/$defs/SmtpSubmissionProfile" },
+              "auth_profile": {
+                "enum": [
+                  "smtp_password",
+                  "smtp_app_password",
+                  "smtp_expiring_token",
+                  "service_oauth",
+                  "delegated_oauth"
+                ]
+              }
+            }
+          },
+          "else": { "properties": { "smtp_profile": { "type": "null" } } }
+        },
+        {
+          "if": {
+            "properties": { "auth_profile": { "const": "smtp_password" } }
+          },
+          "then": {
+            "properties": {
+              "target": { "properties": { "kind": { "const": "smtp" } } },
+              "smtp_profile": {
+                "properties": {
+                  "authentication": {
+                    "properties": { "kind": { "const": "password" } }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "auth_profile": { "const": "smtp_app_password" } }
+          },
+          "then": {
+            "properties": {
+              "target": { "properties": { "kind": { "const": "smtp" } } },
+              "smtp_profile": {
+                "properties": {
+                  "authentication": {
+                    "properties": { "kind": { "const": "app_password" } }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "auth_profile": { "const": "smtp_expiring_token" } }
+          },
+          "then": {
+            "properties": {
+              "target": { "properties": { "kind": { "const": "smtp" } } },
+              "smtp_profile": {
+                "properties": {
+                  "authentication": {
+                    "properties": { "kind": { "const": "expiring_token" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
     "ContractIdentity": {
       "type": "object",
       "properties": {
@@ -856,6 +2181,494 @@
         "runtime_event_schema_digest",
         "ui_contract_digest"
       ],
+      "additionalProperties": false
+    },
+    "CredentialConnection": {
+      "type": "object",
+      "properties": {
+        "connection_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "environment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "integration_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "identity_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "authentication_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "auth_profile": {
+          "type": "string",
+          "enum": [
+            "none",
+            "service_api_key",
+            "service_oauth",
+            "delegated_oauth",
+            "github_app",
+            "workload_identity",
+            "ssh_key",
+            "smtp_password",
+            "smtp_app_password",
+            "smtp_expiring_token"
+          ]
+        },
+        "destination_binding_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "approved_configuration_digest": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            { "type": "null" }
+          ]
+        },
+        "generation": { "type": "integer", "minimum": 1 },
+        "authorization_generation": { "type": "integer", "minimum": 1 },
+        "credential_generation": {
+          "anyOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }]
+        },
+        "credential_ref": {
+          "anyOf": [{ "$ref": "#/$defs/SecretRef" }, { "type": "null" }]
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "reserved",
+            "pending",
+            "verifying",
+            "active",
+            "renewing",
+            "reconnect_required",
+            "disabled",
+            "disconnected",
+            "revoked",
+            "reconciliation_required"
+          ]
+        },
+        "granted_scopes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "verified_subject": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "verified_provider_tenant": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "expires_at": {
+          "anyOf": [
+            { "type": "string", "format": "date-time" },
+            { "type": "null" }
+          ]
+        },
+        "last_verified_at": {
+          "anyOf": [
+            { "type": "string", "format": "date-time" },
+            { "type": "null" }
+          ]
+        },
+        "refresh_supported": { "type": "boolean" },
+        "upstream_revocation": {
+          "type": "string",
+          "enum": [
+            "not_requested",
+            "pending",
+            "confirmed",
+            "unsupported",
+            "unknown"
+          ]
+        },
+        "blocking_codes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "application_project_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "workload_identity_binding_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "owner_scope": { "type": "string", "enum": ["project", "tenant"] },
+        "target": { "$ref": "#/$defs/ServiceTarget" },
+        "smtp_profile": {
+          "anyOf": [
+            { "$ref": "#/$defs/SmtpSubmissionProfile" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": [
+        "connection_id",
+        "tenant_id",
+        "environment_id",
+        "target",
+        "integration_profile_id",
+        "identity_id",
+        "authentication_profile_id",
+        "auth_profile",
+        "destination_binding_id",
+        "approved_configuration_digest",
+        "generation",
+        "authorization_generation",
+        "credential_generation",
+        "credential_ref",
+        "state",
+        "granted_scopes",
+        "verified_subject",
+        "verified_provider_tenant",
+        "expires_at",
+        "last_verified_at",
+        "refresh_supported",
+        "upstream_revocation",
+        "blocking_codes",
+        "application_project_id",
+        "workload_identity_binding_id",
+        "owner_scope",
+        "smtp_profile"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "auth_profile": { "const": "none" } } },
+          "then": {
+            "properties": {
+              "identity_id": { "type": "null" },
+              "credential_generation": { "type": "null" },
+              "credential_ref": { "type": "null" },
+              "refresh_supported": { "const": false },
+              "verified_subject": { "type": "null" },
+              "verified_provider_tenant": { "type": "null" },
+              "granted_scopes": { "maxItems": 0 }
+            }
+          },
+          "else": {
+            "properties": {
+              "identity_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "auth_profile": {
+                "enum": [
+                  "service_api_key",
+                  "service_oauth",
+                  "delegated_oauth",
+                  "github_app",
+                  "ssh_key",
+                  "smtp_password",
+                  "smtp_app_password",
+                  "smtp_expiring_token"
+                ]
+              },
+              "state": { "enum": ["active", "renewing"] }
+            }
+          },
+          "then": {
+            "properties": {
+              "credential_ref": { "$ref": "#/$defs/SecretRef" },
+              "credential_generation": { "type": "integer", "minimum": 1 },
+              "verified_subject": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "verified_provider_tenant": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "last_verified_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "state": { "const": "reserved" } } },
+          "then": {
+            "properties": {
+              "approved_configuration_digest": { "type": "null" },
+              "credential_ref": { "type": "null" },
+              "credential_generation": { "type": "null" },
+              "refresh_supported": { "const": false },
+              "last_verified_at": { "type": "null" },
+              "verified_subject": { "type": "null" },
+              "verified_provider_tenant": { "type": "null" },
+              "granted_scopes": { "maxItems": 0 }
+            }
+          },
+          "else": {
+            "properties": {
+              "approved_configuration_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "authentication_profile_id": {
+                "enum": [
+                  "nebius-federated-oidc-v1",
+                  "nebius-compute-metadata-v1"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "auth_profile": { "const": "workload_identity" },
+              "credential_ref": { "type": "null" },
+              "credential_generation": { "type": "null" }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": { "state": { "enum": ["active", "renewing"] } }
+                },
+                "then": {
+                  "properties": {
+                    "verified_subject": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    },
+                    "verified_provider_tenant": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    },
+                    "last_verified_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "refresh_supported": { "const": true }
+                  }
+                }
+              },
+              {
+                "if": { "properties": { "state": { "const": "reserved" } } },
+                "then": {
+                  "properties": {
+                    "workload_identity_binding_id": { "type": "null" }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "workload_identity_binding_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "else": {
+            "properties": { "workload_identity_binding_id": { "type": "null" } }
+          }
+        },
+        {
+          "if": {
+            "properties": { "owner_scope": { "const": "tenant" } },
+            "required": ["owner_scope"]
+          },
+          "then": {
+            "properties": { "application_project_id": { "type": "null" } }
+          },
+          "else": {
+            "properties": {
+              "application_project_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "auth_profile": { "const": "ssh_key" } } },
+          "then": {
+            "properties": {
+              "target": { "properties": { "kind": { "const": "git" } } }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "target": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "git",
+                      "provider_api",
+                      "oci_registry",
+                      "helm_repository"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "owner_scope": { "const": "project" },
+              "application_project_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "target": { "properties": { "kind": { "const": "smtp" } } }
+            }
+          },
+          "then": {
+            "properties": {
+              "smtp_profile": { "$ref": "#/$defs/SmtpSubmissionProfile" },
+              "auth_profile": {
+                "enum": [
+                  "smtp_password",
+                  "smtp_app_password",
+                  "smtp_expiring_token",
+                  "service_oauth",
+                  "delegated_oauth"
+                ]
+              }
+            }
+          },
+          "else": { "properties": { "smtp_profile": { "type": "null" } } }
+        },
+        {
+          "if": {
+            "properties": { "auth_profile": { "const": "smtp_password" } }
+          },
+          "then": {
+            "properties": {
+              "target": { "properties": { "kind": { "const": "smtp" } } },
+              "smtp_profile": {
+                "properties": {
+                  "authentication": {
+                    "properties": { "kind": { "const": "password" } }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "auth_profile": { "const": "smtp_app_password" } }
+          },
+          "then": {
+            "properties": {
+              "target": { "properties": { "kind": { "const": "smtp" } } },
+              "smtp_profile": {
+                "properties": {
+                  "authentication": {
+                    "properties": { "kind": { "const": "app_password" } }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "auth_profile": { "const": "smtp_expiring_token" } }
+          },
+          "then": {
+            "properties": {
+              "target": { "properties": { "kind": { "const": "smtp" } } },
+              "smtp_profile": {
+                "properties": {
+                  "authentication": {
+                    "properties": { "kind": { "const": "expiring_token" } }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "target": { "properties": { "kind": { "const": "smtp" } } }
+            }
+          },
+          "then": {
+            "properties": {
+              "owner_scope": { "const": "project" },
+              "application_project_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        }
+      ],
+      "description": "Tenant ownership is admitted only for model-provider credentials/identity through MODEL-CONNECTION; all integration/MCP credentials remain project-owned. Existing custody, proof and current-authority checks apply. SMTP profile is mandatory exactly when stored target.kind=smtp; generation binds all settings and SecretRefs. Non-SMTP profile is null. OAuth mechanism/scope and secret generation must match the selected authentication profile. SMTP is project-owned, including when addressed through tenant administration routes. The consuming project must equal stored ownership, not a tenant-share grant. For active/renewing password/app-password/expiring-token modes, nested authentication.secret_ref equals the promoted credential_ref exactly, with the same credential generation; no second credential pointer. OAuth connection identity/generation resolves through the same promoted custody owner, and mechanism/scopes must match. Reserved draft secret handles are not active credentials. Reject top-level/nested auth mismatch; expiry and refresh_supported agree with the selected mode."
+    },
+    "CredentialConnectionPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CredentialConnection" },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "next_cursor": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "snapshot_id": { "type": "string", "minLength": 1, "maxLength": 512 }
+      },
+      "required": ["items", "next_cursor", "snapshot_id"],
       "additionalProperties": false
     },
     "DecisionTaskInput": {
@@ -1518,6 +3331,360 @@
       "required": ["start", "end"],
       "additionalProperties": false
     },
+    "EventCursor": {
+      "type": "string",
+      "minLength": 16,
+      "maxLength": 512,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "description": "Opaque authenticated cursor bound to principal, tenant/project, stream kind and case or Run identity, committed sequence, visibility/recovery epoch and expiry. Never interchangeable across scopes; not an authorization credential."
+    },
+    "FederationActivate": {
+      "type": "object",
+      "properties": {
+        "expected_revision": { "type": "integer", "minimum": 0 },
+        "expected_active_revision": {
+          "anyOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }]
+        },
+        "test_receipt_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "expected_revision",
+        "expected_active_revision",
+        "test_receipt_id"
+      ],
+      "additionalProperties": false
+    },
+    "FederationConnection": {
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "identity_provider_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "entra_directory_id": {
+          "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }]
+        },
+        "client_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ],
+          "description": "Null only while reserving an incomplete never-activated draft. Never usable for test, activation or login."
+        },
+        "issuer": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "maxLength": 2048
+        },
+        "redirect_uri": { "type": "string", "format": "uri" },
+        "scopes": { "const": ["openid", "profile", "email"] },
+        "revision": { "type": "integer", "minimum": 0 },
+        "draft_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "active_revision": {
+          "anyOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }]
+        },
+        "state": {
+          "enum": ["draft", "tested", "active", "disabled", "retired"]
+        },
+        "credential": { "$ref": "#/$defs/FederationCredentialMetadata" },
+        "test_receipt_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "provider_kind": { "enum": ["entra", "oidc"] },
+        "provider_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "metadata_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "first_activated_at": {
+          "anyOf": [
+            { "type": "string", "format": "date-time" },
+            { "type": "null" }
+          ],
+          "description": "Set once on first activation and retained through disablement, retirement and restore. Locks client identity for the connection lifetime."
+        }
+      },
+      "required": [
+        "tenant_id",
+        "identity_provider_id",
+        "display_name",
+        "entra_directory_id",
+        "client_id",
+        "issuer",
+        "redirect_uri",
+        "scopes",
+        "revision",
+        "draft_digest",
+        "active_revision",
+        "state",
+        "credential",
+        "test_receipt_id",
+        "provider_kind",
+        "provider_profile_id",
+        "metadata_digest",
+        "first_activated_at"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "provider_kind": { "const": "entra" } } },
+          "then": {
+            "properties": {
+              "entra_directory_id": { "type": "string", "format": "uuid" }
+            }
+          },
+          "else": { "properties": { "entra_directory_id": { "type": "null" } } }
+        },
+        {
+          "if": { "properties": { "client_id": { "type": "null" } } },
+          "then": {
+            "properties": {
+              "state": { "const": "draft" },
+              "active_revision": { "type": "null" },
+              "first_activated_at": { "type": "null" },
+              "test_receipt_id": { "type": "null" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "state": { "const": "active" } } },
+          "then": {
+            "properties": {
+              "active_revision": { "type": "integer", "minimum": 0 },
+              "first_activated_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "active_revision": { "type": "integer" } } },
+          "then": {
+            "properties": {
+              "first_activated_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      ]
+    },
+    "FederationConnectionPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/FederationConnection" },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "next_cursor": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["items", "next_cursor"],
+      "additionalProperties": false
+    },
+    "FederationCredentialMetadata": {
+      "type": "object",
+      "properties": {
+        "credential_generation": { "type": "integer", "minimum": 0 },
+        "status": {
+          "enum": ["absent", "staged", "verified", "revoked", "uncertain"]
+        },
+        "expires_at": {
+          "anyOf": [
+            { "type": "string", "format": "date-time" },
+            { "type": "null" }
+          ]
+        },
+        "method": { "enum": ["certificate", "client_secret"] },
+        "expires_at_source": {
+          "enum": ["certificate", "administrator", "unknown"]
+        },
+        "certificate_sha256": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": [
+        "credential_generation",
+        "status",
+        "expires_at",
+        "method",
+        "expires_at_source",
+        "certificate_sha256"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "method": { "const": "client_secret" } } },
+          "then": {
+            "properties": {
+              "certificate_sha256": { "type": "null" },
+              "expires_at_source": { "enum": ["administrator", "unknown"] }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "expires_at_source": { "const": "certificate" } }
+          },
+          "then": {
+            "properties": {
+              "method": { "const": "certificate" },
+              "expires_at": { "type": "string", "format": "date-time" },
+              "certificate_sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "expires_at_source": { "const": "administrator" } }
+          },
+          "then": {
+            "properties": {
+              "method": { "const": "client_secret" },
+              "expires_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "expires_at_source": { "const": "unknown" } }
+          },
+          "then": {
+            "properties": {
+              "expires_at": { "type": "null" },
+              "certificate_sha256": { "type": "null" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "status": { "enum": ["staged", "verified"] } }
+          },
+          "then": {
+            "properties": {
+              "expires_at_source": { "enum": ["certificate", "administrator"] }
+            }
+          }
+        }
+      ],
+      "description": "Safe generation metadata only. Staged or verified credentials must carry known method-specific expiry provenance; unknown never establishes readiness."
+    },
+    "FederationCredentialSubmission": {
+      "description": "Strict write-only variants; 64 KiB total request ceiling. Parse/validate cryptographic material at ingress before staging. No raw request or response replay; metadata-only reconciliation. The old secret_value shape is rejected.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "expected_revision": { "type": "integer", "minimum": 0 },
+            "method": { "const": "certificate" },
+            "certificate_pem": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32768,
+              "writeOnly": true,
+              "description": "One PEM X.509 leaf certificate. Derive validity and SHA-256 DER fingerprint server-side."
+            },
+            "private_key_pem": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32768,
+              "writeOnly": true,
+              "description": "Matching unencrypted PKCS#8 PEM private key; protected ingress and Secret custody only."
+            }
+          },
+          "required": [
+            "expected_revision",
+            "method",
+            "certificate_pem",
+            "private_key_pem"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "expected_revision": { "type": "integer", "minimum": 0 },
+            "method": { "const": "client_secret" },
+            "client_secret": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32768,
+              "writeOnly": true,
+              "description": "Provider-issued client secret; allowed only by the approved profile/environment policy."
+            },
+            "declared_expires_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Administrator-declared, future expiry; not provider-verified evidence."
+            }
+          },
+          "required": [
+            "expected_revision",
+            "method",
+            "client_secret",
+            "declared_expires_at"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "FederationDraftCommand": {
+      "type": "object",
+      "properties": {
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "client_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ],
+          "description": "Null only while reserving an incomplete never-activated draft. Never usable for test, activation or login."
+        },
+        "expected_revision": { "type": "integer", "minimum": 0 },
+        "provider_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "display_name",
+        "client_id",
+        "expected_revision",
+        "provider_profile_id"
+      ],
+      "additionalProperties": false,
+      "description": "Complete or revise the exact draft. Under the connection lock, preserve issuer/provider kind/directory and, after first activation, client_id. Profile changes require the same issuer and identity namespace, approved environment policy and a new test; no account transfer."
+    },
+    "FederationTestStart": {
+      "type": "object",
+      "properties": {
+        "test_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "redirect_url": { "type": "string", "format": "uri" },
+        "expires_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["test_id", "redirect_url", "expires_at"],
+      "additionalProperties": false
+    },
     "Hypothesis": {
       "type": "object",
       "properties": {
@@ -1552,6 +3719,279 @@
         "next_check"
       ],
       "additionalProperties": false
+    },
+    "IntegrationIdentity": {
+      "type": "object",
+      "properties": {
+        "identity_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "environment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "service": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "principal_kind": {
+          "type": "string",
+          "enum": [
+            "entra_user",
+            "entra_application",
+            "provider_service_account",
+            "provider_app",
+            "provider_bot",
+            "workload",
+            "delegated_user",
+            "provider_account"
+          ]
+        },
+        "owner_ref": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "entra_identity_ref": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "provider_subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "provider_tenant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "description": "Verified provider ownership realm; for self-hosted/provider-local identities use the registered local ownership realm, never a fabricated cloud tenant. No secret or customer identifier in public examples."
+        },
+        "approved_resources": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "approved_permissions": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "approval_evidence_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "review_due_at": { "type": "string", "format": "date-time" },
+        "generation": { "type": "integer", "minimum": 1 },
+        "verification_state": {
+          "type": "string",
+          "enum": ["unverified", "verified", "mismatch", "revoked"]
+        },
+        "intent_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "application_project_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "owner_scope": { "type": "string", "enum": ["project", "tenant"] }
+      },
+      "required": [
+        "identity_id",
+        "tenant_id",
+        "environment_id",
+        "service",
+        "display_name",
+        "principal_kind",
+        "owner_ref",
+        "entra_identity_ref",
+        "provider_subject",
+        "provider_tenant",
+        "approved_resources",
+        "approved_permissions",
+        "approval_evidence_ref",
+        "review_due_at",
+        "generation",
+        "verification_state",
+        "intent_digest",
+        "application_project_id",
+        "owner_scope"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "principal_kind": { "enum": ["entra_user", "entra_application"] }
+            }
+          },
+          "then": {
+            "properties": {
+              "entra_identity_ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "principal_kind": { "const": "provider_account" } }
+          },
+          "then": { "properties": { "entra_identity_ref": { "type": "null" } } }
+        },
+        {
+          "if": {
+            "properties": { "owner_scope": { "const": "tenant" } },
+            "required": ["owner_scope"]
+          },
+          "then": {
+            "properties": { "application_project_id": { "type": "null" } }
+          },
+          "else": {
+            "properties": {
+              "application_project_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "principal_kind": { "const": "provider_account" } }
+          },
+          "then": { "properties": { "entra_identity_ref": { "type": "null" } } }
+        }
+      ],
+      "description": "Tenant ownership is admitted only for model-provider credentials/identity through MODEL-CONNECTION; all integration/MCP credentials remain project-owned. Existing custody, proof and current-authority checks apply."
+    },
+    "IntegrationIdentityPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/IntegrationIdentity" },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "next_cursor": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "snapshot_id": { "type": "string", "minLength": 1, "maxLength": 512 }
+      },
+      "required": ["items", "next_cursor", "snapshot_id"],
+      "additionalProperties": false
+    },
+    "IntegrationIdentityRequest": {
+      "type": "object",
+      "properties": {
+        "environment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "service": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "principal_kind": {
+          "type": "string",
+          "enum": [
+            "entra_user",
+            "entra_application",
+            "provider_service_account",
+            "provider_app",
+            "provider_bot",
+            "workload",
+            "delegated_user",
+            "provider_account"
+          ]
+        },
+        "owner_ref": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "entra_identity_ref": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "provider_subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "provider_tenant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "description": "Verified provider ownership realm; for self-hosted/provider-local identities use the registered local ownership realm, never a fabricated cloud tenant. No secret or customer identifier in public examples."
+        },
+        "approved_resources": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "approved_permissions": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "approval_evidence_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "review_due_at": { "type": "string", "format": "date-time" },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "environment_id",
+        "service",
+        "display_name",
+        "principal_kind",
+        "owner_ref",
+        "entra_identity_ref",
+        "provider_subject",
+        "provider_tenant",
+        "approved_resources",
+        "approved_permissions",
+        "approval_evidence_ref",
+        "review_due_at",
+        "application_project_id"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "principal_kind": { "enum": ["entra_user", "entra_application"] }
+            }
+          },
+          "then": {
+            "properties": {
+              "entra_identity_ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "principal_kind": { "const": "provider_account" } }
+          },
+          "then": { "properties": { "entra_identity_ref": { "type": "null" } } }
+        }
+      ]
     },
     "JudgeTaskInput": {
       "type": "object",
@@ -1723,6 +4163,19 @@
         }
       ]
     },
+    "ModelConnectionCommand": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "candidate_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      },
+      "required": ["expected_revision", "candidate_digest"],
+      "additionalProperties": false
+    },
     "ModelConnectionCreate": {
       "type": "object",
       "properties": {
@@ -1730,6 +4183,102 @@
       },
       "required": ["settings"],
       "additionalProperties": false
+    },
+    "ModelConnectionOperation": {
+      "type": "object",
+      "properties": {
+        "operation_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "owner_scope": { "type": "string", "enum": ["tenant", "project"] },
+        "connection_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "revision": { "type": "integer", "minimum": 1 },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "validate",
+            "probe",
+            "activate",
+            "credentials",
+            "disable",
+            "disconnect"
+          ]
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "accepted",
+            "running",
+            "succeeded",
+            "failed",
+            "reconciliation_required"
+          ]
+        },
+        "blocking_codes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "operation_id",
+        "tenant_id",
+        "application_project_id",
+        "owner_scope",
+        "connection_id",
+        "revision",
+        "kind",
+        "state",
+        "blocking_codes",
+        "created_at"
+      ],
+      "additionalProperties": false,
+      "description": "Safe model operation metadata. For kind=credentials, accepted/reconciliation_required/succeeded/failed describe staging only; succeeded proves exact material staged, never provider qualification, activation or promotion. Preserve connection state, active revision and promoted credential generation; proposed generations remain journal-only. Failed or expired eligibility never proves custody absence or permits replay.",
+      "allOf": [
+        {
+          "if": {
+            "properties": { "kind": { "const": "credentials" } },
+            "required": ["kind"]
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "accepted",
+                  "reconciliation_required",
+                  "succeeded",
+                  "failed"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "owner_scope": { "const": "tenant" } },
+            "required": ["owner_scope"]
+          },
+          "then": {
+            "properties": { "application_project_id": { "type": "null" } }
+          },
+          "else": {
+            "properties": {
+              "application_project_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        }
+      ]
     },
     "ModelConnectionPage": {
       "type": "object",
@@ -1939,6 +4488,615 @@
         }
       ]
     },
+    "NativeEndpointPolicy": {
+      "type": "object",
+      "properties": {
+        "destination_binding_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "approved_origin_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "trust_bundle_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "ssh_host_key_fingerprints": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "authentication_origin_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "private_route_binding_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "credentials_in_urls": { "const": false },
+        "unapproved_redirects": { "const": false },
+        "metadata_access": { "const": false }
+      },
+      "required": [
+        "destination_binding_id",
+        "approved_origin_ids",
+        "trust_bundle_ref",
+        "ssh_host_key_fingerprints",
+        "authentication_origin_ids",
+        "private_route_binding_id",
+        "credentials_in_urls",
+        "unapproved_redirects",
+        "metadata_access"
+      ],
+      "additionalProperties": false
+    },
+    "NativeIntegrationProfile": {
+      "type": "object",
+      "properties": {
+        "profile_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "target": { "$ref": "#/$defs/ServiceTarget" },
+        "transport": { "type": "string", "enum": ["https", "ssh"] },
+        "authentication_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "connection_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "endpoint_policy": { "$ref": "#/$defs/NativeEndpointPolicy" },
+        "resource_allowlist": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "fetch",
+              "push_branch",
+              "create_review",
+              "merge",
+              "create_tag",
+              "read_artifact",
+              "publish_image",
+              "publish_chart",
+              "publish_release",
+              "inspect_repository",
+              "inspect_review",
+              "inspect_release"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "max_concurrency": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "deadline_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600
+        },
+        "qualification_evidence_ref": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "qualification_required",
+            "active",
+            "disabled",
+            "revoked"
+          ]
+        },
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "environment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": { "type": "integer", "minimum": 1 },
+        "configuration_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "configuration_review_evidence_ref": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": [
+        "profile_id",
+        "target",
+        "transport",
+        "authentication_profile_id",
+        "connection_id",
+        "endpoint_policy",
+        "resource_allowlist",
+        "operations",
+        "max_concurrency",
+        "deadline_seconds",
+        "qualification_evidence_ref",
+        "state",
+        "tenant_id",
+        "application_project_id",
+        "environment_id",
+        "revision",
+        "configuration_digest",
+        "configuration_review_evidence_ref"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "properties": {
+            "target": {
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "git",
+                    "provider_api",
+                    "oci_registry",
+                    "helm_repository"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "transport": { "const": "ssh" } } },
+          "then": {
+            "properties": {
+              "target": { "properties": { "kind": { "const": "git" } } },
+              "endpoint_policy": {
+                "properties": { "ssh_host_key_fingerprints": { "minItems": 1 } }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "state": { "const": "active" } } },
+          "then": {
+            "properties": {
+              "qualification_evidence_ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "connection_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "state": { "const": "active" } } },
+          "then": {
+            "properties": {
+              "configuration_review_evidence_ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        }
+      ]
+    },
+    "NativeIntegrationProfileCreate": {
+      "type": "object",
+      "properties": {
+        "target": { "$ref": "#/$defs/ServiceTarget" },
+        "transport": { "type": "string", "enum": ["https", "ssh"] },
+        "authentication_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "connection_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "endpoint_policy": { "$ref": "#/$defs/NativeEndpointPolicy" },
+        "resource_allowlist": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "fetch",
+              "push_branch",
+              "create_review",
+              "merge",
+              "create_tag",
+              "read_artifact",
+              "publish_image",
+              "publish_chart",
+              "publish_release",
+              "inspect_repository",
+              "inspect_review",
+              "inspect_release"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "max_concurrency": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "deadline_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600
+        },
+        "environment_id": { "type": "string", "minLength": 1, "maxLength": 512 }
+      },
+      "required": [
+        "target",
+        "transport",
+        "authentication_profile_id",
+        "connection_id",
+        "endpoint_policy",
+        "resource_allowlist",
+        "operations",
+        "max_concurrency",
+        "deadline_seconds",
+        "environment_id"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "properties": {
+            "target": {
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "git",
+                    "provider_api",
+                    "oci_registry",
+                    "helm_repository"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "transport": { "const": "ssh" } } },
+          "then": {
+            "properties": {
+              "target": { "properties": { "kind": { "const": "git" } } },
+              "endpoint_policy": {
+                "properties": { "ssh_host_key_fingerprints": { "minItems": 1 } }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "NativeIntegrationProfilePage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/NativeIntegrationProfile" },
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["items", "next_cursor"],
+      "additionalProperties": false
+    },
+    "NativeIntegrationProfileRevision": {
+      "type": "object",
+      "properties": {
+        "expected_revision": { "type": "integer", "minimum": 1 },
+        "configuration": { "$ref": "#/$defs/NativeIntegrationProfileCreate" }
+      },
+      "required": ["expected_revision", "configuration"],
+      "additionalProperties": false
+    },
+    "PlatformFederationActivate": {
+      "type": "object",
+      "properties": {
+        "expected_revision": { "type": "integer", "minimum": 0 },
+        "expected_active_revision": {
+          "anyOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }]
+        },
+        "test_receipt_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "allOf": [
+            { "pattern": "^[^\\u0000\\uD800-\\uDFFF]*$" },
+            {
+              "pattern": "[^\\u0009-\\u000D\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028-\\u2029\\u202F\\u205F\\u3000]"
+            }
+          ],
+          "description": "Exact audited reason: 1..512 Unicode scalar values, no NUL or surrogate, and at least one scalar outside the closed HUMAN-ACCESS whitespace set. No trimming, normalization or truncation."
+        }
+      },
+      "required": [
+        "expected_revision",
+        "expected_active_revision",
+        "test_receipt_id",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectMemberCandidate": {
+      "type": "object",
+      "properties": {
+        "user_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 512 }
+      },
+      "required": ["user_id", "display_name"],
+      "additionalProperties": false
+    },
+    "ProjectMemberCandidatePage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ProjectMemberCandidate" },
+          "maxItems": 20
+        }
+      },
+      "required": ["items"],
+      "additionalProperties": false
+    },
+    "ProjectModelConfiguration": {
+      "type": "object",
+      "properties": {
+        "configuration_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "environment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": { "type": "integer", "minimum": 1 },
+        "candidate_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "settings": { "$ref": "#/$defs/ProjectModelSettings" },
+        "credential_generation": {
+          "anyOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }]
+        },
+        "active_revision": {
+          "anyOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }]
+        },
+        "state": {
+          "enum": [
+            "draft",
+            "validated",
+            "review_pending",
+            "reviewed",
+            "active",
+            "failed",
+            "revoked",
+            "disabled"
+          ]
+        },
+        "blocking_codes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "cache_options": { "$ref": "#/$defs/PromptCacheOptionsView" },
+        "supported_settings": { "$ref": "#/$defs/SupportedModelSettings" }
+      },
+      "required": [
+        "configuration_id",
+        "tenant_id",
+        "application_project_id",
+        "environment_id",
+        "revision",
+        "candidate_digest",
+        "settings",
+        "credential_generation",
+        "active_revision",
+        "state",
+        "blocking_codes",
+        "cache_options",
+        "supported_settings"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectModelConfigurationCreate": {
+      "type": "object",
+      "properties": {
+        "environment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "settings": { "$ref": "#/$defs/ProjectModelSettings" }
+      },
+      "required": ["environment_id", "settings"],
+      "additionalProperties": false
+    },
+    "ProjectModelConfigurationPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ProjectModelConfiguration" },
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["items", "next_cursor"],
+      "additionalProperties": false
+    },
+    "ProjectModelConfigurationRevision": {
+      "type": "object",
+      "properties": {
+        "expected_revision": { "type": "integer", "minimum": 1 },
+        "settings": { "$ref": "#/$defs/ProjectModelSettings" }
+      },
+      "required": ["expected_revision", "settings"],
+      "additionalProperties": false
+    },
+    "ProjectModelCredentialSubmission": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "candidate_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "expected_credential_generation": {
+          "anyOf": [
+            { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+            { "type": "null" }
+          ],
+          "description": "CAS against the connection promoted credential_generation, not a proposed journal generation. Null means no promoted credential. Exact bounded integer tokens are enforced before admission."
+        },
+        "secret_value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536,
+          "writeOnly": true
+        }
+      },
+      "required": [
+        "expected_revision",
+        "candidate_digest",
+        "expected_credential_generation",
+        "secret_value"
+      ],
+      "additionalProperties": false,
+      "description": "Write-only model API-key ingress for approved staging only. Preserve 1–65,536 characters exactly, without trimming or normalization; enforce at most 262,144 UTF-8 bytes and 1 MiB JSON ingress. Before consuming material, recheck owner credential authority, contract identity, Origin/CSRF, operation key, retained custody and approval. Never replay secret bodies; recover metadata by the original key or operation ID."
+    },
+    "ProjectModelSettings": {
+      "type": "object",
+      "properties": {
+        "provider_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "model_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "provider_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "purpose": {
+          "enum": [
+            "investigation",
+            "code",
+            "routing",
+            "extraction",
+            "embedding",
+            "memory",
+            "general",
+            "decision",
+            "troubleshooting",
+            "judging",
+            "review",
+            "verification"
+          ]
+        },
+        "max_output_tokens": { "type": "integer", "minimum": 1 },
+        "max_cost_microunits": { "type": "integer", "minimum": 0 },
+        "deadline_seconds": { "type": "integer", "minimum": 1 },
+        "connection_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "connection_grant_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "cache_policy": {
+          "anyOf": [{ "$ref": "#/$defs/PromptCachePolicy" }, { "type": "null" }]
+        }
+      },
+      "required": [
+        "provider_profile_id",
+        "model_profile_id",
+        "provider_revision",
+        "purpose",
+        "max_output_tokens",
+        "max_cost_microunits",
+        "deadline_seconds",
+        "connection_id",
+        "connection_grant_id",
+        "cache_policy"
+      ],
+      "additionalProperties": false
+    },
     "ProjectProvisioningReceipt": {
       "type": "object",
       "properties": {
@@ -2132,7 +5290,12 @@
       "type": "object",
       "properties": {
         "state": { "enum": ["ready", "unavailable", "not_applicable"] },
-        "capability_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "capability_digest": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            { "type": "null" }
+          ]
+        },
         "policy_digest": {
           "anyOf": [
             { "type": "string", "pattern": "^[a-f0-9]{64}$" },
@@ -2197,8 +5360,22 @@
         {
           "if": { "properties": { "state": { "const": "unavailable" } } },
           "then": { "properties": { "blocking_code": { "type": "string" } } }
+        },
+        {
+          "if": {
+            "properties": { "state": { "enum": ["ready", "not_applicable"] } }
+          },
+          "then": {
+            "properties": {
+              "capability_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          }
         }
-      ]
+      ],
+      "description": "Unknown capability identity is null only while unavailable. Ready and verified not_applicable retain a non-null capability digest. Unavailable never supplies options/defaults or implies Off."
     },
     "PromptCachePolicy": {
       "type": "object",
@@ -2816,6 +5993,68 @@
       ],
       "description": "Frozen typed_scoring configuration and provider/credential/qualification pins; same provider metadata and no-credential rules as ResolvedModelSelection. No generative-model settings or prompt-cache fallback. Exact adapter and evaluation policy are bound by ResolvedScorerBinding."
     },
+    "ResourceQuantities": {
+      "type": "object",
+      "properties": {
+        "runtime_pods": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "workspace_pods": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "cpu_millicores": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "memory_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "ephemeral_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "persistent_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "pids": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "output_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "storage_inodes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "runtime_pods",
+        "workspace_pods",
+        "cpu_millicores",
+        "memory_bytes",
+        "ephemeral_bytes",
+        "persistent_bytes",
+        "pids",
+        "output_bytes",
+        "storage_inodes"
+      ],
+      "additionalProperties": false
+    },
     "RunCreate": {
       "type": "object",
       "properties": {
@@ -3131,6 +6370,17 @@
       ],
       "additionalProperties": false
     },
+    "SecretRef": {
+      "type": "object",
+      "properties": {
+        "namespace_ref": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "secret_name": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "key": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "consumer_id": { "type": "string", "minLength": 1, "maxLength": 512 }
+      },
+      "required": ["namespace_ref", "secret_name", "key", "consumer_id"],
+      "additionalProperties": false
+    },
     "ServiceModelBinding": {
       "type": "object",
       "properties": {
@@ -3286,6 +6536,26 @@
       "additionalProperties": false,
       "description": "Server-owned immutable record in binding.authority_domain, committed with admission/reservation/dispatch intent. request_digest binds the canonical ServiceModelRequest; prepared_request_digest binds exact native body after compilation. Resolve via admitted owner, never caller-supplied cache parameters. Service selection source is service_profile; embeddings/no applicable cache have null."
     },
+    "ServiceTarget": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "mcp",
+            "git",
+            "provider_api",
+            "oci_registry",
+            "helm_repository",
+            "model_provider",
+            "smtp"
+          ]
+        },
+        "definition_id": { "type": "string", "minLength": 1, "maxLength": 512 }
+      },
+      "required": ["kind", "definition_id"],
+      "additionalProperties": false
+    },
     "SessionView": {
       "type": "object",
       "properties": {
@@ -3421,7 +6691,13 @@
             { "type": "null" }
           ]
         },
-        "contract_identity": { "$ref": "#/$defs/ContractIdentity" }
+        "contract_identity": { "$ref": "#/$defs/ContractIdentity" },
+        "tenant_slug": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,62}$" },
+            { "type": "null" }
+          ]
+        }
       },
       "required": [
         "principal_display_name",
@@ -3439,7 +6715,8 @@
         "identity_provider_id",
         "governance_permissions",
         "project_permissions",
-        "contract_identity"
+        "contract_identity",
+        "tenant_slug"
       ],
       "additionalProperties": false,
       "allOf": [
@@ -3454,7 +6731,8 @@
               "authentication_method": { "const": "local_password_mfa" },
               "access_state": { "const": "platform" },
               "identity_provider_id": { "type": "null" },
-              "project_permissions": { "type": "null" }
+              "project_permissions": { "type": "null" },
+              "tenant_slug": { "type": "null" }
             }
           },
           "else": {
@@ -3477,8 +6755,185 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 512
+              },
+              "tenant_slug": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{1,62}$"
               }
             }
+          }
+        }
+      ]
+    },
+    "SmtpAuthentication": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": { "type": "string", "enum": ["password", "app_password"] },
+            "username": { "type": "string", "minLength": 1, "maxLength": 512 },
+            "secret_ref": { "$ref": "#/$defs/SecretRef" },
+            "mechanism": { "type": "string", "enum": ["PLAIN", "LOGIN"] }
+          },
+          "required": ["kind", "username", "secret_ref", "mechanism"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": { "const": "oauth" },
+            "username": { "type": "string", "minLength": 1, "maxLength": 512 },
+            "oauth_connection_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "mechanism": {
+              "type": "string",
+              "enum": ["XOAUTH2", "OAUTHBEARER"]
+            }
+          },
+          "required": ["kind", "username", "oauth_connection_id", "mechanism"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": { "const": "expiring_token" },
+            "username": { "type": "string", "minLength": 1, "maxLength": 512 },
+            "secret_ref": { "$ref": "#/$defs/SecretRef" },
+            "expires_at": { "type": "string", "format": "date-time" },
+            "mechanism": {
+              "type": "string",
+              "enum": ["XOAUTH2", "OAUTHBEARER"]
+            }
+          },
+          "required": [
+            "kind",
+            "username",
+            "secret_ref",
+            "expires_at",
+            "mechanism"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "SmtpSubmissionProfile": {
+      "type": "object",
+      "properties": {
+        "profile_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "revision": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "host": { "type": "string", "format": "hostname", "maxLength": 253 },
+        "port": { "enum": [465, 587] },
+        "tls_mode": {
+          "type": "string",
+          "enum": ["implicit_tls", "starttls_required"]
+        },
+        "minimum_tls": { "const": "1.2" },
+        "trust_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "destination_policy_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "authentication": { "$ref": "#/$defs/SmtpAuthentication" },
+        "header_from": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "display_name": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[^\\r\\n]*$"
+        },
+        "envelope_from": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "reply_to": {
+          "anyOf": [
+            { "type": "string", "format": "email", "maxLength": 254 },
+            { "type": "null" }
+          ]
+        },
+        "recipient_policy_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "max_message_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 26214400
+        },
+        "max_recipients": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "max_messages_per_minute": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "connection_timeout_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "phase_timeout_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 120
+        },
+        "attempt_timeout_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600
+        },
+        "smtp_utf8": { "type": "boolean" },
+        "qualification_evidence_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 0,
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "profile_id",
+        "revision",
+        "host",
+        "port",
+        "tls_mode",
+        "minimum_tls",
+        "trust_profile_id",
+        "destination_policy_id",
+        "authentication",
+        "header_from",
+        "display_name",
+        "envelope_from",
+        "reply_to",
+        "recipient_policy_id",
+        "max_message_bytes",
+        "max_recipients",
+        "max_messages_per_minute",
+        "connection_timeout_seconds",
+        "phase_timeout_seconds",
+        "attempt_timeout_seconds",
+        "smtp_utf8",
+        "qualification_evidence_ids"
+      ],
+      "additionalProperties": false,
+      "description": "Configuration holds references only. Mandatory TLS with chain/hostname validation; no relay default, downgrade or port fallback. DATA only; BDAT/CHUNKING not admitted.",
+      "allOf": [
+        {
+          "if": { "properties": { "port": { "const": 465 } } },
+          "then": { "properties": { "tls_mode": { "const": "implicit_tls" } } },
+          "else": {
+            "properties": { "tls_mode": { "const": "starttls_required" } }
           }
         }
       ]
@@ -3547,14 +7002,1472 @@
       ],
       "additionalProperties": false
     },
+    "SpecificationAccept": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "expected_accepted_head": {
+          "anyOf": [
+            { "$ref": "#/$defs/SpecificationHeadReference" },
+            { "type": "null" }
+          ]
+        },
+        "readiness_assessment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "readiness_assessment_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "expected_revision",
+        "digest",
+        "expected_accepted_head",
+        "readiness_assessment_id",
+        "readiness_assessment_digest"
+      ],
+      "additionalProperties": false,
+      "description": "Require the exact unique clear immutable readiness assessment and candidate revision/digest, then atomically compare the nullable accepted head and append acceptance. A previously accepted candidate cannot be accepted again under a fresh key or rewind the head. Original-key replay is historical. Acceptance grants no execution authority."
+    },
+    "SpecificationHeadReference": {
+      "type": "object",
+      "properties": {
+        "specification_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": { "type": "integer", "minimum": 1 },
+        "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      },
+      "required": ["specification_id", "revision", "digest"],
+      "additionalProperties": false
+    },
+    "SpecificationReadinessAssessment": {
+      "type": "object",
+      "properties": {
+        "profile": { "const": "aep-markdown-review-v1" },
+        "assessment_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "proposal": {
+          "type": "object",
+          "properties": {
+            "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+            "application_project_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "cloud_workspace_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "specification_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+          },
+          "required": [
+            "tenant_id",
+            "application_project_id",
+            "cloud_workspace_id",
+            "specification_id",
+            "revision",
+            "digest"
+          ],
+          "additionalProperties": false
+        },
+        "preview_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "review": {
+          "type": "object",
+          "properties": {
+            "dispositions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "requirement_id": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^REQ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                  },
+                  "disposition": {
+                    "enum": ["included", "deferred", "rejected", "superseded"]
+                  },
+                  "rationale": {
+                    "anyOf": [
+                      { "type": "string", "minLength": 1, "maxLength": 2048 },
+                      { "type": "null" }
+                    ]
+                  },
+                  "replacement_requirement_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 128,
+                      "pattern": "^REQ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                    },
+                    "minItems": 0,
+                    "maxItems": 100,
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "requirement_id",
+                  "disposition",
+                  "rationale",
+                  "replacement_requirement_ids"
+                ],
+                "additionalProperties": false,
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": { "disposition": { "const": "included" } }
+                    },
+                    "then": {
+                      "properties": {
+                        "rationale": { "type": "null" },
+                        "replacement_requirement_ids": { "maxItems": 0 }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "disposition": {
+                          "enum": ["deferred", "rejected", "superseded"]
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "rationale": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2048
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": { "disposition": { "const": "superseded" } }
+                    },
+                    "then": {
+                      "properties": {
+                        "replacement_requirement_ids": { "minItems": 1 }
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "replacement_requirement_ids": { "maxItems": 0 }
+                      }
+                    }
+                  }
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 100
+            },
+            "questions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "question_id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "anchors": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "document": { "enum": ["requirements", "design"] },
+                        "start_byte": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "end_byte": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "source_digest": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
+                        },
+                        "sha256": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
+                        }
+                      },
+                      "required": [
+                        "document",
+                        "start_byte",
+                        "end_byte",
+                        "source_digest",
+                        "sha256"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 64
+                  },
+                  "answer": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "anchors": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "document": {
+                                  "enum": ["requirements", "design"]
+                                },
+                                "start_byte": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "end_byte": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
+                                "source_digest": {
+                                  "type": "string",
+                                  "pattern": "^[a-f0-9]{64}$"
+                                },
+                                "sha256": {
+                                  "type": "string",
+                                  "pattern": "^[a-f0-9]{64}$"
+                                }
+                              },
+                              "required": [
+                                "document",
+                                "start_byte",
+                                "end_byte",
+                                "source_digest",
+                                "sha256"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minItems": 1,
+                            "maxItems": 64
+                          }
+                        },
+                        "required": ["text", "anchors"],
+                        "additionalProperties": false
+                      },
+                      { "type": "null" }
+                    ]
+                  }
+                },
+                "required": ["question_id", "text", "anchors", "answer"],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 64
+            },
+            "external_normative_dependencies": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "anchors": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "document": { "enum": ["requirements", "design"] },
+                        "start_byte": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "end_byte": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "source_digest": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
+                        },
+                        "sha256": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
+                        }
+                      },
+                      "required": [
+                        "document",
+                        "start_byte",
+                        "end_byte",
+                        "source_digest",
+                        "sha256"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 64
+                  }
+                },
+                "required": ["description", "anchors"],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 64
+            },
+            "review_statement": {
+              "type": "object",
+              "properties": {
+                "text": { "type": "string", "minLength": 1, "maxLength": 2048 },
+                "anchors": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "document": { "enum": ["requirements", "design"] },
+                      "start_byte": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "end_byte": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "source_digest": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      }
+                    },
+                    "required": [
+                      "document",
+                      "start_byte",
+                      "end_byte",
+                      "source_digest",
+                      "sha256"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 1,
+                  "maxItems": 64
+                }
+              },
+              "required": ["text", "anchors"],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "dispositions",
+            "questions",
+            "external_normative_dependencies",
+            "review_statement"
+          ],
+          "additionalProperties": false
+        },
+        "blocking_codes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 0,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "reviewer": {
+          "type": "object",
+          "properties": {
+            "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+            "principal_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          "required": ["tenant_id", "principal_id"],
+          "additionalProperties": false
+        },
+        "created_at": { "type": "string", "format": "date-time" },
+        "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      },
+      "required": [
+        "profile",
+        "assessment_id",
+        "proposal",
+        "preview_digest",
+        "review",
+        "blocking_codes",
+        "reviewer",
+        "created_at",
+        "digest"
+      ],
+      "additionalProperties": false,
+      "description": "Immutable semantic review plus its canonical digest, at most 128 KiB serialized. Human judgment is recorded, not independent verification. No preview inventory is repeated."
+    },
+    "SpecificationReadinessAssessmentCreate": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "preview_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "dispositions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "requirement_id": {
+                "type": "string",
+                "maxLength": 128,
+                "pattern": "^REQ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+              },
+              "disposition": {
+                "enum": ["included", "deferred", "rejected", "superseded"]
+              },
+              "rationale": {
+                "anyOf": [
+                  { "type": "string", "minLength": 1, "maxLength": 2048 },
+                  { "type": "null" }
+                ]
+              },
+              "replacement_requirement_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 128,
+                  "pattern": "^REQ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                },
+                "minItems": 0,
+                "maxItems": 100,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "requirement_id",
+              "disposition",
+              "rationale",
+              "replacement_requirement_ids"
+            ],
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": { "disposition": { "const": "included" } }
+                },
+                "then": {
+                  "properties": {
+                    "rationale": { "type": "null" },
+                    "replacement_requirement_ids": { "maxItems": 0 }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "disposition": {
+                      "enum": ["deferred", "rejected", "superseded"]
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "rationale": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2048
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": { "disposition": { "const": "superseded" } }
+                },
+                "then": {
+                  "properties": {
+                    "replacement_requirement_ids": { "minItems": 1 }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "replacement_requirement_ids": { "maxItems": 0 }
+                  }
+                }
+              }
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 100
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "question_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
+              },
+              "text": { "type": "string", "minLength": 1, "maxLength": 2048 },
+              "anchors": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "document": { "enum": ["requirements", "design"] },
+                    "start_byte": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "end_byte": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["document", "start_byte", "end_byte"],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 64
+              },
+              "answer": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2048
+                      },
+                      "anchors": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "document": { "enum": ["requirements", "design"] },
+                            "start_byte": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "end_byte": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": ["document", "start_byte", "end_byte"],
+                          "additionalProperties": false
+                        },
+                        "minItems": 1,
+                        "maxItems": 64
+                      }
+                    },
+                    "required": ["text", "anchors"],
+                    "additionalProperties": false
+                  },
+                  { "type": "null" }
+                ]
+              }
+            },
+            "required": ["question_id", "text", "anchors", "answer"],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 64
+        },
+        "external_normative_dependencies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "anchors": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "document": { "enum": ["requirements", "design"] },
+                    "start_byte": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "end_byte": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["document", "start_byte", "end_byte"],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 64
+              }
+            },
+            "required": ["description", "anchors"],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 64
+        },
+        "review_statement": {
+          "type": "object",
+          "properties": {
+            "text": { "type": "string", "minLength": 1, "maxLength": 2048 },
+            "anchors": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "document": { "enum": ["requirements", "design"] },
+                  "start_byte": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "end_byte": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": ["document", "start_byte", "end_byte"],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 64
+            }
+          },
+          "required": ["text", "anchors"],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "expected_revision",
+        "digest",
+        "preview_digest",
+        "dispositions",
+        "questions",
+        "external_normative_dependencies",
+        "review_statement"
+      ],
+      "additionalProperties": false,
+      "description": "One explicit final review per immutable proposal. Maximum UTF-8 command body is 64 KiB; questions plus dependencies at most 64 and all anchors together at most 64. Original byte offsets and full review semantics are validated server-side."
+    },
+    "SpecificationReadinessPreview": {
+      "type": "object",
+      "properties": {
+        "profile": { "const": "aep-markdown-review-v1" },
+        "proposal": {
+          "type": "object",
+          "properties": {
+            "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+            "application_project_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "cloud_workspace_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "specification_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+          },
+          "required": [
+            "tenant_id",
+            "application_project_id",
+            "cloud_workspace_id",
+            "specification_id",
+            "revision",
+            "digest"
+          ],
+          "additionalProperties": false
+        },
+        "source": {
+          "type": "object",
+          "properties": {
+            "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+            "application_project_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "cloud_workspace_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "source_revision_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "source_manifest_digest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "requirements": {
+              "type": "object",
+              "properties": {
+                "file_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "artifact_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+              },
+              "required": ["file_id", "artifact_id", "sha256"],
+              "additionalProperties": false
+            },
+            "design": {
+              "type": "object",
+              "properties": {
+                "file_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "artifact_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+              },
+              "required": ["file_id", "artifact_id", "sha256"],
+              "additionalProperties": false
+            },
+            "acceptance_ids": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "tenant_id",
+            "application_project_id",
+            "cloud_workspace_id",
+            "source_revision_id",
+            "source_manifest_digest",
+            "requirements",
+            "design",
+            "acceptance_ids"
+          ],
+          "additionalProperties": false
+        },
+        "inventory": {
+          "type": "object",
+          "properties": {
+            "requirements": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "requirement_id": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^REQ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                  },
+                  "attributes": {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+                      },
+                      "priority": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+                      },
+                      "type": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+                      }
+                    },
+                    "required": ["status", "priority", "type"],
+                    "additionalProperties": false
+                  },
+                  "anchor": {
+                    "type": "object",
+                    "properties": {
+                      "document": { "enum": ["requirements", "design"] },
+                      "start_byte": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "end_byte": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "source_digest": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      }
+                    },
+                    "required": [
+                      "document",
+                      "start_byte",
+                      "end_byte",
+                      "source_digest",
+                      "sha256"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "acceptance_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 128,
+                      "pattern": "^AC-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                    },
+                    "minItems": 0,
+                    "maxItems": 512
+                  },
+                  "sections": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": { "enum": ["acceptance_criteria"] },
+                        "anchor": {
+                          "type": "object",
+                          "properties": {
+                            "document": { "enum": ["requirements", "design"] },
+                            "start_byte": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "end_byte": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "source_digest": {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{64}$"
+                            },
+                            "sha256": {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{64}$"
+                            }
+                          },
+                          "required": [
+                            "document",
+                            "start_byte",
+                            "end_byte",
+                            "source_digest",
+                            "sha256"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "nonempty": { "type": "boolean" }
+                      },
+                      "required": ["kind", "anchor", "nonempty"],
+                      "additionalProperties": false
+                    },
+                    "minItems": 0
+                  }
+                },
+                "required": [
+                  "requirement_id",
+                  "attributes",
+                  "anchor",
+                  "acceptance_ids",
+                  "sections"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 100
+            },
+            "features": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "feature_id": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^FEAT-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                  },
+                  "requirement_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 128,
+                      "pattern": "^REQ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                    },
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "uniqueItems": true
+                  },
+                  "attributes": {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+                      },
+                      "delivery": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+                      },
+                      "priority": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": ["status", "delivery", "priority", "version"],
+                    "additionalProperties": false
+                  },
+                  "anchor": {
+                    "type": "object",
+                    "properties": {
+                      "document": { "enum": ["requirements", "design"] },
+                      "start_byte": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "end_byte": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "source_digest": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      }
+                    },
+                    "required": [
+                      "document",
+                      "start_byte",
+                      "end_byte",
+                      "source_digest",
+                      "sha256"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "sections": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "enum": ["selected_option", "alternatives_considered"]
+                        },
+                        "anchor": {
+                          "type": "object",
+                          "properties": {
+                            "document": { "enum": ["requirements", "design"] },
+                            "start_byte": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "end_byte": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "source_digest": {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{64}$"
+                            },
+                            "sha256": {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{64}$"
+                            }
+                          },
+                          "required": [
+                            "document",
+                            "start_byte",
+                            "end_byte",
+                            "source_digest",
+                            "sha256"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "nonempty": { "type": "boolean" }
+                      },
+                      "required": ["kind", "anchor", "nonempty"],
+                      "additionalProperties": false
+                    },
+                    "minItems": 0
+                  }
+                },
+                "required": [
+                  "feature_id",
+                  "requirement_ids",
+                  "attributes",
+                  "anchor",
+                  "sections"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 100
+            },
+            "acceptance_criteria": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "acceptance_id": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^AC-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                  },
+                  "requirement_id": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^REQ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                  },
+                  "anchor": {
+                    "type": "object",
+                    "properties": {
+                      "document": { "enum": ["requirements", "design"] },
+                      "start_byte": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "end_byte": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "source_digest": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      }
+                    },
+                    "required": [
+                      "document",
+                      "start_byte",
+                      "end_byte",
+                      "source_digest",
+                      "sha256"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["acceptance_id", "requirement_id", "anchor"],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 512
+            }
+          },
+          "required": ["requirements", "features", "acceptance_criteria"],
+          "additionalProperties": false
+        },
+        "machine_blocking_codes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 0,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "preview_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "excerpts": {
+          "type": "object",
+          "properties": {
+            "requirements": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "requirement_id": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^REQ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                  },
+                  "title_excerpt": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "description": "Display excerpt, excluded from the canonical preview identity; not a complete source definition."
+                  }
+                },
+                "required": ["requirement_id", "title_excerpt"],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 100
+            },
+            "features": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "feature_id": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^FEAT-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                  },
+                  "title_excerpt": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "description": "Display excerpt, excluded from the canonical preview identity; not a complete source definition."
+                  }
+                },
+                "required": ["feature_id", "title_excerpt"],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 100
+            },
+            "acceptance_criteria": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "acceptance_id": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^AC-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                  },
+                  "text_excerpt": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "description": "Display excerpt, excluded from the canonical preview identity; not a complete source definition."
+                  }
+                },
+                "required": ["acceptance_id", "text_excerpt"],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 512
+            }
+          },
+          "required": ["requirements", "features", "acceptance_criteria"],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "profile",
+        "proposal",
+        "source",
+        "inventory",
+        "machine_blocking_codes",
+        "preview_digest",
+        "excerpts"
+      ],
+      "additionalProperties": false,
+      "description": "Read-only bounded extraction from exact committed UTF-8 Markdown bytes. Preview creates no assessment; complete response is at most 1 MiB."
+    },
+    "SpecificationRevision": {
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "cloud_workspace_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "specification_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": { "type": "integer", "minimum": 1 },
+        "source_revision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "requirements_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "design_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "acceptance_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "state": {
+          "type": "string",
+          "enum": ["draft", "ready", "accepted", "superseded", "conflicted"]
+        },
+        "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "blocking_codes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 64,
+          "minItems": 0,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "tenant_id",
+        "application_project_id",
+        "cloud_workspace_id",
+        "specification_id",
+        "revision",
+        "source_revision_id",
+        "requirements_digest",
+        "design_digest",
+        "acceptance_ids",
+        "state",
+        "digest",
+        "blocking_codes"
+      ],
+      "additionalProperties": false
+    },
+    "SpecificationRevisionCreate": {
+      "type": "object",
+      "properties": {
+        "source_revision_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "requirements_artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "design_artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "acceptance_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100,
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "source_revision_id",
+        "requirements_artifact_id",
+        "design_artifact_id",
+        "acceptance_ids"
+      ],
+      "additionalProperties": false
+    },
+    "SpecificationRevisionPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SpecificationRevision" },
+          "maxItems": 100,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "next_cursor": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["items", "next_cursor"],
+      "additionalProperties": false
+    },
     "SupportCaseReference": {
       "type": "object",
       "properties": {
         "case_id": { "type": "string", "minLength": 1, "maxLength": 512 },
-        "case_generation": { "type": "integer", "minimum": 1 }
+        "case_generation": { "type": "integer", "minimum": 1 },
+        "admission_command_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
       },
-      "required": ["case_id", "case_generation"],
-      "additionalProperties": false
+      "required": ["case_id", "case_generation", "admission_command_id"],
+      "additionalProperties": false,
+      "description": "Immutable support correlation to a stored ASA investigate command. The authenticated ASA service and current command authority, generation and exclusive slot are checked independently; caller JSON is not authority."
+    },
+    "SupportedModelSettings": {
+      "type": "object",
+      "properties": {
+        "state": { "type": "string", "enum": ["qualified", "unavailable"] },
+        "qualification_record_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "reasoning_effort_values": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 16,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "recommended_reasoning_effort": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "temperature_range": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "minimum": { "type": "number" },
+                "maximum": { "type": "number" }
+              },
+              "required": ["minimum", "maximum"],
+              "additionalProperties": false
+            },
+            { "type": "null" }
+          ]
+        },
+        "max_output_tokens": {
+          "anyOf": [
+            { "type": "integer", "minimum": 1, "maximum": 1000000 },
+            { "type": "null" }
+          ]
+        },
+        "settings_digest": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": [
+        "state",
+        "qualification_record_id",
+        "reasoning_effort_values",
+        "recommended_reasoning_effort",
+        "temperature_range",
+        "max_output_tokens",
+        "settings_digest"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "state": { "const": "unavailable" } } },
+          "then": {
+            "properties": {
+              "qualification_record_id": { "type": "null" },
+              "reasoning_effort_values": { "maxItems": 0 },
+              "recommended_reasoning_effort": { "type": "null" },
+              "temperature_range": { "type": "null" }
+            }
+          },
+          "else": {
+            "properties": {
+              "qualification_record_id": { "type": "string", "minLength": 1 },
+              "max_output_tokens": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              },
+              "settings_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          }
+        }
+      ],
+      "description": "Unknown maximum/output support and unknown capability digest are null only when unavailable. Qualified settings retain positive bounded maximum, non-null capability digest and qualification record. A configured draft ceiling is not observed model support."
     },
     "TaskLaunch": {
       "type": "object",
@@ -4161,6 +9074,199 @@
         }
       ]
     },
+    "UploadAdmission": {
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "cloud_workspace_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "upload_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "state": {
+          "type": "string",
+          "enum": [
+            "staged",
+            "uploaded",
+            "scanning",
+            "ready",
+            "blocked",
+            "expired"
+          ]
+        },
+        "expires_at": { "type": "string", "format": "date-time" },
+        "staging_artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "file_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "blocking_codes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 64,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "admitted_request": { "$ref": "#/$defs/UploadAdmissionCreate" },
+        "admitted_request_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "initiating_principal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "ready_artifact": {
+          "anyOf": [{ "$ref": "#/$defs/Artifact" }, { "type": "null" }],
+          "description": "Present only when ready, together with file_id. The artifact_id equals staging_artifact_id and identifies the artifact bound to that server-owned file_id; scope, digest, size, media type, classification and lineage match the admission and custody records. object_version is an opaque application identity mapped privately to one immutable storage version, never a provider VersionId."
+        }
+      },
+      "required": [
+        "tenant_id",
+        "application_project_id",
+        "cloud_workspace_id",
+        "upload_id",
+        "state",
+        "expires_at",
+        "staging_artifact_id",
+        "file_id",
+        "blocking_codes",
+        "admitted_request",
+        "admitted_request_digest",
+        "initiating_principal_id",
+        "ready_artifact"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": { "state": { "const": "ready" } },
+            "required": ["state"]
+          },
+          "then": {
+            "properties": {
+              "file_id": { "type": "string" },
+              "ready_artifact": { "$ref": "#/$defs/Artifact" }
+            }
+          },
+          "else": {
+            "properties": {
+              "file_id": { "type": "null" },
+              "ready_artifact": { "type": "null" }
+            }
+          }
+        }
+      ]
+    },
+    "UploadAdmissionCreate": {
+      "type": "object",
+      "properties": {
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "media_type": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "bytes": { "type": "integer", "minimum": 1, "maximum": 104857600 },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "purpose": { "type": "string", "enum": ["task_input", "specification"] }
+      },
+      "required": ["display_name", "media_type", "bytes", "sha256", "purpose"],
+      "additionalProperties": false
+    },
+    "UploadComplete": {
+      "type": "object",
+      "properties": {
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "bytes": { "type": "integer", "minimum": 1, "maximum": 104857600 }
+      },
+      "required": ["sha256", "bytes"],
+      "additionalProperties": false
+    },
+    "WorkAuthorizationState": {
+      "type": "object",
+      "properties": {
+        "state": { "enum": ["authorized", "authorization_required"] },
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "identity_expired",
+                "permission_removed",
+                "identity_suspended",
+                "provider_changed",
+                "recovery_required"
+              ]
+            },
+            { "type": "null" }
+          ]
+        },
+        "revision": { "type": "integer", "minimum": 0 },
+        "initiating_user_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "lease_expires_at": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "state",
+        "reason",
+        "revision",
+        "initiating_user_id",
+        "lease_expires_at"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "state": { "const": "authorized" } } },
+          "then": { "properties": { "reason": { "type": "null" } } },
+          "else": { "properties": { "reason": { "type": "string" } } }
+        }
+      ]
+    },
+    "WorkSteeringState": {
+      "type": "object",
+      "properties": {
+        "command_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "state": { "enum": ["pending", "blocked", "applied", "canceled"] },
+        "from_objective_revision": { "type": "integer", "minimum": 1 },
+        "applied_objective_revision": {
+          "anyOf": [{ "type": "integer", "minimum": 2 }, { "type": "null" }]
+        },
+        "old_revision_fenced": { "const": true }
+      },
+      "required": [
+        "command_id",
+        "state",
+        "from_objective_revision",
+        "applied_objective_revision",
+        "old_revision_fenced"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "state": { "const": "applied" } } },
+          "then": {
+            "properties": {
+              "applied_objective_revision": { "type": "integer", "minimum": 2 }
+            }
+          },
+          "else": {
+            "properties": { "applied_objective_revision": { "type": "null" } }
+          }
+        }
+      ]
+    },
     "WorkspaceAgentAttachment": {
       "type": "object",
       "properties": {
@@ -4313,6 +9419,49 @@
       ],
       "additionalProperties": false
     },
+    "WorkspaceCapabilitySelection": {
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "cloud_workspace_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": { "type": "integer", "minimum": 1 },
+        "installation_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 64,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "denial_generation": { "type": "integer", "minimum": 0 },
+        "tool_selections": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AgentToolComponentSelection" },
+          "maxItems": 256,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "tenant_id",
+        "application_project_id",
+        "cloud_workspace_id",
+        "revision",
+        "installation_ids",
+        "digest",
+        "denial_generation",
+        "tool_selections"
+      ],
+      "additionalProperties": false
+    },
     "WorkspaceExecutionBinding": {
       "type": "object",
       "properties": {
@@ -4417,6 +9566,209 @@
           }
         }
       ]
+    },
+    "WorkspaceFile": {
+      "type": "object",
+      "properties": {
+        "file_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "artifact_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "media_type": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "lineage_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "logical_path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(/|$))(?!.*//)(?!.*\\\\)(?!.*[\\u0000-\\u001f\\u007f])[^/]+(?:/[^/]+)*$",
+          "description": "NFC normalized relative POSIX path; reject drive/device names, symlinks and case-fold collisions at the owning protocol."
+        }
+      },
+      "required": [
+        "file_id",
+        "artifact_id",
+        "sha256",
+        "bytes",
+        "media_type",
+        "display_name",
+        "lineage_id",
+        "logical_path"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceFilePage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/WorkspaceFile" },
+          "maxItems": 100,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "next_cursor": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["items", "next_cursor"],
+      "additionalProperties": false
+    },
+    "WorkspaceManifest": {
+      "type": "object",
+      "properties": {
+        "schema_version": { "const": 1 },
+        "entries": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/WorkspaceManifestEntry" },
+          "minItems": 0,
+          "maxItems": 10000
+        },
+        "total_bytes": { "type": "integer", "minimum": 0 },
+        "path_policy": { "const": "nfc-posix-relative-no-links-v1" }
+      },
+      "required": ["schema_version", "entries", "total_bytes", "path_policy"],
+      "additionalProperties": false
+    },
+    "WorkspaceManifestEntry": {
+      "type": "object",
+      "properties": {
+        "logical_path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(/|$))(?!.*//)(?!.*\\\\)(?!.*[\\u0000-\\u001f\\u007f])[^/]+(?:/[^/]+)*$",
+          "description": "NFC normalized relative POSIX path; reject drive/device names, symlinks and case-fold collisions at the owning protocol."
+        },
+        "file_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "artifact_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "classification": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "lineage_id": { "type": "string", "minLength": 1, "maxLength": 512 }
+      },
+      "required": [
+        "logical_path",
+        "file_id",
+        "artifact_id",
+        "sha256",
+        "bytes",
+        "classification",
+        "lineage_id"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceMembership": {
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "cloud_workspace_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": { "type": "integer", "minimum": 0 },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "principal_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "role": {
+                "type": "string",
+                "enum": ["viewer", "editor", "owner"]
+              }
+            },
+            "required": ["principal_id", "role"],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 1000
+        }
+      },
+      "required": [
+        "tenant_id",
+        "application_project_id",
+        "cloud_workspace_id",
+        "revision",
+        "members"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceRevision": {
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "cloud_workspace_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "parent_revision_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "manifest_artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "description": "Opaque identity of canonical manifest bytes retained in the application database; not an Artifact reference or storage locator."
+        },
+        "manifest_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "manifest": { "$ref": "#/$defs/WorkspaceManifest" }
+      },
+      "required": [
+        "tenant_id",
+        "application_project_id",
+        "cloud_workspace_id",
+        "revision_id",
+        "parent_revision_id",
+        "manifest_artifact_id",
+        "manifest_digest",
+        "created_at",
+        "manifest"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceRevisionCreate": {
+      "type": "object",
+      "properties": {
+        "expected_head_revision_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "manifest": { "$ref": "#/$defs/WorkspaceManifest" }
+      },
+      "required": ["expected_head_revision_id", "manifest"],
+      "additionalProperties": false,
+      "description": "Complete successor manifest under expected-head CAS. Omission removes a file from the new revision, never mutates old revisions; sources remain independently authorized."
     },
     "WorkspaceRunInput": {
       "type": "object",

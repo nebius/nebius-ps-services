@@ -69,7 +69,8 @@ class PolicyObservationTests(unittest.TestCase):
                                  "deny" if reason else None)
 
     def test_corrupt_state_is_denied_without_second_discovery(self):
-        with mock.patch.object(policy, "load_active_state", side_effect=json.JSONDecodeError("bad", "", 0)) as load, \
+        with mock.patch.object(policy, "local_context", return_value=None), \
+                mock.patch.object(policy, "load_active_state", side_effect=json.JSONDecodeError("bad", "", 0)) as load, \
                 mock.patch.object(policy, "append_jsonl") as append:
             result = policy.evaluate({"hook_event_name": "PreToolUse", "tool_name": "Bash"})
             self.assertEqual(result["hookSpecificOutput"]["permissionDecision"], "deny")

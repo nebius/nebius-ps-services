@@ -840,6 +840,12 @@ def _validate_service_prefix_against_pool_cidr(
         ) from exc
 
     if service_prefix <= pool_prefix:
+        # Suggest a prefix that actually fits this pool; a fixed example can equal the rejected value.
+        fitting = (
+            f'Use a smaller service CIDR such as ["/{pool_prefix + 2}"] or choose a larger subnet.'
+            if pool_prefix <= 26
+            else "Choose a larger subnet."
+        )
         raise RuntimeError(
             "VPC networking preflight failed: "
             f"component '{component_label}' "
@@ -848,7 +854,7 @@ def _validate_service_prefix_against_pool_cidr(
             f"is too large for subnet {subnet_label} pool {pool_cidr}. "
             "Nebius reserves Kubernetes service CIDRs from the same subnet pool, so this "
             "single-pool subnet can stall cluster provisioning before any node groups are created. "
-            'Use a smaller service CIDR such as ["/20"] or choose a larger subnet.'
+            + fitting
         )
 
 

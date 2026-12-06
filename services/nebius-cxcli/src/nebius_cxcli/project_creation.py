@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager, suppress
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,6 +24,7 @@ from .mk8s_gpu import (
     resolve_mk8s_gpu_app_selection,
 )
 from .mysterybox_eso import normalize_mysterybox_eso_project_settings
+from .nat_gateway import reject_noninteractive_nat_addition
 from .observability import (
     materialize_observability_infra_values,
     resolve_observability_app_selection,
@@ -40,6 +41,78 @@ from .soperator_release import SoperatorArtifactRequest, VerifiedSoperatorSource
 from .soperator_upgrade_progress import sanitized_bounded_command_output
 from .terminal_styles import warning_markup
 from .wireguard_dependencies import materialize_wireguard_dependencies
+
+
+def soperator_row_target(row: Mapping[str, Any]) -> str:
+    """Cluster target of a Soperator app row.
+
+    Source rows identify their target by ``instance_id``; only rendered rows also
+    carry ``target_ref``. Creation works on source rows.
+    """
+    return app_chart_target_ref(row) or component_instance_id(row)
+
+
+# A plain cluster needs at least one node group to validate and deploy. Two
+# small CPU nodes match the guided wizard's default "system" group.
+HEADLESS_MK8S_SYSTEM_NODE_GROUP: dict[str, Any] = {
+    "node_count": 2,
+    "gpu": False,
+    "platform": "cpu-d3",
+    "preset": "4vcpu-16gb",
+}
+
+
+def seed_headless_mk8s_system_node_groups(
+    payload: dict[str, Any],
+    *,
+    infra_entries: Sequence[Any] | None = None,
+    instance_ids: set[str] | None = None,
+) -> None:
+    """Give each MK8s row without node groups the default system group.
+
+    The guided wizard asks for node groups. Headless creation has no answers,
+    and a cluster with no node group fails validation, so write the same
+    starting point the wizard offers. Authored node groups are kept,
+    ``instance_ids`` limits the change to newly added rows, and a catalog whose
+    MK8s module has no ``node_groups`` input is left alone.
+    """
+    if infra_entries is not None:
+        from .mk8s_node_group_defaults import _entry_declares_module_input
+
+        entry = next((item for item in infra_entries if item.id == "mk8s"), None)
+        if entry is None or not _entry_declares_module_input(entry, "node_groups"):
+            return
+    from .mk8s_node_group_defaults import _soperator_production_target_refs
+
+    # A Soperator cluster's node groups come from its own profile.
+    soperator_targets = _soperator_production_target_refs(payload)
+    components = payload.get("infra", {}).get("components", [])
+    for row in components if isinstance(components, list) else []:
+        if not isinstance(row, dict) or row.get("id") != "mk8s" or not row.get("enabled"):
+            continue
+        if instance_ids is not None and component_instance_id(row) not in instance_ids:
+            continue
+        if component_instance_id(row) in soperator_targets:
+            continue
+        inputs = row.setdefault("inputs", {})
+        if isinstance(inputs, dict) and not inputs.get("node_groups"):
+            inputs["node_groups"] = {"system": dict(HEADLESS_MK8S_SYSTEM_NODE_GROUP)}
+
+
+def seed_headless_cluster_names(payload: dict[str, Any]) -> None:
+    """Give each unnamed MK8s row its instance ID as the cluster name.
+
+    The guided Soperator wizard asks for the cluster name. Headless creation has
+    no such answer, and the MK8s module requires one, so the deterministic
+    instance ID is the only available default. An authored name is kept.
+    """
+    components = payload.get("infra", {}).get("components", [])
+    for row in components if isinstance(components, list) else []:
+        if not isinstance(row, dict) or row.get("id") != "mk8s" or not row.get("enabled"):
+            continue
+        cluster = row.setdefault("inputs", {}).setdefault("cluster", {})
+        if isinstance(cluster, dict) and not str(cluster.get("cluster_name") or "").strip():
+            cluster["cluster_name"] = component_instance_id(row)
 
 
 class ScaffoldResult(Protocol):
@@ -76,6 +149,7 @@ class ProjectCreationServices:
     app_selection_without_cluster_target_issue: Callable[..., str | None]
     apply_soperator_profile_to_payload: Callable[..., None]
     apply_vpc_id_overrides: Callable[..., None]
+    apply_wireguard_operator_groups: Callable[..., None]
     apply_vpc_ref_overrides: Callable[..., None]
     assert_not_nested_deployments_root: Callable[..., None]
     client_name_or_prompt: Callable[..., str]
@@ -92,6 +166,7 @@ class ProjectCreationServices:
     expand_soperator_component_selection: Callable[..., set[str]]
     identity_values_from_payload: Callable[..., tuple[str, str, str, str, str | None]]
     materialize_soperator_component_defaults: Callable[..., bool]
+    name_new_soperator_cluster: Callable[..., None]
     materialize_mk8s_image_defaults: Callable[..., None]
     materialize_planned_vpc_binding_tokens: Callable[..., None]
     materialize_singleton_provider_defaults: Callable[..., None]
@@ -160,6 +235,7 @@ class ProjectCreationWorkflow:
         subnet_ids_opt: list[str] | None = None,
         network_refs_opt: list[str] | None = None,
         subnet_refs_opt: list[str] | None = None,
+        wireguard_operator_groups_opt: list[str] | None = None,
         validate_sources: bool = True,
         validate_config: bool = True,
         no_interactive: bool = False,
@@ -167,6 +243,7 @@ class ProjectCreationWorkflow:
         soperator_release: VerifiedSoperatorSource | None = None,
         soperator_profile: str | None = None,
         soperator_values: Mapping[str, Any] | None = None,
+        soperator_cluster_name: str | None = None,
     ) -> Path | None:
         """Create one project from typed inputs; command adapters own token parsing."""
         services = self._services()
@@ -567,7 +644,14 @@ class ProjectCreationWorkflow:
             network_ids=network_ids_opt,
             subnet_ids=subnet_ids_opt,
         )
+        services.apply_wireguard_operator_groups(
+            payload=starter_payload,
+            selected_infra=selected_infra,
+            operator_groups=wireguard_operator_groups_opt,
+        )
         final_payload = starter_payload
+        if soperator_release is None and not interactive_mode:
+            seed_headless_mk8s_system_node_groups(final_payload, infra_entries=infra_entries)
         services.materialize_singleton_provider_defaults(
             payload=final_payload,
             selected_infra=selected_infra,
@@ -594,8 +678,11 @@ class ProjectCreationWorkflow:
             apply_source_feature_defaults(final_payload, soperator_release)
         if soperator_values is not None:
             seed_soperator_values(final_payload, soperator_values)
+        if soperator_release is not None and soperator_cluster_name:
+            services.name_new_soperator_cluster(final_payload, soperator_cluster_name)
         if soperator_release is not None and not interactive_mode:
             select_headless_root_keys(final_payload)
+            seed_headless_cluster_names(final_payload)
         services.materialize_soperator_component_defaults(final_payload)
         if soperator_release is not None:
             from .soperator_jail_mounts import apply_jail_persistent_mount_values
@@ -603,7 +690,7 @@ class ProjectCreationWorkflow:
             for row in soperator_rows(final_payload):
                 row["values"] = apply_jail_persistent_mount_values(
                     row["values"],
-                    target_ref=app_chart_target_ref(row),
+                    target_ref=soperator_row_target(row),
                     layout="managed",
                     legacy_active_source=False,
                 )
@@ -695,6 +782,7 @@ class ProjectCreationWorkflow:
                 infra_entries=infra_entries,
                 provider_lookup=provider_lookup,
             )
+            reject_noninteractive_nat_addition(final_payload)
         if soperator_release is not None:
             # These rows are derived from the profile. Reconcile them after the full
             # field wizard changes topology, before selecting its final dependencies.
@@ -856,7 +944,7 @@ class ProjectCreationWorkflow:
                 validate_feature_values(row.get("values", {}))
             _validate_soperator_install_configuration(final_payload, soperator_release)
             for row in soperator_rows(final_payload):
-                target = app_chart_target_ref(row)
+                target = soperator_row_target(row)
                 try:
                     freeze_soperator_release(
                         soperator_release.release,

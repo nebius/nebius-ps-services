@@ -9,7 +9,7 @@ import pytest
 
 from aep_design_validation.cli import main
 from aep_design_validation.current import automation_due, select_model
-from aep_design_validation.snapshot import InvalidInput, Snapshot, pointer
+from aep_design_validation.snapshot import DEPLOYMENT_MODULES, InvalidInput, Snapshot, pointer
 from aep_design_validation.validation import CONTRACTS, Validator, fixture_inventory
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -38,10 +38,16 @@ def change(snapshot, relative, mutate):
 
 def test_registered_fixture_inventory(original):
     actual = fixture_inventory(original)
-    assert len(actual) == 26
+    assert len(actual) == 27
     assert (
-        sum(len(rows["case_ids"]) for groups in actual.values() for rows in groups.values()) == 3311
+        sum(len(rows["case_ids"]) for groups in actual.values() for rows in groups.values()) == 3486
     )
+    assert {
+        "UploadAdmission-ready-artifact-valid",
+        "UploadAdmission-ready-artifact-required",
+        "UploadAdmission-ready-file-required",
+        "UploadAdmission-unready-artifact-rejected",
+    } <= set(actual["docs/contracts/fixtures/agent-authoring.json"]["/schemas"]["case_ids"])
 
 
 @pytest.mark.parametrize(
@@ -134,6 +140,18 @@ def test_current_contract_negative_controls(snapshot, mutation):
     assert validator.errors
 
 
+@pytest.mark.parametrize("remove_ingestion_guard", [False, True])
+def test_credential_read_lookup_keeps_ingestion_guard(snapshot, remove_ingestion_guard):
+    from aep_design_validation.predicates.human_access_validation import validate_human_access
+
+    if remove_ingestion_guard:
+        path = "/v1/tenants/{tenant_id}/access/identity-providers/{id}/credentials"
+        change(snapshot, "openapi.json", lambda d: d["paths"][path]["post"].pop("x-idempotency"))
+    validator = Validator(snapshot)
+    validate_human_access(snapshot.load, validator.check, validator.domain)
+    assert ("Human secret ingestion persistence" in validator.errors) == remove_ingestion_guard
+
+
 def test_early_slot_and_ineligible_parent():
     time = datetime.fromisoformat
     assert not automation_due(
@@ -158,6 +176,10 @@ def test_snapshot_drift_and_symlink(tmp_path):
     contracts = root / "docs/contracts"
     contracts.mkdir(parents=True)
     (contracts / "openapi.json").write_text("{}")
+    for name, module in DEPLOYMENT_MODULES.items():
+        target = root / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(Path(module.__file__).read_bytes())
     snapshot = Snapshot(root)
     (contracts / "openapi.json").write_text('{"changed":true}')
     with pytest.raises(InvalidInput, match="changed"):
@@ -357,3 +379,167 @@ def test_stale_or_incomplete_provenance_rejected(snapshot, mutation):
     validator = Validator(snapshot)
     validator.provenance()
     assert any("provenance" in error.lower() for error in validator.errors)
+
+
+@pytest.mark.parametrize("family", ["tool_setup_receipt_cases", "workspace_binding_cases"])
+def test_authoring_new_family_negative_controls(snapshot, family):
+    from aep_design_validation.predicates.authoring_validation import validate_authoring
+
+    def mutate(fixtures):
+        positive = fixtures[family][0]
+        if family == "tool_setup_receipt_cases":
+            positive["base"]["permissions"] = []
+        else:
+            positive["objects"]["bindings"][0]["execution"]["capability_binding_id"] = "other"
+
+    change(snapshot, "fixtures/agent-authoring.json", mutate)
+    validator = Validator(snapshot)
+    validate_authoring(snapshot.load, validator.domain, validator.check)
+    expected = "Tool setup receipt" if family == "tool_setup_receipt_cases" else "Workspace binding"
+    assert any(expected in error for error in validator.errors)
+
+
+def test_authoring_new_collections_execute(original):
+    from aep_design_validation.family_runners import SUPPORTED
+    from aep_design_validation.predicates.authoring_validation import validate_authoring
+
+    validator = Validator(original)
+    validate_authoring(original.load, validator.domain, validator.check)
+    assert not validator.errors
+    inventory = fixture_inventory(original)[CONTRACTS + "fixtures/agent-authoring.json"]
+    for family, count in [("/tool_setup_receipt_cases", 10), ("/workspace_binding_cases", 32)]:
+        assert inventory[family]["classification"] == "synthetic-predicate-or-hybrid"
+        assert inventory[family]["runner"] == "agent-authoring"
+        assert len(inventory[family]["case_ids"]) == count
+        assert SUPPORTED[CONTRACTS + "fixtures/agent-authoring.json"][family] == "agent-authoring"
+
+
+def test_setup_receipt_digest_scope_and_detached_replay(original):
+    import hashlib
+
+    from aep_design_validation.predicates.authoring_validation import save_tool_setup_command
+
+    context = copy.deepcopy(
+        original.load("fixtures/agent-authoring.json")["tool_setup_receipt_cases"][0]["base"]
+    )
+    empty = {"setup": None, "receipts": {}}
+    status, result, store = save_tool_setup_command(store=empty, **context)
+    assert status == "saved" and empty == {"setup": None, "receipts": {}}
+    identity = (
+        "tenant-a",
+        "principal-a",
+        "save_agent_tool_setup",
+        "project-a",
+        "agent-a",
+        "synthetic-retry-key-a",
+    )
+    content = {
+        "operation": "save_agent_tool_setup",
+        "target": {
+            "tenant_id": "tenant-a",
+            "application_project_id": "project-a",
+            "agent_definition_id": "agent-a",
+        },
+        "body": context["request"],
+    }
+    expected = hashlib.sha256(
+        json.dumps(
+            content, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+        ).encode()
+    ).hexdigest()
+    assert set(store["receipts"]) == {identity}
+    assert store["receipts"][identity] == {"digest": expected, "result": result}
+    context["request"] = dict(reversed(list(context["request"].items())))
+    status, replay, unchanged = save_tool_setup_command(store=store, **context)
+    assert status == "replay" and replay == result and unchanged == store
+    replay["context"]["candidate_digest"] = "b" * 64
+    assert store["receipts"][identity]["result"] == result
+    assert store["setup"] == result
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["tenant_id", "principal_id", "application_project_id", "agent_definition_id", "operation"],
+)
+def test_setup_receipts_do_not_cross_authorized_scope(original, field):
+    from aep_design_validation.predicates.authoring_validation import save_tool_setup_command
+
+    context = copy.deepcopy(
+        original.load("fixtures/agent-authoring.json")["tool_setup_receipt_cases"][0]["base"]
+    )
+    _, first, store = save_tool_setup_command(store={"setup": None, "receipts": {}}, **context)
+    store["setup"] = None  # A separately authorized singleton, not the first owner's record.
+    if field == "operation":
+        identity, receipt = store["receipts"].popitem()
+        store["receipts"][(*identity[:2], "other_operation", *identity[3:])] = receipt
+    else:
+        context["scope"][field] += "-other"
+        if field in context["agent"]:
+            context["agent"][field] = context["scope"][field]
+        if field == "agent_definition_id":
+            context["request"]["context"][field] = context["scope"][field]
+    before = copy.deepcopy(store)
+    status, result, updated = save_tool_setup_command(store=store, **context)
+    assert status == "saved" and len(updated["receipts"]) == 2
+    assert store == before and first is not result
+
+
+@pytest.mark.parametrize("denial", ["permission", "principal", "tenant", "project", "agent-owner"])
+def test_setup_authority_precedes_receipt_lookup(original, denial):
+    from aep_design_validation.predicates.authoring_validation import save_tool_setup_command
+
+    class NoLookup(dict):
+        def get(self, *args, **kwargs):
+            pytest.fail("receipt accessed before current authority")
+
+    context = copy.deepcopy(
+        original.load("fixtures/agent-authoring.json")["tool_setup_receipt_cases"][0]["base"]
+    )
+    _, _, store = save_tool_setup_command(store={"setup": None, "receipts": {}}, **context)
+    store["receipts"] = NoLookup(store["receipts"])
+    if denial == "permission":
+        context["permissions"] = []
+    elif denial == "agent-owner":
+        context["agent"]["application_project_id"] = "foreign"
+    else:
+        context["scope"][
+            {
+                "principal": "principal_id",
+                "tenant": "tenant_id",
+                "project": "application_project_id",
+            }[denial]
+        ] = "foreign"
+    before = copy.deepcopy(store)
+    status, result, unchanged = save_tool_setup_command(store=store, **context)
+    assert status == "forbidden" and result is None and unchanged == before and store == before
+
+
+def test_workspace_join_negatives_are_schema_valid(original):
+    from aep_design_validation.predicates.authoring_validation import workspace_binding_errors
+    from aep_design_validation.schemas import validator
+
+    rows = original.load("fixtures/agent-authoring.json")["workspace_binding_cases"]
+    domain = original.load("schemas/domain.schema.json")
+    for case in rows:
+        objects = copy.deepcopy(rows[0]["objects"])
+        for mutation in case["mutations"]:
+            parent = objects
+            for part in mutation["path"][:-1]:
+                parent = parent[part]
+            parent[mutation["path"][-1]] = copy.deepcopy(mutation["value"])
+        for bundle in objects["bindings"]:
+            for key, definition in [
+                ("attachment", "WorkspaceAgentAttachment"),
+                ("capability", "WorkspaceCapabilityBinding"),
+                ("execution", "WorkspaceExecutionBinding"),
+            ]:
+                validator({"$defs": domain["$defs"], "$ref": "#/$defs/" + definition}).validate(
+                    bundle[key]
+                )
+        before = copy.deepcopy(objects)
+        assert workspace_binding_errors(objects, domain) == case["errors"], case["name"]
+        assert objects == before
+    first, second = rows[0]["objects"]["bindings"]
+    assert first["attachment"]["agent_definition_id"] == second["attachment"]["agent_definition_id"]
+    assert first["capability"]["effective_capabilities"][0]["installation_id"] == "tool-a"
+    assert second["capability"]["effective_capabilities"][0]["installation_id"] == "tool-b"

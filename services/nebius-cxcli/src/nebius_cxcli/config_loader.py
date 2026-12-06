@@ -196,6 +196,27 @@ def load_config(
     return config
 
 
+def ordered_like(value: Any, reference: Any) -> Any:
+    """Return ``value`` with mapping keys in the order ``reference`` already uses.
+
+    A payload that passed through sorted JSON has lost the authored key order, and
+    some rendered lists follow that order. Keys the reference lacks keep their place
+    after the known ones; list items are matched by position.
+    """
+    if isinstance(value, dict) and isinstance(reference, dict):
+        known = [key for key in reference if key in value]
+        return {
+            key: ordered_like(value[key], reference.get(key))
+            for key in (*known, *(key for key in value if key not in reference))
+        }
+    if isinstance(value, list) and isinstance(reference, list):
+        return [
+            ordered_like(item, reference[index] if index < len(reference) else None)
+            for index, item in enumerate(value)
+        ]
+    return value
+
+
 def dump_yaml(data: dict[str, Any]) -> str:
     """Serialize data to deterministic YAML output."""
     return yaml.safe_dump(to_plain_data(data), sort_keys=False)

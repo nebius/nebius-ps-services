@@ -305,3 +305,45 @@ def test_finish_is_remote_durable_before_later_stage_resume():
         assert state.read().value["accepted"]["evidence"]["acceptanceControl"]["finish_requested"]
     finally:
         _CONTROL.reset(token)
+
+
+def test_campaign_source_generation_is_saved_before_the_plan_becomes_active():
+    def frozen(version):
+        return DeploymentGeneration(
+            {
+                "runtime_config": {"compatibility": {"desired": version}, "version": "v2"},
+                "schema": "nebius-cxcli-generated/v3",
+                "execution": {
+                    "backend": {},
+                    "targets": [],
+                    "required_component_outputs": [],
+                    "status_watchers": [],
+                    "validations": [],
+                },
+            },
+            {},
+        )
+
+    state = DeploymentState(Store(), settings(), assert_held=lambda: None)
+    source, desired = frozen("installed"), frozen("target")
+    executor = Executor([], interrupt=True)
+    executor.source_generation = source
+
+    with pytest.raises(RuntimeError, match="interrupted"):
+        run_deployment(
+            generation=desired,
+            plan=plan(),
+            state=state,
+            executor=executor,
+            dry_run=False,
+            controls={},
+        )
+
+    # The interrupted campaign left the accepted source where a new process can read it.
+    assert state.generation(source.identity) == source
+
+    preview = DeploymentState(Store(), settings(), assert_held=lambda: None)
+    run_deployment(
+        generation=desired, plan=plan(), state=preview, executor=executor, dry_run=True, controls={}
+    )
+    assert not preview.store.objects

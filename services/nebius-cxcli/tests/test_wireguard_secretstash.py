@@ -99,9 +99,9 @@ def test_journal_reconciles_lost_ack_and_rejects_secrets():
     "bad",
     [
         {},
-        {"admin_group_id": ""},
-        {"admin_group_id": "group", "private_key": "no"},
-        {"admin_group_id": "group", "generation": "generation"},
+        {"operator_group_id": ""},
+        {"operator_group_id": "group", "private_key": "no"},
+        {"operator_group_id": "group", "generation": "generation"},
     ],
 )
 def test_access_contract_fails_closed(bad):
@@ -114,7 +114,10 @@ def test_personal_keys_are_rejected():
         validate_access(
             {
                 "enabled": True,
-                "access": {"admin_group_id": "group", "secretstash_ref": "mysterybox@vpn-access"},
+                "access": {
+                    "operator_group_id": "group",
+                    "secretstash_ref": "mysterybox@vpn-access",
+                },
                 "inputs": {"ssh_public_key": "key"},
             }
         )
@@ -210,7 +213,7 @@ def test_group_discovery_fully_paginates_both_scopes_and_retains_duplicate_names
         return responses[calls[-1]]
 
     monkeypatch.setattr(api, "call", call)
-    result = api.admin_groups("tenant", "project")
+    result = api.operator_groups("tenant", "project")
     assert calls == [("tenant", ""), ("tenant", "next"), ("project", "")]
     assert {r["id"] for r in result} == {"tenant-group", "tenant-group-2", "project-group"}
 
@@ -235,7 +238,7 @@ def test_group_discovery_never_returns_partial_results(monkeypatch, failure):
 
     monkeypatch.setattr(api, "call", call)
     with pytest.raises(RuntimeError):
-        api.admin_groups("tenant", "project")
+        api.operator_groups("tenant", "project")
 
 
 def test_group_picker_never_uses_plugins_after_denial(monkeypatch):
@@ -245,14 +248,14 @@ def test_group_picker_never_uses_plugins_after_denial(monkeypatch):
     def denied(*args):
         raise RuntimeError("denied")
 
-    monkeypatch.setattr(sdk, "wireguard_api", lambda: nullcontext(NS(admin_groups=denied)))
+    monkeypatch.setattr(sdk, "wireguard_api", lambda: nullcontext(NS(operator_groups=denied)))
     monkeypatch.setattr(
         providers, "_load_option_plugins", lambda *_: pytest.fail("plugin fallback")
     )
     lookup = providers.ProviderOptionLookup()
     assert (
         lookup.resolve(
-            provider="wireguard_admin_groups",
+            provider="wireguard_operator_groups",
             args={},
             payload={"client_info": {"nebius": {"tenant_id": "tenant", "project_id": "project"}}},
             field_path="",
@@ -278,8 +281,8 @@ def test_component_wizard_requires_live_group_selection(monkeypatch, denied):
         description="VPN",
         source="../../platform-infra//modules/wireguard-gw",
         wizard_fields={
-            "access.admin_group_id": resolve_builtin_wizard_profile("wireguard-gw")[
-                "access.admin_group_id"
+            "access.operator_group_id": resolve_builtin_wizard_profile("wireguard-gw")[
+                "access.operator_group_id"
             ]
         },
     )
@@ -316,13 +319,13 @@ def test_component_wizard_requires_live_group_selection(monkeypatch, denied):
         ]
 
     monkeypatch.setattr(
-        wireguard_secret_api, "wireguard_api", lambda: nullcontext(NS(admin_groups=groups))
+        wireguard_secret_api, "wireguard_api", lambda: nullcontext(NS(operator_groups=groups))
     )
 
     def prompt(path, current, **kwargs):
         assert not denied, "failed discovery must never fall back to a manual prompt"
         prompts.append(path)
-        assert path.endswith(".access.admin_group_id") and kwargs["required"]
+        assert path.endswith(".access.operator_group_id") and kwargs["required"]
         selected = next(choice for choice in kwargs["choices"] if choice.value == "project-group")
         assert selected.metadata == {
             "live_id": "project-group",
@@ -351,7 +354,7 @@ def test_component_wizard_requires_live_group_selection(monkeypatch, denied):
         result, complete = run()
         assert complete and len(prompts) == 1
         assert (
-            yaml.safe_load(result)["infra"]["components"][0]["access"]["admin_group_id"]
+            yaml.safe_load(result)["infra"]["components"][0]["access"]["operator_group_id"]
             == "project-group"
         )
     assert lookups
@@ -418,7 +421,7 @@ def test_source_only_loader_does_not_invoke_deploy_or_normalization(tmp_path, mo
                     "enabled": True,
                     "inputs": {"ssh_user_name": "ubuntu"},
                     "access": {
-                        "admin_group_id": "group",
+                        "operator_group_id": "group",
                         "secretstash_ref": "mysterybox@vpn-access",
                         "connection_secret_id": "connection",
                         "generation": "generation",
@@ -771,8 +774,10 @@ def test_access_readback_uses_exact_sdk_metadata_and_narrow_grants(monkeypatch, 
     if wrong:
         with pytest.raises(RuntimeError):
             api.verify_access_resources(
-                resources, project="project", admin_group="admins", names=names
+                resources, project="project", operator_group="admins", names=names
             )
     else:
-        api.verify_access_resources(resources, project="project", admin_group="admins", names=names)
+        api.verify_access_resources(
+            resources, project="project", operator_group="admins", names=names
+        )
         assert len(calls) == 8

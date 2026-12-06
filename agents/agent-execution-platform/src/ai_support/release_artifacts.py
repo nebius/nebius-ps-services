@@ -6,10 +6,12 @@ import hashlib
 import os
 import re
 import stat
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from ai_support import _protected_key
 from ai_support.configuration import safe_path
 from ai_support.contracts import strict_json
 from ai_support.release_inventory import VerifiedReleaseInventory, verify_release_inventory
@@ -64,11 +66,13 @@ def _descriptor(value):
 
 
 class _Payloads:
-    def __init__(self, root, paths):
+    def __init__(self, root, paths, *, cancel_event: threading.Event):
+        _protected_key.check_cancelled(cancel_event)
         if type(paths) is not dict or not 0 < len(paths) <= _MAX_OBJECTS:
             raise ValueError("payload_paths")
         self.paths = {}
         for digest, path in paths.items():
+            _protected_key.check_cancelled(cancel_event)
             if (
                 type(digest) is not str
                 or re.fullmatch(r"[a-f0-9]{64}", digest) is None
@@ -77,20 +81,35 @@ class _Payloads:
             ):
                 raise ValueError("payload_paths")
             self.paths[digest] = safe_path(path)
+        _protected_key.check_cancelled(cancel_event)
         self.root = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-        self.sizes = {}
-        self.metadata = {}
+        self.sizes: dict[str, int] = {}
+        self.metadata: dict[str, object] = {}
         self.total = 0
         self.metadata_total = 0
         self.visits = 0
         self.deadline = time.monotonic() + 120
 
-    def read(self, digest, size=None, *, metadata=False):
+    def read(
+        self, digest, size=None, *, metadata=False, bytes_limit=None, cancel_event: threading.Event
+    ):
+        # A bounded byte consumer always reopens and rehashes its own input;
+        # earlier descriptor observations are not leases on mutable paths.
+        _protected_key.check_cancelled(cancel_event)
+        if bytes_limit is not None and (
+            metadata or type(bytes_limit) is not int or not 0 < bytes_limit <= _MAX_BLOB
+        ):
+            raise ValueError("payload_limit")
         if time.monotonic() > self.deadline:
             raise ValueError("payload_deadline")
-        if digest in self.sizes and (not metadata or digest in self.metadata):
+        if (
+            bytes_limit is None
+            and digest in self.sizes
+            and (not metadata or digest in self.metadata)
+        ):
             if size is not None and self.sizes[digest] != size:
                 raise ValueError("payload_size")
+            _protected_key.check_cancelled(cancel_event)
             return self.metadata.get(digest)
         path = self.paths.get(digest)
         if path is None:
@@ -98,6 +117,7 @@ class _Payloads:
         descriptor = os.dup(self.root)
         try:
             for part in path.parts[:-1]:
+                _protected_key.check_cancelled(cancel_event)
                 child = os.open(
                     part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=descriptor
                 )
@@ -108,7 +128,11 @@ class _Payloads:
             )
             with os.fdopen(leaf, "rb") as stream:
                 before = os.fstat(stream.fileno())
-                limit = _MAX_JSON if metadata else _MAX_BLOB
+                limit = (
+                    bytes_limit
+                    if bytes_limit is not None
+                    else (_MAX_JSON if metadata else _MAX_BLOB)
+                )
                 if (
                     not stat.S_ISREG(before.st_mode)
                     or before.st_mode & 0o111
@@ -122,12 +146,17 @@ class _Payloads:
                 if metadata and self.metadata_total + before.st_size > _MAX_METADATA:
                     raise ValueError("payload_metadata_total")
                 hasher, count, chunks = hashlib.sha256(), 0, []
-                while chunk := stream.read(_MAX_JSON):
+                while True:
+                    _protected_key.check_cancelled(cancel_event)
+                    chunk = stream.read(_MAX_JSON)
+                    if not chunk:
+                        break
+                    _protected_key.check_cancelled(cancel_event)
                     count += len(chunk)
                     if count > limit or time.monotonic() > self.deadline:
                         raise ValueError("payload_limit")
                     hasher.update(chunk)
-                    if metadata:
+                    if metadata or bytes_limit is not None:
                         chunks.append(chunk)
                 after = os.fstat(stream.fileno())
                 if (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
@@ -144,21 +173,25 @@ class _Payloads:
                 if metadata:
                     self.metadata[digest] = strict_json(b"".join(chunks))
                     self.metadata_total += count
-                return self.metadata.get(digest)
+                _protected_key.check_cancelled(cancel_event)
+                return b"".join(chunks) if bytes_limit is not None else self.metadata.get(digest)
         finally:
             os.close(descriptor)
 
-    def descriptor(self, value, *, metadata=False):
+    def descriptor(self, value, *, metadata=False, cancel_event: threading.Event):
+        _protected_key.check_cancelled(cancel_event)
         digest, size, _ = _descriptor(value)
-        return self.read(digest, size, metadata=metadata)
+        _protected_key.check_cancelled(cancel_event)
+        return self.read(digest, size, metadata=metadata, cancel_event=cancel_event)
 
 
-def _oci(payloads, digest, *, expected=None, size=None, depth=0):
+def _oci(payloads, digest, *, expected=None, size=None, depth=0, cancel_event: threading.Event):
     """Verify every retained descriptor; return image leaves in index order."""
+    _protected_key.check_cancelled(cancel_event)
     payloads.visits += 1
     if depth > 16 or payloads.visits > 8192:
         raise ValueError("payload_graph_depth")
-    body = payloads.read(digest, size, metadata=True)
+    body = payloads.read(digest, size, metadata=True, cancel_event=cancel_event)
     if (
         type(body) is not dict
         or type(body.get("schemaVersion")) is not int
@@ -188,10 +221,18 @@ def _oci(payloads, digest, *, expected=None, size=None, depth=0):
             raise ValueError("payload_index")
         leaves = []
         for row in rows:
+            _protected_key.check_cancelled(cancel_event)
             child, length, child_media = _descriptor(row)
             if child_media not in _INDEX | _MANIFEST:
                 raise ValueError("payload_media_type")
-            children = _oci(payloads, child, expected=child_media, size=length, depth=depth + 1)
+            children = _oci(
+                payloads,
+                child,
+                expected=child_media,
+                size=length,
+                depth=depth + 1,
+                cancel_event=cancel_event,
+            )
             platform = row.get("platform")
             if platform is not None:
                 if type(platform) is not dict or any(
@@ -204,25 +245,29 @@ def _oci(payloads, digest, *, expected=None, size=None, depth=0):
                 ):
                     raise ValueError("payload_platform")
             leaves.extend(children)
+        _protected_key.check_cancelled(cancel_event)
         return leaves
     if media not in _MANIFEST or "manifests" in body:
         raise ValueError("payload_media_type")
     config = body.get("config")
     _, _, config_media = _descriptor(config)
     configuration = payloads.descriptor(
-        config, metadata=config_media in _IMAGE_CONFIG | {_CHART_CONFIG}
+        config, metadata=config_media in _IMAGE_CONFIG | {_CHART_CONFIG}, cancel_event=cancel_event
     )
     layers = body.get("layers")
     if type(layers) is not list or len(layers) > 500:
         raise ValueError("payload_layers")
     for layer in layers:
-        payloads.descriptor(layer)
+        _protected_key.check_cancelled(cancel_event)
+        payloads.descriptor(layer, cancel_event=cancel_event)
     if config_media in _IMAGE_CONFIG:
         if type(configuration) is not dict or any(
             type(configuration.get(key)) is not str for key in ("os", "architecture")
         ):
             raise ValueError("payload_platform")
+        _protected_key.check_cancelled(cancel_event)
         return [(digest, configuration["os"], configuration["architecture"])]
+    _protected_key.check_cancelled(cancel_event)
     return []
 
 
@@ -239,6 +284,7 @@ def verify_release_artifacts(
     configuration_schema_bytes: bytes,
     artifact_root: Path,
     payload_paths: dict[str, str],
+    cancel_event: threading.Event,
 ) -> VerifiedReleaseArtifacts:
     """Authenticate inventory, then hash its local blobs and OCI descriptor closure.
 
@@ -246,6 +292,7 @@ def verify_release_artifacts(
     embedded data are never used. All declared artifacts and index children must
     be present locally. Hashing never extracts, executes or qualifies payloads.
     """
+    _protected_key.check_cancelled(cancel_event)
     inventory = verify_release_inventory(
         raw_manifest=raw_manifest,
         detached_signature=detached_signature,
@@ -256,18 +303,20 @@ def verify_release_artifacts(
         packaging_catalog_bytes=packaging_catalog_bytes,
         deployment_catalog_bytes=deployment_catalog_bytes,
         configuration_schema_bytes=configuration_schema_bytes,
+        cancel_event=cancel_event,
     )
     manifest = strict_json(inventory.manifest.manifest_bytes)
     payloads = None
     selected = []
     try:
-        payloads = _Payloads(artifact_root, payload_paths)
+        payloads = _Payloads(artifact_root, payload_paths, cancel_event=cancel_event)
         for artifact in manifest["artifacts"]:
+            _protected_key.check_cancelled(cancel_event)
             digest = artifact["digest"]
             if artifact["digest_kind"] == "blob":
-                payloads.read(digest)
+                payloads.read(digest, cancel_event=cancel_event)
                 continue
-            leaves = _oci(payloads, digest)
+            leaves = _oci(payloads, digest, cancel_event=cancel_event)
             if artifact["kind"] == "image":
                 matches = [
                     child
@@ -279,9 +328,13 @@ def verify_release_artifacts(
                 selected.append((artifact["artifact_id"], matches[0]))
             if artifact["kind"] == "chart":
                 body = payloads.metadata[digest]
+                if type(body) is not dict:  # Already established by _oci for this digest.
+                    raise ValueError("payload_manifest")
                 if "manifests" in body or body["config"]["mediaType"] != _CHART_CONFIG:
                     raise ValueError("payload_chart")
-                config = payloads.descriptor(body["config"], metadata=True)
+                config = payloads.descriptor(
+                    body["config"], metadata=True, cancel_event=cancel_event
+                )
                 if type(config) is not dict or (config.get("name"), config.get("version")) != (
                     artifact["name"],
                     artifact["version"],
@@ -293,6 +346,7 @@ def verify_release_artifacts(
                     or archives[0]["digest"] != "sha256:" + artifact["archive_digest"]
                 ):
                     raise ValueError("payload_chart_archive")
+        _protected_key.check_cancelled(cancel_event)
         return VerifiedReleaseArtifacts(
             inventory, tuple(sorted(payloads.sizes)), tuple(sorted(selected)), payloads.total
         )

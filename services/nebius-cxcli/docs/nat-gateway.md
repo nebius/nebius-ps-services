@@ -6,6 +6,10 @@ Add the opt-in `nat-gateway` infrastructure component with the component wizard:
 nebius-cxcli component add infra:nat-gateway --config ./deployments/tenant/project/config.yaml
 ```
 
+The component is wizard-only: `create` and `component add` reject
+`infra:nat-gateway` with `--no-interactive` and write nothing, because routing
+needs reviewed live route snapshots.
+
 The wizard discovers the project's CPU-only platforms and presets through the
 Python SDK. It prefers `cpu-d3` / `4vcpu-16gb` when available, shows other live
 choices, resolves a ready Ubuntu 24.04 driverless image to its immutable ID, and
@@ -103,7 +107,8 @@ nebius-cxcli deploy ./deployments/tenant/project/config.yaml
 ```
 
 The first Terraform stage prepares infrastructure while retaining workload route
-attachments. Deployment then checks allocation ownership, route contents,
+attachments. Deployment waits up to five minutes for the gateway's SSH port to
+open, using a credential-free TCP probe, then checks allocation ownership, route contents,
 cloud-init completion, the persistent forwarding service, and the exact guest
 firewall/NAT rules over strictly authenticated SSH. It also verifies effective
 key-only SSH policy, IPv4-only port 22 listening and the active fail2ban jail.
@@ -202,6 +207,9 @@ demand, checks explicit CIDRs and contiguous prefix fits, and reports requested
 addresses, free space and the largest eligible block. Unknown membership,
 incomplete inventory or exhausted assessment limits block new reservations;
 they are never treated as empty pools.
+A private pool created by the same plan may leave its block state and maximum
+mask length to the provider; those take the API defaults (available, `/32`).
+Unknown CIDRs and unknown controls on updated or replaced pools stay unresolved.
 An omitted subnet-pool specification inherits network pools; a false or unknown
 flag alone does not prove a dedicated reservation. Repeated automatic prefix
 requests retain their multiplicity, and unresolved prefix expansion blocks

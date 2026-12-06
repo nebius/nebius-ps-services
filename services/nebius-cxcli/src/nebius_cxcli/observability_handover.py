@@ -180,9 +180,14 @@ def handover(
     assert_authority: Callable,
     emit: Callable[[str], None],
 ) -> bool:
-    documents = {
-        path.name: yaml.safe_load(path.read_text()) for path in paths.flux_dir.glob("*.yaml")
-    }
+    # Collector releases and the trace alias are rendered one object per file.
+    # Shared files such as helm-repositories.yaml hold several documents and are
+    # never rewritten here, so only single-document files take part.
+    documents = {}
+    for path in paths.flux_dir.glob("*.yaml"):
+        parsed = [doc for doc in yaml.safe_load_all(path.read_text()) if doc is not None]
+        if len(parsed) == 1:
+            documents[path.name] = parsed[0]
     collectors = {
         name: doc
         for name, doc in documents.items()

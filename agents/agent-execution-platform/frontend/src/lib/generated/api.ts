@@ -8,7 +8,10 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** create case */
+    /**
+     * create case
+     * @description Ticket-only intake: persist Case, command, receipt and deterministic CaseWorkflow start intent, with no Run, agents or execution reservation. AEP execution availability is not an intake prerequisite.
+     */
     post: operations["create_case"];
     delete?: never;
     options?: never;
@@ -46,7 +49,10 @@ export interface paths {
      */
     get: operations["list_case_messages"];
     put?: never;
-    /** messages case */
+    /**
+     * messages case
+     * @description Append information only; no objective change, execution authority or agent provisioning.
+     */
     post: operations["messages_case"];
     delete?: never;
     options?: never;
@@ -82,7 +88,7 @@ export interface paths {
     put?: never;
     /**
      * reopen case
-     * @description Explicit successor admission from a safely sealed current generation. CaseControl names the predecessor; 202 CommandReceipt names successor generation g+1 and its new binding/sequence 1. Atomically commit new generation/start/command/receipt/projection/event/outbox; preserve case aggregate accounting and objective. Current authorization precedes same-key replay; stale different-key predecessor or unresolved cleanup/effects returns 409. See behavior/workflows-and-effects.md#explicit-reopening-across-generations.
+     * @description Reopen identifies the sealed predecessor; its receipt identifies the new ticket generation without a Run or renewed execution allowance. Cancel targets the current ticket and any exact admitted investigation, retaining unknown/draining work.
      */
     post: operations["reopen_case"];
     delete?: never;
@@ -1003,7 +1009,7 @@ export interface paths {
     put?: never;
     /**
      * Replace the objective and fence prior task authority
-     * @description Commit the steer command, immutable replacement objective and old-revision admission fence atomically. Same-key retry returns its receipt. Temporal reconciles old work before admitting a replacement revision; ordinary messages do not steer.
+     * @description Explicit guarded ticket objective edit. With admitted investigation, additionally require current execution authority and target exact immutable binding. Without admitted work, modify only ticket objective; no new investigation or execution effects.
      */
     post: operations["steer_case"];
     delete?: never;
@@ -2113,7 +2119,7 @@ export interface paths {
     put?: never;
     /**
      * stage federation credential
-     * @description Write-only method-discriminated ingress with 64 KiB total body limit. Certificate: one PEM X.509 leaf plus matching PKCS#8 key; validate format, key match, algorithm and current certificate validity; derive expires_at and SHA-256 certificate fingerprint. Secret: client_secret plus future declared_expires_at, labeled administrator-supplied. Method must match approved profile/environment. Reject legacy secret_value, mixed variants and caller-assigned credential generations. Stage only in dedicated Secret custody; persist/audit/retry metadata only. Unknown completion requires generation reconciliation, never blind resubmission.
+     * @description Write-only method-discriminated ingress with 64 KiB total body limit. Certificate: one PEM X.509 leaf plus matching PKCS#8 key; validate format, key match, algorithm and current certificate validity; derive expires_at and SHA-256 certificate fingerprint. Secret: client_secret plus future declared_expires_at, labeled administrator-supplied. Method must match approved profile/environment. Reject legacy secret_value, mixed variants and caller-assigned credential generations. Stage only in dedicated Secret custody; persist/audit/retry metadata only. Unknown completion requires generation reconciliation, never blind resubmission. Authenticate and check the principal-scoped key and any outstanding generation before reading the body. A known key or outstanding operation returns 409 with Location, never consumes another secret body. Preflight is read-only; allocate a journal/generation only after bounded body validation and locked fence rechecks. The qualified generic OIDC client-secret increment accepts at most 4096 decoded secret bytes and requires a completed client ID; certificate/provider qualification is separate. Commit accepted-to-uncertain CAS before the single Secret POST; an ambiguous commit cannot authorize dispatch. Recover only through metadata reconciliation.
      */
     post: operations["stage_federation_credential"];
     delete?: never;
@@ -3653,7 +3659,7 @@ export interface paths {
     put?: never;
     /**
      * create project run
-     * @description PROMPT-CACHE: resolve model and nullable caching choice together, reject stale or unsupported choices, and pin the effective option in the immutable Run snapshot. Null means inherit, not disable.
+     * @description PROMPT-CACHE: resolve model and nullable caching choice together, reject stale or unsupported choices, and pin the effective option in the immutable Run snapshot. Null means inherit, not disable. Browser accepts only project_run with null support_case; registered ASA accepts only support_agent with stored admission_command_id. The same command is deduplicated independently of transport retries. Atomically create queued Run, snapshot, reservations and start intent; 201 does not prove runtime readiness.
      */
     post: operations["create_project_run"];
     delete?: never;
@@ -4608,7 +4614,10 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** credentials project model connection */
+    /**
+     * credentials project model connection
+     * @description Stage one immutable model API key under current originating project.credentials.manage, exact owner/scope and approved startup binding; model-management permission is independent. Check authority, contract identity, Origin/CSRF, exact retry-key syntax, known-key recovery, retained custody and approval before body consumption. Known key or retained custody returns 409 with safe canonical operation Location without consuming another secret. Compare exact bounded expected_revision, candidate_digest and nullable promoted expected_credential_generation; proposed journal generations are separate. Preserve secret characters without normalization within the 65,536-character/262,144-UTF-8-byte/1-MiB-ingress bounds. A definite accepted-to-uncertain commit permits one Secret POST outside transactions; ambiguous commit permits none. Return staging-only operation metadata, never secret values or provider readiness. Recover lost outcomes by original-key GET or explicit metadata reconciliation, never automatic secret replay. Retain the custody slot after success, eligibility expiry or ambiguity; failed status alone does not release it.
+     */
     post: operations["credentials_project_model_connection"];
     delete?: never;
     options?: never;
@@ -4657,7 +4666,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** get project model connection operation */
+    /**
+     * get project model connection operation
+     * @description Read operation metadata from the database only. Require the initiating principal and current permissions of the originating operation. For kind=credentials require current project.credentials.manage and exact stored owner/scope; do not read Secret material, reconcile state, call the provider or replay ingress. Missing metadata never proves absence or original-writer quiescence.
+     */
     get: operations["get_project_model_connection_operation"];
     put?: never;
     post?: never;
@@ -4796,7 +4808,10 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** credentials tenant model connection */
+    /**
+     * credentials tenant model connection
+     * @description Stage one immutable model API key under current originating tenant.credentials.manage, exact owner/scope and approved startup binding; model-management permission is independent. Check authority, contract identity, Origin/CSRF, exact retry-key syntax, known-key recovery, retained custody and approval before body consumption. Known key or retained custody returns 409 with safe canonical operation Location without consuming another secret. Compare exact bounded expected_revision, candidate_digest and nullable promoted expected_credential_generation; proposed journal generations are separate. Preserve secret characters without normalization within the 65,536-character/262,144-UTF-8-byte/1-MiB-ingress bounds. A definite accepted-to-uncertain commit permits one Secret POST outside transactions; ambiguous commit permits none. Return staging-only operation metadata, never secret values or provider readiness. Recover lost outcomes by original-key GET or explicit metadata reconciliation, never automatic secret replay. Retain the custody slot after success, eligibility expiry or ambiguity; failed status alone does not release it.
+     */
     post: operations["credentials_tenant_model_connection"];
     delete?: never;
     options?: never;
@@ -4845,7 +4860,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** get tenant model connection operation */
+    /**
+     * get tenant model connection operation
+     * @description Read operation metadata from the database only. Require the initiating principal and current permissions of the originating operation. For kind=credentials require current tenant.credentials.manage and exact stored owner/scope; do not read Secret material, reconcile state, call the provider or replay ingress. Missing metadata never proves absence or original-writer quiescence.
+     */
     get: operations["get_tenant_model_connection_operation"];
     put?: never;
     post?: never;
@@ -5744,7 +5762,7 @@ export interface paths {
     put?: never;
     /**
      * create workspace revision
-     * @description Complete normalized WorkspaceManifest; verify staged immutable objects outside transactions, then expected-head CAS and artifact reference/outbox commit together. Exact sum of bytes and file/digest/path consistency; reject path/size/inode limits, duplicate/case-fold paths or unauthorized lineage. Lost CAS retains unreachable blobs for bounded garbage collection; never mutates old revision.
+     * @description Complete normalized WorkspaceManifest; verify version-pinned file custody outside transactions, then atomically retain canonical manifest bytes, digest, opaque database manifest_artifact_id, immutable revision, file references, expected-head CAS, quota accounting, receipt and audit/outbox. Recheck original source entitlement for every entry and exact trusted file/artifact, digest, size, classification, lineage and total-byte consistency; reject path/size/inode limits and duplicate/case-fold paths. Lost CAS creates no manifest or manifest charge; already uploaded files remain staged. Historical references retain their files and charges; no remote manifest write or history deletion.
      */
     post: operations["create_workspace_revision"];
     delete?: never;
@@ -5868,7 +5886,7 @@ export interface paths {
     put?: never;
     /**
      * accept specification revision
-     * @description Atomically compare expected_accepted_head with the current workspace head, verify exact ready candidate revision/digest and current acceptance authority, then publish the accepted head and audit/outbox record. Null expects no accepted head; mismatch is 409, without overwrite. Underlying private-workspace and source rights remain mandatory; file write permission alone cannot accept a baseline.
+     * @description Require the exact unique clear immutable readiness assessment and candidate revision/digest, then atomically compare the nullable accepted head and append acceptance. A previously accepted candidate cannot be accepted again under a fresh key or rewind the head. Original-key replay is historical. Acceptance grants no execution authority.
      */
     post: operations["accept_specification_revision"];
     delete?: never;
@@ -6601,6 +6619,227 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/tenants/{tenant_id}/access/identity-providers/{id}/credentials/{credential_generation}/reconcile": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * reconcile federation credential generation
+     * @description Metadata-only reconciliation of one reserved credential generation under current tenant.federation.manage authority. expected_revision always CASes the current candidate revision; the original ingestion revision remains a separate immutable fence. Never reattach an older generation to a newer candidate. Safe metadata receipts are permitted. A definitely accepted operation may be fenced to failed before dispatch; an uncertain operation may only read its immutable Secret and verify the operation-bound HMAC over recovered bytes. A missing Secret after dispatch does not prove writer quiescence: retain uncertain without resend, recreation, takeover or deletion. Recheck original authority/fences and future expiry before staging; stale confirmed custody stays inactive. Already staged old generations return 409 without rewriting history.
+     */
+    post: operations["reconcile_federation_credential"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/access/identity-providers/{id}/credentials/operations/{operation_key}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * get federation credential operation
+     * @description Read only the exact retained credential journal record for the authenticated current tenant/principal, provider and original upload key. Require current tenant.federation.manage and fresh session expiry; never use caller-supplied principal identity. Return safe operation metadata and its generation reconciliation Location, even for terminal or older-candidate operations. No Secret access, state transition, generic replay receipt or mutation headers. HTTP 404 means not observed, not proven absence or writer quiescence, and never authorizes secret resubmission. Do not substitute another outstanding operation or current candidate credential. Cache-Control is no-store.
+     */
+    get: operations["get_federation_credential_operation"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/projects/{application_project_id}/agent-authoring-options": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get startup agent authoring choices
+     * @description Return only allowlisted runtime resource and budget choices from immutable explicit startup configuration after current project authorization. Missing configuration is 503; malformed startup configuration rejects startup. No credentials, target access, active configuration proof or runtime authority.
+     */
+    get: operations["get_agent_authoring_options"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/revisions/{revision_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get an immutable workspace revision
+     * @description Observe an immutable revision without mutation. Require current project.workspaces.read, private workspace ownership and current source entitlement for every manifest entry; deny the whole response if any entry is inaccessible. manifest_artifact_id is an opaque database manifest identity, not an Artifact reference or storage locator. No query parameters.
+     */
+    get: operations["get_workspace_revision"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/model-connections/{id}/credentials/operations/{operation_key}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Find tenant model credential staging operation by original key
+     * @description Read only the exact model credential journal operation for the original submitting principal, owner/connection and ingress key, including terminal or older-candidate operations. Return ModelConnectionOperation and its canonical operation Location; do not substitute another retained attempt. Current tenant.credentials.manage and stored ownership remain required. No Secret I/O, mutation, provider call or body. HTTP 404 means unobserved, not proven absence or writer quiescence, and never permits secret replay. Cache-Control:no-store.
+     */
+    get: operations["get_tenant_model_credential_operation"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/model-connections/operations/{id}/reconcile": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reconcile tenant model credential staging metadata
+     * @description Explicit metadata-only recovery for kind=credentials, never a generic model job or a secret-bearing retry. ModelConnectionCommand CASes the current candidate revision/digest while the original admission revision/digest, actor/session/authority and approved custody binding remain independent immutable fences. Fence accepted undispatched attempts without a POST; uncertain dispatch permits only exact immutable Secret recovery and operation-bound HMAC verification. Recheck current authorization and original fences after waits and custody I/O. Secret 404, expired sessions, changed candidates, missing lookup and failed status cannot prove no custody, writer quiescence or permit resend, object rebinding, promotion or deletion. Preserve terminal history and retained custody slot except proven pre-dispatch no-send or definitive no-create rejection. Initial staging eligibility is 24 hours; expiry grants no cleanup authority.
+     */
+    post: operations["reconcile_tenant_model_connection_operation"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/credentials/operations/{operation_key}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Find project model credential staging operation by original key
+     * @description Read only the exact model credential journal operation for the original submitting principal, owner/connection and ingress key, including terminal or older-candidate operations. Return ModelConnectionOperation and its canonical operation Location; do not substitute another retained attempt. Current project.credentials.manage and stored ownership remain required. No Secret I/O, mutation, provider call or body. HTTP 404 means unobserved, not proven absence or writer quiescence, and never permits secret replay. Cache-Control:no-store.
+     */
+    get: operations["get_project_model_credential_operation"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/operations/{id}/reconcile": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reconcile project model credential staging metadata
+     * @description Explicit metadata-only recovery for kind=credentials, never a generic model job or a secret-bearing retry. ModelConnectionCommand CASes the current candidate revision/digest while the original admission revision/digest, actor/session/authority and approved custody binding remain independent immutable fences. Fence accepted undispatched attempts without a POST; uncertain dispatch permits only exact immutable Secret recovery and operation-bound HMAC verification. Recheck current authorization and original fences after waits and custody I/O. Secret 404, expired sessions, changed candidates, missing lookup and failed status cannot prove no custody, writer quiescence or permit resend, object rebinding, promotion or deletion. Preserve terminal history and retained custody slot except proven pre-dispatch no-send or definitive no-create rejection. Initial staging eligibility is 24 hours; expiry grants no cleanup authority.
+     */
+    post: operations["reconcile_project_model_connection_operation"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/access/member-candidates": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Find eligible same-tenant users for tenant group membership through bounded literal name search; no email, provider or grant metadata. */
+    get: operations["list_tenant_member_candidates"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/specifications/{id}/readiness-preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * get specification readiness preview
+     * @description Read-only exact-byte bounded Markdown preview. Require both current read permissions and private workspace/source rights before and after verified document transfer. Exactly expected_revision and digest query parameters; no duplicates. Full response at most 1 MiB. No assessment or accepted-head mutation.
+     */
+    get: operations["get_specification_readiness_preview"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/specifications/{id}/readiness-assessment": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * get specification readiness assessment
+     * @description Read the compact immutable assessment with current specification read and private workspace/source rights; database-only and at most 128 KiB. Absence does not prove an uncertain final POST failed.
+     */
+    get: operations["get_specification_readiness_assessment"];
+    put?: never;
+    /**
+     * create specification readiness assessment
+     * @description Explicit immutable final review, one per proposal. Command at most 64 KiB, response at most 128 KiB. Recompute preview and current source/authority around verified reads; all transfer I/O is outside database locks. Current-authorized original-key replay returns its immutable historical receipt without any object-store read. Blocked review correction requires a new proposal.
+     */
+    post: operations["create_specification_readiness_assessment"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6672,10 +6911,11 @@ export interface components {
       /** @enum {unknown} */
       billing_basis: "token" | "gpu_hour";
     };
+    /** @description Unknown capability identity is null only while unavailable. Ready and verified not_applicable retain a non-null capability digest. Unavailable never supplies options/defaults or implies Off. */
     PromptCacheOptionsView: {
       /** @enum {unknown} */
       state: "ready" | "unavailable" | "not_applicable";
-      capability_digest: string;
+      capability_digest: string | null;
       policy_digest: string | null;
       default_option_id: string | null;
       options: components["schemas"]["PromptCacheOption"][];
@@ -6686,7 +6926,7 @@ export interface components {
         | "cache_policy_denied"
         | "cache_qualification_required"
         | "cache_selection_stale";
-    } & (unknown & unknown);
+    } & (unknown & unknown & unknown);
     /** @description Configuration or service-profile restriction under current tenant/platform ceilings. Retention ceiling is measured after last eligible use/refresh. TTL is not maximum retention. Digest covers complete canonical effective policy including enforced ceilings. */
     PromptCachePolicy: {
       allowed_option_ids: string[];
@@ -6775,11 +7015,13 @@ export interface components {
         rubric_revision?: string;
       };
     };
+    /** @description Ticket-only intake: persist Case, command, receipt and deterministic CaseWorkflow start intent, with no Run, agents or execution reservation. AEP execution availability is not an intake prerequisite. */
     CaseCreate: {
       message: string;
       source_binding_id?: string;
       application_project_id: string;
     };
+    /** @description One existing command journal: Case-owned commands have a real Case, positive generation and workflow binding, with nullable Run; standalone Run commands require a Run and null Case generation. Ownerless commands are forbidden. Current originating authority precedes replay. */
     CommandReceipt: {
       /** @constant */
       schema_version: 1;
@@ -6797,7 +7039,7 @@ export interface components {
       projection_version: number;
       reason_code?: string;
       workflow_binding_id: string;
-      run_id: string;
+      run_id: string | null;
     } & unknown;
     /** @description RFC 9457 application/problem+json. type is urn:agent-execution-platform:problem:<code>; status equals HTTP status. Safe detail only; no rejected values, credentials or stack traces. Status/code pairing is owned by OpenAPI x-error-codes. */
     Error: {
@@ -6882,14 +7124,22 @@ export interface components {
         | "unresolved"
         | "verifying"
         | "waiting_approval";
-      /** @enum {string} */
+      /**
+       * @description Health of the deterministic Case workflow, not evidence of provisioned agents.
+       * @enum {string}
+       */
       execution_health: "healthy" | "degraded" | "recovery_required";
       projection_version: number;
       /** Format: date-time */
       updated_at: string;
       /** @enum {string} */
       delivery_status:
-        "pending" | "delivered" | "delayed" | "expired" | "failed";
+        | "not_requested"
+        | "pending"
+        | "delivered"
+        | "delayed"
+        | "expired"
+        | "failed";
       jira_binding_id?: string;
       cleanup_pending: boolean;
       events_cursor: components["schemas"]["EventCursor"];
@@ -6903,8 +7153,10 @@ export interface components {
       steering: components["schemas"]["WorkSteeringState"] | null;
       authorization: components["schemas"]["WorkAuthorizationState"] | null;
       application_project_id: string;
-      run_id: string;
-    };
+      run_id: string | null;
+      /** @description Null before investigation; otherwise the stored investigate command whose existing receipt distinguishes pending, rejected, unknown and bound outcomes. Retain history and never infer failure from a missing Run. */
+      investigation_command_id: string | null;
+    } & (unknown & unknown);
     /** @description Opaque authenticated keyset cursor bound to principal, tenant, project, resource scope (case/run/attention), kind/query/sort, visibility/recovery epoch, snapshot high watermark and expiry. Distinct from EventCursor; not authority. */
     PageCursor: string;
     ConversationMessage: {
@@ -6921,19 +7173,20 @@ export interface components {
       content_status: "available" | "redacted" | "deleted";
       content: string | null;
       resource_ids: string[];
-      run_id: string;
+      run_id: string | null;
     } & (unknown & unknown);
     ConversationPage: {
       items: components["schemas"]["ConversationMessage"][];
       next_cursor: components["schemas"]["PageCursor"] | null;
       projection_version: number;
     };
+    /** @description Append information only; no objective change, execution authority or agent provisioning. */
     CaseMessage: {
       message: string;
       expected_objective_revision: number;
       generation: number;
     };
-    /** @description For reopen, generation and expected_objective_revision identify the current sealed predecessor; reason is an explanation, not replacement objective or authority. Successful CommandReceipt identifies the newly admitted successor. Cancellation retains current-generation semantics. */
+    /** @description Reopen identifies the sealed predecessor; its receipt identifies the new ticket generation without a Run or renewed execution allowance. Cancel targets the current ticket and any exact admitted investigation, retaining unknown/draining work. */
     CaseControl: {
       generation: number;
       expected_objective_revision: number;
@@ -8083,6 +8336,7 @@ export interface components {
         )[];
       } | null;
       contract_identity: components["schemas"]["ContractIdentity"];
+      tenant_slug: string | null;
     } & unknown;
     /** @description Provider-owned Responses wire payload. Gateway MUST also validate the complete captured upstream request schema bound to the active ModelProfile, before reserving or dispatching. Absence of that schema rejects the request. Extra provider fields cannot supply task identity, credentials, route or scope; strip/reject those overrides. This is the profile-validated opaque upstream-wire exception to closed application schemas. */
     ResponsesWireRequest: {
@@ -9887,6 +10141,7 @@ export interface components {
       group_id: string;
       user_id: string;
       revision: number;
+      display_name: string;
     };
     AccessMembershipPage: {
       items: components["schemas"]["AccessMembership"][];
@@ -10025,6 +10280,13 @@ export interface components {
       generation: number;
       expected_objective_revision: number;
       expected_authorization_revision: number;
+    };
+    PlatformFederationActivate: {
+      expected_revision: number;
+      expected_active_revision: number | null;
+      test_receipt_id: string;
+      /** @description Exact audited reason: 1..512 Unicode scalar values, no NUL or surrogate, and at least one scalar outside the closed HUMAN-ACCESS whitespace set. No trimming, normalization or truncation. */
+      reason: string & (unknown & unknown);
     };
     /** @description Sanitized own-channel identity binding. Channel identifiers are labels, never caller-supplied mapping authority; expires_at bounds the pairing attempt. Only trusted dual confirmation activates the binding. */
     HumanChannelLink: {
@@ -10651,9 +10913,11 @@ export interface components {
       items: components["schemas"]["Run"][];
       next_cursor: string | null;
     };
+    /** @description Immutable support correlation to a stored ASA investigate command. The authenticated ASA service and current command authority, generation and exclusive slot are checked independently; caller JSON is not authority. */
     SupportCaseReference: {
       case_id: string;
       case_generation: number;
+      admission_command_id: string;
     };
     WorkspaceRunInput: {
       cloud_workspace_id: string;
@@ -10993,6 +11257,7 @@ export interface components {
       connection_grant_id: string | null;
       cache_policy: components["schemas"]["PromptCachePolicy"] | null;
     };
+    /** @description Unknown maximum/output support and unknown capability digest are null only when unavailable. Qualified settings retain positive bounded maximum, non-null capability digest and qualification record. A configured draft ceiling is not observed model support. */
     SupportedModelSettings: {
       /** @enum {string} */
       state: "qualified" | "unavailable";
@@ -11003,8 +11268,8 @@ export interface components {
         minimum: number;
         maximum: number;
       } | null;
-      max_output_tokens: number;
-      settings_digest: string;
+      max_output_tokens: number | null;
+      settings_digest: string | null;
     } & unknown;
     ProjectModelConfiguration: {
       configuration_id: string;
@@ -11073,9 +11338,11 @@ export interface components {
       /** Format: date-time */
       created_at: string;
     };
+    /** @description Write-only model API-key ingress for approved staging only. Preserve 1–65,536 characters exactly, without trimming or normalization; enforce at most 262,144 UTF-8 bytes and 1 MiB JSON ingress. Before consuming material, recheck owner credential authority, contract identity, Origin/CSRF, operation key, retained custody and approval. Never replay secret bodies; recover metadata by the original key or operation ID. */
     ProjectModelCredentialSubmission: {
       expected_revision: number;
       candidate_digest: string;
+      /** @description CAS against the connection promoted credential_generation, not a proposed journal generation. Null means no promoted credential. Exact bounded integer tokens are enforced before admission. */
       expected_credential_generation: number | null;
       secret_value: string;
     };
@@ -11303,6 +11570,7 @@ export interface components {
       expected_revision: number;
       candidate_digest: string;
     };
+    /** @description Safe model operation metadata. For kind=credentials, accepted/reconciliation_required/succeeded/failed describe staging only; succeeded proves exact material staged, never provider qualification, activation or promotion. Preserve connection state, active revision and promoted credential generation; proposed generations remain journal-only. Failed or expired eligibility never proves custody absence or permits replay. */
     ModelConnectionOperation: {
       operation_id: string;
       tenant_id: string;
@@ -11329,7 +11597,7 @@ export interface components {
       blocking_codes: string[];
       /** Format: date-time */
       created_at: string;
-    };
+    } & (unknown & unknown);
     ModelConnectionProbe: {
       expected_revision: number;
       candidate_digest: string;
@@ -12057,6 +12325,7 @@ export interface components {
       cloud_workspace_id: string;
       revision_id: string;
       parent_revision_id: string | null;
+      /** @description Opaque identity of canonical manifest bytes retained in the application database; not an Artifact reference or storage locator. */
       manifest_artifact_id: string;
       manifest_digest: string;
       /** Format: date-time */
@@ -12087,7 +12356,9 @@ export interface components {
       admitted_request: components["schemas"]["UploadAdmissionCreate"];
       admitted_request_digest: string;
       initiating_principal_id: string;
-    };
+      /** @description Present only when ready, together with file_id. The artifact_id equals staging_artifact_id and identifies the artifact bound to that server-owned file_id; scope, digest, size, media type, classification and lineage match the admission and custody records. object_version is an opaque application identity mapped privately to one immutable storage version, never a provider VersionId. */
+      ready_artifact: components["schemas"]["Artifact"] | null;
+    } & unknown;
     UploadComplete: {
       sha256: string;
       bytes: number;
@@ -12132,12 +12403,14 @@ export interface components {
       design_artifact_id: string;
       acceptance_ids: string[];
     };
-    /** @description Atomically compare expected_accepted_head with the current workspace head, verify exact ready candidate revision/digest and current acceptance authority, then publish the accepted head and audit/outbox record. Null expects no accepted head; mismatch is 409, without overwrite. */
+    /** @description Require the exact unique clear immutable readiness assessment and candidate revision/digest, then atomically compare the nullable accepted head and append acceptance. A previously accepted candidate cannot be accepted again under a fresh key or rewind the head. Original-key replay is historical. Acceptance grants no execution authority. */
     SpecificationAccept: {
       expected_revision: number;
       digest: string;
       expected_accepted_head:
         components["schemas"]["SpecificationHeadReference"] | null;
+      readiness_assessment_id: string;
+      readiness_assessment_digest: string;
     };
     EmailEnvelope: {
       /** Format: email */
@@ -12730,6 +13003,303 @@ export interface components {
       standing_email_authorization_revision: number;
       proposal: components["schemas"]["EmailProposal"];
       event_sequence: number;
+    };
+    ResourceQuantities: {
+      runtime_pods: number;
+      workspace_pods: number;
+      cpu_millicores: number;
+      memory_bytes: number;
+      ephemeral_bytes: number;
+      persistent_bytes: number;
+      pids: number;
+      output_bytes: number;
+      storage_inodes: number;
+    };
+    /** @description Allowlisted runtime resource choice from explicit startup configuration. No admission, reservation or runtime qualification. */
+    AgentResourceOption: {
+      profile_id: string;
+      requests: components["schemas"]["ResourceQuantities"];
+      limits: components["schemas"]["ResourceQuantities"];
+    };
+    /** @description Signed deployment-owned per-task ceiling; activation resolves exact profile. Run/task admission clamps against remaining parent/project/tenant/provider budgets and deadlines; this profile grants no spending authority. Parallel children cannot exceed total children. */
+    AgentBudgetProfile: {
+      profile_id: string;
+      max_tokens: number;
+      max_tool_calls: number;
+      max_cost_microunits: number;
+      /** @constant */
+      currency: "USD";
+      max_children: number;
+      max_parallel_children: number;
+      max_model_steps: number;
+      max_duration_ms: number;
+    };
+    /** @description Current-authorized, bounded choices from one immutable startup profile. Sorted by profile_id. projection_sha256 binds canonical JSON of this complete scoped response excluding that field. Declared configuration identity and content hashes do not prove signed or active configuration. No default or generation is inferred. */
+    AgentAuthoringOptions: {
+      tenant_id: string;
+      application_project_id: string;
+      /** @constant */
+      source: "startup_configuration";
+      release_id: string;
+      declared_configuration_digest: string;
+      deployment_profile_sha256: string;
+      projection_sha256: string;
+      resource_profiles: components["schemas"]["AgentResourceOption"][];
+      budget_profiles: components["schemas"]["AgentBudgetProfile"][];
+      /** @constant */
+      qualified_for_runtime: false;
+    };
+    /** @description Read-only bounded extraction from exact committed UTF-8 Markdown bytes. Preview creates no assessment; complete response is at most 1 MiB. */
+    SpecificationReadinessPreview: {
+      /** @constant */
+      profile: "aep-markdown-review-v1";
+      proposal: {
+        tenant_id: string;
+        application_project_id: string;
+        cloud_workspace_id: string;
+        specification_id: string;
+        revision: number;
+        digest: string;
+      };
+      source: {
+        tenant_id: string;
+        application_project_id: string;
+        cloud_workspace_id: string;
+        source_revision_id: string;
+        source_manifest_digest: string;
+        requirements: {
+          file_id: string;
+          artifact_id: string;
+          sha256: string;
+        };
+        design: {
+          file_id: string;
+          artifact_id: string;
+          sha256: string;
+        };
+        acceptance_ids: string[];
+      };
+      inventory: {
+        requirements: {
+          requirement_id: string;
+          attributes: {
+            status: string;
+            priority: string;
+            type: string;
+          };
+          anchor: {
+            /** @enum {unknown} */
+            document: "requirements" | "design";
+            start_byte: number;
+            end_byte: number;
+            source_digest: string;
+            sha256: string;
+          };
+          acceptance_ids: string[];
+          sections: {
+            /** @enum {unknown} */
+            kind: "acceptance_criteria";
+            anchor: {
+              /** @enum {unknown} */
+              document: "requirements" | "design";
+              start_byte: number;
+              end_byte: number;
+              source_digest: string;
+              sha256: string;
+            };
+            nonempty: boolean;
+          }[];
+        }[];
+        features: {
+          feature_id: string;
+          requirement_ids: string[];
+          attributes: {
+            status: string;
+            delivery: string;
+            priority: string;
+            version: number;
+          };
+          anchor: {
+            /** @enum {unknown} */
+            document: "requirements" | "design";
+            start_byte: number;
+            end_byte: number;
+            source_digest: string;
+            sha256: string;
+          };
+          sections: {
+            /** @enum {unknown} */
+            kind: "selected_option" | "alternatives_considered";
+            anchor: {
+              /** @enum {unknown} */
+              document: "requirements" | "design";
+              start_byte: number;
+              end_byte: number;
+              source_digest: string;
+              sha256: string;
+            };
+            nonempty: boolean;
+          }[];
+        }[];
+        acceptance_criteria: {
+          acceptance_id: string;
+          requirement_id: string;
+          anchor: {
+            /** @enum {unknown} */
+            document: "requirements" | "design";
+            start_byte: number;
+            end_byte: number;
+            source_digest: string;
+            sha256: string;
+          };
+        }[];
+      };
+      machine_blocking_codes: string[];
+      preview_digest: string;
+      excerpts: {
+        requirements: {
+          requirement_id: string;
+          /** @description Display excerpt, excluded from the canonical preview identity; not a complete source definition. */
+          title_excerpt: string;
+        }[];
+        features: {
+          feature_id: string;
+          /** @description Display excerpt, excluded from the canonical preview identity; not a complete source definition. */
+          title_excerpt: string;
+        }[];
+        acceptance_criteria: {
+          acceptance_id: string;
+          /** @description Display excerpt, excluded from the canonical preview identity; not a complete source definition. */
+          text_excerpt: string;
+        }[];
+      };
+    };
+    /** @description Immutable semantic review plus its canonical digest, at most 128 KiB serialized. Human judgment is recorded, not independent verification. No preview inventory is repeated. */
+    SpecificationReadinessAssessment: {
+      /** @constant */
+      profile: "aep-markdown-review-v1";
+      assessment_id: string;
+      proposal: {
+        tenant_id: string;
+        application_project_id: string;
+        cloud_workspace_id: string;
+        specification_id: string;
+        revision: number;
+        digest: string;
+      };
+      preview_digest: string;
+      review: {
+        dispositions: ({
+          requirement_id: string;
+          /** @enum {unknown} */
+          disposition: "included" | "deferred" | "rejected" | "superseded";
+          rationale: string | null;
+          replacement_requirement_ids: string[];
+        } & (unknown & unknown & unknown))[];
+        questions: {
+          question_id: string;
+          text: string;
+          anchors: {
+            /** @enum {unknown} */
+            document: "requirements" | "design";
+            start_byte: number;
+            end_byte: number;
+            source_digest: string;
+            sha256: string;
+          }[];
+          answer: {
+            text: string;
+            anchors: {
+              /** @enum {unknown} */
+              document: "requirements" | "design";
+              start_byte: number;
+              end_byte: number;
+              source_digest: string;
+              sha256: string;
+            }[];
+          } | null;
+        }[];
+        external_normative_dependencies: {
+          description: string;
+          anchors: {
+            /** @enum {unknown} */
+            document: "requirements" | "design";
+            start_byte: number;
+            end_byte: number;
+            source_digest: string;
+            sha256: string;
+          }[];
+        }[];
+        review_statement: {
+          text: string;
+          anchors: {
+            /** @enum {unknown} */
+            document: "requirements" | "design";
+            start_byte: number;
+            end_byte: number;
+            source_digest: string;
+            sha256: string;
+          }[];
+        };
+      };
+      blocking_codes: string[];
+      reviewer: {
+        tenant_id: string;
+        principal_id: string;
+      };
+      /** Format: date-time */
+      created_at: string;
+      digest: string;
+    };
+    /** @description One explicit final review per immutable proposal. Maximum UTF-8 command body is 64 KiB; questions plus dependencies at most 64 and all anchors together at most 64. Original byte offsets and full review semantics are validated server-side. */
+    SpecificationReadinessAssessmentCreate: {
+      expected_revision: number;
+      digest: string;
+      preview_digest: string;
+      dispositions: ({
+        requirement_id: string;
+        /** @enum {unknown} */
+        disposition: "included" | "deferred" | "rejected" | "superseded";
+        rationale: string | null;
+        replacement_requirement_ids: string[];
+      } & (unknown & unknown & unknown))[];
+      questions: {
+        question_id: string;
+        text: string;
+        anchors: {
+          /** @enum {unknown} */
+          document: "requirements" | "design";
+          start_byte: number;
+          end_byte: number;
+        }[];
+        answer: {
+          text: string;
+          anchors: {
+            /** @enum {unknown} */
+            document: "requirements" | "design";
+            start_byte: number;
+            end_byte: number;
+          }[];
+        } | null;
+      }[];
+      external_normative_dependencies: {
+        description: string;
+        anchors: {
+          /** @enum {unknown} */
+          document: "requirements" | "design";
+          start_byte: number;
+          end_byte: number;
+        }[];
+      }[];
+      review_statement: {
+        text: string;
+        anchors: {
+          /** @enum {unknown} */
+          document: "requirements" | "design";
+          start_byte: number;
+          end_byte: number;
+        }[];
+      };
     };
   };
   responses: {
@@ -18090,6 +18660,8 @@ export interface operations {
           "X-Request-ID"?: string;
           /** @description Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit. */
           "Idempotency-Key-Expires-At"?: string;
+          /** @description Canonical tenant group URL with percent-encoded tenant and group path components; this identifies the admitted group, not a group-detail GET endpoint. */
+          Location?: string;
           [name: string]: unknown;
         };
         content: {
@@ -18273,6 +18845,8 @@ export interface operations {
           "X-Request-ID"?: string;
           /** @description Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit. */
           "Idempotency-Key-Expires-At"?: string;
+          /** @description Canonical tenant group URL with percent-encoded tenant and group path components; this identifies the admitted group, not a group-detail GET endpoint. */
+          Location?: string;
           [name: string]: unknown;
         };
         content: {
@@ -18757,6 +19331,8 @@ export interface operations {
           "Cache-Control"?: "no-store";
           /** @description Server-issued correlation; no credential, raw path identifier or payload. */
           "X-Request-ID"?: string;
+          /** @description Relative metadata-only reconciliation action for the unresolved reserved generation. Action hint, not a redirect; GET remains a database-only projection. Authorize again and submit current candidate expected_revision. May refer to an older candidate; never reattach it. */
+          Location?: string;
           [name: string]: unknown;
         };
         content: {
@@ -18869,7 +19445,30 @@ export interface operations {
       404: components["responses"]["Problem404"];
       405: components["responses"]["Problem405"];
       406: components["responses"]["Problem406"];
-      409: components["responses"]["Problem409"];
+      /** @description conflict; stale_version; closed_generation; reconciliation_required; contract_mismatch */
+      409: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          /** @description Relative metadata-only reconciliation action for the reserved operation generation, including a known staged or failed upload key. Action hint, not a redirect; authorize again and submit current candidate expected_revision. Never reattach an older generation. */
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Error"] & {
+            /** @constant */
+            status?: 409;
+            /** @enum {unknown} */
+            code?:
+              | "conflict"
+              | "stale_version"
+              | "closed_generation"
+              | "reconciliation_required"
+              | "contract_mismatch";
+          };
+        };
+      };
       410: components["responses"]["Problem410"];
       413: components["responses"]["Problem413"];
       415: components["responses"]["Problem415"];
@@ -18909,6 +19508,8 @@ export interface operations {
           "X-Request-ID"?: string;
           /** @description Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit. */
           "Idempotency-Key-Expires-At"?: string;
+          /** @description Canonical relative federation-test resource URI, with tenant and provider components percent-encoded. An exact replay preserves the original Location. */
+          Location?: string;
           [name: string]: unknown;
         };
         content: {
@@ -18961,6 +19562,8 @@ export interface operations {
           "X-Request-ID"?: string;
           /** @description Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit. */
           "Idempotency-Key-Expires-At"?: string;
+          /** @description Canonical relative identity-provider resource URI, with tenant and provider components percent-encoded. An exact replay preserves the original Location. */
+          Location?: string;
           [name: string]: unknown;
         };
         content: {
@@ -21253,7 +21856,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["FederationActivate"];
+        "application/json": components["schemas"]["PlatformFederationActivate"];
       };
     };
     responses: {
@@ -22355,6 +22958,8 @@ export interface operations {
           "X-Request-ID"?: string;
           /** @description Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit. */
           "Idempotency-Key-Expires-At"?: string;
+          /** @description Canonical assignment resource URI with tenant and assignment IDs individually percent-encoded. Identifies the admitted assignment; no detail GET is defined. */
+          Location?: string;
           [name: string]: unknown;
         };
         content: {
@@ -22407,6 +23012,8 @@ export interface operations {
           "X-Request-ID"?: string;
           /** @description Absolute expiry of this admitted request’s safe idempotency retry window. Replays preserve the original expiry; after it, reconcile status and never blindly resubmit. */
           "Idempotency-Key-Expires-At"?: string;
+          /** @description Canonical assignment resource URI with tenant and assignment IDs individually percent-encoded. Identifies the admitted assignment; no detail GET is defined. */
+          Location?: string;
           [name: string]: unknown;
         };
         content: {
@@ -23196,7 +23803,8 @@ export interface operations {
       header: {
         /** @description Sole transport retry identity, scoped to authenticated tenant/principal, operationId and canonical target path. Preserve for retry; body client_request_id is not accepted. */
         "Idempotency-Key": string;
-        "X-CSRF-Token": string;
+        /** @description Required for browser session mutations. The separately authenticated private ASA mTLS caller neither supplies nor synthesizes a browser CSRF token. */
+        "X-CSRF-Token"?: string;
         /** @description SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization. */
         "X-AEP-Contract-Identity": string;
       };
@@ -23333,7 +23941,8 @@ export interface operations {
       header: {
         /** @description Sole transport retry identity, scoped to authenticated tenant/principal, operationId and canonical target path. Preserve for retry; body client_request_id is not accepted. */
         "Idempotency-Key": string;
-        "X-CSRF-Token": string;
+        /** @description Required for browser session mutations. The separately authenticated private ASA mTLS caller neither supplies nor synthesizes a browser CSRF token. */
+        "X-CSRF-Token"?: string;
         /** @description SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization. */
         "X-AEP-Contract-Identity": string;
       };
@@ -23390,7 +23999,8 @@ export interface operations {
       header: {
         /** @description Sole transport retry identity, scoped to authenticated tenant/principal, operationId and canonical target path. Preserve for retry; body client_request_id is not accepted. */
         "Idempotency-Key": string;
-        "X-CSRF-Token": string;
+        /** @description Required for browser session mutations. The separately authenticated private ASA mTLS caller neither supplies nor synthesizes a browser CSRF token. */
+        "X-CSRF-Token"?: string;
         /** @description SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization. */
         "X-AEP-Contract-Identity": string;
       };
@@ -26316,7 +26926,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description Authorized metadata or durable operation receipt; no credential values. */
+      /** @description Accepted model credential staging metadata. Success means exact material staged, not provider validity, qualification, activation or promoted generation. */
       202: {
         headers: {
           "Cache-Control"?: "no-store";
@@ -26324,7 +26934,7 @@ export interface operations {
           "X-Request-ID"?: string;
           /** @description Last instant for automatic same-key retries; retain original admission deadline and receipt beyond this per retention policy. */
           "Idempotency-Key-Expires-At"?: string;
-          /** @description Same-surface status URL for x-status-operation; resolve only against configured origin, never a caller-supplied host. */
+          /** @description Canonical relative same-owner model-connection operation URL, bound to this exact operation ID. Safe metadata action, never a redirect or permission to replay a secret. Validate tenant/project scope before navigation. */
           Location?: string;
           /** @description Minimum suggested status-poll delay in seconds; polling never reissues the command. */
           "Retry-After"?: string;
@@ -26340,7 +26950,30 @@ export interface operations {
       404: components["responses"]["Problem404"];
       405: components["responses"]["Problem405"];
       406: components["responses"]["Problem406"];
-      409: components["responses"]["Problem409"];
+      /** @description conflict; stale_version; closed_generation; reconciliation_required; contract_mismatch */
+      409: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          /** @description When a known key or retained custody blocks ingress before body consumption, the canonical relative operation metadata URL is provided. Other conflicts may omit Location. It does not authorize replay or identify a new credential. */
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Error"] & {
+            /** @constant */
+            status?: 409;
+            /** @enum {unknown} */
+            code?:
+              | "conflict"
+              | "stale_version"
+              | "closed_generation"
+              | "reconciliation_required"
+              | "contract_mismatch";
+          };
+        };
+      };
       410: components["responses"]["Problem410"];
       413: components["responses"]["Problem413"];
       415: components["responses"]["Problem415"];
@@ -26920,7 +27553,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description Authorized metadata or durable operation receipt; no credential values. */
+      /** @description Accepted model credential staging metadata. Success means exact material staged, not provider validity, qualification, activation or promoted generation. */
       202: {
         headers: {
           "Cache-Control"?: "no-store";
@@ -26928,7 +27561,7 @@ export interface operations {
           "X-Request-ID"?: string;
           /** @description Last instant for automatic same-key retries; retain original admission deadline and receipt beyond this per retention policy. */
           "Idempotency-Key-Expires-At"?: string;
-          /** @description Same-surface status URL for x-status-operation; resolve only against configured origin, never a caller-supplied host. */
+          /** @description Canonical relative same-owner model-connection operation URL, bound to this exact operation ID. Safe metadata action, never a redirect or permission to replay a secret. Validate tenant/project scope before navigation. */
           Location?: string;
           /** @description Minimum suggested status-poll delay in seconds; polling never reissues the command. */
           "Retry-After"?: string;
@@ -26944,7 +27577,30 @@ export interface operations {
       404: components["responses"]["Problem404"];
       405: components["responses"]["Problem405"];
       406: components["responses"]["Problem406"];
-      409: components["responses"]["Problem409"];
+      /** @description conflict; stale_version; closed_generation; reconciliation_required; contract_mismatch */
+      409: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          /** @description When a known key or retained custody blocks ingress before body consumption, the canonical relative operation metadata URL is provided. Other conflicts may omit Location. It does not authorize replay or identify a new credential. */
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Error"] & {
+            /** @constant */
+            status?: 409;
+            /** @enum {unknown} */
+            code?:
+              | "conflict"
+              | "stale_version"
+              | "closed_generation"
+              | "reconciliation_required"
+              | "contract_mismatch";
+          };
+        };
+      };
       410: components["responses"]["Problem410"];
       413: components["responses"]["Problem413"];
       415: components["responses"]["Problem415"];
@@ -29018,7 +29674,8 @@ export interface operations {
       header: {
         /** @description Sole transport retry identity, scoped to authenticated tenant/principal, operationId and canonical target path. Preserve for retry; body client_request_id is not accepted. */
         "Idempotency-Key": string;
-        "X-CSRF-Token": string;
+        /** @description Required for browser session mutations. The separately authenticated private ASA mTLS caller neither supplies nor synthesizes a browser CSRF token. */
+        "X-CSRF-Token"?: string;
         /** @description SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization. */
         "X-AEP-Contract-Identity": string;
       };
@@ -30094,6 +30751,8 @@ export interface operations {
           "X-Request-ID"?: string;
           /** @description Last instant for automatic same-key retries; retain original admission deadline and receipt beyond this per retention policy. */
           "Idempotency-Key-Expires-At"?: string;
+          /** @description Canonical relative workspace specifications collection URI: /v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/specifications. Percent-encode each complete path component, including reserved characters; this is the collection, not a specification detail route. */
+          Location?: string;
           [name: string]: unknown;
         };
         content: {
@@ -32124,6 +32783,621 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["EmailNotificationIntent"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      413: components["responses"]["Problem413"];
+      415: components["responses"]["Problem415"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  reconcile_federation_credential: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Sole transport retry identity, scoped to authenticated tenant/principal, operationId and canonical target path. Preserve for retry; body client_request_id is not accepted. */
+        "Idempotency-Key": string;
+        "X-CSRF-Token": string;
+        /** @description SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization. */
+        "X-AEP-Contract-Identity": string;
+      };
+      path: {
+        tenant_id: string;
+        id: string;
+        credential_generation: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AccessRevisionCommand"];
+      };
+    };
+    responses: {
+      /** @description Authorized resource */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FederationCredentialMetadata"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      /** @description conflict; stale_version; closed_generation; reconciliation_required; contract_mismatch */
+      409: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          /** @description Relative metadata-only reconciliation action for the reserved operation generation, including a known staged or failed upload key. Action hint, not a redirect; authorize again and submit current candidate expected_revision. Never reattach an older generation. */
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Error"] & {
+            /** @constant */
+            status?: 409;
+            /** @enum {unknown} */
+            code?:
+              | "conflict"
+              | "stale_version"
+              | "closed_generation"
+              | "reconciliation_required"
+              | "contract_mismatch";
+          };
+        };
+      };
+      410: components["responses"]["Problem410"];
+      413: components["responses"]["Problem413"];
+      415: components["responses"]["Problem415"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  get_federation_credential_operation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenant_id: string;
+        id: string;
+        /** @description Original upload Idempotency-Key; safe opaque correlation metadata, scoped to the authenticated submitting principal, tenant and provider. Never a credential. */
+        operation_key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Authorized response */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          /** @description Required relative reconciliation action for this exact operation generation, including staged or failed and older-candidate operations. The generation matches response metadata. Action hint, never a redirect or a candidate binding. */
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FederationCredentialMetadata"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  get_agent_authoring_options: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenant_id: string;
+        application_project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Authorized metadata or durable operation receipt; no credential values. */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentAuthoringOptions"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  get_workspace_revision: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenant_id: string;
+        application_project_id: string;
+        workspace_id: string;
+        revision_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Authorized metadata or durable operation receipt; no credential values. */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WorkspaceRevision"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  get_tenant_model_credential_operation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenant_id: string;
+        id: string;
+        /** @description Original secret-ingress Idempotency-Key, scoped to the authenticated initiating principal and exact owner/connection. Safe opaque correlation, never credential material. */
+        operation_key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Authorized metadata or durable operation receipt; no credential values. */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          /** @description Canonical relative same-owner model-connection operation URL, bound to this exact operation ID. Safe metadata action, never a redirect or permission to replay a secret. Validate tenant/project scope before navigation. */
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ModelConnectionOperation"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  reconcile_tenant_model_connection_operation: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Sole transport retry identity, scoped to authenticated tenant/principal, operationId and canonical target path. Preserve for retry; body client_request_id is not accepted. */
+        "Idempotency-Key": string;
+        "X-CSRF-Token": string;
+        /** @description SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization. */
+        "X-AEP-Contract-Identity": string;
+      };
+      path: {
+        tenant_id: string;
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ModelConnectionCommand"];
+      };
+    };
+    responses: {
+      /** @description Current safe credential staging operation metadata after explicit reconciliation; not provider qualification or activation. */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          /** @description Last instant for automatic same-key retries; retain original admission deadline and receipt beyond this per retention policy. */
+          "Idempotency-Key-Expires-At"?: string;
+          /** @description Canonical relative same-owner model-connection operation URL, bound to this exact operation ID. Safe metadata action, never a redirect or permission to replay a secret. Validate tenant/project scope before navigation. */
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ModelConnectionOperation"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      /** @description conflict; stale_version; closed_generation; reconciliation_required; contract_mismatch */
+      409: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          /** @description When a known key or retained custody blocks ingress before body consumption, the canonical relative operation metadata URL is provided. Other conflicts may omit Location. It does not authorize replay or identify a new credential. */
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Error"] & {
+            /** @constant */
+            status?: 409;
+            /** @enum {unknown} */
+            code?:
+              | "conflict"
+              | "stale_version"
+              | "closed_generation"
+              | "reconciliation_required"
+              | "contract_mismatch";
+          };
+        };
+      };
+      410: components["responses"]["Problem410"];
+      413: components["responses"]["Problem413"];
+      415: components["responses"]["Problem415"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  get_project_model_credential_operation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenant_id: string;
+        application_project_id: string;
+        id: string;
+        /** @description Original secret-ingress Idempotency-Key, scoped to the authenticated initiating principal and exact owner/connection. Safe opaque correlation, never credential material. */
+        operation_key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Authorized metadata or durable operation receipt; no credential values. */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          /** @description Canonical relative same-owner model-connection operation URL, bound to this exact operation ID. Safe metadata action, never a redirect or permission to replay a secret. Validate tenant/project scope before navigation. */
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ModelConnectionOperation"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  reconcile_project_model_connection_operation: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Sole transport retry identity, scoped to authenticated tenant/principal, operationId and canonical target path. Preserve for retry; body client_request_id is not accepted. */
+        "Idempotency-Key": string;
+        "X-CSRF-Token": string;
+        /** @description SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization. */
+        "X-AEP-Contract-Identity": string;
+      };
+      path: {
+        tenant_id: string;
+        application_project_id: string;
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ModelConnectionCommand"];
+      };
+    };
+    responses: {
+      /** @description Current safe credential staging operation metadata after explicit reconciliation; not provider qualification or activation. */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          /** @description Last instant for automatic same-key retries; retain original admission deadline and receipt beyond this per retention policy. */
+          "Idempotency-Key-Expires-At"?: string;
+          /** @description Canonical relative same-owner model-connection operation URL, bound to this exact operation ID. Safe metadata action, never a redirect or permission to replay a secret. Validate tenant/project scope before navigation. */
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ModelConnectionOperation"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      /** @description conflict; stale_version; closed_generation; reconciliation_required; contract_mismatch */
+      409: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          /** @description When a known key or retained custody blocks ingress before body consumption, the canonical relative operation metadata URL is provided. Other conflicts may omit Location. It does not authorize replay or identify a new credential. */
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Error"] & {
+            /** @constant */
+            status?: 409;
+            /** @enum {unknown} */
+            code?:
+              | "conflict"
+              | "stale_version"
+              | "closed_generation"
+              | "reconciliation_required"
+              | "contract_mismatch";
+          };
+        };
+      };
+      410: components["responses"]["Problem410"];
+      413: components["responses"]["Problem413"];
+      415: components["responses"]["Problem415"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  list_tenant_member_candidates: {
+    parameters: {
+      query: {
+        query: string;
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        tenant_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Authorized response */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProjectMemberCandidatePage"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  get_specification_readiness_preview: {
+    parameters: {
+      query: {
+        expected_revision: number;
+        digest: string;
+      };
+      header?: never;
+      path: {
+        tenant_id: string;
+        application_project_id: string;
+        workspace_id: string;
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Authorized metadata or durable operation receipt; no credential values. */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SpecificationReadinessPreview"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      413: components["responses"]["Problem413"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  get_specification_readiness_assessment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenant_id: string;
+        application_project_id: string;
+        workspace_id: string;
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Authorized metadata or durable operation receipt; no credential values. */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SpecificationReadinessAssessment"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      413: components["responses"]["Problem413"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  create_specification_readiness_assessment: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Sole transport retry identity, scoped to authenticated tenant/principal, operationId and canonical target path. Preserve for retry; body client_request_id is not accepted. */
+        "Idempotency-Key": string;
+        "X-CSRF-Token": string;
+        /** @description SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization. */
+        "X-AEP-Contract-Identity": string;
+      };
+      path: {
+        tenant_id: string;
+        application_project_id: string;
+        workspace_id: string;
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SpecificationReadinessAssessmentCreate"];
+      };
+    };
+    responses: {
+      /** @description Authorized metadata or durable operation receipt; no credential values. */
+      201: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          /** @description Last instant for automatic same-key retries; retain original admission deadline and receipt beyond this per retention policy. */
+          "Idempotency-Key-Expires-At"?: string;
+          /** @description Canonical relative assessment-detail URI; percent-encode every complete path component. */
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SpecificationReadinessAssessment"];
         };
       };
       400: components["responses"]["Problem400"];

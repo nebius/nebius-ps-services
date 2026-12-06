@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- Accept explicit `node_groups[*].network_interfaces` in the MK8s module. The
+  explicit list and the derived default went through `coalesce()`, which
+  requires one type, so any explicit list failed the plan with "all arguments
+  must have the same type". They are now selected per group.
+
+- Fix NAT gateway security bootstrap when sshd is already running at first
+  boot. Stopping `ssh.service` for the IPv4-only socket removes its runtime
+  directory; the bootstrap now restores `/run/sshd` before verifying the
+  effective SSH policy. The disposable fixture starts sshd before bootstrap.
+  Existing gateways whose first boot failed need replacement to rerun it.
+
 - Fix Tailscale bootstrap on socket-activated SSH images by creating the SSH
   runtime directory before configuration validation. Apply only gateway-owned
   forwarding sysctls and reapply them before every tailscaled start, preserving

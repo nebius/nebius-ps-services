@@ -237,7 +237,9 @@ def rotate_from_config(
     ):
         api.admit_backend(settings)
         api.validate_group(
-            row["access"]["admin_group_id"], payload["client_info"]["nebius"]["tenant_id"], project
+            row["access"]["operator_group_id"],
+            payload["client_info"]["nebius"]["tenant_id"],
+            project,
         )
         journal = WireGuardJournal(transport, project, component.instance_id)
         journal.acquire()
@@ -300,6 +302,42 @@ def recover_from_config(
         else:
             api.reconcile_effect(journal, operation_id=operation_id)
         journal.release()
+
+
+def retained_gateway_env(config: Any, manifest: Any, runtime: dict[str, str]) -> dict[str, str]:
+    """Terraform inputs for a run that keeps every WireGuard gateway unchanged.
+
+    The gateway module needs its journaled bootstrap binding to plan at all. This
+    only reads the journal: the caller's own plan review decides what may change.
+    """
+    from .object_storage_transport import object_storage_transport
+    from .terraform_backend import backend_settings_from_config
+    from .wireguard_foundation import assert_ownership
+
+    result = dict(runtime)
+    # The rendered manifest names every gateway module; a project without one
+    # needs no journal read and no gateway configuration at all.
+    if not any(
+        item.get("component_id") == "wireguard-gw"
+        for item in manifest.get("render", {}).get("module_sources", [])
+    ):
+        return result
+    rows = sorted(wireguard_rows(config), key=component_instance_id)
+    if not rows:
+        return result
+    settings = backend_settings_from_config(config)
+    modules = _modules(manifest, rows)
+    with object_storage_transport(settings, extra_env=runtime) as transport:
+        for row in rows:
+            instance = component_instance_id(row)
+            record = WireGuardJournal(transport, settings.project_id, instance).value
+            assert_ownership(record, settings, row)
+            if not record.get("bootstrap"):
+                raise RuntimeError(
+                    "WireGuard has no owned bootstrap journal; refusing an unbound Terraform run"
+                )
+            result[f"TF_VAR_{modules[instance]}_access_bootstrap"] = json.dumps(record["bootstrap"])
+    return result
 
 
 @contextmanager

@@ -120,3 +120,17 @@ def test_auxiliary_cluster_binding_is_canonical_and_preserves_frozen_values():
     )
     with pytest.raises(ValueError, match="differs"):
         bind_auxiliary_cluster(outer, values)
+
+
+def test_adopted_nodeset_gpu_count_uses_the_installed_kubernetes_resource_name() -> None:
+    from nebius_cxcli.soperator_checks_binding import bind_checks_gpu_allocation
+
+    def nodeset(resources: dict) -> dict:
+        return {"gpu": {"enabled": True}, "slurmd": {"resources": resources}}
+
+    bound = bind_checks_gpu_allocation({}, [nodeset({"nvidia.com/gpu": "8"})])
+
+    assert bound["slurmJob"]["gpusPerNode"] == "8"
+    for invalid in ({"nvidia.com/gpu": "0"}, {"nvidia.com/gpu": "one"}, {}):
+        with pytest.raises(ValueError, match="positive integral GPU count"):
+            bind_checks_gpu_allocation({}, [nodeset(invalid)])

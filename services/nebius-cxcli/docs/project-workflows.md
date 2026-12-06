@@ -183,6 +183,19 @@ so continuous reconciliation can reproduce it. Controllers alone do not mean
 GitOps is bootstrapped; the required Git objects must also exist. Flux
 bootstrap/destroy rejects Soperator targets.
 
+After bootstrap, Flux applies Git changes and recreates a deleted HelmRelease.
+It repairs objects inside a release (for example a deleted Deployment) only for
+charts whose catalog entry sets `release.drift_detection`; `cert-manager` is
+enabled, other charts are switched on after a live check. The commits Flux
+pushes into `flux-system/` do not start the deployment workflow.
+
+Bootstrap needs `GITHUB_TOKEN` in the operator's shell; set
+`NEBIUS_CXCLI_FLUX_GITHUB_PERSONAL=true` for a personal-account repository. Flux
+keeps this token in the cluster to pull the repository, so use a dedicated
+fine-grained token with repository contents access, not a short-lived or
+personal session token. A GitHub 502, 503 or 504 during bootstrap is retried up
+to three times; other failures stop immediately.
+
 Use [MK8s destruction](mk8s.md#destruction) for whole-cluster retirement.
 Terraform destroy is restricted to projects without MK8s; Flux destroy only
 removes eligible rendered app resources.
@@ -220,7 +233,7 @@ dedicated jump host for ProxyJump.
 
 ### WireGuard
 
-New installations use an existing IAM administrator group selected live through
+New installations use an existing IAM operator group selected live through
 the Nebius SDK. Deployment provisions SecretStash references and the VM's own
 service account automatically. Run day-2 commands with your human Nebius profile;
 no generated bundle or personal SSH key is required. See
@@ -258,7 +271,12 @@ nebius-cxcli bootstrap-ci "$CONFIG"
 
 Bootstrap reconciles workflow, auth, and SMTP settings into the selected GitHub
 Environment. Supply `GH_TOKEN`, `GITHUB_TOKEN`, or `--github-token-env` through a
-protected runtime environment. Existing deployment restrictions are preserved.
+protected runtime environment. That token only authenticates the GitHub API
+calls: it is never stored as a secret, and a `FLUX_GITHUB_TOKEN` secret left by
+an earlier version is removed. Existing deployment restrictions are preserved.
+SMTP settings are synced only when the project sets
+`client_info.notifications.email_enabled: true`; otherwise none are uploaded and
+any stored earlier are removed.
 Use `--github-repo` when automatic selection would choose the wrong repository.
 
 The workflow watches config and generated paths, validates config, renders,

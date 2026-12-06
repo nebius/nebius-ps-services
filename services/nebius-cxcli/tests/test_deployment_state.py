@@ -357,3 +357,142 @@ def test_full_deploy_replaces_old_baseline_without_loading_or_rewriting_history(
     assert store.read(completed_key).value["accepted"]["generation"] == new.identity
     assert store.read(old_key) == old_record
     assert state.generation(new.identity).identity == new.identity
+
+
+def _generation(version):
+    return DeploymentGeneration(
+        {
+            "runtime_config": {"compatibility": {"desired": version}, "version": "v2"},
+            "schema": "nebius-cxcli-generated/v3",
+            "execution": {
+                "backend": {},
+                "targets": [],
+                "required_component_outputs": [],
+                "status_watchers": [],
+                "validations": [],
+            },
+        },
+        {},
+    )
+
+
+def test_campaign_source_generation_survives_into_a_new_runner():
+    store = Store()
+    source, desired = _generation("installed"), _generation("target")
+    first = DeploymentState(store, settings(), assert_held=lambda: None)
+    first.store_generation(source)
+    first.store_generation(source)  # idempotent: the saved copy is content-addressed
+    plan = {"admissions": [{"application": {"sourceGenerationId": source.identity}}]}
+    first.begin(desired, plan=plan)
+
+    resumed = DeploymentState(store, settings(), assert_held=lambda: None)
+    active = resumed.read().value["active"]
+
+    assert resumed.sealed_source_generation(active) == source
+
+
+def test_plans_without_a_saved_source_generation_resume_without_one():
+    store = Store()
+    state = DeploymentState(store, settings(), assert_held=lambda: None)
+    state.begin(_generation("target"), plan={"admissions": [{"application": {}}]})
+    assert state.sealed_source_generation(state.read().value["active"]) is None
+
+    unsaved = {
+        "plan": {"admissions": [{"application": {"sourceGenerationId": "sha256:" + "a" * 64}}]}
+    }
+    assert state.sealed_source_generation(unsaved) is None
+
+
+def test_rerun_with_different_options_cannot_start_beside_an_unfinished_attempt():
+    from nebius_cxcli.deployment_cli import _refuse_forked_attempt
+    from nebius_cxcli.deployment_state import SCHEMA
+
+    store = Store()
+    generation = "sha256:" + "1" * 64
+    controls = {"jobPolicy": "requeue-hold-all", "jobWaitTimeout": "0s"}
+    owner = DeploymentState(store, settings(), assert_held=lambda: None, attempt="a" * 64)
+    store.write(
+        owner.record_key,
+        {
+            "schema": SCHEMA,
+            "accepted": None,
+            "active": {
+                "generation": generation,
+                "plan": {"controls": controls},
+                "stages": {},
+                "recovery": {},
+            },
+        },
+        etag=None,
+    )
+    rerun = DeploymentState(store, settings(), assert_held=lambda: None, attempt="b" * 64)
+
+    # The owning attempt resumes itself; another generation is unrelated.
+    assert owner.unfinished_sibling(generation) is None
+    assert rerun.unfinished_sibling("sha256:" + "2" * 64) is None
+    unfinished = rerun.unfinished_sibling(generation)
+    assert unfinished is not None
+    with pytest.raises(RuntimeError, match=r"jobWaitTimeout='0s'.*original options"):
+        _refuse_forked_attempt(unfinished, {**controls, "jobWaitTimeout": "1h"})
+    _refuse_forked_attempt(None, controls)
+
+    # Once the generation has been accepted, a leftover attempt owns nothing.
+    store.write(
+        rerun.prefix + "/state.json",
+        {
+            "schema": SCHEMA,
+            "active": None,
+            "accepted": {"generation": generation, "evidence": {"identities": {}, "targets": {}}},
+        },
+        etag=None,
+    )
+    assert rerun.unfinished_sibling(generation) is None
+
+
+def test_destroying_a_cluster_retires_its_attempt_journals():
+    from nebius_cxcli.deployment_state import SCHEMA
+
+    store = Store()
+    generation = "sha256:" + "1" * 64
+    identity = {"cluster_id": "old", "kubernetes_uid": "old-uid"}
+
+    def accepted(*refs):
+        return {
+            "generation": generation,
+            "evidence": {
+                "identities": {ref: identity for ref in refs},
+                "targets": {ref: {"jailState": {"storageEvidence": {}}} for ref in refs},
+                "selectedTargets": list(refs),
+            },
+        }
+
+    def active(ref):
+        return {
+            "generation": generation,
+            "plan": {"semanticPlan": {"selectedTargets": [ref]}},
+            "stages": {},
+            "recovery": {"campaign.json": "stale"},
+        }
+
+    state = DeploymentState(store, settings(), assert_held=lambda: None)
+    records = {
+        "a": {"accepted": accepted("cluster"), "active": None},
+        "b": {"accepted": accepted("cluster", "other"), "active": active("cluster")},
+        "c": {"accepted": accepted("other"), "active": active("other")},
+    }
+    for name, value in records.items():
+        store.write(
+            f"{state.prefix}/attempts/{name * 64}.json", {"schema": SCHEMA, **value}, etag=None
+        )
+
+    state.clear_accepted(target_ref="cluster")
+
+    def stored(name):
+        return store.read(f"{state.prefix}/attempts/{name * 64}.json").value
+
+    # A reinstall of the same generation reopens journal "a"; nothing of the old cluster remains.
+    assert stored("a") == {"schema": SCHEMA, "accepted": None, "active": None}
+    assert stored("b")["active"] is None
+    assert set(stored("b")["accepted"]["evidence"]["identities"]) == {"other"}
+    assert stored("b")["accepted"]["evidence"]["selectedTargets"] == ["other"]
+    assert stored("c") == {"schema": SCHEMA, **records["c"]}

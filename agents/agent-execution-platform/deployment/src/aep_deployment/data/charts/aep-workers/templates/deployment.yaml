@@ -1,0 +1,140 @@
+{{- include "aep-workers.validate" . -}}
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": {{ .Values.release_name | toJson }},
+    "namespace": {{ .Values.release_namespace | toJson }},
+    "labels": {{ include "aep-workers.labels" . }},
+    "annotations": {{ include "aep-workers.annotations" . }}
+  },
+  "spec": {
+    "replicas": 1,
+    "selector": {
+      "matchLabels": {
+        "app.kubernetes.io/name": "aep-workers",
+        "app.kubernetes.io/instance": {{ .Values.release_name | toJson }}
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {{ include "aep-workers.labels" . }},
+        "annotations": {{ include "aep-workers.annotations" . }}
+      },
+      "spec": {
+        "serviceAccountName": {{ .Values.service_account_name | toJson }},
+        "automountServiceAccountToken": false,
+        "terminationGracePeriodSeconds": 10,
+        "nodeSelector": {
+          "kubernetes.io/os": "linux",
+          "kubernetes.io/arch": "amd64"
+        },
+        "securityContext": {
+          "runAsNonRoot": true,
+          "runAsUser": 65532,
+          "runAsGroup": 65532,
+          "seccompProfile": {
+            "type": "RuntimeDefault"
+          }
+        },
+        "containers": [
+          {
+            "name": "case-worker",
+            "image": {{ .Values.image | toJson }},
+            "command": [
+              "/opt/aep/venv/bin/python",
+              "-I",
+              "-B",
+              "-m",
+              "ai_support.case_worker",
+              "run"
+            ],
+            "securityContext": {
+              "readOnlyRootFilesystem": true,
+              "allowPrivilegeEscalation": false,
+              "privileged": false,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              }
+            },
+            "resources": {{ .Values.resources | toJson }},
+            "env": [
+              {
+                "name": "AEP_POD_UID",
+                "valueFrom": {
+                  "fieldRef": {
+                    "apiVersion": "v1",
+                    "fieldPath": "metadata.uid"
+                  }
+                }
+              }
+            ],
+            "livenessProbe": {
+              "exec": {
+                "command": [
+                  "/opt/aep/venv/bin/python",
+                  "-I",
+                  "-B",
+                  "-m",
+                  "ai_support.case_worker",
+                  "live"
+                ]
+              },
+              "timeoutSeconds": 2
+            },
+            "readinessProbe": {
+              "exec": {
+                "command": [
+                  "/opt/aep/venv/bin/python",
+                  "-I",
+                  "-B",
+                  "-m",
+                  "ai_support.case_worker",
+                  "ready"
+                ]
+              },
+              "timeoutSeconds": 2
+            },
+            "volumeMounts": [
+              {
+                "name": "aep-worker-identity",
+                "mountPath": "/run/aep/worker-identity",
+                "readOnly": false
+              },
+              {
+                "name": "aep-worker-trust",
+                "mountPath": "/run/aep/worker-trust/issuer.pem",
+                "subPath": "issuer.pem",
+                "readOnly": true
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "aep-worker-identity",
+            "emptyDir": {
+              "medium": "Memory",
+              "sizeLimit": "1Mi"
+            }
+          },
+          {
+            "name": "aep-worker-trust",
+            "configMap": {
+              "name": {{ .Values.issuer_config_map | toJson }},
+              "defaultMode": 292,
+              "items": [
+                {
+                  "key": "issuer.pem",
+                  "path": "issuer.pem"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

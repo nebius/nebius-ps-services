@@ -96,8 +96,18 @@ def _to_repo_relative(path: Path, *, repo_root: Path) -> str:
         return _normalize(str(path))
 
 
+_PRIVATE_STATE_DIRECTORY = ".nebius-cxcli"
+
+
+def _is_private_state_path(relative: str) -> bool:
+    """Retained bundle generations keep config.yaml copies that are not projects."""
+    return _PRIVATE_STATE_DIRECTORY in _normalize(relative).split("/")
+
+
 def _project_config_relative(config_path: Path, *, repo_root: Path) -> str | None:
     relative = _to_repo_relative(config_path, repo_root=repo_root)
+    if _is_private_state_path(relative):
+        return None
     if _infer_project_folders_from_path(relative) is None:
         return None
     return relative

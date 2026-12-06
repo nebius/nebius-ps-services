@@ -65,8 +65,18 @@ def _private_identity(path: Path) -> tuple[str, str] | None:
 
 
 @contextmanager
-def ssh_identity_options(public_key: str, private_key: Path | None = None) -> Iterator[list[str]]:
-    """Never offer unrelated agent or default keys to a three-attempt SSH server."""
+def ssh_identity_options(
+    public_key: str,
+    private_key: Path | None = None,
+    *,
+    subject: str = "NAT",
+    key_option: str = "--ssh-private-key",
+) -> Iterator[list[str]]:
+    """Never offer unrelated agent or default keys to a three-attempt SSH server.
+
+    ``subject`` and ``key_option`` name the component and the setting that selects
+    an explicit key, so guidance matches the caller's own interface.
+    """
     expected = public_key_identity(public_key)
     selected: Path | None = None
     use_agent = False
@@ -74,7 +84,7 @@ def ssh_identity_options(public_key: str, private_key: Path | None = None) -> It
         selected = private_key.expanduser().absolute()
         if _private_identity(selected) != expected:
             raise RuntimeError(
-                "NAT --ssh-private-key must be an owner-only regular private key matching "
+                f"{subject} {key_option} must be an owner-only regular private key matching "
                 "ssh_public_key. For an encrypted key, load it into ssh-agent and omit this option."
             )
     else:
@@ -86,7 +96,7 @@ def ssh_identity_options(public_key: str, private_key: Path | None = None) -> It
             except ValueError:
                 continue
         if len(agent_keys) > 1:
-            raise RuntimeError("NAT SSH identity is ambiguous in ssh-agent")
+            raise RuntimeError(f"{subject} SSH identity is ambiguous in ssh-agent")
         use_agent = len(agent_keys) == 1
         if not use_agent:
             matches = [
@@ -96,8 +106,8 @@ def ssh_identity_options(public_key: str, private_key: Path | None = None) -> It
             ]
             if len(matches) != 1:
                 raise RuntimeError(
-                    "NAT needs one usable private key matching ssh_public_key. "
-                    "Load it into ssh-agent or pass --ssh-private-key; no SSH connection was attempted."
+                    f"{subject} needs one usable private key matching ssh_public_key. "
+                    f"Load it into ssh-agent or use {key_option}; no SSH connection was attempted."
                 )
             selected = matches[0]
     with tempfile.TemporaryDirectory(prefix="cxcli-nat-ssh-") as temporary:

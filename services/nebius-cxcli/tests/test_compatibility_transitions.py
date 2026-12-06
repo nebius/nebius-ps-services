@@ -130,3 +130,25 @@ def test_nonsequential_minor_hop_is_never_admitted():
             manifest(matrix, kubernetes="1.35", distribution="unknown"),
             intent(target="1.35", hops=("1.35",)),
         )
+
+
+def test_provider_rows_with_nested_dataclasses_are_digestable():
+    from types import SimpleNamespace
+
+    from nebius_cxcli.compatibility_matrix import digest
+    from nebius_cxcli.compatibility_transitions import _plain_row
+    from nebius_cxcli.mk8s_upgrade import CompatibilityMatrixOsSummary, CompatibilityMatrixSummary
+
+    row = CompatibilityMatrixSummary(
+        platform="cpu-d3",
+        choices=(CompatibilityMatrixOsSummary(os="ubuntu24.04", drivers_presets=("driverless",)),),
+    )
+
+    plain = _plain_row(row)
+
+    assert plain == {
+        "platform": "cpu-d3",
+        "choices": ({"os": "ubuntu24.04", "drivers_presets": ("driverless",)},),
+    }
+    assert digest([plain]).startswith("sha256:")
+    assert _plain_row(SimpleNamespace(platform="cpu-d3")) == {"platform": "cpu-d3"}

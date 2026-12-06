@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import importlib
+import importlib.util
 import ipaddress
 import json
 import os
@@ -26,6 +27,7 @@ import tempfile
 import threading
 import time
 import uuid
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -38,6 +40,36 @@ DOMAINS = {
     "memory_db": "aep_memory",
 }
 PROJECT = Path(__file__).resolve().parents[2]
+
+
+def configure_product_imports(*, required_binding=None):
+    """Source tests retain their existing path; installed trials fail closed."""
+    binding = os.environ.get("AEP_FOUNDATION_INSTALLED_BINDING")
+    if required_binding is not None and binding != required_binding:
+        raise ValueError("installed_child_binding")
+    if binding is None:
+        sys.path.insert(0, str(PROJECT / "deployment/src"))
+        return None
+    driver = PROJECT / "tools/foundation-validation/check.py"
+    spec = importlib.util.spec_from_file_location("aep_installed_foundation_guard", driver)
+    if spec is None or spec.loader is None:
+        raise ValueError("installed_driver")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.verify_installed_products(binding)
+
+
+def protocol_process(config_path):
+    binding = os.environ.get("AEP_FOUNDATION_INSTALLED_BINDING")
+    env = {"PATH": os.environ.get("PATH", "")}
+    command = [sys.executable, "-B", str(Path(__file__).resolve()), "serve", str(config_path)]
+    if binding is None:
+        env["PYTHONPATH"] = str(PROJECT / "src")
+    else:
+        configure_product_imports(required_binding=binding)
+        command.insert(1, "-I")
+        env["AEP_FOUNDATION_INSTALLED_BINDING"] = binding
+    return command, env
 
 
 def oidc_discovery_metadata(profile):
@@ -128,6 +160,8 @@ class FixtureSecretCustody:
 
     Only protected files contain bearer/material values. The seeded location is
     metadata only; the product must make its own authenticated namespaced GET.
+    Optional model staging accepts immutable single-key objects over this same
+    TLS boundary; it never creates model journal or authority state.
     This fixture grants no principal/session/proof and proves no production RBAC.
     Its safe observations are detached and cannot alter request processing.
     """
@@ -140,9 +174,24 @@ class FixtureSecretCustody:
         cert_file: Path,
         key_file: Path,
         namespace: str = "oidc-fixture",
+        model_staging: bool = False,
+        federation_staging: bool = False,
+        drop_first_model_response: bool = False,
     ):
         if not re.fullmatch(r"[a-z0-9](?:[-a-z0-9]*[a-z0-9])?", namespace):
             raise ValueError("Invalid fixture namespace")
+        if (
+            type(model_staging) is not bool
+            or type(federation_staging) is not bool
+            or (model_staging and federation_staging)
+            or type(drop_first_model_response) is not bool
+            or (drop_first_model_response and not model_staging)
+        ):
+            raise ValueError("Invalid model custody fixture mode")
+        self._model_staging = model_staging
+        self._federation_staging = federation_staging
+        self._drop_first_model_response = drop_first_model_response
+        self._model_secrets = {}
         self.directory = directory
         self.namespace = namespace
         self.ca_file, self.cert_file, self.key_file = ca_file, cert_file, key_file
@@ -181,6 +230,137 @@ class FixtureSecretCustody:
             "credential_generation": credential_generation,
             "data_keys": {"client_secret": "client-secret"},
         }
+
+    def _model_response(self, request):
+        """Opt-in boundary behavior; never supplies a journal or presaves material."""
+        collection = "/api/v1/namespaces/" + self.namespace + "/secrets"
+        path = request.path
+        if request.command == "GET":
+            with self._events_lock:
+                stored = self._model_secrets.get(path)
+            if stored is None:
+                return 404, b"{}"
+            name, uid, material_file = stored
+            return 200, self._model_document(name, uid, material_file)
+        if request.command != "POST" or path != collection:
+            return 405, b"{}"
+        lengths = request.headers.get_all("Content-Length", [])
+        if (
+            len(lengths) != 1
+            or re.fullmatch(r"[0-9]{1,7}", lengths[0]) is None
+            or request.headers.get("Transfer-Encoding")
+        ):
+            return 400, b"{}"
+        length = int(lengths[0])
+        if not 1 <= length <= 1024 * 1024:
+            return 413, b"{}"
+        if request.headers.get("Content-Type", "").split(";", 1)[0] != "application/json":
+            return 415, b"{}"
+
+        def unique(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError
+                result[key] = value
+            return result
+
+        try:
+            raw = request.rfile.read(length)
+            if len(raw) != length:
+                raise ValueError
+            obj = json.loads(raw, object_pairs_hook=unique)
+            if not isinstance(obj, dict) or set(obj) != {
+                "apiVersion",
+                "kind",
+                "type",
+                "immutable",
+                "metadata",
+                "data",
+            }:
+                raise ValueError
+            if (
+                obj["apiVersion"] != "v1"
+                or obj["kind"] != "Secret"
+                or obj["type"] != "Opaque"
+                or obj["immutable"] is not True
+            ):
+                raise ValueError
+            metadata, data = obj["metadata"], obj["data"]
+            if (
+                not isinstance(metadata, dict)
+                or set(metadata) != {"namespace", "name"}
+                or metadata["namespace"] != self.namespace
+            ):
+                raise ValueError
+            name = metadata["name"]
+            if (
+                not isinstance(name, str)
+                or re.fullmatch(
+                    r"aep-credential-[a-f0-9]{32}"
+                    if self._federation_staging
+                    else r"aep-model-credential-[a-f0-9]{32}",
+                    name,
+                )
+                is None
+            ):
+                raise ValueError
+            if (
+                not isinstance(data, dict)
+                or set(data) != {"client_secret" if self._federation_staging else "api_key"}
+                or not isinstance(next(iter(data.values())), str)
+            ):
+                raise ValueError
+            material = base64.b64decode(next(iter(data.values())), validate=True)
+            decoded = material.decode("utf-8", errors="strict")
+            if not 1 <= len(decoded) <= 65_536 or len(material) > 262_144:
+                raise ValueError
+        except (ValueError, TypeError, KeyError, UnicodeError, RecursionError):
+            return 422, b"{}"
+        path = collection + "/" + name
+        with self._events_lock:
+            if path in self._model_secrets or path in self._secrets:
+                return 409, b"{}"
+            material_file = self.directory / (name + ".model-material")
+            protected_file(material_file, material)
+            self._paths.append(material_file)
+            uid = str(uuid.uuid4())
+            self._model_secrets[path] = (name, uid, material_file)
+            drop = self._drop_first_model_response and len(self._model_secrets) == 1
+        # A declared lost reply happens after actual fixture custody creation;
+        # no journal state, authority or product transition is supplied here.
+        return (None, b"") if drop else (201, self._model_document(name, uid, material_file))
+
+    def _model_document(self, name, uid, material_file):
+        return json.dumps(
+            {
+                "apiVersion": "v1",
+                "kind": "Secret",
+                "type": "Opaque",
+                "immutable": True,
+                "metadata": {"namespace": self.namespace, "name": name, "uid": uid},
+                "data": {
+                    "client_secret" if self._federation_staging else "api_key": base64.b64encode(
+                        material_file.read_bytes()
+                    ).decode()
+                },
+            }
+        ).encode()
+
+    def model_metadata(self) -> tuple:
+        """Detached metadata only; observation does not make a custody request."""
+        with self._events_lock:
+            return tuple(
+                {
+                    "namespace": self.namespace,
+                    "name": name,
+                    "uid": uid,
+                    "immutable": True,
+                    "type": "Opaque",
+                    "data_keys": {"api_key": "api_key"},
+                }
+                for name, uid, _ in sorted(self._model_secrets.values())
+            )
 
     def start(self):
         if self.server is not None:
@@ -313,6 +493,25 @@ class FixtureSecretCustody:
                 supplied = self.headers.get("Authorization", "").encode()
                 if not secrets.compare_digest(supplied, b"Bearer " + custody._token):
                     status, body = 403, b"{}"
+                elif (
+                    (custody._model_staging or custody._federation_staging)
+                    and (self.command != "GET" or declared == "undeclared")
+                    and (
+                        self.path == "/api/v1/namespaces/" + custody.namespace + "/secrets"
+                        or re.fullmatch(
+                            r"/api/v1/namespaces/"
+                            + re.escape(custody.namespace)
+                            + (
+                                r"/secrets/aep-credential-[a-f0-9]{32}"
+                                if custody._federation_staging
+                                else r"/secrets/aep-model-credential-[a-f0-9]{32}"
+                            ),
+                            self.path,
+                        )
+                    )
+                ):
+                    declared = self.path
+                    status, body = custody._model_response(self)
                 elif self.command != "GET":
                     status, body = 405, b"{}"
                 elif declared == "undeclared":
@@ -338,6 +537,9 @@ class FixtureSecretCustody:
                 # untrusted target enters this observation surface.
                 with custody._events_lock:
                     custody._events.append((self.command, declared, status))
+                if status is None:
+                    self.close_connection = True
+                    return
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(body)))
@@ -491,7 +693,7 @@ class DatabaseFixture:
     def _start(self):
         # Missing implementation is expected initial TDD feedback. Resolve it
         # before allocating a container or importing its future dependencies.
-        sys.path.insert(0, str(PROJECT / "deployment/src"))
+        configure_product_imports()
         migrate = importlib.import_module("ai_support.db.migrate").migrate
         provision = importlib.import_module(
             "aep_deployment.domain_storage"
@@ -676,12 +878,24 @@ class DatabaseFixture:
 
     def observe(self, query, parameters=(), *, domain="application_db"):
         """Independent SQL observation; callers supply SELECT statements only."""
+        assert query.lstrip().upper().startswith("SELECT")
+        with self.observation_session(domain=domain) as observe:
+            return observe(query, parameters)
+
+    @contextmanager
+    def observation_session(self, *, domain="application_db"):
+        """Reuse only the connection; each SELECT has its own read-only transaction."""
         import psycopg
 
-        assert query.lstrip().upper().startswith("SELECT")
         with psycopg.connect(self.observer_urls[domain]) as connection:
-            connection.execute("SET TRANSACTION READ ONLY")
-            return connection.execute(query, parameters).fetchall()
+
+            def observe(query, parameters=()):
+                assert query.lstrip().upper().startswith("SELECT")
+                with connection.transaction():
+                    connection.execute("SET TRANSACTION READ ONLY")
+                    return connection.execute(query, parameters).fetchall()
+
+            yield observe
 
     def close(self):
         if self.container_id is None and self.temporary is not None:
@@ -760,7 +974,33 @@ class ProtocolFixture:
     It is never exposed by HTTP. Independent SQL verifies setup and effects.
     """
 
-    def __init__(self, database, *, resolved_address="93.184.216.34"):
+    def __init__(
+        self,
+        database,
+        *,
+        resolved_address="93.184.216.34",
+        workspace_upload_settings=None,
+        federation_staging=False,
+    ):
+        if type(federation_staging) is not bool:
+            raise ValueError("Invalid federation custody fixture mode")
+        self.federation_staging = federation_staging
+        self.workspace_upload_settings = {}
+        if workspace_upload_settings is not None:
+            allowed = {
+                "workspace_upload_profile",
+                "workspace_object_store",
+                "workspace_scanner",
+                "workspace_storage_quota_bytes",
+            }
+            if (
+                type(workspace_upload_settings) is not dict
+                or set(workspace_upload_settings) != allowed
+            ):
+                raise ValueError(
+                    "Upload fixture settings must contain exactly the four upload inputs"
+                )
+            self.workspace_upload_settings = dict(workspace_upload_settings)
         self.database = database
         self.resolved_address = resolved_address
         self.server = self.listener = self.client = None
@@ -792,7 +1032,7 @@ class ProtocolFixture:
 
         from ai_support.contracts import canonical_json
 
-        sys.path.insert(0, str(PROJECT / "deployment/src"))
+        configure_product_imports()
         seed = importlib.import_module("aep_deployment.foundation").seed_identity_fixture
         self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         now = datetime.now(UTC)
@@ -829,6 +1069,7 @@ class ProtocolFixture:
             ca_file=self.directory / "tls.pem",
             cert_file=self.directory / "tls.pem",
             key_file=self.directory / "tls-key.pem",
+            federation_staging=self.federation_staging,
         )
         credential_location = self.custody.add_secret("client", credential)
         self.custody.start()
@@ -982,6 +1223,7 @@ class ProtocolFixture:
                 "database_binding": self.database.bindings["application"],
                 "session_secret": base64.b64encode(session_secret).decode(),
                 **self.custody.runtime_settings(),
+                **self.workspace_upload_settings,
             },
             "profile": profile,
             "jwk": jwk,
@@ -990,16 +1232,19 @@ class ProtocolFixture:
             "credential_file": str(self.directory / "issuer-client-secret"),
             "resolved_address": self.resolved_address,
         }
+        if "AEP_FOUNDATION_INSTALLED_BINDING" in os.environ:
+            config["installed_binding"] = os.environ["AEP_FOUNDATION_INSTALLED_BINDING"]
         config_path = self.directory / "server.json"
         protected_file(config_path, json.dumps(config).encode())
+        command, process_env = protocol_process(config_path)
         self.server = subprocess.Popen(
-            [sys.executable, "-B", str(Path(__file__).resolve()), "serve", str(config_path)],
+            command,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             pass_fds=(self.listener.fileno(),),
             start_new_session=True,
-            env={"PATH": os.environ.get("PATH", ""), "PYTHONPATH": str(PROJECT / "src")},
+            env=process_env,
         )
         self.listener.close()
         self.listener = None
@@ -1111,30 +1356,50 @@ class ProtocolFixture:
         }
 
     def close(self):
+        failures = []
         if self.client is not None:
-            self.client.close()
-            self.client = None
-        if self.listener is not None:
-            self.listener.close()
-            self.listener = None
-        if self.server is not None:
-            if self.server.poll() is None:
-                os.killpg(self.server.pid, signal.SIGTERM)
-                try:
-                    self.server.wait(timeout=10)
-                except subprocess.TimeoutExpired:
-                    os.killpg(self.server.pid, signal.SIGKILL)
-                    self.server.wait(timeout=5)
             try:
-                os.killpg(self.server.pid, 0)
-            except ProcessLookupError:
-                pass
+                self.client.close()
+            except BaseException as error:
+                failures.append(error)
             else:
-                raise RuntimeError("Owned API process group did not become quiescent")
-            self.server = None
-        if self.custody is not None:
-            self.custody.close()
-            self.custody = None
+                self.client = None
+        if self.listener is not None:
+            try:
+                self.listener.close()
+            except BaseException as error:
+                failures.append(error)
+            else:
+                self.listener = None
+        if self.server is not None:
+            try:
+                if self.server.poll() is None:
+                    os.killpg(self.server.pid, signal.SIGTERM)
+                    try:
+                        self.server.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        os.killpg(self.server.pid, signal.SIGKILL)
+                        self.server.wait(timeout=5)
+                try:
+                    os.killpg(self.server.pid, 0)
+                except ProcessLookupError:
+                    pass
+                else:
+                    raise RuntimeError("Owned API process group did not become quiescent")
+            except BaseException as error:
+                failures.append(error)
+            else:
+                self.server = None
+        # Custody is a live API dependency; retain it until exact child quiescence.
+        if self.server is None and self.custody is not None:
+            try:
+                self.custody.close()
+            except BaseException as error:
+                failures.append(error)
+            else:
+                self.custody = None
+        if failures:
+            raise BaseExceptionGroup("Owned protocol fixture cleanup failed", failures)
 
     def __exit__(self, *_):
         self.close()
@@ -1142,12 +1407,18 @@ class ProtocolFixture:
 
 def serve_protocol(config_path):
     """Only the fixture CLI builds the below-crypto issuer transport."""
+    config = json.loads(Path(config_path).read_text())
+    configure_product_imports(required_binding=config.get("installed_binding"))
     import httpx
     import uvicorn
 
     from ai_support.api import create_app
 
-    config = json.loads(Path(config_path).read_text())
+    if "installed_binding" in config:
+        observation = configure_product_imports(required_binding=config["installed_binding"])
+        protected_file(
+            Path(config["directory"]) / "installed-origins.json", json.dumps(observation).encode()
+        )
     directory = Path(config["directory"])
     profile = config["profile"]
     settings = config["settings"]
@@ -1206,7 +1477,25 @@ def serve_protocol(config_path):
     transport = httpx.AsyncClient(
         transport=httpx.MockTransport(issuer_transport), follow_redirects=False, trust_env=False
     )
-    app = create_app(settings, oidc_http=transport, resolve_host=resolve_host)
+    # This CLI owns cancellation before Uvicorn can install its runtime handlers.
+    # Keep the same Event outside settings and restore normal server signal custody.
+    cancel_event = threading.Event()
+    previous = {}
+
+    def cancel_startup(_number, _frame):
+        cancel_event.set()
+
+    try:
+        for number in (signal.SIGINT, signal.SIGTERM):
+            previous[number] = signal.signal(number, cancel_startup)
+        app = create_app(
+            settings, cancel_event=cancel_event, oidc_http=transport, resolve_host=resolve_host
+        )
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
+    if cancel_event.is_set():
+        raise RuntimeError("Owned API startup cancelled")
     listener = socket.socket(fileno=config["listener_fd"])
     server = uvicorn.Server(
         uvicorn.Config(
@@ -1223,7 +1512,10 @@ def serve_protocol(config_path):
             workers=1,
         )
     )
-    server.run(sockets=[listener])
+    try:
+        server.run(sockets=[listener])
+    finally:
+        cancel_event.set()
 
 
 if __name__ == "__main__":

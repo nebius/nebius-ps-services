@@ -2,6 +2,7 @@
 
 import copy
 import json
+import threading
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -64,7 +65,7 @@ def catalog_api(monkeypatch, tmp_path):
     }
 
     def build():
-        app = api.create_app(settings)
+        app = api.create_app(settings, cancel_event=threading.Event())
         endpoints = {route.operation_id: route.endpoint for route in app.routes}
         assert "list_agent_profiles" in endpoints, "Canonical profile endpoint is not implemented"
         return endpoints["list_agent_profiles"]

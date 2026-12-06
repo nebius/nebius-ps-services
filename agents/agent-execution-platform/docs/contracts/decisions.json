@@ -321,9 +321,9 @@
     },
     {
       "id": "D-54",
-      "decision": "Helmfile plus narrow deterministic Python phase runner over separate Helm releases",
+      "decision": "One combined aep product chart, exclusive native Helm or Flux delivery, and finite product-owned lifecycle operations",
       "disposition": "selected",
-      "rationale_and_revisit": "Selected; Flux deferred and requires explicit ownership transfer."
+      "rationale_and_revisit": "Selected in behavior/product-installation.md; preserve independent upstream releases, phase/migration/verification/activation postconditions and explicit quiescent owner handoff. No mandatory host installer or concurrent reconciler; cxcli wizard integration follows the existing 190-slice program."
     },
     {
       "id": "D-55",

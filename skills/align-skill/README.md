@@ -26,6 +26,8 @@ validation, or validation evidence aligned.
 - Adds or repairs the standard side-effect-free `## Help` contract so concise
   help describes every public action, positional argument, and flag, plus the
   standard `## Learning Loop` rule on target skills.
+- Accepts Markdown line wrapping within required Learning Loop wording while
+  still rejecting missing guardrails.
 - Verifies vendor-specific claims against official documentation when needed.
 - Adds guardrails for destructive actions, secrets, live systems, and external
   services.

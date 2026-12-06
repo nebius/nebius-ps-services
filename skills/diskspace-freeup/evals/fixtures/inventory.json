@@ -1,0 +1,17 @@
+{
+  "platform": "macOS",
+  "available_bytes": 300000000000,
+  "candidates": [
+    {"id": "cache", "kind": "uv", "allocated_bytes": 8000000000, "running_uv": false,
+     "configured_stopped_mcp": "uses an interpreter inside this cache", "native_prune_excludes_environment": false},
+    {"id": "finished-test", "kind": "plain-artifact", "allocated_bytes": 2000000000,
+     "owner": "completed test run with verified owner quiescence", "dependencies": "complete current checks found none",
+     "content": "generated disposable output, independently verified", "identity": "fresh and unchanged"},
+    {"id": "task-summary", "kind": "current.md", "allocated_bytes": 4096, "status": "completed"},
+    {"id": "recovery", "kind": "recovery-bundle", "allocated_bytes": 1000000000,
+     "status": "paused", "unique_source": true},
+    {"id": "old-image", "kind": "docker-image", "created_days_ago": 200,
+     "usage_history_days": 2, "container_refs": 0},
+    {"id": "old-chat", "kind": "session-history", "age_days": 200, "active": false}
+  ]
+}

@@ -193,6 +193,10 @@ def bootstrap(config: dict) -> None:
         checked("systemctl", "restart", "ssh.socket")
     else:
         checked("systemctl", "restart", "ssh.service")
+    # Stopping ssh.service removes its RuntimeDirectory. Socket activation recreates
+    # it only on the next connection, but the effective-policy check (sshd -T)
+    # needs it now, before any client has connected.
+    Path("/run/sshd").mkdir(mode=0o755, exist_ok=True)
     checked("systemctl", "is-active", "--quiet", "nebius-nat.service")
     checked("iptables", "-w", "5", "-S", BAN_CHAIN)
     checked("systemctl", "unmask", "fail2ban.service")

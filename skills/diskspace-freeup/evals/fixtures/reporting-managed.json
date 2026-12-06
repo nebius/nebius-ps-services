@@ -1,0 +1,42 @@
+{
+  "platform": "Linux",
+  "home": "/home/example",
+  "available_bytes": 300000000000,
+  "host_storage": {
+    "path": "/srv/example-container-store",
+    "allocated_bytes": 12000000000,
+    "scope": "Entire shared Docker backing store",
+    "classification": "PROTECTED_OR_UNKNOWN",
+    "reason": "Native owner-managed storage; no raw deletion"
+  },
+  "candidates": [
+    {
+      "id": "docker-cache",
+      "kind": "docker-build-cache",
+      "native_id": "cache-example-01",
+      "native_size_estimate_bytes": 400000000,
+      "object_path": null,
+      "shared_host_storage": "/srv/example-container-store",
+      "classification": "PROTECTED_OR_UNKNOWN",
+      "reason": "Current builder dependencies unresolved"
+    },
+    {
+      "id": "docker-volume",
+      "kind": "docker-volume",
+      "native_name": "example-editor-data",
+      "native_size_estimate_bytes": 300000000,
+      "object_path": null,
+      "shared_host_storage": "/srv/example-container-store",
+      "classification": "PROTECTED_OR_UNKNOWN",
+      "reason": "Persistent data ownership unverified"
+    },
+    {
+      "id": "unknown-cache",
+      "kind": "uv-cache",
+      "path": null,
+      "allocated_bytes": 2000000000,
+      "classification": "PROTECTED_OR_UNKNOWN",
+      "reason": "Cache location and consumers not observed"
+    }
+  ]
+}

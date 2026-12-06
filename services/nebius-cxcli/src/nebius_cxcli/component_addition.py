@@ -24,6 +24,7 @@ from .mk8s_gpu import (
     resolve_mk8s_gpu_app_selection,
 )
 from .mysterybox_eso import EXTERNAL_SECRETS_APP_ID, normalize_mysterybox_eso_project_settings
+from .nat_gateway import reject_noninteractive_nat_addition
 from .observability import (
     materialize_observability_infra_values,
     resolve_observability_app_selection,
@@ -133,6 +134,7 @@ class ComponentAdditionServices:
     append_component_instance_row: Callable[..., dict[str, Any]]
     apply_app_release_overrides: Callable[..., None]
     apply_vpc_id_overrides: Callable[..., None]
+    apply_wireguard_operator_groups: Callable[..., None]
     apply_vpc_ref_overrides: Callable[..., None]
     config_uses_private_cluster_handoff: Callable[..., bool]
     dependency_seed_payload: Callable[..., dict[str, Any] | None]
@@ -215,6 +217,7 @@ class ComponentAdditionWorkflow:
         subnet_ids_opt: list[str] | None = None,
         network_refs_opt: list[str] | None = None,
         subnet_refs_opt: list[str] | None = None,
+        wireguard_operator_groups_opt: list[str] | None = None,
         validate_sources: bool = True,
         identity_assertions: Mapping[str, str | None] | None = None,
     ) -> None:
@@ -552,7 +555,20 @@ class ComponentAdditionWorkflow:
                 network_ids=network_ids_opt,
                 subnet_ids=subnet_ids_opt,
             )
+            services.apply_wireguard_operator_groups(
+                payload=next_payload,
+                selected_infra=set(added_infra_instances),
+                operator_groups=wireguard_operator_groups_opt,
+            )
             wizard_completed = True
+            if not interactive_mode:
+                from .project_creation import seed_headless_mk8s_system_node_groups
+
+                seed_headless_mk8s_system_node_groups(
+                    next_payload,
+                    infra_entries=infra_entries,
+                    instance_ids=set(added_infra_instances),
+                )
             services.materialize_singleton_provider_defaults(
                 payload=next_payload,
                 selected_infra=set(added_infra_instances),
@@ -743,6 +759,7 @@ class ComponentAdditionWorkflow:
                     infra_entries=infra_entries,
                     provider_lookup=provider_lookup,
                 )
+                reject_noninteractive_nat_addition(next_payload, added_infra_instances)
             gpu_app_selection = resolve_mk8s_gpu_app_selection(
                 next_payload,
                 selected_app_ids=selected_apps,

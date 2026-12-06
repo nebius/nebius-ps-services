@@ -52,7 +52,7 @@ def setup(tmp_path, monkeypatch):
         "instance_id": "vpn",
         "enabled": True,
         "inputs": {"parent_id": "project", "ssh_user_name": "ubuntu"},
-        "access": {"admin_group_id": "admins"},
+        "access": {"operator_group_id": "admins"},
     }
     config = {
         "version": "v2",
@@ -287,7 +287,7 @@ def test_completion_publishes_ready_and_only_nonsecret_config_refs(setup, monkey
         ]
         assert access == {
             "secretstash_ref": "mysterybox@vpn-access",
-            "admin_group_id": "admins",
+            "operator_group_id": "admins",
             "connection_secret_id": "owned-connection",
             "generation": value["generation"],
         }
@@ -550,7 +550,7 @@ def test_quota_reuses_prepared_public_inputs_and_revalidates_identity(setup, mon
             assert env["EXISTING"] == "preserved"
             assert "TF_VAR_vpn_access_bootstrap" in env
         changed = copy.deepcopy(executor.manifest)
-        changed["runtime_config"]["infra"]["components"][0]["access"]["admin_group_id"] = "other"
+        changed["runtime_config"]["infra"]["components"][0]["access"]["operator_group_id"] = "other"
         with (
             pytest.raises(RuntimeError),
             deployment_cli.quota_plan_runtime_env(executor.paths.infra_dir, changed, {}),
@@ -595,3 +595,31 @@ def test_foundation_readback_denial_prevents_payload_creation(setup, monkeypatch
                 owner.prepare()
         assert not owner.prepared
     assert denied == [True] and not api.data
+
+
+def test_retained_gateway_env_reads_the_frozen_binding_without_locking_or_changing_it(
+    setup, monkeypatch
+):
+    from nebius_cxcli import object_storage_transport, terraform_backend
+    from nebius_cxcli import wireguard_commands as commands
+    from nebius_cxcli.wireguard_journal import WireGuardJournal
+
+    executor, settings, store, api = setup
+    with wg.WireGuardHostIdentities(executor, settings=settings) as owner:
+        owner.prepare()
+        frozen = json.loads(executor.runtime_env["TF_VAR_vpn_access_bootstrap"])
+    monkeypatch.setattr(terraform_backend, "backend_settings_from_config", lambda *a: settings)
+    monkeypatch.setattr(
+        object_storage_transport, "object_storage_transport", lambda *a, **k: nullcontext(store)
+    )
+    before = WireGuardJournal(store, "project", "vpn").value
+
+    runtime = commands.retained_gateway_env(executor.config, executor.manifest, {"KEEP": "1"})
+
+    assert runtime["KEEP"] == "1"
+    assert json.loads(runtime["TF_VAR_vpn_access_bootstrap"]) == frozen
+    # A cluster-only destroy must leave the gateway record untouched and unlocked.
+    journal = WireGuardJournal(store, "project", "vpn")
+    assert journal.value == before
+    journal.acquire()
+    journal.release()

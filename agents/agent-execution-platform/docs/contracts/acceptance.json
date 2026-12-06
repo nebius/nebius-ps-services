@@ -113,7 +113,7 @@
     {
       "id": "G-13",
       "scenario": "Temporal start timeout and duplicate/out-of-order wakeups",
-      "passing_evidence": "Ordered command receipts hold through retries, close and rollover; see T-01–T-04/T-14.",
+      "passing_evidence": "Ordered command receipts hold through retries, close and rollover; see T-01\u2013T-04/T-14.",
       "status": "not-run",
       "owner": "integration",
       "contract": "behavior/qualification-and-delivery.md#acceptance-test-matrix",
@@ -752,7 +752,7 @@
     {
       "id": "R-P1",
       "scenario": "Measured performance gate R-P1",
-      "passing_evidence": "In representative steady and publication-churn mixes, combined intended caching lowers full retrieval API p95 by **≥20%** versus A at equal offered load. Include auth, Redis wait, materialization and context assembly; report end-to-end first useful response separately. The lower confidence bound must meet the target. A warm repeated-key microbenchmark alone fails.",
+      "passing_evidence": "In representative steady and publication-churn mixes, combined intended caching lowers full retrieval API p95 by **\u226520%** versus A at equal offered load. Include auth, Redis wait, materialization and context assembly; report end-to-end first useful response separately. The lower confidence bound must meet the target. A warm repeated-key microbenchmark alone fails.",
       "status": "not-run",
       "owner": "cache",
       "contract": "behavior/qualification-and-delivery.md#redis-performance-qualification-and-acceptance",
@@ -761,7 +761,7 @@
     {
       "id": "R-P2",
       "scenario": "Measured performance gate R-P2",
-      "passing_evidence": "Candidate/graph caching lowers PostgreSQL query execution time per successful equivalent retrieval by **≥25%**, with total database CPU/buffers/I/O reported and no greater total DB CPU at equal load. Embedding caching separately lowers provider calls per equivalent eligible request by **≥25%**. Apply the appropriate origin gate per class; combined search acceleration must pass the database gate.",
+      "passing_evidence": "Candidate/graph caching lowers PostgreSQL query execution time per successful equivalent retrieval by **\u226525%**, with total database CPU/buffers/I/O reported and no greater total DB CPU at equal load. Embedding caching separately lowers provider calls per equivalent eligible request by **\u226525%**. Apply the appropriate origin gate per class; combined search acceleration must pass the database gate.",
       "status": "not-run",
       "owner": "cache",
       "contract": "behavior/qualification-and-delivery.md#redis-performance-qualification-and-acceptance",
@@ -770,7 +770,7 @@
     {
       "id": "R-P3",
       "scenario": "Measured performance gate R-P3",
-      "passing_evidence": "For steady/churn comparisons at equal sustainable load, full-mix p99 and any declared important route/cohort p95 worsen by **≤5%**; completion/partial/error rates do not worsen beyond the predeclared statistical tolerance. Zero authorization leaks, duplicate effects, hidden truncation or stale current claims. Paired retrieval fixtures preserve policy/relevance/coverage; model quality uses the existing evaluation gate.",
+      "passing_evidence": "For steady/churn comparisons at equal sustainable load, full-mix p99 and any declared important route/cohort p95 worsen by **\u22645%**; completion/partial/error rates do not worsen beyond the predeclared statistical tolerance. Zero authorization leaks, duplicate effects, hidden truncation or stale current claims. Paired retrieval fixtures preserve policy/relevance/coverage; model quality uses the existing evaluation gate.",
       "status": "not-run",
       "owner": "cache",
       "contract": "behavior/qualification-and-delivery.md#redis-performance-qualification-and-acceptance",
@@ -779,7 +779,7 @@
     {
       "id": "R-P4",
       "scenario": "Measured performance gate R-P4",
-      "passing_evidence": "Initially budget aggregate foreground Redis wait at **≤15 ms** per request; test pool/DNS/connect/TLS/socket delay and nested lookups. At the load sustainable by uncached A, cold/unavailable D preserves critical SLOs and retrieval goodput with p95 overhead ≤20 ms. Above qualified uncached capacity, explicit bounded shedding/deferral is acceptable only for declared optional traffic and must be reported.",
+      "passing_evidence": "Initially budget aggregate foreground Redis wait at **\u226415 ms** per request; test pool/DNS/connect/TLS/socket delay and nested lookups. At the load sustainable by uncached A, cold/unavailable D preserves critical SLOs and retrieval goodput with p95 overhead \u226420 ms. Above qualified uncached capacity, explicit bounded shedding/deferral is acceptable only for declared optional traffic and must be reported.",
       "status": "not-run",
       "owner": "cache",
       "contract": "behavior/qualification-and-delivery.md#redis-performance-qualification-and-acceptance",
@@ -797,7 +797,7 @@
     {
       "id": "R-P6",
       "scenario": "Measured performance gate R-P6",
-      "passing_evidence": "Proposed p95 client usable-cache recovery ≤30 seconds in repeated single-node trials; publish sample count and worst case. Sentinel quorum loss has explicit bypass behavior. AOF rewrite/full-sync/rolling-surge tests retain critical SLOs, safe memory margin and all authorization invariants. Failover recovery is distinct from full warmth and complete replica repair.",
+      "passing_evidence": "Proposed p95 client usable-cache recovery \u226430 seconds in repeated single-node trials; publish sample count and worst case. Sentinel quorum loss has explicit bypass behavior. AOF rewrite/full-sync/rolling-surge tests retain critical SLOs, safe memory margin and all authorization invariants. Failover recovery is distinct from full warmth and complete replica repair.",
       "status": "not-run",
       "owner": "cache",
       "contract": "behavior/qualification-and-delivery.md#redis-performance-qualification-and-acceptance",
@@ -806,7 +806,7 @@
     {
       "id": "R-P7",
       "scenario": "Measured performance gate R-P7",
-      "passing_evidence": "Healthy commit-to-authorized-browser-update p95 ≤1 second, and no lost durable event after reconnect. With dropped hints, catch-up ≤20 seconds at the declared connection/event load. Coalescing, batch polling and different user entitlements must not leak content; report extra database queries per active case across replicas.",
+      "passing_evidence": "Healthy commit-to-authorized-browser-update p95 \u22641 second, and no lost durable event after reconnect. With dropped hints, catch-up \u226420 seconds at the declared connection/event load. Coalescing, batch polling and different user entitlements must not leak content; report extra database queries per active case across replicas.",
       "status": "not-run",
       "owner": "cache",
       "contract": "behavior/qualification-and-delivery.md#redis-performance-qualification-and-acceptance",
@@ -2111,7 +2111,7 @@
     {
       "id": "P-29",
       "scenario": "Component packaging coverage and exclusive resource ownership",
-      "passing_evidence": "Every component resolves to selected artifacts/workloads and explicit owners. Every custom image and baseline chart family selected by packaging.json is represented, including distinct coordinator and execution-workspace images. Render separate releases and reject duplicate Kubernetes object identities; controller Pods have no Helm owner. A CNPG field-gap exception replaces affected owners only after recorded proof. Verify each rendered namespaced object against its lifecycle owner and declared namespace ceilings, and resolve kind scope through pinned schemas/API discovery; an empty-namespace Deployment or foreign-namespace resource rejects before apply. Positive foundation, credential, operator and site exceptions retain exact object/purpose/ownership checks. Observe distinct Knowledge API and knowledge-read-mcp workloads/identities under C-17 and deny facade ingestion/publication, migration-role and application-database access.",
+      "passing_evidence": "Every component resolves to selected artifacts/workloads and explicit owners. Every required image and component is represented by the coherently amended combined-chart packaging catalog, including distinct coordinator and execution-workspace images. Render the combined first-party product release and independently owned upstream/site/finite-operation releases and reject duplicate Kubernetes object identities; controller Pods have no Helm owner. A CNPG field-gap exception replaces affected owners only after recorded proof. Verify each rendered namespaced object against its lifecycle owner and declared namespace ceilings, and resolve kind scope through pinned schemas/API discovery; an empty-namespace Deployment or foreign-namespace resource rejects before apply. Positive foundation, credential, operator and site exceptions retain exact object/purpose/ownership checks. Observe distinct Knowledge API and knowledge-read-mcp workloads/identities under C-17 and deny facade ingestion/publication, migration-role and application-database access.",
       "status": "not-run",
       "owner": "lifecycle-jobs",
       "contract": "behavior/packaging-configuration-and-deployment.md",
@@ -2129,7 +2129,7 @@
     {
       "id": "P-31",
       "scenario": "Helm schema, dependency and lifecycle contract",
-      "passing_evidence": "Require Chart.lock before dependency build when dependencies exist; reject changed dependency bytes. Lint/render supported profiles, validate exact bundled API schemas, stable selectors and external Secret interfaces, then test install/upgrade/uninstall and explicit Jobs with stateful resources preserved.",
+      "passing_evidence": "Require Chart.lock before dependency build when dependencies exist; reject changed dependency bytes. Lint/render supported profiles, validate exact bundled API schemas, stable selectors and external Secret interfaces, then test install/upgrade/uninstall and explicit Jobs with stateful resources preserved. Independently qualify native Helm and Flux without cxcli, exclusive release ownership/handoff, finite product lifecycle Jobs, retained worker composition and original installation/data/recovery preservation. Delivery readiness cannot bypass migration or activation postconditions.",
       "status": "not-run",
       "owner": "lifecycle-jobs",
       "contract": "behavior/packaging-configuration-and-deployment.md",
@@ -2246,7 +2246,7 @@
     {
       "id": "P-44",
       "scenario": "Exact upgrade edge and retained workers",
-      "passing_evidence": "Reject unsupported source/data versions; test retained histories/pending Activities across migrations. Keep all active builds and queues until proven drainage, reject incompatible coexistence and prevent accidental Helmfile pruning.",
+      "passing_evidence": "Reject unsupported source/data versions; test retained histories/pending Activities across migrations. Keep all active builds and queues until proven drainage, reject incompatible coexistence and prevent accidental chart reconciliation or release pruning.",
       "status": "not-run",
       "owner": "lifecycle-jobs",
       "contract": "behavior/installation-and-upgrades.md",
@@ -4019,7 +4019,7 @@
     {
       "id": "AEP-02",
       "scenario": "Support subsystem linkage",
-      "passing_evidence": "Case intake creates a linked AEP Run with support template, source rights, independent verification and support-owned closure.",
+      "passing_evidence": "ASA ticket intake persists independently with null Run and no agent/model/team fields or execution reservations, even while AEP is unavailable. A later authorized ASA service investigation uses the shared AEP API and stored command identity to admit one pinned support Run; lost replies, concurrent requests, stale generations and cancel-before-bind preserve the exclusive slot. AEP outcomes require independent verification and ASA-owned closure.",
       "status": "not-run",
       "owner": "integration",
       "contract": "behavior/platform-and-agents.md",
@@ -5009,7 +5009,7 @@
     {
       "id": "PORTABLE-02",
       "scenario": "License and artifact closure",
-      "passing_evidence": "Freeze every release artifact, direct/transitive dependency, container base, chart, model and data license/SPDX plus source/notice obligations. Apache-2.0 applies to AEP only. Redis 8+ uses explicitly selected AGPLv3 option; 7.4–7.8 cannot be labeled OSS baseline.",
+      "passing_evidence": "Freeze every release artifact, direct/transitive dependency, container base, chart, model and data license/SPDX plus source/notice obligations. Apache-2.0 applies to AEP only. Redis 8+ uses explicitly selected AGPLv3 option; 7.4\u20137.8 cannot be labeled OSS baseline.",
       "status": "not-run",
       "owner": "platform",
       "contract": "behavior/provider-neutral-platform.md",

@@ -35,6 +35,11 @@ def customer_workflow_yaml(*, deployments_dir: str, discover_target: str, cli_re
     """Render the customer GitHub Actions workflow scaffold."""
     generated_path_glob = _generated_workflow_path_glob(deployments_dir)
     config_path_glob = generated_path_glob.removesuffix("generated/**") + "config.yaml"
+    # flux bootstrap commits its own manifests here; they change nothing cxcli
+    # deploys, so they must not start a deployment run.
+    flux_bootstrap_path_glob = (
+        generated_path_glob.removesuffix("**") + "flux/targets/*/flux-system/**"
+    )
     return (
         dedent(
             f"""
@@ -44,12 +49,14 @@ def customer_workflow_yaml(*, deployments_dir: str, discover_target: str, cli_re
           pull_request:
             paths:
               - "{generated_path_glob}"
+              - "!{flux_bootstrap_path_glob}"
               - "{config_path_glob}"
               - ".github/workflows/nebius-deployments.yml"
           push:
             branches: [ "main" ]
             paths:
               - "{generated_path_glob}"
+              - "!{flux_bootstrap_path_glob}"
               - "{config_path_glob}"
               - ".github/workflows/nebius-deployments.yml"
           workflow_dispatch:
@@ -84,13 +91,19 @@ def customer_workflow_yaml(*, deployments_dir: str, discover_target: str, cli_re
               - uses: actions/setup-python@v6
                 with:
                   python-version: ${{{{ env.NEBIUS_CXCLI_PYTHON_VERSION }}}}
-                  cache: pip
 
               - name: Install nebius-cxcli
                 run: |
                   set -euo pipefail
                   pip install --upgrade pip
-                  pip install "git+{NEBIUS_PS_SERVICES_REPO}@${{{{ env.NEBIUS_CXCLI_REF }}}}#subdirectory=services/nebius-cxcli"
+                  # Fetch only the nebius-cxcli folder; a plain pip Git install
+                  # downloads every file in the source repository.
+                  src="$RUNNER_TEMP/nebius-cxcli-src"
+                  rm -rf "$src"
+                  git clone --quiet --filter=blob:none --sparse --no-checkout "{NEBIUS_PS_SERVICES_REPO}" "$src"
+                  git -C "$src" sparse-checkout set services/nebius-cxcli
+                  git -C "$src" checkout --quiet "$NEBIUS_CXCLI_REF"
+                  pip install "$src/services/nebius-cxcli"
 
               - name: Discover changed deployment projects
                 id: discover
@@ -125,7 +138,6 @@ def customer_workflow_yaml(*, deployments_dir: str, discover_target: str, cli_re
               - uses: actions/setup-python@v6
                 with:
                   python-version: ${{{{ env.NEBIUS_CXCLI_PYTHON_VERSION }}}}
-                  cache: pip
 
               - name: Install kubectl
                 run: |
@@ -146,6 +158,7 @@ def customer_workflow_yaml(*, deployments_dir: str, discover_target: str, cli_re
                   curl -fsSLo "${{tmpdir}}/kubectl" "https://dl.k8s.io/release/${{version}}/bin/${{os}}/${{arch}}/kubectl"
                   curl -fsSLo "${{tmpdir}}/kubectl.sha256" "https://dl.k8s.io/release/${{version}}/bin/${{os}}/${{arch}}/kubectl.sha256"
                   (cd "${{tmpdir}}" && echo "$(cat kubectl.sha256)  kubectl" | sha256sum --check)
+                  mkdir -p "${{HOME}}/.local/bin"
                   install -m 0755 "${{tmpdir}}/kubectl" "${{HOME}}/.local/bin/kubectl"
                   echo "${{HOME}}/.local/bin" >> "$GITHUB_PATH"
                   kubectl version --client=true
@@ -154,7 +167,14 @@ def customer_workflow_yaml(*, deployments_dir: str, discover_target: str, cli_re
                 run: |
                   set -euo pipefail
                   pip install --upgrade pip
-                  pip install "git+{NEBIUS_PS_SERVICES_REPO}@${{{{ env.NEBIUS_CXCLI_REF }}}}#subdirectory=services/nebius-cxcli"
+                  # Fetch only the nebius-cxcli folder; a plain pip Git install
+                  # downloads every file in the source repository.
+                  src="$RUNNER_TEMP/nebius-cxcli-src"
+                  rm -rf "$src"
+                  git clone --quiet --filter=blob:none --sparse --no-checkout "{NEBIUS_PS_SERVICES_REPO}" "$src"
+                  git -C "$src" sparse-checkout set services/nebius-cxcli
+                  git -C "$src" checkout --quiet "$NEBIUS_CXCLI_REF"
+                  pip install "$src/services/nebius-cxcli"
 
               - name: Prepare Nebius service-account auth
                 env:
@@ -223,7 +243,6 @@ def customer_workflow_yaml(*, deployments_dir: str, discover_target: str, cli_re
               - uses: actions/setup-python@v6
                 with:
                   python-version: ${{{{ env.NEBIUS_CXCLI_PYTHON_VERSION }}}}
-                  cache: pip
 
               - name: Install kubectl
                 run: |
@@ -244,6 +263,7 @@ def customer_workflow_yaml(*, deployments_dir: str, discover_target: str, cli_re
                   curl -fsSLo "${{tmpdir}}/kubectl" "https://dl.k8s.io/release/${{version}}/bin/${{os}}/${{arch}}/kubectl"
                   curl -fsSLo "${{tmpdir}}/kubectl.sha256" "https://dl.k8s.io/release/${{version}}/bin/${{os}}/${{arch}}/kubectl.sha256"
                   (cd "${{tmpdir}}" && echo "$(cat kubectl.sha256)  kubectl" | sha256sum --check)
+                  mkdir -p "${{HOME}}/.local/bin"
                   install -m 0755 "${{tmpdir}}/kubectl" "${{HOME}}/.local/bin/kubectl"
                   echo "${{HOME}}/.local/bin" >> "$GITHUB_PATH"
                   kubectl version --client=true
@@ -252,7 +272,14 @@ def customer_workflow_yaml(*, deployments_dir: str, discover_target: str, cli_re
                 run: |
                   set -euo pipefail
                   pip install --upgrade pip
-                  pip install "git+{NEBIUS_PS_SERVICES_REPO}@${{{{ env.NEBIUS_CXCLI_REF }}}}#subdirectory=services/nebius-cxcli"
+                  # Fetch only the nebius-cxcli folder; a plain pip Git install
+                  # downloads every file in the source repository.
+                  src="$RUNNER_TEMP/nebius-cxcli-src"
+                  rm -rf "$src"
+                  git clone --quiet --filter=blob:none --sparse --no-checkout "{NEBIUS_PS_SERVICES_REPO}" "$src"
+                  git -C "$src" sparse-checkout set services/nebius-cxcli
+                  git -C "$src" checkout --quiet "$NEBIUS_CXCLI_REF"
+                  pip install "$src/services/nebius-cxcli"
 
               - name: Prepare Nebius service-account auth
                 env:

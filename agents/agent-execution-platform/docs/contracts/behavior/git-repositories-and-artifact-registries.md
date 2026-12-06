@@ -40,6 +40,15 @@ Users attach installed eligible skills to an agent, then start a Run naming the
 repository and desired result. The Run shows source commit, build status, permission
 blockers, destination visibility, immutable artifact references and receipts.
 
+The [repository workspace amendment](repository-workspaces.md) specifies project
+registration in the WebUI, explicit Run repository selection, private task
+clones/worktrees and branches, independent verification and fenced aggregation.
+Its selected Run input/manifest/checkout API amendment must be materialized before
+the journey is exposed; current `RunCreate` has no repository-selection field.
+Repository preparation uses trusted staging, not credentials inside agent shells.
+The [current research](../research/repository-workspaces-2026-12-05.md) distinguishes
+local worktree patterns from cloud clone/sandbox patterns and their limits.
+
 | Responsibility | Existing owner |
 | --- | --- |
 | Project UI, registration and current human grants | C-12 UI / C-13 API |

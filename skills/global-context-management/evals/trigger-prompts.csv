@@ -21,3 +21,6 @@ context-repair-quoted,false,"Proofread the quoted phrase 'repair skill and hook 
 context-positive-required-gap,true,The active same-repository skill omits a step required to finish the authorized task; repair its source and resume safely.
 context-negative-speculative,false,Brainstorm optional future improvements to a skill without changing or executing it.
 context-cpu-memory-owner,true,Use global context management to monitor memory and CPU headroom before admitting parallel heavy work; keep healthy workers and preserve cleanup headroom.
+context-cpu-spike,true,"During this parallel implementation, tolerate a short CPU spike while admitting work through the shared headroom guard and keep memory protection active."
+context-cpu-research-only,false,Research whether 80 percent CPU for one minute is a universal standard; do not execute or manage any workload.
+active-helper-reuse,true,Manage this ongoing authorized parallel implementation: reuse quiescent helpers for ready work without waiting for every peer.

@@ -1,6 +1,7 @@
 # Channels and public API
 
 > Active design revision 2026-11-25. Runtime qualification remains not-run.
+> ASA/AEP ownership amendment: 2026-12-04.
 
 Normative behavioral contract. Field definitions are owned by [domain schemas](../schemas/domain.schema.json); API operations by [OpenAPI](../openapi.json). Architectural context is in the [main design](../system-design.md). Conflicting definitions are validation defects, not an invitation to choose one.
 
@@ -38,11 +39,32 @@ Normative behavioral contract. Field definitions are owned by [domain schemas](.
 
 ## API architecture and transport
 
+The [ASA/AEP boundary](asa-aep-api-boundary.md) assigns the existing `/v1/cases`
+family to ASA and project `/agents` and `/runs` families to AEP. Support WebUI
+calls ASA; Agent Execution WebUI and the authorized ASA backend call AEP. These
+are separate business/API owners within the shared deployment, not new route
+aliases or separate gateways, databases or ledgers. Ticket intake and reopen
+persist their CaseWorkflow commands without a Run; ordinary contribution does
+not implicitly provision agents. Missing execution capacity or selection blocks
+investigation while leaving valid ticket operations available.
+
 FastAPI/Pydantic remains **Required** for the typed Python API. Keep transport adapters thin: authenticate, enforce bounds, validate, call the deterministic owning domain, and serialize its receipt or authorized view. Shared domain modules own transactions and policy; HTTP handlers do not implement a second workflow or start durable work through process-local background tasks. PostgreSQL admission/outbox and Temporal remain **Required** for durable commands. SSE remains **Required** for server-to-browser progress. Redis hints are **Conditional** acceleration after qualification. A new API gateway product, GraphQL, gRPC, WebSocket progress channel, extra queue, and public machine-token flow are **Deferred** without a demonstrated consumer or isolation requirement. Preserve the existing AI runtime and provider infrastructure decisions.
 
 OpenAPI `x-surface`, `x-owner`, `x-allowed-callers` and operation-level `servers` are implementation constraints. Example servers are placeholders. The public listener mounts only `/auth/*` and `/v1/*`; the isolated Slack listener mounts only `/slack/events`. Task-control, effect-control, model-control, model-data and deployment-control listeners remain private and have separate route/identity allowlists. Route availability follows the component capability dependencies: core case admission can be ready while knowledge, effects or object-download capability is explicitly unavailable. They may share code, but a public proxy must not forward `/internal/*`, expose their docs, or trust client-supplied identity/forwarding headers. Trust forwarding headers only from configured ingress peers; validate Host and configured HTTPS origin. Network isolation complements application authorization.
 
 A valid workload certificate proves identity, not permission to allocate tasks, dispatch actions or activate configuration. Match each operation's allowed service role plus current tenant/task/coordinator instance/incarnation/lease/epoch/recovery binding or deployment authority. Runner mTLS credentials admit only the runner routes declared in OpenAPI; the model bearer admits only the model-data route. Model receipt/cancel uses trusted controller/worker mTLS. Path/body identities must agree. Browser sessions never authorize internal routes.
+
+ASA uses a distinct registered `asa-service` identity on a private listener that
+requires client certificates throughout. Its operation allowlist reaches the
+same AEP handlers as the browser listener, with separate authentication adapters;
+no optional-certificate or identity-header fallback is permitted. The existing
+deployment-control registrar registers externally supplied approved-CA
+certificates through protected operator enrollment/revocation; it is not a CA.
+Its closed ASA variant binds tenant/project, audience, operation, configuration,
+generation and finite lifetime. Lifecycle-job identity alone does not qualify.
+Current registration and stored invocation authority are rechecked on every
+request, including a reused connection and receipt replay. The service grant
+allows only admitted support Runs and approved definition metadata, not authoring.
 
 All public data and error responses use `Cache-Control: no-store`; frontend in-memory query caches are keyed by principal/tenant/application-project and cleared on logout, tenant switch and revocation. No shared HTTP cache or service worker stores protected API responses. Search POST requires the same session/CSRF checks as other browser POSTs, although it creates no business command. Do not infer an external service-account API from the browser session routes.
 
@@ -65,6 +87,17 @@ Authenticate first, validate the bounded request, then look up the exact actor-s
 Return `Idempotency-Key-Expires-At` on successful mutation admission. This defines the finite automatic retry window, not permission to erase unresolved effects. Retain receipt/digest/tombstone through configured command/effect/restore replay windows; unresolved identities cannot expire into new work. Known expired same-key/same-digest identities return `410` with their original authorized status `Location`, including after a lost initial response; a changed digest remains `409`. This lookup does not admit work. Lawfully purged or indeterminate records require explicit unresolved/manual recovery, never automatic resubmission. After the retry window clients poll/reconcile and never automatically create a fresh key. Do not promise indefinite deduplication after lawful retention expiry.
 
 `202` means committed acceptance, not completed work. Every such response has same-surface `Location` identifying its OpenAPI `x-status-operation`, plus a polling delay. Domain outcome reads return `200` even for rejected/expired requests because fetching the receipt succeeded. Do not use an unimplemented generic operation resource. Case commands use `/v1/commands/{id}`; private delegation commands use `/internal/v1/commands/{id}`; memory requests and activation jobs have their own status routes. Committed heartbeat/result/checkpoint/proposal ingress uses `200`; subsequent verification/execution remains separately observable. Polling and replaying admission do not repeat business work.
+
+Case intake/reopen retain `202 CommandReceipt` without creating an AEP Run.
+AgentDefinition and Run creation retain `201` and canonical resource `Location`;
+definitions are inert configuration and a new Run may still be queued. Neither
+status proves runtime readiness. Browser Run creation admits only `project_run`
+with null support reference; only the admitted ASA workload may use
+`support_agent` bound to its stored investigation command. Persist intent/outbox
+before calling AEP, deduplicate that semantic identity there, and reconcile lost
+replies without a new key or a direct database/scheduler bypass. Current human
+lease, Case/source grants, service scope, budgets and cancellation fences remain
+mandatory; a certificate never replaces execution authority.
 
 ### Browser authentication lifecycle
 
@@ -185,11 +218,11 @@ Slack can accept a post before its response is lost. Reconcile using recorded id
 
 | API | Contract |
 | --- | --- |
-| `POST /v1/cases` | Authenticated idempotent intake; `202` returns case/generation and command identity after commit. |
+| `POST /v1/cases` | Authenticated idempotent ticket intake; `202` returns Case/generation and command identity after commit, without a Run or execution reservation. |
 | `GET /v1/cases/{id}` | Authorized read projection with version/freshness and delivery-sync status. |
-| `POST /v1/cases/{id}/messages` | Durable command ID, generation/expected objective version and ordered admission; closed generation has explicit outcome. |
+| `POST /v1/cases/{id}/messages` | Durable contribution command, generation/expected objective version and ordered admission; no implicit execution or objective change. Closed generation has explicit outcome. |
 | `GET /v1/commands/{id}` | Tenant-authorized durable receipt: received/applied/rejected/expired/reconciliation-required; distinguishes transport acknowledgment. |
-| `POST /v1/cases/{id}/reopen` | `CaseControl` names the sealed predecessor; the atomic successor admission returns its new-generation `CommandReceipt`. Same case/Jira binding and objective, fresh authority, unchanged aggregate budget; no reuse of old grants. See [reopening](workflows-and-effects.md#explicit-reopening-across-generations). |
+| `POST /v1/cases/{id}/reopen` | `CaseControl` names the sealed predecessor; atomic ticket successor admission returns its new-generation `CommandReceipt` without a Run. Same Case/Jira binding and objective, current ticket authority and unchanged aggregate budget; no reuse of old execution grants. See [reopening](workflows-and-effects.md#explicit-reopening-across-generations). |
 | `POST /v1/cases/{id}/cancel` | Commit cancel command and effect-admission fence atomically; returns receipt, pending cleanup and in-flight limitations. |
 | `GET /v1/cases/{id}/events` | SSE with durable cursor, replay/reset behavior and ongoing ACL enforcement. |
 | `GET /v1/cases/{id}/evidence`, `/hypotheses`, `/related`, `/artifacts` | Paginated, provenance-aware and source-authorized reads. |
@@ -229,7 +262,7 @@ Cancellation returns `CancellationReceipt`: the command receipt, committed cance
 
 `GET /v1/cases/{id}/messages` returns `ConversationPage` from durable application conversation records, not runtime observation history or SSE replay. Messages use a stable case-wide sequence across generations and immutable revision IDs. The authenticated page cursor follows the resource-list high-watermark rules; each page rechecks current source and derivation access. A deleted/redacted placeholder has null content and no resource links and is returned only when existence of that message is itself authorized. Otherwise omit it without exposing hidden counts. Retention does not guarantee that old content remains available.
 
-Cold load first obtains the atomic Case snapshot and its event cursor, then loads conversation and connects the stream. Message admission, public answer publication and governed revisions commit a `conversation_changed` event with the domain change. The frontend invalidates/refetches conversation on that event, deduplicates by message/revision identity, and reloads it after `reset_required`. If a message page is older than the latest observed projection version, refetch; queue invalidations arriving during a page fetch so a late response cannot overwrite newer state. Event retention expiry never makes removed stream history the only source of retained conversation. Current revocation invalidates cached pages and suppresses protected content immediately.
+Cold load first obtains the atomic Case snapshot and its event cursor, then loads conversation and connects the stream. Committed business-message application, public answer publication and governed revisions commit a `conversation_changed` event with the domain change. Received command admission alone publishes no applied conversation record or Event. The original immutable sequence-one input seed is stored privately at Case admission and is eligible for authorized conversation reads only after its create receipt is applied; its first revision identity is the canonical seed-record SHA-256. Subsequent applied ordinary messages use the next Case-wide conversation sequence. Case-bound ConversationMessage may have null run_id with positive generation; case-free messages require a non-null Run and null generation. See the [received-message storage contract](asa-aep-api-boundary.md#received-message-application-storage). The frontend invalidates/refetches conversation on that event, deduplicates by message/revision identity, and reloads it after `reset_required`. If a message page is older than the latest observed projection version, refetch; queue invalidations arriving during a page fetch so a late response cannot overwrite newer state. Event retention expiry never makes removed stream history the only source of retained conversation. Current revocation invalidates cached pages and suppresses protected content immediately.
 
 `ActionView.preview` is the deterministic, immutable `ActionPreview` built from the registered template and exact proposal inputs. It exposes resolved targets, readable expected-state summaries and exact state digests, precondition and acceptance-criterion definitions, intended effect, impact, rollback plan, applicable base/head/integration binding with governed review-artifact IDs, and the complete diagnostic experiment when present. Persist those exact bytes and `preview_digest` before admitting a proposal; `proposal_digest` covers that digest in addition to all existing action fields. The preview's target/criterion/template/review/experiment bindings must equal the authoritative manifests and proposal, and criteria cannot be omitted. The browser renders this preview as inert escaped data. Required inaccessible or stale underlying detail denies substantive preview/approval; never silently redact execution-critical facts and approve a different view. Changes to the preview or execution inputs create a new proposal and invalidate old approval.
 
@@ -291,7 +324,7 @@ External contributors use the dedicated submission MCP profile; direct private A
 
 Platform tenant administration and tenant identity/access operations are separate OpenAPI routes. Cross-check path/body/session/receipt/cursor ownership on all operations. Tenant capability facades are a finite allowlist of existing deterministic owners, never an arbitrary proxy. Their status links/Location values remain on the tenant surface. Credential bodies bypass generic persistence; only scoped metadata and receipts are stored. Protected errors remain RFC 9457 and no-store.
 
-`Run.authorization`, `Case.authorization` and `TaskView.authorization` share `WorkAuthorizationState` and carry safe human authorization status (null only for explicitly service-owned work), including block revision and lease expiry. `authorization_changed` is a durable projection event. Cold loads and SSE both discover paused work; the frontend clears protected caches on revocation/tenant/session changes. `POST /v1/cases/{id}/resume-authorization` admits the explicit original-user command using existing receipt/outbox/idempotency contracts. Standalone Runs use the project-scoped Run resume-authorization route with expected objective/block/cancellation revisions. Both entry points use the [shared semantic claim and application protocol](human-access-and-federation.md#explicit-work-reauthorization); Run and Case projections share current authority. Run steering projects `WorkSteeringState` and uses the same pending-fence/drain/apply ordering. No automatic login-triggered resume. Ordinary logout closes browser sessions; user-initiated work remains separately bounded by its nonrenewing identity lease unless explicitly canceled or revoked.
+`Run.authorization`, `Case.authorization` and `TaskView.authorization` share `WorkAuthorizationState` and carry safe human authorization status, including block revision and lease expiry. `Case.authorization` is also null before admitted execution; a null value does not itself establish service authority. `authorization_changed` is a durable projection event. Cold loads and SSE both discover paused work; the frontend clears protected caches on revocation/tenant/session changes. `POST /v1/cases/{id}/resume-authorization` admits the explicit original-user command using existing receipt/outbox/idempotency contracts. Standalone Runs use the project-scoped Run resume-authorization route with expected objective/block/cancellation revisions. Both entry points use the [shared semantic claim and application protocol](human-access-and-federation.md#explicit-work-reauthorization); Run and Case projections share current authority. Run steering projects `WorkSteeringState` and uses the same pending-fence/drain/apply ordering. No automatic login-triggered resume. Ordinary logout closes browser sessions; user-initiated work remains separately bounded by its nonrenewing identity lease unless explicitly canceled or revoked.
 
 Slack intake additionally requires an already verified installation/user-to-tenant-user link and current human access/freshness. No automatic email linking or Slack role bypass. Unlinked/stale users receive only a safe organization sign-in instruction under the notification service's current audience policy.
 
@@ -320,7 +353,7 @@ An authenticated original DM starting a new case is first committed as a tenant-
 
 The deterministic Slack adapter sends the originating DM a private same-origin link `/slack/project-selection/<opaque-id>`. The opaque ID has at least 256 random bits and is not bearer authority. Redact it from logs/referrers. The authenticated browser calls GET `/v1/session/slack-project-selections/{id}`; only that linked tenant user can read the minimal receipt. Forwarded links disclose no message or identity. The page lists only currently authorized projects and requires explicit selection; browser current-project state is never an admission input.
 
-POST to the same resource submits SlackProjectSelectionCommand with project and expected revision, normal session/CSRF and idempotency controls. Recheck exact pending event/message, current channel link, human lease, project state, chat.use/task.start and task/source policy. Atomically consume the selection, record its project and normalized SlackAdmission, and enqueue the existing case-intake outbox. A committed identical retry reauthorizes and returns the same selection receipt; the existing intake outbox creates the case and subsequent Slack response; competing project choices or changed messages conflict. Do not hold a network call under the transaction.
+POST to the same resource submits SlackProjectSelectionCommand with project and expected revision, normal session/CSRF and idempotency controls. Recheck exact pending event/message, current channel link, human lease, project state, `chat.use` and ticket/source policy. Selecting a project admits ticket intake only; it requires no `task.start` and grants no investigation authority. Atomically consume the selection, record its project and normalized SlackAdmission, and enqueue the existing case-intake outbox. A committed identical retry reauthorizes and returns the same selection receipt; the existing intake outbox creates the case and subsequent Slack response; competing project choices or changed messages conflict. Do not hold a network call under the transaction.
 
 SlackAdmission carries application_project_id, project_resolution and a selection ID only for dm_selection. Existing-case and channel-mapping resolutions carry null selection IDs and verify their authoritative owner. The transport event inbox deduplicates installation/event before project selection; the business-admission identity adds the resolved project without admitting the event twice. An expired selection never admits automatically; a fresh signed resend creates a new pending event. Delete expired selection payloads under existing inbox retention and keep only required safe receipts. Reauthentication alone does not consume a selection or resume a task.
 

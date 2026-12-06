@@ -99,6 +99,32 @@ def deployment_controls(config: Any, options: DeployOptions) -> dict[str, Any]:
     return controls
 
 
+def _refuse_forked_attempt(
+    unfinished: Mapping[str, Any] | None, requested: Mapping[str, Any]
+) -> None:
+    """Stop a rerun whose options would start beside an unfinished attempt."""
+    if unfinished is None:
+        return
+    from .deployment_workflow import _semantic_controls
+
+    recorded = unfinished["plan"].get("controls")
+    if not isinstance(recorded, Mapping):
+        raise RuntimeError("Unfinished deployment has incomplete execution controls")
+    recorded_semantic = _semantic_controls(recorded)
+    requested_semantic = _semantic_controls(requested)
+    differing = sorted(
+        key
+        for key in recorded.keys() | requested.keys()
+        if recorded_semantic.get(key) != requested_semantic.get(key)
+    )
+    raise RuntimeError(
+        "An unfinished deployment of this exact generation was started with different "
+        "execution options and still owns its recovery: "
+        + ", ".join(f"{key}={recorded.get(key)!r}" for key in differing)
+        + ". Rerun with those original options to resume it."
+    )
+
+
 def _execution_paths(original: ProjectPaths, directory: Path) -> ProjectPaths:
     # Temporary roots can have OS aliases; all derived paths must use the same
     # canonical root as Terraform's saved-plan containment checks.
@@ -222,10 +248,17 @@ def _deploy_validated_bundle(
         )
         record = state.read()
         active = record.value.get("active") if record else None
+        if not active:
+            _refuse_forked_attempt(
+                state.unfinished_sibling(generation.identity),
+                deployment_controls(config, options),
+            )
         # Only the selected attempt owns recovery. A prior completion is a local
         # report, never an input to a new plan or a source of physical bindings.
         accepted_record = record.value.get("accepted") if active else None
-        source_generation = None
+        # The accepted source was observed before the campaign changed the cluster;
+        # recovery can only take it from the copy saved with the active plan.
+        source_generation = state.sealed_source_generation(active) if active else None
         target_generations: dict[str, DeploymentGeneration] = {}
         desired_generation = generation
         execution_paths = _execution_paths(paths, Path(directory).resolve())
@@ -683,7 +716,11 @@ class _CliDeploymentExecutor:
 
     def preflight(self) -> None:
         self._runtime_payload_env = self.cli._run_deploy_preflight(
-            self.config, self.paths, manifest=self.manifest
+            self.config,
+            self.paths,
+            manifest=self.manifest,
+            skip_validations=self.options.skip_validations,
+            skip_kinds=self.options.skip_validation_kinds,
         )
         from .soperator_receipt_io import read_owner_only_json
 
@@ -921,9 +958,15 @@ class _CliDeploymentExecutor:
                         terraform=getattr(self, "observation_plan", {}),
                     )
                     from .deployment_observed_source import (
+                        bind_observed_release_repository,
                         observe_adapter,
                         verify_source_projection,
                     )
+
+                    if live_release != str(selected[1].get("version")):
+                        bind_observed_release_repository(
+                            self.observed_source, target_ref=selected[0]
+                        )
 
                     self.observed_source = verify_source_projection(
                         self.cli,
@@ -2023,7 +2066,10 @@ class _CliDeploymentExecutor:
             self._preflight_install_application_inputs()
             return
         if self.source_generation is None or self.generation is None:
-            raise RuntimeError("Recovery has no authoritative source generation")
+            raise RuntimeError(
+                "Recovery has no authoritative source generation: the active deployment "
+                "did not save the accepted source it was admitted against"
+            )
         self.campaign_intent = campaign_intent_from_payload(admissions[0].application["campaign"])
         source_compatibility = admissions[0].application.get("sourceCompatibility")
         if not isinstance(source_compatibility, Mapping):

@@ -130,6 +130,7 @@ class FluxWaitTarget:
     source_revision: str = ""
     repository_type: str = ""
     expected_main_identity: SoperatorMainWorkloadIdentity | None = None
+    expected_suspended: bool = False
 
 
 @dataclass(frozen=True)
@@ -252,6 +253,57 @@ def _run(
     if extra_env:
         env.update(extra_env)
     kubernetes_process.run(cmd, cwd=cwd, check=True, timeout=timeout, env=env)
+
+
+_FLUX_BOOTSTRAP_ATTEMPTS = 3
+_FLUX_BOOTSTRAP_RETRY_DELAY_SECONDS = 10.0
+_TRANSIENT_GITHUB_FAILURE = re.compile(
+    r"github\.com\S*:? (?:502|503|504)\b|\b(?:502 Bad Gateway|503 Service Unavailable|504 Gateway Time-?out)\b",
+    re.IGNORECASE,
+)
+
+
+def _transient_github_failure(output: str) -> bool:
+    """Whether a failed GitHub call is worth repeating: gateway errors only."""
+    return bool(_TRANSIENT_GITHUB_FAILURE.search(output))
+
+
+def _run_flux_bootstrap(
+    cmd: list[str],
+    *,
+    cwd: Path | None = None,
+    timeout: int = 1800,
+    extra_env: dict[str, str] | None = None,
+    sleep: Callable[[float], None] = time.sleep,
+) -> None:
+    """Run `flux bootstrap`, repeating it only after a transient GitHub gateway error.
+
+    Bootstrap is idempotent, so a rerun is safe. Authentication, permission and
+    not-found failures are never retried.
+    """
+    env = os.environ.copy()
+    if extra_env:
+        env.update(extra_env)
+    for attempt in range(1, _FLUX_BOOTSTRAP_ATTEMPTS + 1):
+        completed = kubernetes_process.run(
+            cmd, cwd=cwd, timeout=timeout, env=env, capture_output=True, text=True
+        )
+        stdout, stderr = completed.stdout or "", completed.stderr or ""
+        for stream, text in ((sys.stdout, stdout), (sys.stderr, stderr)):
+            if text:
+                stream.write(text if text.endswith("\n") else text + "\n")
+        if completed.returncode == 0:
+            return
+        if attempt < _FLUX_BOOTSTRAP_ATTEMPTS and _transient_github_failure(stdout + "\n" + stderr):
+            sys.stderr.write(
+                f"GitHub returned a temporary gateway error; retrying flux bootstrap "
+                f"(attempt {attempt + 1} of {_FLUX_BOOTSTRAP_ATTEMPTS}).\n"
+            )
+            sleep(_FLUX_BOOTSTRAP_RETRY_DELAY_SECONDS * attempt)
+            continue
+        raise _captured_command_error(
+            cmd, returncode=completed.returncode, stdout=stdout, stderr=stderr
+        )
 
 
 def _target_command_text(cmd: Sequence[str], *, extra_env: Mapping[str, str] | None) -> str:
@@ -764,10 +816,69 @@ def prepare_soperator_release_sources(
                     suspended=kind == "HelmChart",
                 )
             )
+        _retire_unreferenced_soperator_repositories(
+            {str(item["metadata"]["name"]) for item in repositories},
+            cache_dir=effective_cache,
+            env=env,
+        )
         return tuple(receipts)
     finally:
         if owns_cache:
             shutil.rmtree(effective_cache, ignore_errors=True)
+
+
+def _retire_unreferenced_soperator_repositories(
+    desired: set[str], *, cache_dir: Path, env: Mapping[str, str]
+) -> None:
+    """Delete graph-owned chart repositories that no chart uses any more.
+
+    Repositories are named after their URL, so a release that moves a chart to
+    another registry leaves the previous repository object behind.
+    """
+    base = ["kubectl", "--cache-dir", str(cache_dir), "-n", FLUX_NAMESPACE]
+    listed = kubernetes_process.run(
+        [*base, "get", "helmrepository,helmchart", "-o", "json", "--request-timeout=20s"],
+        env=dict(env),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    if listed.returncode != 0:
+        detail = _first_non_empty_line(listed.stderr or listed.stdout or "")
+        raise RuntimeError(
+            "failed to list Soperator chart repositories" + (f": {detail}" if detail else "")
+        )
+    items = [item for item in json.loads(listed.stdout).get("items", []) if isinstance(item, dict)]
+    referenced = {
+        str(item.get("spec", {}).get("sourceRef", {}).get("name") or "")
+        for item in items
+        if item.get("kind") == "HelmChart"
+        and item.get("spec", {}).get("sourceRef", {}).get("kind") == "HelmRepository"
+    }
+    retired = sorted(
+        str(item["metadata"]["name"])
+        for item in items
+        if item.get("kind") == "HelmRepository"
+        and item.get("metadata", {}).get("labels", {}).get(SOPERATOR_GRAPH_LABEL)
+        == SOPERATOR_GRAPH_LABEL_VALUE
+        and str(item["metadata"]["name"]).startswith("soperator-repository-")
+        and item["metadata"]["name"] not in desired | referenced
+    )
+    if not retired:
+        return
+    deleted = kubernetes_process.run(
+        [*base, "delete", "helmrepository", *retired, "--ignore-not-found=true", "--timeout=60s"],
+        env=dict(env),
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    if deleted.returncode != 0:
+        detail = _first_non_empty_line(deleted.stderr or deleted.stdout or "")
+        raise RuntimeError(
+            "failed to delete retired Soperator chart repositories"
+            + (f": {detail}" if detail else "")
+        )
 
 
 def _run_kubectl_json_process(
@@ -3248,9 +3359,7 @@ def _soperator_product_readiness(
                 return False, f"HelmRelease {name} acceptance hook ownership changed"
         if not _generation_ready(release):
             return False, f"HelmRelease {name} is not Ready at its observed generation"
-        expected_suspended = (
-            str(row.get("upstreamReleaseName") or "") == _SOPERATOR_NAMESPACE_UPSTREAM_RELEASE
-        )
+        expected_suspended = _graph_declares_suspended(row)
         observed_suspended = release.get("spec", {}).get("suspend") is True
         if observed_suspended != expected_suspended:
             return False, f"HelmRelease {name} is not in its declared suspension state"
@@ -4298,6 +4407,15 @@ def _suggested_flux_wait_timeout_seconds(
     return max(minimum_seconds, max(hinted_timeouts) + grace_seconds)
 
 
+def _graph_declares_suspended(row: Mapping[str, Any] | None) -> bool:
+    """The release graph keeps only the Soperator namespace release suspended at rest."""
+
+    return (
+        row is not None
+        and str(row.get("upstreamReleaseName") or "") == _SOPERATOR_NAMESPACE_UPSTREAM_RELEASE
+    )
+
+
 def _flux_wait_targets(
     flux_dir: Path,
     *,
@@ -4379,6 +4497,7 @@ def _flux_wait_targets(
                 expected_main_identity=(
                     main_workload_identity if (graph_row or {}).get("isMain") is True else None
                 ),
+                expected_suspended=_graph_declares_suspended(graph_row),
             )
             if group == _FLUX_SOURCE_GROUP:
                 source_targets.append(target)
@@ -4413,6 +4532,7 @@ def _flux_wait_targets(
                     expected_main_identity=(
                         main_workload_identity if row.get("isMain") is True else None
                     ),
+                    expected_suspended=_graph_declares_suspended(row),
                 )
             )
         rendered_graph_targets = {
@@ -4659,6 +4779,22 @@ def _exact_soperator_main_workload_identity(
     return observed
 
 
+def _held_at_declared_suspension(target: FluxWaitTarget, payload: Mapping[str, Any]) -> bool:
+    """Report a release the graph declares suspended and the controller has acknowledged.
+
+    helm-controller records the suspend patch in ``status.observedGeneration`` but publishes
+    no new conditions for a suspended release, so its last conditions stay authoritative.
+    """
+
+    spec = payload.get("spec")
+    return (
+        target.expected_suspended
+        and isinstance(spec, Mapping)
+        and spec.get("suspend") is True
+        and _generation_ready(payload)
+    )
+
+
 def _format_flux_target_summary(
     target: FluxWaitTarget, payload: dict[str, Any] | None, detail: str
 ) -> FluxTargetStatus:
@@ -4702,7 +4838,7 @@ def _format_flux_target_summary(
     observed_generation = payload.get("status", {}).get("observedGeneration")
     if type(generation) is not int or generation <= 0 or observed_generation != generation:
         ready = stalled = None
-    else:
+    elif not _held_at_declared_suspension(target, payload):
         if ready is not None and ready.get("observedGeneration", generation) != generation:
             ready = None
         if stalled is not None and stalled.get("observedGeneration", generation) != generation:
@@ -5066,7 +5202,99 @@ def delete_rendered_flux(
     if not delete_documents:
         return
 
-    delete_manifest = yaml.safe_dump_all(delete_documents, sort_keys=False)
+    # Releases go first and namespaces last. Deleting both at once removes an
+    # operator while its custom resources still carry that operator's finalizer,
+    # which leaves the namespace terminating forever.
+    namespaces = [doc for doc in delete_documents if doc.get("kind") == "Namespace"]
+    workloads = [doc for doc in delete_documents if doc.get("kind") != "Namespace"]
+    if workloads:
+        _kubectl_delete_documents(workloads, env=env)
+    if namespaces:
+        _release_orphaned_operator_finalizers(
+            [str(doc["metadata"]["name"]) for doc in namespaces], env=env, emit=emit
+        )
+        _kubectl_delete_documents(namespaces, env=env)
+
+
+# Operators whose uninstall leaves namespaced custom resources behind with a
+# finalizer only the (now removed) operator could clear.
+_ORPHANED_OPERATOR_FINALIZERS = {
+    "operator.victoriametrics.com": "apps.victoriametrics.com/finalizer",
+}
+
+
+def _kubectl_list_json(args: list[str], *, env: dict[str, str]) -> dict[str, Any]:
+    """Read a kubectl listing that teardown depends on; failure must stop the teardown."""
+    payload = _kubectl_json(["kubectl", *args, "-o", "json"], env=env, timeout=120)
+    if payload is None:
+        raise RuntimeError(f"kubectl {' '.join(args[:3])} failed during rendered Flux teardown")
+    return payload
+
+
+def _release_orphaned_operator_finalizers(
+    namespaces: list[str],
+    *,
+    env: dict[str, str],
+    emit: Callable[[str], None] | None,
+) -> None:
+    """Clear known operator finalizers on resources in namespaces about to be deleted.
+
+    This runs only after the bundle's releases were removed, so the owning operator
+    is gone and nothing else can complete those finalizers. The namespace deletion
+    that follows removes every child object the operator would have cleaned up.
+    """
+    crds = _kubectl_list_json(["get", "customresourcedefinitions"], env=env).get("items") or []
+    for crd in crds:
+        spec = crd.get("spec") if isinstance(crd, Mapping) else None
+        if not isinstance(spec, Mapping):
+            continue
+        finalizer = _ORPHANED_OPERATOR_FINALIZERS.get(str(spec.get("group") or ""))
+        if not finalizer or spec.get("scope") != "Namespaced":
+            continue
+        resource = f"{spec.get('names', {}).get('plural')}.{spec['group']}"
+        for namespace in namespaces:
+            items = (
+                _kubectl_list_json(["get", resource, "-n", namespace], env=env).get("items") or []
+            )
+            for item in items:
+                metadata = item.get("metadata") or {}
+                current = list(metadata.get("finalizers") or [])
+                if finalizer not in current:
+                    continue
+                remaining = [value for value in current if value != finalizer]
+                patch = json.dumps({"metadata": {"finalizers": remaining}})
+                completed = kubernetes_process.run(
+                    [
+                        "kubectl",
+                        "patch",
+                        resource,
+                        str(metadata.get("name")),
+                        "-n",
+                        namespace,
+                        "--type=merge",
+                        "-p",
+                        patch,
+                    ],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=120,
+                )
+                if completed.returncode != 0:
+                    detail = _first_non_empty_line(completed.stderr or completed.stdout or "")
+                    raise RuntimeError(
+                        f"Could not release {finalizer} on {resource} "
+                        f"{namespace}/{metadata.get('name')}: {detail}"
+                    )
+                if emit is not None:
+                    emit(
+                        f"Released orphaned finalizer on {resource} "
+                        f"{namespace}/{metadata.get('name')} before namespace deletion."
+                    )
+
+
+def _kubectl_delete_documents(documents: list[dict[str, Any]], *, env: dict[str, str]) -> None:
+    delete_manifest = yaml.safe_dump_all(documents, sort_keys=False)
     with tempfile.TemporaryDirectory(prefix="nebius-cxcli-kubectl-delete-") as cache_dir:
         cache_path = Path(cache_dir)
         delete_command = [
@@ -5793,7 +6021,7 @@ def ensure_flux(paths: ProjectPaths, *, extra_env: dict[str, str] | None = None)
     }:
         bootstrap_cmd.append("--personal")
 
-    _run(bootstrap_cmd, cwd=paths.repo_root, timeout=1800, extra_env=extra_env)
+    _run_flux_bootstrap(bootstrap_cmd, cwd=paths.repo_root, timeout=1800, extra_env=extra_env)
     _run(
         [flux_binary, "reconcile", "kustomization", "flux-system", "--with-source"],
         timeout=300,

@@ -19,6 +19,8 @@ import uuid
 import zipfile
 from pathlib import Path
 
+import pytest
+
 from ai_support.boundaries import check
 
 PROJECT = Path(__file__).resolve().parents[2]
@@ -168,6 +170,42 @@ def test_boundary_literal_secret_and_private_identifier_redacted(tmp_path):
         code="BOUNDARY_PRIVATE_IDENTIFIER",
         forbidden=(private_id, private_id.removeprefix("registry-")),
     )
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "API-KEY",
+        "access_token",
+        "refresh-token",
+        "token",
+        "password",
+        "passwd",
+        "client_secret",
+        "secret-key",
+    ],
+)
+def test_boundary_shared_assignment_spellings_remain_content_free(tmp_path, key):
+    marker = uuid.uuid4().hex
+    (tmp_path / "settings.txt").write_text('"' + key + '": "' + marker + '"')
+    report(scan(tmp_path), code="BOUNDARY_SECRET", forbidden=(marker,))
+
+
+@pytest.mark.parametrize(
+    "reference",
+    [
+        "<provided>",
+        "${BOUND_VALUE}",
+        "secret:bound",
+        "secret://bound",
+        "null",
+        "None",
+        "PLACEHOLDER",
+    ],
+)
+def test_boundary_shared_reference_exceptions_preserved(tmp_path, reference):
+    (tmp_path / "settings.txt").write_text('password="' + reference + '"')
+    report(scan(tmp_path))
 
 
 def test_boundary_private_key_and_protected_state_rejected(tmp_path):

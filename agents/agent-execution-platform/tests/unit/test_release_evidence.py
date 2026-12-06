@@ -6,6 +6,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -86,7 +87,7 @@ def static_errors(arguments):
 
 def test_exact_reference_bytes_do_not_claim_issuer_or_qualification(unit_inputs):
     before = copy.deepcopy(unit_inputs)
-    result = release_evidence.verify_release_evidence(**unit_inputs)
+    result = release_evidence.verify_release_evidence(**unit_inputs, cancel_event=threading.Event())
     assert unit_inputs == before
     assert static_errors(unit_inputs) == []
     assert result.evidence_digests == tuple(sorted(unit_inputs["evidence_paths"]))
@@ -120,7 +121,7 @@ def test_every_evidence_kind_requires_local_exact_bytes(unit_inputs, kind, mutat
     else:
         (unit_inputs["evidence_root"] / identity).write_bytes(b"substituted")
     with pytest.raises(ValueError, match="payload_(missing|digest)"):
-        release_evidence.verify_release_evidence(**unit_inputs)
+        release_evidence.verify_release_evidence(**unit_inputs, cancel_event=threading.Event())
 
 
 @pytest.mark.parametrize(
@@ -154,7 +155,7 @@ def test_metadata_rejections_agree_with_existing_predicate(unit_inputs, case, co
     assert code in static_errors(unit_inputs)
     unit_inputs["evidence_root"] = Path("/nonexistent-evidence")
     with pytest.raises(ValueError, match="evidence_"):
-        release_evidence.verify_release_evidence(**unit_inputs)
+        release_evidence.verify_release_evidence(**unit_inputs, cancel_event=threading.Event())
 
 
 def test_upstream_origin_requires_release_license_and_qualification(unit_inputs):
@@ -174,7 +175,7 @@ def test_upstream_origin_requires_release_license_and_qualification(unit_inputs)
     upstream.update(kind="upstream_signature", issuer="upstream")
     artifact["evidence"].append(upstream)
     rewrite(unit_inputs, manifest)
-    result = release_evidence.verify_release_evidence(**unit_inputs)
+    result = release_evidence.verify_release_evidence(**unit_inputs, cancel_event=threading.Event())
     assert static_errors(unit_inputs) == []
     assert result.evidence_authenticity_verified is False
     assert len(result.evidence_digests) < len(unit_inputs["evidence_paths"])
@@ -196,7 +197,7 @@ def test_evidence_files_use_existing_bounded_safe_reader(unit_inputs, case):
         path.unlink()
         path.symlink_to(unit_inputs["artifact_root"])
     with pytest.raises(ValueError):
-        release_evidence.verify_release_evidence(**unit_inputs)
+        release_evidence.verify_release_evidence(**unit_inputs, cancel_event=threading.Event())
 
 
 def test_authentication_and_payload_closure_precede_evidence(inputs, unit_inputs):
@@ -205,9 +206,11 @@ def test_authentication_and_payload_closure_precede_evidence(inputs, unit_inputs
     del unit_inputs["payload_paths"][manifest["artifacts"][1]["digest"]]
     unit_inputs["evidence_root"] = Path("/nonexistent-evidence")
     with pytest.raises(ValueError, match="payload_missing"):
-        release_evidence.verify_release_evidence(**unit_inputs)
+        release_evidence.verify_release_evidence(**unit_inputs, cancel_event=threading.Event())
     with pytest.raises(TypeError):
-        release_evidence.verify_release_evidence(verified_artifacts=True, **inputs)
+        release_evidence.verify_release_evidence(
+            verified_artifacts=True, **inputs, cancel_event=threading.Event()
+        )
 
 
 def test_invalid_manifest_authentication_precedes_local_paths(inputs):
@@ -215,7 +218,7 @@ def test_invalid_manifest_authentication_precedes_local_paths(inputs):
         artifact_root=Path("/nonexistent-artifacts"), evidence_root=Path("/nonexistent-evidence")
     )
     with pytest.raises(ValueError, match="release_schema"):
-        release_evidence.verify_release_evidence(**inputs)
+        release_evidence.verify_release_evidence(**inputs, cancel_event=threading.Event())
 
 
 def test_native_signature_payload_and_evidence_byte_composition(inputs):
@@ -311,7 +314,7 @@ def test_native_signature_payload_and_evidence_byte_composition(inputs):
             "bundle_url": "https://example.invalid/bundle",
         },
     )
-    result = release_evidence.verify_release_evidence(**inputs)
+    result = release_evidence.verify_release_evidence(**inputs, cancel_event=threading.Event())
     assert (
         result.evidence_authenticity_verified
         is result.qualification_verified
@@ -321,4 +324,4 @@ def test_native_signature_payload_and_evidence_byte_composition(inputs):
     identity = result.evidence_digests[0]
     (inputs["evidence_root"] / identity).write_bytes(b"substituted after manifest signing")
     with pytest.raises(ValueError, match="payload_digest"):
-        release_evidence.verify_release_evidence(**inputs)
+        release_evidence.verify_release_evidence(**inputs, cancel_event=threading.Event())

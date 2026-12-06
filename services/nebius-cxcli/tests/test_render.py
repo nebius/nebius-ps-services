@@ -4731,7 +4731,7 @@ def test_render_uses_materialized_shared_admin_ssh_username_for_wireguard_gw(
 
     payload = _starter_payload(selected_infra={"wireguard-gw"}, selected_apps=set())
     wireguard = _infra_component_row(payload, "wireguard-gw")
-    wireguard.setdefault("access", {}).update(admin_group_id="group-placeholder")
+    wireguard.setdefault("access", {}).update(operator_group_id="group-placeholder")
     wireguard["inputs"] = {
         "parent_id": "project-456",
         "network_id": "vpcnetwork-123",
@@ -4774,7 +4774,8 @@ def test_render_uses_materialized_shared_admin_ssh_username_for_wireguard_gw(
     access_main = (paths.access_infra_dir / "main.tf").read_text()
     assert 'module "wireguard_gw_access"' in access_main
     assert (
-        "/wireguard-access" in access_main and 'admin_group_id = "group-placeholder"' in access_main
+        "/wireguard-access" in access_main
+        and 'operator_group_id = "group-placeholder"' in access_main
     )
     assert "mysterybox" not in main_tf
     access_vars = json.loads((paths.access_infra_dir / "terraform.auto.tfvars.json").read_text())
@@ -5547,3 +5548,25 @@ def test_api_import_declarations_survive_load_and_render_without_provisioning(
             render_flux(loaded, paths, ordinary_only=ordinary_only)
     else:
         render_flux(loaded, paths, ordinary_only=ordinary_only)
+
+
+def test_flux_bootstrap_manifests_survive_render_for_targets_still_rendered(tmp_path):
+    config = tmp_path / "config.yaml"
+    config.write_text("cluster: lab\n")
+    paths = resolve_project_paths(config)
+    for target in ("kept", "removed"):
+        bootstrap = paths.flux_dir / "targets" / target / "flux-system"
+        bootstrap.mkdir(parents=True)
+        (bootstrap / "gotk-sync.yaml").write_text(f"sync for {target}\n")
+        (bootstrap.parent / "helmrelease-old.yaml").write_text("stale\n")
+    staged = staged_generated_paths(paths)
+    staged_target = staged.flux_dir / "targets" / "kept"
+    staged_target.mkdir(parents=True)
+    (staged_target / "helmrelease-new.yaml").write_text("fresh\n")
+
+    promote_staged_generated_paths(staged, paths)
+
+    kept = paths.flux_dir / "targets" / "kept"
+    assert (kept / "flux-system" / "gotk-sync.yaml").read_text() == "sync for kept\n"
+    assert sorted(item.name for item in kept.iterdir()) == ["flux-system", "helmrelease-new.yaml"]
+    assert not (paths.flux_dir / "targets" / "removed").exists()

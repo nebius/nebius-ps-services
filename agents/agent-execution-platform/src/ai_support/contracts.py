@@ -19,8 +19,10 @@ def canonical_json(value: Any) -> bytes:
         raise ValueError("Unsupported canonical JSON") from exc
 
 
-def strict_json(content: bytes) -> Any:
-    if len(content) > 1024 * 1024:
+def strict_json(content: bytes, *, max_bytes: int = 1024 * 1024) -> Any:
+    if type(max_bytes) is not int or max_bytes < 1:
+        raise ValueError("Invalid JSON limit")
+    if len(content) > max_bytes:
         raise ValueError("JSON exceeds limit")
 
     def pairs(items):

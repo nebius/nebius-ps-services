@@ -78,7 +78,7 @@ def test_full_wireguard_module_wizard_matches_catalog_and_persists_defaults(monk
             "compute_platform_presets": "2vcpu-8gb",
             "compute_public_image_families": "ubuntu24.04-driverless",
             "compute_boot_disk_types": "NETWORK_SSD",
-            "wireguard_admin_groups": "admins",
+            "wireguard_operator_groups": "admins",
         }
         value = values[provider]
         return [
@@ -89,7 +89,7 @@ def test_full_wireguard_module_wizard_matches_catalog_and_persists_defaults(monk
         fields.append(label)
         if label.endswith(".name"):
             return "vpn", False
-        if label.endswith(".access.admin_group_id"):
+        if label.endswith(".access.operator_group_id"):
             return "admins", False
         choices = kwargs.get("choices") or []
         return (choices[0].value if choices else current), False
@@ -129,7 +129,7 @@ def test_full_wireguard_module_wizard_matches_catalog_and_persists_defaults(monk
     )
     assert complete
     row = yaml.safe_load(updated)["infra"]["components"][0]
-    assert row["access"]["admin_group_id"] == "admins"
+    assert row["access"]["operator_group_id"] == "admins"
     assert row["inputs"]["wireguard_tunnel_cidr"] == "10.8.0.1/22"
     assert row["inputs"]["local_subnets"] == []
     assert row["inputs"]["create_public_ip_allocation"] is True
@@ -146,7 +146,7 @@ def test_full_wireguard_module_wizard_matches_catalog_and_persists_defaults(monk
     assert set(providers) >= {
         "project_networks",
         "project_subnets",
-        "wireguard_admin_groups",
+        "wireguard_operator_groups",
         "compute_platforms",
         "compute_platform_presets",
     }

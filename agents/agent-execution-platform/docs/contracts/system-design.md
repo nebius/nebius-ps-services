@@ -1,6 +1,7 @@
 # Agent Execution Platform — System Design
 
 > Active design revision 2026-11-25. Runtime qualification remains not-run.
+> ASA/AEP ownership amendment: 2026-12-04.
 
 **Status:** selected implementation specification; application delivery remains not-started and runtime qualification remains not-run.
 
@@ -143,7 +144,7 @@ Within explicit tenant/project context, persistent navigation exposes both
 retain the shared session and project context; no product switch is required. Agent Execution contains Workspaces, Agents, Runs and
 Automations. AI Support Agent contains Cases, Investigations, Customer
 Environments and Resolutions. Overview, Models, Tools & Connections, Knowledge,
-Activity and Settings remain shared platform services. Onboarding starts with
+Activity and Settings remain shared platform services. AEP onboarding starts with
 creating/selecting an agent, then Start work with a prompt or uploaded inputs.
 A private workspace is created automatically for new independent work; explicit
 workspace reuse or workspace-first preparation remains available. Model, tools
@@ -159,10 +160,13 @@ supply a prompt or documents, and start bounded
 durable Runs with approved instructions, environments and extensions. General Runs do
 not require a ticket, Jira, Slack or the support role bundle.
 
-The first-party **support agent** subsystem provides support intake, customer
-investigation, code/infrastructure remediation and verified case closure. It uses
-the same model gateway, execution, knowledge, memory, authorization and effects
-owners as every AEP agent. A case is optional business context for a Run.
+**AI Support Agent (ASA)** owns the support ticket API, customer investigation
+decisions and verified Case closure. It uses the shared model gateway, knowledge,
+memory, authorization and effects infrastructure, requesting execution on demand
+through AEP's API. Ticket intake and reopen create no Run or runtime resources;
+ASA users do not select or author agents/teams. The
+[ASA/AEP boundary](behavior/asa-aep-api-boundary.md) keeps separate backend API
+ownership within one deployment and WebUI, with no second control plane.
 
 Platform requirements include configured agent definitions, explicit project and
 connection grants, provider/model selection, bounded hosted execution, self-service
@@ -198,7 +202,7 @@ The design supports qualified pod/node failure within one cluster. It makes no c
 | Run | Finite authorized agent work session; new independent work may create a private workspace automatically. |
 | Sandbox / execution environment | Isolated replaceable task/security-domain process/filesystem boundary; existing WorkspaceIdentity remains technical containment identity. |
 | Case | Stable business identity, independent of a Slack thread, Jira issue or runtime session. |
-| Generation | A finite admitted execution of a case; explicit reopening creates a new generation. |
+| Generation | A finite CaseWorkflow generation; explicit reopening creates a successor ticket generation without admitting an AEP Run. |
 | Command | An immutable accepted request with an ordered sequence and durable receipt. |
 | Task / execution epoch | An admitted bounded agent assignment / the currently authorized attempt to execute it. |
 | Agent role | Versioned purpose, skills, tools, scope and output contract; not a permanent service or a human access role. |
@@ -292,13 +296,13 @@ application stack and SDK; support adds domain workflows without duplicating own
 
 ```mermaid
 flowchart TB
-  U[Slack and Web users] --> A[Authenticated intake and API]
+  U[Slack and Web users] --> A[Authenticated ASA and AEP API owners]
   subgraph K[Existing Kubernetes cluster]
     A --> P[(application_db)]
     P --> O[Transactional outbox relay]
     O --> T[Temporal and application workers]
     T --> TP[(Separate Temporal PostgreSQL)]
-    T --> C[Trusted session controller]
+    T -->|Admitted AEP Run only| C[Trusted session controller]
     C --> R[Dedicated trusted runtime Pods C-21]
     C --> W[Isolated execution workspaces C-33]
     R -->|Admitted workspace phases| C
@@ -320,6 +324,10 @@ flowchart TB
 ```
 
 The map groups trusted gateways for readability; model access, knowledge reads and effect writers remain separately permissioned workloads. PostgreSQL owns the SQL search/graph records. The interaction matrix contains the complete component edges, including storage, delivery, recovery and observability.
+
+ASA's CaseWorkflow uses the existing journal/outbox to request AEP admission;
+ticket creation itself cannot reach the runtime controller. Shared infrastructure
+does not permit ASA to write AEP Run/task records or invoke its scheduler directly.
 
 #### One owner for each kind of truth
 
@@ -370,7 +378,7 @@ A reviewer runs in a separate task, Pod and read-only checkout with exact candid
 | Pooling | CNPG PgBouncer for application transactions | Transaction-local identity; automatic prepared statements disabled on pooled path. |
 | Acceleration | Redis Sentinel | One primary/two replicas/three voters, quorum two; entirely disposable authority. |
 | Integrations | Governed vendor MCP reads and Atlassian writes, domain effects gateways, background API acquisition, Site Connectors | Distinct acquisition, requester entitlement and effect authority; one principal per service with native identity exceptions. |
-| Deployment | Helmfile, separate Helm releases, narrow Python phase runner | Exclusive activation ledger and explicit migration/bootstrap jobs. |
+| Deployment | One ASA/AEP product chart; exclusive Helm or Flux owner; finite product lifecycle Jobs | Preserve migration ordering, observed installation identity and guarded activation; cxcli is optional later configuration UX. |
 | Credentials | Kubernetes Secrets; separate independently recoverable key custody | No usable secret in Git, chart values/history, agent workspaces or public artifacts. |
 | Observability | Upstream OpenTelemetry SDKs/Collectors; external metrics, logs and traces by default | Explicit optional VM/Loki/Tempo/Kafka/Grafana HA bundle; independent diagnostic-source access. |
 
@@ -956,8 +964,8 @@ The [official evidence](research/public-web-evidence.md), PW-01–PW-16 acceptan
 
 ## 6. AI Support Agent subsystem
 
-The **support agent** is a first-party AEP subsystem. It owns case/ticket semantics,
-customer-environment investigations and resolution communication. The following
+**ASA** is the first-party support domain with its own backend API. It owns
+Case/ticket semantics, investigation decisions and resolution communication. The following
 case workflows apply within this subsystem; general AEP Runs have their own
 objective/result contract and no fabricated support case. Code and infrastructure
 changes retain deterministic authorization and independent verification.
@@ -973,8 +981,8 @@ stateDiagram-v2
   [*] --> RECEIVED
   RECEIVED --> REJECTED: Invalid or unauthorized
   RECEIVED --> NEEDS_INFO: Required fields absent
-  RECEIVED --> INVESTIGATING: Authorized and actionable
-  NEEDS_INFO --> INVESTIGATING: Valid follow-up
+  RECEIVED --> INVESTIGATING: Authorized investigation admitted by AEP
+  NEEDS_INFO --> INVESTIGATING: Authorized investigation admitted by AEP
   INVESTIGATING --> NEEDS_INFO: Clarification required
   INVESTIGATING --> ACTION_PROPOSED: Evidence supports action
   INVESTIGATING --> VERIFYING: Evidence-only answer or diagnosis ready
@@ -1000,14 +1008,24 @@ stateDiagram-v2
   REJECTED --> [*]
 ```
 
-The state diagram represents business phase. Execution health, command receipt status, external delivery, verification and cleanup are separate fields. A failed worker does not silently turn a case into resolved or canceled.
+The state diagram represents business phase, not automatic agent allocation.
+An ordinary message cannot start investigation or enlarge authority. A Case may
+remain usable without a Run; the existing investigation receipt distinguishes
+no request from pending admission with an unknown Run binding. Its nullable
+current Run reference preserves separate historical Runs, with at most one
+nonquiescent investigation per ticket. `execution_health` describes CaseWorkflow;
+execution authorization/steering are null before admitted work and delivery is
+`not_requested` before a notification intent. A failed worker cannot silently
+resolve or cancel a ticket, and Run completion alone is not verified resolution.
 
 An explicit reopen admits exactly one successor to a safely sealed generation;
 it never unseals the old command stream. The [reopening contract](behavior/workflows-and-effects.md#explicit-reopening-across-generations)
 binds predecessor checks, atomic admission/start/receipt, fresh human authority,
 unchanged case aggregate accounting and historical effect/delivery fencing.
 Case identity and objective remain stable; current rights are checked again.
-Reopening cannot bypass unresolved effects, recovery or an exhausted budget.
+Reopening cannot bypass unresolved effects or recovery. It admits no Run and
+needs no execution budget merely to reopen; later investigation still draws
+from unchanged cumulative spent, held and unknown Case allowances.
 
 #### Intake and durable delivery
 
@@ -1016,27 +1034,35 @@ Reopening cannot bypass unresolved effects, recovery or an exhausted budget.
 ```mermaid
 sequenceDiagram
   actor U as Slack user
-  participant G as Application ingress
+  participant G as ASA ingress/API
   participant P as Application PostgreSQL
   participant R as Outbox relay
-  participant T as Temporal
+  participant T as CaseWorkflow / Temporal
+  participant A as AEP API and Run owner
   participant J as Jira writer
   participant C as agent worker
   participant N as Notification Activity
   U->>G: Signed mention or DM event
-  G->>P: Commit inbox, binding and outbox
+  G->>P: Commit ticket, inbox, command/receipt, binding and start outbox
   G-->>U: Slack delivery acknowledgment
   R->>T: Start registered generation / signal command watermark
   T->>P: Activity loads ordered durable commands
   T->>J: Create or reconcile one linked issue
   J->>P: Save external issue receipt
-  T->>C: Dispatch scoped task
+  opt Later investigation is needed and currently authorized
+  T->>P: Persist investigate intent, exclusive slot and outbox
+  R->>A: Scoped workload API request with original command identity
+  A->>P: Deduplicate; atomically admit Run, pins, reservations and start intent
+  A-->>R: 201 Run resource, possibly queued
+  R->>P: Bind returned Run by expected generation and intent
+  A->>C: Admitted Run controller dispatches scoped task
   C->>C: Investigate with approved tools
-  C->>G: Report authenticated task result
-  G->>P: Validate and commit result plus command
+  C->>A: Report authenticated task result
+  A->>P: Validate and commit result plus command
   P->>R: Durable result wakeup intent
   R->>T: Signal command watermark
   T->>P: Activity loads and validates result reference
+  end
   T->>P: Commit projection, event and notification intent
   P->>R: Notification start intent
   R->>T: Start independent delivery workflow
@@ -1051,7 +1077,12 @@ Jira creation has its own immutable intent and correlation. An uncertain create 
 
 #### Investigation and delegation
 
-Intake first distinguishes diagnostic, knowledge and proven code-repair workloads through RoutingResult. Documentation requests use the existing knowledge-researcher role and TaskResult without an invented incident. Direct repair requires a current proven-failure and frozen-acceptance basis; diagnosis retains the domain-specific DiagnosticTaskResult.
+When ASA admits an investigation, bounded routing distinguishes diagnostic,
+knowledge and proven code-repair workloads through RoutingResult. This is not a
+prerequisite to persisting a ticket. Documentation investigations use the
+existing knowledge-researcher role and TaskResult without inventing a diagnostic
+incident. Direct repair requires a current proven-failure and frozen-acceptance
+basis; diagnosis retains the domain-specific DiagnosticTaskResult.
 
 Troubleshooting follows the [method and routing contract](behavior/troubleshooting-method.md): characterize the user-visible problem, classify domain and target kind separately, localize the critical path, test falsifiable hypotheses, assess technology fit, and verify outcomes independently. Ambiguous slowness starts with general troubleshooting; a scoped network, compute, storage or GPU question routes directly to that specialist. A network specialist can diagnose code-level pool/serialization waits as well as infrastructure paths. A domain label is an initial scope, not a root-cause verdict.
 
@@ -1140,11 +1171,11 @@ Worker upgrades retain exact pinned builds through finite workflow closure and v
 
 Publish immutable product images, Python distributions, OCI charts, skills and a signed release manifest. Build public artifacts without customer configuration or credentials. Compile private settings into a separately signed configuration bundle. Verify both identities and their compatibility before installation.
 
-The [packaging catalog](packaging.json) maps every component to image/chart families, workloads, release instances and runtime contracts. Prefer official upstream artifacts. Eight custom image families are selected: backend, frontend, trusted agent coordinator, isolated task sandbox, integrations, site connector, installer and Temporal authorization assembly. Six first-party chart families cover foundation, core, integrations, versioned workers, explicit lifecycle Jobs and site connectors; optional owned observability resources and a proven CNPG field-gap exception are separate. The [packaging standard](behavior/packaging-configuration-and-deployment.md#container-images-and-chart-families) defines build, chart, public registry and publication boundaries.
+The [packaging catalog](packaging.json) maps component image/chart artifacts, workloads, release instances and runtime contracts. Its separate first-party chart IDs are predecessor implementation awaiting the coordinated W-01 amendment. The selected [product installation](behavior/product-installation.md) uses one public `aep` chart, retaining existing image/workload permission boundaries, independently owned upstream releases and closed remote-connector/finite-operation profiles. No new agent/fleet operator is introduced. Earlier component tests do not prove the combined chart.
 
 First releases support Linux amd64. Public first-party images/charts/evidence allow anonymous downloads and authenticated scoped publication. Image and chart locations remain independently configurable; the publication target is a capability-qualified OCI destination chosen by the release operator, with `<public-prefix>/images` and `<public-prefix>/charts`. Anonymous access is a required property supplied by the project owner; actual clean-client qualification remains not-run. Protected-key detached signatures use independently trusted public keys. Direct upstream downloads are the default; approved mirrors preserve bytes/digests. Exact pins belong only to the signed release manifest; application settings cannot override them.
 
-Helmfile composes separate dependency and application releases; the phase runner owns validation, ordering, explicit readiness and the exclusive deployment ledger. The [deployment catalog](deployment.json) and [compiled plan schema](schemas/deployment-plan.schema.json) bind the whole-system graph to exact per-instance artifacts, namespace/owner identities and mandatory postconditions. [Installation and upgrades](behavior/installation-and-upgrades.md) owns the detailed implementation sequence, chart adapters, supported upgrade edges and retirement procedure. Helm is not a cross-release transaction. Operators/CRDs have their own explicit owner; installation never takes over shared infrastructure silently.
+Native Helm or Flux exclusively owns delivery of a release; the bundled finite product lifecycle runner preserves validation, I-00–I-10 ordering, observed receipts and guarded activation. Under Flux it observes rather than applying competing Helm changes. The [deployment catalog](deployment.json) and [compiled plan schema](schemas/deployment-plan.schema.json) require coordinated materialization of this selected successor. [Installation and upgrades](behavior/installation-and-upgrades.md) retains upgrade, retirement and recovery postconditions. Customer private Git holds desired configuration and separate protected inventory; independent original-lineage and recovery evidence remain mandatory. Nebius MK8s/Flux infrastructure bootstrap is external, Soperator is excluded, and the cxcli adapter follows the existing 190-slice program.
 
 #### Node groups and workload placement
 
@@ -1359,11 +1390,11 @@ The [implementation catalog](implementation.json) remains authoritative for the 
 | --- | --- | --- |
 | **0 — External Dev infrastructure prerequisite** | Operator supplies Dev Kubernetes → declare the trial profile and supplied prerequisites → validate platform suitability before application deployment. No AEP infrastructure-provisioning work. | Supplied environment meets the existing installation prerequisites; the AEP installer checks them before installing application components. |
 | **1 / W-01 — Application foundations** | Application repository, reproducible builds/CI and evidence harness → strict platform/agent/model/extension/native-service contracts → separate domain databases, credentials, migrations and pools → tenant/project RLS, identity/session/federation, model grants and role catalog → admission, finite budgets and idempotency → configuration compiler, signature/ownership checks and initial installer handlers → authenticated durable request. Establish frontend pins, generated API client/event validation, session/CSRF, scoped query lifecycle and design tokens alongside these contracts. | **All W-01 completion checks.** Deploy the real foundation slice from a clean checkout; authenticate and independently verify a durable admitted/pending request. Prove isolation, model-grant separation, agent/profile validation and denied/unimplemented routes. Frontend foundations and identity callbacks do not prove complete React journeys, agent execution or final activation. |
-| **2 / W-02 — Durable Runs and support intake** | Temporal authorization before worker access → project/namespace provisioning → immutable agent/Run admission, model-selection precedence and conserved budgets → optional support-case linkage and project-bound Web/Slack intake → ordered commands/outbox and workflow → service-model gateway and immutable Jira/notification effect ledger → receipts, cancellation, reopening and reconciliation → independently queried metric/log/trace/dashboard/alert slice. Implement Run conversation/input receipt and snapshot/event/reset persistence; build connection primitives from anonymous documentation through API-key mediation to qualified OAuth. | **All W-02 completion checks.** Prove case-free Run admission and support linkage through actual APIs/transactions, explicit Slack project selection, namespace readiness and finite graph/queue accounting. Exercise duplicate/lost responses, restart, service effects, current-authority projections and telemetry. Input acceptance is distinct from application; actual task dispatch/results, runtime reconstruction and agent-dependent completion remain W-04 or later. |
+| **2 / W-02 — Durable Runs and support intake** | Temporal authorization before worker access → project/namespace provisioning → immutable agent/Run admission, model-selection precedence and conserved budgets → independent ticket-only Web/Slack intake and CaseWorkflow create/reopen → later authorized ASA-to-AEP investigation intent, semantic deduplication and nullable Run binding → ordered commands/outbox and workflow → service-model gateway and immutable Jira/notification effect ledger → receipts, cancellation, reopening and reconciliation → independently queried metric/log/trace/dashboard/alert slice. Implement Run conversation/input receipt and snapshot/event/reset persistence; build connection primitives from anonymous documentation through API-key mediation to qualified OAuth. | **All W-02 completion checks.** Prove case-free Run admission and support linkage through actual APIs/transactions, explicit Slack project selection, namespace readiness and finite graph/queue accounting. Exercise duplicate/lost responses, restart, service effects, current-authority projections and telemetry. Input acceptance is distinct from application; actual task dispatch/results, runtime reconstruction and agent-dependent completion remain W-04 or later. |
 | **3 / W-03 — Authorized knowledge** | Freeze corpus and evaluation thresholds → source capture, owner closure and child access checks → uncached exact/lexical retrieval → embedding/vector retrieval compared with exact eligible search → bounded temporal SQL graph traversal → publication, freshness, revocation/deletion races and load baseline. Apply the same source entitlements and lineage to repository/build artifacts; connection registration alone never grants indexing rights. | **All W-03 completion checks.** Representative retrieval preserves permissions, project isolation, provenance and freshness. Real transaction races and declared correctness, recall, latency and database-work thresholds pass. Retain the uncached workload and measurement methodology. |
 | **4 / W-04 — Hosted agents, diagnostics and isolated builds** | Exact native Responses/provider and SDK qualification → ready namespaces, dedicated Run/task Pods, identities and gateway fences → qualified C-33 process/PID/storage containment (W-04-C18) before hostile execution (W-04-C17) → signed MCP/skill/hook closure → deterministic context compilation, typed continuity and protected artifacts → case-free read-only Run, then support diagnostic Run → distributed children, observation history, input application, steering/cancellation and fenced reconstruction → inventory/quarantine APIs. Qualify native connections, isolated checkout and restricted offline builds before build activation. Deliver selected Search/Extract before Map/Crawl. | **All W-04 completion checks.** Prove general execution without support configuration, linked diagnostics, model pinning, per-Run isolation, bounded fan-out, input/result projections and recovery. Freeze I-03/I-05/I-12/I-13 before their activation boundaries. Local builds do not authorize remote repository writes or publication; those journeys, full admin UI and Research follow in W-06. No default SDK compaction, model-written summaries or weaker builder fallback. |
 | **5 / W-05 — Governed memory and diagnostic evidence** | Memory Service and separate read/submission MCP identities over the established domain boundary → lineage-complete ingestion/extraction → independent curation/verification → bounded authorized recall and domain references → temporal correction, deletion and denial propagation → recovery preparation → representative no-memory/raw-history/hybrid comparisons. Independently qualify diagnostic telemetry source scope/completeness; preserve repository-derived context entitlements. | **All W-05 completion checks.** Demonstrate useful recall, uncited dependency lineage, temporal correction, intent/outcome separation, project isolation and permission-safe publication. Prove diagnostic no-data/partial/denied states separately from product telemetry. Unverified conclusions and protected build content cannot become unrestricted trusted memory. Complete multi-store restore remains W-08 proof. |
-| **6 / W-06 — Complete experience and controlled actions** | Case-free Run browser journey through input/reconnect/result → agent/model/tool and support author/admin journeys → exact approvals and bounded actions through the existing effects owner → containment-qualified code repair, independent review and distributed repository integration → permitted branch/PR/MR and protected merge when required → exact final-source build/verification → artifact/release publication → connection/federation/configuration publishing and selected integration writes/Research. Qualify direct-source verification before Research, containment before execution and I-14 before publication. | **All W-06 completion checks.** Complete UI-01–UI-12/Q-WEB-UI with I-11/I-15, including mobile/keyboard/accessibility/performance, approver-only views and inherited ADM-01/ADM-20 UI clauses. Prove exact approvals, stale authority denial, cancellation, partial/unknown writes, writer quiescence, cleanup and independent outcomes. Qualify investigation/code repair separately and preserve disabled unqualified routes. |
+| **6 / W-06 — Complete experience and controlled actions** | Case-free Run browser journey through input/reconnect/result → AEP agent/model/tool authoring, administration and ASA ticket journeys → exact approvals and bounded actions through the existing effects owner → containment-qualified code repair, independent review and distributed repository integration → permitted branch/PR/MR and protected merge when required → exact final-source build/verification → artifact/release publication → connection/federation/configuration publishing and selected integration writes/Research. Qualify direct-source verification before Research, containment before execution and I-14 before publication. | **All W-06 completion checks.** Complete UI-01–UI-12/Q-WEB-UI with I-11/I-15, including mobile/keyboard/accessibility/performance, approver-only views and inherited ADM-01/ADM-20 UI clauses. Prove exact approvals, stale authority denial, cancellation, partial/unknown writes, writer quiescence, cleanup and independent outcomes. Qualify investigation/code repair separately and preserve disabled unqualified routes. |
 | **7 / W-07 — Measured caching** | Redis/Sentinel integration → bypass, cold-cache, outage and current-authorization safety → compare each cache class with the same current candidate with caching bypassed → enable only classes meeting safety and benefit criteria → test the combined enabled configuration. Exclude native credentials and unverified outputs; keep protected repository/build bytes project-contained. | **All W-07 completion checks.** Use identical offered load and equivalent authorization/quality with W-03's methodology. Prove isolation and correctness during outages. Retain failed measurements; unqualified classes stay bypassed. Baseline safety checks remain mandatory even with all optimization classes disabled. |
 | **8A / W-08 — Complete source and release candidate** | Finish selected source, packaging, installation/upgrade/recovery, evaluation tooling and operator docs → build the immutable complete candidate → genuine first installation/activation and upgrade/rollback/recovery trials → applicable nonproduction platform/support/UI/native-provider/security/quality/fault/load checks, including selected self-hosted telemetry → record remaining production-target obligations. | Complete selected source and applicable nonproduction proof. Missing source, failed scoped checks and non-target-dependent defects block 8A; only later-target evidence may remain outstanding. Unresolved vendor-support gates stay explicit and block production enablement. This interim milestone neither completes W-08 nor authorizes production activation. |
 | **8B / W-08 — Production qualification and launch** | Operator supplies production infrastructure after 8A → validate actual target/configuration bindings → rerun target-dependent and invalidated evidence → close applicable inherited acceptance, provider/skill matrices and support gates → bounded activation and observation against numeric stop/expansion criteria and qualified rollback/recovery → operational handoff. | **All W-08 completion checks and the complete release gate.** Close complete platform and support journeys, target capacity, isolated runtime/build demand, recovery, alerts and ownership. Freeze I-06/I-07/I-09/I-10 before their stated boundaries. Disruptive trials stay within authorized scope. Expand only after the bounded rollout passes; only then close W-08. |

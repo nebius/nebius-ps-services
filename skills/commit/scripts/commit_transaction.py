@@ -141,6 +141,13 @@ assert _review_spec is not None and _review_spec.loader is not None
 _review = importlib.util.module_from_spec(_review_spec)
 _review_spec.loader.exec_module(_review)
 
+_implement_spec = importlib.util.spec_from_file_location(
+    "commit_implement_local", Path(__file__).with_name("implement_local.py")
+)
+assert _implement_spec is not None and _implement_spec.loader is not None
+_implement = importlib.util.module_from_spec(_implement_spec)
+_implement_spec.loader.exec_module(_implement)
+
 
 AUTH_SCHEMA = "commit-transaction.authorization.v1"
 CLAIM_SCHEMA = "commit-transaction.claim.v1"
@@ -532,9 +539,11 @@ def _git_state_path(root: Path, name: str) -> Path:
     return value if value.is_absolute() else root / value
 
 
-def _safety_checks(root: Path, *, allow_default_branch: bool) -> None:
+def _safety_checks(root: Path, *, allow_default_branch: bool, permitted_merge_parents: tuple[str, ...] = (), permit_unmerged: bool = False) -> None:
+    merge_path = _git_state_path(root, "MERGE_HEAD")
+    allowed_merge = bool(permitted_merge_parents) and merge_path.is_file() and merge_path.read_text().split() == list(permitted_merge_parents)
     conflicts = _git_text(root, "diff", "--name-only", "--diff-filter=U")
-    if conflicts:
+    if conflicts and not (allowed_merge and permit_unmerged):
         raise TransactionError("unresolved conflicts block $commit")
     for marker in (
         "MERGE_HEAD",
@@ -545,6 +554,8 @@ def _safety_checks(root: Path, *, allow_default_branch: bool) -> None:
         "BISECT_LOG",
     ):
         if _git_state_path(root, marker).exists():
+            if marker == "MERGE_HEAD" and allowed_merge:
+                continue
             raise TransactionError(
                 f"Git operation in progress blocks $commit: {marker}"
             )
@@ -3368,6 +3379,7 @@ def finish(arguments: argparse.Namespace) -> dict[str, object]:
 def sync(arguments: argparse.Namespace) -> dict[str, object]:
     root = _canonical_repo(arguments.repo_root)
     with _repository_lock(_common_dir(root)):
+        _implement.assert_unreserved(_module(), root)
         path, grant, _ = _task_from_arguments(arguments, root)
         if grant["requested_action"] != "create-pr":
             raise TransactionError(
@@ -3970,6 +3982,7 @@ def prepare(arguments: argparse.Namespace) -> dict[str, object]:
     claim_path = Path(arguments.claim).resolve(strict=False)
     identity = _identity(root)
     with _repository_lock(Path(identity["common_dir"])):
+        _implement.assert_unreserved(_module(), root)
         identity = _identity(root)
         private_root = _transaction_root(Path(identity["common_dir"]))
         direct_assertion = bool(
@@ -4214,6 +4227,7 @@ def execute(arguments: argparse.Namespace) -> dict[str, object]:
     claim_path = Path(arguments.claim).resolve(strict=False)
     identity = _identity(root)
     with _repository_lock(Path(identity["common_dir"])):
+        _implement.assert_unreserved(_module(), root)
         identity = _identity(root)
         if not _safe_private_file(
             claim_path, _transaction_root(Path(identity["common_dir"]))
@@ -4420,6 +4434,7 @@ def review(arguments: argparse.Namespace) -> dict[str, object]:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="action", required=True)
+    _implement.add_parsers(subparsers)
     access_parser = subparsers.add_parser("inspect-pr-access")
     access_parser.add_argument("--repository", required=True)
     access_parser.add_argument("--pr", type=int, required=True)
@@ -4526,7 +4541,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(json.dumps(result, sort_keys=True))
         return 2 if result["status"] == "unknown" else 0
     try:
-        result = {
+        if arguments.action.startswith("implement-"):
+            _implement.validate_cli(_module(), arguments)
+            result = _implement.dispatch(_module(), arguments)
+        else:
+            result = {
             "begin": begin,
             "begin-review": lambda args: _review.begin_review(_module(), args),
             "begin-isolated": lambda args: _review.begin_isolated(_module(), args),
@@ -4543,7 +4562,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "prepare": prepare,
             "execute": execute,
             "review": review,
-        }[arguments.action](arguments)
+            }[arguments.action](arguments)
     except (TransactionError, _pr.PublicationError) as error:
         if isinstance(error, _pr.PublicationError):
             error = TransactionError(str(error), "publication_blocked")

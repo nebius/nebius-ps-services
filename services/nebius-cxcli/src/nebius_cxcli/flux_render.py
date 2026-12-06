@@ -69,6 +69,7 @@ from .soperator_adapter import (
     compile_upstream_soperator_values,
     render_soperator_adapter_documents,
     render_soperator_monitoring_dashboard_documents,
+    require_reviewed_soperator_monitoring_dashboards,
     soperator_monitoring_dashboards_require_post_flux,
 )
 from .soperator_checks_login import bind_checks_login
@@ -1075,6 +1076,11 @@ def _configured_app_release_specs(
                             source_root=Path(source_dir),
                         )
                     else:
+                        require_reviewed_soperator_monitoring_dashboards(
+                            values_node,
+                            release=release_snapshot,
+                            source_root=Path(frozen.source.source_dir),
+                        )
                         soperator_post_flux_docs = []
                     from .soperator_release_graph import render_soperator_release_graph
 
@@ -1193,6 +1199,9 @@ def _configured_app_release_specs(
                         "install_after": tuple(entry.default_release_install_after or ())
                         if entry is not None
                         else (),
+                        "drift_detection": (
+                            entry.default_release_drift_detection if entry is not None else None
+                        ),
                     }
                 )
     dependency_map = mk8s_gpu_flux_release_dependencies(
@@ -1295,6 +1304,7 @@ def _helm_release_doc(
     post_render_patches: list[dict[str, Any]] | None = None,
     disable_wait: bool = False,
     disable_hooks: bool = False,
+    drift_detection: str | None = None,
     labels: Mapping[str, str] | None = None,
     annotations: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
@@ -1332,6 +1342,10 @@ def _helm_release_doc(
             spec.setdefault(action, {})["disableHooks"] = True
     if timeout:
         spec["timeout"] = timeout
+    if drift_detection:
+        # Without this, Flux only reconciles the release itself: an object the
+        # chart created can be deleted or edited in the cluster and stay that way.
+        spec["driftDetection"] = {"mode": drift_detection}
     if depends_on:
         spec["dependsOn"] = depends_on
     if post_render_patches:
@@ -1721,6 +1735,7 @@ def _render_flux_app_helm_releases(
                 depends_on=release.get("depends_on") or None,
                 post_render_patches=release.get("post_render_patches") or None,
                 disable_hooks=bool(release.get("disable_hooks")),
+                drift_detection=release.get("drift_detection") or None,
                 disable_wait=is_soperator
                 or _release_has_managed_mysterybox_external_secret(release["values"]),
                 labels=(

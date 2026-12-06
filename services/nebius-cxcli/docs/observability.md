@@ -438,7 +438,11 @@ separately, with the failure reason in JSON and the deployment summary.
 Readiness or a datasource health response cannot produce
 a delivery OK.
 
-Set `NEBIUS_PROFILE` to an explicit human Nebius CLI profile for managed validation.
+Set `NEBIUS_PROFILE` to an explicit human Nebius CLI profile for the full managed
+validation, including the Grafana portal query path. Without one, for example in
+a pipeline running as the project service account, cxcli verifies delivery
+through the storage backend with the identity it is already running as and
+records the portal path as skipped in the report.
 The operator IAM token is used in memory for reads; it is separate from producer
 metadata credentials and is never written into reports. Preflight checks access
 to `https://grafana.nebius.dev/`, discovers organizations and matches datasource

@@ -1,0 +1,255 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "deployment_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "not": {
+        "pattern": "[\\x00-\\x1f\\x7f]"
+      }
+    },
+    "owner_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "not": {
+        "pattern": "[\\x00-\\x1f\\x7f]"
+      }
+    },
+    "cluster_binding": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "not": {
+        "pattern": "[\\x00-\\x1f\\x7f]"
+      }
+    },
+    "instance_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "not": {
+        "pattern": "[\\x00-\\x1f\\x7f]"
+      }
+    },
+    "build_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "not": {
+        "pattern": "[\\x00-\\x1f\\x7f]"
+      }
+    },
+    "qualified_for_runtime": {
+      "const": false
+    },
+    "environment_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+      "maxLength": 128,
+      "not": {
+        "pattern": "[\\x00-\\x1f\\x7f]"
+      }
+    },
+    "release_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 53,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+      "not": {
+        "pattern": "[\\x00-\\x1f\\x7f]"
+      }
+    },
+    "release_namespace": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+      "not": {
+        "pattern": "[\\x00-\\x1f\\x7f]"
+      }
+    },
+    "service_account_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+      "not": {
+        "anyOf": [
+          {
+            "const": "default"
+          },
+          {
+            "pattern": "[\\x00-\\x1f\\x7f]"
+          }
+        ]
+      }
+    },
+    "issuer_config_map": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+      "not": {
+        "pattern": "[\\x00-\\x1f\\x7f]"
+      }
+    },
+    "image": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._:/-]*@sha256:[a-f0-9]{64}$",
+      "maxLength": 1024,
+      "not": {
+        "pattern": "[\\x00-\\x1f\\x7f]"
+      }
+    },
+    "resources": {
+      "type": "object",
+      "properties": {
+        "requests": {
+          "type": "object",
+          "properties": {
+            "cpu": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*m$",
+              "maxLength": 17
+            },
+            "memory": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 16
+            },
+            "ephemeral-storage": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 16
+            }
+          },
+          "required": [
+            "cpu",
+            "memory",
+            "ephemeral-storage"
+          ],
+          "additionalProperties": false
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "cpu": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*m$",
+              "maxLength": 17
+            },
+            "memory": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 16
+            },
+            "ephemeral-storage": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$",
+              "maxLength": 16
+            }
+          },
+          "required": [
+            "cpu",
+            "memory",
+            "ephemeral-storage"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "requests",
+        "limits"
+      ],
+      "additionalProperties": false
+    },
+    "inputs": {
+      "type": "object",
+      "properties": {
+        "profile_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "resource_profile_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "resource_policy_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "release_manifest_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "configuration_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "image_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "resource_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "not": {
+            "pattern": "[\\x00-\\x1f\\x7f]"
+          }
+        },
+        "artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "not": {
+            "pattern": "[\\x00-\\x1f\\x7f]"
+          }
+        }
+      },
+      "required": [
+        "profile_sha256",
+        "resource_profile_sha256",
+        "resource_policy_sha256",
+        "release_manifest_sha256",
+        "configuration_digest",
+        "image_digest",
+        "resource_profile_id",
+        "artifact_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "deployment_id",
+    "owner_id",
+    "cluster_binding",
+    "instance_id",
+    "build_id",
+    "qualified_for_runtime",
+    "environment_id",
+    "release_name",
+    "release_namespace",
+    "service_account_name",
+    "issuer_config_map",
+    "image",
+    "resources",
+    "inputs"
+  ],
+  "additionalProperties": false
+}

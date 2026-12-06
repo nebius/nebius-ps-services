@@ -28,6 +28,7 @@ from .soperator_discovery import (
     write_soperator_discovery_bundle,
 )
 from .soperator_flux_graph import (
+    SOPERATOR_GRAPH_CONFIGMAP,
     SOPERATOR_GRAPH_LABEL,
     SOPERATOR_GRAPH_LABEL_VALUE,
     target_soperator_release_name,
@@ -457,6 +458,38 @@ def _materialize_soperator_chart_dependencies(
                 f"materialized Soperator chart dependency is missing: {name}-{version}"
             )
     return staged
+
+
+def recorded_soperator_deployment_profile(kube_context: str) -> str:
+    """Read the deployment profile a cxcli install recorded with its release graph."""
+    result = kubernetes_process.run(
+        [
+            "kubectl",
+            "--context",
+            kube_context,
+            "--namespace",
+            "flux-system",
+            "get",
+            "configmap",
+            SOPERATOR_GRAPH_CONFIGMAP,
+            "--ignore-not-found=true",
+            "--output",
+            "json",
+            "--request-timeout=20s",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "command failed").strip()
+        raise RuntimeError(f"Soperator release graph could not be read: {detail}")
+    if not result.stdout.strip():
+        return ""
+    graph = json.loads(json.loads(result.stdout).get("data", {}).get("graph.json") or "{}")
+    readiness = graph.get("readiness") if isinstance(graph, Mapping) else None
+    profile = readiness.get("deploymentProfile") if isinstance(readiness, Mapping) else None
+    return str(profile or "")
 
 
 def verify_live_soperator_release_provenance(

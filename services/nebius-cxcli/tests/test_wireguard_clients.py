@@ -121,7 +121,7 @@ infra:
     instance_id: {instance_id}
     enabled: true
     access:
-      admin_group_id: admins
+      operator_group_id: admins
       secretstash_ref: mysterybox@{instance_id}-access
       connection_secret_id: connection
       generation: generation

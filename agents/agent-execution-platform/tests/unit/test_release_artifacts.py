@@ -5,6 +5,7 @@ import dataclasses
 import hashlib
 import json
 import os
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -181,7 +182,9 @@ def replace_root(arguments, manifest, row, content):
 
 def test_exact_local_closure_is_detached_and_unqualified(unit_inputs):
     before = copy.deepcopy(unit_inputs)
-    result = release_artifacts.verify_release_artifacts(**unit_inputs)
+    result = release_artifacts.verify_release_artifacts(
+        **unit_inputs, cancel_event=threading.Event()
+    )
     assert unit_inputs == before
     assert set(result.payload_digests) == set(unit_inputs["payload_paths"])
     assert result.payload_bytes == sum(
@@ -230,7 +233,7 @@ def test_every_declared_dependency_requires_exact_local_bytes(unit_inputs, targe
     else:
         path.write_bytes(path.read_bytes() + b"\n")
     with pytest.raises(ValueError, match="payload_(missing|digest|size)"):
-        release_artifacts.verify_release_artifacts(**unit_inputs)
+        release_artifacts.verify_release_artifacts(**unit_inputs, cancel_event=threading.Event())
 
 
 @pytest.mark.parametrize(
@@ -277,7 +280,7 @@ def test_descriptor_and_semantic_content_reject(unit_inputs, case):
     if case != "duplicate_json":
         replace_root(unit_inputs, manifest, row, index)
     with pytest.raises(ValueError):
-        release_artifacts.verify_release_artifacts(**unit_inputs)
+        release_artifacts.verify_release_artifacts(**unit_inputs, cancel_event=threading.Event())
 
 
 @pytest.mark.parametrize(
@@ -307,15 +310,17 @@ def test_safe_file_boundary(unit_inputs, case):
             target.write_bytes(content)
             path.symlink_to(target)
     with pytest.raises(ValueError):
-        release_artifacts.verify_release_artifacts(**unit_inputs)
+        release_artifacts.verify_release_artifacts(**unit_inputs, cancel_event=threading.Event())
 
 
 def test_authentication_precedes_file_access_and_cannot_be_injected(inputs):
     inputs["artifact_root"] = Path("/nonexistent-artifact-root")
     with pytest.raises(ValueError, match="release_schema"):
-        release_artifacts.verify_release_artifacts(**inputs)
+        release_artifacts.verify_release_artifacts(**inputs, cancel_event=threading.Event())
     with pytest.raises(TypeError):
-        release_artifacts.verify_release_artifacts(verified_inventory=True, **inputs)
+        release_artifacts.verify_release_artifacts(
+            verified_inventory=True, **inputs, cancel_event=threading.Event()
+        )
 
 
 def test_direct_image_and_https_chart_use_exact_blob_semantics(unit_inputs):
@@ -330,7 +335,9 @@ def test_direct_image_and_https_chart_use_exact_blob_semantics(unit_inputs):
         repository="https://example.invalid/chart.tgz",
     )
     rewrite_manifest(unit_inputs, manifest)
-    result = release_artifacts.verify_release_artifacts(**unit_inputs)
+    result = release_artifacts.verify_release_artifacts(
+        **unit_inputs, cancel_event=threading.Event()
+    )
     assert result.selected_image_manifests == ((row["artifact_id"], row["digest"]),)
     assert chart["archive_digest"] in result.payload_digests
     assert len(result.payload_digests) < len(unit_inputs["payload_paths"])
@@ -343,10 +350,10 @@ def test_local_descriptors_never_fetch_urls_or_use_embedded_data(unit_inputs):
         urls=["https://unreachable.example.invalid/child"], data="untrusted"
     )
     replace_root(unit_inputs, manifest, row, index)
-    release_artifacts.verify_release_artifacts(**unit_inputs)
+    release_artifacts.verify_release_artifacts(**unit_inputs, cancel_event=threading.Event())
     del unit_inputs["payload_paths"][index["manifests"][0]["digest"][7:]]
     with pytest.raises(ValueError, match="payload_missing"):
-        release_artifacts.verify_release_artifacts(**unit_inputs)
+        release_artifacts.verify_release_artifacts(**unit_inputs, cancel_event=threading.Event())
 
 
 def test_nested_index_and_resource_bounds(unit_inputs, monkeypatch):
@@ -365,10 +372,10 @@ def test_nested_index_and_resource_bounds(unit_inputs, monkeypatch):
     row["digest"] = descriptor["digest"][7:]
     rewrite_manifest(unit_inputs, manifest)
     with pytest.raises(ValueError, match="payload_graph_depth"):
-        release_artifacts.verify_release_artifacts(**unit_inputs)
+        release_artifacts.verify_release_artifacts(**unit_inputs, cancel_event=threading.Event())
     monkeypatch.setattr(release_artifacts, "_MAX_OBJECTS", 1)
     with pytest.raises(ValueError, match="payload_paths"):
-        release_artifacts.verify_release_artifacts(**unit_inputs)
+        release_artifacts.verify_release_artifacts(**unit_inputs, cancel_event=threading.Event())
 
 
 def test_changed_file_stat_is_rejected(unit_inputs, monkeypatch):
@@ -389,7 +396,7 @@ def test_changed_file_stat_is_rejected(unit_inputs, monkeypatch):
 
     monkeypatch.setattr(release_artifacts.os, "fstat", changed)
     with pytest.raises(ValueError, match="payload_changed"):
-        release_artifacts.verify_release_artifacts(**unit_inputs)
+        release_artifacts.verify_release_artifacts(**unit_inputs, cancel_event=threading.Event())
 
 
 @pytest.mark.parametrize(
@@ -402,7 +409,7 @@ def test_malformed_oci_shapes_fail_closed(unit_inputs, field, value):
     index[field] = value
     replace_root(unit_inputs, manifest, row, index)
     with pytest.raises(ValueError, match="payload_"):
-        release_artifacts.verify_release_artifacts(**unit_inputs)
+        release_artifacts.verify_release_artifacts(**unit_inputs, cancel_event=threading.Event())
 
 
 @pytest.mark.parametrize(
@@ -418,7 +425,7 @@ def test_byte_limits_are_enforced_before_reading_payloads(
 ):
     monkeypatch.setattr(release_artifacts, limit, 1)
     with pytest.raises(ValueError, match=expected):
-        release_artifacts.verify_release_artifacts(**unit_inputs)
+        release_artifacts.verify_release_artifacts(**unit_inputs, cancel_event=threading.Event())
 
 
 def test_native_authenticated_payload_composition(inputs):
@@ -514,10 +521,10 @@ def test_native_authenticated_payload_composition(inputs):
             "bundle_url": "https://example.invalid/bundle",
         },
     )
-    result = release_artifacts.verify_release_artifacts(**inputs)
+    result = release_artifacts.verify_release_artifacts(**inputs, cancel_event=threading.Event())
     assert len(result.payload_digests) == 10
     assert result.qualified_for_runtime is result.evidence_verified is False
     _, row = artifact(inputs, "wheel:aep-python")
     (inputs["artifact_root"] / row["digest"]).write_bytes(b"changed")
     with pytest.raises(ValueError, match="payload_digest"):
-        release_artifacts.verify_release_artifacts(**inputs)
+        release_artifacts.verify_release_artifacts(**inputs, cancel_event=threading.Event())

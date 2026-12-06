@@ -9,7 +9,6 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-
 sys.dont_write_bytecode = True
 
 
@@ -321,6 +320,26 @@ def test_heading_only_learning_loop_fails() -> None:
             "## Learning Loop is missing required text: "
             "capture durable, reusable, public-safe learnings",
         )
+
+
+def test_wrapped_learning_loop_preserves_required_guards() -> None:
+    with TemporaryDirectory() as tmp:
+        skill_dir = Path(tmp) / "wrapped-loop"
+        write_skill(skill_dir, "wrapped-loop")
+        write_trigger_evals(skill_dir)
+        path = skill_dir / "SKILL.md"
+        wrapped = path.read_text().replace(
+            "contract allows source edits", "contract allows source\n  edits"
+        )
+        path.write_text(wrapped)
+        for agent in ("codex", "claude"):
+            result = run_validator(skill_dir, agent=agent)
+            assert result.returncode == 0, result.stdout + result.stderr
+        path.write_text(wrapped.replace("source\n  edits", "source changes"))
+        result = run_validator(skill_dir)
+        assert result.returncode != 0
+        assert_contains(result.stdout + result.stderr,
+                        "## Learning Loop is missing required text: contract allows source edits")
 
 
 def test_missing_help_fails() -> None:
@@ -1089,6 +1108,7 @@ def main() -> int:
         test_missing_evals_reference_fails,
         test_missing_learning_loop_fails,
         test_heading_only_learning_loop_fails,
+        test_wrapped_learning_loop_preserves_required_guards,
         test_missing_help_fails,
         test_help_requires_exact_skill_invocations,
         test_help_requires_no_side_effect_guardrail,

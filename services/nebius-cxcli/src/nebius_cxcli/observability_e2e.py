@@ -28,9 +28,14 @@ from .grafana_runtime import (
 )
 from .observability_intent import effective_write_destinations, trace_endpoint
 from .observability_routing import connections, effective_signals, target_settings
+from .tempo_trace_proto import decode_tempo_trace
 
 PROBE_IMAGE = "python:3.13.12-alpine3.23@sha256:bb1f2fdb1065c85468775c9d680dcd344f6442a2d1181ef7916b60a623f11d40"
 MANAGED_GRAFANA = "https://grafana.nebius.dev/"
+PORTAL_SKIP_REASON = (
+    "the Grafana portal query path needs a human Nebius CLI profile in NEBIUS_PROFILE; "
+    "delivery was verified through the storage backend"
+)
 PROBE_NAMESPACE = "observability"
 MAX_WAIT_SECONDS = 300
 
@@ -182,8 +187,9 @@ def query_path(
         query = '{__bucket__="default"}' + "".join(
             f" |= {json.dumps(v)}" for v in identity.values()
         )
+        # The Nebius log reader rejects a range query without an explicit end.
         return "loki/api/v1/query_range?" + urlencode(
-            {"query": query, "start": int(started * 1e9), "limit": 20}
+            {"query": query, "start": int(started * 1e9), "end": time.time_ns(), "limit": 20}
         ), False
     if kind == "victoriametrics-logs-datasource":
         query = " AND ".join(json.dumps(v) for v in identity.values())
@@ -270,17 +276,29 @@ def matches(
     return fresh(result)
 
 
-def _managed_client() -> GrafanaClient:
-    from .sdk_auth import acquire_operator_access_token
-
+def _human_profile() -> str:
+    """Return the human Nebius CLI profile selected for managed verification."""
     profile = os.environ.get("NEBIUS_PROFILE", "").strip()
-    if not profile or profile.startswith("codex-agent-"):
-        raise RuntimeError(
-            "Managed Grafana verification requires NEBIUS_PROFILE naming a human Nebius CLI profile"
+    return "" if profile.startswith("codex-agent-") else profile
+
+
+def _managed_client() -> GrafanaClient:
+    """Build the managed read client for the identity running this command.
+
+    A human profile can read both the storage backend and the Grafana portal.
+    Without one (a pipeline running as the project service account) the same
+    token still reads the storage backend, which is where delivery is proven;
+    only the portal query path needs a person's portal access.
+    """
+    from .sdk_auth import acquire_nebius_access_token, acquire_operator_access_token
+
+    profile = _human_profile()
+    if profile:
+        token = acquire_operator_access_token(
+            profile=profile, interactive=False, context="managed observability verification"
         )
-    token = acquire_operator_access_token(
-        profile=profile, interactive=False, context="managed observability verification"
-    )
+    else:
+        token = acquire_nebius_access_token(context="managed observability verification")
     return GrafanaClient(
         MANAGED_GRAFANA,
         GrafanaAuth("Bearer " + token),
@@ -340,8 +358,9 @@ def preflight(validations: list[dict[str, Any]], *, reports_dir: Path | None = N
         if not required:
             return
         client = _managed_client()
-        for connection in {item["url"]: item for item in required}.values():
-            _managed_datasource(client, connection)
+        if _human_profile():
+            for connection in {item["url"]: item for item in required}.values():
+                _managed_datasource(client, connection)
     except Exception as exc:
         if reports_dir is not None:
             reports_dir.mkdir(parents=True, exist_ok=True)
@@ -434,7 +453,10 @@ def readers(
             )
         )
         grafana_count = 0
-        if connection.get("auth") == "nebius" and managed is not None:
+        portal_skipped = (
+            connection.get("auth") == "nebius" and managed is not None and not _human_profile()
+        )
+        if connection.get("auth") == "nebius" and managed is not None and not portal_skipped:
             client, uid = _managed_datasource(managed, connection)
             result.append(
                 (
@@ -464,7 +486,7 @@ def readers(
                 )
             )
             grafana_count += 1
-        if not grafana_count:
+        if not grafana_count and not portal_skipped:
             raise RuntimeError(f"No Grafana query path is configured for {connection['name']}")
     return result
 
@@ -509,6 +531,18 @@ def run_validation(
             queries = readers(contract, stack, extra_env)
             if not queries:
                 raise RuntimeError("Observability verification has no required query paths")
+            if not _human_profile():
+                for connection in contract["connections"]:
+                    if connection.get("auth") != "nebius":
+                        continue
+                    name = "Nebius Grafana " + connection["name"]
+                    # Not "skipped": the deployment summary reads that key as
+                    # the whole validation having been skipped.
+                    report.setdefault("portal_paths_not_verified", []).append(
+                        {"name": name, "reason": PORTAL_SKIP_REASON}
+                    )
+                    if emit:
+                        emit(f"SKIP: {name}: {PORTAL_SKIP_REASON}")
             document = guarded_app_manifest(probe_document(contract, run_id, trace_id))
             if document is None:
                 raise RuntimeError("Observability probe ownership was not admitted")
@@ -550,6 +584,10 @@ def run_validation(
                             prefix + query,
                             ndjson=ndjson,
                             timeout_seconds=min(10, max(0.1, deadline - time.monotonic())),
+                            # The Nebius tracing reader returns protobuf traces.
+                            binary_decoder=(
+                                decode_tempo_trace if connection["type"] == "tempo" else None
+                            ),
                         )
                         passed = matches(connection["type"], result, identity, trace_id, started)
                     except RuntimeError:

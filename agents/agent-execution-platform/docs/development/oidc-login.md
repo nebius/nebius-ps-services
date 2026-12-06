@@ -69,8 +69,17 @@ verified login is required to establish current metadata.
 From the repository root, the original implementation check is:
 
 ```bash
+AEP_COSIGN_EXECUTABLE=/absolute/path/to/pinned-cosign \
 python3.12 -B agents/agent-execution-platform/tests/fixtures/oidc_login/check.py implementation
 ```
+
+Supply the existing local Cosign v3.1.6 executable described in
+[release manifest verification](release-manifest-verification.md). The driver
+requires an absolute regular, non-symlink executable and forwards that one
+prerequisite only to the inherited backend oracle. Native tests verify the fixed
+platform digest before executing a private copy. No binary is downloaded, no
+other caller AEP configuration is forwarded, and missing or skipped native proof
+fails the full check. Component-only checks do not require this prerequisite.
 
 It runs the four component groups, every inherited foundation/profile gate and
 the local runtime oracle in an immutable source snapshot, with owned resource
@@ -104,3 +113,36 @@ coroutine scheduling. They do not substitute for the complete runtime lane,
 whose latest frozen candidate includes the newer authentication and federation
 source and passes all four components and both inherited profile/cache groups.
 Complete login runtime acceptance remains pending.
+
+## Current source composition guard — 2026-12-04
+
+The harness now names the accepted current foundation driver, fixture and oracle
+payloads separately from its retained historical qualification. Its shared
+bootstrap and inventory checks require the same exact current postimages. The
+historical environment identity also admits one explicit current application
+manifest/lock composition, while keeping the historical manifest and original
+producer evidence unchanged. Mixed, old-only, modified or unsafe-mode inputs
+are rejected; this does not requalify old runtime evidence for new source.
+
+Independent review and all 57 focused historical/current guard tests pass. The
+original 26 test bodies remain unchanged, with 31 new composition controls.
+Lint, formatting and type checks pass. Complete native login qualification still
+requires its own frozen candidate and full acceptance run.
+
+## Documentation tool qualification — 2026-12-04
+
+The documentation check preserves the original Markdown tool manifest and all
+1,403 exact package file and link identities. It compares a validated unique
+path map, so filesystem traversal order cannot reject identical package content.
+Duplicate, unsafe, missing, extra or changed entries still fail closed.
+
+The current qualification requires the exact official Node 26.13.1 Darwin ARM64
+binary identified by the driver, with its distribution archive digest retained.
+It checks version, platform, architecture and binary identity; it does not fall
+back to the unavailable historical binary. Place that qualified runtime and the
+exact Markdown tool on the validation process PATH. The check installs neither.
+
+The actual package/runtime check and 112 focused controls pass: 55 new tool
+controls plus the unchanged 57 source-composition controls. Earlier failures
+remain retained. This repairs the documentation prerequisite; it does not prove
+that the complete OIDC `all` action passes on a newer application candidate.

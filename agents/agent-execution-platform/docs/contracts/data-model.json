@@ -28,7 +28,7 @@
     "Conversation messages have case-scoped stable sequence and immutable revisions plus a current governed head. Message admission/public answer publication and conversation_changed event commit together. Retention and current lineage denial apply independently of SSE event retention.",
     "Memory recorded intervals use the memory-domain publication sequence: recorded_from_seq <= cut and (recorded_to_seq is null or cut < recorded_to_seq); non-null end must exceed start. Correction closes the old revision and opens the replacement atomically under PUBLICATION. Current authorization/deletion still filters historical recall.",
     "Service model operation uniqueness is (tenant_id, application_project_id, request_id), with immutable canonical input digest and authenticated owner/purpose. Reconcile a duplicate against the same reservation and receipt; conflicting bytes fail. Case classification uses the case ledger before task creation; task root/child allocations draw from its remaining balance. Independent admitted jobs have finite owner ledgers under tenant quota, never an invented task.",
-    "Configuration command lock order: API-IDEMPOTENCY, environment desired/denial row, draft/operation, activation ledger. No network or secret resolution under locks. Receipt/outbox and local transition commit together.",
+    "Configuration command lock order: API-IDEMPOTENCY, environment desired/denial row, draft/operation, activation ledger. Lifecycle callers first hold the deployment/environment current-registration advisory guard shared with operator registration changes. No network or secret resolution under locks. Receipt/outbox and local transition commit together.",
     "Unique immutable tenant/environment/repository/operation binding; one candidate digest per draft revision and one configuration digest per desired generation. Reviewed merge observations cannot be substituted by PR/MR URLs.",
     "Probe evidence binds exact candidate/definition/destination/credential generation/tenant/environment/auth decision and expiry. A changed binding or current deny invalidates eligibility.",
     "ServiceEffectIntent owner/purpose/destination/payload/authorization/recovery/expiry is immutable and resolved from admitted domain records, not task-supplied claims. One effect ledger owns task and service effects; runner routes cannot construct service intents.",
@@ -340,10 +340,24 @@
       "database": "application_db"
     },
     {
-      "relation_family": "configuration: desired generations and capability denial overlay",
-      "owned_fields_and_meaning": "Environment ordered desired commit/digest/generation, active revision, denial identity/digest/generation, affected task closures and cleanup receipts.",
-      "tenant_key_required": true,
+      "relation_family": "configuration: deployment desired and active generations and denial barrier",
+      "owned_fields_and_meaning": "Authenticated deployment/environment aggregate with one ordered desired commit/digest/generation and active revision, associated repository binding, deployment denial identity/digest/generation and activation receipts. No synthetic tenant or parallel active head per repository.",
+      "tenant_key_required": false,
       "mutation_policy": "Atomic desired/active CAS; immediate deny barrier plus recovery journal. Never restore an older denial generation or clear via rollback.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "configuration: tenant and project denial targets and cleanup",
+      "owned_fields_and_meaning": "Tenant/project-scoped affected task and capability closures, denial references and cleanup receipts, linked to the deployment denial generation without replacing current tenant authority.",
+      "tenant_key_required": true,
+      "mutation_policy": "Immediate scoped deny barrier; fenced cleanup and retained unknown outcomes. Configuration rollback never erases current denial or cleanup obligations.",
+      "database": "application_db"
+    },
+    {
+      "relation_family": "deployment control: lifecycle registrations and operator receipts",
+      "owned_fields_and_meaning": "Deployment/environment, globally unique immutable client-certificate fingerprint binding, lifecycle service role and instance, registration revision/validity/revocation, and bounded operator command identity/digest/metadata receipt. Certificate bytes, private keys and database credentials are excluded.",
+      "tenant_key_required": false,
+      "mutation_policy": "Only the validated application migration/owner role registers or revokes. Runtime SELECT only; operator changes and admissions serialize on one deployment/environment guard. Preserve immutable fingerprint tombstones and exact command replay; registration does not grant Lease, fencing or activation authority.",
       "database": "application_db"
     },
     {
@@ -531,9 +545,9 @@
     {
       "relation_family": "identity.federation_revisions_tests_credentials",
       "database": "application_db",
-      "owned_fields_and_meaning": "Immutable connection identity and first_activated_at; nullable client only for incomplete never-activated draft; candidate and active revisions; exact test receipts; dedicated Secret generation metadata, expiry provenance and public certificate fingerprint only. Never credential payloads.",
+      "owned_fields_and_meaning": "Immutable connection identity and first_activated_at; nullable client only for incomplete never-activated draft; candidate and active revisions; exact test receipts; dedicated Secret generation metadata, expiry provenance and public certificate fingerprint only. Never credential payloads. One tenant-qualified credential journal records reserved generation, immutable ingestion revision, original authorization/profile/recovery/provider fences, principal-scoped key, nonce and protected-key HMAC, expiry provenance and custody status; no secret values. Nullable candidate_credential_generation is an attempt pointer, not an active reference.",
       "tenant_key_required": true,
-      "mutation_policy": "Deterministic owner transaction, exact revision/epoch, append audit and required denial/outbox; local operator lifecycle is restricted installer/recovery authority."
+      "mutation_policy": "Deterministic owner transaction, exact revision/epoch, append audit and required denial/outbox; local operator lifecycle is restricted installer/recovery authority. Allocate only after validated ingress and locked reauthorization; one committed accepted-to-uncertain CAS grants one external dispatch outside locks. Reconcile current-head CAS and immutable ingestion fences independently. GET/list never touch custody. Candidate edits clear only the pointer; uncertain requests cannot be resent and inactive orphans are retained."
     },
     {
       "relation_family": "identity.human_leases_and_revocations",

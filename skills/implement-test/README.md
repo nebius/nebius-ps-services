@@ -33,3 +33,7 @@ See [SKILL.md](SKILL.md) and the
 [verification checklist](references/verification-checklist.md). Existing
 [live trial documentation](references/live-app-test.md) describes historical
 fixtures, not the current Implement execution model.
+
+The ordinary source closure includes Implement checkpoint/continue instructions
+and the atomic handoff helper. Its focused tests use disposable Git repositories
+and private homes; they never stop jobs or resume an implementation.

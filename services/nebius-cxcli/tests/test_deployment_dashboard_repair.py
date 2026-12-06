@@ -28,6 +28,7 @@ from test_soperator_upstream_adapter import _release_with_monitoring_chart, _wri
 REVIEWED_RELEASES = (
     ("4.1.9", "sha256:3bd979e84f4c7e5356cc6b6546f51e0719f0b531c9f1eb1376851a8d1c34b93f"),
     ("4.1.11", "sha256:71a2c115845e403e8c6a24ade3a4d29c5aa2cbfc5a1cdd1728af91b1ca1dc1cd"),
+    ("4.1.18", "sha256:79182ec1652b4ee8faf533cc0ab1209fa80f4d1a4d09811016424cef7e3b7185"),
 )
 
 

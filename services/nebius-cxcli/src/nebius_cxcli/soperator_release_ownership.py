@@ -13,9 +13,7 @@ from urllib.parse import quote
 from .soperator_release import SOPERATOR_UPSTREAM_UMBRELLA_CHART
 
 SOPERATOR_RELEASE_OWNERSHIP_SCHEMA = "nebius-cxcli.soperator-release-ownership.v2"
-SOPERATOR_SOURCE_PARENT_WRITER_SCHEMA = (
-    "nebius-cxcli.soperator-source-parent-writer.v1"
-)
+SOPERATOR_SOURCE_PARENT_WRITER_SCHEMA = "nebius-cxcli.soperator-source-parent-writer.v1"
 _CANONICAL_CONTROLLER_NAMESPACE = "soperator-system"
 _CANONICAL_CONTROLLER_NAME = "soperator-controller-manager"
 _PROTECTED_DATA_PLANE_SOURCE_CONTRACT = "protected-data-plane-v1"
@@ -86,9 +84,10 @@ class SourceParentWriter:
         ):
             if not str(value or "").strip() or "\n" in str(value) or "\r" in str(value):
                 raise ValueError("Soperator source parent writer identity is incomplete")
-        if not str(self.contract_sha256).startswith("sha256:") or len(
-            self.contract_sha256
-        ) != len("sha256:") + 64:
+        if (
+            not str(self.contract_sha256).startswith("sha256:")
+            or len(self.contract_sha256) != len("sha256:") + 64
+        ):
             raise ValueError("Soperator source parent writer contract is invalid")
 
     @property
@@ -322,8 +321,7 @@ def _capture_protected_data_plane_source_helmreleases(
             umbrella_items.append(item)
     if len(umbrella_items) != 1:
         raise RuntimeError(
-            "protected data-plane source ownership requires exactly one legacy umbrella "
-            "HelmRelease"
+            "protected data-plane source ownership requires exactly one legacy umbrella HelmRelease"
         )
     umbrella = umbrella_items[0]
     umbrella_metadata = _mapping(umbrella.get("metadata"))
@@ -333,9 +331,7 @@ def _capture_protected_data_plane_source_helmreleases(
     umbrella_version = str(umbrella_chart.get("version") or "").removeprefix("v")
     umbrella_name = str(umbrella_metadata.get("name") or "").strip()
     umbrella_namespace = str(umbrella_metadata.get("namespace") or "").strip()
-    target_namespace = str(
-        umbrella_spec.get("targetNamespace") or umbrella_namespace
-    ).strip()
+    target_namespace = str(umbrella_spec.get("targetNamespace") or umbrella_namespace).strip()
     if (
         not all((umbrella_name, umbrella_namespace, target_namespace))
         or umbrella_version != source_release
@@ -360,10 +356,12 @@ def _capture_protected_data_plane_source_helmreleases(
         raise RuntimeError("protected data-plane source umbrella has no owned HelmReleases")
 
     release_names = {
-        str(_mapping(_mapping(item.get("metadata")).get("annotations")).get(
-            "meta.helm.sh/release-name"
-        )
-        or "").strip()
+        str(
+            _mapping(_mapping(item.get("metadata")).get("annotations")).get(
+                "meta.helm.sh/release-name"
+            )
+            or ""
+        ).strip()
         for item in child_items
     }
     if len(release_names) != 1 or not next(iter(release_names)):
@@ -386,12 +384,9 @@ def _capture_protected_data_plane_source_helmreleases(
             str(metadata.get("namespace") or ""),
             str(metadata.get("name") or ""),
         )
-        claims_umbrella = (
-            labels.get("app.kubernetes.io/instance") == helm_release_name
-            or (
-                annotations.get("meta.helm.sh/release-name") == helm_release_name
-                and annotations.get("meta.helm.sh/release-namespace") == target_namespace
-            )
+        claims_umbrella = labels.get("app.kubernetes.io/instance") == helm_release_name or (
+            annotations.get("meta.helm.sh/release-name") == helm_release_name
+            and annotations.get("meta.helm.sh/release-namespace") == target_namespace
         )
         if claims_umbrella and identity not in child_identities:
             raise RuntimeError(
@@ -484,13 +479,13 @@ def _capture_source_controller(
             _CANONICAL_CONTROLLER_NAME,
             "-o",
             "json",
-        )
+        ),
     )
     controller_metadata = _mapping(controller.get("metadata"))
     controller_labels = _mapping(controller_metadata.get("labels"))
-    controller_release = str(
-        controller_labels.get("app.kubernetes.io/version") or ""
-    ).removeprefix("v")
+    controller_release = str(controller_labels.get("app.kubernetes.io/version") or "").removeprefix(
+        "v"
+    )
     if controller_release != source_release:
         raise RuntimeError(
             "protected Soperator controller release differs from the frozen source identity"
@@ -565,9 +560,7 @@ def capture_source_parent_writer(
             raise RuntimeError("legacy Soperator umbrella identity changed before parent capture")
         labels = _mapping(metadata.get("labels"))
         parent_name = str(labels.get("kustomize.toolkit.fluxcd.io/name") or "").strip()
-        parent_namespace = str(
-            labels.get("kustomize.toolkit.fluxcd.io/namespace") or ""
-        ).strip()
+        parent_namespace = str(labels.get("kustomize.toolkit.fluxcd.io/namespace") or "").strip()
         if parent_name or parent_namespace:
             if not parent_name or not parent_namespace:
                 raise RuntimeError("legacy Soperator umbrella has partial Flux parent identity")
@@ -593,17 +586,12 @@ def capture_source_parent_writer(
     )
     metadata = _mapping(parent.get("metadata"))
     parent_uid = str(metadata.get("uid") or "").strip()
-    if (
-        not parent_uid
-        or not _source_parent_inventory_contains_umbrella(
-            parent,
-            namespace=owner.namespace,
-            name=owner.name,
-        )
+    if not parent_uid or not _source_parent_inventory_contains_umbrella(
+        parent,
+        namespace=owner.namespace,
+        name=owner.name,
     ):
-        raise RuntimeError(
-            "legacy Soperator Flux parent does not inventory the captured umbrella"
-        )
+        raise RuntimeError("legacy Soperator Flux parent does not inventory the captured umbrella")
     return SourceParentWriter(
         schema=SOPERATOR_SOURCE_PARENT_WRITER_SCHEMA,
         namespace=parent_namespace,
@@ -876,11 +864,7 @@ def quiesce_source_release_ownership(
         "helmReleaseCount": sum(owner.kind == "HelmRelease" for owner in ownership.owners),
         "controllerCount": sum(owner.kind == "Deployment" for owner in ownership.owners),
         "parentWriterCount": int(resolved_parent is not None),
-        **(
-            {"parentWriter": resolved_parent.as_payload()}
-            if resolved_parent is not None
-            else {}
-        ),
+        **({"parentWriter": resolved_parent.as_payload()} if resolved_parent is not None else {}),
     }
 
 
@@ -917,7 +901,10 @@ def verify_target_single_writer(
     replicas = int(spec.get("replicas") or 0)
     ready = int(status.get("readyReplicas") or 0)
     version = str(labels.get("app.kubernetes.io/version") or "").removeprefix("v")
-    if identity[:2] != (_CANONICAL_CONTROLLER_NAMESPACE, _CANONICAL_CONTROLLER_NAME) or not identity[2]:
+    if (
+        identity[:2] != (_CANONICAL_CONTROLLER_NAMESPACE, _CANONICAL_CONTROLLER_NAME)
+        or not identity[2]
+    ):
         raise RuntimeError("target Soperator controller identity is incomplete")
     if replicas <= 0 or version != target_release or ready != replicas:
         raise RuntimeError(
@@ -1088,9 +1075,7 @@ def restore_source_release_ownership(
             writer=parent_writer,
             assert_authority=assert_authority,
         )
-        restored.append(
-            f"Kustomization:{parent_writer.namespace}/{parent_writer.name}"
-        )
+        restored.append(f"Kustomization:{parent_writer.namespace}/{parent_writer.name}")
     _wait_source_controllers_restored(
         runner,
         kube_context=kube_context,
@@ -1237,13 +1222,9 @@ def _source_controller_is_adopted_by_target(
     annotations = _mapping(metadata.get("annotations"))
     controller_namespace = str(metadata.get("namespace") or "").strip()
     target_owner_name = str(labels.get("helm.toolkit.fluxcd.io/name") or "").strip()
-    target_owner_namespace = str(
-        labels.get("helm.toolkit.fluxcd.io/namespace") or ""
-    ).strip()
+    target_owner_namespace = str(labels.get("helm.toolkit.fluxcd.io/namespace") or "").strip()
     helm_release_name = str(annotations.get("meta.helm.sh/release-name") or "").strip()
-    helm_release_namespace = str(
-        annotations.get("meta.helm.sh/release-namespace") or ""
-    ).strip()
+    helm_release_namespace = str(annotations.get("meta.helm.sh/release-namespace") or "").strip()
     if (
         not normalized_release
         or controller_namespace != _CANONICAL_CONTROLLER_NAMESPACE
@@ -1293,8 +1274,7 @@ def _source_controller_is_adopted_by_target(
         and str(owner_labels.get("app.kubernetes.io/version") or "").removeprefix("v")
         == normalized_release
         and owner_annotations.get("meta.helm.sh/release-name") == helm_release_name
-        and owner_annotations.get("meta.helm.sh/release-namespace")
-        == helm_release_namespace
+        and owner_annotations.get("meta.helm.sh/release-namespace") == helm_release_namespace
         and owner_spec.get("targetNamespace") == controller_namespace
         and owner_spec.get("releaseName") == helm_release_name
         and chart_ref.get("kind") == "OCIRepository"

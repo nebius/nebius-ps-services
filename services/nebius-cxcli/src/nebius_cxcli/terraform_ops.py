@@ -566,7 +566,19 @@ def terraform_init(
         cmd.append("-backend=false")
     before_inputs = terraform_inputs(infra_dir, initialization=True, ignore_lock=True)
     run = _run_capture if quiet else _run
-    run(cmd, cwd=infra_dir, timeout=300, extra_env=extra_env)
+    from .terraform_module_mirror import git_module_mirror_env
+
+    # The mirror only changes where Git reads module files from, so it stays
+    # out of the environment that identifies this initialization.
+    with git_module_mirror_env(infra_dir, extra_env=extra_env) as mirror_env:
+        try:
+            run(cmd, cwd=infra_dir, timeout=300, extra_env={**(extra_env or {}), **mirror_env})
+        except RuntimeError as exc:
+            if not mirror_env or "module" not in str(exc).lower():
+                raise
+            # A module may itself name a ref the mirror does not hold; let
+            # Terraform download from the real repository before failing.
+            run(cmd, cwd=infra_dir, timeout=300, extra_env=extra_env)
     identity = initialized_identity(infra_dir)
     if (
         prepared is not None

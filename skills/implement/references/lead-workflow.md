@@ -9,8 +9,8 @@ registered execution engine, background scheduler or mandatory worker is needed.
 
 1. **Choose and checkpoint.** Read current instructions, accepted scope, relevant
    files and prior evidence. Select one useful increment with explicit done
-   criteria, allowed paths, dependencies, checks and a bounded time/attempt
-   allowance. Carry forward existing limits and consumed spend. Keep a concise
+   criteria, allowed paths, dependencies and checks. Carry forward explicit
+   time/attempt limits and consumed spend; never invent an allowance. Keep a concise
    checkpoint in the advertised private task-state location; do not invent a
    repository-local ledger. Include candidate location, completed work, known
    failures, remaining budget, owned jobs and the next action.

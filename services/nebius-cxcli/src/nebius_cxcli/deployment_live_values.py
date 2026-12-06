@@ -90,7 +90,37 @@ def physical_values(seed: Mapping[str, Any], state: Mapping[str, Any]) -> dict[s
     return values
 
 
-def authored_values(seed, upstream, state, *, release):
+def _without_release_pins(value, release):
+    """Drop ``version`` members that merely repeat the installed release version."""
+    if isinstance(value, dict):
+        return {
+            key: _without_release_pins(item, release)
+            for key, item in value.items()
+            if not (key == "version" and item == release)
+        }
+    if isinstance(value, list):
+        return [_without_release_pins(item, release) for item in value]
+    return value
+
+
+def _without_defaults(value, defaults):
+    """Return the members of ``value`` that differ from the release defaults."""
+    if not isinstance(value, dict) or not isinstance(defaults, dict):
+        return value
+    result = {}
+    for key, item in value.items():
+        if key not in defaults:
+            result[key] = item
+        elif isinstance(item, dict) and isinstance(defaults[key], dict):
+            remaining = _without_defaults(item, defaults[key])
+            if remaining:
+                result[key] = remaining
+        elif item != defaults[key]:
+            result[key] = item
+    return result
+
+
+def authored_values(seed, upstream, state, *, release, release_defaults=None):
     """Invert supported fields, retaining only exact compiler-generated removals."""
     values = physical_values(seed, state)
     from .soperator_adapter import _PARENT_ONLY_KEYS
@@ -140,7 +170,20 @@ def authored_values(seed, upstream, state, *, release):
             "installOperator": upstream["mariadbOperator"]["enabled"],
         }
     values["kruise"] = copy.deepcopy(operator["kruise"].get("overrideValues") or {})
-    values["observability"] = copy.deepcopy(upstream.get("observability", {}))
+    # Live values are the installed release's defaults merged with authored overrides.
+    # Only the overrides are source intent; inherited defaults (chart versions, images,
+    # registries) would pin the old release's choices when the source moves releases.
+    defaults = release_defaults if isinstance(release_defaults, dict) else {}
+    values["kruise"] = _without_defaults(
+        values["kruise"],
+        defaults.get("soperator", {}).get("kruise", {}).get("overrideValues", {}),
+    )
+    values["observability"] = _without_release_pins(
+        _without_defaults(
+            copy.deepcopy(upstream.get("observability", {})), defaults.get("observability", {})
+        ),
+        str(release.release),
+    )
     backup = upstream.get("backup", {}).get("config", {})
     values.pop("soperator-backup-config", None)
     if "values" in backup:

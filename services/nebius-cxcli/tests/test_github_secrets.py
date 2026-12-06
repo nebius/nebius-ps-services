@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import io
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.parse import quote
 
 import pytest
@@ -148,11 +150,11 @@ def test_upsert_environment_secrets_ensures_environment_then_upserts_each_secret
         environment_name="client-a-project-123",
         secrets={
             "NEBIUS_SA_ID": "sa-123",
-            "FLUX_GITHUB_TOKEN": "flux-token",
+            "NEBIUS_AUTH_PUBLIC_KEY_ID": "key-123",
         },
     )
 
-    assert updated == ["NEBIUS_SA_ID", "FLUX_GITHUB_TOKEN"]
+    assert updated == ["NEBIUS_SA_ID", "NEBIUS_AUTH_PUBLIC_KEY_ID"]
     assert calls == [
         (
             "ensure",
@@ -178,8 +180,8 @@ def test_upsert_environment_secrets_ensures_environment_then_upserts_each_secret
                 "repo_slug": "owner/repo",
                 "token": "gh-token",
                 "environment_name": "client-a-project-123",
-                "secret_name": "FLUX_GITHUB_TOKEN",
-                "secret_value": "flux-token",
+                "secret_name": "NEBIUS_AUTH_PUBLIC_KEY_ID",
+                "secret_value": "key-123",
             },
         ),
     ]
@@ -414,3 +416,97 @@ def test_environment_sync_does_not_create_after_failed_lookup(monkeypatch, statu
     with pytest.raises(RuntimeError, match=str(status)):
         ensure_github_environment(repo_slug="owner/repo", token="fixture", environment_name="test")
     assert writes == []
+
+
+def _http_error(code: int) -> HTTPError:
+    return HTTPError("https://api.github.com/x", code, "error", {}, io.BytesIO(b"{}"))
+
+
+def test_github_request_retries_a_gateway_error_then_succeeds(monkeypatch) -> None:
+    attempts: list[int] = []
+
+    class _Response(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def flaky(request, timeout):
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise _http_error(502)
+        return _Response(b'{"ok": true}')
+
+    monkeypatch.setattr(github_secrets, "urlopen", flaky)
+    monkeypatch.setattr(github_secrets.time, "sleep", lambda _seconds: None)
+
+    assert github_secrets._github_request(method="GET", path="/x", token="t") == {"ok": True}
+    assert len(attempts) == 2
+
+
+@pytest.mark.parametrize(("code", "expected_attempts"), [(403, 1), (503, 3)])
+def test_github_request_retry_is_bounded_and_skips_permanent_errors(
+    monkeypatch, code, expected_attempts
+) -> None:
+    attempts: list[int] = []
+
+    def fail(request, timeout):
+        attempts.append(1)
+        raise _http_error(code)
+
+    monkeypatch.setattr(github_secrets, "urlopen", fail)
+    monkeypatch.setattr(github_secrets.time, "sleep", lambda _seconds: None)
+
+    with pytest.raises(RuntimeError, match=f"failed \\({code}\\)"):
+        github_secrets._github_request(method="GET", path="/x", token="t")
+    assert len(attempts) == expected_attempts
+
+
+def test_github_request_does_not_repeat_a_create_after_a_gateway_error(monkeypatch) -> None:
+    attempts: list[str] = []
+
+    def fail(request, timeout):
+        attempts.append(request.get_method())
+        raise _http_error(502)
+
+    monkeypatch.setattr(github_secrets, "urlopen", fail)
+    monkeypatch.setattr(github_secrets.time, "sleep", lambda _seconds: None)
+
+    with pytest.raises(RuntimeError, match="failed \\(502\\)"):
+        github_secrets._github_request(method="POST", path="/x", token="t", payload={"a": 1})
+    assert attempts == ["POST"]
+
+
+def test_ci_secret_sync_never_stores_the_operator_token_and_removes_a_stale_copy(
+    monkeypatch,
+) -> None:
+    import nebius_cxcli.cli as cli_module
+
+    stored: dict[str, str] = {}
+    deleted: list[str] = []
+    monkeypatch.setattr(
+        cli_module,
+        "upsert_environment_secrets",
+        lambda *, repo_slug, token, environment_name, secrets: (
+            stored.update(secrets) or list(secrets)
+        ),
+    )
+    monkeypatch.setattr(
+        cli_module,
+        "delete_environment_secret",
+        lambda *, repo_slug, token, environment_name, secret_name: (
+            deleted.append(secret_name) or True
+        ),
+    )
+
+    updated = cli_module._sync_github_ci_secrets(
+        repo_slug="owner/repo",
+        github_environment="client-a-project-123",
+        github_token="operator-token",
+        ci_secrets={"NEBIUS_SA_ID": "sa-123"},
+    )
+
+    assert updated == ["NEBIUS_SA_ID"]
+    assert "operator-token" not in stored.values()
+    assert deleted == ["FLUX_GITHUB_TOKEN"]

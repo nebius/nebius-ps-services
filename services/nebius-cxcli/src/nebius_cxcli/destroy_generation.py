@@ -166,6 +166,82 @@ def _check_plan(plan: Mapping[str, Any]) -> None:
             raise RuntimeError(f"Destroy cannot freeze an unknown Terraform output: {name}")
 
 
+def _any_unknown(value: Any) -> bool:
+    if isinstance(value, Mapping):
+        return any(_any_unknown(item) for item in value.values())
+    if isinstance(value, list):
+        return any(_any_unknown(item) for item in value)
+    return value is True
+
+
+_PROVIDER_BOOKKEEPING_FIELDS = frozenset({"resource_version", "updated_at"})
+# The provider reports which instances currently mount a filesystem or disk. The list
+# follows the cluster's nodes; it is not a property of the retained resource.
+# The same holds for which resource an address pool or allocation is assigned to:
+# a gateway created in the same apply reports it only after its VM attaches.
+_PROVIDER_ATTACHMENT_STATUS_FIELDS = frozenset(
+    {
+        "read_write_attachments",
+        "read_only_attachments",
+        "read_write_attachment",
+        "read_only_attachment",
+        "assignment",
+    }
+)
+# An address allocation's state only mirrors that assignment. Every other state
+# change, such as a resource entering ERROR, still counts as drift.
+_ALLOCATION_ASSIGNMENT_STATES = frozenset({"ALLOCATED", "ASSIGNED"})
+
+
+def _without_provider_observations(values: Mapping[str, Any]) -> dict[str, Any]:
+    kept = {key: value for key, value in values.items() if key not in _PROVIDER_BOOKKEEPING_FIELDS}
+    status = kept.get("status")
+    if isinstance(status, Mapping):
+        kept["status"] = {
+            key: value
+            for key, value in status.items()
+            if key not in _PROVIDER_ATTACHMENT_STATUS_FIELDS
+            and not (key == "state" and value in _ALLOCATION_ASSIGNMENT_STATES)
+        }
+    return kept
+
+
+def _remaining_digest(row: Mapping[str, Any]) -> str:
+    """Identity of a resource that must survive the destroy unchanged.
+
+    Provider bookkeeping is excluded: deleting a cluster makes the provider bump
+    ``resource_version`` and ``updated_at`` on its parent network and empties the
+    attachment list of a retained shared filesystem, neither of which changes
+    that resource.
+    """
+    values = row.get("values")
+    if not isinstance(values, Mapping):
+        return digest(values)
+    return digest(_without_provider_observations(values))
+
+
+def _bookkeeping_only_drift(row: Mapping[str, Any]) -> bool:
+    """Whether refresh drift changed only provider-maintained metadata of one resource."""
+    change = row.get("change", {})
+    before, after = change.get("before"), change.get("after")
+    if (
+        row.get("mode") != "managed"
+        or change.get("actions") != ["update"]
+        or row.get("deposed")
+        or row.get("previous_address")
+        or not isinstance(before, Mapping)
+        or not isinstance(after, Mapping)
+        or not isinstance(before.get("id"), str)
+        or not before["id"]
+        or after.get("id") != before["id"]
+        or _any_unknown(change.get("after_unknown"))
+    ):
+        return False
+    return before != after and _without_provider_observations(
+        before
+    ) == _without_provider_observations(after)
+
+
 def _validate_refresh_drift(
     plan: Mapping[str, Any],
     *,
@@ -183,6 +259,10 @@ def _validate_refresh_drift(
         deleting = change.get("actions") == ["delete"]
         approved = (absent if deleting else updates).get(address)
         before, after = change.get("before"), change.get("after")
+        if not approved and _bookkeeping_only_drift(row):
+            # The provider bumped its own metadata on a resource outside this
+            # deletion; neither its identity nor any authored value changed.
+            continue
         unknown = change.get("after_unknown", {})
         known_id = unknown is False or (
             isinstance(unknown, Mapping) and not unknown.get("id", False)
@@ -273,7 +353,7 @@ def freeze_terraform(
     remaining = _managed(plan["planned_values"])
     return {
         "deletes": deleted,
-        "remaining": {address: digest(row["values"]) for address, row in remaining.items()},
+        "remaining": {address: _remaining_digest(row) for address, row in remaining.items()},
         "outputs": _outputs(plan["planned_values"]),
     }
 
@@ -306,7 +386,7 @@ def validate_reconciliation(plan: Mapping[str, Any], frozen: Mapping[str, Any]) 
 
 
 def validate_final_state(values: Mapping[str, Any], frozen: Mapping[str, Any]) -> None:
-    actual = {address: digest(row["values"]) for address, row in _managed(values).items()}
+    actual = {address: _remaining_digest(row) for address, row in _managed(values).items()}
     if actual != frozen["remaining"] or _outputs(values) != frozen["outputs"]:
         raise RuntimeError(
             "Terraform remaining resources or outputs differ from the frozen final generation"

@@ -143,24 +143,86 @@ this policy. Native platform qualification is separate from parser tests.
 
 ## CPU Load Admission
 
-This same resource owner provides `python3 -B scripts/host_load.py snapshot` for
-new heavy admissions. It first obtains trustworthy physical-host visibility from
-the memory owner, then reads logical CPU count and `os.getloadavg()` using only the
-standard library. The one-minute runnable-load average must be less than 0.8 times
-the logical CPU count. The 20 percent margin is a conservative operational policy,
-not a vendor guarantee or reserved cores; load average is not CPU utilization.
+Use `python3 -B scripts/host_load.py snapshot` before a new heavy launch. The
+helper reuses the memory owner's verified physical-host visibility and measures
+actual CPU utilization. At or below 80 percent utilization, at least 20 percent
+of observed CPU capacity is idle. This is a conservative operational target,
+not a fixed OS requirement, reserved cores or a guarantee against unrelated load.
+Runnable load average is a different signal and no longer controls admission.
 
-Samples older than 60 seconds, future or invalid timestamps, unavailable host
-visibility, nonfinite/invalid counts or loads, and Python CPU-count overrides deny
-new admission. The helper reports `normal`, `busy` or `unknown`; snapshot exits 0
-only for current normal headroom and 75 otherwise. It does not start or stop jobs.
-Workflow admission calls the same observation and validation functions, reuses a
-fresh memory sample, and preserves frozen run policies and existing claims.
+On macOS, take two native `top` samples with one second between them; use the
+second interval's CPU totals, with process and memory-map output disabled. On
+Linux, difference two aggregate `/proc/stat` readings over one second. Count
+idle plus iowait as available, include steal as unavailable, and do not add guest
+counters a second time. Linux iowait accounting can decrease or be imprecise;
+any counter decrease makes the measurement unknown rather than being clamped.
+Unsupported platforms, untrusted host visibility, Python CPU-count overrides,
+malformed probes and invalid numbers fail closed. Native probes have bounded
+output and timeouts; diagnostics never include raw output or exception text.
 
-Observe CPU headroom before each launch and again after bounded foreground waits
-while pressure prevents launches. Healthy existing workers can complete; CPU
-pressure never authorizes killing foreign or owned jobs. The memory watcher and
-2 GiB emergency cleanup rule remain in force throughout owned work. Neither CPU
-nor memory sampling can guarantee against sudden unrelated host load.
+Apple's native formatter emits the fractional field as an integer number of
+hundredths without zero-padding. Decode that field accordingly: `16.8` represents
+16.08 percent in this output. Treating it as an ordinary decimal can falsely
+reject a valid interval or misreport idle capacity. Keep the selected interval's
+shape, numeric bounds and total-consistency checks; do not compensate by scaling
+values or widening an arbitrary tolerance.
 
-Source: [Python load average and CPU count](https://docs.python.org/3.11/library/os.html#os.getloadavg).
+### Short spikes and sustained pressure
+
+- First complete reading at or below 80 percent: admit immediately.
+- First reading above 80 percent: defer this launch and observe consecutive
+  short intervals until one fixed monotonic deadline 60 seconds later.
+- Two consecutive complete readings at or below 80 percent recover within that
+  deadline. A temporary dip never resets or extends the deadline.
+- At the deadline, return busy. Finish only an already-running bounded probe
+  and cleanup; that can delay return, but cannot permit admission after expiry.
+- Refresh memory between observations. Unknown visibility or the 2 GiB floor
+  ends waiting immediately; the independent memory supervisor keeps its existing
+  protective response. The 4 GiB warning still permits otherwise valid admission.
+
+A fresh invocation can wait again, but it never admits while CPU remains high.
+No cross-process history, background service, hook or separate resource ledger
+is needed. The 60-second default tolerates bursts before returning busy; it does
+not assert that every instant between samples was observed or that 60 seconds
+is a universal industry threshold.
+
+`sample(memory)` may now wait during pressure. Keep cancellation and the existing
+memory owner active; never hold a resource lock that prevents owner cleanup while
+waiting. Recheck time-sensitive evidence and admission at the actual launch
+boundary after waiting. `admits(observation)` remains pure and nonblocking: it
+revalidates the method, physical-host visibility, values and final timestamps.
+Samples older than 60 seconds, future timestamps and prior load-method records
+are rejected. Snapshot exits 0 only for valid normal headroom and 75 otherwise.
+Frozen consumers adopt the new method explicitly at quiescence and keep previous
+trial evidence. Do not replace pinned helpers or silently relabel old observations.
+
+Classify the complete proposed launch, including combined selectors, startup/build
+work and worker concurrency. A lightweight classification requires comparable
+observed evidence for that scope; measurements of a smaller constituent do not
+establish the cost of a larger batch. When comparable evidence is unavailable,
+obtain fresh admission through this shared guard before launching. Retain
+observed cost in existing task context; add no separate ledger or workload-duration
+threshold. Observe CPU again after bounded foreground waits when launches remain
+blocked, rather than busy-polling.
+
+Healthy work already running may finish. This admission helper neither monitors
+nor kills running jobs for CPU usage. Reduce future concurrency through existing
+owners; do not introduce abrupt CPU-only cancellation. Memory supervision and the
+immediate 2 GiB emergency rule remain active independently throughout owned work.
+Neither sampled CPU nor memory controls provide a physical resource reservation.
+
+Sources:
+
+- [Apple Activity Monitor CPU](https://support.apple.com/guide/activity-monitor/view-cpu-activity-actmntr43452/mac)
+  distinguishes system, user and idle capacity.
+- [Apple top manual](https://raw.githubusercontent.com/apple-oss-distributions/top/main/top.1)
+  and [implementation](https://raw.githubusercontent.com/apple-oss-distributions/top/main/libtop.c)
+  define native sampling and CPU counters.
+- [Apple CPU percentage formatting](https://raw.githubusercontent.com/apple-oss-distributions/top/1e3b6cace1cbca04536cf325da9adc7389a27e8f/globalstats.c)
+  defines the integer-hundredths fields consumed by the macOS parser.
+- [Linux proc documentation](https://docs.kernel.org/filesystems/proc.html)
+  defines CPU accounting and iowait limitations.
+- [Google SRE overload handling](https://sre.google/sre-book/handling-overload/)
+  smooths bursts before rejecting sustained excess work.
+- [Prometheus pending duration](https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/)
+  requires persistence before action; it does not prescribe the selected defaults.

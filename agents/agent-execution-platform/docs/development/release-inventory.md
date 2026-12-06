@@ -43,7 +43,11 @@ Tests compare shared closure criteria with the existing independent design
 predicate in `tools/design-validation`, without adding that package to runtime
 dependencies or treating its observation flags as authority. Unit seams are
 explicitly limited to declared closure tests. With `AEP_COSIGN_EXECUTABLE` set,
-the native composition case performs actual signature verification over the
-existing public signed fixture, checks current exact catalog/schema bytes and
-rejects substituted catalog bytes. Without the local pinned tool, that case
-explicitly skips; no artifact-byte or deployment qualification is inferred.
+the retained native composition case verifies the existing public signed fixture
+against its original exact schema bytes. Substituting today's canonical schema
+fails that original binding. A separate native case creates a fresh signature
+binding the current canonical schema, removes its temporary private key before
+product verification and rejects subsequent schema tampering. Both preserve the
+distinction between authenticated declarations and artifact/evidence/runtime
+qualification. Without the local pinned tool, native cases explicitly skip;
+their skipped results do not establish cryptographic proof.

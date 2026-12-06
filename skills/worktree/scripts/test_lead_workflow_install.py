@@ -19,7 +19,6 @@ from test_local_workflow_install import (
     INSTALLER,
     LEAD_CLOSURE,
     REQUIRED,
-    SDLC_REQUIRED,
     SKILLS,
 )
 
@@ -174,7 +173,10 @@ class LeadWorkflowInstallTests(unittest.TestCase):
         )
         # Ordinary Implement has no source-side SDLC or retired runner closure.
         self.assertFalse(any(self.root.glob("sdlc-*")))
-        for relative in SDLC_REQUIRED:
+        for relative in (
+            "implement/references/lead-workflow.md",
+            "implement/references/objective-contract.md",
+        ):
             self.assertFalse((self.root / relative).exists())
         for host, settings_name in (
             ("codex", "hooks.json"),
@@ -371,6 +373,26 @@ class LeadWorkflowInstallTests(unittest.TestCase):
                 hook_environment.pop("SKILLS_SESSION_ID", None)
                 if host == "codex":
                     hook_environment["CODEX_THREAD_ID"] = "fixture-native"
+                # Execute the actual installed local classifier without starting
+                # a workflow or importing its SQLite runtime.
+                shell_probe = "\n".join((
+                    "import runpy, sys",
+                    "from pathlib import Path",
+                    "from types import SimpleNamespace",
+                    "hook = runpy.run_path(sys.argv[1])",
+                    "check = hook['_local_shell_reason']",
+                    "context = SimpleNamespace(role='lead')",
+                    "assert check(context, sys.argv[3], Path(sys.argv[2]), primary_lead=True) is None",
+                    "assert check(context, sys.argv[3] + 'sudo touch x', Path(sys.argv[2]), primary_lead=True)",
+                ))
+                prose = "python3 - <<'PY'\ntext = '''A fixture's note\nwithout effects.'''\nprint(text)\nPY\n"
+                probe = subprocess.run(
+                    ["python3", "-B", "-c", shell_probe,
+                     str(home / "hooks/pre_tool_use_sdlc_policy.py"), str(project), prose],
+                    env=hook_environment, cwd=project, capture_output=True,
+                    text=True, timeout=15, check=False,
+                )
+                self.assertEqual(probe.returncode, 0, probe.stdout + probe.stderr)
                 for event, tool_name, tool_input in (
                     ("PreToolUse", "Bash", {"command": "printf harmless"}),
                     ("PreToolUse", "Skill", {"skill": "implement"}),

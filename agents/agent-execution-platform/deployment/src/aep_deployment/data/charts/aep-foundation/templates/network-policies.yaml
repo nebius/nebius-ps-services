@@ -1,0 +1,10 @@
+{{- include "aep-foundation.validate" . -}}
+{{- range $role := list "control" "integrations" "data" "temporal" "observability" }}
+---
+{{ dict "apiVersion" "networking.k8s.io/v1" "kind" "NetworkPolicy" "metadata" (dict
+  "name" "aep-foundation-default-deny"
+  "namespace" (index $.Values.namespaces $role).name
+  "labels" (include "aep-foundation.labels" $ | fromJson)
+  "annotations" (include "aep-foundation.annotations" $ | fromJson)
+) "spec" (dict "podSelector" (dict) "policyTypes" (list "Ingress" "Egress") "ingress" (list) "egress" (list)) | toPrettyJson }}
+{{- end }}

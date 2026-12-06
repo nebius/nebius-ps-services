@@ -50,12 +50,13 @@ def test_callback_independently_denies_before_credential_or_identity_use(connect
     domain = SimpleNamespace(pool=MagicMock(), secret=object())
     db = domain.pool.connection.return_value.__enter__.return_value
     db.execute.side_effect = [
+        Mock(fetchone=Mock(return_value=("transaction-envelope",))),
         Mock(fetchone=Mock(return_value=("transaction-envelope", 1))),
         Mock(fetchone=Mock(return_value=(connection, {}, object()))),
     ]
     issuer = SimpleNamespace(request=AsyncMock())
     credentials = SimpleNamespace(borrow=Mock())
-    unseal = Mock(return_value={"tenant_id": "tenant"})
+    unseal = Mock(side_effect=[{"tenant_id": "tenant"}, {"purpose": "login"}])
     seal = Mock()
     monkeypatch.setattr(auth, "unseal", unseal)
     monkeypatch.setattr(auth, "seal", seal)
@@ -75,9 +76,20 @@ def test_callback_independently_denies_before_credential_or_identity_use(connect
     assert rejected.value.status_code == 503
     issuer.request.assert_not_awaited()
     credentials.borrow.assert_not_called()
-    unseal.assert_called_once_with(domain.secret, "state", "state-envelope")
+    assert [invocation.args for invocation in unseal.call_args_list] == [
+        (domain.secret, "state", "state-envelope"),
+        (domain.secret, "login-transaction", "transaction-envelope"),
+    ]
     seal.assert_not_called()
-    assert db.execute.call_count == 2
-    assert db.execute.call_args_list[0].args[0].startswith("DELETE FROM aep.oidc_transactions")
-    assert db.execute.call_args_list[1].args[0].startswith("SELECT connection,profile,")
-    domain.pool.connection.assert_called_once_with()
+    assert db.execute.call_count == 3
+    assert (
+        db.execute.call_args_list[0].args[0].startswith("SELECT payload FROM aep.oidc_transactions")
+    )
+    assert db.execute.call_args_list[0].args[1] == (auth.digest("state-envelope"), "provider")
+    assert db.execute.call_args_list[1].args[0].startswith("DELETE FROM aep.oidc_transactions")
+    assert db.execute.call_args_list[2].args[0].startswith("SELECT connection,profile,")
+    assert domain.pool.connection.call_count == 2
+    assert all(
+        not invocation.args and not invocation.kwargs
+        for invocation in domain.pool.connection.call_args_list
+    )

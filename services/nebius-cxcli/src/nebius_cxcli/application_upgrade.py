@@ -73,6 +73,15 @@ def _intent(manifest):
     return intent
 
 
+def _release_version(version: str) -> str:
+    """Chart version for comparing the live release with the frozen source.
+
+    Flux records an OCI chart as ``<version>+<digest prefix>``. SemVer build
+    metadata does not distinguish versions, so it is ignored here.
+    """
+    return version.removeprefix("v").split("+", 1)[0]
+
+
 @contextmanager
 def prepare_chart_upgrade(cli, source_payload, source_preimage, config, paths, manifest, plan):
     """No project writes: even the transaction's preimages precede artifact resolution."""
@@ -107,8 +116,8 @@ def prepare_chart_upgrade(cli, source_payload, source_preimage, config, paths, m
     observations = observe_application_targets(
         cli, config, paths, observed_manifest, selected, plan=plan
     )
-    live_version = observations[plan.target.target_ref]["release"]["chart_version"].removeprefix(
-        "v"
+    live_version = _release_version(
+        observations[plan.target.target_ref]["release"]["chart_version"]
     )
     existing = _intent(manifest)
     retry = bool(
@@ -118,9 +127,9 @@ def prepare_chart_upgrade(cli, source_payload, source_preimage, config, paths, m
     )
     if retry:
         require_same_upgrade_target(existing["source_observation"], observations)
-    allowed = {plan.current_version.removeprefix("v")}
+    allowed = {_release_version(plan.current_version)}
     if retry:
-        allowed.add(existing["source_version"].removeprefix("v"))
+        allowed.add(_release_version(existing["source_version"]))
     if live_version not in allowed:
         raise ValueError("Live chart version differs from the frozen upgrade source")
     stage = staged_generated_paths(paths)

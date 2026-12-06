@@ -98,6 +98,24 @@ def prepare(
         raise RuntimeError("Retirement tailnet differs from its owner")
     module = asset(owner.executor.manifest, row["instance_id"])["module_name"]
     expected = addresses(module, row)
+
+    def placement(field: str) -> str:
+        """Resolve the gateway network or subnet ID.
+
+        A gateway bound to a VPC component has no literal ID in its inputs; the
+        deployment journal recorded the resolved one for every member.
+        """
+        literal = inputs.get(field)
+        if literal:
+            return str(literal)
+        recorded = {member.get(field) for member in record["members"].values() if member.get(field)}
+        if len(recorded) != 1:
+            raise RuntimeError(
+                f"Tailscale retirement cannot resolve the gateway {field}: it is bound to a VPC "
+                "component and the deployment record does not hold one consistent value"
+            )
+        return str(next(iter(recorded)))
+
     entries = record.setdefault("resources", {})
     candidates = dict(entries)
     state_by_address = {}
@@ -157,22 +175,21 @@ def prepare(
                 raise RuntimeError("Tailscale cloud project or component ownership mismatch")
             if entry["member"] and labels.get("cxcli-member") != entry["member"]:
                 raise RuntimeError("Tailscale cloud member ownership mismatch")
-        if entry["kind"] == "SecurityGroup" and spec.get("network_id") != inputs["network_id"]:
+        if entry["kind"] == "SecurityGroup" and spec.get("network_id") != placement("network_id"):
             raise RuntimeError("Tailscale security group VPC mismatch")
-        if (
-            entry["kind"] == "Allocation"
-            and spec.get("ipv4_public", {}).get("subnet_id") != inputs["subnet_id"]
-        ):
+        if entry["kind"] == "Allocation" and spec.get("ipv4_public", {}).get(
+            "subnet_id"
+        ) != placement("subnet_id"):
             raise RuntimeError("Tailscale allocation subnet mismatch")
     if any(live.values()):
-        subnet = cloud.read("Subnet", inputs["subnet_id"])
-        network = cloud.read("Network", inputs["network_id"])
+        subnet = cloud.read("Subnet", placement("subnet_id"))
+        network = cloud.read("Network", placement("network_id"))
         if (
             not subnet
             or not network
             or subnet["metadata"].get("parent_id") != inputs["parent_id"]
             or network["metadata"].get("parent_id") != inputs["parent_id"]
-            or subnet.get("spec", {}).get("network_id") != inputs["network_id"]
+            or subnet.get("spec", {}).get("network_id") != placement("network_id")
         ):
             raise RuntimeError("Retirement project/network/subnet identity is unresolved")
     outputs = {}
@@ -192,7 +209,7 @@ def prepare(
             interfaces = spec.get("network_interfaces", [])
             if (
                 len(interfaces) != 1
-                or interfaces[0].get("subnet_id") != inputs["subnet_id"]
+                or interfaces[0].get("subnet_id") != placement("subnet_id")
                 or spec.get("boot_disk", {}).get("existing_disk", {}).get("id")
                 != binding.get("boot_disk_id")
                 or interfaces[0].get("public_ip_address", {}).get("allocation_id")
@@ -227,14 +244,14 @@ def prepare(
                         **binding,
                         "public_ip": public["address"],
                         "private_ip": iface.get("ip_address", {}).get("address", ""),
-                        "network_id": inputs["network_id"],
-                        "subnet_id": inputs["subnet_id"],
+                        "network_id": placement("network_id"),
+                        "subnet_id": placement("subnet_id"),
                     }
         known.update(
             binding,
             project_id=inputs["parent_id"],
-            network_id=inputs["network_id"],
-            subnet_id=inputs["subnet_id"],
+            network_id=inputs.get("network_id") or known.get("network_id"),
+            subnet_id=inputs.get("subnet_id") or known.get("subnet_id"),
             member=member,
             vm_absent=vm is None,
         )

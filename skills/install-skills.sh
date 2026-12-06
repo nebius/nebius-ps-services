@@ -24,8 +24,8 @@ set -euo pipefail
 #     non-meaningful timestamp noise is ignored; reruns converge to "Unchanged".
 #   - Source safety: each installed skill writes .install-source-id; existing folders
 #     owned by another source (or unmanaged) are skipped, never overwritten.
-#     Ordinary sources match their physical scope; registered repair worktrees
-#     additionally authenticate repository, claims, owner and sealed revision.
+#     Ordinary registered Git worktrees share their primary catalog identity;
+#     registered repairs additionally authenticate claims and sealed revision.
 #   - Scoped cleanup: per-source manifests remove stale skills only when the recorded
 #     owner matches the current SOURCE_ID.
 #     A --skill selection keeps that full-catalog identity and performs no stale
@@ -154,7 +154,7 @@ source = Path(sys.argv[1])
 lead_entries = {"implement"}
 dependencies = {
     "implement", "global-context-management", "maintain-project-specs",
-    "align", "code-review", "apply-security", "linter",
+    "align", "code-review", "apply-security", "linter", "commit",
 }
 filtered = set(sys.argv[2:])
 single = (source / "SKILL.md").is_file()
@@ -194,7 +194,10 @@ required = (
     "global-context-management/scripts/host_load.py",
 )
 if "implement" in entries:
-    required += ("implement/references/implementation-loop.md",)
+    required += ("implement/references/implementation-loop.md",
+                 "implement/references/worktree-cleanup.md",
+                 "commit/scripts/commit_transaction.py",
+                 "commit/scripts/implement_local.py")
 required += tuple(name + "/SKILL.md" for name in sorted(closure))
 for name in required:
     path = source / name
@@ -212,7 +215,7 @@ preflight_local_workflow_destinations() {
   local source="$1" destination="$2" selected=0 name target owner
   local dependencies=(
     implement implement-test worktree global-context-management
-    maintain-project-specs align code-review apply-security linter
+    maintain-project-specs align code-review apply-security linter commit
   )
   for name in implement worktree; do
     if skill_selected "${name}" && [[ -f "${source}/${name}/SKILL.md" ]]; then
@@ -247,6 +250,7 @@ show_usage() {
   printf '%s\n' 'Combined installation refreshes exact managed registrations automatically; unchanged reruns add no backups.'
   printf '%s\n' '  --agent codex|claude  Select the agent (default: codex).'
   printf '%s\n' '  --skill NAME         Repeat to select skill folders from a full source catalog (combined mode only).'
+  printf '%s\n' '  Implement also requires commit in its selected instruction dependency closure.'
   # shellcheck disable=SC2016
   printf '%s\n' 'Claude uses ${CLAUDE_CONFIG_DIR:-~/.claude}/skills, hooks/, and settings.json.'
   printf '%s\n' 'Example: ./install-skills.sh --agent claude'
@@ -460,6 +464,10 @@ source_owns_skill() {
   [[ "${recorded_source}" == local:/* && "${selected_source}" == local:/* ]] || return 1
 
   recorded_dir="${recorded_source#local:}"
+  if python3 -B "${SCRIPT_DIR}/global-context-management/scripts/installer_source_identity.py" \
+      owns-skill "${recorded_dir}" "${skill_dir}"; then
+    return 0
+  fi
   if [[ ! -f "${recorded_dir}/SKILL.md" ]]; then
     recorded_dir="${recorded_dir}/$(basename "${skill_dir}")"
   fi
@@ -2908,9 +2916,11 @@ else
   # A registered run repair may only produce its immutable bundle. Installing
   # it globally would change helpers underneath unrelated active sessions.
   if ! python3 -B - "${SCRIPT_DIR}/worktree/scripts" "${SRC_DIR}" <<'PY_REPAIR'
-import pathlib, subprocess, sys
+import os, pathlib, subprocess, sys
 source = pathlib.Path(sys.argv[2])
-probe = subprocess.run(["git", "-C", str(source), "rev-parse", "--show-toplevel", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True)
+environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+environment.update(GIT_OPTIONAL_LOCKS="0", GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+probe = subprocess.run(["git", "--no-optional-locks", "-C", str(source), "rev-parse", "--show-toplevel", "--path-format=absolute", "--git-common-dir"], env=environment, capture_output=True, text=True)
 if probe.returncode == 0:
     root, common = probe.stdout.splitlines()
     records = list((pathlib.Path(common) / "workflow-repairs").glob("*.json"))
@@ -2932,6 +2942,10 @@ PY_REPAIR
     log_error "Registered run repairs must use --build-runtime-bundle; global activation belongs to setup."
     exit 1
   fi
+  # Bind ordinary linked checkouts to a durable, registered primary source.
+  # The retained repair guard above runs first and is not bypassed by an alias.
+  SOURCE_ID="local:$(python3 -B "${SCRIPT_DIR}/global-context-management/scripts/installer_source_identity.py" \
+    canonical-source "${SRC_DIR}")"
 fi
 
 require_command "python3" "for installation preflight"

@@ -341,8 +341,12 @@ def terraform_evidence(subject: Mapping, directory: Path) -> dict:
                 "version": module.get("Version"),
                 "files": files,
             }
+    # Use the same managed binary that validated this tree. A bare `terraform`
+    # is absent from PATH on a clean CI runner, where cxcli downloads its own.
+    from .managed_tools import resolve_terraform_binary
+
     tool = kubernetes_process.run(
-        ["terraform", "version", "-json"],
+        [resolve_terraform_binary(), "version", "-json"],
         cwd=directory,
         capture_output=True,
         text=True,

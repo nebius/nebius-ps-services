@@ -1,0 +1,391 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "status": {
+      "const": "design-only"
+    },
+    "platforms": {
+      "const": [
+        "linux/amd64"
+      ]
+    },
+    "pin_authority": {
+      "const": "ReleaseManifest"
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "image",
+              "chart",
+              "wheel",
+              "skill_bundle",
+              "policy",
+              "schema",
+              "tool",
+              "codec",
+              "dataset"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "first_party",
+              "upstream_vendor",
+              "upstream_community",
+              "upstream_assembly"
+            ]
+          },
+          "qualification": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "status": {
+            "const": "not-run"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "origin",
+          "qualification",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 500,
+      "uniqueItems": true
+    },
+    "runtime_profiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "identity": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "configuration": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "secret_interface": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "health": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "shutdown": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "writable_paths": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "storage": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "network": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "resource_qualification": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "id",
+          "identity",
+          "configuration",
+          "secret_interface",
+          "health",
+          "shutdown",
+          "writable_paths",
+          "storage",
+          "network",
+          "resource_qualification"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 500,
+      "uniqueItems": true
+    },
+    "workloads": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "component_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^C-[0-9]{2}$"
+            },
+            "minItems": 1,
+            "maxItems": 500,
+            "uniqueItems": true
+          },
+          "artifact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "minItems": 0,
+            "maxItems": 500,
+            "uniqueItems": true
+          },
+          "chart_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "owner": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "release_instances": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "Deployment",
+              "Resources",
+              "Operator",
+              "OperatorResources",
+              "StatefulSet",
+              "Job",
+              "Pod",
+              "DaemonSet",
+              "Tool",
+              "Content",
+              "External"
+            ]
+          },
+          "condition": {
+            "type": "string",
+            "enum": [
+              "baseline",
+              "temporal_ui",
+              "cnpg_field_gap",
+              "diagnostic_mcp",
+              "sites",
+              "self_hosted",
+              "observability_provisioning"
+            ]
+          },
+          "runtime_profile": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entrypoint": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "acceptance_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "minItems": 1,
+            "maxItems": 500,
+            "uniqueItems": true
+          },
+          "node_pool": {
+            "enum": [
+              "core-services",
+              "task-runners"
+            ]
+          },
+          "replicas": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sizing_basis": {
+            "enum": [
+              "development-example-not-fleet-limit",
+              "per-run-runtime-unqualified"
+            ]
+          },
+          "max_runs_per_pod": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "restart_policy": {
+            "type": "string",
+            "enum": [
+              "Never",
+              "Always"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "component_ids",
+          "artifact_ids",
+          "chart_id",
+          "owner",
+          "release_instances",
+          "kind",
+          "condition",
+          "runtime_profile",
+          "entrypoint",
+          "acceptance_ids"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 500,
+      "uniqueItems": true
+    },
+    "resource_ownership": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "chart_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lifecycle_owner": {
+            "enum": [
+              "chart",
+              "project-lifecycle"
+            ]
+          }
+        },
+        "required": [
+          "scope",
+          "chart_id",
+          "lifecycle_owner"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "lifecycle_owner": {
+                  "const": "chart"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "chart_id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "chart_id": {
+                  "type": "null"
+                },
+                "scope": {
+                  "const": "project-execution-namespaces-baseline-policy-quotas"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 500,
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "schema_version",
+    "status",
+    "platforms",
+    "pin_authority",
+    "artifacts",
+    "runtime_profiles",
+    "workloads",
+    "resource_ownership"
+  ],
+  "additionalProperties": false
+}

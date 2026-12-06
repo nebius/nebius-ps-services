@@ -237,6 +237,38 @@ def test_update_ssh_jumphost_rejects_unknown_or_mismatched_host_identity(
     assert f"UserKnownHostsFile={known_hosts.resolve()}" in calls[0]
 
 
+def test_update_ssh_jumphost_explains_last_cidr_lockout_refusal(
+    trusted_gateway_hosts: Path,
+) -> None:
+    component = select_ssh_jumphost_component(_ssh_jumphost_payload())
+
+    def fail_run(cmd: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+        raise subprocess.CalledProcessError(
+            1,
+            cmd,
+            stderr="refusing to remove every SSH source CIDR; add a replacement first\nsecret-like",
+        )
+
+    with pytest.raises(RuntimeError) as raised:
+        update_ssh_jumphost_allowed_cidrs(
+            SshJumphostAllowedCidrRequest(
+                component=component,
+                public_ip="203.0.113.10",
+                ssh_user="ubuntu",
+                ssh_private_key=None,
+                ssh_known_hosts_file=trusted_gateway_hosts,
+                operation="remove",
+                allowed_cidrs=("198.51.100.0/24",),
+            ),
+            run_command=fail_run,
+        )
+
+    message = str(raised.value)
+    assert "last allowed SSH source CIDR" in message
+    assert "Add a replacement CIDR first" in message
+    assert "secret-like" not in message
+
+
 def test_ssh_jumphost_command_adds_allowed_cidrs_from_comma_separated_list(
     tmp_path: Path,
     monkeypatch,

@@ -6,9 +6,11 @@ import time
 import pytest
 
 from nebius_cxcli.soperator_fast_readiness import (
+    FastReadinessNotSettled,
     FastSlurmReadiness,
     active_workers,
     preflight_fast_workers,
+    settled_smoke_groups,
     smoke_groups,
     verify_registered_workers,
 )
@@ -954,3 +956,53 @@ def test_completed_revalidation_never_submits_or_cancels(tmp_path, damage):
     assert slurm.submits == 1
     assert not slurm.cancels
     assert instance.path.read_bytes() == before
+
+
+def test_admission_rereads_a_transient_view_until_it_settles():
+    nodes = "NodeName=gpu-0 State=IDLE SlurmdStartTime=2026-01-01"
+    restarting = "NodeName=gpu-0 State=IDLE SlurmdStartTime=Unknown"
+    partitions = "PartitionName=main State=UP Hidden=NO Nodes=gpu-0"
+    views = iter(
+        [
+            ({"gpu-0": True}, restarting, partitions),
+            ({"gpu-0": True}, nodes, "PartitionName=main State=UP Hidden=NO Nodes="),
+            ({"gpu-0": True}, nodes, partitions),
+        ]
+    )
+    waits = []
+
+    groups = settled_smoke_groups(
+        lambda: next(views), values=VALUES, clock=lambda: 0.0, sleep=waits.append
+    )
+
+    assert groups == [{"partition": "main", "gpu": True, "workers": ["gpu-0"]}]
+    assert len(waits) == 2
+
+
+def test_admission_settle_window_is_bounded_and_keeps_the_last_reason():
+    nodes = "NodeName=gpu-0 State=IDLE SlurmdStartTime=2026-01-01"
+    ticks = iter([0.0, 100.0, 181.0])
+    reads = []
+
+    def observe():
+        reads.append(1)
+        return {"gpu-0": True}, nodes, "PartitionName=main State=DOWN Hidden=NO Nodes=gpu-0"
+
+    with pytest.raises(FastReadinessNotSettled, match="no enabled ordinary partition"):
+        settled_smoke_groups(
+            observe, values=VALUES, clock=lambda: next(ticks), sleep=lambda _seconds: None
+        )
+    assert len(reads) == 2
+
+
+def test_admission_does_not_wait_on_a_non_transient_rejection():
+    drained = "NodeName=gpu-0 State=IDLE+DRAIN SlurmdStartTime=2026-01-01"
+    reads = []
+
+    def observe():
+        reads.append(1)
+        return {"gpu-0": True}, drained, "PartitionName=main State=UP Hidden=NO Nodes=gpu-0"
+
+    with pytest.raises(RuntimeError, match="not schedulable"):
+        settled_smoke_groups(observe, values=VALUES, clock=lambda: 0.0, sleep=lambda _s: None)
+    assert len(reads) == 1

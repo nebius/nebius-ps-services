@@ -90,9 +90,7 @@ def row_input_bindings(
         if not target_path:
             raise ValueError(f"{field_label}.bindings entries must use non-empty target paths")
         if not target_path.startswith("inputs."):
-            raise ValueError(
-                f"{field_label}.bindings.{target_path} must target an inputs.* path"
-            )
+            raise ValueError(f"{field_label}.bindings.{target_path} must target an inputs.* path")
         if not isinstance(raw_spec, Mapping):
             raise ValueError(f"{field_label}.bindings.{target_path} must be a mapping")
 
@@ -104,7 +102,9 @@ def row_input_bindings(
             )
 
         source_instance_raw = str(raw_spec.get("source_instance") or "").strip()
-        source_instance = normalize_component_token(source_instance_raw) if source_instance_raw else None
+        source_instance = (
+            normalize_component_token(source_instance_raw) if source_instance_raw else None
+        )
         if source_instance is not None and not INSTANCE_ID_PATTERN.fullmatch(source_instance):
             raise ValueError(
                 f"{field_label}.bindings.{target_path}.source_instance must use lowercase letters, "

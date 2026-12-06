@@ -453,6 +453,11 @@ def test_observe_compares_resolved_settings_without_changing_generation(
     )
     monkeypatch.setattr(source, "observe_adapter", lambda *a, **kw: {})
     monkeypatch.setattr(source, "verify_source_projection", lambda *a, **kw: payload)
+    monkeypatch.setattr(
+        source,
+        "bind_observed_release_repository",
+        lambda *a, **kw: calls.append("bind-repository"),
+    )
     executor = deployment_cli._CliDeploymentExecutor(
         payload, SimpleNamespace(), {}, options=deployment_cli.DeployOptions(), lease=None
     )
@@ -574,6 +579,7 @@ def test_source_roundtrip_also_requires_independent_protected_resource_match(
     monkeypatch.setattr(
         "nebius_cxcli.soperator_release.load_soperator_release_snapshot", lambda _: _RELEASE
     )
+    monkeypatch.setattr(source, "installed_release_defaults", lambda _release: {})
     monkeypatch.setattr(
         "nebius_cxcli.flux_ops.stable_soperator_documents", lambda docs, releases: docs
     )
@@ -597,3 +603,163 @@ def test_source_roundtrip_also_requires_independent_protected_resource_match(
         source.verify_source_projection(cli, source_config, **kwargs)
         assert physical == [True]
     assert len(cleaned) == 2
+
+
+@pytest.mark.parametrize(
+    ("configs", "fenced"),
+    [
+        (["Default=YES MaxTime=INFINITE State=DOWN", "Hidden=YES State=DOWN"], True),
+        (["Default=YES State=UP", "Hidden=YES State=DOWN"], False),
+        (["Default=YES MaxTime=INFINITE"], False),
+        ([], False),
+    ],
+)
+def test_live_partition_fence_is_reported_only_when_every_partition_is_down(configs, fenced):
+    upstream = {
+        "slurmCluster": {
+            "overrideValues": {
+                "partitionConfiguration": {
+                    "configType": "structured",
+                    "partitions": [
+                        {"name": f"p{index}", "config": config_text}
+                        for index, config_text in enumerate(configs)
+                    ],
+                }
+            }
+        }
+    }
+
+    assert source.live_partitions_fenced(upstream) is fenced
+    assert source.live_partitions_fenced({}) is False
+
+
+def test_fenced_live_partitions_explain_the_unfinished_operation(tmp_path, monkeypatch):
+    def reject(**_kwargs):
+        if calls:
+            raise ValueError(
+                "Fast readiness requires an enabled ordinary partition for each NodeSet"
+            )
+        calls.append(1)
+        return SimpleNamespace(
+            staged_paths=SimpleNamespace(reports_dir=tmp_path), cleanup=lambda: None
+        )
+
+    calls: list[int] = []
+    upstream = {
+        "slurmCluster": {
+            "overrideValues": {
+                "partitionConfiguration": {
+                    "partitions": [{"name": "gpu", "config": "Default=YES State=DOWN"}]
+                }
+            }
+        }
+    }
+    monkeypatch.setattr(source, "soperator_target", lambda _source: ("mk8s", {"values": {}}))
+    monkeypatch.setattr(
+        "nebius_cxcli.deployment_live_values.physical_values", lambda values, _adapter: values
+    )
+    monkeypatch.setattr(
+        "nebius_cxcli.deployment_live_values.authored_values",
+        lambda values, _upstream, _adapter, release, release_defaults: values,
+    )
+    monkeypatch.setattr(
+        "nebius_cxcli.soperator_release.load_soperator_release_snapshot",
+        lambda _path: SimpleNamespace(release="4.1.5"),
+    )
+    monkeypatch.setattr(source, "installed_release_defaults", lambda _release: {})
+    cli = SimpleNamespace(_render_soperator_upgrade_admission=reject)
+
+    with pytest.raises(RuntimeError, match="unfinished install or maintenance operation"):
+        source.verify_source_projection(
+            cli,
+            {},
+            paths=SimpleNamespace(config_path=tmp_path / "config.yaml"),
+            target_ref="mk8s",
+            upstream=upstream,
+            adapter={},
+            kube_env={},
+        )
+
+
+def test_observed_source_takes_the_repository_of_the_installed_release(monkeypatch):
+    observed = {"apps": {"charts": [{"id": "soperator", "version": "4.1.5", "repo": "new"}]}}
+    row = observed["apps"]["charts"][0]
+    asked = []
+    frozen = SimpleNamespace(
+        snapshot=SimpleNamespace(chart_oci_url=lambda key: asked.append(key) or "oci://old/chart")
+    )
+    monkeypatch.setattr(source, "soperator_target", lambda _source: ("mk8s", row))
+    monkeypatch.setattr(
+        "nebius_cxcli.soperator_release_resolver.current_frozen_soperator_release",
+        lambda version, target_ref: frozen if (version, target_ref) == ("4.1.5", "mk8s") else None,
+    )
+
+    source.bind_observed_release_repository(observed, target_ref="mk8s")
+
+    assert row["repo"] == "oci://old/chart"
+    assert asked == ["umbrella"]
+    with pytest.raises(RuntimeError, match="does not match current deployment"):
+        source.bind_observed_release_repository(observed, target_ref="other")
+
+
+def test_observed_topology_keeps_the_authored_node_group_order():
+    desired = config()
+    component = desired["infra"]["components"][0]
+    component["inputs"]["node_groups"] = {"system": {}, "accounting": {}, "gone": {}}
+    shape = {"template": {"resources": {"platform": "cpu-e2", "preset": "2vcpu-8gb"}}}
+    resources = [
+        {
+            "address": "module.cluster.cluster.main",
+            "type": "nebius_mk8s_v1_cluster",
+            "values": {
+                "name": "live",
+                "parent_id": "project",
+                "control_plane": {"subnet_id": "subnet", "version": "1.31"},
+            },
+        },
+        {
+            "address": "module.cluster.network.main",
+            "type": "nebius_vpc_v1_network",
+            "values": {"id": "network"},
+        },
+        *(
+            {
+                "address": f'module.cluster.groups["{key}"]',
+                "type": "nebius_mk8s_v1_node_group",
+                "index": key,
+                "values": {"name": key, "fixed_node_count": 1, **shape},
+            }
+            for key in ("accounting", "extra", "system")
+        ),
+    ]
+
+    restored = source.project_observed_source(
+        desired,
+        target_ref="cluster",
+        resources=resources,
+        owned_modules={"cluster"},
+        live_release="1.22.3",
+        live_values={},
+        terraform={},
+    )
+
+    groups = restored["infra"]["components"][0]["inputs"]["node_groups"]
+    assert list(groups) == ["system", "accounting", "extra"]
+
+
+def test_selector_requirement_value_order_does_not_change_the_observed_source():
+    def values(order):
+        return {
+            "k8sNodeFilters": [
+                {"matchExpressions": [{"key": "group", "operator": "In", "values": list(order)}]}
+            ],
+            "partitions": ["b", "a"],
+        }
+
+    assert source._selector_sets_canonical(values("sa")) == source._selector_sets_canonical(
+        values("as")
+    )
+    assert source._selector_sets_canonical(values("sa")) != source._selector_sets_canonical(
+        values("sx")
+    )
+    assert source._selector_sets_canonical(values("sa"))["partitions"] == ["b", "a"]

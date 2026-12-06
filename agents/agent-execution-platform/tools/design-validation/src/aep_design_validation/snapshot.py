@@ -9,6 +9,16 @@ import re
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
+import aep_deployment
+import aep_deployment.plan
+
+# Exact first-party code executed by the complete-plan predicates. Those functions
+# use only their captured arguments and the standard library, with no resource I/O.
+DEPLOYMENT_MODULES = {
+    "deployment/src/aep_deployment/__init__.py": aep_deployment,
+    "deployment/src/aep_deployment/plan.py": aep_deployment.plan,
+}
+
 
 class InvalidInput(ValueError):
     """An input violates the validation contract."""
@@ -79,6 +89,15 @@ class Snapshot:
                 if not path.resolve().is_relative_to(self.root):
                     raise InvalidInput(f"Input outside selected project: {relative}")
                 names.append(relative.as_posix())
+        for name in DEPLOYMENT_MODULES:
+            path = self.root / name
+            if any((self.root / part).is_symlink() for part in (Path(name), *Path(name).parents)):
+                raise InvalidInput(f"Symlink in validation inputs: {name}")
+            if not path.is_file():
+                raise InvalidInput(f"Missing first-party validation input: {name}")
+            if not path.resolve().is_relative_to(self.root):
+                raise InvalidInput(f"Input outside selected project: {name}")
+            names.append(name)
         return sorted(names)
 
     def path(self, name):

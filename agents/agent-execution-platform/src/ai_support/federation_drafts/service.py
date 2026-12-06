@@ -13,6 +13,11 @@ from starlette.concurrency import run_in_threadpool
 
 from ai_support.contracts import canonical_json
 from ai_support.domain import fail, identifier
+from ai_support.federation_drafts.credentials import (
+    absent_credential,
+    credential_metadata,
+    unresolved_location,
+)
 from ai_support.login_connections import (
     LoginContractError,
     derive_callback,
@@ -37,9 +42,11 @@ def validate_text(value):
 
 
 class FederationDrafts:
-    def __init__(self, db, domain, session, profiles, origin):
+    def __init__(self, db, domain, session, profiles, origin, testing, activation):
         self.db, self.domain, self.session = db, domain, session
         self.tenant, self.profiles, self.origin = session["tenant_id"], profiles, origin
+        self.testing = testing
+        self.activation = activation
 
     def profile(self, identity):
         if self.profiles is None:
@@ -53,18 +60,23 @@ class FederationDrafts:
         return f"/v1/tenants/{quote(self.tenant, safe='')}/access/identity-providers/{quote(identity, safe='')}"
 
     @staticmethod
-    def record(candidate, runtime):
+    def record(candidate, runtime, metadata=None, status=None):
         result = copy.deepcopy(candidate)
         # These fields belong to the active identity/credential owner, not a candidate edit.
-        for key in ("active_revision", "first_activated_at", "credential"):
+        for key in ("active_revision", "first_activated_at"):
             result[key] = copy.deepcopy(runtime[key])
+        result["credential"] = (
+            credential_metadata(metadata, status) if metadata is not None else absent_credential()
+        )
         return result
 
     def select(self):
         return (
-            "SELECT i.identity_provider_id,r.record,i.connection FROM aep.identity_providers i "
+            "SELECT i.identity_provider_id,r.record,i.connection,c.metadata,c.status FROM aep.identity_providers i "
             "JOIN aep.federation_revisions r ON r.tenant_id=i.tenant_id "
             "AND r.identity_provider_id=i.identity_provider_id AND r.revision=i.candidate_revision "
+            "LEFT JOIN aep.federation_credentials c ON c.tenant_id=i.tenant_id "
+            "AND c.identity_provider_id=i.identity_provider_id AND c.generation=i.candidate_credential_generation "
             "WHERE i.tenant_id=%s "
         )
 
@@ -76,7 +88,14 @@ class FederationDrafts:
         ).fetchone()
         if row is None:
             fail(404)
-        return self.record(row[1], row[2])
+        record = self.record(row[1], row[2], row[3], row[4])
+        return self.project(identity, record)
+
+    def project(self, identity, record):
+        result = self.activation.project(self.db, self.tenant, identity, record)
+        if result["state"] == "active":
+            return result
+        return self.testing.project(self.db, self.tenant, identity, result)
 
     def listing(self, page):
         rows: list[tuple[bytes, dict[str, object]]] = []
@@ -88,8 +107,8 @@ class FederationDrafts:
                 "ORDER BY sha256(convert_to(i.identity_provider_id,'UTF8')) LIMIT %s",
                 (self.tenant, page.after, page.limit + 1),
             )
-            for identity, candidate, runtime in results:
-                record = self.record(candidate, runtime)
+            for identity, candidate, runtime, metadata, status in results:
+                record = self.project(identity, self.record(candidate, runtime, metadata, status))
                 size = (
                     len(json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode()) + 1
                 )
@@ -195,7 +214,8 @@ class FederationDrafts:
                 (self.tenant, identity, record["revision"], Jsonb(record), Jsonb(document)),
             )
             self.db.execute(
-                "UPDATE aep.identity_providers SET candidate_revision=%s WHERE tenant_id=%s AND identity_provider_id=%s",
+                "UPDATE aep.identity_providers SET candidate_revision=%s,candidate_credential_generation=NULL "
+                "WHERE tenant_id=%s AND identity_provider_id=%s",
                 (record["revision"], self.tenant, identity),
             )
         event = {
@@ -218,7 +238,9 @@ class FederationDrafts:
         return 200, record, self.location(identity)
 
 
-def install_routes(app, domain, *, profiles, body, query, output, admitted_response, origin):
+def install_routes(
+    app, domain, *, profiles, body, query, output, admitted_response, origin, testing, activation
+):
     base = "/v1/tenants/{tenant_id}/access/identity-providers"
 
     @app.get(base, operation_id="list_federation_connections")
@@ -228,7 +250,9 @@ def install_routes(app, domain, *, profiles, body, query, output, admitted_respo
             page = Page(request, domain.secret, session, visible, "federation-connections", None)
             return output(
                 "FederationConnectionPage",
-                FederationDrafts(db, domain, session, profiles, origin).listing(page),
+                FederationDrafts(
+                    db, domain, session, profiles, origin, testing, activation
+                ).listing(page),
             )
 
     @app.get(base + "/{id}", operation_id="get_federation_connection")
@@ -236,16 +260,22 @@ def install_routes(app, domain, *, profiles, body, query, output, admitted_respo
         query(request)
         with domain.session(request, tenant=tenant_id) as (db, session, _):
             require_manage(session)
-            return output(
+            response = output(
                 "FederationConnection",
-                FederationDrafts(db, domain, session, profiles, origin).get(id),
+                FederationDrafts(db, domain, session, profiles, origin, testing, activation).get(
+                    id
+                ),
             )
+            location = unresolved_location(db, tenant_id, id)
+            if location:
+                response.headers["Location"] = location
+            return response
 
     def save_transaction(request, tenant, value, identity):
         with domain.session(request, tenant=tenant) as (db, session, _):
             key = domain.mutation(request, session, "tenant.federation.manage", origin)
             validate_text(value)
-            service = FederationDrafts(db, domain, session, profiles, origin)
+            service = FederationDrafts(db, domain, session, profiles, origin, testing, activation)
             profile = service.profile(value["provider_profile_id"])
             if identity is None:
                 try:

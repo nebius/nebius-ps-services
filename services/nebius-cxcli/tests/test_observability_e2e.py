@@ -131,13 +131,50 @@ def test_cleanup_uses_uid_precondition(monkeypatch, tmp_path):
     assert calls[-1][1]["preconditions"] == {"uid": "immutable-probe"}
 
 
-def test_managed_identity_requires_explicit_human_profile(monkeypatch):
+def test_managed_identity_uses_human_profile_when_one_is_selected(monkeypatch):
+    calls = []
+    monkeypatch.setenv("NEBIUS_PROFILE", "person")
+    monkeypatch.setattr(
+        "nebius_cxcli.sdk_auth.acquire_operator_access_token",
+        lambda **kwargs: calls.append(kwargs) or "human-token",
+    )
+    monkeypatch.setattr(
+        "nebius_cxcli.sdk_auth.acquire_nebius_access_token",
+        lambda **_kwargs: pytest.fail("the running identity must not replace a human profile"),
+    )
+
+    client = e2e._managed_client()
+
+    assert client.auth.header == "Bearer human-token"
+    assert calls[0]["profile"] == "person" and calls[0]["interactive"] is False
+
+
+@pytest.mark.parametrize("profile", ["", "codex-agent-fixture"])
+def test_managed_identity_falls_back_to_the_running_identity(monkeypatch, profile):
+    monkeypatch.setenv("NEBIUS_PROFILE", profile)
+    monkeypatch.setattr(
+        "nebius_cxcli.sdk_auth.acquire_operator_access_token",
+        lambda **_kwargs: pytest.fail("no human profile was selected"),
+    )
+    monkeypatch.setattr(
+        "nebius_cxcli.sdk_auth.acquire_nebius_access_token", lambda **_kwargs: "runtime-token"
+    )
+
+    assert e2e._managed_client().auth.header == "Bearer runtime-token"
+
+
+def test_preflight_skips_portal_datasource_lookup_without_human_profile(monkeypatch):
     monkeypatch.delenv("NEBIUS_PROFILE", raising=False)
-    with pytest.raises(RuntimeError, match="human Nebius CLI profile"):
-        e2e._managed_client()
-    monkeypatch.setenv("NEBIUS_PROFILE", "codex-agent-fixture")
-    with pytest.raises(RuntimeError, match="human Nebius CLI profile"):
-        e2e._managed_client()
+    monkeypatch.setattr(e2e, "_managed_client", lambda: object())
+    monkeypatch.setattr(
+        e2e,
+        "_managed_datasource",
+        lambda *_args: pytest.fail("the portal needs a human profile"),
+    )
+
+    e2e.preflight(
+        [{"e2e": {"connections": [{"name": "metrics-remote", "auth": "nebius", "url": "u"}]}}]
+    )
 
 
 def test_preflight_failure_replaces_previous_success(monkeypatch, tmp_path):
@@ -335,3 +372,115 @@ def test_generic_deploy_preflight_failure_clears_previous_observability_success(
     with pytest.raises(RuntimeError, match="provider preflight failed"):
         cli._run_deploy_preflight({}, SimpleNamespace(reports_dir=tmp_path), manifest={})
     assert not path.exists()
+
+
+def _managed_contract() -> dict:
+    return {
+        "grafana": [],
+        "connections": [
+            {
+                "name": "metrics-remote",
+                "type": "prometheus",
+                "url": "https://read.example.invalid/prometheus",
+                "auth": "nebius",
+                "uid": "cxcli-metrics",
+            }
+        ],
+    }
+
+
+def test_readers_verify_only_the_backend_without_human_profile(monkeypatch):
+    from contextlib import ExitStack
+    from types import SimpleNamespace
+
+    monkeypatch.delenv("NEBIUS_PROFILE", raising=False)
+    auth = e2e.GrafanaAuth("Bearer runtime-token")
+    monkeypatch.setattr(e2e, "_managed_client", lambda: SimpleNamespace(auth=auth))
+    monkeypatch.setattr(
+        e2e, "_managed_datasource", lambda *_args: pytest.fail("the portal needs a human profile")
+    )
+
+    with ExitStack() as stack:
+        result = e2e.readers(_managed_contract(), stack, {})
+
+    assert [item[0] for item in result] == ["Backend metrics-remote"]
+    assert result[0][2].auth is auth
+
+
+def test_readers_include_the_portal_path_for_a_human_profile(monkeypatch):
+    from contextlib import ExitStack
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("NEBIUS_PROFILE", "person")
+    managed = SimpleNamespace(auth=e2e.GrafanaAuth("Bearer human-token"))
+    monkeypatch.setattr(e2e, "_managed_client", lambda: managed)
+    monkeypatch.setattr(e2e, "_managed_datasource", lambda client, _connection: (client, "uid-1"))
+
+    with ExitStack() as stack:
+        result = e2e.readers(_managed_contract(), stack, {})
+
+    assert [item[0] for item in result] == [
+        "Backend metrics-remote",
+        "Nebius Grafana metrics-remote",
+    ]
+
+
+def test_loki_delivery_query_sets_an_explicit_end(monkeypatch):
+    from urllib.parse import parse_qs
+
+    monkeypatch.setattr(e2e.time, "time_ns", lambda: 2_000_000_000_000)
+
+    path, ndjson = e2e.query_path("loki", {"cxcli_run": "run-1"}, "trace", 1000.0)
+
+    query = parse_qs(path.split("?", 1)[1])
+    assert path.startswith("loki/api/v1/query_range?") and ndjson is False
+    assert query["start"] == ["1000000000000"] and query["end"] == ["2000000000000"]
+
+
+def test_api_client_identifies_itself_to_read_endpoints():
+    import io
+
+    seen = {}
+
+    class Opener:
+        def open(self, request, timeout):
+            seen.update(request.header_items())
+            return io.BytesIO(b"{}")
+
+    client = e2e.GrafanaClient(
+        "https://read.example.invalid/", e2e.GrafanaAuth("Bearer t"), assert_authority=lambda: None
+    )
+    client.opener = Opener()
+
+    assert client.request("GET", "api/v1/query") == {}
+    assert seen["User-agent"] == "nebius-cxcli"
+
+
+def test_service_account_report_passes_without_marking_the_validation_skipped(
+    monkeypatch, tmp_path
+):
+    spec = observability_validation_specs(configure(payload(), "cluster"))[0]
+    spec["e2e"]["connections"] = [{"name": "metrics-remote", "auth": "nebius"}]
+    monkeypatch.delenv("NEBIUS_PROFILE", raising=False)
+
+    class Reader:
+        def request(self, *args, **kwargs):
+            return {}
+
+    monkeypatch.setattr(
+        e2e, "readers", lambda *args: [("Backend x", {"type": "prometheus"}, Reader(), "")]
+    )
+    monkeypatch.setattr(e2e, "matches", lambda *args: True)
+    monkeypatch.setattr(
+        e2e, "kubectl", lambda *args, **kwargs: {"metadata": {"name": "probe", "uid": "uid-1"}}
+    )
+    lines = []
+
+    report = json.loads(
+        e2e.run_validation(spec, reports_dir=tmp_path, extra_env={}, emit=lines.append).read_text()
+    )
+
+    # The deployment summary fails a required validation whose report has "skipped".
+    assert report["passed"] and report["checks"] and "skipped" not in report
+    assert report["portal_paths_not_verified"]
+    assert any(line.startswith("SKIP: Nebius Grafana ") for line in lines)

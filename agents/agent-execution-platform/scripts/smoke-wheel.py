@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import tarfile
@@ -16,16 +18,19 @@ from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
 PACKAGE = "ai_support"
+RUNTIME_LOCK = "data/agent-runtime.uv.lock"
 RESOURCES: tuple[str, ...] = (
+    RUNTIME_LOCK,
     "data/human-access.json",
     "data/agent-templates.json",
     "data/schemas/capabilities.schema.json",
     "data/schemas/domain.schema.json",
     "data/schemas/role-catalog.schema.json",
+    "data/schemas/model-credential-approvals.schema.json",
 )
 
 VERIFY = """
-import importlib, importlib.metadata, importlib.resources, json, pathlib, sys
+import importlib, importlib.metadata, importlib.resources, inspect, json, pathlib, sys
 package, name, version, resources = json.loads(sys.argv[1])
 module = importlib.import_module(package)
 locations = list(getattr(module, '__path__', ()))
@@ -66,6 +71,53 @@ from ai_support.release_artifacts import verify_release_artifacts
 assert callable(verify_release_artifacts)
 from ai_support.release_evidence import verify_release_evidence
 assert callable(verify_release_evidence)
+from ai_support.release_compatibility import verify_release_compatibility
+assert callable(verify_release_compatibility)
+from ai_support.release_archives import verify_release_archives
+from ai_support.federation_drafts.credentials import install_routes as install_credentials
+from ai_support.federation_drafts.credential_migration import migrate_federation_credentials
+assert callable(verify_release_archives)
+from ai_support.configuration_artifacts import (
+    verify_configuration_revision, verify_and_assemble_configuration,
+    verify_configuration_references,
+)
+for verifier in (
+    verify_role_artifact, verify_release_manifest, verify_release_inventory,
+    verify_release_artifacts, verify_release_evidence, verify_release_compatibility,
+    verify_release_archives, verify_configuration_revision,
+    verify_and_assemble_configuration, verify_configuration_references,
+):
+    cancellation = inspect.signature(verifier).parameters['cancel_event']
+    assert cancellation.kind is inspect.Parameter.KEYWORD_ONLY
+    assert cancellation.default is inspect.Parameter.empty
+assert callable(install_credentials) and callable(migrate_federation_credentials)
+from ai_support.cloud_workspaces.service import install_routes as install_workspace_routes
+from ai_support.cloud_workspaces.migration import migrate_cloud_workspaces
+assert callable(install_workspace_routes) and callable(migrate_cloud_workspaces)
+from ai_support.contracts import ContractRegistry
+from ai_support.model_connections.credential_policy import load_approvals
+try:
+    load_approvals({}, None, ContractRegistry())
+except ValueError as error:
+    assert str(error) == 'Invalid model credential approvals'
+else:
+    raise AssertionError('malformed model credential approvals were admitted')
+"""
+
+VERIFY_LOCK = """
+import hashlib, importlib.resources, json, pathlib, sys
+package, resource, expected_file, report_file = json.loads(sys.argv[1])
+location = importlib.resources.files(package).joinpath(resource)
+path = pathlib.Path(str(location))
+assert not path.is_symlink() and path.resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())
+with location.open('rb') as stream:
+    actual = stream.read(1024 * 1024 + 1)
+expected = pathlib.Path(expected_file).read_bytes()
+assert 0 < len(actual) <= 1024 * 1024 and actual == expected, 'runtime lock mismatch'
+report = {'resource': resource, 'sha256': hashlib.sha256(actual).hexdigest(),
+          'size': len(actual), 'installed_path': str(location), 'prefix': sys.prefix}
+pathlib.Path(report_file).write_text(json.dumps(report, sort_keys=True) + '\\n')
+print(json.dumps(report, sort_keys=True))
 """
 
 
@@ -104,6 +156,9 @@ def verify_source_archive(path: Path, distribution: str) -> None:
                     "PKG-INFO",
                     "setup.cfg",
                     "scripts/smoke-wheel.py",
+                    "scripts/agent_runtime_proof.py",
+                    "uv.lock",
+                    "src/_aep_build.py",
                 }
                 or len(relative.parts) == 1
                 and re.fullmatch(r"(?:LICENSE|COPYING|NOTICE)(?:\..+)?", name)
@@ -117,18 +172,104 @@ def verify_source_archive(path: Path, distribution: str) -> None:
                 raise RuntimeError(f"Unexpected source archive member: {name}")
 
 
+def verify_lock_archives(source: Path, wheel: Path, expected: bytes) -> dict[str, str | int]:
+    """Compare raw bytes independently at both archive boundaries."""
+    if type(expected) is not bytes or not 0 < len(expected) <= 1024 * 1024:
+        raise RuntimeError("runtime lock source")
+    with tarfile.open(source) as archive:
+        roots = {PurePosixPath(member.name).parts[0] for member in archive}
+        if len(roots) != 1:
+            raise RuntimeError("runtime lock source archive")
+        root = roots.pop()
+        locks = [member for member in archive if member.name == root + "/uv.lock"]
+        hooks = [member for member in archive if member.name == root + "/src/_aep_build.py"]
+        if (
+            len(locks) != 1
+            or not locks[0].isfile()
+            or locks[0].size != len(expected)
+            or len(hooks) != 1
+            or not hooks[0].isfile()
+            or any(member.name == f"{root}/src/{PACKAGE}/{RUNTIME_LOCK}" for member in archive)
+        ):
+            raise RuntimeError("runtime lock source archive")
+        stream = archive.extractfile(locks[0])
+        assert stream is not None
+        with stream:
+            if stream.read(len(expected) + 1) != expected:
+                raise RuntimeError("runtime lock source archive")
+    with ZipFile(wheel) as archive:
+        name = f"{PACKAGE}/{RUNTIME_LOCK}"
+        if (
+            archive.namelist().count(name) != 1
+            or archive.getinfo(name).file_size != len(expected)
+            or any(PurePosixPath(path).name == "_aep_build.py" for path in archive.namelist())
+            or archive.read(name) != expected
+        ):
+            raise RuntimeError("runtime lock wheel")
+    digest = hashlib.sha256(expected).hexdigest()
+    return {
+        "source_sha256": digest,
+        "sdist_sha256": digest,
+        "wheel_sha256": digest,
+        "size": len(expected),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
+    parser.add_argument(
+        "--agent-runtime",
+        action="store_true",
+        help="Prove the locked agent-runtime extra using retained wheels and isolated imports.",
+    )
+    args = parser.parse_args()
     project = Path(__file__).resolve().parents[1]
+    descriptor = os.open(project / "uv.lock", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= 1024 * 1024:
+            raise RuntimeError("runtime lock source")
+        source_lock = stream.read(1024 * 1024 + 1)
+        if not 0 < len(source_lock) <= 1024 * 1024:
+            raise RuntimeError("runtime lock source")
     metadata = tomllib.loads((project / "pyproject.toml").read_text())
     env = os.environ.copy()
+    evidence = None
+    if args.agent_runtime:
+        import agent_runtime_proof as proof
+
+        sandbox = proof.sandbox_prefix()
+        # No provider credentials, index credentials or inherited import settings
+        # reach the build or consumer. Only the public package index is used.
+        env = {
+            key: os.environ[key]
+            for key in ("PATH", "SYSTEMROOT", "TMPDIR", "LANG")
+            if key in os.environ
+        }
+        env.update(
+            PYTHONDONTWRITEBYTECODE="1",
+            OPENAI_AGENTS_DISABLE_TRACING="1",
+            UV_NO_CONFIG="1",
+            UV_PYTHON_DOWNLOADS="never",
+            UV_KEYRING_PROVIDER="disabled",
+            UV_DEFAULT_INDEX="https://pypi.org/simple",
+            PIP_CONFIG_FILE=os.devnull,
+            PIP_INDEX_URL="https://pypi.org/simple",
+            PIP_DISABLE_PIP_VERSION_CHECK="1",
+        )
+        evidence = Path(tempfile.mkdtemp(prefix="agent-runtime-proof-")).resolve()
+        print(f"Agent runtime evidence: {evidence}", flush=True)
+        for name in ("pyproject.toml", "uv.lock"):
+            (evidence / name).write_bytes((project / name).read_bytes())
     # Keep index credentials in their intended environment; discard import/venv leakage.
     for key in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT"):
         env.pop(key, None)
     with tempfile.TemporaryDirectory(prefix="wheel-smoke-") as directory:
         temporary = Path(directory).resolve()
-        dist = temporary / "dist"
+        dist = (evidence or temporary) / "dist"
+        if args.agent_runtime:
+            env["UV_CACHE_DIR"] = str(temporary / "uv-cache")
+            env["PIP_CACHE_DIR"] = str(temporary / "pip-cache")
         # Default build creates an sdist, then a wheel in fresh extracted staging.
         run([sys.executable, "-m", "build", "--outdir", str(dist)], cwd=project, env=env)
         sources = list(dist.glob("*.tar.gz"))
@@ -138,6 +279,12 @@ def main() -> None:
         wheels = list(dist.glob("*.whl"))
         if len(wheels) != 1:
             raise RuntimeError("Expected exactly one freshly built wheel")
+        lock_identity = verify_lock_archives(sources[0], wheels[0], source_lock)
+        print(json.dumps({"runtime_lock_archives": lock_identity}, sort_keys=True), flush=True)
+        if evidence is not None:
+            (evidence / "runtime-lock-archives.json").write_text(
+                json.dumps(lock_identity, sort_keys=True) + "\n"
+            )
         with ZipFile(wheels[0]) as archive:
             entries = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
             if len(entries) != 1:
@@ -160,8 +307,64 @@ def main() -> None:
             wheel_metadata = Parser().parsestr(archive.read(entries[0]).decode())
         environment = temporary / "environment"
         env["UV_PROJECT_ENVIRONMENT"] = str(environment)
+        selected = {}
+        retained = {}
+        if args.agent_runtime:
+            assert evidence is not None
+            export = subprocess.run(
+                [
+                    "uv",
+                    "export",
+                    "--locked",
+                    "--extra",
+                    "agent-runtime",
+                    "--no-default-groups",
+                    "--no-emit-local",
+                    "--no-header",
+                    "--no-annotate",
+                ],
+                cwd=project,
+                env=env,
+                check=True,
+                timeout=180,
+                capture_output=True,
+                text=True,
+            ).stdout
+            (evidence / "selected-requirements.txt").write_text(export)
+            selected = proof.selected_requirements(export)
+            wheel_rows = proof.selected_wheels((project / "uv.lock").read_bytes(), selected)
+            retained = proof.retain_wheels(wheel_rows, evidence / "wheels")
+            (evidence / "selected-wheels.json").write_text(
+                json.dumps(wheel_rows, sort_keys=True, indent=2) + "\n"
+            )
+            run(
+                ["uv", "venv", "--python", sys.executable, str(environment)], cwd=temporary, env=env
+            )
+            bootstrap = proof.environment_files(environment)
+            (evidence / "environment-bootstrap.json").write_text(
+                json.dumps(bootstrap, sort_keys=True, indent=2) + "\n"
+            )
         run(
-            ["uv", "sync", "--locked", "--no-install-project", "--no-default-groups"],
+            [
+                "uv",
+                "sync",
+                "--locked",
+                "--no-install-project",
+                "--no-default-groups",
+                *(
+                    [
+                        "--extra",
+                        "agent-runtime",
+                        "--no-build",
+                        "--link-mode",
+                        "copy",
+                        "--python",
+                        sys.executable,
+                    ]
+                    if args.agent_runtime
+                    else []
+                ),
+            ],
             cwd=project,
             env=env,
         )
@@ -184,7 +387,88 @@ def main() -> None:
         payload = json.dumps(
             [PACKAGE, metadata["project"]["name"], wheel_metadata["Version"], RESOURCES]
         )
-        run([str(python), "-I", "-c", VERIFY, payload], cwd=temporary, env=env)
+        expected_lock = temporary / "expected-runtime-lock"
+        expected_lock.write_bytes(source_lock)
+        lock_report = (evidence or temporary) / "runtime-lock-installed.json"
+        run(
+            [
+                *(sandbox if args.agent_runtime else []),
+                str(python),
+                "-I",
+                "-B",
+                "-c",
+                VERIFY_LOCK,
+                json.dumps([PACKAGE, RUNTIME_LOCK, str(expected_lock), str(lock_report)]),
+            ],
+            cwd=temporary,
+            env=env,
+        )
+        if not args.agent_runtime:
+            run([str(python), "-I", "-c", VERIFY, payload], cwd=temporary, env=env)
+        if args.agent_runtime:
+            assert evidence is not None
+            consumer = subprocess.run(
+                [*sandbox, str(python), "-I", "-B", "-c", proof.CONSUMER + "\n" + VERIFY, payload],
+                cwd=temporary,
+                env=env,
+                check=True,
+                timeout=180,
+                capture_output=True,
+                text=True,
+            )
+            report = json.loads(consumer.stdout)
+            (evidence / "consumer.json").write_text(consumer.stdout)
+            app_name = proof.canonicalize_name(metadata["project"]["name"])
+            retained[app_name] = wheels[0]
+            expected = {name: version for name, (version, _) in selected.items()}
+            expected[app_name] = wheel_metadata["Version"]
+            wheel_hashes = {
+                name: row["hash"].removeprefix("sha256:") for name, row in wheel_rows.items()
+            }
+            wheel_hashes[app_name] = proof.hashlib.sha256(wheels[0].read_bytes()).hexdigest()
+            try:
+                observation = proof.observe_installation(report, owned_prefix=environment)
+                (evidence / "installed-files.json").write_text(
+                    json.dumps(observation, sort_keys=True) + "\n"
+                )
+                result = proof.verify_installation(
+                    report,
+                    retained,
+                    expected,
+                    app_name,
+                    wheel_hashes,
+                    bootstrap,
+                    owned_prefix=environment,
+                )
+            except Exception as error:
+                failure = (
+                    error.details
+                    if isinstance(error, proof.InstallationMismatch)
+                    else {
+                        "check": str(error)
+                        if re.fullmatch(r"agent_runtime_[a-z_]+", str(error))
+                        else "verification_error",
+                        "exception_type": type(error).__name__,
+                    }
+                )
+                (evidence / "verification-failure.json").write_text(
+                    json.dumps(failure, sort_keys=True, indent=2) + "\n"
+                )
+                raise
+            result.update(
+                lock_sha256=proof.hashlib.sha256((project / "uv.lock").read_bytes()).hexdigest(),
+                extra="agent-runtime",
+                default_groups=False,
+                target={
+                    key: report[key] for key in ("python", "implementation", "abi", "platform")
+                },
+                evidence_scope="local-installed-wheel-content; no C21 image or runtime qualification",
+                consumer_os_network_profile=proof.NETWORK_PROFILE,
+                consumer_os_network_denial_observed=report["os_network_denial_observed"],
+            )
+            (evidence / "result.json").write_text(
+                json.dumps(result, sort_keys=True, indent=2) + "\n"
+            )
         for script in metadata["project"].get("scripts", {}):
             command = binaries / (script + ".exe" if os.name == "nt" else script)
             run([str(command), "--help"], cwd=temporary, env=env)

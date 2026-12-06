@@ -96,14 +96,14 @@ def cluster(monkeypatch, tmp_path):
     def apply(paths):
         stage = {}
         for file in paths.flux_dir.glob("*.yaml"):
-            doc = yaml.safe_load(file.read_text())
-            if doc.get("kind") == "HelmRelease":
-                doc["metadata"]["generation"] = 1
-                doc["status"] = {
-                    "conditions": [{"type": "Ready", "status": "True", "observedGeneration": 1}]
-                }
-                objects[("helmrelease", doc["metadata"]["name"])] = copy.deepcopy(doc)
-                stage[doc["metadata"]["name"]] = doc
+            for doc in yaml.safe_load_all(file.read_text()):
+                if doc.get("kind") == "HelmRelease":
+                    doc["metadata"]["generation"] = 1
+                    doc["status"] = {
+                        "conditions": [{"type": "Ready", "status": "True", "observedGeneration": 1}]
+                    }
+                    objects[("helmrelease", doc["metadata"]["name"])] = copy.deepcopy(doc)
+                    stage[doc["metadata"]["name"]] = doc
         assert objects[("service", "cxcli-otlp")]["spec"]["externalName"].startswith("source.")
         stages.append(stage)
 
@@ -266,3 +266,34 @@ def test_stale_ready_condition_cannot_authorize_activation(monkeypatch):
     monkeypatch.setattr(handover.time, "monotonic", lambda: next(ticks))
     with pytest.raises(RuntimeError, match="generation is not reconciled"):
         handover._wait_reconciled([release], {}, lambda: None)
+
+
+def test_handover_tolerates_multi_document_shared_flux_files(cluster):
+    paths, config, _objects, _events, stages, apply = cluster
+    # A bundle with more than one chart source renders several repositories into one file.
+    repositories = "\n---\n".join(
+        yaml.safe_dump(
+            {
+                "apiVersion": "source.toolkit.fluxcd.io/v1",
+                "kind": "HelmRepository",
+                "metadata": {"name": name, "namespace": "flux-system"},
+                "spec": {"url": f"https://charts.example/{name}"},
+            }
+        )
+        for name in ("first", "second")
+    )
+    shared = paths.flux_dir / "helm-repositories.yaml"
+    shared.write_text(repositories)
+
+    assert handover.handover(
+        paths,
+        config=config,
+        target_ref="cluster",
+        env={},
+        apply=apply,
+        assert_authority=lambda: None,
+        emit=lambda _: None,
+    )
+
+    assert stages
+    assert shared.read_text() == repositories

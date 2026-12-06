@@ -139,6 +139,11 @@ def run_deployment(
         # Preview does not claim an active generation, write acceptance, or advance
         # checkpoints. Any temporary Terraform binary belongs to this preview only.
         return DeploymentResult(True, reviewed, {})
+    # A coordinated campaign is admitted against the observed source, which exists
+    # only in this process. Save it with the plan so an interrupted run can resume.
+    source_generation = getattr(executor, "source_generation", None)
+    if source_generation is not None:
+        state.store_generation(source_generation)
     record = state.begin(generation, plan=reviewed, recovery=executor.recovery_cache())
     stage_key = "final-verification"
     try:

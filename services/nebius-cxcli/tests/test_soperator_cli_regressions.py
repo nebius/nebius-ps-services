@@ -1125,6 +1125,7 @@ def _prepare_onboarding(
         yield SimpleNamespace(assert_held=lambda: None)
 
     monkeypatch.setattr(cli, "_deployment_execution", backend_lease)
+    monkeypatch.setattr(cli, "recorded_soperator_deployment_profile", lambda _context: "")
     monkeypatch.setattr(deployment_state.DeploymentState, "read", lambda _self: None)
     monkeypatch.setattr(deployment_state.DeploymentState, "register", lambda *a, **kw: None)
     monkeypatch.setattr(

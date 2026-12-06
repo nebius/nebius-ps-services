@@ -38,6 +38,8 @@ BUNDLED_COMPONENT_SOURCES_FILENAME = "component_sources.yaml"
 BUNDLED_COMPONENT_CLI_SETTINGS_FILENAME = "component_cli_settings.yaml"
 COMPONENT_SOURCES_FILE_ENV = "NEBIUS_CXCLI_COMPONENT_SOURCES_FILE"
 COMPONENT_SOURCES_PROFILE_ENV = "NEBIUS_CXCLI_COMPONENT_SOURCES_PROFILE"
+# Modes of HelmRelease spec.driftDetection a catalog entry may opt into.
+HELM_DRIFT_DETECTION_MODES = ("enabled", "warn")
 DEFAULT_FLUX_VERSION = "v2.8.0"
 DEFAULT_FLUX_RELEASE_TIMEOUT = "5m"
 DEFAULT_TERRAFORM_VERSION = "1.15.5"
@@ -551,6 +553,8 @@ class HelmChartSource:
     release_name: str | None = None
     release_timeout: str | None = None
     release_install_after: tuple[str, ...] = ()
+    # Flux Helm drift detection mode for this release; None leaves it off.
+    release_drift_detection: str | None = None
     enable: bool = False
     selectable: bool = True
     description: str | None = None
@@ -3989,7 +3993,13 @@ def _parse_sources_payload(
             release_block = {}
         if not isinstance(release_block, dict):
             raise ValueError(f"components.apps.{component_id} release must be a mapping")
-        supported_release_keys = {"namespace", "name", "timeout", "install_after"}
+        supported_release_keys = {
+            "namespace",
+            "name",
+            "timeout",
+            "install_after",
+            "drift_detection",
+        }
         unknown_release_keys = sorted(
             str(key) for key in release_block if str(key) not in supported_release_keys
         )
@@ -4005,6 +4015,16 @@ def _parse_sources_payload(
             raise ValueError(
                 f"components.apps.{component_id} release.timeout must be a Go-style duration "
                 "like '5m' or '12m30s'"
+            )
+
+        release_drift_detection = _as_text(release_block.get("drift_detection")) or None
+        if (
+            release_drift_detection is not None
+            and release_drift_detection not in HELM_DRIFT_DETECTION_MODES
+        ):
+            raise ValueError(
+                f"components.apps.{component_id} release.drift_detection must be one of: "
+                + ", ".join(HELM_DRIFT_DETECTION_MODES)
             )
 
         description, group, enable, selectable = _parse_ui_block(
@@ -4070,6 +4090,7 @@ def _parse_sources_payload(
                     release_block.get("install_after"),
                     field_label=f"components.apps.{component_id}.release.install_after",
                 ),
+                release_drift_detection=release_drift_detection,
                 enable=enable,
                 selectable=selectable,
                 description=description,
@@ -4140,20 +4161,21 @@ def _load_bundled_component_sources(*, source_profile: SourceProfile) -> Compone
     package_resources = importlib_resources.files("nebius_cxcli")
     resource = package_resources.joinpath(BUNDLED_COMPONENT_SOURCES_FILENAME)
     cli_settings_resource = package_resources.joinpath(BUNDLED_COMPONENT_CLI_SETTINGS_FILENAME)
+    # Only the packaged files themselves may be absent here. A missing file met
+    # while interpreting them is a different failure and must keep its own message.
     try:
         payload = yaml.safe_load(resource.read_text(encoding="utf-8")) or {}
         cli_settings_payload = (
             yaml.safe_load(cli_settings_resource.read_text(encoding="utf-8")) or {}
         )
+    except OSError:
+        payload = cli_settings_payload = None
+    if payload is not None and cli_settings_payload is not None:
         return _parse_sources_payload(
             payload,
             cli_settings_payload=cli_settings_payload,
             source_profile=source_profile,
         )
-    except FileNotFoundError:
-        pass
-    except OSError:
-        pass
 
     prefix_candidate = Path(sys.prefix) / "nebius_cxcli" / BUNDLED_COMPONENT_SOURCES_FILENAME
     prefix_cli_settings = (
@@ -4183,11 +4205,10 @@ def _load_bundled_cli_settings() -> CliSettings:
     )
     try:
         payload = yaml.safe_load(resource.read_text(encoding="utf-8")) or {}
-        return _parse_component_cli_settings_payload(payload).cli
-    except FileNotFoundError:
-        pass
     except OSError:
-        pass
+        payload = None
+    if payload is not None:
+        return _parse_component_cli_settings_payload(payload).cli
 
     prefix_candidate = Path(sys.prefix) / "nebius_cxcli" / BUNDLED_COMPONENT_CLI_SETTINGS_FILENAME
     if prefix_candidate.exists() and prefix_candidate.is_file():

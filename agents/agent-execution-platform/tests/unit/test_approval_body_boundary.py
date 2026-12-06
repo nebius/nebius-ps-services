@@ -6,6 +6,7 @@ credential custody are isolated. This is not a PostgreSQL or login trial.
 
 import asyncio
 import json
+import threading
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -61,7 +62,8 @@ def boundary(monkeypatch, tmp_path):
                 "token_file": str(tmp_path / "unused-token"),
             },
             "recovery_generation_file": str(recovery),
-        }
+        },
+        cancel_event=threading.Event(),
     )
     endpoints = {route.operation_id: route.endpoint for route in app.routes}
     return observed, endpoints

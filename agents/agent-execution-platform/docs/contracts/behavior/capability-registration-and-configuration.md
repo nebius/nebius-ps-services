@@ -46,6 +46,19 @@ Platform product maintainers admit reusable definitions through product Git and 
 
 RegistryBundle version 2 adds SkillDefinition, MCPServerDefinition, ToolDefinition and ToolProfileDefinition. The domain schema owns their fields. Every definition has a stable ID, version, owner, source/provenance, license, compatibility/evaluation evidence and revocation identity. Version labels and names never substitute for content digests. Registry payload digest excludes its own digest and detached signature reference; canonicalization and signature verification follow the release contract. The release manifest binds the registry bytes and referenced schema/content artifacts; no self-referential signing cycle is permitted.
 
+The initial registry carrier is canonical RegistryBundle JSON in a first-party
+policy artifact from catalog family `policy:aep-policy`. Select exactly one
+manifest artifact matching that catalog ID and the complete raw registry SHA-256;
+require `kind=policy` and HTTPS `digest_kind=blob`. Retain its actual artifact ID,
+which is distinct from the catalog family ID. The manifest binds the complete
+bytes, while `DeploymentProfile.spec.policy_bundle_digest` selects the recomputed
+inner registry digest described above. A selected model wire's execution-policy
+artifact must differ from the carrier, preventing a full-byte self-hash cycle.
+Release authentication of these bytes does not establish independent verification
+of `signature_ref` or qualification of referenced contents. The initial bounded
+model-wire checker and its remaining closure limits are specified in
+[FEAT-026](../../design.md#initial-release-bound-model-wire-reference-checks).
+
 - Skills bind an approved artifact, entrypoint and complete file manifest. Resolve dependencies transitively with deterministic ordering. Reject cycles, missing references, duplicate IDs, duplicate native names, duplicate canonical file paths, links/escapes and digest mismatches. The curated first-party instruction bundle admits SKILL.md and declared references/assets. Hosted executable resources use the isolated execution profiles and automated validation in the hosted-extension contract; they cannot be smuggled through a non-executable reference. Apply archive entry-count, expanded-byte, depth and file-size limits before extraction into an isolated directory; reject symlinks and device entries.
 - Skill dependencies may require tool profiles but never confer them. The role's admitted profiles must already cover the full dependency closure. Missing mandatory content or tools blocks task admission. Missing optional content produces an explicit coverage limitation, unless that content is a dependency of a mandatory skill. Never drop a mandatory dependency to fit the model context budget.
 - MCP server definitions bind deployment type, exact supported transport/protocol/auth profiles, configuration schema, trusted adapter, and a pinned executable artifact or hosted-service qualification. Managed stdio executes only in the approved integration workload, not in an agent task. Hosted qualification records service identity, catalog fingerprint and observed behavior; matching metadata is not proof of unchanged implementation.

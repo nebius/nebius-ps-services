@@ -614,6 +614,21 @@ def _public_discovery_component_summaries(
     ]
 
 
+def _group_label_names_provider_group(label: str, provider_name: str) -> bool:
+    """Accept the node-group label forms that agree with a provider group matched by ID.
+
+    The label is either the provider group name or, on clusters cxcli created, the
+    node-group key that the provider name ``<cluster>-<key>`` ends with.
+    """
+
+    return (
+        not label
+        or not provider_name
+        or label == provider_name
+        or provider_name.endswith(f"-{label}")
+    )
+
+
 def build_soperator_public_discovery_report(
     *,
     tenant_id: str,
@@ -741,7 +756,7 @@ def build_soperator_public_discovery_report(
             matched = providers_by_id.get(group_id)
             if matched is None:
                 reason = "unknown-provider-group-id"
-            elif group_name and _text(matched.get("name")) and group_name != matched["name"]:
+            elif not _group_label_names_provider_group(group_name, _text(matched.get("name"))):
                 matched = None
                 reason = "contradictory-provider-group-labels"
         elif group_name:

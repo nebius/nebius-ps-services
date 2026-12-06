@@ -115,8 +115,9 @@ Sources: [Codex skills](https://learn.chatgpt.com/docs/build-skills),
 
 For an already-retained registered workflow binding, preserve its required
 support repair ownership before editing source. Ordinary Implement repairs use
-the current authorized checkout and scoped installer; no historical runtime is
-created. Seal only exact reviewed file claims at its retained revision.
+the owned isolated lead worktree and scoped installer; the human checkout stays
+available and no historical runtime is created. Seal only exact reviewed file
+claims at its retained revision.
 The supported installer builds an immutable run bundle; ordinary repairs cannot
 overwrite global helpers used by other sessions. Adopt at quiescence after tests
 and compatibility review, retaining previous versions, pause and all evidence.

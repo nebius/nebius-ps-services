@@ -23,16 +23,21 @@ __test__ = False
 
 class SourceBindingTests(unittest.TestCase):
     def test_declared_sources_match_current_checkout(self):
+        import common
         import setup
 
+        self.assertEqual(setup.current_build_sources(setup.PROJECT), common.CURRENT_BUILD_SOURCES)
         contract = setup.frozen_contract(
             "build-dependencies.json", "build-dependencies-candidate-0001.json"
         )
+        self.assertEqual(len(contract["wheels"]), 7)
         for key in ("source_lock", "source_pyproject"):
             row = contract[key]
             self.assertEqual(
-                setup.digest((setup.PROJECT / row["path"]).read_bytes()), row["sha256"]
+                setup.digest((setup.PROJECT / row["path"]).read_bytes()),
+                common.CURRENT_BUILD_SOURCES[row["path"]],
             )
+            self.assertNotEqual(common.CURRENT_BUILD_SOURCES[row["path"]], row["sha256"])
 
     def test_drift_is_rejected_before_preparation_or_download(self):
         import setup
@@ -58,6 +63,85 @@ class SourceBindingTests(unittest.TestCase):
                     setup.prepare_wheels()
                 mkdir.assert_not_called()
                 opener.assert_not_called()
+
+    def test_old_and_mixed_source_hashes_have_no_fallback(self):
+        import common
+        import setup
+
+        historical = common.frozen_contract(
+            "build-dependencies.json", "build-dependencies-candidate-0001.json"
+        )
+        old = {
+            historical[key]["path"]: historical[key]["sha256"]
+            for key in ("source_lock", "source_pyproject")
+        }
+        original_digest = common.digest
+        original = {name: (setup.PROJECT / name).read_bytes() for name in old}
+        for old_names in (set(old), {"pyproject.toml"}, {"uv.lock"}):
+            with self.subTest(old_names=sorted(old_names)):
+
+                def observed_digest(data, old_names=old_names):
+                    # Simulate the exact historical hash observations; the frozen
+                    # wheel-contract hash still uses its real original bytes.
+                    for name in old_names:
+                        if data == original[name]:
+                            return old[name]
+                    return original_digest(data)
+
+                with (
+                    patch.object(common, "digest", side_effect=observed_digest),
+                    patch.object(setup, "safe_directory") as mkdir,
+                    patch.object(setup.urllib.request, "build_opener") as opener,
+                    self.assertRaisesRegex(AssertionError, "Current build input bytes changed"),
+                ):
+                    setup.prepare_wheels()
+                mkdir.assert_not_called()
+                opener.assert_not_called()
+
+    def test_current_source_mode_and_symlink_drift_is_refused(self):
+        import setup
+
+        for changed in ("pyproject.toml", "uv.lock"):
+            for mutation in ("mode", "symlink"):
+                with (
+                    self.subTest(changed=changed, mutation=mutation),
+                    tempfile.TemporaryDirectory() as directory,
+                ):
+                    root = Path(directory)
+                    for name in ("pyproject.toml", "uv.lock"):
+                        (root / name).write_bytes((setup.PROJECT / name).read_bytes())
+                        (root / name).chmod(0o644)
+                    target = root / changed
+                    if mutation == "mode":
+                        target.chmod(0o600)
+                    else:
+                        saved = root / "same-bytes"
+                        target.rename(saved)
+                        target.symlink_to(saved.name)
+                    with (
+                        patch.object(setup, "PROJECT", root),
+                        patch.object(setup, "safe_directory") as mkdir,
+                        patch.object(setup.urllib.request, "build_opener") as opener,
+                        self.assertRaises(AssertionError),
+                    ):
+                        setup.prepare_wheels()
+                    mkdir.assert_not_called()
+                    opener.assert_not_called()
+
+    def test_invalid_current_sources_refuse_environment_acceptance_before_children(self):
+        import setup
+
+        for lane in ("backend", "all"):
+            with (
+                self.subTest(lane=lane),
+                patch.object(setup, "current_build_sources", side_effect=AssertionError),
+                patch.object(setup, "source_identity") as identity,
+                patch.object(setup, "command") as command,
+                self.assertRaises(AssertionError),
+            ):
+                setup.inspect_environment(lane, Path("unused"))
+            identity.assert_not_called()
+            command.assert_not_called()
 
 
 class SetupInterpreterTests(unittest.TestCase):
@@ -94,6 +178,7 @@ class SetupInterpreterTests(unittest.TestCase):
             patch.object(setup, "prepare_wheels", side_effect=self.prepare_wheels)
         )
         self.stack.enter_context(patch.object(setup, "command", side_effect=self.command))
+        self.sources = self.stack.enter_context(patch.object(setup, "current_build_sources"))
         self.stack.enter_context(patch.object(setup, "build_environment", return_value={}))
         self.stack.enter_context(patch.object(setup, "qualification_binding", return_value={}))
         self.stack.enter_context(patch.object(setup, "require_qualification"))
@@ -174,6 +259,14 @@ class SetupInterpreterTests(unittest.TestCase):
                     with self.assertRaisesRegex(AssertionError, "CPython 3.12"):
                         self.run_setup(lane=lane)
                     self.assert_no_preparation()
+
+    def test_invalid_current_sources_refuse_prepare_or_verify_before_any_effects(self):
+        self.sources.side_effect = AssertionError("Current build input bytes changed")
+        for mode in ("prepare", "verify"):
+            for lane in ("backend", "all"):
+                with self.subTest(mode=mode, lane=lane), self.assertRaises(AssertionError):
+                    self.run_setup(mode, lane)
+                self.assert_no_preparation()
 
     def test_non_cpython_outer_refused_before_any_provisioning(self):
         self.outer.implementation.name = "pypy"
@@ -351,6 +444,9 @@ class BackendLockIdentityTests(unittest.TestCase):
         self.stack.enter_context(patch.object(setup, "PROJECT", self.root))
         self.stack.enter_context(patch.object(setup, "SETUP", self.root / "setup"))
         self.stack.enter_context(patch.object(setup, "source_identity", return_value={}))
+        # These synthetic lock-parser fixtures intentionally vary their bytes.
+        # Exact current-source admission is exercised separately above.
+        self.stack.enter_context(patch.object(setup, "current_build_sources"))
         self.stack.enter_context(
             patch.object(
                 setup,

@@ -260,6 +260,21 @@
       "assessment": "Keep current rights and complete derivative lineage; test selective ANN recall, source completeness and denial-preserving restore."
     },
     {
+      "contract": "behavior/local-operator-journal.md",
+      "owner": "api",
+      "delivery_package": "W-01",
+      "gates": [
+        "Q-HUMAN-ACCESS",
+        "Q-RELEASE"
+      ],
+      "evidence_ids": [
+        "E08",
+        "E11"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "Selected finite private publication and freeze of the existing local audit chain at its original protected installation locator, immutable pin and exact genesis. A verified published prefix does not prove source-tail completeness or authorize public login or recovery opening. Source-lineage and old-writer fencing, independent recovery copies and exact provider qualification remain required; no implementation or runtime acceptance is established by this catalog entry."
+    },
+    {
       "contract": "behavior/model-provider-administration.md",
       "owner": "api",
       "delivery_package": "W-01",
@@ -689,6 +704,51 @@
       "evidence_document": "research/design-closure-2026-11-25.md",
       "review_status": "selected-for-implementation",
       "assessment": "Selected complete typed contract, explicit ownership/authority/failure behavior and exact acceptance plans. Runtime qualification not-run; no provider or hidden fallback requirement."
+    },
+    {
+      "contract": "behavior/asa-aep-api-boundary.md",
+      "owner": "api",
+      "delivery_package": "W-02",
+      "gates": [
+        "Q-API",
+        "Q-AEP-PLATFORM"
+      ],
+      "evidence_ids": [
+        "E33"
+      ],
+      "review_status": "selected-for-implementation",
+      "assessment": "REQ-027/FEAT-027 with REQ/FEAT-008,010,015,036,037: accepted two-product boundary; ticket persistence independent of execution, current separately registered ASA caller authority and stored on-demand investigation command through AEP API. Synthetic contract checks only; actual TLS, transactional handoff, runtime and full WebUI qualification remain not-run."
+    },
+    {
+      "contract": "behavior/repository-workspaces.md",
+      "owner": "controller",
+      "delivery_package": "W-04",
+      "gates": [
+        "Q-DISTRIBUTED",
+        "Q-GIT-CONNECTIONS",
+        "Q-API",
+        "Q-WORKSPACE-TOOLS"
+      ],
+      "evidence_ids": [
+        "REPOSITORY-WORKSPACES-2026-12-05"
+      ],
+      "evidence_document": "research/repository-workspaces-2026-12-05.md",
+      "review_status": "selected-for-implementation",
+      "assessment": "Selected WebUI repository resources, explicit Run admission, private Git worktrees and independent verification/integration. W-01 typed-contract prerequisite, W-06 publication and W-08 qualification remain pending; documentation is not runtime evidence."
+    },
+    {
+      "contract": "behavior/product-installation.md",
+      "owner": "lifecycle-jobs",
+      "delivery_package": "W-01",
+      "gates": [
+        "Q-RELEASE"
+      ],
+      "evidence_ids": [
+        "PRODUCT-INSTALLATION-2026-12-05"
+      ],
+      "evidence_document": "research/product-installation-2026-12-05.md",
+      "review_status": "selected-for-implementation",
+      "assessment": "Combined ASA/AEP chart, exclusive Helm/Flux delivery, finite product lifecycle and original installation inventory/recovery producer selected. Coherent catalog/compiler/schema/fixture materialization and both native delivery modes remain pending within the existing 190 slices; optional cxcli adapter follows. No runtime or slice-completion claim."
     }
   ],
   "qualification_inputs": [

@@ -234,6 +234,26 @@ class VerifyTests(unittest.TestCase):
             with self.assertRaisesRegex(ImportError, "conflicting"):
                 verifier._sibling("implement_catalog")
 
+    def test_cleanup_reference_is_required_and_bound_in_installed_parity(self):
+        installed = self.copy_catalog(self.root / "installed")
+        relative = "implement/references/worktree-cleanup.md"
+        self.assertIn(relative, CATALOG.SOURCE_FILES)
+        (installed / relative).write_text("Changed cleanup policy\n")
+        result = self.run_cli("--installed-root", str(installed / "implement"))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        summary = json.loads(result.stdout)
+        self.assertEqual(
+            next(
+                row["status"]
+                for row in summary["stages"]
+                if row["name"] == "installed parity"
+            ),
+            "FAIL",
+        )
+        (self.source / relative).unlink()
+        self.assertNotEqual(self.run_cli().returncode, 0)
+
+
 
 if __name__ == "__main__":
     unittest.main()

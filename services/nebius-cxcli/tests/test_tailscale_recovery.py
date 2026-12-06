@@ -186,6 +186,7 @@ def test_recovery_requires_current_approved_activation(enrollment_case, monkeypa
     else:
         c.row["tailscale"]["stage"] = "infrastructure"
     monkeypatch.setattr(tailscale_cli, "load", lambda *a: (NS(), {}, NS(), c.row))
+    monkeypatch.setattr(tailscale_cli, "prepare_backend", lambda *_: None)
     monkeypatch.setattr(
         "nebius_cxcli.terraform_backend.backend_settings_from_config",
         lambda *a: pytest.fail("recovery reached cloud boundary"),
@@ -205,6 +206,7 @@ def test_routes_approval_requires_current_handoff(tmp_path, monkeypatch):
     value = row()
     value["tailscale"]["onboarding"]["purpose"] = "Changed intent"
     monkeypatch.setattr(tailscale_cli, "load", lambda *a: (NS(), {}, NS(), value))
+    monkeypatch.setattr(tailscale_cli, "prepare_backend", lambda *_: None)
     monkeypatch.setattr(
         "nebius_cxcli.deployment_cli.deployment_execution",
         lambda **kw: pytest.fail("route mutation reached cloud boundary"),
@@ -221,6 +223,7 @@ def test_stale_handoff_does_not_block_safe_recovery_cleanup(tmp_path, monkeypatc
     value["tailscale"]["stage"] = "infrastructure"
     value["tailscale"]["onboarding"]["purpose"] = "Changed intent"
     monkeypatch.setattr(tailscale_cli, "load", lambda *a: (NS(), {}, NS(), value))
+    monkeypatch.setattr(tailscale_cli, "prepare_backend", lambda *_: None)
 
     def reached(config):
         raise RuntimeError("safe cleanup admitted")
@@ -597,6 +600,30 @@ def test_retirement_tailnet_change_requires_never_activated_proof(retirement_cas
     if proof.get("node"):
         c.own["node_id"] = "node-a"
     with pytest.raises(RuntimeError, match="tailnet differs"):
+        retirement.prepare(c.owner, c.row, c.state, c.sdk)
+
+
+def test_retirement_resolves_vpc_bound_placement_from_the_deployment_record(retirement_case):
+    c = retirement_case
+    # A gateway attached to a planned VPC has bindings, not literal IDs, in its inputs.
+    for field in ("network_id", "subnet_id"):
+        del c.row["inputs"][field]
+    c.own.update(network_id="network-test", subnet_id="subnet-test")
+
+    output = retirement.prepare(c.owner, c.row, c.state, c.sdk)
+
+    assert output["a"]["network_id"] == "network-test"
+    assert output["a"]["subnet_id"] == "subnet-test"
+    assert c.own["subnet_id"] == "subnet-test"
+
+
+def test_retirement_explains_unresolvable_vpc_bound_placement(retirement_case):
+    c = retirement_case
+    for field in ("network_id", "subnet_id"):
+        del c.row["inputs"][field]
+        c.own.pop(field, None)
+
+    with pytest.raises(RuntimeError, match="cannot resolve the gateway (network|subnet)_id"):
         retirement.prepare(c.owner, c.row, c.state, c.sdk)
 
 
@@ -1150,3 +1177,38 @@ def test_revocation_checkpoint_survives_interruption_before_archive(enrollment_c
     enrollment.recover_unused(c.journal, c.own, c.remote, c.api, c.store)
     assert "enrollment" not in c.own
     assert not c.deleted
+
+
+def test_lock_recovery_reports_an_absent_lock_plainly(tmp_path, monkeypatch):
+    from contextlib import nullcontext
+
+    from nebius_cxcli import tailscale_cli
+    from nebius_cxcli.object_storage_errors import ObjectStorageError
+
+    def missing(*_args, **_kwargs):
+        raise ObjectStorageError("NoSuchKey", status=404)
+
+    cli = NS(_terraform_runtime_env=lambda _config: {})
+    monkeypatch.setattr(tailscale_cli, "load", lambda *a: (cli, {}, NS(), row()))
+    monkeypatch.setattr(tailscale_cli, "prepare_backend", lambda *_: None)
+    monkeypatch.setattr(
+        "nebius_cxcli.terraform_backend.backend_settings_from_config",
+        lambda *_a: NS(key="terraform.tfstate"),
+    )
+    monkeypatch.setattr(
+        "nebius_cxcli.deployment_cli.deployment_execution",
+        lambda **_kw: nullcontext(NS(assert_held=lambda: None)),
+    )
+    monkeypatch.setattr(
+        "nebius_cxcli.object_storage_transport.object_storage_transport",
+        lambda *_a, **_kw: nullcontext(NS(request=missing)),
+    )
+    monkeypatch.setattr(
+        "nebius_cxcli.tailscale_state.Journal",
+        lambda *_a, **_kw: NS(lock_key="terraform.tfstate.tailscale.lock"),
+    )
+
+    with pytest.raises(RuntimeError, match="No Tailscale lock is present; nothing was released"):
+        tailscale_cli.recover.__wrapped__(
+            tmp_path / "config.yaml", lock_owner="nobody", writer_stopped=True
+        )

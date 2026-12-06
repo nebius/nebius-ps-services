@@ -1,0 +1,6 @@
+interface:
+  display_name: "Disk Space Cleanup"
+  short_description: "Safely reclaim unused local disk space"
+  default_prompt: "Use $diskspace-freeup to inspect disk usage and clean proven disposable storage."
+policy:
+  allow_implicit_invocation: false

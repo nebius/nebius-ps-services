@@ -100,7 +100,12 @@ class Guest:
         if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", user):
             raise ValueError("Invalid management SSH user")
         address = str(ipaddress.IPv4Interface(self.output["public_ip"]).ip)
-        with ssh_identity_options(self.inputs["ssh_public_key"], self.private_key) as identity:
+        with ssh_identity_options(
+            self.inputs["ssh_public_key"],
+            self.private_key,
+            subject="Tailscale",
+            key_option="`tailscale auth configure --ssh-private-key-file`",
+        ) as identity:
             args = [
                 "ssh",
                 *identity,

@@ -1,0 +1,133 @@
+import Ajv2020 from "ajv/dist/2020";
+import addFormats from "ajv-formats";
+import type { components } from "./generated/api";
+import schema from "./generated/runtime.schema.json";
+
+const names = [
+  "CloudWorkspace",
+  "CloudWorkspaceCreate",
+  "CloudWorkspacePage",
+] as const;
+export type WorkspaceContracts = Pick<
+  components["schemas"],
+  (typeof names)[number]
+>;
+export type WorkspaceScope = {
+  tenant: string;
+  project: string;
+  principal: string;
+};
+export type CloudWorkspace = WorkspaceContracts["CloudWorkspace"];
+const ajv = new Ajv2020({
+  strict: false,
+  strictNumbers: true,
+  ownProperties: true,
+  allErrors: false,
+  coerceTypes: false,
+  useDefaults: false,
+  removeAdditional: false,
+});
+addFormats(ajv);
+const validators = new Map(
+  names.map((name) => [
+    name,
+    ajv.compile({ ...schema, $ref: `#/$defs/${name}` }),
+  ]),
+);
+
+function validate<Name extends keyof WorkspaceContracts>(
+  name: Name,
+  value: unknown,
+): WorkspaceContracts[Name] {
+  if (!validators.get(name)?.(value))
+    throw new Error("Invalid workspace contract");
+  return value as WorkspaceContracts[Name];
+}
+export function workspaceIdentity(value: string): boolean {
+  return (
+    value.length > 0 &&
+    Array.from(value).length <= 512 &&
+    value !== "." &&
+    value !== ".." &&
+    !value.includes("/") &&
+    !value.includes("\\") &&
+    !Array.from(value).some(
+      (character) =>
+        character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
+    )
+  );
+}
+export function workspacePath(
+  scope: WorkspaceScope,
+  identity?: string,
+): string {
+  if (
+    ![
+      scope.tenant,
+      scope.project,
+      scope.principal,
+      ...(identity === undefined ? [] : [identity]),
+    ].every(workspaceIdentity)
+  )
+    throw new Error("Invalid workspace path");
+  return (
+    `/v1/tenants/${encodeURIComponent(scope.tenant)}/projects/${encodeURIComponent(scope.project)}/workspaces` +
+    (identity === undefined ? "" : `/${encodeURIComponent(identity)}`)
+  );
+}
+export function workspaceSubmission(name: string) {
+  if (!name.trim() || name.includes("\0"))
+    throw new Error("Enter a workspace name");
+  return validate("CloudWorkspaceCreate", { name });
+}
+export function validateWorkspace(
+  value: unknown,
+  scope: WorkspaceScope,
+  identity?: string,
+): CloudWorkspace {
+  const record = validate("CloudWorkspace", value);
+  if (
+    record.tenant_id !== scope.tenant ||
+    record.application_project_id !== scope.project ||
+    record.owner_principal_id !== scope.principal ||
+    !workspaceIdentity(record.cloud_workspace_id) ||
+    (identity !== undefined && record.cloud_workspace_id !== identity) ||
+    !Number.isSafeInteger(record.lifecycle_revision) ||
+    !Number.isSafeInteger(record.capability_selection_revision)
+  )
+    throw new Error("Workspace ownership or identity mismatch");
+  return record;
+}
+export function validateWorkspacePage(
+  value: unknown,
+  scope: WorkspaceScope,
+  after: string | null,
+) {
+  const page = validate("CloudWorkspacePage", value);
+  page.items.forEach((item) => validateWorkspace(item, scope));
+  if (
+    new Set(page.items.map((item) => item.cloud_workspace_id)).size !==
+      page.items.length ||
+    (page.next_cursor !== null &&
+      (!page.items.length || page.next_cursor === after))
+  )
+    throw new Error("Invalid workspace page");
+  return page;
+}
+export function validateWorkspaceCreated(
+  value: unknown,
+  scope: WorkspaceScope,
+  name: string,
+) {
+  const record = validateWorkspace(value, scope);
+  if (
+    record.name !== name ||
+    record.state !== "active" ||
+    record.lifecycle_revision !== 0 ||
+    record.capability_selection_revision !== 1 ||
+    record.head_revision_id !== null ||
+    record.accepted_specification_head !== null
+  )
+    throw new Error("Workspace creation response differs");
+  return record;
+}

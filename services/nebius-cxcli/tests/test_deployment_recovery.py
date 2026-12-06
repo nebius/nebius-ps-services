@@ -168,13 +168,14 @@ def test_recovery_roundtrip_and_link_rejection(tmp_path):
         "tenant/project/generated/infra/main.tf",
         "tenant/project/generated/infra/terraform.auto.tfvars.json",
         "tenant/project/generated/reports/soperator-campaign-topology.json",
+        "tenant/project/generated/reports/soperator-operation-completion-mk8s.json",
         "tenant/project/generated/reports/soperator-install-docker-storage-repair-cluster.json",
     ):
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("version: v2\n" if path.name == "config.yaml" else "{}")
     cache = capture_execution_cache(root)
-    assert len(cache) == 5
+    assert len(cache) == 6
     second = tmp_path / "second"
     restore_execution_cache(second, cache)
     assert capture_execution_cache(second) == cache

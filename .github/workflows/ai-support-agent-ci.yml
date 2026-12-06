@@ -159,9 +159,28 @@ jobs:
           package-manager-cache: false
       - name: Install pinned npm
         run: npm install --global npm@11.20.0
+      - name: Install Temporal Go toolchain
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: "1.26.11"
+          cache: false
       - name: Install all locked component dependencies
         working-directory: agents/agent-execution-platform
         run: make sync
+      - name: Install pinned Helm for packaging checks
+        env:
+          HELM_VERSION: v4.3.2
+          HELM_SHA256: d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/helm.tar.gz"
+          curl --fail --silent --show-error --location --output "$archive" \
+            "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz"
+          echo "${HELM_SHA256}  ${archive}" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/helm"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/helm" --strip-components=1 linux-amd64/helm
+          # The deployment wheel smoke check requires an explicit Helm executable.
+          echo "AEP_HELM_EXECUTABLE=$RUNNER_TEMP/helm/helm" >> "$GITHUB_ENV"
       - name: Check portable components, artifacts and design
         working-directory: agents/agent-execution-platform
         # Docker/local-network acceptance needs separately qualified fixture images.

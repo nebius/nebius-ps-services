@@ -1681,3 +1681,40 @@ def test_has_mk8s_resource_name_preflight_targets_detects_enabled_mk8s_component
             }
         }
     )
+
+
+@pytest.mark.parametrize(
+    ("pool", "expected"),
+    [
+        ("10.56.0.0/24", 'such as ["/26"]'),
+        ("10.56.0.0/16", 'such as ["/18"]'),
+        ("10.56.0.0/27", "Choose a larger subnet."),
+    ],
+)
+def test_service_prefix_guidance_suggests_a_prefix_that_fits_the_pool(pool, expected):
+    from nebius_cxcli import mk8s_preflight
+
+    prefix = int(pool.split("/")[1])
+    with pytest.raises(RuntimeError) as raised:
+        mk8s_preflight._validate_service_prefix_against_pool_cidr(
+            component_label="mk8s",
+            service_cidrs=[f"/{prefix}"],
+            service_prefix=prefix,
+            pool_cidr=pool,
+            subnet_label="planned VPC subnet",
+        )
+    message = str(raised.value)
+    assert expected in message
+    assert f'such as ["/{prefix}"]' not in message
+
+
+def test_service_prefix_inside_the_pool_is_accepted():
+    from nebius_cxcli import mk8s_preflight
+
+    mk8s_preflight._validate_service_prefix_against_pool_cidr(
+        component_label="mk8s",
+        service_cidrs=["/26"],
+        service_prefix=26,
+        pool_cidr="10.56.0.0/24",
+        subnet_label="planned VPC subnet",
+    )

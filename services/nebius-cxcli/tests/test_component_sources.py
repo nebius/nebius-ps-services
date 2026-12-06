@@ -1189,6 +1189,56 @@ def test_load_component_sources_rejects_release_name_alias_for_helm_chart(tmp_pa
         load_component_sources(explicit=sources_file)
 
 
+@pytest.mark.parametrize("mode", ["enabled", "warn"])
+def test_load_component_sources_accepts_release_drift_detection(tmp_path: Path, mode: str) -> None:
+    sources_file = tmp_path / "component_sources.yaml"
+    _write_catalog_file(
+        sources_file,
+        _catalog(
+            apps={
+                "gateway-helm": {
+                    "source": _portable_chart_source(
+                        repo="oci://docker.io/envoyproxy",
+                        chart="gateway-helm",
+                        version="1.4.2",
+                    ),
+                    "release": {"namespace": "envoy-gateway-system", "drift_detection": mode},
+                }
+            }
+        ),
+    )
+
+    catalog = load_component_sources(explicit=sources_file)
+
+    chart = next(chart for chart in catalog.helm_charts if chart.name == "gateway-helm")
+    assert chart.release_drift_detection == mode
+
+
+def test_load_component_sources_rejects_unknown_release_drift_detection(tmp_path: Path) -> None:
+    sources_file = tmp_path / "component_sources.yaml"
+    _write_catalog_file(
+        sources_file,
+        _catalog(
+            apps={
+                "gateway-helm": {
+                    "source": _portable_chart_source(
+                        repo="oci://docker.io/envoyproxy",
+                        chart="gateway-helm",
+                        version="1.4.2",
+                    ),
+                    "release": {"namespace": "envoy-gateway-system", "drift_detection": "always"},
+                }
+            }
+        ),
+    )
+
+    with pytest.raises(
+        ValueError,
+        match=r"components\.apps\.gateway-helm release\.drift_detection must be one of: enabled, warn",
+    ):
+        load_component_sources(explicit=sources_file)
+
+
 def test_load_component_sources_parses_instance_qualified_input_binding(tmp_path: Path) -> None:
     sources_file = tmp_path / "component_sources.yaml"
     _write_catalog_file(
@@ -3551,8 +3601,8 @@ def test_bundled_vm_and_jump_hosts_use_component_scoped_wizard_profiles() -> Non
         },
     }
     assert wireguard.wizard_fields == {
-        "access.admin_group_id": {
-            "options": {"from": "wireguard_admin_groups"},
+        "access.operator_group_id": {
+            "options": {"from": "wireguard_operator_groups"},
             "required": True,
             "type_hint": "string",
         },
@@ -5064,6 +5114,9 @@ def test_remote_module_probe_accepts_terraform_required_argument_diagnostic_afte
 
     monkeypatch.setattr(runtime_introspection, "resolve_terraform_binary", lambda: "terraform")
     monkeypatch.setattr(runtime_introspection.subprocess, "run", fake_run)
+    # This test covers the Terraform probe, which is the fallback when the
+    # shared shallow checkout is unavailable.
+    monkeypatch.setattr(runtime_introspection, "_git_module_source_parts", lambda _source: None)
 
     module_dir, issue = runtime_introspection._module_inspection_path(
         "git::https://github.com/example/infra.git//modules/demo?ref=v1.2.3"

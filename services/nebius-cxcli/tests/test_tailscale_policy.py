@@ -36,6 +36,7 @@ def test_policy_commands_resolve_linked_credentials_without_changing_intent(
     cli = NS(terraform_output_json=lambda *a, **k: outputs)
     paths = NS(project_dir=tmp_path, infra_dir=tmp_path / "infra")
     monkeypatch.setattr(tailscale_cli, "load", lambda *a: (cli, {}, paths, value))
+    monkeypatch.setattr(tailscale_cli, "prepare_backend", lambda *_: None)
     calls = []
 
     def oauth_pair(auth, **kwargs):

@@ -2549,7 +2549,7 @@ upgrade recovery, and cleanup paths own those resources. Every other digest or
 unexpected source shape uses the official child normally or fails closed; cxcli
 does not patch a live chart, publish a replacement artifact, or ask the user to
 maintain one.
-The reviewed Soperator 4.1.8, 4.1.9 and 4.1.11 dashboard packages are included in
+The reviewed Soperator 4.1.8, 4.1.9, 4.1.11 and 4.1.18 dashboard packages are included in
 that exact-digest set: template whitespace trimming joins a document separator
 to the next `apiVersion`. The verified 4.1.9 artifact reproduces the live failure
 through Helm 4.1.1 post-rendering; a whitespace-only counterfactual and the
@@ -14134,6 +14134,7 @@ Modules that expose collection/object inputs, such as `mysterybox.secrets`, `ssh
 - `discover <deployment-scope-dir>`
   - Returns deployment-project discovery payload for CI.
   - Uses local git/filesystem discovery over readable project `config.yaml` files and does not call Nebius APIs.
+  - Skips `config.yaml` copies under a project's private `.nebius-cxcli/` state, such as retained bundle generations; they are not projects.
   - Accepts the deployments root or any narrower directory under it, including one project directory or `generated/`.
   - Scope filtering remains project-aware for both `--all` and changed-only mode, so a scoped `generated/` directory still maps back to that project `config.yaml`.
 - `terraform plan <generated-path>`
@@ -14145,6 +14146,7 @@ Modules that expose collection/object inputs, such as `mysterybox.secrets`, `ssh
   - Accepts the project `generated/` directory or a path under `generated/infra/`; other generated subtrees are rejected.
   - Canonical project authentication is automatic.
   - `--force` overrides local safety checks and force-unlocks even when the lock owner is different or local processes are still active.
+  - the local active-process check ignores the unlock command itself and its ancestor processes (wrapper shells, task runners, CI steps); any other local Terraform or deploy process still blocks a non-forced unlock.
 - `flux apply <generated-path>`
   - Applies rendered app resources from the generated Flux bundle and supports `--target <target-id>` / `--all-targets` for multi-target MK8s bundles.
 - `flux destroy <generated-path>`

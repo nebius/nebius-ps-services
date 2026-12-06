@@ -1,12 +1,30 @@
-# WireGuard administrator access
+# WireGuard operator access
 
 New WireGuard gateways use SecretStash for team-owned SSH access. Choose an
-existing administrator group in the wizard. cxcli lists groups live through the
+existing operator group in the wizard. cxcli lists groups live through the
 Nebius SDK in the selected tenant and project, shows names plus exact scope/ID,
 and revalidates the selected identity before granting access. Incomplete or denied
 discovery stops setup. Group membership remains your organization's responsibility.
 No group name is fixed or inferred. The selected group represents trusted gateway
 operators with SSH and sudo access, and any member may issue client configurations.
+VPN users are not members: they only receive a client configuration file.
+
+For headless setup pass the group ID instead of using the wizard:
+
+```bash
+nebius-cxcli component add infra:wireguard-gw --config "$CONFIG" --no-interactive \
+  --wireguard-operator-group GROUP_ID
+```
+
+With more than one gateway, scope it as `infra:wireguard-gw@NAME=GROUP_ID`. The ID
+must be an IAM group of the configured tenant or project. `create` accepts the
+same option.
+
+A headless gateway takes its sizing from the catalog: platform `cpu-d3`, preset
+`4vcpu-16gb`, a 40 GiB `NETWORK_SSD` boot disk and the `ubuntu24.04-driverless`
+image family. `local_subnets` starts empty, so clients reach only the tunnel
+until you add destinations with `wireguard --add-local-subnets`. Edit
+`config.yaml` to change any of these before deploying.
 
 SecretStash is a managed Nebius service, currently in preview. It does not need to
 be installed in Kubernetes. WireGuard does not select external-secrets or add its
@@ -45,7 +63,7 @@ or changing authentication. See the
 ## Installation
 
 Configure the gateway's ordinary network, sizing, disk and username inputs, plus
-`access.admin_group_id`. The wizard also persists `access.secretstash_ref` and a
+`access.operator_group_id`. The wizard also persists `access.secretstash_ref` and a
 visible, enabled `mysterybox` infrastructure row dedicated to this gateway. For
 example, a `vpn` gateway references `mysterybox@vpn-access` with:
 
@@ -104,9 +122,9 @@ Deployment prepares:
 
 | Resource | Consumer |
 | --- | --- |
-| Login Ed25519 pair | Selected administrator group, payload-viewer on this secret |
+| Login Ed25519 pair | Selected operator group, payload-viewer on this secret |
 | Host Ed25519 pair | Dedicated attached VM service account, payload-viewer on this secret |
-| Versioned connection record | Selected administrator group, payload-viewer on this secret |
+| Versioned connection record | Selected operator group, payload-viewer on this secret |
 | VM service account and its narrow group/permit | The gateway, via metadata-issued access tokens |
 
 No downloadable VM service-account private credential is created. Human

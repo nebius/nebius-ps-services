@@ -87,6 +87,14 @@ def cleanup_payload(
         )
         if removed_mk8s is None:
             raise RuntimeError("managed MK8s config row is missing")
+    # A version-set selection names the cluster it applies to; it goes with the cluster.
+    compatibility = next_payload.get("compatibility")
+    if isinstance(compatibility, dict) and isinstance(compatibility.get("targets"), dict):
+        compatibility["targets"].pop(target_ref, None)
+        if not compatibility["targets"]:
+            del compatibility["targets"]
+        if not compatibility:
+            del next_payload["compatibility"]
     cli._refresh_soperator_registration_fingerprints(next_payload)
     cli.validate_config(copy.deepcopy(next_payload), base_dir=base_dir)
     cli.normalize_runtime_config_payload(next_payload, base_dir=base_dir)
@@ -213,7 +221,11 @@ def execute_destroy(
             progress.start("target", "Resolving exact cloud cluster identity")
             config, paths, manifest = cli._load_deploy_context_readonly(config_path)
             selected = cli._manifest_deploy_targets(manifest)
-            env = cli._terraform_runtime_env(config)
+            from .wireguard_commands import retained_gateway_env
+
+            # A WireGuard gateway in the same project stays untouched, but its
+            # module still needs its journaled binding for Terraform to plan.
+            env = retained_gateway_env(config, manifest, cli._terraform_runtime_env(config))
             _terraform_call(
                 "initialization", cli.terraform_init, paths.infra_dir, extra_env=env, quiet=True
             )
@@ -465,7 +477,11 @@ def execute_destroy(
                 )
                 manifest = generation.materialize(scratch)
                 runtime = runtime_config_from_manifest(manifest)
-                runtime_env = cli._terraform_runtime_env(runtime)
+                from .wireguard_commands import retained_gateway_env
+
+                runtime_env = retained_gateway_env(
+                    runtime, manifest, cli._terraform_runtime_env(runtime)
+                )
                 _terraform_call(
                     "reconciliation initialization",
                     cli.terraform_init,

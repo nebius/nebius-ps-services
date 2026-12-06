@@ -260,10 +260,10 @@ class WireGuardHostIdentities:
             else:
                 journal.acquire()
                 self.api.validate_group(
-                    row["access"]["admin_group_id"], nebius["tenant_id"], project
+                    row["access"]["operator_group_id"], nebius["tenant_id"], project
                 )
                 broad = self.api.direct_broad_payload_grants(
-                    row["access"]["admin_group_id"], nebius["tenant_id"], project
+                    row["access"]["operator_group_id"], nebius["tenant_id"], project
                 )
                 for permit in broad:
                     executor.cli.progress_console.print(
@@ -295,14 +295,14 @@ class WireGuardHostIdentities:
                         project_id=project,
                         component_id=instance,
                         generation=str(uuid.uuid4()),
-                        admin_group_id=row["access"]["admin_group_id"],
+                        operator_group_id=row["access"]["operator_group_id"],
                         phase="preparing",
                     )
                     journal.save()
                 assert_ownership(record, settings, row)
-                if record["admin_group_id"] != row["access"]["admin_group_id"]:
+                if record.get("operator_group_id") != row["access"]["operator_group_id"]:
                     raise RuntimeError(
-                        "WireGuard admin group changed; explicit access reassignment is required"
+                        "WireGuard operator group changed; explicit access reassignment is required"
                     )
                 if record["phase"] == "retired" and row["access"].get("lifecycle") != "retained":
                     raise RuntimeError(
@@ -494,11 +494,11 @@ class WireGuardHostIdentities:
             for row in rows:
                 instance = component_instance_id(row)
                 if (
-                    row["access"]["admin_group_id"]
-                    != expected[instance]["access"]["admin_group_id"]
+                    row["access"]["operator_group_id"]
+                    != expected[instance]["access"]["operator_group_id"]
                 ):
                     raise RuntimeError(
-                        "WireGuard source admin group changed before reference publication"
+                        "WireGuard source operator group changed before reference publication"
                     )
                 record = self.journals[instance].value
                 if row["access"].get("generation") not in {None, record["generation"]}:

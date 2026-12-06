@@ -1,5 +1,9 @@
 # Packaging configuration and deployment
 
+> Selected installation amendment: [one ASA/AEP product chart](product-installation.md),
+> exclusive Helm/Flux ownership and finite product lifecycle Jobs. Earlier component
+> chart IDs and evidence below await coherent compiler/catalog consolidation.
+>
 > Active design revision 2026-11-25. Runtime qualification remains not-run.
 
 Normative behavioral contract. Field definitions are owned by [domain schemas](../schemas/domain.schema.json); API operations by [OpenAPI](../openapi.json). Architectural context is in the [main design](../system-design.md). Conflicting definitions are validation defects, not an invitation to choose one.
@@ -17,6 +21,7 @@ Normative behavioral contract. Field definitions are owned by [domain schemas](.
 - [Container images and chart families](#container-images-and-chart-families)
 - [Image and chart implementation standard](#image-and-chart-implementation-standard)
   - [Knowledge read facade deployment](#knowledge-read-facade-deployment)
+  - [Local chart archive inspection boundary](#local-chart-archive-inspection-boundary)
 - [Registry, release and signature contracts](#registry-release-and-signature-contracts)
   - [Compatibility evidence binding](#compatibility-evidence-binding)
 - [Publication sequence and Nebius example](#publication-sequence-and-nebius-example)
@@ -40,6 +45,11 @@ Normative behavioral contract. Field definitions are owned by [domain schemas](.
 - [Distributed Run and extension alignment](#distributed-run-and-extension-alignment)
 - [Customer build/publication tooling — edition 1.34](#customer-buildpublication-tooling--edition-134)
 - [Native builder profile boundary](#native-builder-profile-boundary)
+- [Temporal server implementation selection — 2026-12-04](#temporal-server-implementation-selection--2026-12-04)
+  - [Protected immutable startup policy](#protected-immutable-startup-policy)
+  - [Initial frontend authorization surface](#initial-frontend-authorization-surface)
+  - [Implementation and qualification boundary](#implementation-and-qualification-boundary)
+- [Deployment ownership observation — 2026-12-04](#deployment-ownership-observation--2026-12-04)
 
 ## Ownership and publication matrix
 
@@ -103,7 +113,7 @@ agent-execution-platform/
   deploy/
     charts/                       # first-party charts
     profiles/                     # generic dev/production defaults
-    releases/                     # Helmfile composition and dependency locks
+    releases/                     # Helm/Flux release inputs and dependency locks
   tests/
     unit/
     integration/
@@ -140,7 +150,7 @@ Start with a modular Python application distribution, plus independently install
 | Trusted integrations image | Application adapter and pinned GitHub stdio MCP executable in a trusted workload | Digest plus upstream executable provenance. |
 | Temporal server assembly image | Pinned upstream engine with required ClaimMapper/Authorizer registration | Digest plus upstream source and authorization policy qualification. |
 | Site connector image | Narrow remote-site runtime and public diagnostic protocols | Digest and supported control-plane protocol contract. |
-| Installer image/tool distribution | Pinned Python deployment tool, Helm, Helmfile, required plugins and validators | Toolchain digest; no workstation dependency downloads during apply. |
+| Lifecycle image/tool distribution | Pinned product lifecycle implementation, qualified Helm/Flux interfaces and validators | Complete signed toolchain; no mandatory host installer or apply-time downloads. |
 | OCI Helm charts | Generic first-party templates and referenced upstream chart packages | Chart version plus content digest; locked transitive dependencies. |
 | Skills bundle | Public skills, references, role catalog and evaluation definitions | Content digest and role/compiler schema versions. |
 | Product release manifest | Exact compatible artifacts, toolchain, schema/upgrade constraints and qualification references | Signed immutable manifest digest; product release version is a human label. |
@@ -148,7 +158,7 @@ Start with a modular Python application distribution, plus independently install
 
 Build dependencies into images using checked lockfiles. A deployment never downloads an unpinned Python package, MCP server, skill, script or CLI into a running pod. A customer changes runtime configuration without rebuilding the public image. OCI supports chart distribution and digest-based identity; registry tag immutability alone is not sufficient. [Helm OCI registries](https://helm.sh/docs/topics/registries/), [uv locking](https://docs.astral.sh/uv/concepts/projects/sync/)
 
-The signed release manifest pins first-party and third-party charts/images, Python and frontend locks, runner/skills/tool schemas, installer/Helm/Helmfile/plugin versions, supported Kubernetes APIs, PostgreSQL/pgvector/CNPG/Barman versions, Temporal server/SDK/admin-tools/UI/schema/codec versions and Redis/client/chart identities. It records allowed upgrade edges, required migration checksums, active-worker compatibility, external prerequisites and qualification status. No illustrative placeholder or rolling documentation URL is an installable pin.
+The signed release manifest pins first-party and third-party charts/images, Python and frontend locks, runner/skills/tool schemas, product lifecycle/Helm/Flux tool versions, supported Kubernetes APIs, PostgreSQL/pgvector/CNPG/Barman versions, Temporal server/SDK/admin-tools/UI/schema/codec versions and Redis/client/chart identities. It records allowed upgrade edges, required migration checksums, active-worker compatibility, external prerequisites and qualification status. No illustrative placeholder or rolling documentation URL is an installable pin.
 
 Public releases contain generic qualification/synthetic evidence. Customer-specific model/profile/source approvals and acceptance evidence stay in private records linked by the private release definition. Private mirrors preserve artifact bytes/digests, signatures and upstream notices; they do not become private product forks. Mirroring into an air-gapped environment still requires checking each component's distribution terms and supplying the complete pinned dependency closure.
 
@@ -194,6 +204,31 @@ Private CI compiles only the selected environment's application directory using 
 
 Treat `release.yaml` and the deployment receipt as detached selection metadata, excluded from the hashed configuration payload. `infrastructure.yaml` under `application/` contains schema-approved nonsecret platform bindings only; actual provisioning artifacts stay in the platform subtree. Build the configuration payload first, then record its digest/signature beside the selected public manifest; do not include a bundle's own digest or signature inside the bytes being hashed. The complete `DeploymentProfile` in [Declarative configuration contract](packaging-configuration-and-deployment.md#declarative-configuration-contract) is the assembled installation input, not a self-referential bundle payload.
 
+The first local provenance verifier authenticates a signature over the existing
+`DesiredConfigurationRevision` as exact canonical JSON. Its configuration digest
+identifies a separately supplied canonical payload: `DeploymentProfile` with only
+`spec.configuration_digest` and `spec.release_manifest_digest` absent. Derive its
+validator from the canonical schema; reject either excluded field instead of
+stripping it or inserting placeholder values. `ConfigurationTrustPolicy` is an
+independent exact repository/environment policy with approved signer/SPKI pairs.
+Public release trust is a separate policy instance. One key cannot be attributed
+to multiple identities within the configuration policy.
+
+Match expected repository/environment against the signed revision, independent
+policy and exactly one payload repository binding. Reject duplicate binding IDs.
+An independently supplied deployment identity must match `metadata.name`; an
+environment ID is not a deployment identity. The signer name is a policy selector,
+not a signed field. Keep private byte snapshots out of representations and errors.
+Verification returns immutable bytes and observed schema/content/key/policy/bundle/
+verifier identities, never runtime authority. Review identity, commit and proposed
+generation remain signed claims requiring their existing admission checks.
+
+This boundary does not authenticate a release/configuration pairing. Later
+assembly must invoke both verifiers on original inputs and insert only their
+verified digests, then validate the complete profile and shared policy. It cannot
+accept caller-created verification records as authority. No loader, service,
+database, deployment action or current-Git observation belongs to this verifier.
+
 There is no special provider-specific application mode. An internal Nebius deployment consumes the same schemas and public software as any other customer. Provider endpoints, resource mappings and approved operating policy stay in its private definition.
 
 The [capability administration contract](capability-registration-and-configuration.md) adds reviewed GitHub/GitLab configuration changes to this existing compilation path. Activation binds exact reviewed commit/configuration, ordered desired generation and expected active digest. Only lifecycle workloads activate; admin UI never bypasses private Git. Emergency denials remain immediate database/journal overlays.
@@ -228,7 +263,7 @@ Redis policy validation rejects an enabled cache class without a matching schema
 1. Public CI builds generic code, images, charts and skills from reviewed source and pinned dependencies, using synthetic fixtures.
 2. Customer private CI selects a signed product release, validates desired configuration against that release's schemas, and reviews policy and effective-value differences.
 3. The public configuration compiler produces a signed private nonsecret bundle and a deterministic set of per-release values/manifests. Generated files are private outputs, not a second hand-edited source of truth.
-4. The selected Helmfile deployment path applies approved resource releases in explicit phases; migration, configuration import and activation use controlled jobs ([Helm release ownership and deployment tool](packaging-configuration-and-deployment.md#helm-release-ownership-and-deployment-tool)).
+4. The selected Helm or Flux owner delivers approved resources; finite product lifecycle jobs enforce explicit phases, migration, configuration import and activation ([Helm release ownership and deployment tool](packaging-configuration-and-deployment.md#helm-release-ownership-and-deployment-tool)).
 5. The application records immutable activated configuration revisions and provenance. Every task binds to its image, worker build, runner, role/skills, policy, model and configuration identities.
 6. Trusted consumers resolve approved Kubernetes Secret bindings at runtime. Application agents receive task capabilities and scoped data, not deployment/credential administration.
 
@@ -246,7 +281,7 @@ Publication requires provenance and rights review for imported source/skills, a 
 
 ## Component, package and release inventory
 
-Every component maps to one release, controlled job, task-runtime artifact or supplied external binding. These are selected chart/release families; no chart is implemented by this document. Several services may share one image, but different permissions and lifecycle owners still require distinct workloads. Helm does not own the individual agent task pods created by the session controller.
+Every component retains one resource owner, controlled job, task-runtime artifact or supplied binding. The following component boundaries feed the selected combined product chart; earlier separate chart IDs remain predecessor implementation references until W-01 updates the catalog, compiler and fixtures together. Different permissions and lifecycle owners require distinct workloads even when images/charts are shared. C-20-created task Pods have no Helm owner.
 
 | Component | Package/release approach | Required configuration and lifecycle owner |
 | --- | --- | --- |
@@ -265,7 +300,7 @@ Every component maps to one release, controlled job, task-runtime artifact or su
 | API/SSE and Slack ingress | Backend image, separate deployments | Ingress/session identity, durable intake limits, Slack installation mappings and signing Secret bindings. |
 | Outbox relay | Backend process deployment | Database identity, Temporal service binding, bounded claims/retries and shutdown policy. |
 | Policy/action/Jira/GitHub writers and notifier | Backend image, separately permissioned deployments | Exact targets, approval/action policy and distinct writer/notification credentials. |
-| Application Temporal workers | Public worker chart instantiated once per active immutable build | All required queues, registered operations, concurrency, resources and pinned Worker Deployment Version. |
+| Application Temporal workers | Combined product chart represents every required active/retained immutable worker build | All required queues, registered operations, concurrency, resources and pinned Worker Deployment Version. |
 | Knowledge API and retrieval MCP | Knowledge entrypoints and knowledge_db | Source permissions, knowledge search/graph and independent owner/model bindings. |
 | Memory API and two MCP profiles | Memory backend plus separate retrieval/submission entrypoints | memory_db, common Memory policy, separate read/contributor audiences, credentials and quotas. |
 | Knowledge source capture and independently owned Memory curation/embedding | Backend Activity worker entrypoints | Source allowlists, profiles, deadlines, generation/lineage and workload budgets; no separate product per pipeline step. |
@@ -314,7 +349,7 @@ The [typed packaging catalog](../packaging.json), validated by its [schema](../s
 | `aep-task-sandbox` | Isolated workspace files/tools and one-shot process execution. Controller-created C-33 Pod; no agent loop, SDK session store or gateway credentials. |
 | `aep-integrations` | Trusted adapter and pinned GitHub stdio MCP executable. Its vendor credential and child process remain outside runner Pods. Other supported vendor MCP servers use their upstream images. |
 | `aep-site-connector` | Narrow per-site connector. Kubernetes sites use its chart; other target sites use an equivalent qualified supervised process. |
-| `aep-installer` | Deterministic compiler/phase runner and exact Helm, Helmfile, plugins and validation tools. Runs in operator/CI context, not as a business service. |
+| `aep-installer` | Existing distribution name for the deterministic compiler/lifecycle implementation; package it as finite product Jobs/commands with qualified Helm/Flux interfaces. No mandatory host installer, separate wizard or persistent business scheduler. |
 | `aep-temporal-server` | Minimal Go assembly importing the pinned upstream Temporal engine and registering the required ClaimMapper/Authorizer. This is an explicit custom-build exception, not an engine fork. |
 
 Temporal's current built-in JWT claim mapping and coarse reader/writer/admin authorization do not express the selected mTLS role separation. A write role includes both ordinary workflow operations and recovery operations. The custom assembly maps verified certificate chains and exact SANs to approved workload identities, namespaces and explicit full-RPC allowlists. Unknown methods, unknown certificates, missing roles and namespace mismatches deny by default. Relay, Activity/workflow workers, observers, release operators and recovery operators receive distinct permissions. Internal server/bootstrap/health/streaming calls have explicit qualified identities and rules; they must not accidentally inherit an external admin path. Every server upgrade reviews the upstream RPC/permission diff and reruns positive internal-operation and negative role tests. Retain upstream UI/admin-tools/schema tooling and Helm chart with the custom server image override. Exact selected-release extension APIs and build support remain gates. [Temporal authorizer](https://github.com/temporalio/temporal/blob/main/common/authorization/default_authorizer.go), [claim mapper](https://github.com/temporalio/temporal/blob/main/common/authorization/default_jwt_claim_mapper.go), [server options](https://docs.temporal.io/references/server-options).
@@ -328,9 +363,31 @@ Temporal's current built-in JWT claim mapping and coarse reader/writer/admin aut
 | `aep-lifecycle-jobs` | Explicit migration, bootstrap, configuration import, verification and controlled recovery Jobs. Each operation has its own identity and completion ledger. |
 | `aep-site-connector` | One connector release per enabled Kubernetes site. |
 
-These are **six baseline first-party chart families**, with conditional installation of connectors and feature-specific workloads. Workload charts own their service accounts, Roles/Bindings, Services and network allowances; their object names must not collide with foundation, operators or another build/site release. The controller owns task Pods; there is no per-task Helm release. Stateful dependencies and shared operators remain separate releases, never bundled into a whole-system umbrella chart.
+The foundation compiler's required `DeploymentProfile.spec.namespace_quotas`
+contains explicit aggregate allocations for `control`, `integrations`, `data`,
+`temporal` and `observability`; `namespace_bindings` supplies their exact physical
+namespaces. The existing profile-only CLI returns five detached
+`namespace_resource_quotas` under the
+[canonical compiler contract](../../design.md#static-namespace-quota-compiler--c-02-component-boundary).
+Values are caller-supplied deployment policy, never inferred from task counts or
+per-workload profiles. Rendering remains unqualified and performs no application
+or cluster operation. This component adds no chart or phase engine; the eventual
+foundation release retains static quota ownership and must verify actual
+admission independently.
 
-Two additional chart families have narrow conditions:
+The subsequent [offline foundation chart increment](../../design.md#offline-static-foundation-chart--c-02-component-boundary)
+packages the declared chart with exactly five Namespaces, five compiled quotas
+and five ingress/egress default-deny NetworkPolicies. All fifteen objects retain
+`helm.sh/resource-policy: keep`, matching the foundation uninstall-retain policy.
+The existing ownership normalizer admits only the two exact namespaced foundation
+resource kinds across the five validated namespaces. The release itself remains
+in the control namespace. There is no automatic adoption, deletion switch or
+PodSecurity policy inference. Offline installed/archive rendering is separate
+from actual installation, ownership reconciliation and CNI enforcement.
+
+These six first-party chart families describe the predecessor decomposition. The selected `aep` chart consolidates them while retaining distinct workload identities, narrow RBAC/network allowances and collision-free build/site/operation resources. The controller owns dynamic task Pods; there is no per-task Helm release. Stateful dependencies and shared operators remain separately owned, outside the product chart.
+
+Two predecessor resource groups retain their narrow conditions when the combined catalog is materialized:
 
 - `aep-observability-resources` contains owned Kafka custom resources and explicit provisioning assets. Backend resources render only for `self_hosted`; external-mode provisioning may manage explicitly owned remote Grafana assets but creates no local storage, Kafka or backend workloads. Strimzi owns Kafka Pods; the resources chart owns only its declarations.
 - `aep-cnpg-resources` is an exception candidate only after a demonstrated missing field in the pinned upstream cluster chart. Record the field-gap evidence and revise the release-bound catalog to replace the affected cluster/Pooler resource owner. Never install both templates for the same object, silently omit durability/backup/pooling fields or enable the exception as an unreviewed fallback. The baseline catalog intentionally rejects selecting its candidate alongside the existing cluster owners.
@@ -369,7 +426,45 @@ Startup probes cover initialization; liveness detects a stuck local process; rea
 
 First-party charts use `apiVersion: v2`, independent SemVer chart versions and a documented `appVersion` label that never selects image bytes. Require `Chart.yaml`, documented `values.yaml`, closed `values.schema.json`, stable helper names/selectors, `NOTES.txt`, README and tested template fixtures. Version/name/selector changes must preserve release ownership and upgrade behavior. Environment values select qualified resource/Secret bindings; the compiler resolves all image digests from the signed manifest. No arbitrary image tag override, inline secret value, arbitrary `tpl` execution or startup migration is accepted. Probes and security contexts derive from the runtime contract. Public/internal service exposure follows the existing API/ingress policy; a chart must not add a public admin endpoint.
 
-Prefer independent upstream Helmfile releases over subchart dependencies. Where a first-party chart actually has dependencies, commit `Chart.lock`, audit dependency archives and verify their signed-manifest digests; the lock alone does not prove package bytes. `helm dependency update` belongs to a reviewed dependency-change workflow. Release builds require the lock and run `helm dependency build`; reject a missing lock before Helm can fall back to update. Lint, render all supported values profiles, validate against bundled exact Kubernetes/operator schemas, reject duplicate resource ownership and Secret values, then package. Test install, upgrades, rollback eligibility, uninstall preservation and bounded explicit Jobs on the qualified target. [Helm dependency build](https://helm.sh/docs/helm/helm_dependency_build/).
+Prefer independent upstream releases over subchart dependencies. When a first-party chart has dependencies, commit Chart.lock, audit archives and verify signed-manifest digests; the lock alone does not prove bytes. Dependency updates belong to reviewed release preparation, never apply. Lint/render all supported profiles, validate exact Kubernetes/operator schemas, reject duplicate ownership and secret values, and qualify install/upgrade/uninstall with lifecycle postconditions in both delivery modes.
+
+### Local chart archive inspection boundary
+
+The local archive inspector composes the existing authenticated release payload
+verifier and rehashes the exact chart archive bytes it inspects. It never
+extracts files, renders templates, runs Helm or retrieves registry content.
+Use the existing bounded archive reader and inspection budgets: 16 MiB, 4,096
+members and depth 8 by default, with existing hard ceilings of 64 MiB, 10,000
+members and depth 32. Fully consume the archive before accepting observations;
+reject unsafe or duplicate paths, links, devices, sparse entries, incomplete
+members and trailing non-padding or concatenated archives.
+
+Parse `Chart.yaml` with the repository-selected maintained safe YAML parser.
+Limit metadata to 1 MiB, 100,000 parser events and nesting depth 32 before
+construction. Reject multiple documents, aliases, anchors, duplicate or
+non-string mapping keys, merge keys, unsupported tags and non-JSON values.
+Require the chart root, name and exact string version to match its signed
+artifact. First-party metadata requires `apiVersion: v2` and nonempty string
+`appVersion`; an application version is descriptive, never an image selector.
+Upstream charts retain their own supported metadata conventions.
+
+For first-party archives, require regular files at exactly these relative paths:
+`Chart.yaml`, `values.yaml`, `values.schema.json`, `README.md`,
+`templates/_helpers.tpl` and `templates/NOTES.txt`. This is the selected product
+package convention, based on the shipped foundation chart, not a universal Helm
+requirement. Check it only after full bounded archive validation; directory entries
+or files under another chart root cannot satisfy it. Foundation-specific resource
+filenames are not required for other chart families. Template tests and fixtures
+remain source/build qualification, not mandatory archive paths. `Chart.lock` is
+conditional on declared dependencies and keeps its separate dependency owner.
+
+Record only bounded metadata and file-presence observations. Presence does not
+prove that values schemas are closed, README content is sufficient, template
+fixtures passed or templates meet security and ownership rules. Report declared
+dependencies and lock presence without claiming their closure; dependency alias,
+range and repository mapping require separate qualification. Nested chart
+packages remain opaque and unqualified. Archive inspection does not establish
+evidence authenticity, rendering, installation, upgrade or runtime readiness.
 
 ## Registry, release and signature contracts
 
@@ -484,9 +579,11 @@ verify its mapping privately and stop publication if it exposes a protected ID.
 [Boundary and custody](information-boundaries.md#public-oci-registry),
 [Nebius registry paths](https://docs.nebius.com/container-registry/registries/manage).
 
-The following example uses the existing proposed chart layout. It illustrates the
-release-build subset of the publication sequence, not a complete release approval
-or a command run by this design task. For charts with dependencies, the release
+The following publication and pull examples retain the predecessor component
+chart name, aep-core. They illustrate release-build mechanics, not the selected
+combined product layout, a complete release approval or commands run by this
+design task. W-01 must materialize the aep chart and align publication paths
+together; these examples do not prove that chart exists. For charts with dependencies, the release
 workflow first requires a reviewed `Chart.lock` and verifies dependency bytes.
 Use `helm dependency update .` only when intentionally updating dependencies and
 reviewing/committing the resulting lock; release packaging reconstructs that lock:
@@ -578,21 +675,33 @@ The explicit development operating profile still requires the complete baseline 
 
 The [whole-system installation and upgrade contract](installation-and-upgrades.md) and [typed deployment catalog](../deployment.json) specify explicit install/reuse inputs, exact instance artifact bindings, operation attempts, chart adapters, upgrade edges and an implementation handoff. The catalog is a recipe; the compiler expands builds, targets and sites into the [resolved plan schema](../schemas/deployment-plan.schema.json).
 
-**Selected deployment stack:** Helm and Helmfile for declarative release composition; a small public deterministic Python tool for application-specific validation, planning and phase execution. Package the toolchain together and pin versions/plugins. It is an operator/CI tool, not another always-running business scheduler or Kubernetes application operator. Temporal remains the only business-workflow owner.
+**Selected deployment stack:** one public product chart, native Helm or Flux as mutually exclusive release owners, and the existing deterministic Python lifecycle implementation packaged as finite product Jobs/commands. No second wizard, required host installer or continuously running installation controller. Temporal remains the business-workflow owner. See [product installation](product-installation.md) for source pins, inventory and the post-190 cxcli adapter.
 
 Keep foundation, operator bootstrap, each database cluster, Redis, Temporal, observability, core application, integrations, each active worker build and each site connector as separately owned lifecycle units. Use explicit release dependencies, waits and observed postconditions. Group same-lifecycle stateless resources where useful; do not put stateful dependencies and shared cluster operators under a single application umbrella release.
 
-Helmfile provides `needs` ordering, but a completed Helm command does not prove database recoverability, valid credentials, a required worker polling every queue or an application's ability to durably admit work. Execute those checks explicitly. Selected-subset operations must preserve dependency/precondition checks; Helmfile selectors do not automatically include every dependency. [Helmfile release dependencies](https://helmfile.readthedocs.io/en/latest/releases/)
+Helm/Flux readiness does not prove database recoverability, valid credentials, all-queue worker polling or business activation. The finite lifecycle owner verifies those postconditions explicitly. Preserve exact dependency closure and phase ordering without a release-readiness cycle; chart hooks and reconciler retries are not exactly-once migration or activation protocols. [Flux HelmRelease behavior](https://fluxcd.io/flux/components/helm/helmreleases/)
 
 Proposed tool operations are validate, plan, install, upgrade, status, verify and application uninstall; names/flags are finalized in implementation and are not existing commands here. Validation/plan never provisions credentials, starts jobs, executes customer hooks or mutates the cluster. An optional live plan reads only the declared target's required metadata; operational verification that writes synthetic data is a separately declared test phase. Resource changes and secret bootstrap occur only in the corresponding apply phase.
 
 The first apply may create only the approved deployment-control namespace and coordination resource through an idempotent create-if-absent bootstrap; an object owned by another deployment is a collision. It then acquires one lease/lock per deployment before any component mutation, records the target cluster identity and desired release/configuration digests, and uses bounded per-phase waits. Before application PostgreSQL exists, retain nonsecret phase receipts in a protected deployment-control namespace; later mirror deployment history into the application audit registry without changing resource ownership. Receipts are hints: after interruption, compare actual resources, release identity, migration ledger and authoritative postconditions before resuming. Reject a different target or unresolved concurrent writer.
 
+For the selected first foundation-apply profile, that deployment-control namespace
+is the existing `DeploymentProfile.spec.namespace_bindings.control`. The installer
+owns its Namespace, Lease and nonsecret receipt objects. The foundation chart
+owns only the other four static Namespaces plus quotas/default-deny policies in
+all five namespaces; its release namespace stays control. Existing complete
+release/plan validation and protected target/owner checks remain mandatory.
+The earlier offline fifteen-object chart proof is historical. Its single
+fourteen-object successor now passes focused source and ordinary installed-wheel
+render checks; actual bootstrap/application and cluster enforcement remain open.
+No additional namespace binding, lifecycle unit, force-adoption option or dual
+rendering path is introduced.
+
 On lock loss, stop starting mutations and reconcile already submitted operations. A Kubernetes Lease is coordination, not a fence for an already in-flight database job or Helm process; prove earlier writers/jobs are quiescent and use database locks/idempotent operation IDs before taking over. A failed phase stops dependent work. Do not promise transactionality across Helm releases or automatically uninstall databases to compensate for a later failure.
 
 Only reviewed first-party release code may orchestrate lifecycle jobs. Do not hide destructive database changes in ordinary chart hooks, and do not rely on a hook being executed exactly once. Every migration/job has a stable operation identity, bounded retries, separate permissions and an authoritative completion check. Helm's `crds/` handling does not provide a complete upgrade/removal lifecycle; follow the pinned operator's documented CRD procedure. [Helm CRD lifecycle](https://helm.sh/docs/chart_best_practices/custom_resource_definitions/)
 
-A deployment has exactly one resource-management owner. Flux is a deferred alternative for customers with an established continuous GitOps requirement, not a second simultaneous writer beside Helmfile. An adoption requires an explicit ownership transfer and equivalent phase/migration/verification contracts. [Flux Helm releases](https://fluxcd.io/flux/components/helm/helmreleases/)
+Each release has exactly one durable selected owner: native Helm or Flux. Switching requires explicit transfer after reconciling pending outcomes and proving prior writers quiescent. Under Flux, neither cxcli nor the product runner applies competing Helm changes. Suspension alone is not fencing. Both modes preserve identical migration, verification, activation and recovery contracts. [Flux Helm releases](https://fluxcd.io/flux/components/helm/helmreleases/)
 
 ## Kubernetes Secrets and credential lifecycle
 
@@ -643,11 +752,11 @@ Application dependency installation is included. A ready cluster need not alread
 | I-00 Validate and plan | Resolve signed release/configuration, target cluster identity, supported APIs, platform/external bindings and ownership | Complete nonsecret plan; no unresolved references, unqualified enabled capability, unowned collision or incompatible schema. |
 | I-01 Foundations | Establish the installer-owned coordination bootstrap/lock, then approved application namespaces, default-deny policies and quotas; workload charts create their own narrow identity/network prerequisites | Network/identity boundaries and target ownership verified; one deployment writer. |
 | I-02 Dependency bootstrap | First import/verify declared bootstrap image-pull Secrets in the owned operator namespaces; then explicitly reuse or install approved CNPG/Barman/certificate prerequisites as separate releases; self-hosted observability additionally requires its qualified Strimzi and any chart-required operators before custom resources | Recorded owner/version; required CRDs established and controllers healthy before their CRs. External mode installs no optional telemetry-backend operator. |
-| I-03 Credentials | Bind/import/generate required credentials directly into approved Secrets | Required keys/ownership and exact consumer bindings are verified; rerun preserves existing values. Authenticate and test denied consumers when each service is available. |
+| I-03 Credentials | Bind/import/generate required credentials directly into approved Secrets; continuing Case workers instead establish approved issuer/operator trust for their private Pod-local enrollment in I-07 | Required keys/ownership and exact consumer bindings are verified; rerun preserves existing values. Authenticate and test denied consumers when each service is available. |
 | I-04 Data and telemetry | Install application/Temporal CNPG clusters, Pooler, backups, Redis/Sentinel and collectors; validate remote ingestion/query bindings | External mode installs no telemetry storage or Grafana. Explicit self-hosted mode adds only the qualified bundle. Verify replication/PVCs, backups, Redis discovery and collector-local readiness. Attempt bounded three-signal canaries; remote outage is degraded, not a core admission failure. Release/profile qualification and cache gates remain. |
 | I-05 Schemas | Execute locked application migrations and separately owned Temporal persistence/visibility schema jobs | Checksums and authoritative schema/ledger postconditions; no competing migrator. |
 | I-06 Workflow service | Deploy secured Temporal services and optional authenticated UI/decoder; register namespace/Search Attributes and paused schedules | Service authentication/authorization, schema compatibility and admin-denial tests; no public service exposure. |
-| I-07 Application | Deploy control/data-access/integration services; import candidate configuration; start every queue for the selected immutable worker build | Durable admission prerequisites, current policy, complete queue registration and declared shutdown behavior. |
+| I-07 Application | Deploy control/data-access/integration services; import candidate configuration; create continuing Case workers as Running/credential_pending, observe and enroll them before readiness, then admit every queue for the selected immutable worker build | Durable admission prerequisites, current policy, complete queue registration and declared shutdown behavior. |
 | I-08 Agent/site runtime | Register verified runner/skills/tool subsets, constrained pod templates and approved site bindings | Runtime/model qualification, isolated task identity and required source authentication; unqualified execution remains disabled. |
 | I-09 Verification | Run declared synthetic end-to-end workflow, denial, idempotency and recovery checks under the exact staged ConfigurationVerificationGrant | Candidate-bound independent postconditions, approved evidence, reconciled effects and no contaminated acceptance trial; ordinary intake cannot use the grant. |
 | I-10 Activation | CAS the validated revision, fence candidate verification authority, enable intended intake routes and unpause approved schedules | Exact candidate/trial and desired revision, null predecessor only on first activation, independent review evidence, owner authorization and required production gates closed. |
@@ -684,7 +793,7 @@ Rollback is a compatibility-checked return to a coherent image/configuration/ski
 
 Whole-cluster recovery needs application and Temporal backups, exact object versions, release/configuration artifacts, independent denial history and retained keys. Restore access to required key material before decoding encrypted history/backups; verify current revocations before restoring credential use. The secret/key recovery path cannot depend only on the failed cluster or a credential encrypted by the same unavailable key. [Backups and disaster recovery](operations-ha-and-recovery.md#backups-and-disaster-recovery) remains the authoritative multi-store recovery sequence.
 
-Application uninstall drains/stops application work and removes only its explicitly selected stateless releases. It preserves separately owned database releases, PVCs, credential/key Secrets, backup resources/objects, dependency operators and CRDs. The installer never exposes a blanket Helmfile destroy as the default uninstall path. Retention must be established at the actual operator/CR/PVC/storage lifecycle, not assumed from a Helm annotation. Destructive data removal is a separately scoped operation with exact targets and recovery/retention checks.
+Application uninstall drains/stops application work and removes only its explicitly selected stateless releases. It preserves separately owned database releases, PVCs, credential/key Secrets, backup resources/objects, dependency operators and CRDs. The installer never exposes a blanket release destruction as the default uninstall path. Retention must be established at the actual operator/CR/PVC/storage lifecycle, not assumed from a Helm annotation. Destructive data removal is a separately scoped operation with exact targets and recovery/retention checks.
 
 ## Automated boundary and publication checks
 
@@ -704,10 +813,10 @@ Application uninstall drains/stops application work and removes only its explici
 | Option | Benefit | Cost/risk | Decision and revisit trigger |
 | --- | --- | --- | --- |
 | specification unspecified operator deployment mechanism | Lets each operator use existing tooling | No common install/upgrade/readiness contract | Superseded by the explicit release/phase contract. |
-| Manual Helm commands | Few new tools; useful in disposable development | Easy to omit dependency order, migrations or verification | Not the supported production workflow. |
+| Standard Helm with product lifecycle Jobs | Portable installation without cxcli | Requires explicit dependency and lifecycle postconditions | Supported and qualified alongside Flux; raw commands alone cannot bypass activation. |
 | One umbrella chart for the whole stack | One initial Helm action | Couples operators/data/application deletion and rollback; obscures ownership | Rejected for independently owned stateful/shared dependencies. |
-| Helmfile plus small deterministic deployment tool | Explicit composition and application checks without another persistent controller | Must maintain toolchain, phase state and recovery tests | Selected baseline; keep custom code narrow and resource ownership with Helm/operators. |
-| Flux continuous reconciliation | Git-driven convergence and Helm dependency support | Controllers, credentials and continuous mutation ownership to operate | Deferred; revisit when an established customer GitOps requirement justifies a qualified alternative owner. |
+| Helmfile plus external phase runner | Earlier explicit composition | Extra mandatory host toolchain | Superseded by product-bundled lifecycle operations and exclusive Helm/Flux delivery. |
+| Flux continuous reconciliation | Git-driven convergence | Requires explicit resource ownership and lifecycle coordination | Supported alternative to native Helm; never a concurrent writer. |
 
 Application release owners own public code/charts/tooling and compatibility evidence. Customer deployment owners own private configuration and promotion. Platform owners own the supplied cluster and separately managed operators/CRDs. Data owners own schema, backup, restore and database lifecycle. Security/integration owners own credentials, identity grants and policy. Observability owners distinguish product telemetry from customer diagnostic sources. Each role may be held by the same team, but every action and retained resource still has one named owner.
 
@@ -778,7 +887,7 @@ checks reject malformed render trees with fixed public-safe errors.
 
 ### Project lifecycle controller
 
-The project-lifecycle Deployment belongs to C-02 and aep-core, starts after application schema readiness, and uses a distinct workload identity/entrypoint. It owns only deterministic project namespace provisioning, baseline network policy and quota reconciliation under [PROJECT-PROVISION](../protocols.json). Its API/database authority is restricted to project lifecycle receipts and readiness; it has no project-content or model authority. Cluster permissions to create namespaces are confined by deterministic name/ownership admission and independent UID checks. C-20 cannot create namespaces. Static charts never adopt dynamic project namespaces. Installation runtime-content registers immutable content in control; no task workspace is launched there. Readiness in W-04 is required before SandboxAgent admission.
+The project-lifecycle Deployment belongs to C-02 in the combined product chart (the predecessor catalog uses aep-core), starts after application schema readiness, and uses a distinct workload identity/entrypoint. It owns only deterministic project namespace provisioning, baseline network policy and quota reconciliation under [PROJECT-PROVISION](../protocols.json). Its API/database authority is restricted to project lifecycle receipts and readiness; it has no project-content or model authority. Cluster permissions to create namespaces are confined by deterministic name/ownership admission and independent UID checks. C-20 cannot create namespaces. Static charts never adopt dynamic project namespaces. Installation runtime-content registers immutable content in control; no task workspace is launched there. Readiness in W-04 is required before SandboxAgent admission.
 
 ## Nebius workload identity packaging
 
@@ -819,3 +928,209 @@ this design-package change.
 ## Native builder profile boundary
 
 Ordinary application and C-33 controls remain the default. Native image builds use the separately admitted [BuildExecutionProfile](portable-execution-profiles.md), allowing only approved sandbox-local root/capabilities/escalation inside qualified gVisor. Host isolation, credential exclusion, offline network policy, resource limits and independent termination remain mandatory.
+
+## Temporal server implementation selection — 2026-12-04
+
+Implement the existing C-08 custom assembly under `deploy/temporal`, as one Go
+module, without an engine fork, proxy, policy service or additional scheduler.
+Pin upstream server `v1.32.2` and its API dependency `v1.63.5`; use Go `1.26.11`.
+The upstream module requires Go `1.26.10`; the selected patch contains subsequent
+security fixes. These are implementation inputs, not qualified release images.
+The Python SDK candidate is not introduced by this server-only contribution.
+Keep `go.mod` and `go.sum` in this component and tool/cache/build output private.
+Use ordinary upstream server construction with `WithClaimMapper` and
+`WithAuthorizer`; retain upstream configuration and shutdown ownership. This
+initial contribution supports only the frontend service; reject any other service
+selection. Other server services require their own identity qualification.
+
+### Protected immutable startup policy
+
+Read one bounded, regular, non-symlink policy file from a protected installation
+input. The installed assembly verifies its exact SHA-256 against a separately
+supplied protected installation pin before parsing. This detects substitution;
+the digest is not a signature or proof that configuration was approved. C-10 and
+the release/installation owner still authenticate its provenance. Reject unknown
+fields, duplicate keys, duplicate or ambiguous identity bindings, invalid values
+and unsupported schema versions. No environment or request-header role fallback.
+
+The closed JSON object contains `schema_version` (1), `policy_id`,
+`deployment_id`, `environment_id` and a nonempty bounded `bindings` array.
+Each binding contains `workload_id`, `role`, `namespace`, a `san` object with
+`kind` (`dns` or `uri`) and exact `value`, and `certificate_sha256` identifying
+the approved DER leaf. A worker binding additionally contains
+`worker_deployment_name`, `worker_build_id` and `release_digest`; other roles
+must omit these fields. These are protected identity constraints, never proof
+that the process actually executes that build. Configuration/release qualification,
+the authenticated worker adapter and C-10 registration provide that separate join.
+Bounds are explicit and finite; repeated identical bindings are invalid.
+
+Use only the TLS connection's successfully verified chains and exact leaf SAN;
+require all accepted chains to identify the same presented leaf. Reject missing
+verification, no match, multiple matches, expired/not-yet-valid leaves and a
+leaf digest mismatch. Compare SANs exactly, without CN, wildcard, case-folding,
+URI normalization or bearer/header fallback. Reject duplicate matching SANs.
+The authorizer independently derives the binding from verified TLS peer context
+on each RPC, including current certificate validity; it must not trust caller
+Claims or cached mapper output as sufficient authority. Do not log certificates,
+policy contents or request payloads. Denials use bounded fixed reason codes.
+
+Load policy once at startup. Rotation installs a new approved policy and restarts
+the affected server processes through upstream drain semantics; removing a leaf
+pin revokes it only after every serving process has adopted that policy and old
+connections have drained. A rolling update is not immediate global revocation.
+Do not claim hot reload, CRL/OCSP or instantaneous revocation. The installer owns
+that rollout and its observed completion; this library starts no watcher.
+
+### Initial frontend authorization surface
+
+Compile the full RPC allowlists in the assembly; policy files cannot add methods.
+Each binding authorizes exactly one logical namespace. Every namespaced request,
+including embedded cross-namespace command targets, must match that namespace.
+Supply `WithDynamicConfigClient` with an immutable upstream `StaticClient`: set
+`frontend.enableTokenNamespaceEnforcement=true` and
+`system.disableStreamingAuthorizer=false` globally. Reject a separately configured
+dynamic configuration file in this initial fixed-settings mode. Other settings
+retain upstream defaults; no file watcher can later weaken these controls.
+Unknown methods, roles, missing namespace, namespace mismatch and ambiguous
+request metadata deny. A matching role does not grant application tenant, Case,
+project, task-queue, source or effect authority.
+
+The initial application surface uses these full method suffixes under
+`/temporal.api.workflowservice.v1.WorkflowService/`:
+
+| Role | Methods |
+| --- | --- |
+| `relay` | `StartWorkflowExecution`, `SignalWorkflowExecution`, `DescribeWorkflowExecution`, `GetWorkflowExecutionHistory` |
+| `worker` | `PollWorkflowTaskQueue`, `RespondWorkflowTaskCompleted`, `RespondWorkflowTaskFailed`, `GetWorkflowExecutionHistory`, `PollActivityTaskQueue`, `RespondActivityTaskCompleted`, `RespondActivityTaskFailed`, `RespondActivityTaskCanceled`, `RecordActivityTaskHeartbeat`, `ShutdownWorker`, `RecordWorkerHeartbeat`, `FetchWorkerConfig` |
+| `observer` | `DescribeWorkflowExecution`, `DescribeTaskQueue`, `DescribeWorkerDeployment`, `DescribeWorkerDeploymentVersion` |
+| `release` | `DescribeWorkerDeployment`, `DescribeWorkerDeploymentVersion`, `SetWorkerDeploymentCurrentVersion`, `SetWorkerDeploymentRampingVersion` |
+| `recovery` | `DescribeWorkflowExecution`, `GetWorkflowExecutionHistory`, `ResetWorkflowExecution`, `TerminateWorkflowExecution`, `RequestCancelWorkflowExecution` |
+| `bootstrap` | `RegisterNamespace`, `DescribeNamespace` |
+
+All mapped roles may call exactly `GetSystemInfo` without a namespace and the
+explicit unary `/grpc.health.v1.Health/Check` with request Service exactly equal
+to upstream `frontend.WorkflowServiceName`. The same frontend gRPC server and
+authorization interceptor receive this actual request. Reject empty or other
+service names and streaming Watch. Require authenticated TLS identity for both. No anonymous readiness exception,
+namespace wildcard, OperatorService admin, Schedule, Query, Nexus, standalone
+Activity or completion-by-ID path is selected in this initial contribution.
+Explicitly deny streaming handshakes, whose upstream CallTarget has no namespace
+or request body; retain `system.disableStreamingAuthorizer=false`. This is an
+initial supported subset and does not satisfy P-38's eventual positive streaming
+and complete internal-operation qualification.
+
+Upstream `internal-frontend` replaces the configured mapper with an internal
+admin mapper. Reject selection of that service in this initial assembly; never
+accept its admin Claims as external authentication. History, matching, internode
+transport and system-worker authorization remain distinct owners. Preserve their
+separate mTLS identities; do not give external callers the system namespace or
+introduce an internal wildcard. Actual required internal/bootstrap RPCs must be
+traced and explicitly qualified before a complete server deployment claim.
+Do not automatically expand allowlists in response to a denied call.
+
+### Implementation and qualification boundary
+
+Test the strict policy parser, real test-CA verified chains, exact SAN/leaf joins,
+expired certificate on an existing context, header/Claims spoofing, role matrix,
+unknown RPC, namespace and embedded-command mismatch, bootstrap/health scoping,
+and stream/internal-frontend denial. Build the actual pinned assembly and inspect
+its linked module versions. Keep native service execution, actual mTLS matrix,
+internal/bootstrap behavior, retained PINNED worker routing, Linux amd64 image,
+drain/revocation and P-38 qualification separate from unit/build evidence.
+The initial assembly is implemented with 245 passing component cases, successful
+vet/module/format checks and an actual Darwin ARM64 build whose linked versions
+match these pins. This is not native server or P-38 qualification. The startup
+validator also rejects frontend HTTP gateway, debug/development logs and pprof;
+Prometheus and other diagnostic listeners retain their separate deployment,
+network and observability ownership. This does not claim complete upstream log
+redaction or mTLS on every listener. No whole-slice acceptance status advances.
+
+The existing Makefile and CI include this module. The sync-temporal target
+prepares and verifies modules; check-temporal requires the exact local compiler
+and runs format, module, test, vet and build checks without module/toolchain
+downloads. The project-level check-offline remains a portable-test selection,
+not a network sandbox: its Python wheel build may still fetch isolated build
+dependencies. See the [component guide](../../../deploy/temporal/README.md).
+
+Sources: [upstream module](https://github.com/temporalio/temporal/blob/v1.32.2/go.mod),
+[Go security patch](https://go.dev/doc/devel/release#go1.26.11),
+[server extensions](https://github.com/temporalio/temporal/blob/v1.32.2/temporal/server_option.go),
+[TLS and stream interceptor](https://github.com/temporalio/temporal/blob/v1.32.2/common/authorization/interceptor.go),
+[CallTarget and authorizer](https://github.com/temporalio/temporal/blob/v1.32.2/common/authorization/authorizer.go),
+[internal frontend mapping](https://github.com/temporalio/temporal/blob/v1.32.2/temporal/fx.go),
+[pinned RPC declarations](https://github.com/temporalio/api-go/blob/v1.63.5/workflowservice/v1/service_grpc.pb.go),
+[frontend interceptor wiring](https://github.com/temporalio/temporal/blob/v1.32.2/service/frontend/fx.go),
+[health registration](https://github.com/temporalio/temporal/blob/v1.32.2/service/frontend/service.go),
+[immutable dynamic settings](https://github.com/temporalio/temporal/blob/v1.32.2/common/dynamicconfig/static_client.go).
+
+## Deployment ownership observation — 2026-12-04
+
+Implement one bounded authenticated Kubernetes reader in the existing deployment
+control package. It produces immutable observed facts, not a deployment lock,
+SQL mutation grant, configuration approval or verified release. Positive fence
+bootstrap, retained verification, activation and takeover remain separate owners.
+The installer-held I-01 coordination Lease is independent of the delegated
+lifecycle Job. Do not equate its holder with the Job or Pod.
+
+The closed protected expectation has schema_version 1, deployment_id,
+environment_id, owner_id, cluster_binding, operation_id, deployment_lock_id,
+release_manifest_digest, registration_instance_id and expires_at. It additionally
+contains coordination_namespace and workload_namespace objects with name and uid;
+lease with name, uid and holder_identity; job with name and uid; and pod with
+name, uid, container_name, image and service_account_name. The image is an exact
+protected repository-at-SHA256 declaration, not authenticated release evidence.
+Use existing bounded identifier/digest/protected-input conventions and reject
+unknown input keys. Credentials stay in explicit protected runtime files.
+
+Fetch current objects through an explicitly trusted API origin and CA, with the
+selected protected token. Disable ambient proxies, credential discovery and
+redirects; construct fixed API paths from validated names. Use ordinary current
+GET semantics with resourceVersion unset, never zero. Bound the entire observation
+to 60 seconds, each GET to at most 5 seconds, each response to 1 MiB, aggregate
+response bytes to 8 MiB and request count to 128. Poll no faster than twice per
+second. Preserve the earlier applicable expiry and monotonic deadline across
+retries; no observation resets the total budget.
+
+Require exact Namespace names and UIDs, without making either namespace exclusive
+to this deployment. Match the protected Lease, Job and Pod UIDs; reject deletion,
+Job suspension/termination and a nonrunning or terminated selected container.
+Require the Pod's controller owner to be the exact Job UID and require
+registration_instance_id to equal the actual Pod UID. Match the selected service
+account name on the Job template and Pod. Preserve any existing component meaning
+of the instance-id annotation; it is not reinterpreted as a Pod UID.
+
+Use existing aep.nebius.com/deployment-id, owner-id and cluster-binding annotations
+on the Lease, Job and Pod, together with aep.nebius.com/environment-id and
+deployment-lock-id. Job, its PodTemplate and Pod additionally retain
+aep.nebius.com/operation-id and release-manifest-digest; the PodTemplate has the
+same deployment/environment/owner/cluster/lock joins. Annotations are cross-checks,
+never sufficient ownership or permission evidence by themselves.
+
+Under the exact Lease UID, holder and transition count, observe an advancing
+renewTime within the first observed finite leaseDurationSeconds. Track elapsed
+age with the observer's monotonic clock rather than comparing the holder's
+wall clock to database time. Reject regressions or identity changes; fresh final
+Namespace, Job, Pod and Lease reads must still satisfy the original bounds.
+Lease renewal neither extends the protected expiry nor permits reacquisition.
+An unavailable, expired or ambiguous observation grants nothing.
+
+Return only bounded immutable identities, resource versions and observation
+metadata. Keep the selected container's observed imageID separate from its declared
+image: a runtime platform digest need not equal a multi-platform index digest.
+Neither field authenticates the release. Return the observed service-account name
+without claiming service-account UID or token-issuer verification. Do not retain
+tokens, certificates, raw API objects or payloads in observations or diagnostics.
+
+Future fenced lifecycle writes must compose actual current caller registration,
+authenticated configuration/release verification and this observation with the
+authoritative SQL fence. Network reads stay outside SQL locks. Lease observation
+and SQL are not atomic: observed loss stops new dispatch; committed database
+invalidation is the serialized write cutoff. No caller-created success boolean
+or typed record alone may substitute for those owners. Initial observation work
+does not create Kubernetes objects, acquire a Lease, issue credentials, renew
+ownership, prove old-writer quiescence or enable recovery reopening.
+
+Sources: [object UIDs](https://kubernetes.io/docs/concepts/overview/working-with-objects/names/),
+[Job duplicate execution](https://kubernetes.io/docs/concepts/workloads/controllers/job/),
+[current GET semantics](https://kubernetes.io/docs/reference/using-api/api-concepts/#semantics-for-get-and-list),
+[Lease fields](https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/lease-v1/).

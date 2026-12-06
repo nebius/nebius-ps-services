@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import stat
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -22,6 +23,80 @@ from psycopg.types.json import Jsonb
 from aep_deployment.domain_storage import validate_bindings
 
 DATA = Path(__file__).parent / "data"
+_NAMESPACE_ROLES = ("control", "integrations", "data", "temporal", "observability")
+_MAX_SAFE_INTEGER = 2**53 - 1
+
+
+class _StaticNamespaceError(ValueError):
+    """Preserve workload selection's namespace diagnostic at the shared owner."""
+
+
+def _validate_static_namespaces(spec):
+    namespaces = spec["namespace_bindings"]
+    if len(set(namespaces.values())) != len(namespaces):
+        raise ValueError("Namespaces overlap")
+    prefix = spec["project_execution"]["namespace_prefix"]
+    if re.fullmatch(r"[a-z][a-z0-9-]{0,19}", prefix) is None or any(
+        len(name) > 63
+        or re.fullmatch(r"[a-z0-9](?:[-a-z0-9]*[a-z0-9])?", name) is None
+        or name == prefix
+        or name.startswith(prefix + "-")
+        for name in namespaces.values()
+    ):
+        raise _StaticNamespaceError("Invalid static namespace binding")
+
+
+def _namespace_resource_quotas(spec):
+    """Render declared namespace ceilings; never infer capacity or allocation."""
+    result = []
+    for role in _NAMESPACE_ROLES:
+        allocation = spec["namespace_quotas"][role]
+        quantities = [
+            *allocation["requests"].values(),
+            *allocation["limits"].values(),
+            *(
+                allocation[key]
+                for key in (
+                    "nonterminal_pods",
+                    "job_objects",
+                    "persistent_volume_claims",
+                    "requested_storage_bytes",
+                )
+            ),
+        ]
+        if any(
+            type(value) is not int or not 0 <= value <= _MAX_SAFE_INTEGER for value in quantities
+        ):
+            raise ValueError("Namespace quota requires exact safe integers")
+        hard = {}
+        for field, resource, suffix in (
+            ("cpu_millicores", "cpu", "m"),
+            ("memory_bytes", "memory", ""),
+            ("ephemeral_bytes", "ephemeral-storage", ""),
+        ):
+            if allocation["requests"][field] > allocation["limits"][field]:
+                raise ValueError("Namespace quota requests exceed limits")
+            for kind in ("requests", "limits"):
+                hard[kind + "." + resource] = str(allocation[kind][field]) + suffix
+        for field, resource in (
+            ("nonterminal_pods", "pods"),
+            ("job_objects", "count/jobs.batch"),
+            ("persistent_volume_claims", "persistentvolumeclaims"),
+            ("requested_storage_bytes", "requests.storage"),
+        ):
+            hard[resource] = str(allocation[field])
+        result.append(
+            {
+                "apiVersion": "v1",
+                "kind": "ResourceQuota",
+                "metadata": {
+                    "name": "aep-foundation-quota",
+                    "namespace": spec["namespace_bindings"][role],
+                },
+                "spec": {"hard": hard},
+            }
+        )
+    return result
 
 
 def compile_profile(profile):
@@ -71,9 +146,8 @@ def compile_profile(profile):
             or row["migration_database_access"] != [row["database_name"]]
         ):
             raise ValueError("Unsafe domain pool or authority")
-    namespaces = list(spec["namespace_bindings"].values())
-    if len(set(namespaces)) != len(namespaces):
-        raise ValueError("Namespaces overlap")
+    _validate_static_namespaces(spec)
+    quotas = _namespace_resource_quotas(spec)
     origin = urlsplit(spec["public_origin"])
     if (
         origin.scheme != "https"
@@ -88,6 +162,7 @@ def compile_profile(profile):
     return {
         "qualified_for_runtime": False,
         "domain_databases": json.loads(json.dumps(databases)),
+        "namespace_resource_quotas": quotas,
         "canonical_profile": content,
         "profile_sha256": hashlib.sha256(content).hexdigest(),
         "unavailable_capabilities": [
@@ -271,7 +346,43 @@ def main():
         description="Compile a finite foundation profile; no runtime activation."
     )
     parser.add_argument("profile", nargs="?", type=Path, help="Canonical DeploymentProfile JSON")
+    parser.add_argument(
+        "--release-manifest", type=Path, help="Local ReleaseManifest JSON (no fetch)"
+    )
+    parser.add_argument("--resource-profile-id", help="Explicit runtime resource profile ID")
+    parser.add_argument(
+        "--runtime-content-output", type=Path, help="Atomic unqualified C-21 JSON output"
+    )
     arguments = parser.parse_args()
+    render = (
+        arguments.release_manifest,
+        arguments.resource_profile_id,
+        arguments.runtime_content_output,
+    )
+    if any(x is not None for x in render):
+        if arguments.profile is None or not all(x is not None for x in render):
+            parser.error("rendering requires a profile and all three runtime-content options")
+        from aep_deployment.runtime_templates import (
+            compile_runtime_content,
+            publish_runtime_content,
+            read_input,
+            reject_output_aliases,
+        )
+
+        try:
+            reject_output_aliases(
+                arguments.runtime_content_output, (arguments.profile, arguments.release_manifest)
+            )
+            result = compile_runtime_content(
+                profile_bytes=read_input(arguments.profile),
+                release_manifest_bytes=read_input(arguments.release_manifest),
+                resource_profile_id=arguments.resource_profile_id,
+            )
+            publish_runtime_content(arguments.runtime_content_output, result)
+        except (ValueError, OSError):
+            parser.error("runtime-content compilation failed; output was not published")
+        print(json.dumps({"sha256": result.sha256, "qualified_for_runtime": False}, sort_keys=True))
+        return
     if arguments.profile is None:
         parser.print_help()
         return

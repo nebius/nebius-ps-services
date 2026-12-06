@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
+from ai_support import _protected_key
 from ai_support.contracts import strict_json
 from ai_support.release_manifest import VerifiedManifest, verify_release_manifest
 
@@ -170,6 +172,7 @@ def verify_release_inventory(
     packaging_catalog_bytes: bytes,
     deployment_catalog_bytes: bytes,
     configuration_schema_bytes: bytes,
+    cancel_event: threading.Event,
 ) -> VerifiedReleaseInventory:
     """Authenticate original manifest and catalog bytes, then check declared closure.
 
@@ -177,7 +180,9 @@ def verify_release_inventory(
     bound without executing that schema; the installed ContractRegistry remains
     the manifest shape owner. Artifact payloads and evidence are not consumed.
     """
+    _protected_key.check_cancelled(cancel_event)
     verified = verify_release_manifest(
+        cancel_event=cancel_event,
         raw_manifest=raw_manifest,
         detached_signature=detached_signature,
         trust_policy=trust_policy,
@@ -192,6 +197,7 @@ def verify_release_inventory(
         ("deployment_catalog", deployment_catalog_bytes, 1024 * 1024),
         ("configuration_schema", configuration_schema_bytes, 2 * 1024 * 1024),
     ):
+        _protected_key.check_cancelled(cancel_event)
         if type(content) is not bytes or not 0 < len(content) <= limit:
             raise ValueError("inventory_catalog_bytes")
         digest = hashlib.sha256(content).hexdigest()
@@ -201,6 +207,7 @@ def verify_release_inventory(
     packaging = strict_json(packaging_catalog_bytes)
     deployment = strict_json(deployment_catalog_bytes)
     selected, artifacts = _catalog_inventory(manifest, packaging, deployment)
+    _protected_key.check_cancelled(cancel_event)
     return VerifiedReleaseInventory(
         manifest=verified,
         packaging_catalog_sha256=digests["packaging_catalog"],

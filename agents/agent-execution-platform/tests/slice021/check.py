@@ -1,7 +1,9 @@
 """Frozen lane driver: actual collection, original commands, explicit proof joins."""
 
 import json
+import os
 import re
+import stat
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -165,7 +167,45 @@ def native_results(stdout, required):
     return set(result)
 
 
+def native_test_environment():
+    """Accept an explicit local tool; native tests verify its immutable digest."""
+    executable = os.environ.get("AEP_COSIGN_EXECUTABLE", "")
+    try:
+        path = Path(executable)
+        metadata = path.lstat()
+        if (
+            not path.is_absolute()
+            or not stat.S_ISREG(metadata.st_mode)
+            or not os.access(path, os.X_OK)
+        ):
+            raise ValueError
+    except (OSError, ValueError):
+        raise RuntimeError(
+            "Native regression requires an absolute local Cosign executable"
+        ) from None
+    return {"AEP_COSIGN_EXECUTABLE": str(path)}
+
+
+def regression_results(report):
+    """Exit zero alone permits skips; require the actual native regression too."""
+    data = report.read_bytes()
+    assert len(data) <= 16 * 1024 * 1024 and b"<!DOCTYPE" not in data
+    root = ET.fromstring(data)
+    cases = list(root.iter("testcase"))
+    assert cases, "Missing backend regression results"
+    identities = []
+    for case in cases:
+        assert not any(case.find(name) is not None for name in ("error", "failure", "skipped"))
+        identities.append((case.attrib["classname"], case.attrib["name"]))
+    assert len(identities) == len(set(identities)), "Duplicate backend regression results"
+    assert (
+        "tests.unit.test_foundation_contract",
+        "test_role_artifact_composes_real_cosign_verification",
+    ) in identities, "Missing native role-artifact regression"
+
+
 def run_lane(lane, evidence):
+    native_environment = native_test_environment() if lane == "backend" else {}
     command(
         [sys.executable, "-B", "tests/slice021/setup.py", "verify", lane],
         cwd=PROJECT,
@@ -183,13 +223,15 @@ def run_lane(lane, evidence):
         cwd = PROJECT / "frontend" if row["cwd"] == "frontend" else PROJECT
         env = environment(source=row["cwd"] != "frontend")
         report = evidence / f"{identifier}-results.{'xml' if lane == 'backend' else 'json'}"
-        if identifier == "backend-oracles":
+        if identifier in {"backend-oracles", "backend-regression"}:
             # Evidence-only suffix preserves the exact frozen check prefix.
             argv += [f"--junitxml={report}"]
         elif identifier == "frontend-oracles":
             argv += ["--reporter=json", f"--outputFile={report}"]
-        if identifier.endswith("-oracles"):
+        if identifier.endswith("-oracles") or identifier == "backend-regression":
             private_write(report, b"")
+        if identifier == "backend-regression":
+            env.update(native_environment)
         if identifier == "frontend-types":
             # Enumeration is only inclusion evidence. The unchanged original
             # typecheck below must still succeed before any type vector credit.
@@ -233,6 +275,9 @@ def run_lane(lane, evidence):
         if identifier.endswith("-oracles"):
             assert report.stat().st_mode & 0o777 == 0o600 and not report.is_symlink()
             actual_framework = framework_results(lane, report, framework)
+        elif identifier == "backend-regression":
+            assert report.stat().st_mode & 0o777 == 0o600 and not report.is_symlink()
+            regression_results(report)
         elif identifier in {
             "backend-generator-controls",
             "frontend-generator-controls",

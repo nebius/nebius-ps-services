@@ -1,14 +1,17 @@
 # Keep the source distribution independent of sibling components and VCS discovery.
 global-exclude *
 include pyproject.toml MANIFEST.in README.md
+include uv.lock src/_aep_build.py
 include LICENSE LICENSE.* COPYING COPYING.* NOTICE NOTICE.*
 recursive-include src/ai_support *.py *.pyi py.typed
 include src/ai_support/data/human-access.json
 include src/ai_support/data/agent-templates.json
 include src/ai_support/data/schemas/capabilities.schema.json
 include src/ai_support/data/schemas/domain.schema.json
+include src/ai_support/data/schemas/model-credential-approvals.schema.json
 include src/ai_support/data/schemas/role-catalog.schema.json
 recursive-include tests *.py
 include scripts/smoke-wheel.py
+include scripts/agent_runtime_proof.py
 global-exclude *.py[cod] .DS_Store
 prune src/ai_support/__pycache__

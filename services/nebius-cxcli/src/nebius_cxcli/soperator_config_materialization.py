@@ -4166,6 +4166,69 @@ def frozen_soperator_topology():
         _FROZEN_SOPERATOR_TOPOLOGY.reset(token)
 
 
+_PROFILE_OWNED_NODE_GROUP_FIELDS = ("node_count", "autoscaling", "platform", "preset", "boot_disk")
+
+
+def _authored_node_group_fields(payload: Mapping[str, Any]) -> dict[tuple[str, str, str], Any]:
+    infra = payload.get("infra")
+    rows = infra.get("components") if isinstance(infra, Mapping) else None
+    authored: dict[tuple[str, str, str], Any] = {}
+    for row in rows if isinstance(rows, list) else []:
+        inputs = row.get("inputs") if isinstance(row, Mapping) else None
+        groups = inputs.get("node_groups") if isinstance(inputs, Mapping) else None
+        if not isinstance(groups, Mapping):
+            continue
+        component = str(row.get("instance_id") or row.get("id") or "")
+        for key, group in groups.items():
+            if not isinstance(group, Mapping):
+                continue
+            for field in _PROFILE_OWNED_NODE_GROUP_FIELDS:
+                if field in group:
+                    authored[(component, str(key), field)] = copy.deepcopy(group[field])
+    return authored
+
+
+def _authored_value_kept(authored: Any, rendered: Any) -> bool:
+    if isinstance(authored, Mapping):
+        return isinstance(rendered, Mapping) and all(
+            _authored_value_kept(value, rendered.get(key)) for key, value in authored.items()
+        )
+    return bool(authored == rendered)
+
+
+def soperator_regenerated_node_group_notices(payload: Mapping[str, Any]) -> list[str]:
+    """Name authored node-group fields that the Soperator profile replaces at render.
+
+    Profile-managed node groups are derived from the profile inputs on every load, so a
+    direct edit of their scale or shape is discarded. Reporting it keeps that visible.
+    """
+
+    if not any(row.get("enabled") is True for row in soperator_rows(payload)):
+        return []
+    authored = _authored_node_group_fields(payload)
+    if not authored:
+        return []
+    rendered_payload = copy.deepcopy(to_plain_data(payload))
+    try:
+        _materialize_soperator_component_defaults(rendered_payload)
+    except ValueError:
+        return []
+    rendered = _authored_node_group_fields(rendered_payload)
+    notices = []
+    for (component, group, field), value in sorted(authored.items()):
+        current = rendered.get((component, group, field))
+        if (component, group, field) not in rendered or _authored_value_kept(value, current):
+            continue
+        notices.append(
+            f"infra component {component!r} node group {group!r}: {field} {value!r} is "
+            f"replaced by {current!r} from the Soperator profile at render. Change it through "
+            "the profile inputs instead (the cluster's soperator.* settings such as "
+            "soperator.worker_gpu_total_nodes, soperator.login_node_count and "
+            "soperator.accounting_node_count, or node_group_defaults)."
+        )
+    return notices
+
+
 def _materialize_soperator_component_defaults(payload: dict[str, Any]) -> bool:
     from .soperator_worker_defaults import prepare_worker_defaults, remember_worker_defaults
 

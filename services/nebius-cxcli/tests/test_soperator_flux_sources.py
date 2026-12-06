@@ -253,7 +253,7 @@ def test_digest_pinned_oci_source_is_reread_as_oci_repository(
     )
 
     assert receipts[0].kind == "OCIRepository"
-    assert get_resources == ["ocirepository", "ocirepository"]
+    assert get_resources[:2] == ["ocirepository", "ocirepository"]
 
 
 def test_mutable_source_requires_fresh_evidence_then_is_frozen(
@@ -1742,3 +1742,42 @@ def test_retired_dashboard_frontier_is_exact_and_never_admits_other_children(mut
                 rows=rows,
                 retired_release=retired,
             )
+
+
+def test_repository_left_by_a_moved_chart_is_deleted_unless_still_used(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def _repository(name: str, *, owned: bool = True) -> dict:
+        labels = {"soperator.nebius.ai/release-graph": "nebius-cxcli"} if owned else {}
+        return {"kind": "HelmRepository", "metadata": {"name": name, "labels": labels}}
+
+    live = [
+        _repository("soperator-repository-current"),
+        _repository("soperator-repository-moved"),
+        _repository("soperator-repository-inuse"),
+        _repository("soperator-repository-foreign", owned=False),
+        _repository("soperator-fluxcd-upstream"),
+        {
+            "kind": "HelmChart",
+            "metadata": {"name": "chart"},
+            "spec": {"sourceRef": {"kind": "HelmRepository", "name": "soperator-repository-inuse"}},
+        },
+    ]
+    deleted: list[str] = []
+
+    def _fake_run(command: list[str], **kwargs):
+        if "get" in command:
+            return SimpleNamespace(returncode=0, stdout=json.dumps({"items": live}), stderr="")
+        if "delete" in command:
+            start = command.index("helmrepository") + 1
+            deleted.extend(item for item in command[start:] if not item.startswith("--"))
+            return SimpleNamespace(returncode=0, stdout="deleted", stderr="")
+        raise AssertionError(command)
+
+    monkeypatch.setattr(flux_ops.kubernetes_process, "run", _fake_run)
+
+    flux_ops._retire_unreferenced_soperator_repositories(
+        {"soperator-repository-current"}, cache_dir=tmp_path, env={}
+    )
+
+    assert deleted == ["soperator-repository-moved"]

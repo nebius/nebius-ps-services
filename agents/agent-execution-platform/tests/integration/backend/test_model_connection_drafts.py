@@ -398,6 +398,13 @@ def test_cross_scope_tenant_and_cursor_denial(protocol):
         protocol, f"/v1/tenants/{protocol.tenant}/projects", {"display_name": "Scope"}
     ).json()["application_project_id"]
     project_base = f"/v1/tenants/{protocol.tenant}/projects/{project}/model-connections"
+    # Tenant model administration does not imply project model visibility.
+    grant(protocol, "run-operator", project)
+    permissions = protocol.client.get(
+        "/v1/session", params={"application_project_id": project}
+    ).json()["project_permissions"]["permissions"]
+    assert "project.models.read" in permissions
+    assert "project.models.manage" not in permissions
     assert (
         protocol.client.get(project_base + "/" + first.json()["connection_id"]).status_code == 404
     )
@@ -465,9 +472,40 @@ def test_list_fetches_only_one_row_of_lookahead(protocol):
 def test_migration_preserves_existing_rows_and_fails_atomically_without_history(monkeypatch):
     migration = importlib.import_module("ai_support.db.migrate")
     original = migration.migrate_models
+    original_configurations = migration.migrate_model_configurations
+    original_credentials = migration.migrate_model_credentials
+    original_identity = migration.migrate_deployment_identity
+    original_evidence = migration.migrate_configuration_evidence
+    original_messages = migration.migrate_case_messages
+    original_message_application = migration.migrate_case_message_application
+    original_publication = migration.migrate_configuration_publication
+    original_qualifications = migration.migrate_model_qualifications
+    original_gateway = migration.migrate_model_gateway
     monkeypatch.setattr(migration, "migrate_models", lambda *_: None)
+    monkeypatch.setattr(migration, "migrate_model_configurations", lambda *_: None)
+    monkeypatch.setattr(migration, "migrate_model_credentials", lambda *_: None)
+    # Migrations 15 and 31 through 36 require the deliberately absent predecessor chain.
+    # Omit them only during fixture setup; the actual upgrade runs all owners.
+    monkeypatch.setattr(migration, "migrate_deployment_identity", lambda *_: None)
+    monkeypatch.setattr(migration, "migrate_configuration_evidence", lambda *_: None)
+    monkeypatch.setattr(migration, "migrate_case_messages", lambda *_: None)
+    monkeypatch.setattr(migration, "migrate_case_message_application", lambda *_: None)
+    monkeypatch.setattr(migration, "migrate_configuration_publication", lambda *_: None)
+    monkeypatch.setattr(migration, "migrate_model_qualifications", lambda *_: None)
+    monkeypatch.setattr(migration, "migrate_model_gateway", lambda *_: None)
     with fixture.DatabaseFixture() as database, fixture.ProtocolFixture(database) as protocol:
         monkeypatch.setattr(migration, "migrate_models", original)
+        monkeypatch.setattr(migration, "migrate_model_configurations", original_configurations)
+        monkeypatch.setattr(migration, "migrate_model_credentials", original_credentials)
+        monkeypatch.setattr(migration, "migrate_deployment_identity", original_identity)
+        monkeypatch.setattr(migration, "migrate_configuration_evidence", original_evidence)
+        monkeypatch.setattr(migration, "migrate_case_messages", original_messages)
+        monkeypatch.setattr(
+            migration, "migrate_case_message_application", original_message_application
+        )
+        monkeypatch.setattr(migration, "migrate_configuration_publication", original_publication)
+        monkeypatch.setattr(migration, "migrate_model_qualifications", original_qualifications)
+        monkeypatch.setattr(migration, "migrate_model_gateway", original_gateway)
         assert protocol.login()[0].status_code == 303
         protocol.session = protocol.client.get("/v1/session").json()
         created = post(
@@ -475,6 +513,7 @@ def test_migration_preserves_existing_rows_and_fails_atomically_without_history(
         )
         assert created.status_code == 202
         project = created.json()["application_project_id"]
+        grant(protocol, "run-operator", project)
         record = {
             "tenant_id": protocol.tenant,
             "application_project_id": project,

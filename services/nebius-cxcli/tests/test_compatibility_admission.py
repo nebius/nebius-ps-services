@@ -54,15 +54,22 @@ def test_module_and_provider_lock_bytes_are_bound_to_recovery(tmp_path, monkeypa
             }
         )
     )
+    commands = []
+    monkeypatch.setattr(
+        "nebius_cxcli.managed_tools.resolve_terraform_binary", lambda: "/managed/terraform"
+    )
     monkeypatch.setattr(
         "nebius_cxcli.compatibility_adapters.kubernetes_process.run",
-        lambda *a, **kw: SimpleNamespace(
-            stdout=json.dumps(
-                {
-                    "terraform_version": "1.11.4",
-                    "platform": "darwin_arm64",
-                    "provider_selections": {"example/test": "1.0"},
-                }
+        lambda command, **kw: (
+            commands.append(command)
+            or SimpleNamespace(
+                stdout=json.dumps(
+                    {
+                        "terraform_version": "1.11.4",
+                        "platform": "darwin_arm64",
+                        "provider_selections": {"example/test": "1.0"},
+                    }
+                )
             )
         ),
     )
@@ -73,6 +80,8 @@ def test_module_and_provider_lock_bytes_are_bound_to_recovery(tmp_path, monkeypa
         "required_adapters": ["resolved_terraform_constraints"],
     }
     before = assess([subject], receipts=[terraform_evidence(subject, tmp_path)], admission=True)
+    # A clean CI runner has no `terraform` on PATH; only the managed binary exists.
+    assert commands[0][0] == "/managed/terraform"
     verify_constraint_replay(before, before)
     (module / "main.tf").write_text('output "value" { value = 2 }\n')
     after = assess([subject], receipts=[terraform_evidence(subject, tmp_path)], admission=True)
@@ -159,3 +168,59 @@ def test_provider_admission_checks_each_group_version_and_driver_owner(monkeypat
         assert [row["version"] for row in proof[1]["node_groups"]] == ["1.34", "1.35"]
     assert requests == [("1.34", "cpu"), ("1.35", "gpu")]
     assert closed == [True]
+
+
+def test_validate_rejects_mk8s_node_groups_that_admission_cannot_evaluate():
+    from nebius_cxcli.compatibility_runtime import require_node_group_admission_inputs
+
+    def config(group):
+        return {
+            "infra": {
+                "components": [
+                    {
+                        "id": "mk8s",
+                        "instance_id": "mk8s",
+                        "enabled": True,
+                        "inputs": {"node_groups": {"cpu": group}},
+                    },
+                    {"id": "mk8s", "instance_id": "off", "enabled": False, "inputs": {}},
+                    {"id": "vpc", "instance_id": "vpc", "enabled": True, "inputs": {}},
+                ]
+            }
+        }
+
+    require_node_group_admission_inputs(
+        config({"node_count": 1, "platform": "cpu-d3", "preset": "4vcpu-16gb", "os": "ubuntu24.04"})
+    )
+    require_node_group_admission_inputs(config({"enabled": False}))
+    require_node_group_admission_inputs({"infra": "not-a-mapping"})
+
+    with pytest.raises(
+        ValueError, match=r"node group cpu requires an explicit os .*node_groups\.cpu\.os"
+    ):
+        require_node_group_admission_inputs(
+            config({"node_count": 1, "platform": "cpu-d3", "preset": "4vcpu-16gb"})
+        )
+    with pytest.raises(ValueError, match="explicit os and platform"):
+        require_node_group_admission_inputs(config({"node_count": 1}))
+
+
+def test_validate_requires_a_name_for_every_enabled_mk8s_cluster():
+    from nebius_cxcli.compatibility_runtime import require_mk8s_cluster_names
+
+    def config(cluster, *, enabled=True):
+        return {
+            "infra": {
+                "components": [
+                    {"id": "mk8s", "enabled": enabled, "inputs": {"cluster": cluster}},
+                    {"id": "vpc", "enabled": True, "inputs": {}},
+                ]
+            }
+        }
+
+    require_mk8s_cluster_names(config({"cluster_name": "prod"}))
+    require_mk8s_cluster_names(config({}, enabled=False))
+    require_mk8s_cluster_names({"infra": "not-a-mapping"})
+    for cluster in ({}, {"cluster_name": "  "}, {"cluster_name": None}):
+        with pytest.raises(ValueError, match="inputs.cluster.cluster_name"):
+            require_mk8s_cluster_names(config(cluster))

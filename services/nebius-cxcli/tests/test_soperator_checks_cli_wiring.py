@@ -314,3 +314,24 @@ def test_fast_registration_and_final_admission_are_separate_gates(state):
             admission()
     else:
         assert admission()["status"] == "ordinary-user-admission-ready"
+
+
+def test_fast_install_rerun_releases_its_own_maintenance_before_proving_schedulable(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        "nebius_cxcli.flux_ops.restore_fast_soperator_admission",
+        lambda *_args, **_kwargs: calls.append("restore-admission"),
+    )
+    environment = {
+        **vars(cli),
+        "fast_deploy": True,
+        "reconcile_strategy": SimpleNamespace(strategy=cli.SoperatorStrategy.INSTALL),
+        "operation_authority": lambda: None,
+        "operation_anchor": SimpleNamespace(freeze_main_workload_authority=lambda value: value),
+        "paths": object(),
+        "extra_env": None,
+        "release_operation_maintenance": lambda: calls.append("release-maintenance"),
+        "_fast_admission": lambda: calls.append("prove-schedulable") or {"status": "ready"},
+    }
+    assert closure("_restore_checks", environment)() == {"status": "ready"}
+    assert calls == ["restore-admission", "release-maintenance", "prove-schedulable"]
