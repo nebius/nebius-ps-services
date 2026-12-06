@@ -35,3 +35,7 @@ tool-setup receipts and workspace joins remain distinct from database atomicity,
 agent execution, workspace allocation, package installation and qualified model
 routing. Full WT-01/03/04/06/16 runtime acceptance and dependent program gates
 remain open.
+
+The later [saved tool-setup API](agent-tool-setup.md) adds original context
+transactions and native storage tests. That separate implementation does not
+change the proof boundary of these contract regression checks.

@@ -30,6 +30,7 @@ from ai_support.administration_operations import (
 )
 from ai_support.agent_profiles import install_routes as install_profile_routes
 from ai_support.agents.service import install_routes as install_agent_routes
+from ai_support.agents.tool_setup import install_routes as install_agent_tool_setup_routes
 from ai_support.agents.validation import load_validation_candidate
 from ai_support.auth import Authentication
 from ai_support.authoring_options import install_routes as install_authoring_routes
@@ -702,6 +703,15 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
         app,
         domain,
         validation_candidate=agent_validation,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+    install_agent_tool_setup_routes(
+        app,
+        domain,
         body=body,
         query=query,
         output=output,

@@ -16,6 +16,7 @@ protocol = drafts.protocol
 @pytest.fixture
 def database(monkeypatch):
     owner = importlib.import_module("ai_support.db.migrate")
+    monkeypatch.setattr(owner, "migrate_agent_tool_setup", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_retained_workspace_lifecycle", lambda *_: None)
     # Current HTTPS setup keeps independent session-activity migration 49.
     # This trial qualifies the target-table predecessor, not an old release.

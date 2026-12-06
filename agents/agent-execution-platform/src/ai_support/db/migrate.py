@@ -13,6 +13,7 @@ from ai_support.access.role_migration import migrate_custom_roles
 from ai_support.access.tenant_migration import migrate_tenant_access
 from ai_support.access.user_session_migration import migrate_user_sessions
 from ai_support.agents.migration import migrate_agents
+from ai_support.agents.tool_setup_migration import migrate_agent_tool_setup
 from ai_support.cases.application_migration import migrate_case_application
 from ai_support.cases.cancellation_migration import migrate_case_cancellation
 from ai_support.cases.message_application_migration import migrate_case_message_application
@@ -251,3 +252,4 @@ def migrate(database_urls, bindings):
                 migrate_resource_reservations(connection, ledger, runtime)
                 migrate_retained_workspace_lifecycle(connection, ledger, runtime)
                 migrate_session_activity(connection, ledger, runtime)
+                migrate_agent_tool_setup(connection, ledger, runtime)

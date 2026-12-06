@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Save and recover principal-private agent tool-setup context with current
+  permissions, exact draft pins, independent setup revision checks and immutable
+  retries. Migration 50 adds empty forced-RLS storage. Reject asserted installed
+  tool references until the genuine inventory owner is available.
+
 - Check original agent/workspace authoring examples through the product validator
   and existing generated frontend schemas, including closed shapes, schema parity
   and scoped idempotent command declarations. Keep contract checks distinct from

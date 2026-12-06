@@ -12827,7 +12827,7 @@ ready with unassessed full delivery.
 <!-- /FEATURE: FEAT-037 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-038 reqs=REQ-038 status=ready delivery=unassessed priority=P0 version=32 -->
+<!-- FEATURE: FEAT-038 reqs=REQ-038 status=ready delivery=unassessed priority=P0 version=33 -->
 ### FEAT-038: Workspace tools, agent assignments and execution environments
 
 #### Requirements Covered
@@ -13347,6 +13347,34 @@ heads, policy/recovery and database-clock expiry after waits and before commit.
 Preserve draft blockers for missing optional owners. Agent operations create no
 workspace, model call, Run, tool execution or schedule. Existing blocked-activation
 and scoped native evidence does not qualify this positive path.
+
+#### Private saved tool-setup context — 2026-12-06
+
+The existing GET/PUT agent tool-setup contract now has an original HTTP and
+application-storage owner. Context is keyed by tenant/project/agent/principal,
+with current read/manage permission, exact draft revision/digest and independent
+setup CAS. Return navigation is the closed tools-and-knowledge step. Stale draft
+context remains recoverable for display. Exact retries return their original
+response after current authorization, even after subsequent draft/context writes.
+Saving context does not create a workspace, install a tool or select capabilities.
+
+Migration 50 creates empty forced-RLS storage with immutable identity columns,
+actual draft/principal foreign keys and narrow runtime grants. A head share lock
+precedes a fresh immutable-draft read and private-context lock. Concurrent first
+inserts choose one winner. Non-null installation references require current tool
+read permission and fail unavailable until genuine project inventory can verify
+an installed version; uploaded packages and browser claims are insufficient.
+
+Thirty-three actual local HTTPS/PostgreSQL cases pass, including private recovery,
+immutable replay, concurrent first/subsequent saves, current permissions after
+waits, exact integer types, a real draft-update race, RLS and privileges, atomic
+receipt rollback, and original M49 upgrade with late DDL failure and no backfill.
+Identity and grants are explicit fixture setup; timing gates alter no product
+state. Focused existing unit controls pass 339 cases with nine optional signature
+cases skipped for the absent pinned signing executable. These are scoped
+S039/W-02-C141 saved-context results. Browser callback, installed-version recovery,
+selection, positive activation and Run execution remain open; FEAT-038 retains
+ready/unassessed status. See [saved context](development/agent-tool-setup.md).
 
 <!-- /FEATURE: FEAT-038 -->
 

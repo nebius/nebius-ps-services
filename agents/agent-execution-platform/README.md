@@ -364,6 +364,10 @@ Configuration activation, workflow execution and ticket resolution remain
 pending. See the
 [profile catalog guide](docs/development/agent-profile-catalog.md) and
 [agent draft guide](docs/development/agent-drafts.md).
+The [saved tool-setup API](docs/development/agent-tool-setup.md) stores a private
+return context for an exact saved draft, with independent setup revision checks
+and immutable retries. Stale contexts remain readable for recovery. Installed
+tool references and the browser return flow remain pending.
 Draft revisions now reject integer-coercing inputs before retry lookup and enforce
 the safe-integer ceiling under the existing lock. Causal tests and ten actual
 local HTTPS/PostgreSQL cases verify the repair; drafts remain inert.
