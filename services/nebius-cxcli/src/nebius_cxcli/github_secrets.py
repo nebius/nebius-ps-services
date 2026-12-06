@@ -7,6 +7,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import quote
@@ -81,6 +82,24 @@ def build_github_environment_name(*, client_name: str, project_id: str) -> str:
     return normalized[:255]
 
 
+# GitHub gateway errors are transient. Every call here is a read or an
+# idempotent PUT/DELETE of a named resource, so repeating one is safe.
+_TRANSIENT_GITHUB_STATUS = frozenset({502, 503, 504})
+_GITHUB_ATTEMPTS = 3
+_GITHUB_RETRY_DELAY_SECONDS = 2.0
+
+
+def _open_github(request: Request):
+    for attempt in range(1, _GITHUB_ATTEMPTS + 1):
+        try:
+            return urlopen(request, timeout=30)
+        except HTTPError as exc:
+            if exc.code not in _TRANSIENT_GITHUB_STATUS or attempt == _GITHUB_ATTEMPTS:
+                raise
+            time.sleep(_GITHUB_RETRY_DELAY_SECONDS * attempt)
+    raise AssertionError("unreachable")
+
+
 def _github_request(
     *,
     method: str,
@@ -100,7 +119,7 @@ def _github_request(
         request.add_header("Content-Type", "application/json")
 
     try:
-        with urlopen(request, timeout=30) as response:
+        with _open_github(request) as response:
             body = response.read().decode("utf-8")
             if not body:
                 return None
@@ -117,7 +136,7 @@ def _github_resource_exists(*, path: str, token: str) -> bool:
     request.add_header("X-GitHub-Api-Version", "2022-11-28")
 
     try:
-        with urlopen(request, timeout=30):
+        with _open_github(request):
             return True
     except HTTPError as exc:
         if exc.code == 404:

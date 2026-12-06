@@ -1538,7 +1538,7 @@ def _render_access_artifacts(
             f"  source = {_hcl_literal_string(source)}",
             f"  parent_id = var.{_PROVIDER_VAR_PARENT_ID}",
             f"  name = {_hcl_literal_string(instance)}",
-            f"  admin_group_id = {_hcl_literal_string(owner['access']['admin_group_id'])}",
+            f"  operator_group_id = {_hcl_literal_string(owner['access']['operator_group_id'])}",
             "  secret_ids = {",
         ]
         args.extend(

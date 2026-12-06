@@ -255,6 +255,57 @@ def _run(
     kubernetes_process.run(cmd, cwd=cwd, check=True, timeout=timeout, env=env)
 
 
+_FLUX_BOOTSTRAP_ATTEMPTS = 3
+_FLUX_BOOTSTRAP_RETRY_DELAY_SECONDS = 10.0
+_TRANSIENT_GITHUB_FAILURE = re.compile(
+    r"github\.com\S*:? (?:502|503|504)\b|\b(?:502 Bad Gateway|503 Service Unavailable|504 Gateway Time-?out)\b",
+    re.IGNORECASE,
+)
+
+
+def _transient_github_failure(output: str) -> bool:
+    """Whether a failed GitHub call is worth repeating: gateway errors only."""
+    return bool(_TRANSIENT_GITHUB_FAILURE.search(output))
+
+
+def _run_flux_bootstrap(
+    cmd: list[str],
+    *,
+    cwd: Path | None = None,
+    timeout: int = 1800,
+    extra_env: dict[str, str] | None = None,
+    sleep: Callable[[float], None] = time.sleep,
+) -> None:
+    """Run `flux bootstrap`, repeating it only after a transient GitHub gateway error.
+
+    Bootstrap is idempotent, so a rerun is safe. Authentication, permission and
+    not-found failures are never retried.
+    """
+    env = os.environ.copy()
+    if extra_env:
+        env.update(extra_env)
+    for attempt in range(1, _FLUX_BOOTSTRAP_ATTEMPTS + 1):
+        completed = kubernetes_process.run(
+            cmd, cwd=cwd, timeout=timeout, env=env, capture_output=True, text=True
+        )
+        stdout, stderr = completed.stdout or "", completed.stderr or ""
+        for stream, text in ((sys.stdout, stdout), (sys.stderr, stderr)):
+            if text:
+                stream.write(text if text.endswith("\n") else text + "\n")
+        if completed.returncode == 0:
+            return
+        if attempt < _FLUX_BOOTSTRAP_ATTEMPTS and _transient_github_failure(stdout + "\n" + stderr):
+            sys.stderr.write(
+                f"GitHub returned a temporary gateway error; retrying flux bootstrap "
+                f"(attempt {attempt + 1} of {_FLUX_BOOTSTRAP_ATTEMPTS}).\n"
+            )
+            sleep(_FLUX_BOOTSTRAP_RETRY_DELAY_SECONDS * attempt)
+            continue
+        raise _captured_command_error(
+            cmd, returncode=completed.returncode, stdout=stdout, stderr=stderr
+        )
+
+
 def _target_command_text(cmd: Sequence[str], *, extra_env: Mapping[str, str] | None) -> str:
     try:
         return shlex.join(kubernetes_process.target_command(cmd, env=extra_env))
@@ -5970,7 +6021,7 @@ def ensure_flux(paths: ProjectPaths, *, extra_env: dict[str, str] | None = None)
     }:
         bootstrap_cmd.append("--personal")
 
-    _run(bootstrap_cmd, cwd=paths.repo_root, timeout=1800, extra_env=extra_env)
+    _run_flux_bootstrap(bootstrap_cmd, cwd=paths.repo_root, timeout=1800, extra_env=extra_env)
     _run(
         [flux_binary, "reconcile", "kustomization", "flux-system", "--with-source"],
         timeout=300,

@@ -989,12 +989,12 @@ def test_headless_grafana_selection_saves_local_private_backends(tmp_path, via_a
     }
 
 
-def _select_wireguard_admin_group(config_yaml: str) -> str:
+def _select_wireguard_operator_group(config_yaml: str) -> str:
     """Model the required group selection in a completed offline field wizard."""
     payload = yaml.safe_load(config_yaml)
     for row in payload["infra"]["components"]:
         if row["id"] == "wireguard-gw" and row["enabled"]:
-            row.setdefault("access", {}).update(admin_group_id="group-test-admins")
+            row.setdefault("access", {}).update(operator_group_id="group-test-admins")
     return yaml.safe_dump(payload, sort_keys=False)
 
 
@@ -1192,7 +1192,7 @@ def test_create_guided_prefilled_infra_example_skips_source_and_post_write_valid
     def capture_field_wizard(**kwargs: object) -> tuple[str, bool]:
         captured["selected_infra"] = set(kwargs["selected_infra"])  # type: ignore[arg-type]
         captured["selected_apps"] = set(kwargs["selected_apps"])  # type: ignore[arg-type]
-        return _select_wireguard_admin_group(str(kwargs["config_yaml"])), True
+        return _select_wireguard_operator_group(str(kwargs["config_yaml"])), True
 
     def capture_quota_check(_config: object, *, phase: str, all_regions: bool = False):
         captured["quota_phase"] = phase
@@ -1375,7 +1375,7 @@ def test_create_guided_prefilled_infra_and_apps_example_is_accepted(
     def capture_field_wizard(**kwargs: object) -> tuple[str, bool]:
         captured["selected_infra"] = set(kwargs["selected_infra"])  # type: ignore[arg-type]
         captured["selected_apps"] = set(kwargs["selected_apps"])  # type: ignore[arg-type]
-        return _select_wireguard_admin_group(str(kwargs["config_yaml"])), True
+        return _select_wireguard_operator_group(str(kwargs["config_yaml"])), True
 
     monkeypatch.setattr(cli_module, "_run_component_field_wizard", capture_field_wizard)
     monkeypatch.setattr(
@@ -2753,7 +2753,7 @@ def test_render_handles_personal_ssh_keys_without_rewriting_config(
     jumphost = {"id": component_id, "instance_id": instance_name, "enabled": True}
     payload["infra"]["components"].append(jumphost)
     if component_id == "wireguard-gw":
-        jumphost["access"] = {"admin_group_id": "group-test-admins"}
+        jumphost["access"] = {"operator_group_id": "group-test-admins"}
     jumphost["inputs"] = {
         "parent_id": "project-456",
         "subnet_id": "subnet-123",
@@ -4611,7 +4611,7 @@ def test_create_materializes_shared_admin_ssh_username_into_config(
     monkeypatch.setattr(
         cli_module,
         "_run_component_field_wizard",
-        lambda **kwargs: (_select_wireguard_admin_group(kwargs["config_yaml"]), True),
+        lambda **kwargs: (_select_wireguard_operator_group(kwargs["config_yaml"]), True),
     )
     result = runner.invoke(
         app,
@@ -4645,7 +4645,8 @@ def test_create_materializes_shared_admin_ssh_username_into_config(
 
     assert public_access_components["wireguard-gw"]["inputs"]["ssh_user_name"] == "ubuntu"
     assert (
-        public_access_components["wireguard-gw"]["access"]["admin_group_id"] == "group-test-admins"
+        public_access_components["wireguard-gw"]["access"]["operator_group_id"]
+        == "group-test-admins"
     )
     assert public_access_components["ssh-jumphost"]["inputs"]["ssh_user_name"] == "ubuntu"
 
@@ -7320,7 +7321,7 @@ def test_component_add_requeues_provider_dependent_module_fields(
         provider_lookup,
     ):
         _ = entry, provider_lookup
-        if full_path_label.endswith(".access.admin_group_id"):
+        if full_path_label.endswith(".access.operator_group_id"):
             return [cli_module.OptionChoice(value="group-admins", label="Admin group")]
         if full_path_label.endswith(".inputs.network_id"):
             return [cli_module.OptionChoice(value="vpcnetwork-1", label="default network")]
@@ -7342,8 +7343,8 @@ def test_component_add_requeues_provider_dependent_module_fields(
         provider_lookup,
     ):
         _ = payload, entry, provider_lookup
-        if full_path_label.endswith(".access.admin_group_id"):
-            return {"group-admins"}, ("wireguard_admin_groups",)
+        if full_path_label.endswith(".access.operator_group_id"):
+            return {"group-admins"}, ("wireguard_operator_groups",)
         if full_path_label.endswith(".inputs.network_id"):
             return {"vpcnetwork-1"}, ("project_networks",)
         if full_path_label.endswith(".inputs.subnet_id"):
@@ -7487,7 +7488,7 @@ def test_component_add_mysterybox_interactive_preserves_existing_mk8s_target(
         resolve_choices = cli_module._resolve_dynamic_field_choices
 
         def wireguard_choices(**kwargs):
-            if kwargs["full_path_label"].endswith(".access.admin_group_id"):
+            if kwargs["full_path_label"].endswith(".access.operator_group_id"):
                 return [cli_module.OptionChoice(value="group-admins", label="Admin group")]
             if kwargs["full_path_label"].endswith(".inputs.platform"):
                 return [cli_module.OptionChoice(value="cpu-d3", label="CPU")]
@@ -8061,11 +8062,17 @@ def test_bootstrap_ci_writes_workflow_in_repo_root(
     content = workflow.read_text(encoding="utf-8")
     assert "defaults:" in content
     assert "shell: bash" in content
-    assert "cache: pip" in content
+    # setup-python's pip cache needs a requirements or pyproject file, which a
+    # customer deployments repository does not have; the step fails with it.
+    assert "cache: pip" not in content
     assert "workflow_dispatch:" in content
     assert "has_changes" in content
     assert 'NEBIUS_CXCLI_PYTHON_VERSION: "3.12"' in content
     assert "Install kubectl" in content
+    # A fresh runner has no ~/.local/bin; the install step must create it.
+    assert content.index('mkdir -p "${HOME}/.local/bin"') < content.index(
+        'install -m 0755 "${tmpdir}/kubectl"'
+    )
     assert "https://dl.k8s.io/release/stable.txt" in content
     assert 'echo "${HOME}/.local/bin" >> "$GITHUB_PATH"' in content
     assert "kubectl version --client=true" in content
@@ -8420,6 +8427,58 @@ def test_bootstrap_ci_requires_github_token_for_email_reconcile(
     assert "GitHub bootstrap reconciliation requires a GitHub token." in result.output
 
 
+def _enable_project_email(deployments_root: Path) -> None:
+    config_path = _project_config_path(deployments_root)
+    payload = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    payload["client_info"]["notifications"] = {
+        "email_enabled": True,
+        "email": "ops@example.com",
+    }
+    config_path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+
+
+def test_bootstrap_ci_withholds_local_smtp_settings_when_project_email_is_disabled(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repo_root = tmp_path / "customer-repo"
+    repo_root.mkdir(parents=True, exist_ok=True)
+    _git_init(repo_root)
+    deployments_root = repo_root / "customer" / "deployments-root"
+    deployments_root.mkdir(parents=True, exist_ok=True)
+    create_result = _create_non_interactive(deployments_root)
+    assert create_result.exit_code == 0, create_result.output
+
+    _mock_bootstrap_ci_github_sync(monkeypatch, github_token="token-123")
+    monkeypatch.setattr(
+        cli_module,
+        "_load_local_email_settings",
+        lambda *args, **kwargs: pytest.fail("local SMTP settings must not be read"),
+    )
+    captured: dict[str, object] = {}
+    monkeypatch.setattr(
+        cli_module,
+        "_sync_github_email_settings",
+        lambda *, repo_slug, github_environment, github_token, settings: (
+            captured.update({"settings": settings})
+            or cli_module.GitHubEmailSyncResult(
+                updated_vars=[],
+                updated_secrets=[],
+                removed_vars=["SMTP_HOST"],
+                removed_secrets=["SMTP_PASSWORD"],
+            )
+        ),
+    )
+
+    result = runner.invoke(app, ["bootstrap-ci", str(_project_config_path(deployments_root))])
+
+    assert result.exit_code == 0, result.output
+    assert captured["settings"] == EmailSettings()
+    flat = " ".join(result.output.split())
+    assert "Deploy report email is disabled in config.yaml" in flat
+    assert "cleared GitHub email settings: 1 environment variable(s), 1 secret(s)" in flat
+
+
 def test_bootstrap_ci_syncs_local_email_settings(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -8432,6 +8491,7 @@ def test_bootstrap_ci_syncs_local_email_settings(
     deployments_root.mkdir(parents=True, exist_ok=True)
     create_result = _create_non_interactive(deployments_root)
     assert create_result.exit_code == 0, create_result.output
+    _enable_project_email(deployments_root)
 
     _mock_bootstrap_ci_github_sync(monkeypatch, github_token="token-123")
     monkeypatch.setattr(
@@ -8506,6 +8566,7 @@ def test_bootstrap_ci_reports_skipped_email_sync_when_local_email_enabled(
     deployments_root.mkdir(parents=True, exist_ok=True)
     create_result = _create_non_interactive(deployments_root)
     assert create_result.exit_code == 0, create_result.output
+    _enable_project_email(deployments_root)
     _mock_bootstrap_ci_github_sync(
         monkeypatch,
         email_sync_result=cli_module.GitHubEmailSyncResult(
@@ -8542,6 +8603,7 @@ def test_bootstrap_ci_clears_github_email_settings_when_local_email_disabled(
     deployments_root.mkdir(parents=True, exist_ok=True)
     create_result = _create_non_interactive(deployments_root)
     assert create_result.exit_code == 0, create_result.output
+    _enable_project_email(deployments_root)
 
     _mock_bootstrap_ci_github_sync(
         monkeypatch,
@@ -10026,3 +10088,43 @@ def test_soperator_create_propagates_source_selected_registry(monkeypatch, tmp_p
         interactive=False,
         registry="oci://cr.nebius.cloud/soperator",
     )
+
+
+def test_headless_wireguard_create_writes_deployable_sizing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from contextlib import nullcontext
+
+    from nebius_cxcli import wireguard_secret_api
+
+    class Api:
+        def validate_group(self, group_id: str, tenant: str, project: str) -> None:
+            return None
+
+    monkeypatch.setattr(wireguard_secret_api, "wireguard_api", lambda **_kw: nullcontext(Api()))
+    deployments_root = tmp_path / "deployments"
+    deployments_root.mkdir()
+
+    result = _create_non_interactive(
+        deployments_root,
+        "--infra",
+        "wireguard-gw",
+        "--network-id",
+        "vpcnetwork-e00test",
+        "--subnet-id",
+        "vpcsubnet-e00test",
+        "--wireguard-operator-group",
+        "group-e00test",
+    )
+
+    assert result.exit_code == 0, result.output
+    payload = yaml.safe_load(_project_config_path(deployments_root).read_text(encoding="utf-8"))
+    (row,) = [
+        item for item in payload["infra"]["components"] if item.get("id") == "wireguard-gw"
+    ]
+    assert row["access"]["operator_group_id"] == "group-e00test"
+    assert row["inputs"]["platform"] == "cpu-d3"
+    assert row["inputs"]["preset"] == "4vcpu-16gb"
+    assert row["inputs"]["boot_disk_size_gib"] == 40
+    assert row["inputs"]["source_image_family"] == "ubuntu24.04-driverless"
+    assert row["inputs"]["local_subnets"] == []

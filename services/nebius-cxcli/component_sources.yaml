@@ -158,6 +158,16 @@ components:
         kind: nebius.compute.instance
       wizard_profile: wireguard-gw
       defaults:
+        # Sizing a headless create can deploy as written; the wizard offers the
+        # same values as prompt defaults.
+        inputs.platform: cpu-d3
+        inputs.preset: 4vcpu-16gb
+        inputs.boot_disk_size_gib: 40
+        inputs.boot_disk_type: NETWORK_SSD
+        inputs.source_image_family: ubuntu24.04-driverless
+        # No routed destinations until the operator adds them
+        # (wizard prompt or `wireguard --add-local-subnets`).
+        inputs.local_subnets: []
         inputs.ssh_user_name: shared.admin_ssh.user_name
         inputs.wireguard_tunnel_cidr: 10.8.0.1/22
         inputs.wireguard_listen_port: 51820

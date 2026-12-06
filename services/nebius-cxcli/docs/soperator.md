@@ -23,6 +23,13 @@ nebius-cxcli soperator create ./deployments \
   --profile gpu --release latest --no-interactive
 ```
 
+The cluster and its cxcli target are named `mk8s` by default. Pass
+`--cluster-name NAME` to choose another name, for example when the project
+already has a cluster called `mk8s`; the name is applied to the target, the
+Soperator cluster name and the shared filesystem names together. Scoped
+`--network-id`/`--subnet-id` selectors still address the new cluster as
+`infra:mk8s@mk8s`.
+
 `--release` accepts `latest` or an exact official stable `X.Y.Z`. Admission
 freezes the tag, commit, tree, source archive, selected charts/images, and
 interfaces. There is no local product chart, private fork, or offline release

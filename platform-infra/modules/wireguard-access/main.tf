@@ -17,7 +17,7 @@ resource "nebius_iam_v1_access_permit" "host" {
 }
 resource "nebius_iam_v1_access_permit" "operator" {
   for_each    = toset(["login", "connection"])
-  parent_id   = var.admin_group_id
+  parent_id   = var.operator_group_id
   resource_id = var.secret_ids[each.key]
   role        = "mysterybox.payload-viewer"
 }

@@ -15067,6 +15067,11 @@ def test_ensure_flux_uses_managed_flux_binary_when_missing_from_path(
         "_run",
         lambda cmd, **kwargs: calls.append((tuple(cmd), kwargs)),
     )
+    monkeypatch.setattr(
+        flux_ops,
+        "_run_flux_bootstrap",
+        lambda cmd, **kwargs: calls.append((tuple(cmd), kwargs)),
+    )
 
     result = flux_ops.ensure_flux(cast(ProjectPaths, fake_paths))
 
@@ -15117,6 +15122,11 @@ def test_ensure_flux_bootstrap_falls_back_to_git_origin_repo_slug(
         "_run",
         lambda cmd, **kwargs: calls.append((tuple(cmd), kwargs)),
     )
+    monkeypatch.setattr(
+        flux_ops,
+        "_run_flux_bootstrap",
+        lambda cmd, **kwargs: calls.append((tuple(cmd), kwargs)),
+    )
 
     result = flux_ops.ensure_flux(cast(ProjectPaths, fake_paths))
 
@@ -15164,6 +15174,11 @@ def test_ensure_flux_bootstraps_when_controllers_exist_but_bootstrap_resources_d
     monkeypatch.setattr(
         flux_ops,
         "_run",
+        lambda cmd, **kwargs: calls.append((tuple(cmd), kwargs)),
+    )
+    monkeypatch.setattr(
+        flux_ops,
+        "_run_flux_bootstrap",
         lambda cmd, **kwargs: calls.append((tuple(cmd), kwargs)),
     )
 
@@ -15224,6 +15239,11 @@ def test_ensure_flux_reinstalls_when_crds_are_missing_then_reconciles(
     monkeypatch.setattr(
         flux_ops,
         "_run",
+        lambda cmd, **kwargs: calls.append((tuple(cmd), kwargs)),
+    )
+    monkeypatch.setattr(
+        flux_ops,
+        "_run_flux_bootstrap",
         lambda cmd, **kwargs: calls.append((tuple(cmd), kwargs)),
     )
 
@@ -18346,6 +18366,7 @@ def test_bootstrap_ci_command_with_auth_passes_github_flags(
         client_info=SimpleNamespace(
             client_name="client-a",
             nebius=SimpleNamespace(project_id="project-123"),
+            notifications=SimpleNamespace(email_enabled=True),
         )
     )
     fake_workflow = SimpleNamespace(
@@ -20903,3 +20924,50 @@ def test_runtime_auth_rotation_reports_a_previous_key_it_could_not_revoke(
     # The new key is already cached, so a rerun does not rotate again.
     cached = cli._runtime_auth_cache_material(project_id="project-123", client_name="client-a")
     assert cached is not None and cached.auth_public_key_id == "publickey-fresh"
+
+
+def _bootstrap_result(returncode: int, stderr: str = "") -> SimpleNamespace:
+    return SimpleNamespace(returncode=returncode, stdout="", stderr=stderr)
+
+
+def test_flux_bootstrap_retries_a_github_gateway_error_then_succeeds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    results = [
+        _bootstrap_result(
+            1,
+            '✗ failed to get Git repository "https://github.com/o/r": provider error: '
+            "- GET https://api.github.com/repos/o/r: 502 Server Error []",
+        ),
+        _bootstrap_result(0),
+    ]
+    waits: list[float] = []
+    monkeypatch.setattr(flux_ops.kubernetes_process, "run", lambda cmd, **kw: results.pop(0))
+
+    flux_ops._run_flux_bootstrap(["flux", "bootstrap", "github"], sleep=waits.append)
+
+    assert results == [] and len(waits) == 1
+
+
+@pytest.mark.parametrize(
+    ("stderr", "expected_runs"),
+    [
+        ("GET https://api.github.com/repos/o/r: 403 Forbidden []", 1),
+        ("GET https://api.github.com/repos/o/r: 404 Not Found []", 1),
+        ("GET https://api.github.com/repos/o/r: 503 Service Unavailable []", 3),
+    ],
+)
+def test_flux_bootstrap_retry_is_bounded_and_skips_permanent_failures(
+    monkeypatch: pytest.MonkeyPatch, stderr: str, expected_runs: int
+) -> None:
+    runs: list[int] = []
+
+    def fail(cmd, **kwargs):
+        runs.append(1)
+        return _bootstrap_result(1, stderr)
+
+    monkeypatch.setattr(flux_ops.kubernetes_process, "run", fail)
+
+    with pytest.raises(RuntimeError, match="flux failed with exit code 1"):
+        flux_ops._run_flux_bootstrap(["flux", "bootstrap", "github"], sleep=lambda _s: None)
+    assert len(runs) == expected_runs

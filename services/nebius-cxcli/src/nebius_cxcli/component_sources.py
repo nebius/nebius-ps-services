@@ -4140,20 +4140,21 @@ def _load_bundled_component_sources(*, source_profile: SourceProfile) -> Compone
     package_resources = importlib_resources.files("nebius_cxcli")
     resource = package_resources.joinpath(BUNDLED_COMPONENT_SOURCES_FILENAME)
     cli_settings_resource = package_resources.joinpath(BUNDLED_COMPONENT_CLI_SETTINGS_FILENAME)
+    # Only the packaged files themselves may be absent here. A missing file met
+    # while interpreting them is a different failure and must keep its own message.
     try:
         payload = yaml.safe_load(resource.read_text(encoding="utf-8")) or {}
         cli_settings_payload = (
             yaml.safe_load(cli_settings_resource.read_text(encoding="utf-8")) or {}
         )
+    except OSError:
+        payload = cli_settings_payload = None
+    if payload is not None and cli_settings_payload is not None:
         return _parse_sources_payload(
             payload,
             cli_settings_payload=cli_settings_payload,
             source_profile=source_profile,
         )
-    except FileNotFoundError:
-        pass
-    except OSError:
-        pass
 
     prefix_candidate = Path(sys.prefix) / "nebius_cxcli" / BUNDLED_COMPONENT_SOURCES_FILENAME
     prefix_cli_settings = (
@@ -4183,11 +4184,10 @@ def _load_bundled_cli_settings() -> CliSettings:
     )
     try:
         payload = yaml.safe_load(resource.read_text(encoding="utf-8")) or {}
-        return _parse_component_cli_settings_payload(payload).cli
-    except FileNotFoundError:
-        pass
     except OSError:
-        pass
+        payload = None
+    if payload is not None:
+        return _parse_component_cli_settings_payload(payload).cli
 
     prefix_candidate = Path(sys.prefix) / "nebius_cxcli" / BUNDLED_COMPONENT_CLI_SETTINGS_FILENAME
     if prefix_candidate.exists() and prefix_candidate.is_file():

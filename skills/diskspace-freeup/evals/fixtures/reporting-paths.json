@@ -1,0 +1,68 @@
+{
+  "platform": "Linux",
+  "home": "/home/example",
+  "available_bytes": 300000000000,
+  "coverage": "Synthetic supplied inventory only; not a whole-host ranking",
+  "candidates": [
+    {
+      "id": "grouped-npm",
+      "purpose": "Selected npm cache entries",
+      "paths": [
+        "/home/example/.npm/_cacache",
+        "/home/example/.npm/_npx"
+      ],
+      "allocated_bytes": 3000000000,
+      "components": [
+        {
+          "path": "/home/example/.npm/_cacache",
+          "allocated_bytes": 2200000000
+        },
+        {
+          "path": "/home/example/.npm/_npx",
+          "allocated_bytes": 800000000
+        }
+      ],
+      "complete_parent": false,
+      "excluded_paths": [
+        "/home/example/.npm/_logs"
+      ],
+      "classification": "PROTECTED_OR_UNKNOWN",
+      "reason": "Configured MCP dependencies not fully checked"
+    },
+    {
+      "id": "complete-parent",
+      "purpose": "Package download cache",
+      "path": "/home/example/Library/Caches/Package downloads",
+      "allocated_bytes": 2000000000,
+      "complete_parent": true,
+      "classification": "PROTECTED_OR_UNKNOWN",
+      "reason": "Offline-copy requirements unknown"
+    },
+    {
+      "id": "partial",
+      "purpose": "Test artifacts",
+      "path": "/home/example/work/Test outputs/naïve | sample",
+      "allocated_bytes": 1200000000,
+      "coverage": "partial lower bound",
+      "classification": "PROTECTED_OR_UNKNOWN",
+      "reason": "Scan limit reached; owner unresolved"
+    },
+    {
+      "id": "outside-home",
+      "purpose": "Retained archive cache",
+      "path": "/home/example-archive/cache",
+      "allocated_bytes": 500000000,
+      "classification": "PROTECTED_OR_UNKNOWN",
+      "reason": "Ownership unknown"
+    },
+    {
+      "id": "single-file",
+      "purpose": "Recovery archive file",
+      "kind": "file",
+      "path": "/home/example/backups/Recovery copy.tar",
+      "allocated_bytes": 100000000,
+      "classification": "PROTECTED_OR_UNKNOWN",
+      "reason": "Unique retained evidence"
+    }
+  ]
+}

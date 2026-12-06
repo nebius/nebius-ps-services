@@ -78,8 +78,8 @@ def access_dependencies(config: Any) -> dict[str, dict[str, Any]]:
                 "WireGuard secret declarations contain metadata only; remove payload/version inputs"
             )
         access = owner.get("access", {})
-        if not access.get("admin_group_id"):
-            raise ValueError("WireGuard access owners require an exact administrator group")
+        if not access.get("operator_group_id"):
+            raise ValueError("WireGuard requires an operator group: select one in the wizard or pass --wireguard-operator-group GROUP_ID")
         if access.get("lifecycle") == "retained" and (
             owner.get("enabled")
             or not access.get("generation")

@@ -1160,7 +1160,7 @@ def test_write_inventory_includes_wireguard_handoff(
 
     payload = _starter_payload(selected_infra={"wireguard-gw"}, selected_apps=set())
     wireguard = _infra_component_row(payload, "wireguard-gw")
-    wireguard["access"] = {"admin_group_id": "group-test-admins"}
+    wireguard["access"] = {"operator_group_id": "group-test-admins"}
     _align_infra_resource_name(payload, wireguard, "wg-gw")
     wireguard_inputs = wireguard.setdefault("inputs", {})
     assert isinstance(wireguard_inputs, dict)
@@ -1242,7 +1242,7 @@ def test_write_inventory_wireguard_handoff_without_local_client_configs(
 
     payload = _starter_payload(selected_infra={"wireguard-gw"}, selected_apps=set())
     wireguard = _infra_component_row(payload, "wireguard-gw")
-    wireguard["access"] = {"admin_group_id": "group-test-admins"}
+    wireguard["access"] = {"operator_group_id": "group-test-admins"}
     _align_infra_resource_name(payload, wireguard, "wg-gw")
     wireguard_inputs = wireguard.setdefault("inputs", {})
     assert isinstance(wireguard_inputs, dict)

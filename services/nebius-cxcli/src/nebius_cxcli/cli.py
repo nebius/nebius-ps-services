@@ -2326,7 +2326,7 @@ _VPC_CUSTOM_PRIVATE_CIDR_SUGGESTIONS_BY_REGION: dict[str, tuple[str, ...]] = {
 _VPC_SUBNET_CHILD_CIDR_SUGGESTION_LIMIT = 4
 _VPC_SUBNET_CHILD_LARGE_PARENT_PREFIXLEN = 16
 _VPC_SUBNET_CHILD_SMALL_PARENT_PREFIXLEN = 24
-FLUX_SECRET_KEY = "FLUX_GITHUB_TOKEN"
+_RETIRED_FLUX_SECRET_KEY = "FLUX_GITHUB_TOKEN"
 WIZARD_EXIT_TOKEN = "q"
 WIZARD_ABORT_TOKEN = "qq"
 _WIZARD_BACK_CHOICE = "__wizard_back__"
@@ -12253,6 +12253,19 @@ def _soperator_maintenance_held_job_ids(
     return tuple(sorted(held))
 
 
+def _soperator_cluster_name_option(value: str | None) -> str | None:
+    if value is None:
+        return None
+    name = normalize_component_token(value)
+    if not INSTANCE_ID_PATTERN.fullmatch(name):
+        raise typer.BadParameter(
+            "use 1-63 lowercase letters, digits or hyphens, starting and ending with a "
+            "letter or digit",
+            param_hint="--cluster-name",
+        )
+    return name
+
+
 @soperator_app.command(
     "create",
     short_help="Run the Soperator wizard and write the desired project configuration.",
@@ -12375,6 +12388,17 @@ def soperator_create_command(
             ),
         ),
     ] = None,
+    cluster_name: Annotated[
+        str | None,
+        typer.Option(
+            "--cluster-name",
+            help=(
+                "Name for the new Managed Kubernetes cluster and its cxcli target "
+                "(lowercase letters, digits and hyphens; default: mk8s). Use it when the "
+                "project already has a cluster named mk8s."
+            ),
+        ),
+    ] = None,
     interactive: Annotated[
         bool,
         typer.Option(
@@ -12447,6 +12471,7 @@ def soperator_create_command(
             soperator_release=verified_source,
             soperator_profile=resolved_profile_id,
             soperator_values=supplied_values,
+            soperator_cluster_name=_soperator_cluster_name_option(cluster_name),
             network_ids_opt=network_ids,
             subnet_ids_opt=subnet_ids,
             network_refs_opt=network_refs,
@@ -19303,6 +19328,40 @@ class _ValidationProgress:
         return result
 
 
+def _dashboard_import_file_issues(config: Any, paths: Any) -> list[str]:
+    """Check every dashboard file that render will read, so validate fails first."""
+    from .grafana_dashboards import content_digest, read_dashboard
+    from .project_bundle_transaction import normalize_project_bundle_target
+
+    issues: list[str] = []
+    payload = to_plain_data(config)
+    apps = payload.get("apps") if isinstance(payload, Mapping) else None
+    rows = apps.get("charts") if isinstance(apps, Mapping) else None
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, Mapping) or not row.get("enabled", False):
+            continue
+        for declaration in row.get("dashboard_imports") or []:
+            if not isinstance(declaration, Mapping) or not declaration.get("replay", True):
+                continue
+            json_file = str(declaration.get("json_file") or "")
+            try:
+                project_dir = Path(paths.project_dir)
+                dashboard = read_dashboard(
+                    normalize_project_bundle_target(project_dir, project_dir / json_file)
+                )
+                if dashboard["uid"] != declaration.get("uid"):
+                    raise ValueError("its UID differs from the declared uid")
+                if content_digest(
+                    dashboard, str(declaration.get("folder_uid") or "")
+                ) != declaration.get("sha256"):
+                    raise ValueError(
+                        "its content changed since it was declared; run grafana import --overwrite"
+                    )
+            except (OSError, ValueError, KeyError) as exc:
+                issues.append(f"Grafana dashboard import {json_file!r} is not usable: {exc}")
+    return issues
+
+
 def _run_runtime_validation(
     *,
     config_path: Path,
@@ -19358,6 +19417,10 @@ def _run_runtime_validation(
                 chart_meta_cache=validation_cache.chart_meta_cache,
             ),
         )
+        dependency_issues = [
+            *dependency_issues,
+            *_dashboard_import_file_issues(config, paths),
+        ]
         if dependency_issues:
             raise RuntimeError(
                 "Runtime validation failed:\n  - " + "\n  - ".join(dependency_issues)
@@ -20672,6 +20735,79 @@ def _parse_vpc_id_overrides(
     if bare_values and scoped_values:
         raise RuntimeError(f"Do not mix bare and scoped {option_name} values in one command.")
     return tuple(bare_values), scoped_values
+
+
+_WIREGUARD_OPERATOR_GROUP_OPTION = "--wireguard-operator-group"
+
+
+def _apply_wireguard_operator_groups(
+    *,
+    payload: dict[str, Any],
+    selected_infra: set[str],
+    operator_groups: list[str] | None,
+) -> None:
+    """Set the operator group of newly selected WireGuard gateways from the command line.
+
+    Members of that group can read the gateway's SSH login key, so the value is an
+    exact IAM group ID that must exist in the configured tenant or project.
+    """
+    option = _WIREGUARD_OPERATOR_GROUP_OPTION
+    bare, scoped = _parse_vpc_id_overrides(raw_values=operator_groups, option_name=option)
+    if not bare and not scoped:
+        return
+    rows = {
+        component_instance_id(row): row
+        for row in _selected_infra_rows_for_vpc_override(
+            payload=payload,
+            selected_infra=selected_infra,
+            component_ids=frozenset({"wireguard-gw"}),
+        )
+    }
+    if not rows:
+        raise RuntimeError(f"{option} applies only when a wireguard-gw component is selected.")
+    scoped_form = f"{option} infra:wireguard-gw@<name>=<group-id>"
+    assignments: dict[str, str] = {}
+    for (component_id, instance_id), value in (
+        {("wireguard-gw", None): bare[0]} if bare else scoped
+    ).items():
+        if component_id != "wireguard-gw":
+            raise RuntimeError(f"{option} applies only to wireguard-gw; use '{scoped_form}'.")
+        if instance_id is None:
+            if len(rows) != 1:
+                raise RuntimeError(
+                    f"More than one WireGuard gateway is selected; use '{scoped_form}'."
+                )
+            instance_id = next(iter(rows))
+        if instance_id not in rows:
+            raise RuntimeError(
+                f"{option} names WireGuard gateway '{instance_id}', which is not selected."
+            )
+        assignments[instance_id] = value
+
+    from .wireguard_secret_api import wireguard_api
+
+    nebius = payload.get("client_info", {}).get("nebius", {})
+    with wireguard_api() as api:
+        for group_id in sorted(set(assignments.values())):
+            try:
+                api.validate_group(
+                    group_id, str(nebius.get("tenant_id", "")), str(nebius.get("project_id", ""))
+                )
+            except Exception:
+                raise RuntimeError(
+                    f"{option} group '{group_id}' is not an IAM group of the configured "
+                    "tenant or project."
+                ) from None
+    # The selection helper returns normalised copies, so write to the source rows.
+    for row in _scope_rows(payload, scope="infra"):
+        if (
+            isinstance(row, dict)
+            and component_type_id(row) == "wireguard-gw"
+            and component_instance_id(row) in assignments
+        ):
+            row.setdefault("access", {})["operator_group_id"] = assignments[
+                component_instance_id(row)
+            ]
 
 
 def _selected_infra_rows_for_vpc_override(
@@ -22539,6 +22675,21 @@ def _soperator_slurm_preimage_for_admission(
     if not isinstance(stored_payload, Mapping):
         raise SoperatorSafetyPauseError("The active Soperator Slurm admission preimage is missing")
     return slurm_upgrade_preimage_from_payload(stored_payload)
+
+
+def _name_new_soperator_cluster(payload: dict[str, Any], cluster_name: str) -> None:
+    """Give the new Soperator cluster an operator-chosen name and realign every reference.
+
+    The instance ID must equal the cluster name, and apps, Soperator values and
+    shared filesystems are all keyed by it, so the wizard's rename path is reused.
+    """
+    for row in _scope_rows(payload, scope="infra"):
+        if isinstance(row, dict) and row.get("id") == MK8S_COMPONENT_ID and row.get("enabled"):
+            row.setdefault("inputs", {}).setdefault("cluster", {})["cluster_name"] = cluster_name
+    renames = _align_new_infra_instance_ids_with_resource_names(payload)
+    if renames:
+        _materialize_single_target_app_bindings(payload)
+        _retarget_soperator_sfs_profile_defaults(payload, target_renames=renames)
 
 
 def _retarget_soperator_sfs_profile_defaults(
@@ -25356,7 +25507,7 @@ def _field_requires_live_vpc_choices(
     full_path_label: str,
     required: bool,
 ) -> bool:
-    if entry.id == "wireguard-gw" and full_path_label.endswith(".access.admin_group_id"):
+    if entry.id == "wireguard-gw" and full_path_label.endswith(".access.operator_group_id"):
         return True
     if not required:
         return False
@@ -25378,7 +25529,7 @@ def _provider_required_live_options_error(
     provider_names: str,
     provider_lookup: ProviderOptionLookup | None,
 ) -> str:
-    if "wireguard_admin_groups" in provider_names:
+    if "wireguard_operator_groups" in provider_names:
         return (
             "Complete live IAM group choices are required for WireGuard. "
             "Check the selected identity's tenant/project group-list permissions; "
@@ -51194,14 +51345,22 @@ def _sync_github_ci_secrets(
     github_token: str,
     ci_secrets: dict[str, str],
 ) -> list[str]:
-    payload = dict(ci_secrets)
-    payload[FLUX_SECRET_KEY] = github_token
-    return upsert_environment_secrets(
+    # The operator token only authenticates these API calls. It is never stored:
+    # the generated workflow has no consumer for it, and environments created by
+    # earlier versions lose their stale copy here.
+    updated = upsert_environment_secrets(
         repo_slug=repo_slug,
         token=github_token,
         environment_name=github_environment,
-        secrets=payload,
+        secrets=dict(ci_secrets),
     )
+    delete_environment_secret(
+        repo_slug=repo_slug,
+        token=github_token,
+        environment_name=github_environment,
+        secret_name=_RETIRED_FLUX_SECRET_KEY,
+    )
+    return updated
 
 
 def _load_local_email_settings(*, config_path: Path | None = None) -> EmailSettings:
@@ -52723,6 +52882,17 @@ def create_command(
             ),
         ),
     ] = None,
+    wireguard_operator_groups_opt: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--wireguard-operator-group",
+            help=(
+                "IAM group ID whose members operate a selected WireGuard gateway: they can read "
+                "its SSH login key and issue client configurations. Use a bare ID when one "
+                "gateway is selected, or 'infra:wireguard-gw@<name>=<group-id>'. Repeatable."
+            ),
+        ),
+    ] = None,
     validate_sources: Annotated[
         bool,
         typer.Option(
@@ -52826,6 +52996,7 @@ def create_command(
                 subnet_ids_opt=subnet_ids_opt,
                 network_refs_opt=network_refs_opt,
                 subnet_refs_opt=subnet_refs_opt,
+                wireguard_operator_groups_opt=wireguard_operator_groups_opt,
                 identity_assertions={
                     "client_name": client_name,
                     "tenant_id": tenant_id,
@@ -52848,6 +53019,7 @@ def create_command(
             subnet_ids_opt=subnet_ids_opt,
             network_refs_opt=network_refs_opt,
             subnet_refs_opt=subnet_refs_opt,
+            wireguard_operator_groups_opt=wireguard_operator_groups_opt,
             validate_sources=validate_sources,
             validate_config=validate_config,
             no_interactive=no_interactive,
@@ -52901,6 +53073,7 @@ _create_project = ProjectCreationWorkflow(
         app_selection_without_cluster_target_issue=_app_selection_without_cluster_target_issue,
         apply_soperator_profile_to_payload=_apply_soperator_profile_to_payload,
         apply_vpc_id_overrides=_apply_vpc_id_overrides,
+        apply_wireguard_operator_groups=_apply_wireguard_operator_groups,
         apply_vpc_ref_overrides=_apply_vpc_ref_overrides,
         assert_not_nested_deployments_root=_assert_not_nested_deployments_root,
         client_name_or_prompt=_client_name_or_prompt,
@@ -52918,6 +53091,7 @@ _create_project = ProjectCreationWorkflow(
         identity_values_from_payload=_identity_values_from_payload,
         materialize_soperator_component_defaults=_materialize_soperator_component_defaults,
         materialize_mk8s_image_defaults=_materialize_mk8s_image_defaults,
+        name_new_soperator_cluster=_name_new_soperator_cluster,
         materialize_planned_vpc_binding_tokens=_materialize_planned_vpc_binding_tokens,
         materialize_singleton_provider_defaults=_materialize_singleton_provider_defaults,
         materialize_vm_image_defaults=_materialize_vm_image_defaults,
@@ -53191,6 +53365,17 @@ def component_add_command(
             ),
         ),
     ] = None,
+    wireguard_operator_groups_opt: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--wireguard-operator-group",
+            help=(
+                "IAM group ID whose members operate a selected WireGuard gateway: they can read "
+                "its SSH login key and issue client configurations. Use a bare ID when one "
+                "gateway is selected, or 'infra:wireguard-gw@<name>=<group-id>'. Repeatable."
+            ),
+        ),
+    ] = None,
     validate_sources: Annotated[
         bool,
         typer.Option(
@@ -53260,6 +53445,7 @@ def component_add_command(
         subnet_ids_opt=subnet_ids_opt,
         network_refs_opt=network_refs_opt,
         subnet_refs_opt=subnet_refs_opt,
+        wireguard_operator_groups_opt=wireguard_operator_groups_opt,
         validate_sources=validate_sources,
     )
 
@@ -53273,6 +53459,7 @@ _add_components_to_config = ComponentAdditionWorkflow(
         append_component_instance_row=_append_component_instance_row,
         apply_app_release_overrides=_apply_app_release_overrides,
         apply_vpc_id_overrides=_apply_vpc_id_overrides,
+        apply_wireguard_operator_groups=_apply_wireguard_operator_groups,
         apply_vpc_ref_overrides=_apply_vpc_ref_overrides,
         config_uses_private_cluster_handoff=_config_uses_private_cluster_handoff,
         dependency_seed_payload=_dependency_seed_payload,
@@ -53857,7 +54044,10 @@ def bootstrap_ci_command(
             github_token_env=github_token_env,
             repo_root=repo_root,
         )
-        email_settings = _load_local_email_settings()
+        # Deploy-report email is a per-project choice. A project that turned it off
+        # must not receive the operator's SMTP credentials, and loses stale ones.
+        project_email_enabled = bool(config.client_info.notifications.email_enabled)
+        email_settings = _load_local_email_settings() if project_email_enabled else EmailSettings()
         workflow = _ensure_ci_workflow_for_deployments_root(
             deployments_root=paths.deployments_dir,
             cli_ref=resolved_cli_ref,
@@ -53920,15 +54110,21 @@ def bootstrap_ci_command(
                     f"{len(email_sync.removed_secrets)} secret(s)"
                 )
         else:
+            email_off_reason = (
+                "Local email settings are disabled"
+                if project_email_enabled
+                else "Deploy report email is disabled in config.yaml "
+                "(client_info.notifications.email_enabled=false)"
+            )
             if email_sync.removed_vars or email_sync.removed_secrets:
                 console.print(
-                    "Local email settings are disabled; cleared GitHub email settings: "
+                    f"{email_off_reason}; cleared GitHub email settings: "
                     f"{len(email_sync.removed_vars)} environment variable(s), "
                     f"{len(email_sync.removed_secrets)} secret(s)"
                 )
             else:
                 console.print(
-                    "Local email settings are disabled and GitHub email settings are already absent."
+                    f"{email_off_reason}; GitHub email settings are already absent."
                 )
         console.print(f"Canonical Nebius auth secrets synced: {len(synced_auth_secrets)} secret(s)")
         console.print("CI bootstrap completed.")

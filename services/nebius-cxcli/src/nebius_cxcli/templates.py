@@ -84,7 +84,6 @@ def customer_workflow_yaml(*, deployments_dir: str, discover_target: str, cli_re
               - uses: actions/setup-python@v6
                 with:
                   python-version: ${{{{ env.NEBIUS_CXCLI_PYTHON_VERSION }}}}
-                  cache: pip
 
               - name: Install nebius-cxcli
                 run: |
@@ -125,7 +124,6 @@ def customer_workflow_yaml(*, deployments_dir: str, discover_target: str, cli_re
               - uses: actions/setup-python@v6
                 with:
                   python-version: ${{{{ env.NEBIUS_CXCLI_PYTHON_VERSION }}}}
-                  cache: pip
 
               - name: Install kubectl
                 run: |
@@ -146,6 +144,7 @@ def customer_workflow_yaml(*, deployments_dir: str, discover_target: str, cli_re
                   curl -fsSLo "${{tmpdir}}/kubectl" "https://dl.k8s.io/release/${{version}}/bin/${{os}}/${{arch}}/kubectl"
                   curl -fsSLo "${{tmpdir}}/kubectl.sha256" "https://dl.k8s.io/release/${{version}}/bin/${{os}}/${{arch}}/kubectl.sha256"
                   (cd "${{tmpdir}}" && echo "$(cat kubectl.sha256)  kubectl" | sha256sum --check)
+                  mkdir -p "${{HOME}}/.local/bin"
                   install -m 0755 "${{tmpdir}}/kubectl" "${{HOME}}/.local/bin/kubectl"
                   echo "${{HOME}}/.local/bin" >> "$GITHUB_PATH"
                   kubectl version --client=true
@@ -223,7 +222,6 @@ def customer_workflow_yaml(*, deployments_dir: str, discover_target: str, cli_re
               - uses: actions/setup-python@v6
                 with:
                   python-version: ${{{{ env.NEBIUS_CXCLI_PYTHON_VERSION }}}}
-                  cache: pip
 
               - name: Install kubectl
                 run: |
@@ -244,6 +242,7 @@ def customer_workflow_yaml(*, deployments_dir: str, discover_target: str, cli_re
                   curl -fsSLo "${{tmpdir}}/kubectl" "https://dl.k8s.io/release/${{version}}/bin/${{os}}/${{arch}}/kubectl"
                   curl -fsSLo "${{tmpdir}}/kubectl.sha256" "https://dl.k8s.io/release/${{version}}/bin/${{os}}/${{arch}}/kubectl.sha256"
                   (cd "${{tmpdir}}" && echo "$(cat kubectl.sha256)  kubectl" | sha256sum --check)
+                  mkdir -p "${{HOME}}/.local/bin"
                   install -m 0755 "${{tmpdir}}/kubectl" "${{HOME}}/.local/bin/kubectl"
                   echo "${{HOME}}/.local/bin" >> "$GITHUB_PATH"
                   kubectl version --client=true

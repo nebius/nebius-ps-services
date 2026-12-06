@@ -4731,7 +4731,7 @@ def test_render_uses_materialized_shared_admin_ssh_username_for_wireguard_gw(
 
     payload = _starter_payload(selected_infra={"wireguard-gw"}, selected_apps=set())
     wireguard = _infra_component_row(payload, "wireguard-gw")
-    wireguard.setdefault("access", {}).update(admin_group_id="group-placeholder")
+    wireguard.setdefault("access", {}).update(operator_group_id="group-placeholder")
     wireguard["inputs"] = {
         "parent_id": "project-456",
         "network_id": "vpcnetwork-123",
@@ -4774,7 +4774,7 @@ def test_render_uses_materialized_shared_admin_ssh_username_for_wireguard_gw(
     access_main = (paths.access_infra_dir / "main.tf").read_text()
     assert 'module "wireguard_gw_access"' in access_main
     assert (
-        "/wireguard-access" in access_main and 'admin_group_id = "group-placeholder"' in access_main
+        "/wireguard-access" in access_main and 'operator_group_id = "group-placeholder"' in access_main
     )
     assert "mysterybox" not in main_tf
     access_vars = json.loads((paths.access_infra_dir / "terraform.auto.tfvars.json").read_text())

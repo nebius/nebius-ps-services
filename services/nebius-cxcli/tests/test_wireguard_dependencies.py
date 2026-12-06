@@ -31,7 +31,7 @@ def payload():
                     "instance_id": "vpn",
                     "enabled": True,
                     "inputs": {"parent_id": "project", "ssh_user_name": "ubuntu"},
-                    "access": {"admin_group_id": "admins"},
+                    "access": {"operator_group_id": "admins"},
                 }
             ]
         },

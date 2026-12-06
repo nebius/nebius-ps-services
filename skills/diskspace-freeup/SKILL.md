@@ -79,6 +79,7 @@ Historical approvals for exact deleted objects never authorize their replacement
    treat status text as a hint requiring current verification.
 4. Verify installed tool versions/help against the linked official documentation
    before using version-sensitive actions. Missing evidence means skip, not guess.
+5. Read [report formatting](references/reporting.md) before assembling the report.
 
 ## Writes
 
@@ -155,11 +156,17 @@ is successful when no candidate meets the checks.
 ## Output Contract
 
 Report free space before/after and observed change; the ranked candidates with
-purpose, allocated estimate and disposition; exact removals; preserved items
-with reasons; incomplete checks and any remaining decision. Separate tool-reported
-reclamation from filesystem observations. Shared/sparse allocation is not a
+purpose, allocated estimate, visible folder path and disposition; exact removals;
+preserved items with reasons; incomplete checks and any remaining decision.
+Separate tool-reported reclamation from filesystem observations. Shared/sparse
+allocation is not a
 guarantee of recoverable bytes. A later healthy disk does not prove an earlier
 application warning was false; consider its filesystem, quota and inode context.
+
+Use a **Folder path** column with complete observed paths, as defined in
+[report formatting](references/reporting.md). Keep grouped measurement scopes
+explicit and native managed-object names/IDs separate from host storage paths.
+Path display never changes cleanup eligibility or authorizes opening a path.
 
 ## Learning Loop
 

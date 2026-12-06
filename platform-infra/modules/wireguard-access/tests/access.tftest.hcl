@@ -3,9 +3,9 @@ mock_provider "nebius" {}
 run "narrow_grants" {
   command = plan
   variables {
-    parent_id      = "project-example"
-    name           = "vpn-access"
-    admin_group_id = "group-admins"
+    parent_id         = "project-example"
+    name              = "vpn-access"
+    operator_group_id = "group-admins"
     secret_ids = {
       login      = "secret-login"
       host       = "secret-host"

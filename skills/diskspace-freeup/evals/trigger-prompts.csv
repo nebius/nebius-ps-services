@@ -1,6 +1,7 @@
 id,should_trigger,prompt
 explicit-clean,true,"Use $diskspace-freeup to inspect disk usage and clean proven disposable files."
 explicit-report,true,"Use $diskspace-freeup --report-only and rank the top ten folders."
+explicit-report-paths,true,"Use $diskspace-freeup --report-only and show the folder path beside each ranked size."
 explicit-help,true,"Use $diskspace-freeup --help."
 claude-report,true,"/diskspace-freeup --report-only"
 ordinary-question,false,"Why does Docker report more space than the image sizes add up to?"

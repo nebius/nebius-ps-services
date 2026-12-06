@@ -2,8 +2,8 @@
 
 Creates the VM service account, dedicated group, membership, and three narrow
 `mysterybox.payload-viewer` permits for one WireGuard gateway. Supply three distinct
-SecretStash container IDs: the VM group reads `host`; the selected administrator
-group reads `login` and `connection`. The existing administrator group is external
+SecretStash container IDs: the VM group reads `host`; the selected operator
+group reads `login` and `connection`. The existing operator group is external
 to this module.
 
 Requires Terraform >= 1.11 and Nebius provider >= 0.6.76, < 0.7.

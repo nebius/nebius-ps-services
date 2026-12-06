@@ -247,6 +247,66 @@ def _terraform_init_failed_only_for_missing_required_probe_args(output: str) -> 
     )
 
 
+def _git_module_source_parts(source: str) -> tuple[str, str, str] | None:
+    """Split `git::<url>//<subdir>?ref=<ref>` into repository URL, ref and subdirectory."""
+    raw = str(source).strip()
+    if not raw.lower().startswith("git::"):
+        return None
+    address, _, query = raw[5:].partition("?")
+    subdir = _git_module_source_subdir(raw)
+    if not subdir or not address.endswith("//" + subdir):
+        return None
+    refs = [item[4:] for item in query.split("&") if item.startswith("ref=")]
+    if (
+        len(refs) != 1
+        or not refs[0]
+        or any(not item.startswith("ref=") for item in query.split("&"))
+    ):
+        return None
+    return address[: -len("//" + subdir)], refs[0], subdir
+
+
+@lru_cache(maxsize=16)
+def _shallow_git_checkout(repository: str, ref: str, top_level: str) -> str | None:
+    """Fetch one top-level folder of one commit once and share it between its modules.
+
+    A Terraform probe clones the whole repository once per module. For a large
+    monorepo that takes minutes per module and fills the disk of a CI runner,
+    and even a single-commit clone downloads every file in the repository. Only
+    `top_level` is checked out here, and file contents outside it are never
+    downloaded. Any failure returns None and the caller falls back to the
+    Terraform probe.
+    """
+    git = shutil.which("git")
+    if git is None:
+        return None
+    root = Path(tempfile.mkdtemp(prefix="nebius-cxcli-module-probe-"))
+    _register_module_probe_root(root)
+    environment = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    try:
+        for command in (
+            [git, "init", "--quiet"],
+            [git, "remote", "add", "--", "origin", repository],
+            [git, "sparse-checkout", "set", "--cone", "--", top_level],
+            [git, "fetch", "--quiet", "--depth", "1", "--filter=blob:none", "--", "origin", ref],
+            [git, "checkout", "--quiet", "--detach", "FETCH_HEAD"],
+        ):
+            subprocess.run(
+                command,
+                cwd=root,
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=180,
+                env=environment,
+            )
+    except (OSError, subprocess.SubprocessError):
+        shutil.rmtree(root, ignore_errors=True)
+        _MODULE_PROBE_ROOTS.discard(root)
+        return None
+    return str(root)
+
+
 @lru_cache(maxsize=64)
 def _module_inspection_path(module_source: str) -> tuple[str | None, str | None]:
     source = str(module_source).strip()
@@ -262,6 +322,15 @@ def _module_inspection_path(module_source: str) -> tuple[str | None, str | None]
         return None, source_error
     if not probe_source:
         return None, None
+
+    git_parts = _git_module_source_parts(probe_source)
+    if git_parts is not None:
+        top_level = git_parts[2].split("/", 1)[0]
+        checkout = _shallow_git_checkout(git_parts[0], git_parts[1], top_level)
+        if checkout is not None:
+            shared_module_dir = Path(checkout) / git_parts[2]
+            if shared_module_dir.is_dir():
+                return str(shared_module_dir), None
 
     try:
         terraform_bin = resolve_terraform_binary()
@@ -1081,6 +1150,7 @@ def helm_chart_default_values(
 
 def reset_runtime_introspection_cache() -> None:
     _module_inspection_path.cache_clear()
+    _shallow_git_checkout.cache_clear()
     module_variables.cache_clear()
     module_outputs.cache_clear()
     module_output_names.cache_clear()

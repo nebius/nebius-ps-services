@@ -60,3 +60,45 @@ def test_headless_soperator_creation_names_unnamed_clusters_from_their_instance_
     assert rows[1]["inputs"]["cluster"]["cluster_name"] == "chosen"
     assert rows[2]["inputs"] == {}
     assert rows[3]["inputs"] == {}
+
+
+def test_cluster_name_option_is_normalised_and_rejects_names_that_cannot_be_an_instance_id():
+    import pytest
+    import typer
+
+    assert cli._soperator_cluster_name_option(None) is None
+    assert cli._soperator_cluster_name_option(" Sop_A ") == "sop-a"
+    for bad in ("-lead", "has space", "x" * 64, ""):
+        with pytest.raises(typer.BadParameter):
+            cli._soperator_cluster_name_option(bad)
+
+
+def test_named_soperator_cluster_keeps_instance_id_cluster_name_and_app_target_aligned():
+    payload = {
+        "infra": {
+            "components": [
+                {"id": "mk8s", "instance_id": "mk8s", "enabled": True, "inputs": {"cluster": {}}},
+                {"id": "sfs", "instance_id": "sfs", "enabled": True, "inputs": {}},
+            ]
+        },
+        "apps": {
+            "charts": [
+                {
+                    "id": "soperator",
+                    "instance_id": "mk8s",
+                    "enabled": True,
+                    "values": {"clusterName": "mk8s"},
+                }
+            ]
+        },
+    }
+
+    cli._name_new_soperator_cluster(payload, "sop-a")
+
+    cluster = payload["infra"]["components"][0]
+    assert cluster["instance_id"] == "sop-a"
+    assert cluster["inputs"]["cluster"]["cluster_name"] == "sop-a"
+    soperator = payload["apps"]["charts"][0]
+    assert soperator["instance_id"] == "sop-a"
+    assert soperator["values"]["clusterName"] == "sop-a"
+    assert cli._active_infra_resource_identity_issues(payload) == []

@@ -237,7 +237,7 @@ def rotate_from_config(
     ):
         api.admit_backend(settings)
         api.validate_group(
-            row["access"]["admin_group_id"], payload["client_info"]["nebius"]["tenant_id"], project
+            row["access"]["operator_group_id"], payload["client_info"]["nebius"]["tenant_id"], project
         )
         journal = WireGuardJournal(transport, project, component.instance_id)
         journal.acquire()

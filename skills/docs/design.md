@@ -22602,7 +22602,7 @@ source files. Four added evaluation scenarios were schema-checked; live model-
 driven publication evaluation was not run.
 
 <!-- /FEATURE: FEAT-102 -->
-<!-- FEATURE: FEAT-103 reqs=REQ-103 status=ready delivery=implemented priority=P0 version=2 -->
+<!-- FEATURE: FEAT-103 reqs=REQ-103 status=ready delivery=implemented priority=P0 version=3 -->
 ### FEAT-103: Explicit diskspace-freeup workflow
 
 #### Requirements Covered
@@ -22624,6 +22624,18 @@ helper checks exact filesystem identity, containment, mounts and unchanged trees
 Native tools own package and Docker storage. Inspect their complete affected sets,
 configured but stopped MCP dependencies and immutable local Docker identities.
 Keep every task summary and place native session-history review last.
+
+Ranked reports include Storage, Allocated size, Folder path and Disposition.
+Render observed paths without truncation; shorten only the observed home prefix
+to `~` with a legend. Link to the absolute local location when supported, while
+keeping the visible path copyable. Grouped rows enumerate contributing paths
+unless the measured scope is their complete shared parent. Native Docker names
+and IDs remain separate from a labeled host backing-store location; no host
+folder is invented for a native object. Unknown paths stay explicit.
+
+The inventory helper already emits absolute `path` fields. This change belongs
+to the skill output contract, a focused reporting reference and synthetic evals;
+no scanner schema, cleanup policy, flags or dependencies change.
 
 #### Selected Option
 
@@ -22649,6 +22661,9 @@ Use selected installs for Codex and Claude; preserve all GCM and existing hooks.
   below the free-space warning threshold.
 - TDD-003: MCP runtime dependencies, paused work and incomplete Docker history
   remain protected or require a verified-inactive disposition decision.
+- TDD-004: Synthetic report cases retain exact path suffixes, spaces, grouped
+  scope, partial estimates and dispositions; distinguish native identities and
+  host storage; missing locations never produce guessed paths.
 
 #### Validation Plan
 
@@ -22660,6 +22675,10 @@ Run bounded stdlib tests on macOS and Linux with synthetic process/tool evidence
 Do not delete real user data during implementation or validation.
 
 #### Evaluation Plan
+
+Compare path-report outputs against the captured prior skill using synthetic
+filesystem groups and managed objects; never inspect or clean real user storage.
+Missing native model-runner access remains an explicit evidence limitation.
 
 Use explicit invocation and near-miss cases plus realistic preservation scenarios.
 Report fresh trigger and comparative quality results only when actually observed.
@@ -22677,6 +22696,15 @@ remaining runtime evidence limitations are explicit.
 
 #### Implementation Evidence
 
+Added the folder-path report contract and a focused reporting reference. Two
+synthetic report cases cover exact suffixes, grouped and complete-parent scopes,
+partial estimates, individual files, unknown locations and native managed
+identities. Corrected the existing quality fixture path to resolve from the
+skill root. README, changelog and trigger coverage match the contract; the
+scanner, cleanup policies and invocation controls are unchanged.
+
+The original cleanup workflow evidence follows.
+
 Implemented the manual workflow, native explicit-only controls, four conditional
 references, guarded metadata/removal helper, synthetic safety fixtures and
 canonical trigger/quality definitions. Catalogs, README, changelog and the
@@ -22685,6 +22713,22 @@ only this skill for both supported agents; source and installed bytes/modes matc
 No real user-data cleanup was used for authoring or validation.
 
 #### Verification Evidence
+
+Folder-path reporting extension:
+
+- All four quality definitions and their contained fixtures load successfully.
+  Both host structure checks and scoped Markdown/Ruff lint pass; all 34 existing
+  safety tests pass. Independent scoped review reported no findings.
+- The pinned npx compatibility check passed discovery, copy parity, repeated
+  installation and isolation for Codex and Claude. Both scoped native installs
+  match all 14 source payload files by bytes and modes. All 4,914 checked
+  unrelated installed files/settings retained their prior bytes and modes.
+- New output cases are STATIC_PASS. Comparative model-output quality is
+  UNAVAILABLE because the isolated runner has no supported credentials; no
+  credentials were copied and no real storage was inspected or cleaned for
+  validation. Invocation controls did not change; fresh triggering was NOT_RUN.
+
+Original cleanup workflow:
 
 - All 34 deterministic tests passed on native macOS and in an isolated non-root
   Linux container using disposable fixtures. Tests cover protected/custom agent

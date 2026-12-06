@@ -134,6 +134,7 @@ class ComponentAdditionServices:
     append_component_instance_row: Callable[..., dict[str, Any]]
     apply_app_release_overrides: Callable[..., None]
     apply_vpc_id_overrides: Callable[..., None]
+    apply_wireguard_operator_groups: Callable[..., None]
     apply_vpc_ref_overrides: Callable[..., None]
     config_uses_private_cluster_handoff: Callable[..., bool]
     dependency_seed_payload: Callable[..., dict[str, Any] | None]
@@ -216,6 +217,7 @@ class ComponentAdditionWorkflow:
         subnet_ids_opt: list[str] | None = None,
         network_refs_opt: list[str] | None = None,
         subnet_refs_opt: list[str] | None = None,
+        wireguard_operator_groups_opt: list[str] | None = None,
         validate_sources: bool = True,
         identity_assertions: Mapping[str, str | None] | None = None,
     ) -> None:
@@ -552,6 +554,11 @@ class ComponentAdditionWorkflow:
                 selected_infra=set(added_infra_instances),
                 network_ids=network_ids_opt,
                 subnet_ids=subnet_ids_opt,
+            )
+            services.apply_wireguard_operator_groups(
+                payload=next_payload,
+                selected_infra=set(added_infra_instances),
+                operator_groups=wireguard_operator_groups_opt,
             )
             wizard_completed = True
             services.materialize_singleton_provider_defaults(

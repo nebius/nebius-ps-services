@@ -7744,6 +7744,12 @@ configured MCP tools or required recovery evidence.
   native-operation effects; reject unsafe links, mounts and stale evidence.
 - AC-006: Report observed free-space changes separately from allocation estimates.
   Install only the new skill without changing existing hooks or skills.
+- AC-007: Every ranked filesystem item shows its observed folder path, allocated
+  estimate and disposition. Home-relative display defines the home prefix and
+  preserves the full suffix. Grouped rows list all contributing paths unless
+  their measurement covers the complete shared parent. Native managed objects
+  retain their names or IDs separately from host storage paths; unknown paths
+  are explicit rather than inferred. Public examples use synthetic paths.
 
 #### Negative Criteria
 

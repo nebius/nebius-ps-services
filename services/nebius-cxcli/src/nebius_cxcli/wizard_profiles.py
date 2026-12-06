@@ -667,10 +667,10 @@ BUILTIN_WIZARD_PROFILES: dict[str, dict[str, dict[str, Any]]] = {
     },
     "wireguard-gw": {
         **_project_network_and_subnet_fields(),
-        "access.admin_group_id": {
+        "access.operator_group_id": {
             "required": True,
             "type_hint": "string",
-            "options": {"from": "wireguard_admin_groups"},
+            "options": {"from": "wireguard_operator_groups"},
         },
         **_compute_platform_and_preset_fields(
             platform_field="inputs.platform",

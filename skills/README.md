@@ -1126,6 +1126,10 @@ be cleaned automatically. Unique inactive backups need a disposition decision;
 unknown safety, active projects, MCP dependencies and task summaries stay protected.
 Chat histories are last-resort, explicitly approved native operations.
 
+Ranked reports include a visible folder path alongside size and disposition.
+Grouped entries identify their measured locations, and native Docker object
+names/IDs remain distinct from shared host storage paths.
+
 Use `$diskspace-freeup --report-only` for inspection without mutations, or
 `$diskspace-freeup --help` for tool-free usage. No background cleanup or changes
 to Global Context Management are installed. See the

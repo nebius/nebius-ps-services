@@ -54,7 +54,7 @@ def _starter_payload(*, selected_infra: set[str], selected_apps: set[str]) -> di
     assert isinstance(payload, dict)
     for row in payload.get("infra", {}).get("components", []):
         if row.get("id") == "wireguard-gw":
-            row["access"] = {"admin_group_id": "group-fixture"}
+            row["access"] = {"operator_group_id": "group-fixture"}
     from nebius_cxcli.wireguard_dependencies import materialize_wireguard_dependencies
 
     materialize_wireguard_dependencies(payload)

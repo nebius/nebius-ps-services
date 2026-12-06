@@ -52,7 +52,7 @@ def setup(tmp_path, monkeypatch):
         "instance_id": "vpn",
         "enabled": True,
         "inputs": {"parent_id": "project", "ssh_user_name": "ubuntu"},
-        "access": {"admin_group_id": "admins"},
+        "access": {"operator_group_id": "admins"},
     }
     config = {
         "version": "v2",
@@ -287,7 +287,7 @@ def test_completion_publishes_ready_and_only_nonsecret_config_refs(setup, monkey
         ]
         assert access == {
             "secretstash_ref": "mysterybox@vpn-access",
-            "admin_group_id": "admins",
+            "operator_group_id": "admins",
             "connection_secret_id": "owned-connection",
             "generation": value["generation"],
         }
@@ -550,7 +550,7 @@ def test_quota_reuses_prepared_public_inputs_and_revalidates_identity(setup, mon
             assert env["EXISTING"] == "preserved"
             assert "TF_VAR_vpn_access_bootstrap" in env
         changed = copy.deepcopy(executor.manifest)
-        changed["runtime_config"]["infra"]["components"][0]["access"]["admin_group_id"] = "other"
+        changed["runtime_config"]["infra"]["components"][0]["access"]["operator_group_id"] = "other"
         with (
             pytest.raises(RuntimeError),
             deployment_cli.quota_plan_runtime_env(executor.paths.infra_dir, changed, {}),

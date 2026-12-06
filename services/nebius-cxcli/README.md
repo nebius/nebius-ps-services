@@ -849,8 +849,8 @@ WireGuard uses team-owned SSH credentials and an authenticated connection record
 in SecretStash. The wizard writes a linked metadata-only `mysterybox` component
 and `access.secretstash_ref` into `config.yaml`. Terraform provisions its three
 containers, dedicated VM service account and narrow grants in `generated/infra-access`;
-the SDK owns secret versions and rotation. Select an existing administrator group from live
-Nebius SDK choices. Administrators use their own Nebius identity to retrieve the
+the SDK owns secret versions and rotation. Select an existing operator group from live
+Nebius SDK choices, or pass `--wireguard-operator-group`. Operators use their own Nebius identity to retrieve the
 shared login credential temporarily; client generation needs only the source
 configuration and its published references. No Terraform/Kubernetes access,
 personal SSH key, external-secrets installation or deployer laptop is required.
@@ -918,7 +918,8 @@ nebius-cxcli bootstrap-ci "$CONFIG"
 Normal project commands ensure runtime credentials automatically. `auth --recreate`
 explicitly rotates a project's authorized key. CI bootstrap changes workflow
 files and GitHub environment secrets; it requires an authorized GitHub token and
-the intended repository. The generated workflow validates, renders, validates
+the intended repository. The token is used for the API calls only and is not
+stored in the environment. The generated workflow validates, renders, validates
 the bundle, and deploys.
 
 `email` sends a message; it is not a report preview. It uses the existing rendered

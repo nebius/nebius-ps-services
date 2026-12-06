@@ -6,6 +6,59 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- A WireGuard gateway created without the wizard (`create --no-interactive` or
+  `component add --no-interactive`) is now deployable as written. The catalog
+  supplies the platform (`cpu-d3`), preset (`4vcpu-16gb`), image family, a
+  40 GiB boot disk and an empty `local_subnets` list; previously these were
+  left unset and `validate` failed until they were filled in by hand. The
+  wizard offers the same values as prompt defaults.
+- `bootstrap-ci` no longer uploads the operator's local SMTP settings to a
+  project whose `client_info.notifications.email_enabled` is `false`. It also
+  removes SMTP variables and secrets an earlier run stored for such a project.
+- Inspecting a Git-hosted Terraform module now fetches one commit of its
+  repository once and reuses it for every module from that repository and ref,
+  checking out only the top-level folder that holds the modules and downloading
+  no other file. Previously each module ran its own `terraform init`, cloning
+  the whole repository with full history every time. For the
+  `nebius-ps-services` monorepo that took minutes per command on a clean cache
+  and filled the disk of a GitHub runner ("No space left on device"), which
+  then surfaced as "Bundled component CLI settings file is missing". Sources
+  that cannot be fetched this way still use the Terraform probe.
+- `validate`, `render` and `validate-generated` no longer fail on a machine
+  without `terraform` on `PATH`, such as a clean GitHub runner. The
+  compatibility check ran a bare `terraform version` instead of the Terraform
+  binary cxcli manages, and stopped with `[Errno 2] No such file or directory:
+  'terraform'` or, misleadingly, "Bundled component CLI settings file is
+  missing from the installed package". The loader no longer reports unrelated
+  missing-file errors as a broken package.
+- The generated `nebius-deployments.yml` workflow no longer enables
+  `setup-python`'s pip cache. A customer deployments repository has no
+  `requirements.txt` or `pyproject.toml`, so every job failed in that step with
+  `No file ... matched to [**/requirements.txt or **/pyproject.toml]` before
+  cxcli was installed. Its `Install kubectl` step now creates `~/.local/bin`
+  first; on a fresh runner that directory is missing and the step failed with
+  "install: invalid target". Rerun `bootstrap-ci` to regenerate the workflow.
+- **Breaking:** the WireGuard gateway's IAM group is now called the operator
+  group. The config key `access.admin_group_id` is renamed to
+  `access.operator_group_id`, and the `wireguard-access` Terraform module input
+  is renamed the same way. The old name is not accepted anywhere. Behaviour is
+  unchanged: members can read the gateway's SSH login key and issue client
+  configurations, while VPN users need no membership.
+- `create` and `component add` accept `--wireguard-operator-group GROUP_ID`
+  (or `infra:wireguard-gw@NAME=GROUP_ID`), so a WireGuard gateway can be added
+  with `--no-interactive`. The ID is checked against the tenant and project
+  before the config is written.
+- `soperator create` accepts `--cluster-name NAME` to name the cluster and its
+  target instead of the default `mk8s`; the name is applied to every reference.
+- `validate` now reports a Grafana dashboard import whose JSON file is missing,
+  not a regular file, changed since it was declared, or has a different UID.
+  Previously `validate` passed and `render` failed.
+- `flux bootstrap` and the GitHub calls of `bootstrap-ci` retry a GitHub 502,
+  503 or 504 up to three times. Authentication, permission and not-found
+  errors are not retried.
+- `bootstrap-ci` no longer stores the operator's GitHub token as the
+  `FLUX_GITHUB_TOKEN` environment secret, and removes that secret from
+  environments created by earlier versions. Nothing read it.
 - Let `destroy --target` remove a cluster whose shared filesystems are kept.
   The provider reports which nodes mount each filesystem
   (`status.read_write_attachments`); that list changes as nodes come and go,

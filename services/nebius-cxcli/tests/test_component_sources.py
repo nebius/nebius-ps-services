@@ -3551,8 +3551,8 @@ def test_bundled_vm_and_jump_hosts_use_component_scoped_wizard_profiles() -> Non
         },
     }
     assert wireguard.wizard_fields == {
-        "access.admin_group_id": {
-            "options": {"from": "wireguard_admin_groups"},
+        "access.operator_group_id": {
+            "options": {"from": "wireguard_operator_groups"},
             "required": True,
             "type_hint": "string",
         },
@@ -5064,6 +5064,9 @@ def test_remote_module_probe_accepts_terraform_required_argument_diagnostic_afte
 
     monkeypatch.setattr(runtime_introspection, "resolve_terraform_binary", lambda: "terraform")
     monkeypatch.setattr(runtime_introspection.subprocess, "run", fake_run)
+    # This test covers the Terraform probe, which is the fallback when the
+    # shared shallow checkout is unavailable.
+    monkeypatch.setattr(runtime_introspection, "_git_module_source_parts", lambda _source: None)
 
     module_dir, issue = runtime_introspection._module_inspection_path(
         "git::https://github.com/example/infra.git//modules/demo?ref=v1.2.3"

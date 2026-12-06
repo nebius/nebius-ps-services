@@ -173,7 +173,7 @@ def reconcile_access_root(owner: Any, *, verify_only: bool = False) -> None:
         owner.api.verify_access_resources(
             resources,
             project=journal.project,
-            admin_group=row["access"]["admin_group_id"],
+            operator_group=row["access"]["operator_group_id"],
             names=secret_names(dependency_instance(row)),
         )
         if not expected:

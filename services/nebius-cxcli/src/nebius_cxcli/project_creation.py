@@ -102,6 +102,7 @@ class ProjectCreationServices:
     app_selection_without_cluster_target_issue: Callable[..., str | None]
     apply_soperator_profile_to_payload: Callable[..., None]
     apply_vpc_id_overrides: Callable[..., None]
+    apply_wireguard_operator_groups: Callable[..., None]
     apply_vpc_ref_overrides: Callable[..., None]
     assert_not_nested_deployments_root: Callable[..., None]
     client_name_or_prompt: Callable[..., str]
@@ -118,6 +119,7 @@ class ProjectCreationServices:
     expand_soperator_component_selection: Callable[..., set[str]]
     identity_values_from_payload: Callable[..., tuple[str, str, str, str, str | None]]
     materialize_soperator_component_defaults: Callable[..., bool]
+    name_new_soperator_cluster: Callable[..., None]
     materialize_mk8s_image_defaults: Callable[..., None]
     materialize_planned_vpc_binding_tokens: Callable[..., None]
     materialize_singleton_provider_defaults: Callable[..., None]
@@ -186,6 +188,7 @@ class ProjectCreationWorkflow:
         subnet_ids_opt: list[str] | None = None,
         network_refs_opt: list[str] | None = None,
         subnet_refs_opt: list[str] | None = None,
+        wireguard_operator_groups_opt: list[str] | None = None,
         validate_sources: bool = True,
         validate_config: bool = True,
         no_interactive: bool = False,
@@ -193,6 +196,7 @@ class ProjectCreationWorkflow:
         soperator_release: VerifiedSoperatorSource | None = None,
         soperator_profile: str | None = None,
         soperator_values: Mapping[str, Any] | None = None,
+        soperator_cluster_name: str | None = None,
     ) -> Path | None:
         """Create one project from typed inputs; command adapters own token parsing."""
         services = self._services()
@@ -593,6 +597,11 @@ class ProjectCreationWorkflow:
             network_ids=network_ids_opt,
             subnet_ids=subnet_ids_opt,
         )
+        services.apply_wireguard_operator_groups(
+            payload=starter_payload,
+            selected_infra=selected_infra,
+            operator_groups=wireguard_operator_groups_opt,
+        )
         final_payload = starter_payload
         services.materialize_singleton_provider_defaults(
             payload=final_payload,
@@ -620,6 +629,8 @@ class ProjectCreationWorkflow:
             apply_source_feature_defaults(final_payload, soperator_release)
         if soperator_values is not None:
             seed_soperator_values(final_payload, soperator_values)
+        if soperator_release is not None and soperator_cluster_name:
+            services.name_new_soperator_cluster(final_payload, soperator_cluster_name)
         if soperator_release is not None and not interactive_mode:
             select_headless_root_keys(final_payload)
             seed_headless_cluster_names(final_payload)

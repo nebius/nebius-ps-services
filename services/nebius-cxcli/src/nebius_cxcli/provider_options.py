@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 
 SUPPORTED_PROVIDER_OPTION_SOURCES = frozenset(
     {
-        "wireguard_admin_groups",
+        "wireguard_operator_groups",
         "mk8s_compatible_platforms",
         "mk8s_gpu_stack_presets",
         "mk8s_node_group_os_values",
@@ -736,14 +736,14 @@ class ProviderOptionLookup:
         field_path: str,
     ) -> list[OptionChoice]:
         self._last_error = None
-        if provider == "wireguard_admin_groups":
+        if provider == "wireguard_operator_groups":
             # Identity-sensitive choices are always fresh and never use plugins/cache.
             from .wireguard_secret_api import wireguard_api
 
             nebius = payload.get("client_info", {}).get("nebius", {})
             try:
                 with wireguard_api() as api:
-                    groups = api.admin_groups(
+                    groups = api.operator_groups(
                         nebius.get("tenant_id", ""), nebius.get("project_id", "")
                     )
                 return [

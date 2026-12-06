@@ -54,15 +54,22 @@ def test_module_and_provider_lock_bytes_are_bound_to_recovery(tmp_path, monkeypa
             }
         )
     )
+    commands = []
+    monkeypatch.setattr(
+        "nebius_cxcli.managed_tools.resolve_terraform_binary", lambda: "/managed/terraform"
+    )
     monkeypatch.setattr(
         "nebius_cxcli.compatibility_adapters.kubernetes_process.run",
-        lambda *a, **kw: SimpleNamespace(
-            stdout=json.dumps(
-                {
-                    "terraform_version": "1.11.4",
-                    "platform": "darwin_arm64",
-                    "provider_selections": {"example/test": "1.0"},
-                }
+        lambda command, **kw: (
+            commands.append(command)
+            or SimpleNamespace(
+                stdout=json.dumps(
+                    {
+                        "terraform_version": "1.11.4",
+                        "platform": "darwin_arm64",
+                        "provider_selections": {"example/test": "1.0"},
+                    }
+                )
             )
         ),
     )
@@ -73,6 +80,8 @@ def test_module_and_provider_lock_bytes_are_bound_to_recovery(tmp_path, monkeypa
         "required_adapters": ["resolved_terraform_constraints"],
     }
     before = assess([subject], receipts=[terraform_evidence(subject, tmp_path)], admission=True)
+    # A clean CI runner has no `terraform` on PATH; only the managed binary exists.
+    assert commands[0][0] == "/managed/terraform"
     verify_constraint_replay(before, before)
     (module / "main.tf").write_text('output "value" { value = 2 }\n')
     after = assess([subject], receipts=[terraform_evidence(subject, tmp_path)], admission=True)

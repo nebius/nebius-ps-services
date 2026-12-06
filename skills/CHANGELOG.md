@@ -4,6 +4,11 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Disk cleanup reports show complete folder paths beside sizes and dispositions,
+  define home-relative notation, identify grouped measurement scopes, and keep
+  native managed-object IDs separate from host storage. Add synthetic report
+  evaluations and correct the existing evaluation fixture reference.
+
 - Add explicit-only `diskspace-freeup` for macOS and Linux: ranked disk review,
   scoped cleanup of proven disposable storage, current-project/MCP protection,
   preserved task summaries, and exact approval for unique inactive history.
