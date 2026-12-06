@@ -18,6 +18,12 @@ The application design is in
 
 ## Development status
 
+The [local composition repair](docs/development/local-composition.md) synchronizes
+packaged schemas with the canonical disconnected-reservation contract and keeps
+current validation inputs separate from retained historical evidence. Native
+signature/render components and installed-wheel checks have separate proof
+boundaries; complete qualification remains open.
+
 The [federation disablement API](docs/development/federation-disablement.md)
 fences one connection while requiring the requester to retain current
 administrator access through another provider. It preserves activation history

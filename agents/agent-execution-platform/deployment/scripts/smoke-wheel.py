@@ -32,6 +32,7 @@ CHART_RESOURCES: tuple[str, ...] = tuple(
     )
 )
 RESOURCES: tuple[str, ...] = (
+    "py.typed",
     "data/domain.schema.json",
     "data/packaging.schema.json",
     "data/deployment.schema.json",

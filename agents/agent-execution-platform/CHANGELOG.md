@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+- Synchronize application and deployment schema packages with the canonical
+  never-enrolled disconnected-reservation contract. Align independent browser
+  schema inventories, generated server types and current composition guards
+  while preserving original qualification inventories and producer records.
+  Repair stale test doubles and explicit native preview package-resource setup.
+  Bind the versionless local deployment dependency to its exact frozen source
+  installation and retain strict fixture registry coverage.
+  Prepare Temporal's dependency-test closure before its offline checks without
+  rewriting committed module manifests.
+  Include the deployment package's inline typing marker in built artifacts.
+  Repair the backend image's locked local-peer metadata input and packaged
+  model-credential schema; verify the installed pending worker in a constrained
+  emulated Linux/amd64 container.
+
 - Add Case cancellation admission with current cancel/object/source authority,
   exact retry receipts and a transactional PostgreSQL cancellation fence.
   Migration 45 retains the closed admission state and complete command journal;

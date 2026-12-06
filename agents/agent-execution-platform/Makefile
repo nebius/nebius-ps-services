@@ -28,6 +28,7 @@ check-temporal-toolchain:
 # Networked dependency preparation; toolchain installation stays explicit.
 sync-temporal: check-temporal-toolchain
 	cd deploy/temporal && $(TEMPORAL_ENV) "$(GO)" mod download
+	cd deploy/temporal && $(TEMPORAL_ENV) "$(GO)" mod tidy -diff
 	cd deploy/temporal && $(TEMPORAL_ENV) "$(GO)" mod verify
 
 # No Go module/toolchain downloads; populate the cache with sync-temporal first.

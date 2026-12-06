@@ -54,11 +54,11 @@ HISTORICAL_QUALIFICATION = {
 # alternative to the historical qualification recorded above.
 CURRENT_SOURCE_COMPOSITION = {
     "pyproject.toml": {
-        "sha256": "e720c954cd22ba9bfeac66529ac3ee263e9aabc9ffde11781d7967b58b52c622",
+        "sha256": "b0e42ef469fa717e185b279e75a1880712bf179b7d76f705a2ae2900c06caed6",
         "mode": 0o644,
     },
     "uv.lock": {
-        "sha256": "685a12a4978846f8c3d6d80428652a971ff2bfe72619c4765e686dabe1b17c55",
+        "sha256": "4bbf447c21b1d6eca66ee8da98b644a98ca65decd294053ef52af9e5ab0790fd",
         "mode": 0o644,
     },
 }

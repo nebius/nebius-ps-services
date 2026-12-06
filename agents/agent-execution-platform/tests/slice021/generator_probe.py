@@ -257,6 +257,14 @@ def closure(copy, evidence):
             "TaskAssignment",
         },
     )
+    extensions += (
+        {"AccessProjectLifecycleCommand"},
+        {"AccessRoleCreate", "AccessRoleUpdate"},
+        {"ProjectModelConfigurationCommand", "ProjectModelOperation"},
+        {"NativeResourceCommand", "AdminOperation", "SmtpConnectionTestReceipt"},
+        {"ConnectionCommand"},
+        {"WorkspaceLifecycleCommand", "WorkOperation"},
+    )
     for extension in extensions:
         assert extension.isdisjoint(accepted)
         for name in extension:
@@ -317,6 +325,14 @@ const current = currentSource.members;
 // Accepted federation metadata, unavailable capability fields and workspace upload projection.
 // Bind both sides; never refresh the original baseline or ignore arbitrary drift.
 const approvedChanges = {
+  'components.schemas.CredentialConnection': [
+    'a3e69741cc87042c7ce989fccd6ea72952f960a9f0f05ab78c1ce3b6d70e7580',
+    'b34f500da14d807a05dd4390e284fa3c9c29071e04220c9afe103c03742956ab',
+  ],
+  'components.schemas.AccessAuditEvent': [
+    'ac0f3908f6d3f1896fb29b2d1fc440ff0b632f3463463a5a76169e3a23ca24e5',
+    '04a910de2c29c64a927aa8b2b424cb653ae2d8565c105bfe15c1055b314ea764',
+  ],
   // Selected repository input and checkout joins; preserve the original members.
   'components.schemas.RunCreate': [
     'e3281f0bb7fa03108059cd597c226e503975a6ea1d4ad0c663fd3b78aa4a8378',
@@ -564,7 +580,7 @@ if (JSON.stringify(added) !== JSON.stringify(additions)) throw new Error('Unexpe
 if (sha256(current['components.schemas.PlatformFederationActivate']) !==
     '7df1ee046fd346ccc13ab029e811592e3b9d70446d251132a3a5c5cf7238e44d')
   throw new Error('Approved added member binding changed: components.schemas.PlatformFederationActivate');
-console.log(JSON.stringify({prior_members: 1218, unchanged: 1175, reviewed_changes: 43, additions: 46, preserved: true}));
+console.log(JSON.stringify({prior_members: 1218, unchanged: 1173, reviewed_changes: 45, additions: 46, preserved: true}));
 """
     command(
         [

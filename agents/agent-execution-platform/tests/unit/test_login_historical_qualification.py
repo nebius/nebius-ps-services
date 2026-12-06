@@ -34,7 +34,10 @@ def qualified(tmp_path):
         copy(tmp_path, FIXTURE / relative)
     for relative in ("pyproject.toml", "uv.lock"):
         copy(tmp_path, relative)
-    return tmp_path, load(fixture / "identity.py", "current_historical_qualification")
+    module = load(fixture / "identity.py", "current_historical_qualification")
+    # Synthetic guard-branch testing, not historical interpreter qualification.
+    module.sys = SimpleNamespace(version_info=(3, 12, 0))
+    return tmp_path, module
 
 
 def test_exact_current_inputs_keep_original_manifest(qualified):
@@ -238,11 +241,11 @@ def test_current_composition_accepts_only_reviewed_source_pair(qualified):
     root, sut = qualified
     assert sut.CURRENT_SOURCE_COMPOSITION == {
         "pyproject.toml": {
-            "sha256": "e720c954cd22ba9bfeac66529ac3ee263e9aabc9ffde11781d7967b58b52c622",
+            "sha256": "b0e42ef469fa717e185b279e75a1880712bf179b7d76f705a2ae2900c06caed6",
             "mode": 0o644,
         },
         "uv.lock": {
-            "sha256": "685a12a4978846f8c3d6d80428652a971ff2bfe72619c4765e686dabe1b17c55",
+            "sha256": "4bbf447c21b1d6eca66ee8da98b644a98ca65decd294053ef52af9e5ab0790fd",
             "mode": 0o644,
         },
     }

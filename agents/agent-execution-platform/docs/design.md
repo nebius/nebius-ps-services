@@ -7112,7 +7112,7 @@ adapter.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=88 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=89 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -8497,6 +8497,20 @@ nine exact resource-absence observations and 72 recorded PIDs absent, monitoring
 and source/tools unchanged. There was no build or inventory retry. This inventory
 does not exercise the running worker or prove native AMD64 execution. Linux/Pod
 custody, issuer/I-09 and Case qualification remain separate obligations. No polling, agent execution or Case authority is added.
+
+A later local composition trial repairs the backend image's omitted deployment-peer
+metadata and model-credential approvals schema. The ordinary recipe retains
+locked, wheel-only dependency installation and excludes the deployment peer from
+the build-tool installation. A fresh installed-image trial under emulated
+Linux/amd64 verifies 40 exact distributions, seven exact package resources and
+installed import origins, then runs the default pending worker as UID/GID 65532
+with a read-only root, no external network, no mounts or published ports, removed
+capabilities and bounded CPU/memory/PIDs. Live/ready responses and probe statuses,
+HTTP/CLI refusals, ten seconds of stable pending readiness and SIGTERM exit zero
+within ten seconds pass. Exact container and output-image absence is independently
+verified. Prior build and harness failures remain evidence. Native AMD64,
+Kubernetes/gVisor custody, credential enrollment, queue/build admission, signing
+and Case application remain separate obligations.
 
 #### Protected C10 evidence retention — 2026-12-04
 
@@ -10508,7 +10522,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-029 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-030 reqs=REQ-030 status=ready delivery=not-started priority=P0 version=2 -->
+<!-- FEATURE: FEAT-030 reqs=REQ-030 status=ready delivery=unassessed priority=P0 version=3 -->
 ### FEAT-030: Qualification and delivery
 
 #### Requirements Covered
@@ -10546,7 +10560,9 @@ deterministic owners are retained.
 
 #### Implementation Boundaries
 
-Planned owners: delivery verification, release owner. First package: W-08.
+Delivery verification and the release owner retain the W-08 delivery boundary.
+The implemented [local source-composition checks](development/local-composition.md)
+repair package and validation-tool drift without advancing full W-08 acceptance.
 Preserve source component/data/protocol ownership; dependent capabilities
 require their exact qualification evidence before activation.
 
@@ -10587,13 +10603,55 @@ the claimed boundary.
 
 #### Implementation Evidence
 
-Application implementation has not started. This phase changes design documents,
-contracts and synthetic fixtures only.
+Local source composition now synchronizes both packaged domain schemas and
+generated server types, explicitly updates independent definition inventories,
+and retains immutable historical qualification inputs beside reviewed current
+postimages. The current driver binds the dynamic local deployment dependency to
+its exact source snapshot and non-editable installed origin. The deployment
+artifact includes its inline typing marker. Native-preview test setup uses exact
+package inputs; product code gains no checkout fallback. Temporal preparation
+includes its dependency-test closure while offline checks keep downloads disabled.
+The design fixture inventory remains strict, including the newly added cases.
 
 #### Verification Evidence
 
-No application or live qualification executed. Extraction validation is recorded
-separately in the report.
+The frozen 1,529-file current driver passes all modes: 302 server cases,
+233 client cases, 177 parity cases and 79 backend cases, including every mandatory
+native-signature obligation. Locked dependency inventories, generation, formatting,
+lint and type checks pass; candidate and snapshot stability and owned snapshot
+cleanup pass. These groups overlap the broader component runs and are not an
+additive count. The independent dependency-inventory repair has 69 focused passes.
+
+The preceding frozen broad component trial passes 9,043 offline backend cases,
+with its five chart-handoff skips subsequently passing under their explicit
+deployment interpreter; 667 deployment cases and 2,626 frontend cases pass.
+Both ordinary wheel smoke checks pass. An additional isolated installed-registry
+probe proves canonical schema equality in source archive, wheel and installation,
+accepts the disconnected reservation and rejects all seven forged-enrollment
+variants. The final design validator passes 19,028 assertions and its 432 tests.
+Temporal offline formatting, module verification/tidiness, tests, vet and build
+pass. Its isolated-cache regression rejects the old preparation and accepts the
+repaired preparation without changing either committed module manifest; the
+fixture uses a read-only local module proxy.
+
+Forty-two distinct local HTTPS/PostgreSQL component cases pass. A repeated
+23-case subgroup supplies missing resource observations without increasing that
+unique count. Recorded process, directory, container and volume cleanup is
+independently verified. Authority predecessors remain explicitly synthetic where
+declared; these tests do not issue genuine runtime grants or qualify publication.
+Earlier failed trials remain evidence, including fixture/input/tooling repairs.
+Changed-scope lint, formatting and source/security review have no remaining
+confirmed findings. The broad component results are local macOS evidence.
+A separate emulated Linux/amd64 image build and installed pending-worker trial
+also pass: 40 exact distributions, all seven package resources, installed imports,
+non-root/read-only execution, fixed live/pending-ready responses, refused HTTP/CLI
+inputs, ten seconds of stability and bounded SIGTERM. Independent observations
+confirm exact container and output-image cleanup. The image repair supplies
+local-peer metadata for locked validation, excludes that peer from build-tool
+installation and includes the missing model-credential schema. Earlier build
+and harness failures are retained. Kubernetes/gVisor behavior, native AMD64
+performance, credential enrollment, full FR/FF and W-08, candidate release
+and production acceptance remain open.
 
 <!-- /FEATURE: FEAT-030 -->
 

@@ -74,3 +74,17 @@ were absent; its original failed result is preserved. Separately authorized exac
 cleanup completed, with nine independent resource-absence observations and
 72 recorded PIDs, joined monitoring and unchanged source/tools. Neither build nor
 inventory was retried. Runtime, release/signing and deployment remain unqualified.
+
+A later source-composition trial repairs the image's local-peer metadata input
+and missing model-credential schema allowlist entry. Its fresh installed-image
+trial also runs the actual default worker under emulated Linux/amd64: 40 exact
+distributions, seven package resources and installed imports pass. UID/GID 65532,
+read-only root, no external network, no mounts or published ports, removed
+capabilities and CPU/memory/PID bounds are independently observed. Fixed health
+responses and probe statuses, refused paths/methods/arguments, ten seconds of
+stable pending readiness and SIGTERM exit zero within ten seconds pass.
+Exact container and output-image cleanup is independently verified. Earlier
+build and harness failures remain retained; shared builder/base caches are preserved.
+This later proof covers the pending process only. Native AMD64, Kubernetes
+custody, credential enrollment, queue admission, release/signing and Case
+application remain unqualified.

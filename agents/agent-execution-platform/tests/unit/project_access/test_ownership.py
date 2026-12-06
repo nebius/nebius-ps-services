@@ -168,7 +168,8 @@ def test_project_access_journal_composite_ownership_and_append_only(session, con
 
 def test_project_access_membership_readd_does_not_reuse_revision(session, connection):
     connection.execute.return_value.fetchall.return_value = []
-    domain = Mock(spec=["roles", "access_change"])
+    domain = Mock(spec=["roles", "current_roles", "access_change"])
+    domain.current_roles.return_value = {}
     domain.roles = {
         "project-reader": {"role_id": "project-reader", "scope": "project"},
         "tenant-reader": {"role_id": "tenant-reader", "scope": "tenant"},
@@ -234,8 +235,8 @@ def test_project_access_membership_readd_does_not_reuse_revision(session, connec
         assert "THEN 'active' ELSE 'awaiting_assignment' END" in reconcile.args[0]
         assert "p.access_state IN ('active','awaiting_assignment')" in reconcile.args[0]
         assert reconcile.args[1] == (
-            ["tenant-reader"],
-            ["project-reader"],
+            [],
+            [],
             "tenant-a",
             ["person-b"],
             False,

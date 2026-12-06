@@ -43,6 +43,7 @@ FOUNDATION_ROOTS = (
     "SessionView",
     "AccessProject",
     "AccessProjectPage",
+    "AccessProjectLifecycleCommand",
     "ProjectProvisioningReceipt",
     "ModelConnection",
     "ModelConnectionPage",
@@ -60,6 +61,8 @@ FOUNDATION_ROOTS = (
     "AccessGroupPage",
     "AccessRole",
     "AccessRolePage",
+    "AccessRoleCreate",
+    "AccessRoleUpdate",
     "AccessRoleAssignment",
     "AccessRoleAssignmentCreate",
     "AccessRoleAssignmentPage",
@@ -72,6 +75,8 @@ FOUNDATION_ROOTS = (
     "CloudWorkspacePage",
     "WorkspaceMembership",
     "WorkspaceCapabilitySelection",
+    "WorkspaceLifecycleCommand",
+    "WorkOperation",
     "UploadAdmissionCreate",
     "UploadAdmission",
     "UploadComplete",
@@ -96,16 +101,21 @@ FOUNDATION_ROOTS = (
     "ProjectModelConfigurationPage",
     "ProjectModelConfigurationCreate",
     "ProjectModelConfigurationRevision",
+    "ProjectModelConfigurationCommand",
+    "ProjectModelOperation",
     "NativeIntegrationProfile",
     "NativeIntegrationProfileCreate",
     "NativeIntegrationProfileRevision",
     "NativeIntegrationProfilePage",
+    "NativeResourceCommand",
+    "AdminOperation",
     "IntegrationIdentityRequest",
     "IntegrationIdentity",
     "IntegrationIdentityPage",
     "ConnectionCreate",
     "CredentialConnection",
     "CredentialConnectionPage",
+    "ConnectionCommand",
     "RepositoryResolveRequest",
     "RepositoryResolveResponse",
     "RunRepositorySelection",
@@ -449,7 +459,7 @@ def test_runtime_schema_closure_matches_canonical_ten_roots_and_foundation():
         canonical["$defs"], set(CACHE_NAMES) | set(FOUNDATION_ROOTS) | set(SPECIALIST_ROOTS)
     )
     assert _closure(canonical["$defs"], {"CaseMessage"}) == {"CaseMessage"}
-    assert len(expected) == 172
+    assert len(expected) == 183
     assert set(runtime) == {"$schema", "$defs"}
     assert runtime["$schema"] == canonical["$schema"] == packaged["$schema"]
     assert set(runtime["$defs"]) == expected

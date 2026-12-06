@@ -292,8 +292,22 @@ def native_tools():
     )
 
 
+@pytest.fixture
+def current_package_resources(tmp_path, monkeypatch):
+    """Native component input; ordinary-wheel production is verified separately."""
+    from ai_support import configuration_artifacts
+
+    root = Path(__file__).resolve().parents[2]
+    package = tmp_path / "package-data"
+    (package / "schemas").mkdir(parents=True)
+    for relative in ("schemas/domain.schema.json", "human-access.json"):
+        (package / relative).write_bytes((root / "src/ai_support/data" / relative).read_bytes())
+    (package / "agent-runtime.uv.lock").write_bytes((root / "uv.lock").read_bytes())
+    monkeypatch.setattr(configuration_artifacts, "DATA", package)
+
+
 def test_native_original_signatures_selected_archive_render_and_ownership(
-    originals, native_tools, tmp_path
+    originals, native_tools, current_package_resources, tmp_path
 ):
     result = asyncio.run(
         owner.preview_product_release(
@@ -319,7 +333,9 @@ def test_native_original_signatures_selected_archive_render_and_ownership(
     assert not result.qualified_for_apply and not result.qualified_for_runtime
 
 
-def test_native_altered_selected_archive_rejects_before_render(originals, native_tools, tmp_path):
+def test_native_altered_selected_archive_rejects_before_render(
+    originals, native_tools, current_package_resources, tmp_path
+):
     original = originals.original
     manifest = strict_json(original.raw_manifest)
     chart = next(row for row in manifest["artifacts"] if row["catalog_id"] == "chart:aep")

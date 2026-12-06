@@ -7,6 +7,8 @@ Compilation never qualifies or activates runtime dependencies.
 Run `uv sync --locked --python 3.12 --group dev` for local development, and
 `uv run --locked python -m aep_deployment.foundation --help` for the pure compiler
 interface. The packaged schema is an exact copy of the canonical domain schema.
+The package includes a `py.typed` marker for its inline type information; the
+artifact smoke check verifies this marker through installation as well.
 
 For local, unqualified C-21 template compilation, supply all three options:
 

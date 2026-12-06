@@ -47,6 +47,7 @@ include = ["aep_deployment", "aep_deployment.*"]
 
 [tool.setuptools.package-data]
 aep_deployment = [
+  "py.typed",
   "data/*.json",
   "data/charts/aep/Chart.yaml",
   "data/charts/aep/values.yaml",

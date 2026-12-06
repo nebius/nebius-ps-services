@@ -1616,7 +1616,7 @@
       },
       {
         "project_relative": "tools/design-validation/tests/unit/test_validation.py",
-        "sha256": "63d787ffdffd543a47ea6a65992cf1ef3805d1e8b0cee3317e6c441622c46ffd"
+        "sha256": "3ede1f3973d6648d0332a25616b27ca123530c4cb40af4f7fd4115d12e50e4f0"
       },
       {
         "project_relative": "tools/design-validation/uv.lock",
@@ -1629,7 +1629,7 @@
     ]
   },
   "canonical_pair": {
-    "docs/design.md": "42e2a7bf106ec97d9754eeca4872732405907a70c195c7daedfaec88b12fd56d",
+    "docs/design.md": "e8e490cc2e197ad1a3160a82859040017d58d8c5ac6e5a4a0eafc34e890e5473",
     "docs/requirements.md": "005fb8be49aa518bc9dacb0ffab324392630d7dc9a81beb2d5a6e4369701c9b2"
   }
 }

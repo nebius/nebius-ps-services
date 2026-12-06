@@ -121,9 +121,26 @@ def test_new_unreviewed_transitive_definition_is_not_implicitly_admitted(
     assert calls == []
 
 
-@pytest.mark.parametrize("name", ["WorkspaceMembership", "WorkspaceCapabilitySelection"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "WorkspaceMembership",
+        "WorkspaceCapabilitySelection",
+        "AccessProjectLifecycleCommand",
+        "AccessRoleCreate",
+        "AccessRoleUpdate",
+        "ProjectModelConfigurationCommand",
+        "ProjectModelOperation",
+        "NativeResourceCommand",
+        "AdminOperation",
+        "SmtpConnectionTestReceipt",
+        "ConnectionCommand",
+        "WorkspaceLifecycleCommand",
+        "WorkOperation",
+    ],
+)
 @pytest.mark.parametrize("mutation", ["missing", "altered"])
-def test_workspace_access_roots_require_exact_canonical_definitions(
+def test_reviewed_access_and_control_roots_require_exact_canonical_definitions(
     probe, candidate, monkeypatch, name, mutation
 ):
     def change(definitions):
