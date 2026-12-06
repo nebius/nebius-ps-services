@@ -82,19 +82,21 @@ def build_github_environment_name(*, client_name: str, project_id: str) -> str:
     return normalized[:255]
 
 
-# GitHub gateway errors are transient. Every call here is a read or an
-# idempotent PUT/DELETE of a named resource, so repeating one is safe.
+# GitHub gateway errors are transient. A read, PUT, PATCH or DELETE of a named
+# resource is safe to repeat. A POST that creates a resource is not: it may have
+# been applied before the gateway error, so it is sent once.
 _TRANSIENT_GITHUB_STATUS = frozenset({502, 503, 504})
 _GITHUB_ATTEMPTS = 3
 _GITHUB_RETRY_DELAY_SECONDS = 2.0
 
 
 def _open_github(request: Request):
-    for attempt in range(1, _GITHUB_ATTEMPTS + 1):
+    attempts = 1 if request.get_method() == "POST" else _GITHUB_ATTEMPTS
+    for attempt in range(1, attempts + 1):
         try:
             return urlopen(request, timeout=30)
         except HTTPError as exc:
-            if exc.code not in _TRANSIENT_GITHUB_STATUS or attempt == _GITHUB_ATTEMPTS:
+            if exc.code not in _TRANSIENT_GITHUB_STATUS or attempt == attempts:
                 raise
             time.sleep(_GITHUB_RETRY_DELAY_SECONDS * attempt)
     raise AssertionError("unreachable")

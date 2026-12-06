@@ -79,7 +79,7 @@ def test_scoped_groups_are_applied_per_gateway(groups) -> None:
         (("vpn",), ["infra:wireguard-gw@other=group-ops"], "which is not selected"),
         (("vpn",), ["infra:vm@vpn=group-ops"], "applies only to wireguard-gw"),
         ((), ["group-ops"], "applies only when a wireguard-gw component is selected"),
-        (("vpn",), ["group-missing"], "is not an IAM group of the configured tenant or project"),
+        (("vpn",), ["group-missing"], "could not be confirmed as an IAM group .*: not found"),
     ],
 )
 def test_unusable_group_options_fail_before_the_config_changes(
@@ -93,6 +93,18 @@ def test_unusable_group_options_fail_before_the_config_changes(
         )
 
     assert all("access" not in row for row in payload["infra"]["components"])
+
+
+def test_adding_an_unrelated_component_cannot_rewrite_an_existing_gateway(groups) -> None:
+    payload = _payload("vpn")
+    payload["infra"]["components"][0]["access"] = {"operator_group_id": "group-original"}
+
+    with pytest.raises(RuntimeError, match="applies only when a wireguard-gw component"):
+        cli._apply_wireguard_operator_groups(
+            payload=payload, selected_infra=set(), operator_groups=["group-ops"]
+        )
+
+    assert _access(payload) == {"operator_group_id": "group-original"} and groups == []
 
 
 def test_no_option_leaves_the_config_and_iam_untouched(groups) -> None:

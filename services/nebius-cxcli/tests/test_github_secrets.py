@@ -463,6 +463,21 @@ def test_github_request_retry_is_bounded_and_skips_permanent_errors(
     assert len(attempts) == expected_attempts
 
 
+def test_github_request_does_not_repeat_a_create_after_a_gateway_error(monkeypatch) -> None:
+    attempts: list[str] = []
+
+    def fail(request, timeout):
+        attempts.append(request.get_method())
+        raise _http_error(502)
+
+    monkeypatch.setattr(github_secrets, "urlopen", fail)
+    monkeypatch.setattr(github_secrets.time, "sleep", lambda _seconds: None)
+
+    with pytest.raises(RuntimeError, match="failed \\(502\\)"):
+        github_secrets._github_request(method="POST", path="/x", token="t", payload={"a": 1})
+    assert attempts == ["POST"]
+
+
 def test_ci_secret_sync_never_stores_the_operator_token_and_removes_a_stale_copy(
     monkeypatch,
 ) -> None:

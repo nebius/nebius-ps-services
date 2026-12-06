@@ -19357,7 +19357,7 @@ def _dashboard_import_file_issues(config: Any, paths: Any) -> list[str]:
                     raise ValueError(
                         "its content changed since it was declared; run grafana import --overwrite"
                     )
-            except (OSError, ValueError, KeyError) as exc:
+            except (OSError, ValueError, KeyError, RuntimeError) as exc:
                 issues.append(f"Grafana dashboard import {json_file!r} is not usable: {exc}")
     return issues
 
@@ -20755,14 +20755,21 @@ def _apply_wireguard_operator_groups(
     bare, scoped = _parse_vpc_id_overrides(raw_values=operator_groups, option_name=option)
     if not bare and not scoped:
         return
-    rows = {
-        component_instance_id(row): row
-        for row in _selected_infra_rows_for_vpc_override(
-            payload=payload,
-            selected_infra=selected_infra,
-            component_ids=frozenset({"wireguard-gw"}),
-        )
-    }
+    # An empty selection means "every enabled row" to the selection helper. Here it
+    # must mean "none", or adding an unrelated component would rewrite the group of
+    # a gateway that already exists.
+    rows = (
+        {
+            component_instance_id(row): row
+            for row in _selected_infra_rows_for_vpc_override(
+                payload=payload,
+                selected_infra=selected_infra,
+                component_ids=frozenset({"wireguard-gw"}),
+            )
+        }
+        if selected_infra
+        else {}
+    )
     if not rows:
         raise RuntimeError(f"{option} applies only when a wireguard-gw component is selected.")
     scoped_form = f"{option} infra:wireguard-gw@<name>=<group-id>"
@@ -20793,11 +20800,11 @@ def _apply_wireguard_operator_groups(
                 api.validate_group(
                     group_id, str(nebius.get("tenant_id", "")), str(nebius.get("project_id", ""))
                 )
-            except Exception:
+            except Exception as exc:
                 raise RuntimeError(
-                    f"{option} group '{group_id}' is not an IAM group of the configured "
-                    "tenant or project."
-                ) from None
+                    f"{option} group '{group_id}' could not be confirmed as an IAM group of "
+                    f"the configured tenant or project: {exc}"
+                ) from exc
     # The selection helper returns normalised copies, so write to the source rows.
     for row in _scope_rows(payload, scope="infra"):
         if (
