@@ -1457,7 +1457,7 @@ revision remain pending.
 <!-- /FEATURE: FEAT-008 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-009 reqs=REQ-009 status=ready delivery=unassessed priority=P0 version=28 -->
+<!-- FEATURE: FEAT-009 reqs=REQ-009 status=ready delivery=unassessed priority=P0 version=30 -->
 ### FEAT-009: Cloud workspaces, sustained work and automations
 
 #### Requirements Covered
@@ -1522,6 +1522,74 @@ its scoped uncertain-create guard across navigation/access refresh; keep retry
 contents editor-local, require explicit retry within existing deadlines and do
 not replay automatically. Show empty metadata honestly. Files, sharing, accepted
 specifications and Runs retain their own later implementation boundaries.
+
+#### Empty private workspace suspension — 2026-12-06
+
+The existing `change_workspace_lifecycle` command initially supports only
+`suspend` with `reject_if_active` for the original owner's empty private workspace.
+The saved file head and lifecycle revision must match the reviewed command.
+Under the workspace row lock, require active state, lifecycle revision zero,
+null file and accepted-specification heads, the exact initial owner membership
+and capability selection, and no upload quota, upload, attempt, file revision,
+specification draft, assessment or acceptance history. Null heads alone never
+prove quiescence. This is a bounded local never-dispatched producer subset;
+general Run/lease quiescence, populated-workspace suspension, cancel-and-drain,
+archive, restore and deletion remain separate unqualified work.
+
+Migration 44 installs an immutable scoped suspension operation/fence, exact
+audit/outbox binding, deferred completeness checks and sticky suspended metadata.
+Every workspace child writer joins the same workspace lock/fence protocol.
+Preserve active file/specification head updates and all immutable history rules.
+Lock ordering remains tenant authority, workspace, quota, upload, attempt and
+shared capacity; direct SQL inversions may abort safely through deadlock detection.
+Do not alter shared capacity or infer quiescence from expiry. Existing custody
+prevents suspension so normal cleanup cannot become stranded. The migration
+rejects unrecognized predecessor lifecycle states rather than inventing provenance.
+
+Current `project.workspaces.manage`, private ownership and original principal
+are required before admission, after lock waits, on replay and status reads.
+The atomic local transition returns HTTP 202 with a terminal succeeded
+`WorkOperation(kind=workspace_lifecycle)` and the canonical work-operation
+Location. The stored originating operation is `change_workspace_lifecycle`.
+Status dispatch is closed to implemented stored kinds and reauthorizes current
+workspace access. Metadata, owner membership and capability reads remain usable.
+
+The browser offers an explicitly reviewed suspension request using the saved
+head/revision. A per-workspace in-memory uncertainty marker excludes file and
+specification mutations, including post-await continuations, while preserving
+their separate custody records. Exact retry retains its original deadline and
+mounted body/key; late acknowledgements settle only their own operation.
+Completion requires the exact succeeded receipt and fresh suspended metadata.
+Read epochs and monotonic lifecycle state prevent stale active detail/list
+responses from restoring writers. UI eligibility is only a preliminary check;
+the server independently verifies absence of history and pending work.
+
+The empty private suspension API, M44 writer fences and browser consumer are
+implemented and locally verified. Seventy-five focused native cases pass,
+including lifecycle admission/replay/status, rollback, both writer winner
+orders, expiry after waits, SQL guards, upload-storage compatibility and M44
+upgrade rollback. The existing metadata suite's 43 cases also pass; the
+45-case historical migration pass retains earlier upgrade boundaries.
+All 2626 frontend tests pass with the canonical runtime schema closure
+extended to 183 definitions. Type/build/lint/format checks pass. Read-only
+backend/security and frontend reviews have no confirmed remaining findings.
+
+Negative-first evidence exposed a missing endpoint and a historical creation
+receipt overwriting a newer suspended projection. The latter now settles its
+own creation marker while retaining the known current workspace. Initial
+fixture authority/import/status assumptions, a lock-queue observer assumption,
+contract-oracle alignment and asynchronous test observations were corrected at
+their test owners; failed evidence remains separate from product proof.
+
+A frozen 1,524-file source/build browser trial uses ordinary login and the
+real HTTPS/PostgreSQL API. Exactly one reviewed command returns HTTP 202;
+independent SQL verifies lifecycle revision one, suspended metadata, one exact
+operation/audit/outbox/receipt and unchanged child history. Status GET returns
+the same immutable receipt without another command; a fresh duplicate returns
+409 without effects. The 390-pixel view has no overflow, browser storage or page
+errors. Fixture API, database, volumes, directories and browser context are
+independently closed. This does not qualify populated workspaces, Run/lease
+quiescence, other lifecycle actions, full SLICE-141/W-07 or deployment.
 
 #### Private text uploads and immutable manifests — 2026-12-04
 
@@ -11092,8 +11160,12 @@ separately in the report.
 <!-- /FEATURE: FEAT-035 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=44 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=46 -->
 ### FEAT-036: Web UI and agent workspace
+
+The empty private workspace suspension consumer implements the selected command,
+uncertainty and read-fencing boundary in FEAT-009, including the local frozen
+browser proof recorded there. Broader workspace qualification remains open.
 
 #### Requirements Covered
 

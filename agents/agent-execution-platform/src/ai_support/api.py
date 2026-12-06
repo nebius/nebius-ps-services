@@ -36,6 +36,9 @@ from ai_support.authoring_options import install_routes as install_authoring_rou
 from ai_support.authoring_options import load_startup_options
 from ai_support.cases.contracts import load_case_intake_settings
 from ai_support.cases.service import install_routes as install_case_routes
+from ai_support.cloud_workspaces.lifecycle import (
+    install_routes as install_workspace_lifecycle_routes,
+)
 from ai_support.cloud_workspaces.service import install_routes as install_workspace_routes
 from ai_support.cloud_workspaces.specification_assessments import (
     install_routes as install_readiness_routes,
@@ -600,6 +603,15 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
         origin=config.public_origin,
     )
 
+    install_workspace_lifecycle_routes(
+        app,
+        domain,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
     install_workspace_routes(
         app,
         domain,

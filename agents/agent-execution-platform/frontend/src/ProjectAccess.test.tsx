@@ -1235,7 +1235,7 @@ it("distinguishes duplicate built-in and custom roles through exact grant and re
     role_id: custom.role_id,
     scope: group.owner_scope,
   });
-  const assignments = screen.getByRole("region", {
+  const assignments = await screen.findByRole("region", {
     name: "Project role assignments",
   });
   expect(

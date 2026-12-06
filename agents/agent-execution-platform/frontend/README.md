@@ -35,6 +35,13 @@ not expose another owner's workspace. Empty file and accepted-specification head
 are displayed explicitly. Files, sharing and Runs remain separate workflows.
 See the [workspace guide](../docs/development/cloud-workspaces.md).
 
+The [workspace suspension control](../docs/development/workspace-suspension.md)
+reviews an empty private workspace's saved head and lifecycle revision. It needs
+an explicit management grant and server verification of no child history.
+Unknown outcomes pause file/specification writes; exact retry keeps its original
+deadline, and status refresh sends no command. Confirmed metadata remains
+readable. Restore and populated-workspace suspension are not yet available.
+
 Model connections have their own tenant/project owner selector and permission
 checks. Users can create metadata drafts, inspect them, and save immutable
 revisions using the expected revision. Tenant administration does not require

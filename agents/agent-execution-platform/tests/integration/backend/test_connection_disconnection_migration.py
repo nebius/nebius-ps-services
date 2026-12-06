@@ -19,6 +19,7 @@ def database(monkeypatch):
     owner = importlib.import_module("ai_support.db.migrate")
     monkeypatch.setattr(owner, "migrate_connection_disconnection", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_model_connection_disablement", lambda *_: None)
+    monkeypatch.setattr(owner, "migrate_workspace_lifecycle", lambda *_: None)
     with connections.ObservedDatabase() as result:
         yield result
 

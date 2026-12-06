@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Add explicit suspension for empty, never-dispatched private workspaces with
+  current owner management authority, saved head/lifecycle checks, an immutable
+  operation and atomic audit/outbox/receipt. Migration 44 fences child writers
+  and preserves readable metadata. The UI reviews the request, retains unknown
+  outcomes and exact retries, and prevents stale reads from reopening changes.
+  Populated workspaces, general execution quiescence and restore remain open.
+
 - Distinguish built-in and tenant-custom project roles in discovery and
   grant/revoke review. Show exact role ID, scope and displayed definition
   revision alongside separate assignment ID/revision so duplicate names remain

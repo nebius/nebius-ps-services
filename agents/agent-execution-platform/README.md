@@ -395,6 +395,13 @@ The separate ordinary-wheel lock-resource producer passes 95 focused cases and a
 actual build/install smoke, verifying exact source, sdist, wheel and installed lock
 bytes. This supplies the fixed resource for subsequent configuration enforcement.
 
+The [workspace suspension API and UI](docs/development/workspace-suspension.md)
+support explicitly reviewed suspension of empty private workspaces. Migration 44
+serializes all child writers with the lifecycle fence, preserves readable
+metadata, and records an immutable operation with audit/outbox/retry evidence.
+Current private ownership and an explicit workspace management grant remain
+required. Populated workspaces and general runtime quiescence remain unqualified.
+
 The [workspace API](docs/development/cloud-workspaces.md) creates and lists empty
 private workspaces with owner-only metadata access, current project permissions
 and atomic retry/audit records. Initial membership and capability selection are

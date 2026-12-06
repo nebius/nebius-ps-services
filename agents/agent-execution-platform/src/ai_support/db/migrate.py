@@ -17,6 +17,7 @@ from ai_support.cases.application_migration import migrate_case_application
 from ai_support.cases.message_application_migration import migrate_case_message_application
 from ai_support.cases.message_migration import migrate_case_messages
 from ai_support.cases.migration import migrate_cases
+from ai_support.cloud_workspaces.lifecycle_migration import migrate_workspace_lifecycle
 from ai_support.cloud_workspaces.migration import migrate_cloud_workspaces
 from ai_support.cloud_workspaces.specification_migration import migrate_workspace_specifications
 from ai_support.cloud_workspaces.specification_readiness_migration import (
@@ -237,3 +238,4 @@ def migrate(database_urls, bindings):
                 migrate_native_profile_disablement(connection, ledger, runtime)
                 migrate_connection_disconnection(connection, ledger, runtime)
                 migrate_model_connection_disablement(connection, ledger, runtime)
+                migrate_workspace_lifecycle(connection, ledger, runtime)

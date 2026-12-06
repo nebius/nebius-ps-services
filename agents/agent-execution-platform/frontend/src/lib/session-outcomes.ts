@@ -45,6 +45,11 @@ export type WorkspacePublication = Readonly<{
   expectedHead: string | null;
   manifestDigest: string;
 }>;
+export type WorkspaceLifecycleAttempt = Readonly<{
+  operation: symbol;
+  operationKey: string;
+  state: "unconfirmed" | "suspended";
+}>;
 export type ProjectLifecycleAttempt = Readonly<{
   operation: symbol;
   operationKey: string;
@@ -67,6 +72,7 @@ type OutcomeValues = {
   model: ModelCredentialAttempt;
   "workspace-upload": WorkspaceUploadAttempt;
   "workspace-publication": WorkspacePublication;
+  "workspace-lifecycle": WorkspaceLifecycleAttempt;
   "project-lifecycle": ProjectLifecycleAttempt;
 };
 type Outcome = {
@@ -166,7 +172,7 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
   }
   function workspaceScope(
     workspace: string,
-    kind: "workspace-upload" | "workspace-publication",
+    kind: "workspace-upload" | "workspace-publication" | "workspace-lifecycle",
     write = false,
   ): string | null {
     const active = base();
@@ -176,7 +182,12 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
       !project ||
       !opaqueIdentity(workspace) ||
       !project.permissions.includes("project.workspaces.read") ||
-      (write && !project.permissions.includes("project.workspaces.write"))
+      (write &&
+        !project.permissions.includes(
+          kind === "workspace-lifecycle"
+            ? "project.workspaces.manage"
+            : "project.workspaces.write",
+        ))
     )
       return null;
     return JSON.stringify([
@@ -454,6 +465,76 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
       notify();
     },
     subscribeWorkspaceFiles: subscribe,
+    subscribeWorkspaceLifecycle: subscribe,
+    workspaceLifecycle(workspace: string) {
+      return get(
+        workspaceScope(workspace, "workspace-lifecycle"),
+        "workspace-lifecycle",
+      );
+    },
+    hasWorkspaceLifecycle() {
+      const active = base();
+      const project = active?.[0].project_permissions?.application_project_id;
+      return (
+        !!active &&
+        !!project &&
+        [...records.entries()].some(([key, record]) => {
+          const scope = JSON.parse(key) as unknown[];
+          return (
+            record.kind === "workspace-lifecycle" &&
+            record.value.state === "unconfirmed" &&
+            scope[1] === active[1] &&
+            scope[2] === active[2] &&
+            scope[3] === project
+          );
+        })
+      );
+    },
+    beginWorkspaceLifecycle(
+      workspace: string,
+      operationKey: string,
+    ): WorkspaceLifecycleAttempt {
+      const scope = workspaceScope(workspace, "workspace-lifecycle", true);
+      if (
+        scope === null ||
+        records.has(scope) ||
+        !opaqueKey(operationKey) ||
+        get(
+          workspaceScope(workspace, "workspace-upload"),
+          "workspace-upload",
+        ) ||
+        get(
+          workspaceScope(workspace, "workspace-publication"),
+          "workspace-publication",
+        )
+      )
+        throw new Error("Resolve workspace writers before suspension");
+      const value = Object.freeze({
+        operation: Symbol(),
+        operationKey,
+        state: "unconfirmed" as const,
+      });
+      records.set(scope, { kind: "workspace-lifecycle", value });
+      notify();
+      return value;
+    },
+    settleWorkspaceLifecycle(operation: symbol, suspended: boolean) {
+      for (const [scope, record] of records) {
+        if (
+          record.kind !== "workspace-lifecycle" ||
+          record.value.operation !== operation
+        )
+          continue;
+        if (suspended)
+          records.set(scope, {
+            kind: "workspace-lifecycle",
+            value: Object.freeze({ ...record.value, state: "suspended" }),
+          });
+        else if (record.value.state !== "suspended") records.delete(scope);
+        notify();
+        return;
+      }
+    },
     workspaceUpload(workspace: string) {
       return get(
         workspaceScope(workspace, "workspace-upload"),
@@ -471,6 +552,10 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
         records.has(scope) ||
         !opaqueKey(operationKey) ||
         !digest(intentDigest) ||
+        get(
+          workspaceScope(workspace, "workspace-lifecycle"),
+          "workspace-lifecycle",
+        ) ||
         get(
           workspaceScope(workspace, "workspace-publication"),
           "workspace-publication",
@@ -600,6 +685,10 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
         records.has(scope) ||
         !opaqueKey(operationKey) ||
         !digest(manifestDigest) ||
+        get(
+          workspaceScope(workspace, "workspace-lifecycle"),
+          "workspace-lifecycle",
+        ) ||
         (expectedHead !== null && !opaqueIdentity(expectedHead))
       )
         throw new Error("Resolve the previous revision first");

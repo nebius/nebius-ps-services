@@ -117,6 +117,8 @@ const names = new Set([
   "CloudWorkspace",
   "CloudWorkspaceCreate",
   "CloudWorkspacePage",
+  "WorkspaceLifecycleCommand",
+  "WorkOperation",
   "WorkspaceMembership",
   "WorkspaceCapabilitySelection",
   "UploadAdmissionCreate",

@@ -10440,6 +10440,82 @@
         }
       ]
     },
+    "WorkOperation": {
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "operation_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "workspace_lifecycle",
+            "workspace_export",
+            "workspace_checkpoint",
+            "workspace_restore",
+            "workspace_adoption",
+            "automation_activation",
+            "automation_control"
+          ]
+        },
+        "target_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "originating_operation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "originating_principal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "accepted",
+            "running",
+            "waiting",
+            "succeeded",
+            "failed",
+            "canceled",
+            "reconciliation_required"
+          ]
+        },
+        "result_artifact_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "reason_code": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tenant_id",
+        "application_project_id",
+        "operation_id",
+        "kind",
+        "target_id",
+        "originating_operation_id",
+        "originating_principal_id",
+        "state",
+        "result_artifact_id",
+        "reason_code",
+        "created_at",
+        "updated_at"
+      ],
+      "additionalProperties": false
+    },
     "WorkSteeringState": {
       "type": "object",
       "properties": {
@@ -10821,6 +10897,33 @@
         }
       },
       "required": ["items", "next_cursor"],
+      "additionalProperties": false
+    },
+    "WorkspaceLifecycleCommand": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": ["suspend", "archive", "restore", "delete"]
+        },
+        "expected_head_revision_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "expected_lifecycle_revision": { "type": "integer", "minimum": 0 },
+        "active_work_disposition": {
+          "type": "string",
+          "enum": ["reject_if_active", "cancel_and_drain"]
+        }
+      },
+      "required": [
+        "action",
+        "expected_head_revision_id",
+        "expected_lifecycle_revision",
+        "active_work_disposition"
+      ],
       "additionalProperties": false
     },
     "WorkspaceManifest": {

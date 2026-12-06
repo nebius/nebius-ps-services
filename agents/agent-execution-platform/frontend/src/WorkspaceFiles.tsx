@@ -61,7 +61,7 @@ export function WorkspaceFiles({
   client,
   scope: owner,
   workspace,
-  canWrite,
+  canWrite: authorizedWrite,
   canReadSpecifications,
   canCreateSpecifications,
   canAcceptSpecifications,
@@ -73,6 +73,11 @@ export function WorkspaceFiles({
     workspace: workspace.cloud_workspace_id,
   };
   const id = scope.workspace;
+  const lifecycle = useSyncExternalStore(
+    client.subscribeWorkspaceLifecycle,
+    () => client.workspaceLifecycle(id),
+  );
+  const canWrite = authorizedWrite && !lifecycle;
   const upload = useSyncExternalStore(client.subscribeWorkspaceFiles, () =>
     client.workspaceUpload(id),
   );
@@ -323,6 +328,7 @@ export function WorkspaceFiles({
     const current = client.workspaceUpload(id);
     if (
       !canWrite ||
+      client.workspaceLifecycle(id) !== null ||
       version !== epoch.current ||
       signal.aborted ||
       current?.operation !== attempt.operation ||
@@ -361,6 +367,7 @@ export function WorkspaceFiles({
     file?: File,
     retry = false,
   ) {
+    if (client.workspaceLifecycle(id)) return;
     const retries = retryEpoch.current;
     try {
       const result = await client.mutate(
@@ -426,7 +433,12 @@ export function WorkspaceFiles({
           );
         return;
       }
-      if (version !== epoch.current || signal.aborted) return;
+      if (
+        version !== epoch.current ||
+        signal.aborted ||
+        client.workspaceLifecycle(id)
+      )
+        return;
       clearFile();
       const existing = client.workspaceUpload(id);
       if (existing) {
@@ -455,6 +467,7 @@ export function WorkspaceFiles({
       const value = await observe(upload, version);
       if (
         signal.aborted ||
+        client.workspaceLifecycle(id) !== null ||
         !["uploaded", "scanning"].includes(value.state) ||
         Date.parse(value.expires_at) <= Date.now()
       )
@@ -508,6 +521,7 @@ export function WorkspaceFiles({
     signal: AbortSignal,
     retry: boolean,
   ) {
+    if (client.workspaceLifecycle(id)) return;
     const retries = retryEpoch.current;
     try {
       const result = await client.mutate(

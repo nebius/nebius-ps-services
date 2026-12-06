@@ -564,6 +564,7 @@ def test_migration_preserves_existing_rows_and_fails_atomically_without_history(
     monkeypatch.setattr(migration, "migrate_native_profile_disablement", lambda *_: None)
     monkeypatch.setattr(migration, "migrate_connection_disconnection", lambda *_: None)
     monkeypatch.setattr(migration, "migrate_model_connection_disablement", lambda *_: None)
+    monkeypatch.setattr(migration, "migrate_workspace_lifecycle", lambda *_: None)
     with fixture.DatabaseFixture() as database, fixture.ProtocolFixture(database) as protocol:
         monkeypatch.setattr(migration, "migrate_models", original)
         monkeypatch.setattr(migration, "migrate_model_configurations", original_configurations)

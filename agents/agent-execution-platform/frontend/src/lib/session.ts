@@ -509,6 +509,8 @@ export function createSessionClient(
       if (
         scope === null ||
         creates.has(scope) ||
+        (kind === "workspace-specification" &&
+          outcomes.hasWorkspaceLifecycle()) ||
         (kind === "tenant-access" && outcomes.tenantRole() !== null)
       )
         throw new Error("Create outcome must be resolved first");
@@ -531,6 +533,12 @@ export function createSessionClient(
       const { notify: _notify, clear: _clear, ...api } = outcomes;
       return api;
     })(),
+    beginWorkspaceLifecycle(workspace: string, operationKey: string) {
+      const scope = creationScope("workspace-specification");
+      if (scope !== null && creates.has(scope))
+        throw new Error("Resolve the specification operation first");
+      return outcomes.beginWorkspaceLifecycle(workspace, operationKey);
+    },
     beginTenantRole(input: Omit<TenantRoleAttempt, "operation">) {
       const scope = creationScope("tenant-access");
       if (scope === null || creates.has(scope))
