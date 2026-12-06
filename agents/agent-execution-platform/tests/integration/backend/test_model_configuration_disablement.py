@@ -428,11 +428,25 @@ def test_real_session_expiry_during_head_wait_rolls_back_disablement(protocol):
     record = drafts.create(protocol).json()
     with protocol.database.connect() as db:
         drafts.scoped(db, protocol)
-        db.execute(
+        sessions = db.execute(
             "UPDATE aep.sessions SET expires_at=clock_timestamp()+interval '3 seconds' "
-            "WHERE tenant_id=%s AND principal_id=%s",
+            "WHERE tenant_id=%s AND principal_id=%s RETURNING tenant_id,session_hash,expires_at",
             (protocol.tenant, protocol.person),
-        )
+        ).fetchall()
+        assert sessions
+        # M49 binds idle expiry to the original absolute identity lease. Keep
+        # this shortened fixture lease coherent so admission reaches the held
+        # head lock before actual wall-clock expiry, rather than rejecting
+        # inconsistent activity evidence immediately.
+        for tenant, session_hash, expires_at in sessions:
+            assert (
+                db.execute(
+                    "UPDATE aep.session_activity SET idle_expires_at=LEAST(idle_expires_at,%s) "
+                    "WHERE tenant_id=%s AND session_hash=%s",
+                    (expires_at, tenant, session_hash),
+                ).rowcount
+                == 1
+            )
     before = snapshot(protocol)
     with ThreadPoolExecutor(max_workers=1) as pool:
         with protocol.database.connect(runtime=True) as blocker:

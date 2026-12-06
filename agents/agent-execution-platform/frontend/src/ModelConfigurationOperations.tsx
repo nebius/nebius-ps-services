@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { SessionView } from "./lib/contracts";
 import {
-  modelConfigurationDisableCommand,
+  modelConfigurationCommand,
   modelConfigurationPath,
-  validateModelConfigurationDisableOperation,
+  validateModelConfigurationOperation,
 } from "./lib/model-configurations";
 import type {
   ModelConfiguration,
   ModelConfigurationContracts,
+  ModelConfigurationOperationKind,
 } from "./lib/model-configurations";
 import {
   ContractMismatchError,
@@ -17,19 +18,21 @@ import {
 import type { createSessionClient, RetryWindow } from "./lib/session";
 
 type Pending = {
+  kind: ModelConfigurationOperationKind;
   candidate: ModelConfiguration;
-  body: ReturnType<typeof modelConfigurationDisableCommand>;
+  body: ReturnType<typeof modelConfigurationCommand>;
   key: string;
   window: RetryWindow | null;
   resolve: () => void;
 };
 type Confirmed = {
+  kind: ModelConfigurationOperationKind;
   candidate: ModelConfiguration;
   record: ModelConfigurationContracts["ProjectModelOperation"];
   location: string;
 };
 
-export function ModelConfigurationDisable({
+export function ModelConfigurationOperations({
   candidate,
   session,
   client,
@@ -40,7 +43,10 @@ export function ModelConfigurationDisable({
   session: SessionView;
   client: ReturnType<typeof createSessionClient>;
   blocked: boolean;
-  onConfirmed: (candidate: ModelConfiguration) => Promise<void>;
+  onConfirmed: (
+    candidate: ModelConfiguration,
+    kind: ModelConfigurationOperationKind,
+  ) => Promise<void>;
 }) {
   const [review, setReview] = useState<ModelConfiguration | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -61,21 +67,24 @@ export function ModelConfigurationDisable({
     session.tenant_id === candidate.tenant_id &&
     session.project_permissions?.application_project_id ===
       candidate.application_project_id &&
-    session.project_permissions.permissions.includes("project.models.manage");
-  let valid = false;
-  try {
-    modelConfigurationDisableCommand(candidate);
-    valid = true;
-  } catch {
-    /* Unavailable transition. */
+    session.project_permissions.permissions.includes("project.models.manage") &&
+    session.project_permissions.permissions.includes("project.models.read");
+  function available(kind: ModelConfigurationOperationKind) {
+    try {
+      modelConfigurationCommand(candidate, kind);
+      return true;
+    } catch {
+      return false;
+    }
   }
-  const canReview =
-    authorized && valid && !blocked && !unknown && !busy && !paused;
+  const canStart = authorized && !blocked && !unknown && !busy && !paused;
+  const canReview = canStart && available("disable");
   useEffect(() => {
     ++generation.current;
     ++retryGeneration.current;
     setReview(null);
     setBusy(false);
+    setPaused(false);
     setPending((v) => (v ? { ...v, window: null } : null));
     const invalidate = () => {
       ++retryGeneration.current;
@@ -91,25 +100,34 @@ export function ModelConfigurationDisable({
       window.removeEventListener("pageshow", invalidate);
     };
   }, [client, session, candidate]);
-  async function send(retry = false) {
+  async function send(kind: ModelConfigurationOperationKind, retry = false) {
     if (working.current || busy || blocked || paused || !authorized) return;
     let request: Pending;
     if (retry) {
-      if (!pending || !unknown || !isRetryWindowOpen(pending.window)) return;
+      if (
+        !pending ||
+        pending.kind !== kind ||
+        !unknown ||
+        !isRetryWindowOpen(pending.window)
+      )
+        return;
       request = pending;
     } else {
-      if (!review || !canReview) return;
+      if (!canStart || !available(kind) || (kind === "disable" && !review))
+        return;
       try {
+        const saved = structuredClone(kind === "disable" ? review! : candidate);
         request = {
-          candidate: review,
-          body: modelConfigurationDisableCommand(review),
+          kind,
+          candidate: saved,
+          body: modelConfigurationCommand(saved, kind),
           key: crypto.randomUUID(),
           window: null,
           resolve: client.beginCreate("model-configuration"),
         };
       } catch {
         setMessage(
-          "Resolve the earlier configuration change before disabling this draft.",
+          "Resolve the earlier configuration change before starting another operation.",
         );
         return;
       }
@@ -119,6 +137,7 @@ export function ModelConfigurationDisable({
     working.current = true;
     setBusy(true);
     setPending(request);
+    setConfirmed(null);
     setMessage("");
     let accepted = false;
     try {
@@ -128,7 +147,8 @@ export function ModelConfigurationDisable({
       };
       const result = await client.mutate(
         modelConfigurationPath(scope, request.candidate.configuration_id) +
-          "/disable",
+          "/" +
+          request.kind,
         request.body,
         request.key,
       );
@@ -141,31 +161,37 @@ export function ModelConfigurationDisable({
             : null,
       };
       setPending(request);
-      const operation = validateModelConfigurationDisableOperation(
+      const operation = validateModelConfigurationOperation(
         result.value,
         result.status,
         result.actions.location,
         request.candidate,
+        request.kind,
       );
       request.resolve();
       accepted = true;
       setPending(null);
       setReview(null);
-      setPaused(true);
+      setPaused(request.kind === "disable");
       setConfirmed({
+        kind: request.kind,
         candidate: request.candidate,
         record: operation,
         location: result.actions.location!,
       });
       setMessage(
-        "Draft disablement confirmed. Credentials and earlier operations are retained.",
+        request.kind === "disable"
+          ? "Draft disablement confirmed. Credentials and earlier operations are retained."
+          : "Saved configuration validated locally. Model capabilities and runtime access are not checked.",
       );
-      await refresh.current(request.candidate);
+      await refresh.current(request.candidate, request.kind);
     } catch (error) {
       if (accepted) {
         if (epoch === generation.current)
           setMessage(
-            "Disablement confirmed. Refresh the saved configuration before continuing.",
+            request.kind === "disable"
+              ? "Disablement confirmed. Refresh the saved configuration before continuing."
+              : "Local validation confirmed. Refresh the saved configuration before continuing.",
           );
         return;
       }
@@ -180,7 +206,9 @@ export function ModelConfigurationDisable({
         setReview(null);
         setPaused(true);
         setMessage(
-          "Disablement was refused. Refresh current access and review the saved draft again.",
+          request.kind === "disable"
+            ? "Disablement was refused. Refresh current access and review the saved draft again."
+            : "Validation was refused. Refresh current access and the saved configuration before trying again.",
         );
         return;
       }
@@ -198,7 +226,8 @@ export function ModelConfigurationDisable({
         request = { ...request, window: null };
       setPending(request);
       setMessage(
-        "Disablement remains unconfirmed. Configuration writes are paused. A detail read or denied retry cannot confirm this command.",
+        (request.kind === "disable" ? "Disablement" : "Validation") +
+          " remains unconfirmed. Configuration writes are paused. A detail read or denied retry cannot confirm this command.",
       );
     } finally {
       working.current = false;
@@ -212,19 +241,22 @@ export function ModelConfigurationDisable({
     setBusy(true);
     try {
       const result = await client.query(
-        ["model-disable-operation", confirmed.record.operation_id],
+        ["model-configuration-operation", confirmed.record.operation_id],
         confirmed.location,
       );
       if (epoch !== generation.current) return;
-      validateModelConfigurationDisableOperation(
+      validateModelConfigurationOperation(
         result.value,
         result.status,
         confirmed.location,
         confirmed.candidate,
+        confirmed.kind,
         confirmed.record,
       );
       setMessage(
-        "Saved disablement operation verified. This confirms the local draft fence; credentials remain retained.",
+        confirmed.kind === "disable"
+          ? "Saved disablement operation verified. This confirms the local draft fence; credentials remain retained."
+          : "Saved validation operation verified. Model capabilities and runtime access are not checked.",
       );
     } catch {
       if (epoch === generation.current)
@@ -237,13 +269,26 @@ export function ModelConfigurationDisable({
     }
   }
   return (
-    <section aria-label="Disable model configuration">
+    <section aria-label="Saved model configuration operations">
+      {message && <p role="status">{message}</p>}
+      <h5>Validate saved configuration</h5>
+      <p>
+        Check the saved configuration locally. This does not contact a provider,
+        qualify model capabilities or activate the model. Unsaved form changes
+        are excluded.
+      </p>
+      <button
+        type="button"
+        disabled={!canStart || !available("validate")}
+        onClick={() => void send("validate")}
+      >
+        Validate saved model configuration
+      </button>
       <h5>Disable saved draft</h5>
       <p>
         This action is available only before a configuration has an active
         revision. It retains credentials and earlier operation records.
       </p>
-      {message && <p role="status">{message}</p>}
       <button
         type="button"
         disabled={!canReview}
@@ -272,7 +317,7 @@ export function ModelConfigurationDisable({
           <button
             type="button"
             disabled={!canReview}
-            onClick={() => void send()}
+            onClick={() => void send("disable")}
           >
             Confirm draft disablement
           </button>
@@ -291,23 +336,29 @@ export function ModelConfigurationDisable({
             !authorized ||
             !isRetryWindowOpen(pending.window)
           }
-          onClick={() => void send(true)}
+          onClick={() => void send(pending.kind, true)}
         >
-          Retry original draft disablement
+          {pending.kind === "disable"
+            ? "Retry original draft disablement"
+            : "Retry original configuration validation"}
         </button>
       )}
       {confirmed && (
         <>
           <p>
-            Disablement operation: {confirmed.record.operation_id} ·{" "}
-            {confirmed.record.state}.
+            {confirmed.kind === "disable" ? "Disablement" : "Validation"}
+            {" operation: "}
+            {confirmed.record.operation_id} · {confirmed.record.state}. Saved
+            revision: {confirmed.record.revision}.
           </p>
           <button
             type="button"
             disabled={busy || blocked || !authorized}
             onClick={() => void status()}
           >
-            Refresh disablement operation
+            {confirmed.kind === "disable"
+              ? "Refresh disablement operation"
+              : "Refresh validation operation"}
           </button>
         </>
       )}

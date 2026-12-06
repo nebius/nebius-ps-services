@@ -689,7 +689,10 @@ limits and rechecks binding-change authority on receipt replay. Capabilities
 remain Not checked. The shared [model configuration editor](docs/development/project-model-configuration-ui.md)
 lists, inspects, creates and revises these candidates in AEP. It keeps
 limits explicit, preserves revision CAS and exact retries, and reads the current
-head after a save. [Reviewed draft disablement](docs/development/model-configuration-disablement.md)
+head after a save. Saved configurations can be validated locally with exact
+saved-revision receipts and read-only operation refresh. This leaves capabilities
+Not checked and grants no runtime access. Saves, validation and disablement share
+an uncertainty barrier across navigation. [Reviewed draft disablement](docs/development/model-configuration-disablement.md)
 atomically fences a never-active candidate while preserving its history and
 credentials. Provider qualification, grants and active-runtime disablement remain pending.
 

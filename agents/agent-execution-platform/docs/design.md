@@ -6510,7 +6510,7 @@ does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-019 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=unassessed priority=P0 version=22 -->
+<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=unassessed priority=P0 version=24 -->
 ### FEAT-020: Model provider administration
 
 #### Requirements Covered
@@ -7038,6 +7038,61 @@ and operator connectivity do not establish live provider compatibility, inferenc
 identity/billing or activation. The
 [implementation guide](development/model-catalog-check.md) fixes these boundaries;
 full FEAT-020 delivery remains unassessed.
+
+#### Saved model configuration local validation — 2026-12-06
+
+Expose the existing validate command in the project model configuration editor.
+Validate only the authoritative saved revision and candidate digest; unsaved form
+fields do not enter this command. Require current project.models.read and
+project.models.manage in this panel, with the backend retaining any additional
+credential-management requirement for the original binding. Never infer that
+requirement from displayed metadata or add a provider probe to local validation.
+
+Use the existing session client, exact revision/digest command, stable retry key,
+server-derived retry window and opaque model-configuration uncertainty barrier.
+Send once. An explicit exact retry retains the original path/body/key and cannot
+extend its retry lifetime. Unknown outcomes block fresh configuration mutations
+across navigation; neither later denial, missing data nor expiry proves failure.
+Validate HTTP 202, canonical same-origin operation Location, exact tenant/project,
+configuration ID, revision, candidate digest, kind=validate, terminal succeeded
+state and empty blocking codes. Refresh through the existing operation GET using
+the validated identity; it never resends the command. Reject changed terminal
+receipts. Clear stale view-local state on navigation, permission or session loss.
+
+Show successful local validation separately from current configuration detail.
+It leaves the saved head, settings, active revision and credential generation
+unchanged, grants no runtime capability, and creates no provider effect,
+qualification, publication or agent activation. Preserve existing Not checked
+capability views and activation blockers. Do not turn an older exact receipt into
+current-head authority. Current-detail reads after receipt reconciliation must
+remain scoped and cannot regress an observed revision or terminal disablement.
+
+Focused tests cover exact successful validation/replay/status, malformed or foreign
+responses, stale revision, changed permissions, navigation, lost replies, expired
+retries and cross-command uncertainty. A frozen browser-to-real-API/PostgreSQL
+trial must observe the browser command and its durable operation independently,
+while proving the model head and qualification/activation state stay unchanged.
+This is a scoped prerequisite contribution; full qualification and S091 acceptance
+remain open.
+
+The shared validation/disablement UI owner is implemented, including revision-save
+uncertainty across navigation. Focused frontend verification passes 166 cases and
+the production build. Native backend verification passes 32 cases initially and
+the remaining expiry-during-lock case after correcting only its existing fixture
+activity deadline to match the shortened absolute session expiry. The original
+failure is retained; production session guards and the three-second expiry remain.
+
+A frozen browser/API/PostgreSQL trial proves one exact saved-revision validation
+command despite unsaved editor changes, the canonical HTTP 202 receipt and one
+read-only status refresh. SQL independently verifies one durable local-validation
+operation and idempotency receipt, zero send claims, and unchanged model heads,
+revisions, credentials, qualification, publication and agent records. Draft and
+Not checked capability views remain. All 1,631 source/build inputs are unchanged;
+390px layout, empty Web Storage, no page errors and exact owner cleanup pass.
+Synthetic issuer routing belongs to declared authentication fixture setup; two
+earlier pre-baseline routing failures and their cleanup evidence remain retained.
+No product validation request or result is intercepted. These results do not
+qualify a live provider, deployment, positive activation or full FEAT-020 delivery.
 
 <!-- /FEATURE: FEAT-020 -->
 
@@ -11671,7 +11726,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-035 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=49 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=51 -->
 ### FEAT-036: Web UI and agent workspace
 
 The empty private workspace suspension consumer implements the selected command,
@@ -11811,9 +11866,10 @@ purposes and exact integer limits. Numeric fields start blank; references are
 supplied values, not approved choices. Preserve environment on revision; create
 with null grant/cache-policy fields and preserve existing cache policy on revise.
 Show unavailable capabilities as Not checked; distinguish requested ceilings from
-observed support. Add no caching, reasoning, temperature, recommendation,
-validation or activation controls. Saved drafts remain absent from agent model
-selection until eligibility is implemented.
+observed support. Add no caching, reasoning, temperature, recommendation or
+activation controls. The saved-revision local validation continuation in FEAT-020
+uses the existing operation API without a provider probe or runtime qualification.
+Saved drafts remain absent from agent model selection until eligibility is implemented.
 
 Add only four public runtime validation roots: ProjectModelConfiguration,
 ProjectModelConfigurationPage, ProjectModelConfigurationCreate and
@@ -12408,6 +12464,12 @@ fixture setup, not deployed-server or issuer qualification. This is the saved
 context subset of S104/W-06-C-WT. Full authoring, I20 usability, installed-version
 selection and execution remain open; FEAT-036 stays ready/unassessed. See
 [saved agent tool setup](development/agent-tool-setup.md).
+
+Saved model local validation is now implemented in the existing project editor,
+with original-command uncertainty shared across save, validate and disable actions.
+The 166 focused frontend checks and frozen browser/API/SQL evidence are recorded
+under FEAT-020. This preserves the distinction between local validation and
+provider/runtime qualification; full FEAT-036 delivery remains unassessed.
 
 <!-- /FEATURE: FEAT-036 -->
 

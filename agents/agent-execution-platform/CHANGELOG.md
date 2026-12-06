@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- Add saved-model local validation and immutable operation refresh to the
+  project editor. Preserve the exact saved revision, original retry lifetime
+  and shared uncertainty across saves, validation, disablement and navigation.
+  Local validation leaves model capabilities and runtime access unchanged.
+  Verify the browser/API/PostgreSQL journey; align the expiry-lock fixture's
+  activity deadline with its shortened session deadline without changing the
+  production authorization guard.
+
 - Add bounded pending-catalog discovery for the current designated gateway and
   a continuing worker with project cursor rotation and joined shutdown. Preserve
   uncertain claims and require existing protected startup inputs; deployment

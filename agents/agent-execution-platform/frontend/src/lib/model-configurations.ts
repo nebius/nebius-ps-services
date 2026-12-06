@@ -243,20 +243,23 @@ export function validateModelConfigurationSaved(
   return record;
 }
 
-export function modelConfigurationDisableCommand(
+export type ModelConfigurationOperationKind = "validate" | "disable";
+
+export function modelConfigurationCommand(
   candidate: ModelConfiguration,
+  kind: ModelConfigurationOperationKind,
 ) {
   validateModelConfiguration(candidate, {
     tenant: candidate.tenant_id,
     project: candidate.application_project_id,
   });
   if (
-    candidate.active_revision !== null ||
-    ["active", "disabled", "revoked"].includes(candidate.state)
+    !["validate", "disable"].includes(kind) ||
+    ["disabled", "revoked"].includes(candidate.state) ||
+    (kind === "disable" &&
+      (candidate.active_revision !== null || candidate.state === "active"))
   )
-    throw new Error(
-      "Only a saved configuration without an active revision can be disabled",
-    );
+    throw new Error("This saved configuration does not allow the operation");
   return Object.freeze(
     validate("ProjectModelConfigurationCommand", {
       expected_revision: candidate.revision,
@@ -265,11 +268,12 @@ export function modelConfigurationDisableCommand(
   );
 }
 
-export function validateModelConfigurationDisableOperation(
+export function validateModelConfigurationOperation(
   value: unknown,
   status: number,
   location: string | null,
   candidate: ModelConfiguration,
+  kind: ModelConfigurationOperationKind,
   previous?: ModelConfigurationContracts["ProjectModelOperation"],
 ) {
   const result = validate("ProjectModelOperation", value);
@@ -289,12 +293,16 @@ export function validateModelConfigurationDisableOperation(
     result.configuration_id !== candidate.configuration_id ||
     result.revision !== candidate.revision ||
     result.candidate_digest !== candidate.candidate_digest ||
-    result.kind !== "disable" ||
+    !["validate", "disable"].includes(kind) ||
+    result.kind !== kind ||
     result.state !== "succeeded" ||
     result.blocking_codes.length !== 0 ||
     (previous &&
       JSON.stringify(ordered(result)) !== JSON.stringify(ordered(previous)))
   )
-    throw new Error("Model disablement operation differs");
-  return result;
+    throw new Error("Model configuration operation differs");
+  // Detach the retained terminal receipt from mutable transport/cache values.
+  const retained = structuredClone(result);
+  Object.freeze(retained.blocking_codes);
+  return Object.freeze(retained);
 }

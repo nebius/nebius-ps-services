@@ -210,6 +210,9 @@ it("retains unknown outcome across navigation and a disabled detail read", async
   confirm();
   await screen.findByText(/Disablement remains unconfirmed/);
   expect(
+    screen.getByRole("button", { name: "Validate saved model configuration" }),
+  ).toBeDisabled();
+  expect(
     screen.getByRole("button", { name: "New model configuration" }),
   ).toBeDisabled();
   expect(
