@@ -1,7 +1,7 @@
 """Generated cache structural types; regenerate with tools/prompt-cache-contracts/generate.py."""
 
 # Source: docs/contracts/schemas/domain.schema.json
-# Source SHA256: 82064f6b75f8e387097b68316a6dac0d801d07b88b0d54b604febdc8bfc6896c
+# Source SHA256: 2cce7cdbe9702d6d40f4a6bd13c672ce1ed7d472072dc7f984993ae35fab3764
 
 from typing import Literal, TypedDict
 

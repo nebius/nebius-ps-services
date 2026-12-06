@@ -27176,7 +27176,7 @@
         "patch"
       ],
       "additionalProperties": false,
-      "description": "JSON function fa\u00e7ade only; decoded string UTF-8 bytes reach the pinned SDK patch callback unchanged. No newline normalization, dedent, interpolation or alternate parser. Aggregate argument byte limit also applies."
+      "description": "JSON function façade only; decoded string UTF-8 bytes reach the pinned SDK patch callback unchanged. No newline normalization, dedent, interpolation or alternate parser. Aggregate argument byte limit also applies."
     },
     "SandboxReadOperation": {
       "type": "object",
@@ -32602,7 +32602,7 @@
         "secret_value"
       ],
       "additionalProperties": false,
-      "description": "Write-only model API-key ingress for approved staging only. Preserve 1\u201365,536 characters exactly, without trimming or normalization; enforce at most 262,144 UTF-8 bytes and 1 MiB JSON ingress. Before consuming material, recheck owner credential authority, contract identity, Origin/CSRF, operation key, retained custody and approval. Never replay secret bodies; recover metadata by the original key or operation ID."
+      "description": "Write-only model API-key ingress for approved staging only. Preserve 1–65,536 characters exactly, without trimming or normalization; enforce at most 262,144 UTF-8 bytes and 1 MiB JSON ingress. Before consuming material, recheck owner credential authority, contract identity, Origin/CSRF, operation key, retained custody and approval. Never replay secret bodies; recover metadata by the original key or operation ID."
     },
     "ProjectModelConfiguration": {
       "type": "object",
@@ -33651,7 +33651,8 @@
             "activate",
             "credentials",
             "disable",
-            "disconnect"
+            "disconnect",
+            "catalog_check"
           ]
         },
         "state": {
@@ -33677,6 +33678,26 @@
         "created_at": {
           "type": "string",
           "format": "date-time"
+        },
+        "catalog_source_operation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "staged_credential_generation": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "catalog_observation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelCatalogObservation"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -33692,7 +33713,7 @@
         "created_at"
       ],
       "additionalProperties": false,
-      "description": "Safe model operation metadata. For kind=credentials, accepted/reconciliation_required/succeeded/failed describe staging only; succeeded proves exact material staged, never provider qualification, activation or promotion. Preserve connection state, active revision and promoted credential generation; proposed generations remain journal-only. Failed or expired eligibility never proves custody absence or permits replay.",
+      "description": "Safe model operation metadata. For kind=credentials, accepted/reconciliation_required/succeeded/failed describe staging only; succeeded proves exact material staged, never provider qualification, activation or promotion. Preserve connection state, active revision and promoted credential generation; proposed generations remain journal-only. Failed or expired eligibility never proves custody absence or permits replay. For kind=catalog_check, success means a bounded catalog observation only; all credential access, identity/billing and runtime qualification remain unverified or required. Exact source staging operation/generation are retained without Secret locators. Null catalog_observation means no completed observation.",
       "allOf": [
         {
           "if": {
@@ -33743,6 +33764,101 @@
                 "minLength": 1,
                 "maxLength": 512
               }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "catalog_check"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "catalog_source_operation_id",
+              "staged_credential_generation",
+              "catalog_observation"
+            ],
+            "properties": {
+              "owner_scope": {
+                "const": "project"
+              }
+            },
+            "oneOf": [
+              {
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "accepted",
+                      "running"
+                    ]
+                  },
+                  "catalog_observation": {
+                    "type": "null"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "state": {
+                    "const": "succeeded"
+                  },
+                  "catalog_observation": {
+                    "type": "object",
+                    "properties": {
+                      "outcome": {
+                        "enum": [
+                          "observed"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "state": {
+                    "const": "failed"
+                  },
+                  "catalog_observation": {
+                    "type": "object",
+                    "properties": {
+                      "outcome": {
+                        "enum": [
+                          "http_rejected",
+                          "not_sent"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "state": {
+                    "const": "reconciliation_required"
+                  },
+                  "catalog_observation": {
+                    "type": "object",
+                    "properties": {
+                      "outcome": {
+                        "enum": [
+                          "unknown"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "else": {
+            "properties": {
+              "catalog_source_operation_id": false,
+              "staged_credential_generation": false,
+              "catalog_observation": false
             }
           }
         }
@@ -51173,6 +51289,172 @@
         "result"
       ],
       "additionalProperties": false
+    },
+    "ProjectModelCatalogCheck": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "candidate_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "credential_operation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "expected_revision",
+        "candidate_digest",
+        "credential_operation_id"
+      ],
+      "additionalProperties": false,
+      "description": "Explicit project catalog observation using exactly one immutable staged credential operation. The owner derives and pins its generation and Secret UID; the browser supplies no Secret location, key, URL, header or provider-project override. Both current project.models.manage and project.credentials.manage are required. This is not an inference probe or credential verification."
+    },
+    "ModelCatalogObservation": {
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "enum": [
+            "observed",
+            "http_rejected",
+            "unknown",
+            "not_sent"
+          ]
+        },
+        "attempted_sends": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "http_status": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 599
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model_ids": {
+          "type": "array",
+          "maxItems": 1000,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9_./:+-]+$"
+          }
+        },
+        "credential_access": {
+          "const": "unverified"
+        },
+        "identity_and_billing": {
+          "const": "unverified"
+        },
+        "runtime_qualification": {
+          "const": "required"
+        },
+        "credential_promotion": {
+          "const": "not_performed"
+        }
+      },
+      "required": [
+        "outcome",
+        "attempted_sends",
+        "http_status",
+        "model_ids",
+        "credential_access",
+        "identity_and_billing",
+        "runtime_qualification",
+        "credential_promotion"
+      ],
+      "additionalProperties": false,
+      "description": "Sanitized historical catalog endpoint observation only. Never credential validity, provider identity/billing, inference access, model compatibility or activation evidence. Discovered IDs confer no model profile or capability.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "observed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "attempted_sends": {
+                "const": 1
+              },
+              "http_status": {
+                "const": 200
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "model_ids": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "not_sent"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "attempted_sends": {
+                "const": 0
+              },
+              "http_status": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "attempted_sends": {
+                "const": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "http_rejected"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "http_status": {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 599,
+                "not": {
+                  "const": 200
+                }
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

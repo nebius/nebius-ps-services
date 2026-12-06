@@ -56,6 +56,11 @@ synthetic object/CAS checks do not prove database atomicity, HTTP replay, instal
 current runtime authority or complete dependency closure. The whole SLICE018
 dependency and later tool/user journeys remain separate obligations.
 
+Human API checks distinguish the closed staged-credential catalog command from
+secret ingestion. Catalog requests contain only saved revision, digest and
+operation references; ingestion and reconciliation retain metadata-only secret
+receipt persistence checks. This static distinction does not qualify execution.
+
 All 605 acceptance cases remain `not-run`, all 23 qualification inputs remain
 `not-qualified`, and W-01–W-08 remain `not-started`. The absent historical
 `shared-diagnosis-0.1.0.zip` comparator is explicitly unavailable. HTML previews,

@@ -140,6 +140,7 @@ const names = new Set([
   "ModelConnectionOperation",
   "ModelConnectionCommand",
   "ProjectModelCredentialSubmission",
+  "ProjectModelCatalogCheck",
   "AgentAuthoringOptions",
   "ProjectModelConfiguration",
   "ProjectModelConfigurationPage",

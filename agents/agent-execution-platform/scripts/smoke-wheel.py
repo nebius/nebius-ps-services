@@ -27,10 +27,11 @@ RESOURCES: tuple[str, ...] = (
     "data/schemas/domain.schema.json",
     "data/schemas/role-catalog.schema.json",
     "data/schemas/model-credential-approvals.schema.json",
+    "data/schemas/model-catalog-approvals.schema.json",
 )
 
 VERIFY = r"""
-import importlib, importlib.metadata, importlib.resources, inspect, json, pathlib, sys
+import importlib, importlib.metadata, importlib.resources, json, pathlib, sys
 package, name, version, resources = json.loads(sys.argv[1])
 module = importlib.import_module(package)
 locations = list(getattr(module, '__path__', ()))
@@ -42,6 +43,7 @@ assert all(pathlib.Path(p).resolve().is_relative_to(pathlib.Path(sys.prefix).res
 assert importlib.metadata.version(name) == version, 'distribution version mismatch'
 for resource in resources:
     assert importlib.resources.files(package).joinpath(resource).is_file(), resource
+import inspect
 from ai_support.agent_profiles import install_routes
 from ai_support.project_lifecycle import suspend_project
 assert callable(suspend_project)
@@ -174,6 +176,16 @@ except ValueError as error:
     assert str(error) == 'Invalid model credential approvals'
 else:
     raise AssertionError('malformed model credential approvals were admitted')
+from ai_support.model_connections.catalog_policy import load_catalog_approvals
+from ai_support.model_gateway.catalog_executor import CatalogExecutor
+from ai_support.model_gateway.catalog_startup import catalog_control_config, catalog_gateway
+assert callable(CatalogExecutor) and callable(catalog_control_config) and callable(catalog_gateway)
+try:
+    load_catalog_approvals({}, None, ContractRegistry(), None)
+except ValueError as error:
+    assert str(error) == 'Invalid catalog approvals'
+else:
+    raise AssertionError('malformed catalog approvals were admitted')
 """
 
 VERIFY_LOCK = """

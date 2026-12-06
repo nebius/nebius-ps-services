@@ -16,6 +16,7 @@ owner = importlib.import_module("ai_support.db.migrate")
 def database(monkeypatch):
     # Keep the exact M49 -> M50 trial after the predecessor is installed.
     monkeypatch.setattr(owner, "migrate_task_graphs", lambda *_: None)
+    monkeypatch.setattr(owner, "migrate_model_catalog_checks", lambda *_: None)
     with monkeypatch.context() as patch:
         patch.setattr(owner, "migrate_agent_tool_setup", lambda *_: None)
         result = ObservedDatabase().__enter__()

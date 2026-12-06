@@ -6860,6 +6860,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/credentials/catalog-checks": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Observe the catalog with the exact staged model credential
+     * @description Explicit project catalog observation using exactly one immutable staged credential operation. The owner derives and pins its generation and Secret UID; the browser supplies no Secret location, key, URL, header or provider-project override. Both current project.models.manage and project.credentials.manage are required. This is not an inference probe or credential verification.
+     */
+    post: operations["check_project_model_catalog"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/credentials/catalog-checks/{operation_key}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Recover a catalog check by its original operation key
+     * @description Database-only lookup for the original principal and connection. Requires both current model and credential management permissions. Returns the existing operation without credential access or provider requests.
+     */
+    get: operations["get_project_model_catalog_operation"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -11691,7 +11731,23 @@ export interface components {
       expected_revision: number;
       candidate_digest: string;
     };
-    /** @description Safe model operation metadata. For kind=credentials, accepted/reconciliation_required/succeeded/failed describe staging only; succeeded proves exact material staged, never provider qualification, activation or promotion. Preserve connection state, active revision and promoted credential generation; proposed generations remain journal-only. Failed or expired eligibility never proves custody absence or permits replay. */
+    /** @description Sanitized historical catalog endpoint observation only. Never credential validity, provider identity/billing, inference access, model compatibility or activation evidence. Discovered IDs confer no model profile or capability. */
+    ModelCatalogObservation: {
+      /** @enum {unknown} */
+      outcome: "observed" | "http_rejected" | "unknown" | "not_sent";
+      attempted_sends: number;
+      http_status: number | null;
+      model_ids: string[];
+      /** @constant */
+      credential_access: "unverified";
+      /** @constant */
+      identity_and_billing: "unverified";
+      /** @constant */
+      runtime_qualification: "required";
+      /** @constant */
+      credential_promotion: "not_performed";
+    } & (unknown & unknown & unknown);
+    /** @description Safe model operation metadata. For kind=credentials, accepted/reconciliation_required/succeeded/failed describe staging only; succeeded proves exact material staged, never provider qualification, activation or promotion. Preserve connection state, active revision and promoted credential generation; proposed generations remain journal-only. Failed or expired eligibility never proves custody absence or permits replay. For kind=catalog_check, success means a bounded catalog observation only; all credential access, identity/billing and runtime qualification remain unverified or required. Exact source staging operation/generation are retained without Secret locators. Null catalog_observation means no completed observation. */
     ModelConnectionOperation: {
       operation_id: string;
       tenant_id: string;
@@ -11707,7 +11763,8 @@ export interface components {
         | "activate"
         | "credentials"
         | "disable"
-        | "disconnect";
+        | "disconnect"
+        | "catalog_check";
       /** @enum {string} */
       state:
         | "accepted"
@@ -11718,7 +11775,11 @@ export interface components {
       blocking_codes: string[];
       /** Format: date-time */
       created_at: string;
-    } & (unknown & unknown);
+      catalog_source_operation_id?: string;
+      staged_credential_generation?: number;
+      catalog_observation?:
+        components["schemas"]["ModelCatalogObservation"] | null;
+    } & (unknown & unknown & unknown);
     ModelConnectionProbe: {
       expected_revision: number;
       candidate_digest: string;
@@ -13421,6 +13482,12 @@ export interface components {
           end_byte: number;
         }[];
       };
+    };
+    /** @description Explicit project catalog observation using exactly one immutable staged credential operation. The owner derives and pins its generation and Secret UID; the browser supplies no Secret location, key, URL, header or provider-project override. Both current project.models.manage and project.credentials.manage are required. This is not an inference probe or credential verification. */
+    ProjectModelCatalogCheck: {
+      expected_revision: number;
+      candidate_digest: string;
+      credential_operation_id: string;
     };
     RepositoryManifestEntry: {
       selection: components["schemas"]["RunRepositorySelection"];
@@ -33580,6 +33647,129 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["RepositoryResolveResponse"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  check_project_model_catalog: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Sole transport retry identity, scoped to authenticated tenant/principal, operationId and canonical target path. Preserve for retry; body client_request_id is not accepted. */
+        "Idempotency-Key": string;
+        "X-CSRF-Token": string;
+        /** @description SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization. */
+        "X-AEP-Contract-Identity": string;
+      };
+      path: {
+        tenant_id: string;
+        application_project_id: string;
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ProjectModelCatalogCheck"];
+      };
+    };
+    responses: {
+      /** @description Accepted catalog-check operation. Admission sends no credential upstream; only the designated gateway may claim and execute the bounded operation. Successful observation does not verify credential access, identity, qualification or promotion. */
+      202: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          /** @description Last instant for automatic same-key retries; retain original admission deadline and receipt beyond this per retention policy. */
+          "Idempotency-Key-Expires-At"?: string;
+          /** @description Canonical relative same-owner model-connection operation URL, bound to this exact operation ID. Safe metadata action, never a redirect or permission to replay a secret. Validate tenant/project scope before navigation. */
+          Location?: string;
+          /** @description Minimum suggested status-poll delay in seconds; polling never reissues the command. */
+          "Retry-After"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ModelConnectionOperation"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      /** @description conflict; stale_version; closed_generation; reconciliation_required; contract_mismatch */
+      409: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          /** @description Exact existing operation metadata when a retained sender prevents a new check. No automatic resend or new provider request is authorized. */
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Error"] & {
+            /** @constant */
+            status?: 409;
+            /** @enum {unknown} */
+            code?:
+              | "conflict"
+              | "stale_version"
+              | "closed_generation"
+              | "reconciliation_required"
+              | "contract_mismatch";
+          };
+        };
+      };
+      410: components["responses"]["Problem410"];
+      413: components["responses"]["Problem413"];
+      415: components["responses"]["Problem415"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  get_project_model_catalog_operation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenant_id: string;
+        application_project_id: string;
+        id: string;
+        /** @description Original secret-ingress Idempotency-Key, scoped to the authenticated initiating principal and exact owner/connection. Safe opaque correlation, never credential material. */
+        operation_key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Authorized metadata or durable operation receipt; no credential values. */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          /** @description Canonical relative same-owner model-connection operation URL, bound to this exact operation ID. Safe metadata action, never a redirect or permission to replay a secret. Validate tenant/project scope before navigation. */
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ModelConnectionOperation"];
         };
       };
       400: components["responses"]["Problem400"];

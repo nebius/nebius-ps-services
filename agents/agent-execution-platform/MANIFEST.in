@@ -9,6 +9,7 @@ include src/ai_support/data/agent-templates.json
 include src/ai_support/data/schemas/capabilities.schema.json
 include src/ai_support/data/schemas/domain.schema.json
 include src/ai_support/data/schemas/model-credential-approvals.schema.json
+include src/ai_support/data/schemas/model-catalog-approvals.schema.json
 include src/ai_support/data/schemas/role-catalog.schema.json
 recursive-include tests *.py
 include scripts/smoke-wheel.py

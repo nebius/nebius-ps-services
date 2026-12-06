@@ -1,4 +1,5 @@
 import type { SessionView } from "./contracts";
+import type { components } from "./generated/api";
 
 export type FederationUpload = {
   readonly operation: symbol;
@@ -19,6 +20,19 @@ export type ModelCredentialAttempt = Readonly<{
     | "reconciliation_required"
     | "succeeded"
     | "failed";
+}>;
+export type ModelCatalogAttempt = Readonly<{
+  operation: symbol;
+  operationKey: string;
+  revision: number;
+  credentialOperationId: string;
+  operationId: string | null;
+  state: ModelCredentialAttempt["state"] | "running";
+  observation:
+    | (Readonly<
+        Omit<components["schemas"]["ModelCatalogObservation"], "model_ids">
+      > & { readonly model_ids: readonly string[] })
+    | null;
 }>;
 export type WorkspaceUploadAttempt = Readonly<{
   operation: symbol;
@@ -77,6 +91,7 @@ type OutcomeValues = {
   "tenant-role": TenantRoleAttempt;
   federation: FederationUpload;
   model: ModelCredentialAttempt;
+  "model-catalog": ModelCatalogAttempt;
   "workspace-upload": WorkspaceUploadAttempt;
   "workspace-publication": WorkspacePublication;
   "workspace-lifecycle": WorkspaceLifecycleAttempt;
@@ -177,6 +192,16 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
       target.projectId,
       target.connectionId,
     ]);
+  }
+  function catalogScope(target: ModelCredentialTarget): string | null {
+    const scope = modelScope(target);
+    return scope &&
+      target.owner === "project" &&
+      session()?.project_permissions?.permissions.includes(
+        "project.models.manage",
+      )
+      ? JSON.stringify(["model-catalog", scope])
+      : null;
   }
   function caseScope(
     caseId: string,
@@ -432,6 +457,104 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
       }
     },
     subscribeModelCredentialAttempts: subscribe,
+    subscribeModelCatalogAttempts: subscribe,
+    modelCatalogAttempt(target: ModelCredentialTarget) {
+      return get(catalogScope(target), "model-catalog");
+    },
+    beginModelCatalogAttempt(
+      target: ModelCredentialTarget,
+      operationKey: string,
+      revision: number,
+      credentialOperationId: string,
+    ): ModelCatalogAttempt {
+      const scope = catalogScope(target),
+        previous = get(scope, "model-catalog");
+      if (
+        scope === null ||
+        !opaqueKey(operationKey) ||
+        !Number.isSafeInteger(revision) ||
+        revision <= 0 ||
+        !opaqueIdentity(credentialOperationId) ||
+        (previous && !["succeeded", "failed"].includes(previous.state))
+      )
+        throw new Error("Resolve the original catalog check first");
+      const value: ModelCatalogAttempt = Object.freeze({
+        operation: Symbol(),
+        operationKey,
+        revision,
+        credentialOperationId,
+        operationId: null,
+        state: "unconfirmed",
+        observation: null,
+      });
+      records.set(scope, { kind: "model-catalog", value });
+      notify();
+      return value;
+    },
+    recordModelCatalogOperation(
+      target: ModelCredentialTarget,
+      operation: symbol,
+      update: {
+        operationId: string;
+        state: Exclude<ModelCatalogAttempt["state"], "unconfirmed">;
+        observation: ModelCatalogAttempt["observation"];
+      },
+    ) {
+      const scope = catalogScope(target),
+        value = get(scope, "model-catalog");
+      const states = [
+        "accepted",
+        "running",
+        "reconciliation_required",
+        "succeeded",
+        "failed",
+      ];
+      if (
+        scope === null ||
+        !value ||
+        value.operation !== operation ||
+        !opaqueIdentity(update.operationId) ||
+        !states.includes(update.state) ||
+        (value.operationId !== null &&
+          value.operationId !== update.operationId) ||
+        (["succeeded", "failed", "reconciliation_required"].includes(
+          value.state,
+        ) &&
+          value.state !== update.state) ||
+        (value.state === "running" && update.state === "accepted")
+      )
+        return;
+      const observation =
+        update.observation === null
+          ? null
+          : Object.freeze({
+              outcome: update.observation.outcome,
+              attempted_sends: update.observation.attempted_sends,
+              http_status: update.observation.http_status,
+              model_ids: Object.freeze([...update.observation.model_ids]),
+              credential_access: update.observation.credential_access,
+              identity_and_billing: update.observation.identity_and_billing,
+              runtime_qualification: update.observation.runtime_qualification,
+              credential_promotion: update.observation.credential_promotion,
+            });
+      if (
+        ["succeeded", "failed", "reconciliation_required"].includes(
+          value.state,
+        ) &&
+        JSON.stringify(value.observation) !== JSON.stringify(observation)
+      )
+        return;
+      records.set(scope, {
+        kind: "model-catalog",
+        value: Object.freeze({
+          ...value,
+          operationId: update.operationId,
+          state: update.state,
+          observation,
+        }),
+      });
+      notify();
+    },
     modelCredentialAttempt(target: ModelCredentialTarget) {
       return get(modelScope(target), "model");
     },

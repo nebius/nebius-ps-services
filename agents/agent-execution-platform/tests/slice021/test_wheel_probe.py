@@ -37,6 +37,7 @@ class ArchiveOwnerTests(unittest.TestCase):
                 owner["RUNTIME_LOCK"],
                 *self.probe.RESOURCES,
                 "data/schemas/model-credential-approvals.schema.json",
+                "data/schemas/model-catalog-approvals.schema.json",
             ),
         )
 

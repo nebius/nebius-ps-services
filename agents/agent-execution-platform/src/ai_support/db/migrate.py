@@ -56,6 +56,7 @@ from ai_support.local_operators.migration import migrate_local_operators
 from ai_support.model_configurations.disablement_migration import migrate_model_disablement
 from ai_support.model_configurations.migration import migrate_model_configurations
 from ai_support.model_configurations.qualification_migration import migrate_model_qualifications
+from ai_support.model_connections.catalog_migration import migrate_model_catalog_checks
 from ai_support.model_connections.credential_migration import migrate_model_credentials
 from ai_support.model_connections.disablement_migration import migrate_model_connection_disablement
 from ai_support.model_connections.migration import migrate_models
@@ -255,3 +256,4 @@ def migrate(database_urls, bindings):
                 migrate_session_activity(connection, ledger, runtime)
                 migrate_agent_tool_setup(connection, ledger, runtime)
                 migrate_task_graphs(connection, ledger, runtime)
+                migrate_model_catalog_checks(connection, ledger, runtime)

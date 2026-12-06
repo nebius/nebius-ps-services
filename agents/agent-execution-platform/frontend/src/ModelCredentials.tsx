@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ModelCatalog } from "./ModelCatalog";
 import type { SessionView } from "./lib/contracts";
 import {
   checkedModelCredentialLocation,
@@ -393,6 +394,18 @@ function CredentialPanel({
                       : "Credential submission is unconfirmed and may require reconciliation."}
               </p>
               {attempt.operationId && <p>Submission: {attempt.operationId}</p>}
+              {attempt.state === "succeeded" && attempt.operationId && (
+                <ModelCatalog
+                  client={client}
+                  session={session}
+                  connection={connection}
+                  credentialOperationId={attempt.operationId}
+                  credentialRevision={attempt.revision}
+                  disabled={
+                    disabled || busy || mutationsDisabled || metadataUnknown
+                  }
+                />
+              )}
               <p>
                 Another secret submission is paused. A terminal result or
                 elapsed time does not prove custody was released. Operator

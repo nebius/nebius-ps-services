@@ -12,6 +12,7 @@ const names = [
   "ModelConnectionOperation",
   "ModelConnectionCommand",
   "ProjectModelCredentialSubmission",
+  "ProjectModelCatalogCheck",
 ] as const;
 export type ModelConnectionContracts = Pick<
   components["schemas"],
@@ -88,6 +89,49 @@ export function modelCredentialBase(connection: Connection): string {
 
 export function modelCredentialPath(connection: Connection): string {
   return `${modelCredentialBase(connection)}/${modelComponent(connection.connection_id)}/credentials`;
+}
+
+export function modelCatalogPath(connection: Connection): string {
+  if (connection.owner_scope !== "project")
+    throw new Error("Project catalog scope required");
+  return `${modelCredentialPath(connection)}/catalog-checks`;
+}
+
+export function modelCatalogLookupPath(
+  connection: Connection,
+  key: string,
+): string {
+  if (!/^[A-Za-z0-9_-]{16,128}$/.test(key))
+    throw new Error("Invalid catalog operation key");
+  return `${modelCatalogPath(connection)}/${key}`;
+}
+
+export function checkedModelCatalogOperation(
+  value: unknown,
+  connection: Connection,
+  revision: number,
+  credentialOperationId: string,
+  operationId?: string,
+) {
+  modelCatalogPath(connection);
+  const operation = validateModelConnection("ModelConnectionOperation", value);
+  if (
+    !Number.isSafeInteger(revision) ||
+    revision <= 0 ||
+    operation.kind !== "catalog_check" ||
+    operation.owner_scope !== "project" ||
+    operation.tenant_id !== connection.tenant_id ||
+    operation.application_project_id !== connection.application_project_id ||
+    operation.connection_id !== connection.connection_id ||
+    operation.revision !== revision ||
+    operation.catalog_source_operation_id !== credentialOperationId ||
+    !Number.isSafeInteger(operation.staged_credential_generation) ||
+    operation.staged_credential_generation! <= 0 ||
+    !safeIdentity(operation.operation_id) ||
+    (operationId !== undefined && operation.operation_id !== operationId)
+  )
+    throw new Error("Uncorrelated catalog operation");
+  return operation;
 }
 
 export function modelCredentialLookupPath(

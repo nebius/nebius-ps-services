@@ -19,6 +19,7 @@ export type {
   FederationUpload,
   ModelCredentialTarget,
   ModelCredentialAttempt,
+  ModelCatalogAttempt,
   WorkspaceUploadAttempt,
   WorkspacePublication,
   ProjectLifecycleAttempt,

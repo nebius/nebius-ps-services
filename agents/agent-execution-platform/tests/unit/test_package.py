@@ -15,6 +15,7 @@ def test_distribution():
         "domain.schema.json",
         "role-catalog.schema.json",
         "model-credential-approvals.schema.json",
+        "model-catalog-approvals.schema.json",
     ],
 )
 def test_distribution_schema_matches_contract(schema):

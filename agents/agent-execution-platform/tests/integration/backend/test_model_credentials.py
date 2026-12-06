@@ -14,7 +14,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 from psycopg.errors import RaiseException
-from tests.integration.backend.test_model_connection_drafts import database as database
+from tests.integration.backend.test_credential_connections import ObservedDatabase
 from tests.integration.backend.test_model_connection_drafts import grant, revoke
 from tests.integration.backend.test_model_connection_drafts import protocol as protocol
 from tests.integration.backend.test_model_connection_drafts import settings as model_settings
@@ -28,6 +28,12 @@ from ai_support.model_connections.credentials import ModelCredentialCommands
 from ai_support.security import digest
 
 pytestmark = pytest.mark.local_network
+
+
+@pytest.fixture(scope="module")
+def database():
+    with ObservedDatabase() as value:
+        yield value
 
 
 class SecretTransport:
@@ -350,6 +356,13 @@ def test_original_fence_expires_during_actual_reconcile_advisory_wait(
             "WHERE session_hash=%s RETURNING expires_at",
             (timedelta(seconds=20 if fence == "original_session" else 120), original_hash),
         ).fetchone()[0]
+        # M49's current idle deadline must remain within the declared absolute
+        # fixture expiry. Both predecessor fields are set before staging starts.
+        db.execute(
+            "UPDATE aep.session_activity SET idle_expires_at=least(idle_expires_at,%s) "
+            "WHERE tenant_id=%s AND session_hash=%s",
+            (original_expiry, trial.protocol.tenant, original_hash),
+        )
     trial.transport.lose_response = True
     first = stage(trial)
     assert first.json()["state"] == "reconciliation_required"
@@ -694,7 +707,6 @@ def test_expiry_after_new_stage_write_rolls_back_success(trial, monkeypatch):
 
 def test_migration14_requires13_and_replays_without_rewriting(monkeypatch):
     from psycopg import sql
-    from tests.integration.backend.test_model_connection_drafts import fixture
 
     from ai_support.db import migrate as migrations
 
@@ -732,7 +744,18 @@ def test_migration14_requires13_and_replays_without_rewriting(monkeypatch):
     monkeypatch.setattr(migrations, "migrate_model_connection_disablement", lambda *_: None)
     monkeypatch.setattr(migrations, "migrate_workspace_lifecycle", lambda *_: None)
     monkeypatch.setattr(migrations, "migrate_case_cancellation", lambda *_: None)
-    with fixture.DatabaseFixture() as database:
+    # This historical M14 fixture does not bootstrap later dependent owners.
+    for name in (
+        "migrate_extension_uploads",
+        "migrate_resource_reservations",
+        "migrate_retained_workspace_lifecycle",
+        "migrate_session_activity",
+        "migrate_agent_tool_setup",
+        "migrate_task_graphs",
+        "migrate_model_catalog_checks",
+    ):
+        monkeypatch.setattr(migrations, name, lambda *_: None)
+    with ObservedDatabase() as database:
         monkeypatch.setattr(migrations, "migrate_model_credentials", migrate14)
         monkeypatch.setattr(migrations, "migrate_deployment_identity", migrate15)
         monkeypatch.setattr(migrations, "migrate_configuration_evidence", migrate31)

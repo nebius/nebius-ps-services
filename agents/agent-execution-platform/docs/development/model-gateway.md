@@ -32,12 +32,19 @@ The fixed POST routes beneath `/internal/v1/model-gateway` are:
 | `/loads/{load_id}/inputs` | Operation ID, load ID, designation/boot | Return bounded original verification inputs |
 | `/loads/{load_id}/acknowledge` | Operation ID, load ID/generation, designation/boot, four loaded digests | Retain historical load assertion |
 | `/loads/{load_id}/status` | Operation ID, load ID, designation/boot | Read current authoritative association |
+| `/catalog/claim` | Original catalog operation, project and boot pins | Retain one exact staged-credential claim |
+| `/catalog/dispatch` | Original operation, claim and boot pins | Grant one committed send decision |
+| `/catalog/complete` | Exact claim and bounded sanitized observation | Retain one correlated outcome |
+| `/catalog/status` | Original operation and boot pins | Read retained catalog metadata |
 
 Registration, instance and scope come from the verified peer and protected
 registration. Request bodies cannot supply authority flags, expiry extensions,
-qualification success or replacement credentials. Exact command replay returns
-its immutable receipt without restoring any head, local state or expiry. A new
+qualification success or replacement credentials. Boot and load command replay
+returns its immutable receipt without restoring any head, local state or expiry. A new
 operation must pass current fences even when its content resembles an old one.
+Catalog dispatch replay never restores send permission. See
+[staged credential catalog observation](model-catalog-check.md) for its separate
+claim, custody, uncertainty and composition boundaries.
 
 ## Loading and activation
 
@@ -73,9 +80,14 @@ association in the same tenant, project, configuration and environment. Deferred
 foreign keys enforce agreement in both directions at commit. Deactivation must
 clear both the model active revision and the association's active load/revision
 in the same transaction. Existing orphan active heads fail migration; migration
-does not invent associations or adopt historical success. These constraints use
+does not invent associations or adopt historical success. Fresh migration and
+replay require an explicit transaction before any SQL mutation. Under its table
+lock, the exact table owner temporarily removes FORCE for global predecessor
+validation while ordinary runtime RLS remains enabled, then restores FORCE before
+success; SQL errors require rollback. Replay also rejects historical orphans.
+No role receives bypass privileges. Subsequent constraints use
 [PostgreSQL's referential integrity enforcement across RLS](https://www.postgresql.org/docs/18/ddl-rowsecurity.html)
-without granting any caller an RLS bypass; their
+and their
 [deferred checks](https://www.postgresql.org/docs/18/sql-createtable.html)
 permit the atomic multi-table transition.
 

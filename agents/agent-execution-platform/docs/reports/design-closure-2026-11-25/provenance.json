@@ -110,7 +110,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/human-access.json",
       "active": "contracts/human-access.json",
       "source_sha256": "2e226e4c3088a4b7be7855fd9f4a1005036a812bdd36d7b02f9fe49bcc0ebe24",
-      "active_sha256": "c324b6d39ba2ff2569a2ade0efc1d99034780cd13334f9f21c05f0439c90b36e"
+      "active_sha256": "e16c47b3472bf54c63d258ef07ad151a5b75ad9cc7b0273d21138bc1dd910a5a"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/packaging.json",
@@ -158,7 +158,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/openapi.json",
       "active": "contracts/openapi.json",
       "source_sha256": "36f47ca5bee3f413c2d724f1459c95f9e27a77eb36029716e307662175a2a476",
-      "active_sha256": "cf7fc641a0d4e0649dbf43618a535ebe491acf189a432058bb12e6535ef11bcd"
+      "active_sha256": "0d18197e3f9611fed8b92c9444cf573d5cc8954136bf297173fb2e42af1e0797"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/docs/nebius-capacity-planning.md",
@@ -608,7 +608,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/domain.schema.json",
       "active": "contracts/schemas/domain.schema.json",
       "source_sha256": "6f191d54137dbf830847f32504e93b8f5f7899993c35f270c4508cb1d1e15c81",
-      "active_sha256": "82064f6b75f8e387097b68316a6dac0d801d07b88b0d54b604febdc8bfc6896c"
+      "active_sha256": "2cce7cdbe9702d6d40f4a6bd13c672ce1ed7d472072dc7f984993ae35fab3764"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/observability.schema.json",
@@ -1421,6 +1421,11 @@
       "active": "contracts/research/product-installation-2026-12-05.md",
       "origin": "Official-source installation and recovery research plus read-only local feasibility; no runtime proof.",
       "active_sha256": "ea675724c4469d0a50faa61cd80a2f0a1e6546186739f8a296bada6ddfcea375"
+    },
+    {
+      "active": "contracts/schemas/model-catalog-approvals.schema.json",
+      "origin": "Active staged-credential catalog approval contract; local catalog observations do not qualify credential ownership, inference or activation.",
+      "active_sha256": "aa3c227f5e11651008055378982b0e25acc895b03ba908aee04b21540e00e6cd"
     }
   ],
   "tooling": {
@@ -1440,7 +1445,7 @@
       },
       {
         "project_relative": "tools/design-validation/README.md",
-        "sha256": "6f7e3f85fc5bfcae5e2fb3cd733fa68e7b72a40faed84d553799a2af2159ecac"
+        "sha256": "8630551b9b556a5ca6ef96760dff2fe84b2ba68d1fb7daa6da1010a4d24bdbd6"
       },
       {
         "project_relative": "tools/design-validation/pyproject.toml",
@@ -1516,7 +1521,7 @@
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/predicates/human_access_validation.py",
-        "sha256": "3e580fe10ee52171a96d56b4b26a1c64f41441ac1338fbddd3c3049abeeb6bc4"
+        "sha256": "2e9bdd235c67cae9fd30b4bac34466c06b2ce41afe17bf8b67910fab795c60e5"
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/predicates/iam_validation.py",
@@ -1616,7 +1621,7 @@
       },
       {
         "project_relative": "tools/design-validation/tests/unit/test_validation.py",
-        "sha256": "3ede1f3973d6648d0332a25616b27ca123530c4cb40af4f7fd4115d12e50e4f0"
+        "sha256": "383c10a23f7cd9a0361bb3641f3baac73676ecea06aad28918147a001e324e02"
       },
       {
         "project_relative": "tools/design-validation/uv.lock",
@@ -1629,7 +1634,7 @@
     ]
   },
   "canonical_pair": {
-    "docs/design.md": "8110452b8c45964c1000ee6e6538df80c20a08db738c2c8a0528be1f2f8c1420",
+    "docs/design.md": "18053b55fd32caa0297a80d62ce4927aaa5a69ca05463c96715f3af1e127d7d4",
     "docs/requirements.md": "005fb8be49aa518bc9dacb0ffab324392630d7dc9a81beb2d5a6e4369701c9b2"
   }
 }

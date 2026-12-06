@@ -191,8 +191,11 @@ class GatewayControl:
     the existing protected migration credential, which never enters a response.
     """
 
-    def __init__(self, binding, url, deployment_id, environment_id, *, domain):
+    def __init__(
+        self, binding, url, deployment_id, environment_id, *, domain, catalog_approvals=None
+    ):
         from ai_support.domain import Domain
+        from ai_support.model_connections.catalog_policy import CatalogApprovals
 
         require(type(domain) is Domain)
         self.binding = _binding(binding)
@@ -202,6 +205,8 @@ class GatewayControl:
         self.environment = identity(environment_id)
         # Constructed by the protected application owner, never from a command.
         self._domain = domain
+        require(catalog_approvals is None or type(catalog_approvals) is CatalogApprovals)
+        self._catalog_approvals = catalog_approvals
 
     def boot(self, scope, raw_command):
         peer = peer_from_scope(scope)

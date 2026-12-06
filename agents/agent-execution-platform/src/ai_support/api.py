@@ -75,6 +75,7 @@ from ai_support.model_configurations.qualification_relay import QualificationRel
 from ai_support.model_configurations.service import (
     install_routes as install_model_configuration_routes,
 )
+from ai_support.model_connections.catalog_policy import load_catalog_approvals
 from ai_support.model_connections.credential_custody import ModelCredentialCustody
 from ai_support.model_connections.credential_policy import (
     load_approvals as load_model_credential_approvals,
@@ -120,6 +121,7 @@ class Settings(BaseModel):
     model_configuration_approvals: dict[str, object] | None = None
     model_qualification_relay: ModelQualificationRelaySettings | None = None
     model_credential_approvals: dict[str, object] | None = None
+    model_catalog_approvals: dict[str, object] | None = None
     workspace_upload_profile: StrictStr | None = None
     workspace_object_store: dict[str, object] | None = None
     workspace_scanner: dict[str, object] | None = None
@@ -207,6 +209,12 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
     )
     model_credential_approvals = load_model_credential_approvals(
         config.model_credential_approvals, config.deployment_profile, registry
+    )
+    model_catalog_approvals = load_catalog_approvals(
+        config.model_catalog_approvals,
+        config.deployment_profile,
+        registry,
+        model_credential_approvals,
     )
     case_settings = load_case_intake_settings(
         config.case_intake, config.deployment_profile, config.environment_id
@@ -731,6 +739,7 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
         app,
         domain,
         approvals=model_credential_approvals,
+        catalog_approvals=model_catalog_approvals,
         custody=ModelCredentialCustody(credentials),
         body=body,
         query=query,

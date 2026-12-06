@@ -6510,7 +6510,7 @@ does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-019 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=unassessed priority=P0 version=16 -->
+<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=unassessed priority=P0 version=19 -->
 ### FEAT-020: Model provider administration
 
 #### Requirements Covered
@@ -6955,6 +6955,56 @@ owners were independently confirmed closed. Earlier landing/selector mismatches
 occurred before any product command and remain retained as harness observations.
 The [local disablement guide](development/model-connection-disablement.md) records
 the supported boundary. Broad SLICE-102/W-06 and provider execution remain open.
+
+#### Staged credential catalog observation — 2026-12-06
+
+Select a distinct project-owned catalog-check operation, separate from the
+existing synthetic inference probe. Require both current model and credential
+management permissions and exact candidate/staged-generation pins. Protected
+approval must explicitly authorize the fixed destination, authentication profile,
+trust and finite limits; staging approval alone permits no upstream request.
+
+The existing protected control owner issues single-use claims from original
+admission and current authority to the designated registered gateway. Only that
+gateway retrieves the exact immutable Secret and calls the provider; neither
+public API nor control database owner injects upstream keys. Recheck current
+actor, candidate, approval, registration and deadline after custody retrieval,
+before committing the one-send dispatch decision. Ambiguous decisions never
+permit sends; uncertain results retain claims and forbid automatic retry.
+
+The initial Token Factory transport performs bearer-authenticated GET /v1/models
+with the exact approved provider project in the sole ai_project_id query field.
+Use explicitly trusted HTTPS, bounded total time, headers, body and unique model
+identifiers. No ambient provider-project default, caller URL/header/query, proxy
+environment, redirect, retry or TLS key logging. Preserve only sanitized outcomes and discovered IDs; never
+store provider response text or credential material. Catalog success leaves
+credential access, identity and billing unverified, runtime qualification required
+and promotion not performed. It creates no model profiles or defaults.
+
+Migration 52 retains scoped immutable admission, claims and one-send dispatch.
+The API and WebUI expose explicit checks and original-operation/key status with
+both management permissions, exact staged pins and no automatic resend. The
+protected C10 composition restores original and current authority; the registered
+C20 composition performs real boot CAS, exact immutable Secret UID retrieval and
+bounded catalog transport. Staging validates the custody HMAC; C20 receives no
+application HMAC key. Uncertain senders retain their slot indefinitely: no timer,
+new boot or retry releases it or grants another send.
+
+Native PostgreSQL, custody and registered-mTLS trials verify the positive chain,
+revocation after custody, replaced Secret identity, competing dispatch, dropped
+dispatch replies, boot replacement, bounded completion and exact replay. Controlled
+TLS transport and API/migration tests cover independent limits and rollback.
+Frontend component checks and the production build cover explicit controls,
+current access, original-request recovery and rejected foreign receipts. These
+are separate proof boundaries, not a native combined browser/provider trial.
+M36 regression checks also verify global hidden-predecessor validation, forced
+RLS restoration, replay and autocommit refusal before schema mutation.
+
+Deployment scheduling and automatic pickup remain unfinished. Controlled providers
+and operator connectivity do not establish live provider compatibility, inference,
+identity/billing or activation. The
+[implementation guide](development/model-catalog-check.md) fixes these boundaries;
+full FEAT-020 delivery remains unassessed.
 
 <!-- /FEATURE: FEAT-020 -->
 

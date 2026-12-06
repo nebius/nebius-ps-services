@@ -11,6 +11,7 @@ import httpx
 from ai_support.contracts import canonical_json, strict_json
 from ai_support.deployment_control.inputs import protected_read
 
+from .catalog_contracts import catalog_command
 from .contracts import GatewayError, command, digest, require, revision
 
 _ROOT = "/internal/v1/model-gateway"
@@ -73,12 +74,20 @@ class GatewayClient:
         else:
             require(action in {"acknowledge", "status", "inputs"})
             path = _ROOT + "/loads/" + parsed.record["load_id"] + "/" + action
+        return self._request(path, parsed.canonical_bytes)
+
+    def catalog(self, action, raw, *, registry):
+        """One private catalog call. A lost dispatch reply never permits a send."""
+        parsed = catalog_command(action, raw, registry)
+        return self._request(_ROOT + "/catalog/" + action, canonical_json(parsed))
+
+    def _request(self, path, raw):
         started = time.monotonic()
         try:
             with self._client.stream(
                 "POST",
                 self._origin + path,
-                content=parsed.canonical_bytes,
+                content=raw,
                 headers={"content-type": "application/json"},
             ) as response:
                 require(

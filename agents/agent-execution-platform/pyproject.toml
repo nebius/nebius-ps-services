@@ -14,6 +14,7 @@ dependencies = [
     "botocore==1.44.18",
     "cryptography>=46,<49",
     "fastapi>=0.115,<1",
+    "h11>=0.16,<0.17",
     "httpx>=0.28,<0.29",
     "jsonschema>=4.25,<5",
     "psycopg[binary,pool]>=3.2,<4",

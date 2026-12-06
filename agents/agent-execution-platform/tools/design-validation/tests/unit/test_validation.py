@@ -161,6 +161,44 @@ def test_credential_read_lookup_keeps_ingestion_guard(snapshot, remove_ingestion
     assert ("Human secret ingestion persistence" in validator.errors) == remove_ingestion_guard
 
 
+@pytest.mark.parametrize("mutation", [None, "secret-field", "wrong-idempotency", "wrong-body"])
+def test_catalog_metadata_command_keeps_secret_ingestion_checks(snapshot, mutation):
+    from aep_design_validation.predicates.human_access_validation import validate_human_access
+
+    path = (
+        "/v1/tenants/{tenant_id}/projects/{application_project_id}"
+        "/model-connections/{id}/credentials/catalog-checks"
+    )
+    if mutation == "secret-field":
+
+        def mutate(document):
+            document["$defs"]["ProjectModelCatalogCheck"]["properties"]["secret_value"] = {
+                "type": "string",
+                "writeOnly": True,
+            }
+
+        change(snapshot, "schemas/domain.schema.json", mutate)
+    elif mutation == "wrong-idempotency":
+        change(
+            snapshot,
+            "openapi.json",
+            lambda d: d["paths"][path]["post"].update(
+                {"x-idempotency": "CREDENTIAL-INGEST-METADATA-ONLY"}
+            ),
+        )
+    elif mutation == "wrong-body":
+        change(
+            snapshot,
+            "openapi.json",
+            lambda d: d["paths"][path]["post"]["requestBody"]["content"]["application/json"].update(
+                {"schema": {"type": "object"}}
+            ),
+        )
+    validator = Validator(snapshot)
+    validate_human_access(snapshot.load, validator.check, validator.domain)
+    assert bool(validator.errors) == (mutation is not None)
+
+
 def test_early_slot_and_ineligible_parent():
     time = datetime.fromisoformat
     assert not automation_due(

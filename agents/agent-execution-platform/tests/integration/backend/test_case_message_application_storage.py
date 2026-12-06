@@ -53,6 +53,7 @@ def database():
             patch.setattr(migrator, "migrate_retained_workspace_lifecycle", lambda *_: None)
             patch.setattr(migrator, "migrate_agent_tool_setup", lambda *_: None)
             patch.setattr(migrator, "migrate_task_graphs", lambda *_: None)
+            patch.setattr(migrator, "migrate_model_catalog_checks", lambda *_: None)
             # Current HTTPS setup keeps independent session-activity migration 49.
             # This trial qualifies the target-table predecessor, not an old release.
             result = resources.enter_context(intake.connections.ObservedDatabase())

@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+- Add explicit staged-credential catalog checks with forced-RLS storage,
+  separately approved destinations, registered private gateway claims, exact
+  Secret custody and one-use dispatch. Preserve uncertain outcomes without
+  resending. Add project WebUI controls and original-request status recovery;
+  deployment scheduling, inference qualification and activation remain open.
+  Align human permission mappings and validate correlated operation outcomes;
+  distinguish metadata catalog commands from secret ingestion in design checks.
+
+- Validate hidden active model predecessors during fresh gateway migration and
+  replay under the protected table owner, restoring forced RLS transactionally.
+  Reject autocommit before any schema mutation and never adopt orphaned heads.
+
 - Add empty migration 51 and private task graph accounting. Serialize immutable
   command replay and graph appends; retain lifetime tasks, groups and edges;
   enforce original/current policy, DAG depth and revision bounds in PostgreSQL.

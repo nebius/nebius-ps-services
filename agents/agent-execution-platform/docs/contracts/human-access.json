@@ -4219,6 +4219,28 @@
         "project.specifications.read"
       ],
       "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/credentials/catalog-checks",
+      "method": "post",
+      "operation_id": "check_project_model_catalog",
+      "scope": "project",
+      "permissions": [
+        "project.models.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/credentials/catalog-checks/{operation_key}",
+      "method": "get",
+      "operation_id": "get_project_model_catalog_operation",
+      "scope": "project",
+      "permissions": [
+        "project.models.manage",
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
     }
   ],
   "originating_operation_receipts": [

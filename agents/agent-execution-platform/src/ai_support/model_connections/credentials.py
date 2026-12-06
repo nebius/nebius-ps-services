@@ -107,7 +107,8 @@ class ModelCredentialCommands:
             fail(401)
         return key
 
-    def head(self, db, tenant, project, identity, *, lock=False):
+    @staticmethod
+    def head(db, tenant, project, identity, *, lock=False):
         validate_identity(identity)
         row = db.execute(
             "SELECT revision,active_revision,credential_generation,state,blocking_codes FROM aep.model_connections "
