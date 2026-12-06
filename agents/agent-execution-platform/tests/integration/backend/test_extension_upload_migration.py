@@ -15,6 +15,7 @@ pytestmark = pytest.mark.local_network
 def database(monkeypatch, record_testsuite_property):
     owner = importlib.import_module("ai_support.db.migrate")
     monkeypatch.setattr(owner, "migrate_extension_uploads", lambda *_: None)
+    monkeypatch.setattr(owner, "migrate_resource_reservations", lambda *_: None)
     with fixture.DatabaseFixture() as result:
         record_testsuite_property("extension_fixture_directory", str(result.directory))
         record_testsuite_property("extension_database_container", result.container_id)

@@ -18,6 +18,13 @@ The application design is in
 
 ## Development status
 
+The private [physical reservation kernel](docs/development/resource-reservations.md)
+conserves global, tenant and project capacity in PostgreSQL, reserves whole
+vectors atomically and partitions parent capacity among children. Unknown
+ownership retains charges; release requires exact protected evidence. Allocation
+issuance, current Run admission and runtime containment remain separate unfinished
+predecessors. The empty migration enables no execution or public admission route.
+
 The private [installation-intent consumer](docs/development/installation-intent.md)
 reserves an exact customer-Git head using protected original bootstrap state.
 It durably records dispatch before one push and reconciles ambiguous outcomes

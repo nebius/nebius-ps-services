@@ -111,6 +111,12 @@ from ai_support.cloud_workspaces.migration import migrate_cloud_workspaces
 assert callable(install_workspace_routes) and callable(migrate_cloud_workspaces)
 from ai_support.resource_measurements import read_cgroup_measurements, compare_cgroup_counters
 assert callable(read_cgroup_measurements) and callable(compare_cgroup_counters)
+from ai_support.resource_reservations import inputs, migration, store, transitions
+for installed in (inputs, migration, store, transitions):
+    assert pathlib.Path(installed.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())
+assert len(inputs.physical_pool_id('node', 'fixture-platform', 'fixture-node', 'memory_bytes')) == 64
+assert callable(migration.migrate_resource_reservations) and callable(store.reserve)
+assert callable(store.retain) and callable(store.release)
 from ai_support.resource_measurement_process import CgroupMeasurementProcess
 import tempfile
 with tempfile.TemporaryDirectory(prefix='measurement-wheel-') as folder:

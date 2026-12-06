@@ -631,7 +631,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-003 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-004 reqs=REQ-004 status=ready delivery=unassessed priority=P0 version=12 -->
+<!-- FEATURE: FEAT-004 reqs=REQ-004 status=ready delivery=unassessed priority=P0 version=13 -->
 ### FEAT-004: Agent resource management and self-monitoring
 
 #### Requirements Covered
@@ -998,6 +998,66 @@ executes its installed fixed child against bounded file fixtures, preserving the
 exact runtime lock. Source/security review found no remaining serious issue.
 These are local file/process and packaging proofs; trusted node binding, genuine
 cgroup measurements and complete resource/containment qualification remain open.
+
+#### Conserved physical reservation kernel — S026 component boundary
+
+Implement the existing application allocation owner and RunResourceReservation
+accounting kernel in PostgreSQL, with an empty migration and no new service,
+issuer, public importer or dispatch route. Genuine installation/configuration
+origin, allocation issuance, current Run admission and independent release-evidence
+production remain required predecessors. Synthetic predecessor fixtures qualify
+only the database component. The full W-02-C9/RM-03/RM-08 and measured 100 MiB
+response-reserve obligations remain open.
+
+Use one immutable physical pool key derived from canonical
+`[capacity_kind, platform_uid, resource_uid, resource_class]`. Deployment aliases,
+policy revision, environment, windows, tenants/projects and Runs cannot create
+another pool for that tuple. The future importer must prove physical identities
+and uniqueness across independent stores. Bind original installation/recovery/
+configuration source identity and policy to the pool without treating that
+association as a grant. Runtime credentials cannot create or edit allocations,
+source identities, ceilings or accounting counters.
+
+Select node capacity for CPU, memory, processes, active agents, workspaces and
+runtime Pods; volume capacity for scratch, persistent bytes and inodes; provider
+capacity for model-request slots. Output bytes may bind a volume or provider.
+Reject other joins. Exclude positive cost_microunits admission here: physical
+quiescence cannot refund settled spending. Preserve separate spending authority.
+Global normal capacity plus explicit control reserve fits the total ceiling;
+all tenant partitions fit normal capacity and project partitions fit their
+respective tenant. Normal admission cannot borrow the control reserve through
+another key or scope. Positive control-service admission remains unavailable.
+
+Reserve whole vectors atomically under sorted pool and ancestor locks, and retain
+canonical request identity, exact retry receipts and journal/outbox events. These
+are reservation events, not executable TaskLaunch grants. The future C-20 caller
+owns the transaction and must join current Run, authorization, profile, source
+and resource-decision checks there. The kernel validates and binds the canonical
+Binding; it does not introduce a replacement Run-authority registry.
+
+A root is charged once at global, tenant and project levels. Select its canonical
+parent_reservation_id as the immutable project-allocation reservation ID; a child
+points to an actual parent reservation. Separate relational FKs and disjoint
+pa:/rr: identity namespaces prevent ambiguity. No self-parent, sentinel, cycle,
+reparenting or cross-pool/project/Run lineage is permitted. Child allocation
+partitions unused parent capacity without copying the root charge. Enforce
+`consumed + uncertain + allocated_children <= reserved`, with consumed and
+uncertain as disjoint physical ownership portions, not sampled utilization.
+A child release returns its partition to its parent, not directly to the global
+pool. Occupied or uncertain capacity cannot silently shrink or be refunded.
+
+Release consumes immutable owner evidence bound to the exact reservation/vector,
+quantities, runtime identity, epoch/generation and not-created/quiescent reason.
+Enforce unique permitted evidence consumption; runtime cannot issue/edit it.
+Retain receipts after release. TTL, deletion acceptance, policy edits, lease
+expiry, restoration or caller flags never release capacity or reset accounting.
+
+Use database-owned accounting, FORCE RLS, narrow lock grants and fixed definer
+search paths, with native concurrent PostgreSQL tests and independent state reads.
+Prioritize direct-SQL counter/limit bypasses, concurrent final-capacity acquisition,
+all-or-nothing vectors, child conservation, exact replay, unknown retention,
+control-reserve exclusion and release-evidence reuse. No capacity, throughput,
+controller safety or complete runtime acceptance follows from these kernel tests.
 
 <!-- /FEATURE: FEAT-004 -->
 

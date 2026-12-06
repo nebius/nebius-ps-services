@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- Add an empty migration 47 and private physical reservation kernel. Immutable
+  physical identities, protected allocation ceilings and database-owned counters
+  conserve global, tenant and project capacity. Whole vectors commit atomically;
+  children partition parent capacity, exact retries retain historical receipts,
+  and uncertain ownership keeps its charge until exact owner evidence permits
+  release. Native PostgreSQL trials use synthetic predecessors; allocation
+  issuance, current Run admission and full runtime qualification remain open.
+
 - Add a private protected installation-intent consumer using deterministic Git
   commits and exact-head atomic HTTPS reservation. Persist original attempt and
   dispatch state, reconcile lost responses without resending, and bound trusted
