@@ -11524,7 +11524,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-035 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=47 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=48 -->
 ### FEAT-036: Web UI and agent workspace
 
 The empty private workspace suspension consumer implements the selected command,
@@ -12204,6 +12204,25 @@ component coverage; native browser coverage here is project access only.
 This contributes to UI-08 and Q-WEB-UI, without completing S172, screen-reader
 qualification, zoom/forced-colors/themes, Run/task paging, hosted-tool setup,
 performance or deployment. FEAT-036 remains ready with unassessed full delivery.
+
+#### Authoring contract coverage — 2026-12-06
+
+All 136 original authoring schema examples pass through the product registry.
+Nineteen explicit authoring boundaries retain accepted/rejected examples and
+closed object shapes; canonical, packaged backend and deployment schemas agree.
+Ten currently generated browser boundaries retain exact schema parity and Ajv
+checks without input mutation. The focused suites pass 178 Python cases and
+25 frontend authoring cases. Four native HTTPS/PostgreSQL draft controls separately
+prove immutable replay, concurrent CAS and invalid-input refusal without writes.
+Start/setup declarations retain project scope, required idempotency/CSRF/contract
+headers and their existing permission owner. Product behavior, generated schema
+inventory and contract identity are unchanged.
+
+These are scoped S019/W-01-C-WT contract and existing draft-operation results.
+They do not implement start/setup transactions, allocate workspaces, install tools,
+qualify models or grant runtime authority. Full WT-01/03/04/06/16 and program
+acceptance remain open; FEAT-036 remains ready/unassessed. See
+[authoring contract coverage](development/authoring-contracts.md).
 
 <!-- /FEATURE: FEAT-036 -->
 

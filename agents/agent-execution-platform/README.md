@@ -477,6 +477,12 @@ workspace attachment/capability/execution joins. These synthetic checks preserve
 current authority before receipt lookup and independent capability narrowing;
 they do not establish database atomicity or runtime authority.
 
+The [authoring contract checks](docs/development/authoring-contracts.md) exercise
+the original positive and negative examples through the product validator and
+generated frontend schemas. Start/setup and workspace binding definitions retain
+their canonical fields and closed shapes; generated contracts do not activate
+their future workflows.
+
 A frozen combined candidate passes 256 focused frontend test executions,
 generation and type checks, a production build and 17,903 static assertions.
 Independent review verifies its source, dependencies, evidence and built assets;

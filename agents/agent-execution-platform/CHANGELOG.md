@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Check original agent/workspace authoring examples through the product validator
+  and existing generated frontend schemas, including closed shapes, schema parity
+  and scoped idempotent command declarations. Keep contract checks distinct from
+  start/setup execution and runtime authority.
+
 - Keep keyboard readers with the newly loaded project access catalog or group
   member page. Successful paging focuses its heading and page summary; failed
   reads, scope changes and readers moving elsewhere do not move focus. Wrap
