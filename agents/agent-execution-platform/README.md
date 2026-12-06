@@ -24,8 +24,10 @@ for one bounded provider catalog request. Unknown outcomes retain their sender
 claim; discovered IDs grant no inference, credential promotion or activation.
 An explicit continuing gateway owner discovers approved pending operations and
 executes them through the existing claims. Controlled native trials verify
-automatic delivery, scope isolation, pagination and joined shutdown. Deployment
-packaging remains unfinished.
+automatic delivery, scope isolation, pagination and joined shutdown. The
+[installed catalog command](docs/development/model-catalog-check.md#installed-process-command)
+loads protected original inputs and joins shutdown on Unix signals. Deployment
+installation and inference-runtime qualification remain unfinished.
 
 The private [task graph accounting participant](docs/development/task-graphs.md)
 retains immutable lifetime task identities and graph revisions in PostgreSQL.

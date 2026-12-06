@@ -6510,7 +6510,7 @@ does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-019 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=unassessed priority=P0 version=24 -->
+<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=unassessed priority=P0 version=26 -->
 ### FEAT-020: Model provider administration
 
 #### Requirements Covered
@@ -7093,6 +7093,78 @@ Synthetic issuer routing belongs to declared authentication fixture setup; two
 earlier pre-baseline routing failures and their cleanup evidence remain retained.
 No product validation request or result is intercepted. These results do not
 qualify a live provider, deployment, positive activation or full FEAT-020 delivery.
+
+#### Installed catalog gateway command — 2026-12-06
+
+Select one Unix process command: python -m ai_support.model_gateway catalog
+--config with an absolute protected JSON file. Help performs no file or network
+access. Reject unsupported commands/arguments with a fixed diagnostic; report
+runtime failure without protected values, paths or exception details. Preserve
+the existing Case-worker image default; no chart or deployment activation is
+selected by this command addition.
+
+The closed input has deployment_profile_file, staging_approvals_file,
+catalog_approvals_file, control, custody, deployment_id, environment_id,
+registration_id, expected_designation_revision, expected_boot_epoch and
+poll_interval_seconds. Control contains only origin, certificate_file, key_file
+and ca_file. Custody contains only api_origin, namespace, ca_file and token_file.
+Require every field and reject extras, duplicate keys, nonfinite/coerced numbers,
+relative or malformed file references, unbounded content and unsafe protected
+input files. Reuse the existing protected regular-file reader; its leaf/ownership
+checks are not an ancestor or atomic multi-file snapshot guarantee. Bound the
+primary file to 64 KiB and each of the three policy/profile files to 2 MiB;
+retain their captured bytes and reject changed inputs on a final reread before
+returning the startup snapshot. These deployment-owned files must remain stable
+during startup. Keep credential values out of this document and all diagnostics.
+
+Construct the existing staging approvals against the actual DeploymentProfile,
+then the existing catalog approvals against that same profile and staging
+snapshot. Never accept caller-serialized CatalogApprovals, a boot receipt, a
+registration/designation record, a qualification flag or database credentials.
+Validate lifecycle identities and exact CAS integers; require an approved scope
+for the selected environment. Deployment/registration identity is confirmed by
+the actual protected boot response, not inferred from profile display metadata.
+Reuse KubernetesRuntime for custody references and GatewayClient for the actual
+control TLS and bounded transport; do not introduce an alternate client or
+provider path. The poll interval retains the worker's existing 0.05–30 second
+bound and finite exact numeric checks.
+
+Register SIGINT/SIGTERM handlers in the main event loop before boot. They set
+the existing stop event, prevent new intake, and await the existing worker's
+joined operation/custody cleanup. Repeated signals do not cancel the worker or
+resend a command. Restore prior handlers on normal and failed exits, including
+partial handler setup. Unsupported signal ownership fails closed. No automatic
+restart, boot-CAS retry, registration creation or uncertain-claim release occurs.
+
+Verify closed inputs and help/refusal behavior, then launch the actual installed
+module as a subprocess against the existing native protected control, TLS,
+Kubernetes-custody and provider fixtures. Observe automatic pickup, exact approval
+rejection, idle and in-flight signal shutdown, independently retained uncertain
+dispatch and exact owned cleanup. Source imports or a mocked command invocation
+do not qualify installed execution. These tests do not supply live deployment
+originals, issue runtime authority or prove provider qualification.
+
+Local installed-command delivery: the command and protected loader are implemented
+without new dependencies or deployment activation. Loading uses the existing owned
+thread join so signals remain responsive before boot; a stopped load cannot begin
+a boot. Unrestorable prior signal ownership is rejected. Negative-first controls
+reproduced both signal-during-load races and unsupported prior-handler startup;
+all 107 focused unit cases now pass, including repeated cancellation that waits
+for the owned loader. Final review found no remaining confirmed findings.
+
+A frozen source distribution produced the installed wheel; all 275 packaged Python
+sources matched the candidate. Nine actual installed-process trials pass against
+the controlled PostgreSQL, API, mTLS, custody and provider fixtures. They cover
+pickup after admission, idle shutdown, repeated signals during held custody and
+provider work, no intake after stop, lost dispatch with retained uncertainty,
+invalid approval/profile/boot CAS and independent control-policy rejection.
+All 1,634 frozen inputs remained unchanged. Independent postflight verified all
+18 API/gateway processes, 28 fixture directories, one container and one volume
+absent without forced cleanup. The canonical source-to-wheel clean-install smoke,
+including command help/refusal, and ten archive-owner controls pass. Earlier
+source-process trials and failed unit oracles remain separate evidence. These
+results establish local installed catalog execution, not Dev installation,
+credential qualification, inference access or full feature delivery.
 
 <!-- /FEATURE: FEAT-020 -->
 

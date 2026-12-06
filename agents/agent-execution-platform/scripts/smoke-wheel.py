@@ -187,6 +187,28 @@ except ValueError as error:
     assert str(error) == 'Invalid catalog approvals'
 else:
     raise AssertionError('malformed catalog approvals were admitted')
+import os as catalog_os
+import subprocess as catalog_subprocess
+from ai_support.model_gateway.cli import main as catalog_main
+assert callable(catalog_main)
+catalog_environment = {
+    key: catalog_os.environ[key] for key in ('PATH', 'SYSTEMROOT', 'TMPDIR', 'LANG')
+    if key in catalog_os.environ
+}
+catalog_help = catalog_subprocess.run(
+    [sys.executable, '-I', '-B', '-m', 'ai_support.model_gateway', '--help'],
+    capture_output=True, text=True, timeout=10, env=catalog_environment,
+)
+assert catalog_help.returncode == 0 and not catalog_help.stderr
+assert 'catalog' in catalog_help.stdout and '--config' in catalog_help.stdout
+catalog_refusal = catalog_subprocess.run(
+    [sys.executable, '-I', '-B', '-m', 'ai_support.model_gateway', 'catalog',
+     '--config', 'relative-startup.json'],
+    capture_output=True, text=True, timeout=10, env=catalog_environment,
+)
+assert catalog_refusal.returncode != 0
+assert 'relative-startup.json' not in catalog_refusal.stdout + catalog_refusal.stderr
+assert 'Traceback' not in catalog_refusal.stdout + catalog_refusal.stderr
 """
 
 VERIFY_LOCK = """

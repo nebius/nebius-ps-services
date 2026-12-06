@@ -30,7 +30,7 @@ from common import (
     stable,
 )
 
-CURRENT_SMOKE_SHA256 = "3ab2e80778c801853c9ee09548f36ab782b422e714274bad4806c79681152ea7"
+CURRENT_SMOKE_SHA256 = "dc25b20ee1b8bab4b219afcb22fe951676a6faf57bc06e90c98f62f56e85cb42"
 HISTORICAL_SMOKE_SHA256 = "3f7dd5fec65f4b4785088d2c3bb11781635cf2a7be562022eb748105fb0c76e1"
 SDK_SOURCE_MEMBERS = {"scripts/agent_runtime_proof.py", "src/_aep_build.py", "uv.lock"}
 

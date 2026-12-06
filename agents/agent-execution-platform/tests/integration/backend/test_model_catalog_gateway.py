@@ -290,6 +290,12 @@ def native_trial(
                 custody=custody,
                 projects=tuple(projects),
                 control_observations=control_observations,
+                # Detached original fixture inputs for subprocess consumers.
+                # Copying them neither grants a boot nor performs delivery.
+                deployment_document=copy.deepcopy(deployment),
+                staging_document=copy.deepcopy(staging),
+                catalog_document=copy.deepcopy(approvals),
+                control_catalog_document=copy.deepcopy(control_approvals),
             )
             material = submission(trial)
             material["secret_value"] = key

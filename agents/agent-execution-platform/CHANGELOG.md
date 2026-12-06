@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Add an installed catalog-gateway command with closed protected startup inputs
+  and joined Unix signal shutdown. Reuse original approval, boot, TLS and custody
+  owners; retain uncertain claims and the existing Case-worker image default.
+  Deployment installation and positive inference-runtime qualification remain
+  separate.
+
 - Add saved-model local validation and immutable operation refresh to the
   project editor. Preserve the exact saved revision, original retry lifetime
   and shared uncertainty across saves, validation, disablement and navigation.

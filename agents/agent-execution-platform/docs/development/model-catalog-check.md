@@ -57,6 +57,54 @@ Expired accepted operations retain their unfinished connection slot. Automatic
 delivery does not provide expiry cleanup, reconciliation or release authority.
 Deployment packaging remains open.
 
+## Installed process command
+
+Run the installed gateway module with its protected startup file:
+
+```sh
+python -m ai_support.model_gateway catalog --config /run/aep/catalog-startup.json
+```
+
+This command consumes deployment-supplied originals and performs the existing
+registered boot. It creates no registration, designation or approval. The
+existing backend image still starts its Case-worker prerequisite; the command
+does not select a chart workload or install the catalog gateway.
+
+The startup JSON has exactly these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `deployment_profile_file` | Absolute path to the original DeploymentProfile JSON. |
+| `staging_approvals_file` | Absolute path to the original staging approvals JSON. |
+| `catalog_approvals_file` | Absolute path to the original catalog approvals JSON. |
+| `control` | Exactly `origin`, `certificate_file`, `key_file`, `ca_file`. |
+| `custody` | Exactly `api_origin`, `namespace`, `ca_file`, `token_file`. |
+| `deployment_id`, `environment_id`, `registration_id` | Exact original lifecycle identities. |
+| `expected_designation_revision`, `expected_boot_epoch` | Exact original boot CAS predecessors. |
+| `poll_interval_seconds` | Finite interval from 0.05 to 30 seconds. |
+
+All file references are absolute. The startup file is limited to 64 KiB; each
+profile or approval file is limited to 2 MiB. These four files must be regular
+files owned by the process user with no group/world permissions; symlink leaves
+are rejected. Deployment packaging must materialize suitable protected files.
+The loader captures and rereads them to reject changed startup inputs. Keep them
+stable throughout startup; this is not an atomic multi-file snapshot or an
+ancestor-directory ownership check. Existing control TLS and custody owners keep
+their own file and credential checks.
+
+Staging and catalog approvals are validated against the same deployment profile
+through their existing owners. The selected environment needs an approved
+scope. Actual boot confirms the deployment and registration identity; profile
+display metadata does not establish it. Unknown fields, duplicate keys, invalid
+types and caller-supplied boot receipts or authority flags are rejected.
+
+On Unix, SIGINT and SIGTERM set the worker's stop event. New intake stops and
+the current bounded operation is joined before custody closes. Repeated signals
+do not cancel that work or resend it. Normal shutdown exits successfully;
+startup or runtime refusal exits nonzero with a fixed diagnostic. No protected
+input or exception details are printed. Help opens no startup files or network
+connections. Unsupported signal ownership fails before boot.
+
 Staging validates the custody receipt's HMAC. Catalog execution binds to that
 retained receipt and retrieves its exact immutable Kubernetes Secret UID. The
 gateway does not receive the application's HMAC key or claim a fresh HMAC check.

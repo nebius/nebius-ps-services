@@ -115,6 +115,11 @@ still requires its owning permission and budget path.
 
 ## Remaining qualification
 
+The separate [installed catalog command](model-catalog-check.md#installed-process-command)
+consumes original protected inputs and owns signal-driven joined shutdown for
+catalog observations. It does not supply the inference-runtime observation or
+installation-origin publication required below.
+
 The runtime observer requires the protected workload/process owner's evidence of
 the current executing gateway artifact and runtime lock, bound to its actual
 registration, designation, boot and issued load. A caller-supplied digest,
