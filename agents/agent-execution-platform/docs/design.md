@@ -2392,7 +2392,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-011 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=11 -->
+<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=12 -->
 ### FEAT-012: Git repositories, builds, and artifact publication
 
 #### Requirements Covered
@@ -2450,14 +2450,27 @@ credential-bearing fetches; agents get isolated source/worktrees and local
 branches. Local acceptance, remote push/PR/merge and ASA ticket resolution remain
 separate authorized outcomes.
 
-The selected API amendment adds bounded ref preview, Run repository selection,
-server-owned immutable manifests and attempt-bound checkout/result joins. Current
-closed RunCreate does not accept this input. W-01 must materialize all schema,
-OpenAPI, protocol, fixture and generated-type changes before any UI or execution
-exposure; W-04/W-06/W-08 retain their existing delivery/qualification owners.
-The initial profile explicitly rejects unsupported filename/submodule/LFS cases.
-This amendment selects future behavior and records its implementation plan; it
-adds no runtime implementation or completed slice.
+The W-01 contract prerequisite now materializes bounded ref-preview inputs,
+explicit Run repository selections, immutable manifests and exact checkout/result/
+integration joins in all schema mirrors, OpenAPI, permission mappings, protocols,
+fixtures and generated frontend types. Python and JavaScript reject duplicate
+repository IDs and malformed refs, unsafe revisions and inconsistent inspect/propose
+inputs. Canonical manifest validation also rejects object-format mismatches. Internal records remain closed and contain
+opaque workspace identity rather than paths or credentials. Checkout cleanup
+states are active, cleanup_pending, cleanup_unknown and removed; only the later
+controller may perform their transitions after the required custody proof.
+
+Implementation evidence: canonical schemas and ContractRegistry, the frontend
+repository-contract validator and generator, and distributed synthetic predicates.
+Focused verification covers 82 Python and 24 frontend cases, including real Git
+ref spelling and the reproduced/fixed Unicode line-separator parity defect.
+Historical generator closures and original API members remain separately bound.
+These are local contract checks, not runtime source authority or admission proof.
+Preview IO, immutable persistence, staging, task execution and integration remain
+unavailable; no repository UI is exposed. W-04/W-06/W-08 retain their existing
+owners, and no whole feature or recorded slice is completed. The initial profile
+still requires rejection of unsupported filename/submodule/LFS cases before
+runtime admission.
 
 #### Validation Plan
 

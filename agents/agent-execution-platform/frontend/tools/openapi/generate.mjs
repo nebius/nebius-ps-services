@@ -52,6 +52,16 @@ const specialistNames = [
   "TaskLaunch",
   "TaskResult",
 ];
+const repositoryNames = [
+  "RepositoryResolveRequest",
+  "RepositoryResolveResponse",
+  "RunRepositorySelection",
+  "RepositoryManifest",
+  "RepositoryCheckout",
+  "TaskAssignment",
+  "RepositoryTaskResult",
+  "RepositoryIntegration",
+];
 
 const source = new URL("../../../docs/contracts/openapi.json", import.meta.url);
 const schema = new URL(
@@ -139,6 +149,7 @@ const names = new Set([
   "CommandReceipt",
   ...cacheNames,
   ...specialistNames,
+  ...repositoryNames,
 ]);
 const pending = [...names];
 while (pending.length) {
@@ -167,6 +178,7 @@ document.components.schemas = {
   ...Object.fromEntries(
     [
       ...cacheNames,
+      ...repositoryNames,
       "DecisionTaskResult",
       "TroubleshootingTaskResult",
       "JudgeTaskResult",

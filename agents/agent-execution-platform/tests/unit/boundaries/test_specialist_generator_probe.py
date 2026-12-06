@@ -55,6 +55,10 @@ def test_reviewed_extensions_preserve_original_closures_and_prior_api_probe(
     assert kwargs["label"] == "prior-api-members"
 
 
+def test_current_generated_members_preserve_reviewed_predecessors(probe, tmp_path):
+    probe.closure(probe.PROJECT, tmp_path)
+
+
 @pytest.mark.parametrize(
     "mutation",
     [
@@ -64,6 +68,7 @@ def test_reviewed_extensions_preserve_original_closures_and_prior_api_probe(
         "missing_activation",
         "missing_workspace",
         "missing_authoring",
+        "missing_repository_checkout",
         "old_definition",
     ],
 )
@@ -83,6 +88,7 @@ def test_runtime_additions_do_not_weaken_original_or_new_closure_checks(
                 "missing_activation": "FederationActivate",
                 "missing_workspace": "CloudWorkspace",
                 "missing_authoring": "AgentAuthoringOptions",
+                "missing_repository_checkout": "RepositoryCheckout",
             }[mutation]
             del definitions[name]
 

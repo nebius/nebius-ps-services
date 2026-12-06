@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Materialize explicit Run repository selections, immutable manifests and exact
+  checkout/result/integration joins, with matching schema mirrors, OpenAPI,
+  permission mappings, generated types and Python/JavaScript checks. Keep
+  repository preview, admission and execution unavailable until qualified.
+- Verify the immutable permission-result guard across supported Python 3.12
+  and 3.13 exception types.
+
 - Reconcile saved-agent disable, independent Safeguards editing and project
   creation/pagination safeguards with the current authoring, federation and
   authority owners. Preserve exact retries and immutable revision history.

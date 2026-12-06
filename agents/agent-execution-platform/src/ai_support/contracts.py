@@ -74,4 +74,21 @@ class ContractRegistry:
             self._validators[definition_name].validate(value)
         except ValidationError as exc:
             raise ValueError("Contract rejected") from exc
+        if definition_name == "RunCreate":
+            selections = value.get("repositories", [])
+            identifiers = [item["repository_id"] for item in selections]
+            if len(identifiers) != len(set(identifiers)):
+                raise ValueError("Duplicate repository selection")
+        if definition_name in {"RepositoryManifest", "RepositoryManifestEntry"}:
+            entries = value["entries"] if definition_name == "RepositoryManifest" else [value]
+            identifiers = [entry["selection"]["repository_id"] for entry in entries]
+            if len(identifiers) != len(set(identifiers)):
+                raise ValueError("Duplicate manifest repository")
+            for entry in entries:
+                selection = entry["selection"]
+                if entry["base_commit"] != selection["expected_base_commit"] or (
+                    selection["mode"] == "propose_changes"
+                    and entry["target_commit"] != selection["expected_target_commit"]
+                ):
+                    raise ValueError("Repository expectation mismatch")
         return value

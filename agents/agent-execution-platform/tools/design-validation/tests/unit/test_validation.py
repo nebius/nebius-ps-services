@@ -40,7 +40,7 @@ def test_registered_fixture_inventory(original):
     actual = fixture_inventory(original)
     assert len(actual) == 27
     assert (
-        sum(len(rows["case_ids"]) for groups in actual.values() for rows in groups.values()) == 3486
+        sum(len(rows["case_ids"]) for groups in actual.values() for rows in groups.values()) == 3506
     )
     assert {
         "UploadAdmission-ready-artifact-valid",

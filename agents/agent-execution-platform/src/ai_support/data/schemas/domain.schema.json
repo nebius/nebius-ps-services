@@ -26921,7 +26921,7 @@
         "patch"
       ],
       "additionalProperties": false,
-      "description": "JSON function façade only; decoded string UTF-8 bytes reach the pinned SDK patch callback unchanged. No newline normalization, dedent, interpolation or alternate parser. Aggregate argument byte limit also applies."
+      "description": "JSON function fa\u00e7ade only; decoded string UTF-8 bytes reach the pinned SDK patch callback unchanged. No newline normalization, dedent, interpolation or alternate parser. Aggregate argument byte limit also applies."
     },
     "SandboxReadOperation": {
       "type": "object",
@@ -29974,6 +29974,16 @@
               "type": "null"
             }
           ]
+        },
+        "repositories": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/RunRepositorySelection"
+          },
+          "description": "Explicit repository selections. Omission means none; repository IDs must be unique even when selection fields differ. Current authority and immutable ref expectations are checked by Run admission."
         }
       },
       "required": [
@@ -30175,7 +30185,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Existing immutable Run manifest. The assignment digest binds its exact manifest digest and only the admitted repository entries and claims."
         },
         "write_claims": {
           "type": "array",
@@ -30312,6 +30323,11 @@
             "change",
             "verified_no_change"
           ]
+        },
+        "checkout_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
         }
       },
       "required": [
@@ -30324,7 +30340,8 @@
         "artifact_digest",
         "validation_evidence_ids",
         "writer_quiescence_receipt_id",
-        "outcome"
+        "outcome",
+        "checkout_id"
       ],
       "additionalProperties": false,
       "allOf": [
@@ -30443,6 +30460,11 @@
             "failed",
             "reconciliation_required"
           ]
+        },
+        "repository_manifest_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
         }
       },
       "required": [
@@ -30455,7 +30477,8 @@
         "lease_epoch",
         "ordered_result_ids",
         "validation_evidence_ids",
-        "state"
+        "state",
+        "repository_manifest_id"
       ],
       "additionalProperties": false
     },
@@ -32324,7 +32347,7 @@
         "secret_value"
       ],
       "additionalProperties": false,
-      "description": "Write-only model API-key ingress for approved staging only. Preserve 1–65,536 characters exactly, without trimming or normalization; enforce at most 262,144 UTF-8 bytes and 1 MiB JSON ingress. Before consuming material, recheck owner credential authority, contract identity, Origin/CSRF, operation key, retained custody and approval. Never replay secret bodies; recover metadata by the original key or operation ID."
+      "description": "Write-only model API-key ingress for approved staging only. Preserve 1\u201365,536 characters exactly, without trimming or normalization; enforce at most 262,144 UTF-8 bytes and 1 MiB JSON ingress. Before consuming material, recheck owner credential authority, contract identity, Origin/CSRF, operation key, retained custody and approval. Never replay secret bodies; recover metadata by the original key or operation ID."
     },
     "ProjectModelConfiguration": {
       "type": "object",
@@ -50154,6 +50177,522 @@
       ],
       "additionalProperties": false,
       "description": "Signed project-owned anonymous model mapping. Deterministic publication ID, strict scalar semantics, canonical ordering and byte bounds are enforced by the configuration owner. A declaration grants no qualification or runtime authority."
+    },
+    "RepositorySourceRef": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^(?![\\s\\S]*[\\x00-\\x20\\x7f~^:?*\\[\\\\])(?![\\s\\S]*\\.\\.)(?![\\s\\S]*//)(?![\\s\\S]*@\\{)(?![\\s\\S]*(?:^|/)\\.)(?![\\s\\S]*\\.lock(?:/|$))(?![\\s\\S]*[/.]$)refs/(?:heads|tags)/[\\s\\S]+$"
+    },
+    "RepositoryTargetRef": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^(?![\\s\\S]*[\\x00-\\x20\\x7f~^:?*\\[\\\\])(?![\\s\\S]*\\.\\.)(?![\\s\\S]*//)(?![\\s\\S]*@\\{)(?![\\s\\S]*(?:^|/)\\.)(?![\\s\\S]*\\.lock(?:/|$))(?![\\s\\S]*[/.]$)refs/heads/[\\s\\S]+$"
+    },
+    "RunRepositorySelection": {
+      "type": "object",
+      "properties": {
+        "repository_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "repository_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "base_ref": {
+          "$ref": "#/$defs/RepositorySourceRef"
+        },
+        "expected_base_commit": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        },
+        "mode": {
+          "enum": [
+            "inspect",
+            "propose_changes"
+          ]
+        },
+        "target_ref": {
+          "$ref": "#/$defs/RepositoryTargetRef"
+        },
+        "expected_target_commit": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        }
+      },
+      "required": [
+        "repository_id",
+        "repository_revision",
+        "base_ref",
+        "expected_base_commit",
+        "mode"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "propose_changes"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "target_ref",
+              "expected_target_commit"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "target_ref"
+                  ]
+                },
+                {
+                  "required": [
+                    "expected_target_commit"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "RepositoryResolveRequest": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "base_ref": {
+          "$ref": "#/$defs/RepositorySourceRef"
+        },
+        "target_ref": {
+          "$ref": "#/$defs/RepositoryTargetRef"
+        }
+      },
+      "required": [
+        "expected_revision",
+        "base_ref"
+      ],
+      "additionalProperties": false
+    },
+    "RepositoryResolveResponse": {
+      "type": "object",
+      "properties": {
+        "repository_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "repository_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "object_format": {
+          "enum": [
+            "sha1",
+            "sha256"
+          ]
+        },
+        "base_commit": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        },
+        "base_tree": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        },
+        "target_commit": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        }
+      },
+      "required": [
+        "repository_id",
+        "repository_revision",
+        "object_format",
+        "base_commit",
+        "base_tree"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "object_format": {
+                "const": "sha1"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "base_commit": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              "base_tree": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              "target_commit": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "object_format": {
+                "const": "sha256"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "base_commit": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "base_tree": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "target_commit": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "RepositoryManifestEntry": {
+      "type": "object",
+      "properties": {
+        "selection": {
+          "$ref": "#/$defs/RunRepositorySelection"
+        },
+        "repository_resource_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "repository_resource_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "connection_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "connection_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "object_format": {
+          "enum": [
+            "sha1",
+            "sha256"
+          ]
+        },
+        "base_commit": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        },
+        "base_tree": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        },
+        "target_commit": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        }
+      },
+      "required": [
+        "selection",
+        "repository_resource_id",
+        "repository_resource_revision",
+        "connection_id",
+        "connection_revision",
+        "object_format",
+        "base_commit",
+        "base_tree"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "object_format": {
+                "const": "sha1"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "base_commit": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              "base_tree": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              },
+              "target_commit": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "object_format": {
+                "const": "sha256"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "base_commit": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "base_tree": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "target_commit": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "selection": {
+                "properties": {
+                  "mode": {
+                    "const": "propose_changes"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "target_commit"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "target_commit"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "object_format": {
+                "const": "sha1"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "selection": {
+                "properties": {
+                  "expected_base_commit": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{40}$"
+                  },
+                  "expected_target_commit": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{40}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "object_format": {
+                "const": "sha256"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "selection": {
+                "properties": {
+                  "expected_base_commit": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "expected_target_commit": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "RepositoryManifest": {
+      "type": "object",
+      "properties": {
+        "repository_manifest_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "manifest_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "environment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "run_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "entries": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/RepositoryManifestEntry"
+          }
+        }
+      },
+      "required": [
+        "repository_manifest_id",
+        "manifest_digest",
+        "tenant_id",
+        "application_project_id",
+        "environment_id",
+        "run_id",
+        "entries"
+      ],
+      "additionalProperties": false,
+      "description": "Server-owned immutable Run input. Entries have unique repository IDs; resolved commits equal the submitted expectations. The digest binds canonical manifest content excluding the digest field itself. No credentials or filesystem paths."
+    },
+    "RepositoryCheckout": {
+      "type": "object",
+      "properties": {
+        "checkout_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "repository_manifest_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "repository_manifest_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "repository_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "assignment_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "binding": {
+          "$ref": "#/$defs/Binding"
+        },
+        "attempt_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "base_commit": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        },
+        "base_tree": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        },
+        "local_branch": {
+          "$ref": "#/$defs/RepositoryTargetRef"
+        },
+        "execution_workspace_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "cleanup_state": {
+          "enum": [
+            "active",
+            "cleanup_pending",
+            "cleanup_unknown",
+            "removed"
+          ]
+        }
+      },
+      "required": [
+        "checkout_id",
+        "repository_manifest_id",
+        "repository_manifest_digest",
+        "repository_id",
+        "assignment_digest",
+        "binding",
+        "attempt_id",
+        "base_commit",
+        "base_tree",
+        "local_branch",
+        "execution_workspace_id",
+        "cleanup_state"
+      ],
+      "additionalProperties": false,
+      "description": "Internal controller-owned attempt. Workspace identity is opaque, never a filesystem path. Removal requires independent quiescence and retained evidence; unknown cleanup retains custody."
     }
   }
 }

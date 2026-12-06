@@ -1173,7 +1173,19 @@
           "hook state mutation rejected",
           "distributed-policy-valid",
           "distributed-policy-extra",
-          "distributed-policy-exceeds-release"
+          "distributed-policy-exceeds-release",
+          "repository inspection selection",
+          "repository immutable manifest",
+          "repository checkout attempt",
+          "repository-free Run retained",
+          "repository selection on Run",
+          "empty repository selection rejected",
+          "repository inspection target rejected",
+          "repository proposal needs target",
+          "repository source expression rejected",
+          "repository unsafe revision rejected",
+          "repository object format mismatch",
+          "repository checkout path disclosure rejected"
         ]
       },
       "/snapshots": {
@@ -1201,7 +1213,15 @@
           "foreign Run result",
           "changed assignment",
           "tenant hook reorder",
-          "group overflow"
+          "group overflow",
+          "duplicate repository identity",
+          "foreign checkout result",
+          "stale checkout attempt",
+          "foreign repository manifest",
+          "stale repository recovery",
+          "inspect cannot integrate changes",
+          "moved repository source",
+          "revoked repository source"
         ]
       },
       "/graph_cases": {

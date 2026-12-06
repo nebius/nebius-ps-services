@@ -3190,6 +3190,16 @@
       "permission_match": "all"
     },
     {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/repositories/{repository_id}/resolve",
+      "method": "post",
+      "operation_id": "resolve_repository",
+      "scope": "project",
+      "permissions": [
+        "project.repositories.read"
+      ],
+      "permission_match": "all"
+    },
+    {
       "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/artifact-destinations",
       "method": "get",
       "operation_id": "list_artifact_destination",

@@ -34,8 +34,8 @@ canonical requirements/design pair, with matching hashes and no duplicate paths.
 Schema identities must be unique, including nested `$id` aliases. Local JSON
 pointers follow [RFC 6901](https://datatracker.ietf.org/doc/html/rfc6901).
 
-The explicit registry covers 27 fixture files and 100 families: 1,233 shape
-examples, 86 HTTP examples, 1,996 synthetic predicate/hybrid rows and 42 unexecuted
+The explicit registry covers 27 fixture files and 100 families: 1,245 shape
+examples, 86 HTTP examples, 2,004 synthetic predicate/hybrid rows and 42 unexecuted
 runtime plans. It also binds 102 trigger definitions, 49 quality definitions and
 28 diagnostic plans. Missing/new families and unsupported predicate pointers
 fail, including families nested in list containers; add a runner and tests before

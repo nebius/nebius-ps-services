@@ -59,7 +59,22 @@ def closure(copy, evidence):
                 values.extend(value.values())
             elif isinstance(value, list):
                 values.extend(value)
-    assert names == set(expected["transitive_definitions"]) and len(names) == 62
+    repository_selection = {"RunRepositorySelection", "RepositorySourceRef", "RepositoryTargetRef"}
+    assert len(expected["transitive_definitions"]) == 62
+    assert repository_selection.isdisjoint(expected["transitive_definitions"])
+    assert names == set(expected["transitive_definitions"]) | repository_selection
+    # Review only the selected Run input amendment; the original contract is
+    # reconstructed without it and remains digest-bound, never refreshed.
+    run_create = json.loads(json.dumps(domain["$defs"]["RunCreate"]))
+
+    def digest(value):
+        return hashlib.sha256(
+            json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+
+    assert digest(run_create) == "425a7dd2a22add6f2f579b50c4794deb6867175198cb9474adfdb97005a1b2ae"
+    del run_create["properties"]["repositories"]
+    assert digest(run_create) == "0e97047dc601f3069f4b4fcafa18f7797e519c472c81728bef583246ef452fe6"
     for name in names:
         assert actual["$defs"][name] == domain["$defs"][name]
     old = expected["previous_runtime_definitions"]
@@ -231,6 +246,17 @@ def closure(copy, evidence):
     extensions += ({"WorkspaceMembership", "WorkspaceCapabilitySelection"},)
     assert '"$ref"' not in json.dumps(domain["$defs"]["CaseMessage"])
     extensions += ({"CaseMessage"},)
+    extensions += (
+        {
+            "RepositoryCheckout",
+            "RepositoryIntegration",
+            "RepositoryManifest",
+            "RepositoryManifestEntry",
+            "RepositoryResolveRequest",
+            "RepositoryResolveResponse",
+            "TaskAssignment",
+        },
+    )
     for extension in extensions:
         assert extension.isdisjoint(accepted)
         for name in extension:
@@ -291,6 +317,15 @@ const current = currentSource.members;
 // Accepted federation metadata, unavailable capability fields and workspace upload projection.
 // Bind both sides; never refresh the original baseline or ignore arbitrary drift.
 const approvedChanges = {
+  // Selected repository input and checkout joins; preserve the original members.
+  'components.schemas.RunCreate': [
+    'e3281f0bb7fa03108059cd597c226e503975a6ea1d4ad0c663fd3b78aa4a8378',
+    '7b87a56adb0622bff82ccb47320d81d4e6fe23acc6893cffd7aa0ac8fdbcf4bd',
+  ],
+  'components.schemas.RepositoryTaskResult': [
+    'fe27666e519d423905a6313978ef97e59c676a3157d62a41db1a2c34512e83b2',
+    '63264bac198e9b1ea715218624750896cc7436ae8bdcdcbb000679ec270cfc33',
+  ],
   // Case conversation permits a null Run; keep the original member bound.
   'components.schemas.ConversationMessage': [
     'e790decf0df6e4303ec1137fbb460103261d8c678c79592b56a929c2c2006c1a',
@@ -463,6 +498,18 @@ const approvedChanges = {
   ],
 };
 const additions = [
+  'components.schemas.RepositoryCheckout',
+  'components.schemas.RepositoryIntegration',
+  'components.schemas.RepositoryManifest',
+  'components.schemas.RepositoryManifestEntry',
+  'components.schemas.RepositoryResolveRequest',
+  'components.schemas.RepositoryResolveResponse',
+  'components.schemas.RepositorySourceRef',
+  'components.schemas.RepositoryTargetRef',
+  'components.schemas.RunRepositorySelection',
+  'components.schemas.TaskAssignment',
+  'operations.resolve_repository',
+  'paths."/v1/tenants/{tenant_id}/projects/{application_project_id}/repositories/{repository_id}/resolve"',
   'components.schemas.PlatformFederationActivate',
   'components.schemas.SpecificationReadinessPreview',
   'components.schemas.SpecificationReadinessAssessmentCreate',
@@ -517,7 +564,7 @@ if (JSON.stringify(added) !== JSON.stringify(additions)) throw new Error('Unexpe
 if (sha256(current['components.schemas.PlatformFederationActivate']) !==
     '7df1ee046fd346ccc13ab029e811592e3b9d70446d251132a3a5c5cf7238e44d')
   throw new Error('Approved added member binding changed: components.schemas.PlatformFederationActivate');
-console.log(JSON.stringify({prior_members: 1218, unchanged: 1177, reviewed_changes: 41, additions: 34, preserved: true}));
+console.log(JSON.stringify({prior_members: 1218, unchanged: 1175, reviewed_changes: 43, additions: 46, preserved: true}));
 """
     command(
         [

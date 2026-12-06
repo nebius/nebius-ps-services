@@ -29,8 +29,13 @@ The selected [repository workspace design](docs/contracts/behavior/repository-wo
 lets AEP users register repositories and select them for agent Runs, with private
 task clones/worktrees, separate validation and governed integration/publication.
 The [research](docs/contracts/research/repository-workspaces-2026-12-05.md) compares
-six coding-agent products and Git's isolation limits. This journey and its Run
-API amendment remain pending implementation and qualification.
+six coding-agent products and Git's isolation limits. The Run selection,
+immutable manifest, checkout joins and ref-preview contracts are materialized
+across schema mirrors, OpenAPI and generated frontend types. Focused
+Python/JavaScript checks cover bounded inputs, duplicate repository IDs, Git ref
+spelling, object formats and closed internal records. Registration, preview IO,
+Run admission and isolated execution remain pending implementation and
+qualification; the UI does not expose repository selection yet.
 
 The selected [positive model-publication continuation](docs/contracts/behavior/model-provider-administration.md#initial-anonymous-model-qualification-and-publication)
 keeps genuine qualification, signed publication and gateway loading separate,

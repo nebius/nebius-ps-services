@@ -1,0 +1,127 @@
+{
+  "run": {
+    "objective": "Inspect this repository",
+    "entry_point": "project_run",
+    "budget_profile_id": "budget-a",
+    "agent_definition_id": "agent-a",
+    "agent_revision": 1,
+    "support_case": null,
+    "model_bindings": [
+      {
+        "slot_id": "root",
+        "role": "root",
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "parent_slot_id": null,
+        "selection": null,
+        "purpose": "general"
+      },
+      {
+        "slot_id": "reviewer",
+        "role": "reviewer",
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "parent_slot_id": "root",
+        "selection": null,
+        "purpose": "review"
+      },
+      {
+        "slot_id": "verifier",
+        "role": "verifier",
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "parent_slot_id": "root",
+        "selection": null,
+        "purpose": "verification"
+      }
+    ],
+    "workspace": {
+      "cloud_workspace_id": "workspace-a",
+      "attachment_id": "attachment-a",
+      "attachment_revision": 1,
+      "input_revision_id": "revision-a",
+      "specification_id": null,
+      "specification_digest": null,
+      "environment_revision": null,
+      "execution_mode": "interactive",
+      "work_kind": "general",
+      "work_authorization_id": null
+    }
+  },
+  "selection": {
+    "repository_id": "repo-a",
+    "repository_revision": 1,
+    "base_ref": "refs/heads/main",
+    "expected_base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "mode": "inspect"
+  },
+  "entry": {
+    "selection": {
+      "repository_id": "repo-a",
+      "repository_revision": 1,
+      "base_ref": "refs/heads/main",
+      "expected_base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "mode": "inspect"
+    },
+    "repository_resource_id": "resource-a",
+    "repository_resource_revision": 1,
+    "connection_id": "connection-a",
+    "connection_revision": 1,
+    "object_format": "sha1",
+    "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "base_tree": "cccccccccccccccccccccccccccccccccccccccc"
+  },
+  "manifest": {
+    "repository_manifest_id": "manifest-a",
+    "manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "tenant_id": "tenant-a",
+    "application_project_id": "project-a",
+    "environment_id": "environment-a",
+    "run_id": "run-a",
+    "entries": [
+      {
+        "selection": {
+          "repository_id": "repo-a",
+          "repository_revision": 1,
+          "base_ref": "refs/heads/main",
+          "expected_base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "mode": "inspect"
+        },
+        "repository_resource_id": "resource-a",
+        "repository_resource_revision": 1,
+        "connection_id": "connection-a",
+        "connection_revision": 1,
+        "object_format": "sha1",
+        "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "base_tree": "cccccccccccccccccccccccccccccccccccccccc"
+      }
+    ]
+  },
+  "checkout": {
+    "checkout_id": "checkout-a",
+    "repository_manifest_id": "manifest-a",
+    "repository_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "repository_id": "repo-a",
+    "assignment_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "binding": {
+      "tenant_id": "tenant-a",
+      "application_project_id": "project-a",
+      "case_id": null,
+      "generation": null,
+      "task_id": "task-a",
+      "objective_revision": 1,
+      "execution_epoch": 1,
+      "recovery_generation": "recovery-a",
+      "principal_id": "principal-a",
+      "audience_id": "audience-a",
+      "project_authorization_revision": 1,
+      "run_id": "run-a"
+    },
+    "attempt_id": "attempt-a",
+    "base_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "base_tree": "cccccccccccccccccccccccccccccccccccccccc",
+    "local_branch": "refs/heads/task-a",
+    "execution_workspace_id": "execution-a",
+    "cleanup_state": "active"
+  }
+}

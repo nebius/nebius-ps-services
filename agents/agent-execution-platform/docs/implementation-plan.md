@@ -43,7 +43,10 @@ repository-to-Run vertical and independent parallel integration; W-06 completes
 governed publication/UI and W-08 qualifies recovery, isolation and resource
 limits. Preserve existing GRA and DW acceptance owners and the recorded slice
 denominator. This is selected future work, not an implemented API or a completed
-slice; current closed `RunCreate` does not accept repository selections.
+slice. The W-01 schema prerequisite is now materialized, including closed
+`RunCreate.repositories`, immutable manifests, checkout joins and generated
+contracts. Ref preview, source authority and runtime admission remain unavailable;
+static/local contract proof cannot complete a runtime acceptance criterion.
 
 Start W-01 with typed schemas, permission mapping, release identity, migration
 ownership and finite profile registry. Freeze candidate version/license closure

@@ -20,7 +20,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/protocols.json",
       "active": "contracts/protocols.json",
       "source_sha256": "240e0522ea715eb52384a74982dd2efafa469dac5ed7c44432a9db990d301643",
-      "active_sha256": "4486d2e8adec9b7e19fa9c1c28834738ac24ccd8a4af708a148bdd6624e4b701"
+      "active_sha256": "45ff1b65687cd408f064e22efd726178a045e97db58007bed3d572b3c04fd78c"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/data-model.json",
@@ -50,13 +50,13 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/implementation.json",
       "active": "contracts/implementation.json",
       "source_sha256": "d606fbaa6a1d45555f33521a1642ae4cc6487fa95b95f3dbb22fcbf52131f052",
-      "active_sha256": "38634b7c8ce8506733af3aba9b20535143768f4422fef127b2afab39d35eba7a"
+      "active_sha256": "513576865de5607f8b078e57d3325b6f82c069bd52c359090aa86712e7324997"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/acceptance.json",
       "active": "contracts/acceptance.json",
       "source_sha256": "c262eec18557b8e79e14d36dfd74eadc3dcaf3d44e9f939c9b216527f48caf40",
-      "active_sha256": "eda4ade0b08f03fc94ffb1c824b59d01176699ced187e6394c6be362375d799a"
+      "active_sha256": "277cf15dcd0f167e1c6fcaa45f0d26da401751c461da48cc3e6bd40ae936f0db"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/design-readiness.json",
@@ -110,7 +110,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/human-access.json",
       "active": "contracts/human-access.json",
       "source_sha256": "2e226e4c3088a4b7be7855fd9f4a1005036a812bdd36d7b02f9fe49bcc0ebe24",
-      "active_sha256": "3c642e411a522957f2cc9e6ee4a8ab6197030055f42546fa6e441dcb8863baef"
+      "active_sha256": "c324b6d39ba2ff2569a2ade0efc1d99034780cd13334f9f21c05f0439c90b36e"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/packaging.json",
@@ -158,7 +158,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/openapi.json",
       "active": "contracts/openapi.json",
       "source_sha256": "36f47ca5bee3f413c2d724f1459c95f9e27a77eb36029716e307662175a2a476",
-      "active_sha256": "173492c3239c7960e4bd4f5fc65e9a493bd9eb3aa12bb01cfb9922bf34d721b6"
+      "active_sha256": "cf7fc641a0d4e0649dbf43618a535ebe491acf189a432058bb12e6535ef11bcd"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/docs/nebius-capacity-planning.md",
@@ -608,7 +608,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/domain.schema.json",
       "active": "contracts/schemas/domain.schema.json",
       "source_sha256": "6f191d54137dbf830847f32504e93b8f5f7899993c35f270c4508cb1d1e15c81",
-      "active_sha256": "82fd5dbcea7115a1a70fb6fe623a90c3b772d35b6ede4dbd1cb1c4e4572e8e00"
+      "active_sha256": "f791496071c043129734cc6ca94907520dcda89de24eff8860d84de8e2238038"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/observability.schema.json",
@@ -740,7 +740,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/distributed.json",
       "active": "contracts/fixtures/distributed.json",
       "source_sha256": "987045f411ae273f6618ff490ccc17f77f9720eb574e2080c94e9d433d9c50b3",
-      "active_sha256": "b26216061f2139a2618d4d229d0b9e143c8867750b4d761ff4c4b27c35b882c4"
+      "active_sha256": "1b26411ffe3b51027a943d833df4d3ac556d6d18156754b886e2de81a0741f1d"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/administration.json",
@@ -1405,7 +1405,7 @@
     {
       "active": "contracts/behavior/repository-workspaces.md",
       "origin": "Selected repository workspace design amendment; API materialization, implementation and runtime qualification remain pending.",
-      "active_sha256": "5a4f51929a62fa3bd411b00cc45f1c5ef454bcc850a84d80617b45fc59846fc1"
+      "active_sha256": "428b197f784c656cc985bacdd26a1a7b2b1c7c04608a19c2fa94e976a9075028"
     },
     {
       "active": "contracts/research/repository-workspaces-2026-12-05.md",
@@ -1440,7 +1440,7 @@
       },
       {
         "project_relative": "tools/design-validation/README.md",
-        "sha256": "a8ac7204ab7b25934ec436cd2ddeeec4e23474c6690f8f27a43c56cb0310bdb0"
+        "sha256": "6f7e3f85fc5bfcae5e2fb3cd733fa68e7b72a40faed84d553799a2af2159ecac"
       },
       {
         "project_relative": "tools/design-validation/pyproject.toml",
@@ -1472,7 +1472,7 @@
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/fixture-registry.json",
-        "sha256": "80d26e18b885b57073561934646f1079a9d10fc9e3ff4d5949a56fd00dc5a68d"
+        "sha256": "ec961c097602ce0a3ef3e6bb12d393180df8011b8210a18d4182895055f58f67"
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/predicates/__init__.py",
@@ -1512,7 +1512,7 @@
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/predicates/distributed_validation.py",
-        "sha256": "9f222c8df438634e31d2c1894c785f6d45018454845e51d9b084ac1218935e54"
+        "sha256": "0f2d9d550cf461dbaf5179ec2cb17c6d1182d32e3312d6b33c1d182679a672d2"
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/predicates/human_access_validation.py",
@@ -1616,7 +1616,7 @@
       },
       {
         "project_relative": "tools/design-validation/tests/unit/test_validation.py",
-        "sha256": "b75a6ad281d6897e3d7291873f357530dbfc7974aee12211363877db99dde80f"
+        "sha256": "63d787ffdffd543a47ea6a65992cf1ef3805d1e8b0cee3317e6c441622c46ffd"
       },
       {
         "project_relative": "tools/design-validation/uv.lock",
@@ -1630,6 +1630,6 @@
   },
   "canonical_pair": {
     "docs/requirements.md": "005fb8be49aa518bc9dacb0ffab324392630d7dc9a81beb2d5a6e4369701c9b2",
-    "docs/design.md": "33cb66271d11013f9d949aa6948942bd9f38eecf85d928626a741e0ad8403bc2"
+    "docs/design.md": "64deb2374b588928b3c4fce0473838539c8901ecacb81ed6d6f8eb9c61325292"
   }
 }

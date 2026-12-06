@@ -6840,6 +6840,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/tenants/{tenant_id}/projects/{application_project_id}/repositories/{repository_id}/resolve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Preview exact repository refs without allocating a Run or workspace
+     * @description Read-only bounded provider observation. Require current source/read rights before and after IO; expected revision must match. No Run, checkout, budget reservation, receipt or execution grant is created. Repository execution remains unavailable until its runtime owners are qualified.
+     */
+    post: operations["resolve_repository"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6995,6 +7015,108 @@ export interface components {
       request_digest: string;
       prepared_request_digest: string;
       caching: components["schemas"]["ResolvedPromptCache"] | null;
+    };
+    RepositoryResolveRequest: {
+      expected_revision: number;
+      base_ref: components["schemas"]["RepositorySourceRef"];
+      target_ref?: components["schemas"]["RepositoryTargetRef"];
+    };
+    RepositoryResolveResponse: {
+      repository_id: string;
+      repository_revision: number;
+      /** @enum {unknown} */
+      object_format: "sha1" | "sha256";
+      base_commit: string;
+      base_tree: string;
+      target_commit?: string;
+    } & (unknown & unknown);
+    RunRepositorySelection: {
+      repository_id: string;
+      repository_revision: number;
+      base_ref: components["schemas"]["RepositorySourceRef"];
+      expected_base_commit: string;
+      /** @enum {unknown} */
+      mode: "inspect" | "propose_changes";
+      target_ref?: components["schemas"]["RepositoryTargetRef"];
+      expected_target_commit?: string;
+    } & unknown;
+    /** @description Server-owned immutable Run input. Entries have unique repository IDs; resolved commits equal the submitted expectations. The digest binds canonical manifest content excluding the digest field itself. No credentials or filesystem paths. */
+    RepositoryManifest: {
+      repository_manifest_id: string;
+      manifest_digest: string;
+      tenant_id: string;
+      application_project_id: string;
+      environment_id: string;
+      run_id: string;
+      entries: components["schemas"]["RepositoryManifestEntry"][];
+    };
+    /** @description Internal controller-owned attempt. Workspace identity is opaque, never a filesystem path. Removal requires independent quiescence and retained evidence; unknown cleanup retains custody. */
+    RepositoryCheckout: {
+      checkout_id: string;
+      repository_manifest_id: string;
+      repository_manifest_digest: string;
+      repository_id: string;
+      assignment_digest: string;
+      binding: components["schemas"]["Binding"];
+      attempt_id: string;
+      base_commit: string;
+      base_tree: string;
+      local_branch: components["schemas"]["RepositoryTargetRef"];
+      execution_workspace_id: string;
+      /** @enum {unknown} */
+      cleanup_state:
+        "active" | "cleanup_pending" | "cleanup_unknown" | "removed";
+    };
+    TaskAssignment: {
+      binding: components["schemas"]["Binding"];
+      task_group_id: string;
+      assignment_digest: string;
+      effective_bundle_digest: string;
+      dependencies: string[];
+      objective: string;
+      /** @description Existing immutable Run manifest. The assignment digest binds its exact manifest digest and only the admitted repository entries and claims. */
+      repository_manifest_id: string | null;
+      write_claims: string[];
+      conflict_domains: string[];
+      acceptance_ids: string[];
+      result_schema: string;
+      budget_reservation_id: string;
+    };
+    RepositoryTaskResult: {
+      repository_id: string;
+      assignment_digest: string;
+      base_commit: string;
+      proposed_commit: string | null;
+      proposed_tree: string | null;
+      changed_paths: string[];
+      artifact_digest: string;
+      validation_evidence_ids: string[];
+      writer_quiescence_receipt_id: string;
+      /** @enum {unknown} */
+      outcome: "change" | "verified_no_change";
+      checkout_id: string;
+    } & unknown;
+    RepositoryIntegration: {
+      repository_id: string;
+      run_id: string;
+      target_id: string;
+      base_commit: string;
+      expected_previous_head: string;
+      accepted_head: string | null;
+      lease_epoch: number;
+      ordered_result_ids: string[];
+      validation_evidence_ids: string[];
+      /** @enum {unknown} */
+      state:
+        | "pending"
+        | "verifying"
+        | "integrating"
+        | "accepted"
+        | "conflict"
+        | "partial"
+        | "failed"
+        | "reconciliation_required";
+      repository_manifest_id: string;
     };
     DecisionTaskResult: components["schemas"]["TaskResult"] & {
       specialist_assessment?: components["schemas"]["SpecialistAssessment"] & {
@@ -7893,19 +8015,6 @@ export interface components {
       negative_findings: string[];
       uncertainties: string[];
     };
-    RepositoryTaskResult: {
-      repository_id: string;
-      assignment_digest: string;
-      base_commit: string;
-      proposed_commit: string | null;
-      proposed_tree: string | null;
-      changed_paths: string[];
-      artifact_digest: string;
-      validation_evidence_ids: string[];
-      writer_quiescence_receipt_id: string;
-      /** @enum {unknown} */
-      outcome: "change" | "verified_no_change";
-    } & unknown;
     ModelBindingReference: {
       binding_id: string;
       binding_digest: string;
@@ -10966,6 +11075,8 @@ export interface components {
         | "review"
         | "verification";
     } & (unknown & unknown);
+    RepositorySourceRef: string;
+    RepositoryTargetRef: string;
     RunCreate: {
       objective: string;
       /** @enum {unknown} */
@@ -10978,6 +11089,8 @@ export interface components {
       model_bindings: components["schemas"]["RequestedModelBinding"][] &
         (unknown & unknown & unknown);
       workspace: components["schemas"]["WorkspaceRunInput"] | null;
+      /** @description Explicit repository selections. Omission means none; repository IDs must be unique even when selection fields differ. Current authority and immutable ref expectations are checked by Run admission. */
+      repositories?: components["schemas"]["RunRepositorySelection"][];
     } & (unknown & unknown);
     TaskGroup: {
       task_group_id: string;
@@ -13301,6 +13414,18 @@ export interface components {
         }[];
       };
     };
+    RepositoryManifestEntry: {
+      selection: components["schemas"]["RunRepositorySelection"];
+      repository_resource_id: string;
+      repository_resource_revision: number;
+      connection_id: string;
+      connection_revision: number;
+      /** @enum {unknown} */
+      object_format: "sha1" | "sha256";
+      base_commit: string;
+      base_tree: string;
+      target_commit?: string;
+    } & (unknown & unknown & unknown & unknown & unknown);
   };
   responses: {
     /** @description invalid_input; invalid_cursor; authentication_flow_failed */
@@ -33410,6 +33535,53 @@ export interface operations {
       410: components["responses"]["Problem410"];
       413: components["responses"]["Problem413"];
       415: components["responses"]["Problem415"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  resolve_repository: {
+    parameters: {
+      query?: never;
+      header: {
+        "X-CSRF-Token": string;
+        /** @description SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization. */
+        "X-AEP-Contract-Identity": string;
+      };
+      path: {
+        tenant_id: string;
+        application_project_id: string;
+        repository_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RepositoryResolveRequest"];
+      };
+    };
+    responses: {
+      /** @description Observed repository revision and immutable object identities; no admission grant. */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RepositoryResolveResponse"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
       422: components["responses"]["Problem422"];
       429: components["responses"]["Problem429"];
       500: components["responses"]["Problem500"];
