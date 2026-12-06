@@ -86,7 +86,13 @@ profiles share explicit release ownership and source pins. Logical lifecycle
 steps remain separate from Helm releases; retained namespace/Lease/receipt custody
 remains outside ordinary chart cleanup. The candidate compiler checks expanded
 prerequisites, selected artifacts, values, worker-build coexistence and rendered
-placement. These checks do not authenticate a release or qualify installation.
+placement. These structural checks do not authenticate a release or qualify installation.
+
+The separate [product-release preview](docs/development/installation-preview.md)
+authenticates complete original configuration/release inputs, binds the selected
+archive and values, and runs local Helm rendering followed by resource ownership
+checks. It previews one first-party release without querying or changing a target.
+Its result does not qualify upstream dependencies, installation or activation.
 
 The former standalone foundation/worker charts and private foundation writer have
 been retired. Their focused and native results remain predecessor evidence.

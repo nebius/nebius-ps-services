@@ -11,6 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from tests.fixtures.retained_release_catalogs import catalog_bytes
 
 from ai_support import release_inventory
 from ai_support.contracts import ContractRegistry, canonical_json, strict_json
@@ -39,8 +40,7 @@ def inputs(tmp_path):
         "public_key_pem": (CORPUS / "manifest-public.pem").read_bytes(),
         "bundle_bytes": bundle,
         "cosign_executable": tmp_path / "no-tool",
-        "packaging_catalog_bytes": (ROOT / "docs/contracts/packaging.json").read_bytes(),
-        "deployment_catalog_bytes": (ROOT / "docs/contracts/deployment.json").read_bytes(),
+        **catalog_bytes(),
         # The immutable signed release binds its original schema, not today's source.
         "configuration_schema_bytes": (CORPUS / "configuration-schema.json").read_bytes(),
     }
@@ -104,7 +104,7 @@ def static_release_errors(manifest, packaging):
     return module.release_errors(manifest, packaging)
 
 
-def test_current_declared_inventory_is_detached_and_explicitly_unqualified(unit_inputs):
+def test_retained_declared_inventory_is_detached_and_explicitly_unqualified(unit_inputs):
     before = copy.deepcopy(unit_inputs)
     result = release_inventory.verify_release_inventory(
         **unit_inputs, cancel_event=threading.Event()

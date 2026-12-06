@@ -18,7 +18,7 @@ class ChartPreviewError(ValueError):
 
 
 class ChartPreviewProcess:
-    def __init__(self, root: Path, *, release_name: str, namespace: str):
+    def __init__(self, root: Path, *, release_name: str, namespace: str, kubernetes_version: str):
         import re
 
         if (
@@ -29,10 +29,14 @@ class ChartPreviewProcess:
             )
             or len(release_name) > 53
             or len(namespace) > 63
+            or type(kubernetes_version) is not str
+            or re.fullmatch(r"[1-9][0-9]*\.[0-9]+\.[0-9]+", kubernetes_version) is None
+            or len(kubernetes_version) > 32
         ):
             raise ValueError("chart_preview_coordinates")
         self.root = root
         self.release_name, self.namespace = release_name, namespace
+        self.kubernetes_version = kubernetes_version
         self.child: subprocess.Popen | None = None
         self.started = False
         self.spawn_failed = False
@@ -95,6 +99,9 @@ class ChartPreviewProcess:
                 self.namespace,
                 "--values",
                 str(self.root / "values.json"),
+                "--kube-version",
+                self.kubernetes_version,
+                "--dry-run=client",
             ),
         }[operation]
         environment = {

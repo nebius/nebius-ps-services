@@ -37,6 +37,7 @@ agent-runtime = [
 
 [dependency-groups]
 dev = [
+  "aep-deployment",
   "pytest>=9.1.1,<10",
   "pytest-cov>=7.1,<8",
   "pytest-socket>=0.8.1,<0.9",
@@ -49,6 +50,9 @@ dev = [
   "types-jsonschema>=4.25,<5",
   "types-PyYAML>=6.0,<7",
 ]
+
+[tool.uv.sources]
+aep-deployment = { path = "deployment", editable = false }
 
 
 [tool.setuptools]

@@ -3,6 +3,37 @@ revision = 5
 requires-python = ">=3.12, <3.14"
 
 [[package]]
+name = "aep-deployment"
+source = { directory = "deployment" }
+dependencies = [
+    { name = "cryptography" },
+    { name = "jsonschema" },
+    { name = "psycopg", extra = ["binary"] },
+    { name = "rfc8785" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "cryptography", specifier = ">=46,<49" },
+    { name = "jsonschema", specifier = ">=4.25,<5" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
+    { name = "rfc8785", specifier = ">=0.1.4,<0.2" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "build", specifier = ">=1.2.0,<2.0.0" },
+    { name = "mypy", specifier = ">=1.11.0,<2.0.0" },
+    { name = "pip-audit", specifier = ">=2.7.0,<3.0.0" },
+    { name = "pytest", specifier = ">=9.1.1,<10" },
+    { name = "pytest-cov", specifier = ">=7.1,<8" },
+    { name = "pytest-socket", specifier = ">=0.8.1,<0.9" },
+    { name = "ruff", specifier = ">=0.6.0,<1.0.0" },
+    { name = "setuptools-scm", specifier = ">=10.3.4,<11.0.0" },
+    { name = "types-jsonschema", specifier = ">=4.25,<5" },
+]
+
+[[package]]
 name = "agent-execution-platform"
 source = { editable = "." }
 dependencies = [
@@ -28,6 +59,7 @@ agent-runtime = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "aep-deployment" },
     { name = "build" },
     { name = "mypy" },
     { name = "pip-audit" },
@@ -61,6 +93,7 @@ provides-extras = ["agent-runtime"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "aep-deployment", directory = "deployment" },
     { name = "build", specifier = ">=1.2.0,<2.0.0" },
     { name = "mypy", specifier = ">=1.11.0,<2.0.0" },
     { name = "pip-audit", specifier = ">=2.7.0,<3.0.0" },

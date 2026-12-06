@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Join original configuration/release signatures, complete candidate inputs,
+  selected product-chart bytes and bounded local rendering in a read-only preview.
+  Check resource attribution and preserve unresolved verifier/renderer custody
+  across cancellation; keep installation and runtime admission unavailable.
+
 - Materialize the single product chart and release/step installation contracts,
   source-bound values, retained worker builds and resource placement checks.
   Preserve the pending worker handoff and bounded preview/capture primitives;

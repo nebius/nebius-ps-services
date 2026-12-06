@@ -57,7 +57,9 @@ def harness(tmp_path, monkeypatch):
     monkeypatch.setattr(owner.os, "killpg", signal)
     monkeypatch.setattr(owner, "monotonic", lambda: state.clock)
     monkeypatch.setattr(owner.asyncio, "sleep", sleep)
-    state.process = owner.ChartPreviewProcess(tmp_path, release_name="product", namespace="control")
+    state.process = owner.ChartPreviewProcess(
+        tmp_path, release_name="product", namespace="control", kubernetes_version="1.35.0"
+    )
     return state
 
 
@@ -83,6 +85,8 @@ def test_environment_is_closed_and_commands_are_exactly_once(harness, monkeypatc
         assert options["env"]["HELM_PLUGINS"].endswith("/no-plugins")
         assert options["env"]["KUBECONFIG"].endswith("/no-cluster")
     assert harness.process._output is None
+    args = harness.commands[-1][0]
+    assert args[-3:] == ("--kube-version", "1.35.0", "--dry-run=client")
 
 
 def test_direct_child_exit_with_active_group_never_satisfies_quiescence(harness):

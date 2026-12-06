@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
+from tests.fixtures.retained_release_catalogs import catalog_bytes
 
 from ai_support import configuration_artifacts as owner
 from ai_support.contracts import DATA, canonical_json, strict_json
@@ -139,8 +140,8 @@ def inputs(tmp_path, monkeypatch):
         del payload["spec"][name]
     arguments = {
         "cosign_executable": tmp_path / "missing",
-        "packaging_catalog_bytes": (ROOT / "docs/contracts/packaging.json").read_bytes(),
-        "deployment_catalog_bytes": (ROOT / "docs/contracts/deployment.json").read_bytes(),
+        # Current configuration/schema composition with the retained release generation.
+        **catalog_bytes(),
     }
     configuration(arguments, payload)
     release(arguments, (DATA / "schemas/domain.schema.json").read_bytes())
