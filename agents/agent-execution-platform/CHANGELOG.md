@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Add saved-agent tool-setup navigation, private context recovery after reload
+  and exact-agent return to Capabilities. Preserve draft/setup revision checks,
+  unchanged uncertain retries and current access boundaries; withhold tool
+  controls for stale drafts. Keep installed-version selection unavailable.
+
 - Save and recover principal-private agent tool-setup context with current
   permissions, exact draft pins, independent setup revision checks and immutable
   retries. Migration 50 adds empty forced-RLS storage. Reject asserted installed

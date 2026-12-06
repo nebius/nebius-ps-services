@@ -17,6 +17,10 @@ const names = [
   "WorkspaceAgentAttachmentUpdate",
   "WorkspaceAgentAttachment",
   "WorkspaceExecutionBinding",
+  "AgentToolSetupContext",
+  "AgentToolSetupWrite",
+  "AgentToolSetupRecord",
+  "AgentToolInstallationReference",
 ];
 const ajv = new Ajv2020({
   strict: false,

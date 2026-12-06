@@ -30,6 +30,8 @@ const specialistNames = [
   "AgentDefinitionCommand",
   "AgentDefinition",
   "AgentDefinitionPage",
+  "AgentToolSetupWrite",
+  "AgentToolSetupRecord",
   "AgentProfileReference",
   "AgentProfile",
   "AgentProfilePage",

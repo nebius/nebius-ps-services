@@ -1042,10 +1042,24 @@ describe("PC20 deterministic client generation", () => {
       ),
     ).toEqual(["CancellationReceipt", "CaseControl"]);
     expect(cancellationClosure).toHaveLength(186);
+    const toolSetupClosure = referenceClosure(definitions, [
+      ...cancellationClosure,
+      "AgentToolSetupWrite",
+      "AgentToolSetupRecord",
+    ]);
+    expect(
+      toolSetupClosure.filter((name) => !cancellationClosure.includes(name)),
+    ).toEqual([
+      "AgentToolInstallationReference",
+      "AgentToolSetupContext",
+      "AgentToolSetupRecord",
+      "AgentToolSetupWrite",
+    ]);
+    expect(toolSetupClosure).toHaveLength(190);
     const generated = object(runtimeSchema.$defs);
-    expect(Object.keys(generated).sort()).toEqual(cancellationClosure);
+    expect(Object.keys(generated).sort()).toEqual(toolSetupClosure);
     expect(runtimeSchema.$schema).toBe(canonical.$schema);
-    for (const name of cancellationClosure)
+    for (const name of toolSetupClosure)
       expect(generated[name]).toStrictEqual(definitions[name]);
   });
 

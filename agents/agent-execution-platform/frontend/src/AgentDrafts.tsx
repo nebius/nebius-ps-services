@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { AgentDraftSteps } from "./AgentDraftSteps";
 import { AgentDraftCapabilities } from "./AgentDraftCapabilities";
+import { AgentToolSetupAction } from "./AgentToolSetupAction";
+import { opaqueIdentity } from "./lib/session-outcomes";
 import type { SessionView } from "./lib/contracts";
 import { isRetryWindowOpen, RequestError } from "./lib/session";
 import type { createSessionClient, RetryWindow } from "./lib/session";
@@ -73,10 +75,12 @@ export function AgentDrafts({
   client,
   session,
   refreshAccess,
+  requestedAgentId,
 }: {
   client: ReturnType<typeof createSessionClient>;
   session: SessionView;
   refreshAccess: () => Promise<void>;
+  requestedAgentId?: string;
 }) {
   const permissions = session.project_permissions;
   const canRead =
@@ -201,7 +205,10 @@ export function AgentDrafts({
               (result.items.length === 0 || result.next_cursor === cursor))
           )
             throw new Error("Invalid agent page");
-          if (version.current === admitted) setPage(result);
+          if (version.current === admitted) {
+            setPage(result);
+            if (requestedAgentId) void open(requestedAgentId, true);
+          }
         })
         .catch(() => {
           if (version.current === admitted)
@@ -217,7 +224,16 @@ export function AgentDrafts({
       window.removeEventListener("pagehide", invalidateRetry);
       window.removeEventListener("pageshow", invalidateRetry);
     };
-  }, [client, session, scope, cursor, base, canRead, refresh]);
+  }, [
+    client,
+    session,
+    scope,
+    cursor,
+    base,
+    canRead,
+    refresh,
+    requestedAgentId,
+  ]);
 
   useEffect(() => {
     const update = () =>
@@ -263,8 +279,12 @@ export function AgentDrafts({
     optionsRefresh,
   ]);
 
-  async function open(identity: string) {
+  async function open(identity: string, resumeTools = false) {
     if (working.current || !canRead || unavailable) return;
+    if (!opaqueIdentity(identity)) {
+      setMessage("This agent reference is unavailable.");
+      return;
+    }
     const sameAgent = agent?.agent_definition_id === identity;
     const knownRevision = Math.max(
       sameAgent ? agent.revision : 0,
@@ -321,7 +341,7 @@ export function AgentDrafts({
       setCapabilities(savedDraftCapabilities(record.settings));
       setPending(null);
       setCheckNeedsRefresh(false);
-      setStep("purpose");
+      setStep(resumeTools ? "capabilities" : "purpose");
       if (pending)
         setMessage(
           observedDisabled
@@ -1044,6 +1064,28 @@ export function AgentDrafts({
                       </dd>
                     </dl>
                     {step === "capabilities" && (
+                      <AgentToolSetupAction
+                        key={JSON.stringify([
+                          scope,
+                          agent.agent_definition_id,
+                          agent.revision,
+                        ])}
+                        client={client}
+                        session={session}
+                        agent={agent}
+                        disabled={
+                          editingBlocked ||
+                          unsaved ||
+                          checkBlocked ||
+                          !canManage
+                        }
+                        lockEditor={(locked) => {
+                          working.current = locked;
+                          setBusy(locked);
+                        }}
+                      />
+                    )}
+                    {step === "capabilities" && (
                       <AgentDraftCapabilities
                         settings={settings}
                         onChange={setSettings}
@@ -1268,7 +1310,11 @@ export function AgentDrafts({
                     Back to purpose
                   </button>
                   {step === "capabilities" ? (
-                    <button type="button" onClick={() => advance("review")}>
+                    <button
+                      type="button"
+                      disabled={editingBlocked}
+                      onClick={() => advance("review")}
+                    >
                       Review draft
                     </button>
                   ) : (

@@ -93,6 +93,7 @@ function Child() {
 async function setup(
   response: (url: URL, init?: RequestInit) => Promise<Response>,
   bootstrap = session,
+  initialPath = "/execution",
 ) {
   vi.stubGlobal(
     "fetch",
@@ -115,7 +116,7 @@ async function setup(
         children: [{ path: "*", element: <Child /> }],
       },
     ],
-    { initialEntries: ["/execution"] },
+    { initialEntries: [initialPath] },
   );
   routers.push(router);
   render(
@@ -124,6 +125,7 @@ async function setup(
     </QueryClientProvider>,
   );
   await screen.findByRole("option", { name: "project-one" });
+  return router;
 }
 afterEach(() => {
   cleanup();
@@ -132,6 +134,30 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+it.each(["", "/tool-setup"])(
+  "retains the exact agent return route after explicit project selection %s",
+  async (suffix) => {
+    const path =
+      "/t/tenant-one/p/project-one/execution/agents/agent-one" + suffix;
+    const router = await setup(
+      async () => json({ items: [project("project-one")], next_cursor: null }),
+      (selected) => {
+        const value = session(selected);
+        value.project_permissions?.permissions.push("project.agents.read");
+        return value;
+      },
+      path,
+    );
+    fireEvent.change(screen.getByRole("combobox", { name: "Project" }), {
+      target: { value: "project-one" },
+    });
+    await waitFor(() =>
+      expect(screen.queryByText("Refreshing access…")).not.toBeInTheDocument(),
+    );
+    expect(router.state.location.pathname).toBe(path);
+  },
+);
 
 it("blocks a new project request after an unconfirmed create", async () => {
   const keys: string[] = [];

@@ -629,6 +629,7 @@ export function createSessionClient(
       value: unknown,
       retryKey: string,
       signal?: AbortSignal,
+      method: "POST" | "PUT" = "POST",
     ): Promise<ResponseResult<T>> {
       if (!current) throw new Error("Session required");
       if (!/^[A-Za-z0-9_.~-]{16,128}$/.test(retryKey))
@@ -637,7 +638,7 @@ export function createSessionClient(
       return (await request(
         path,
         {
-          method: "POST",
+          method,
           redirect: "error",
           signal,
           headers: {

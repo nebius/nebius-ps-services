@@ -11524,7 +11524,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-035 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=48 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=49 -->
 ### FEAT-036: Web UI and agent workspace
 
 The empty private workspace suspension consumer implements the selected command,
@@ -12223,6 +12223,44 @@ They do not implement start/setup transactions, allocate workspaces, install too
 qualify models or grant runtime authority. Full WT-01/03/04/06/16 and program
 acceptance remain open; FEAT-036 remains ready/unassessed. See
 [authoring contract coverage](development/authoring-contracts.md).
+
+#### Saved tool-setup browser handoff — 2026-12-06
+
+The saved agent Capabilities step now observes and saves the principal-private
+context through the canonical GET/PUT owner before exposing project-tool
+navigation. Unchanged current context needs no mutation; uncertain saves retain
+the original key/body and advertised retry window. Pending setup locks draft
+editing. Current access loss clears protected content and fences late responses.
+The consumer validates exact actor, tenant, project, agent and draft pins using
+two canonical schemas and their four-definition reference closure; generated
+browser inventory grows from 186 to 190 definitions without changing the API.
+
+The dedicated project route recovers context and the current draft. It reuses
+existing quarantine upload, identity-intent and connection-reservation controls.
+Stale drafts suppress setup controls and require explicit review and a fresh
+context save. Reload requires deliberate project selection and retains only the
+exact authorized route. Return opens the same agent at Capabilities; route
+headings receive focus on entry. No installed-version or automatic-selection
+success is represented.
+
+The focused suites pass 125 editor/navigation, 188 shared session and existing
+consumer, and 228 canonical contract cases. Production typecheck/build pass.
+A frozen Chromium/HTTPS/PostgreSQL trial at 320, 390, 1024 and 1440 pixels proves
+original context save, reload, exact-agent return, draft revision, stale-context
+refusal and explicit renewal. Independent SQL verifies four setup records at
+revision two, eight exact immutable draft revisions, no active pointers and
+unchanged commands, workspaces and connections. Source/build identity and owned
+resource cleanup are checked separately.
+
+The first browser trial established persisted effects but screenshot inspection
+found retained scroll position on route entry. Two focused regressions failed
+before the route-focus repair; a fresh fixture and browser replay now prove
+visible heading focus and no horizontal overflow. The earlier result is retained.
+Identity/grants, four initial inert drafts and static SPA serving are declared
+fixture setup, not deployed-server or issuer qualification. This is the saved
+context subset of S104/W-06-C-WT. Full authoring, I20 usability, installed-version
+selection and execution remain open; FEAT-036 stays ready/unassessed. See
+[saved agent tool setup](development/agent-tool-setup.md).
 
 <!-- /FEATURE: FEAT-036 -->
 

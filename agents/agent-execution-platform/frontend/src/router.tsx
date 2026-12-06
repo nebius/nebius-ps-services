@@ -2,6 +2,7 @@ import { createBrowserRouter } from "react-router";
 import { FederationSettings } from "./FederationSettings";
 import { FoundationPage } from "./FoundationPage";
 import { ProductLanding } from "./ProductLanding";
+import { AgentDraftPage, AgentToolSetupPage } from "./AgentToolSetupPage";
 import { ProjectAccess } from "./ProjectAccess";
 import { ProjectLifecycle } from "./ProjectLifecycle";
 import { SupportTickets } from "./SupportTickets";
@@ -33,6 +34,14 @@ export const routes = [
       {
         path: "t/:tenantId/p/:projectId/execution",
         element: <ProductLanding area="execution" />,
+      },
+      {
+        path: "t/:tenantId/p/:projectId/execution/agents/:agentId",
+        element: <AgentDraftPage />,
+      },
+      {
+        path: "t/:tenantId/p/:projectId/execution/agents/:agentId/tool-setup",
+        element: <AgentToolSetupPage />,
       },
       {
         path: "t/:tenantId/p/:projectId/support",

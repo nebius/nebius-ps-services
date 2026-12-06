@@ -2043,6 +2043,85 @@
       ],
       "additionalProperties": false
     },
+    "AgentToolInstallationReference": {
+      "type": "object",
+      "properties": {
+        "installation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": { "type": "integer", "minimum": 1 },
+        "package_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      },
+      "required": ["installation_id", "revision", "package_digest"],
+      "additionalProperties": false
+    },
+    "AgentToolSetupContext": {
+      "type": "object",
+      "properties": {
+        "agent_definition_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "expected_revision": { "type": "integer", "minimum": 1 },
+        "candidate_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "return_step": { "const": "tools_and_knowledge" },
+        "installation": {
+          "anyOf": [
+            { "$ref": "#/$defs/AgentToolInstallationReference" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": [
+        "agent_definition_id",
+        "expected_revision",
+        "candidate_digest",
+        "return_step",
+        "installation"
+      ],
+      "additionalProperties": false,
+      "description": "Exact draft and optional installed version returned by existing project Tools operations. A navigation/recovery reference, never authority or automatic agent selection."
+    },
+    "AgentToolSetupRecord": {
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "initiating_principal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "setup_revision": { "type": "integer", "minimum": 1 },
+        "context": { "$ref": "#/$defs/AgentToolSetupContext" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tenant_id",
+        "application_project_id",
+        "initiating_principal_id",
+        "setup_revision",
+        "context",
+        "updated_at"
+      ],
+      "additionalProperties": false
+    },
+    "AgentToolSetupWrite": {
+      "type": "object",
+      "properties": {
+        "expected_setup_revision": { "type": "integer", "minimum": 0 },
+        "context": { "$ref": "#/$defs/AgentToolSetupContext" }
+      },
+      "required": ["expected_setup_revision", "context"],
+      "additionalProperties": false
+    },
     "Artifact": {
       "type": "object",
       "properties": {

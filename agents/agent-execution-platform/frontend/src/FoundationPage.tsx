@@ -21,6 +21,7 @@ import {
 import type { RetryWindow } from "./lib/session";
 
 import { supportSelectionPath } from "./lib/support-tickets";
+import { toolSetupSelectionPath } from "./lib/agent-tool-setup";
 import {
   federationSettingsPath,
   isFederationIdentity,
@@ -223,7 +224,8 @@ export function FoundationPage() {
         setSession(value);
         setMessage("");
         void navigate(
-          supportSelectionPath(location.pathname, value, project) ??
+          toolSetupSelectionPath(location.pathname, value, project) ??
+            supportSelectionPath(location.pathname, value, project) ??
             areaPath("execution", value, project),
         );
       }
