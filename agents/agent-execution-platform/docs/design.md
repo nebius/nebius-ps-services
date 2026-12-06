@@ -11092,7 +11092,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-035 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=42 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=44 -->
 ### FEAT-036: Web UI and agent workspace
 
 #### Requirements Covered
@@ -11690,6 +11690,51 @@ status test was corrected to await its enabled control, then all affected tests
 passed. Backend and final UI/security reviews have no confirmed findings.
 The frozen browser journey and independent SQL effects are recorded in FEAT-020;
 these checks do not establish broader execution or deployed provider acceptance.
+
+#### Project role provenance and assignment review — implemented local contribution
+
+The project access catalog contains both built-in and tenant-owned custom project
+roles. Present it as Project roles. Expose role type, exact role identifier,
+project scope and displayed definition revision in discovery, grant review and
+assignment/revocation details, so duplicate names do not obscure the selected
+identity. Keep assignment identifier/revision distinct from role identifier and
+definition revision. Do not mislabel an undiscovered role as built-in. Definition
+editing remains with the tenant-owned role workflow.
+
+Use the existing AccessRole DTO and grant/revoke API without new authority or a
+compatibility path. Grant submits the selected role ID; the displayed definition
+revision is not a revision pin or a new CAS precondition. Explain that assignments
+follow the current definition. Preserve exact tenant/project validation, current
+project.access.manage, permission-loss teardown, pagination/name-cache bounds and
+the shared unknown-command barrier.
+
+Verify duplicate built-in/custom display names through exact-ID grant/revoke
+requests, foreign-tenant/tenant-scope refusal and permission loss. A frozen local
+browser trial should create the custom definition through its actual tenant API
+owner during declared fixture setup, then grant and revoke through the project
+UI with independent SQL verification. This is a bounded S147 assignment-flow
+contribution, not full W-07, effective-access inventory or deployment acceptance.
+
+The ProjectAccess consumer now implements this display contract without changing
+API commands or backend authority. The duplicate-name regression failed before
+implementation; 192 focused UI/adapter/session checks and 42 native project/custom
+role checks pass. Production build/type checks, native frontend lint and formatting,
+changed-scope Markdown, code/security review and alignment pass with existing
+unrelated warnings. Foreign roles remain rejected and permission loss clears the
+selected custom role details.
+
+A frozen 1517-input production-build browser journey discovered builtin Approver
+revision 1 and tenant-custom Approver revision 2, reviewed the exact custom ID,
+granted it and revoked its exact assignment through the project UI. Independent
+SQL found the intended assignment added and removed, two matching project journal
+and receipt transitions, and unchanged role definitions, tenant journals, groups
+and memberships. Assignment revision 1 remained distinct from definition revision
+2. The 390-pixel view had no overflow, Web Storage entries or page errors; fixture
+owners were independently confirmed closed. A read-only verifier assumption about
+outbox metadata was corrected against the existing journal owner without product
+intervention. The setup group's lack of members makes this display/identity proof,
+not effective-access qualification. The [project access guide](development/project-access-ui.md)
+retains the local boundary; full S147/W-07 and deployment remain open.
 
 <!-- /FEATURE: FEAT-036 -->
 

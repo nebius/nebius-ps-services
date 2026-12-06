@@ -780,7 +780,7 @@ membership add/remove/re-add workflow. That candidate predates group editing and
 later contract changes; its evidence remains separate from the newer combined trial.
 
 The [Groups and Roles panel](docs/development/project-access-ui.md) lets project
-administrators discover named project-owned groups and built-in roles, create or
+administrators discover named project-owned groups, built-in and tenant custom roles, create or
 rename groups, grant or revoke roles, and add or remove named members. Bounded
 member lists and literal candidate searches use the same command owner and
 current-access checks. It preserves unconfirmed commands across navigation;
@@ -788,6 +788,9 @@ after a confirmed change, select a freshly discovered group to read its current
 members. Component and contract checks pass. A separately frozen build also
 passes the actual local browser/API/PostgreSQL group, role and membership
 workflow; complete IAM and deployment qualification remain pending.
+Role discovery and grant/revoke review show exact identifiers, role type, scope
+and displayed definition revision. Duplicate names remain distinguishable;
+assignment ID/revision are separate, and role definitions are not revision-pinned.
 
 The broader W-01 milestone and subsequent phases in the
 [implementation plan](docs/implementation-plan.md) remain incomplete. Kubernetes

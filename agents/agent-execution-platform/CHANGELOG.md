@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Distinguish built-in and tenant-custom project roles in discovery and
+  grant/revoke review. Show exact role ID, scope and displayed definition
+  revision alongside separate assignment ID/revision so duplicate names remain
+  unambiguous. Assignment commands continue using role identity and current
+  definitions; the displayed revision is not a new pin or CAS precondition.
+
 - Add reviewed local disablement for never-active project model connections.
   Current model authority and exact revision/digest bind an immutable operation,
   audit/outbox pair, retry receipt and sticky disabled head. Migration 43 checks

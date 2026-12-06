@@ -61,6 +61,17 @@ const catalogLabel = {
 // Each catalog remains forward-pageable; this is a name cache, not a reachability limit.
 const NAME_CACHE_LIMIT = 200;
 
+function RoleIdentity({ role }: { role: AccessRole }) {
+  return (
+    <>
+      <p>Role type: {role.kind === "builtin" ? "Built-in" : "Tenant custom"}</p>
+      <p>Role identifier: {role.role_id}</p>
+      <p>Role scope: Project</p>
+      <p>Displayed role revision: {role.revision}</p>
+    </>
+  );
+}
+
 export function ProjectAccess() {
   const context = useOutletContext<WorkspaceContext>();
   const { tenantId, projectId } = useParams();
@@ -550,8 +561,8 @@ function AccessPanel({
       </p>
       <p>
         Names may repeat. Open details beside a discovered name to distinguish
-        groups. Only recent discovered names are retained; load the relevant
-        catalog page if an assignment name is unavailable.
+        groups and roles. Only recent discovered names are retained; load the
+        relevant catalog page if an assignment name is unavailable.
       </p>
       <p>
         Select a discovered group to view its members. After a change, select a
@@ -687,8 +698,11 @@ function AccessPanel({
               }}
             />
           )}
-          <section aria-label="Built-in project roles">
-            <h3>Built-in project roles</h3>
+          <section aria-label="Project roles">
+            <h3>Project roles</h3>
+            <p>
+              Tenant custom role definitions are managed in tenant Settings.
+            </p>
             <ul>
               {(pages.roles?.items as AccessRole[] | undefined)?.map((item) => (
                 <li key={item.role_id}>
@@ -702,6 +716,13 @@ function AccessPanel({
                   >
                     {item.name}
                   </button>
+                  <details>
+                    <summary>
+                      {item.kind === "builtin" ? "Built-in" : "Tenant custom"}{" "}
+                      role details for {item.name}
+                    </summary>
+                    <RoleIdentity role={item} />
+                  </details>
                   <p>Permissions: {item.permissions.join(", ") || "None"}</p>
                 </li>
               ))}
@@ -713,6 +734,11 @@ function AccessPanel({
               <h3>
                 Grant {role.name} to {group.name}
               </h3>
+              <RoleIdentity role={role} />
+              <p>
+                Assignments follow the current role definition; the displayed
+                revision is not pinned.
+              </p>
               <p>Permissions: {role.permissions.join(", ") || "None"}</p>
               <button
                 type="button"
@@ -747,6 +773,8 @@ function AccessPanel({
                           </summary>
                           <p>Group identifier: {namedGroup.group_id}</p>
                           <p>Assignment identifier: {item.assignment_id}</p>
+                          <p>Assignment revision: {item.revision}</p>
+                          <RoleIdentity role={namedRole} />
                         </details>
                         <button
                           type="button"
@@ -775,6 +803,11 @@ function AccessPanel({
               <h3>
                 Revoke {revocation.role.name} from {revocation.group.name}
               </h3>
+              <RoleIdentity role={revocation.role} />
+              <p>
+                Assignment identifier: {revocation.assignment.assignment_id}
+              </p>
+              <p>Assignment revision: {revocation.assignment.revision}</p>
               <p>
                 Permissions: {revocation.role.permissions.join(", ") || "None"}
               </p>

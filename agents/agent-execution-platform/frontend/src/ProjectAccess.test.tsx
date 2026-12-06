@@ -1167,3 +1167,160 @@ it.each(["refresh", "logout"] as const)(
     ).not.toBeInTheDocument();
   },
 );
+it("distinguishes duplicate built-in and custom roles through exact grant and revocation review", async () => {
+  const custom: AccessRole = {
+    ...role,
+    tenant_id: "tenant",
+    role_id: "custom-approver",
+    kind: "custom",
+    revision: 4,
+  };
+  const selected = { ...assignment, role_id: custom.role_id };
+  let assigned = false;
+  const state = await setup({
+    list: (catalog) =>
+      catalog === "roles"
+        ? { items: [role, custom], next_cursor: null }
+        : catalog === "role-assignments"
+          ? { items: assigned ? [selected] : [], next_cursor: null }
+          : undefined,
+    post: (write) => {
+      if (write.path.endsWith("/revoke")) {
+        assigned = false;
+        return json(
+          {
+            resource_id: selected.assignment_id,
+            revision: 2,
+            authorization_revision: 2,
+          },
+          200,
+          base + "/role-assignments/assignment",
+          true,
+        );
+      }
+      assigned = true;
+      return json(selected, 200, base + "/role-assignments/assignment", true);
+    },
+  });
+  await selectGroup();
+  const catalog = screen.getByRole("region", { name: "Project roles" });
+  const rows = within(catalog).getAllByRole("listitem");
+  const chosen = rows.find((row) =>
+    within(row).queryByText("Role identifier: custom-approver"),
+  )!;
+  expect(chosen).toBeDefined();
+  expect(
+    within(chosen).getByText("Role type: Tenant custom"),
+  ).toBeInTheDocument();
+  expect(
+    within(rows.find((row) => row !== chosen)!).getByText(
+      "Role type: Built-in",
+    ),
+  ).toBeInTheDocument();
+  fireEvent.click(within(chosen).getByRole("button", { name: "Approver" }));
+  const review = screen.getByRole("region", { name: "Grant review" });
+  expect(
+    within(review).getByText("Role identifier: custom-approver"),
+  ).toBeVisible();
+  expect(within(review).getByText("Role scope: Project")).toBeVisible();
+  expect(within(review).getByText("Displayed role revision: 4")).toBeVisible();
+  expect(
+    within(review).getByText(/Assignments follow the current role definition/),
+  ).toBeVisible();
+  fireEvent.click(within(review).getByRole("button", { name: "Grant role" }));
+  await waitFor(() => expect(state.writes).toHaveLength(1));
+  await ready();
+  expect(state.writes[0].body).toEqual({
+    group_id: group.group_id,
+    role_id: custom.role_id,
+    scope: group.owner_scope,
+  });
+  const assignments = screen.getByRole("region", {
+    name: "Project role assignments",
+  });
+  expect(
+    within(assignments).getByText("Role identifier: custom-approver"),
+  ).toBeInTheDocument();
+  expect(
+    within(assignments).getByText("Assignment revision: 1"),
+  ).toBeInTheDocument();
+  fireEvent.click(
+    within(assignments).getByRole("button", { name: "Review revocation" }),
+  );
+  const revocation = screen.getByRole("region", { name: "Revocation review" });
+  expect(
+    within(revocation).getByText("Role identifier: custom-approver"),
+  ).toBeVisible();
+  expect(
+    within(revocation).getByText("Assignment identifier: assignment"),
+  ).toBeVisible();
+  fireEvent.click(
+    within(revocation).getByRole("button", { name: "Revoke role" }),
+  );
+  await waitFor(() => expect(state.writes).toHaveLength(2));
+  expect(state.writes[1].path).toBe(
+    base + "/role-assignments/assignment/revoke",
+  );
+  expect(state.writes[1].body).toEqual({ expected_revision: 1 });
+});
+it.each([{ tenant_id: "foreign" }, { scope: "tenant" }])(
+  "never presents a foreign or tenant-scoped custom role %#",
+  async (change) => {
+    const invalid = {
+      ...role,
+      kind: "custom",
+      tenant_id: "tenant",
+      role_id: "foreign-custom",
+      ...change,
+    };
+    const state = await setup({
+      list: (catalog) =>
+        catalog === "roles"
+          ? { items: [invalid], next_cursor: null }
+          : undefined,
+    });
+    await ready();
+    expect(
+      screen.queryByRole("button", { name: "Approver" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Role identifier: foreign-custom"),
+    ).not.toBeInTheDocument();
+    expect(state.writes).toHaveLength(0);
+  },
+);
+it("clears selected custom-role identity details when project access is lost", async () => {
+  const custom: AccessRole = {
+    ...role,
+    kind: "custom",
+    tenant_id: "tenant",
+    role_id: "custom-review",
+    revision: 3,
+  };
+  const state = await setup({
+    list: (catalog) =>
+      catalog === "roles" ? { items: [custom], next_cursor: null } : undefined,
+  });
+  await selectGroup();
+  fireEvent.click(screen.getByRole("button", { name: "Approver" }));
+  expect(
+    within(screen.getByRole("region", { name: "Grant review" })).getByText(
+      "Role identifier: custom-review",
+    ),
+  ).toBeVisible();
+  const denied = view();
+  denied.project_permissions!.permissions = [];
+  state.setIdentity(denied);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Refresh current access and lists" }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("region", { name: "Grant review" }),
+    ).not.toBeInTheDocument(),
+  );
+  expect(
+    screen.queryByText("Role identifier: custom-review"),
+  ).not.toBeInTheDocument();
+  expect(state.writes).toHaveLength(0);
+});

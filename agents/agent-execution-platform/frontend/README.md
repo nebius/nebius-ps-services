@@ -117,3 +117,9 @@ The model configuration panel supports [reviewed draft disablement](../docs/deve
 It binds confirmation and status reads to the saved revision/digest, fences older
 reads, and retains an opaque unresolved-change barrier across navigation.
 The control applies only to configurations with no active predecessor.
+
+Project Settings presents the combined Project roles catalog with built-in and
+tenant-custom provenance, role identifiers and displayed definition revisions.
+Grant and revocation review preserve exact role and assignment identities when
+names repeat. Assignments follow current definitions; see the
+[project access guide](../docs/development/project-access-ui.md).
