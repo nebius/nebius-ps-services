@@ -14,6 +14,7 @@ pytestmark = pytest.mark.local_network
 @pytest.fixture
 def database(monkeypatch, record_testsuite_property):
     owner = importlib.import_module("ai_support.db.migrate")
+    monkeypatch.setattr(owner, "migrate_retained_workspace_lifecycle", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_extension_uploads", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_resource_reservations", lambda *_: None)
     with fixture.DatabaseFixture() as result:

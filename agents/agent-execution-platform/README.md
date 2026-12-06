@@ -423,11 +423,13 @@ actual build/install smoke, verifying exact source, sdist, wheel and installed l
 bytes. This supplies the fixed resource for subsequent configuration enforcement.
 
 The [workspace suspension API and UI](docs/development/workspace-suspension.md)
-support explicitly reviewed suspension of empty private workspaces. Migration 44
-serializes all child writers with the lifecycle fence, preserves readable
-metadata, and records an immutable operation with audit/outbox/retry evidence.
+support explicitly reviewed suspension of private workspaces with settled
+uploads and retained files/specifications. Migration 48 admits only positively
+quiescent custody and completed collection, retaining all content and charges.
+The migration 44 child-writer fence, readable metadata and immutable
+operation/audit/outbox/retry evidence remain enforced.
 Current private ownership and an explicit workspace management grant remain
-required. Populated workspaces and general runtime quiescence remain unqualified.
+required. General Run/lease quiescence, restore and deletion remain unqualified.
 
 The [workspace API](docs/development/cloud-workspaces.md) creates and lists empty
 private workspaces with owner-only metadata access, current project permissions

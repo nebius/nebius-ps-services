@@ -15,6 +15,8 @@ protocol = disablement.protocol
 @pytest.fixture
 def database(monkeypatch):
     owner = importlib.import_module("ai_support.db.migrate")
+    monkeypatch.setattr(owner, "migrate_retained_workspace_lifecycle", lambda *_: None)
+    monkeypatch.setattr(owner, "migrate_resource_reservations", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_model_connection_disablement", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_workspace_lifecycle", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_case_cancellation", lambda *_: None)

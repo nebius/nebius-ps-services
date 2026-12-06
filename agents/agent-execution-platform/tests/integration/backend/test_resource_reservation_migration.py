@@ -14,6 +14,7 @@ pytestmark = pytest.mark.local_network
 @pytest.mark.parametrize("fault", [False, True])
 def test_m47_atomic_empty_migration_and_retry(monkeypatch, record_testsuite_property, fault):
     owner = importlib.import_module("ai_support.db.migrate")
+    monkeypatch.setattr(owner, "migrate_retained_workspace_lifecycle", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_resource_reservations", lambda *_: None)
     with fixture.DatabaseFixture() as database:
         record_testsuite_property("resource_fixture_directory", str(database.directory))

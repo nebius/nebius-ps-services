@@ -1517,7 +1517,7 @@ revision remain pending.
 <!-- /FEATURE: FEAT-008 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-009 reqs=REQ-009 status=ready delivery=unassessed priority=P0 version=30 -->
+<!-- FEATURE: FEAT-009 reqs=REQ-009 status=ready delivery=unassessed priority=P0 version=32 -->
 ### FEAT-009: Cloud workspaces, sustained work and automations
 
 #### Requirements Covered
@@ -1582,6 +1582,64 @@ its scoped uncertain-create guard across navigation/access refresh; keep retry
 contents editor-local, require explicit retry within existing deadlines and do
 not replay automatically. Show empty metadata honestly. Files, sharing, accepted
 specifications and Runs retain their own later implementation boundaries.
+
+#### Retained-content private workspace suspension — 2026-12-06
+
+The selected lifecycle contribution extends the same command to the
+original owner's private workspace with retained file revisions, specifications,
+assessments and acceptances. Retain the exact initial membership and capability
+selection constraints, current management authority, reviewed file head and
+lifecycle revision. Lock the workspace before a fresh database predicate reads
+its children. Content presence does not establish activity; quota totals and
+expired attempts do not establish quiescence.
+
+Every upload attempt, including download, recovery, scan and collection, must be
+released with positive worker quiescence and spool cleanup. A retained upload
+must have verified object custody, a quiescent writer, cleaned scan execution
+and positive scanner quiescence. Its existing reserved or retained charge stays
+held. A completed collection may instead have a deleted object state and a
+released charge, including the collector's established never-sent outcome.
+Unsent admissions, uncertain writers, incomplete scans, active downloads and
+retiring collection claims refuse suspension. No timeout clears a claim.
+
+Forward migration 48 replaces the current admission predicate and the deferred
+terminal-head check; migration 44 remains historical. Preserve the immutable
+operation, exact audit/outbox binding, original owner RLS and shared workspace
+child-write fence. The transition changes only state and lifecycle revision:
+all content, accepted specification pins, file heads, quota counters and child
+history remain byte-for-byte unchanged. No provider operation or refund occurs.
+Completed unreferenced originals remain retained and charged while suspended.
+Metadata, membership and capability reads survive; content operations retain
+their active-workspace requirement. Restore remains unavailable in this subset.
+
+The existing browser review and uncertain-operation barrier consume the same
+endpoint and receipt. Its description explains retained content and the server's
+pending-work refusal. This does not claim general Run/lease quiescence, shared
+workspaces, cancellation/drain, archive, restore or deletion. Full W-06 workspace
+acceptance remains open. Verification must include actual upload/scan and
+accepted-specification producers, exact retained SQL/provider postconditions,
+pending-claim refusals, both lock winner orders, migration rollback, and current
+authority/replay checks before claiming this contribution locally verified.
+
+The retained-content subset is implemented and locally verified. Three actual
+HTTPS/PostgreSQL/versioned-object-store trials use the real source-bound scanner:
+accepted specifications with retained originals, never-sent collection, and exact
+object-version collection followed by suspension. Independent SQL and passive
+provider observations verify unchanged content, heads, charges and object versions.
+The collection trials declare a scoped eligibility-clock fixture and make no
+naturally elapsed retention-time claim. Thirty-five database cases exercise
+unsettled claims, all attempt purposes, cleanup, collection and lock ordering;
+two M48 cases verify populated upgrade/rollback/idempotency. Three historical M44
+and all 21 existing lifecycle cases pass. Ten browser-consumer cases include the
+reviewed retained file head. The native API negative control returned HTTP 409
+before the extension; the browser negative control exposed its obsolete null-head
+eligibility guard. Both pass after their owning changes.
+
+A removed scanner fixture image and unreadable image-local package modes were
+repaired at the fixture owner, with non-root import and real scanner verification.
+Those failed setup trials are separate from lifecycle proof. No product scanner
+repair, general runtime quiescence, restored content access or full workspace
+acceptance is claimed.
 
 #### Empty private workspace suspension — 2026-12-06
 

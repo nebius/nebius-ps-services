@@ -24,11 +24,11 @@ export function workspaceSuspendCommand(workspace: CloudWorkspace) {
   if (
     workspace.state !== "active" ||
     workspace.lifecycle_revision !== 0 ||
-    workspace.visibility !== "private" ||
-    workspace.head_revision_id !== null ||
-    workspace.accepted_specification_head !== null
+    workspace.visibility !== "private"
   )
-    throw new Error("Only empty private workspaces can request suspension");
+    throw new Error(
+      "Only active private workspaces can request initial suspension",
+    );
   return validate("WorkspaceLifecycleCommand", {
     action: "suspend",
     expected_head_revision_id: workspace.head_revision_id,

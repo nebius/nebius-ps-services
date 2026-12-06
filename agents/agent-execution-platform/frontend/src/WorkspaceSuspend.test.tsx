@@ -104,14 +104,15 @@ const caches: QueryClient[] = [],
 async function setup(
   write?: (index: number, success: () => Response) => Promise<Response>,
   whole = false,
+  selected: CloudWorkspace = saved,
 ) {
   const currentSession = session();
-  let current = structuredClone(saved);
+  let current = structuredClone(selected);
   const writes: { path: string; body: unknown; key: string | null }[] = [],
     reads: string[] = [];
   const location = workOperationPath(scope, operation.operation_id);
   const success = () => {
-    current = { ...saved, state: "suspended", lifecycle_revision: 1 };
+    current = { ...selected, state: "suspended", lifecycle_revision: 1 };
     return reply(operation, 202, location);
   };
   const cache = new QueryClient({
@@ -151,7 +152,7 @@ async function setup(
         client={client}
         session={currentSession}
         scope={scope}
-        workspace={saved}
+        workspace={selected}
         onConfirmed={confirmed}
       />
     ),
@@ -175,7 +176,7 @@ async function confirm() {
     await screen.findByRole("button", { name: "Review workspace suspension" }),
   );
   fireEvent.click(
-    screen.getByRole("button", { name: "Confirm workspace suspension" }),
+    await screen.findByRole("button", { name: "Confirm workspace suspension" }),
   );
 }
 afterEach(() => {
@@ -205,6 +206,39 @@ it("submits only the reviewed command, confirms retained metadata and reads stat
   expect(test.client.workspaceLifecycle(saved.cloud_workspace_id)?.state).toBe(
     "suspended",
   );
+});
+
+it("reviews and preserves retained file and accepted specification heads", async () => {
+  const retained: CloudWorkspace = {
+    ...saved,
+    head_revision_id: "files-retained",
+    accepted_specification_head: {
+      specification_id: "specification-retained",
+      revision: 2,
+      digest: "d".repeat(64),
+    },
+  };
+  const test = await setup(undefined, false, retained);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Review workspace suspension" }),
+  );
+  const review = await screen.findByRole("group", {
+    name: "Review workspace suspension",
+  });
+  expect(review).toHaveTextContent("file revision files-retained");
+  expect(review).not.toHaveTextContent("no file revision");
+  fireEvent.click(
+    screen.getByRole("button", { name: "Confirm workspace suspension" }),
+  );
+  await screen.findByText(/Workspace suspension confirmed/);
+  expect(test.writes).toHaveLength(1);
+  expect(test.writes[0].body).toEqual({
+    action: "suspend",
+    expected_head_revision_id: "files-retained",
+    expected_lifecycle_revision: 0,
+    active_work_disposition: "reject_if_active",
+  });
+  expect(test.confirmed).toHaveBeenCalledWith(retained);
 });
 
 it("retains unknown outcomes and exact body/key across an explicit retry", async () => {

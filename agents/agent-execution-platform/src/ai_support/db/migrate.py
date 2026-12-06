@@ -20,6 +20,9 @@ from ai_support.cases.message_migration import migrate_case_messages
 from ai_support.cases.migration import migrate_cases
 from ai_support.cloud_workspaces.lifecycle_migration import migrate_workspace_lifecycle
 from ai_support.cloud_workspaces.migration import migrate_cloud_workspaces
+from ai_support.cloud_workspaces.retained_lifecycle_migration import (
+    migrate_retained_workspace_lifecycle,
+)
 from ai_support.cloud_workspaces.specification_migration import migrate_workspace_specifications
 from ai_support.cloud_workspaces.specification_readiness_migration import (
     migrate_specification_readiness,
@@ -245,3 +248,4 @@ def migrate(database_urls, bindings):
                 migrate_case_cancellation(connection, ledger, runtime)
                 migrate_extension_uploads(connection, ledger, runtime)
                 migrate_resource_reservations(connection, ledger, runtime)
+                migrate_retained_workspace_lifecycle(connection, ledger, runtime)

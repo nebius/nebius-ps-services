@@ -48,11 +48,13 @@ and full page reload end this volatile state. See the
 [extension quarantine guide](../docs/development/extension-quarantine.md).
 
 The [workspace suspension control](../docs/development/workspace-suspension.md)
-reviews an empty private workspace's saved head and lifecycle revision. It needs
-an explicit management grant and server verification of no child history.
+reviews a private workspace's saved head and lifecycle revision. It needs
+an explicit management grant and server verification that every upload, scan,
+download and collection claim is settled. Files, specifications and charges
+remain retained.
 Unknown outcomes pause file/specification writes; exact retry keeps its original
 deadline, and status refresh sends no command. Confirmed metadata remains
-readable. Restore and populated-workspace suspension are not yet available.
+readable. Content operations require an active workspace; restore is unavailable.
 
 Model connections have their own tenant/project owner selector and permission
 checks. Users can create metadata drafts, inspect them, and save immutable

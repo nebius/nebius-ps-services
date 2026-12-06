@@ -1,4 +1,4 @@
-"""Atomic suspension of the current empty private workspace producer subset."""
+"""Atomic suspension of private workspace content with settled upload custody."""
 
 import hashlib
 import re
@@ -77,9 +77,7 @@ def suspend(service, request, workspace_id, command):
         or command["active_work_disposition"] != "reject_if_active"
         or command["expected_head_revision_id"] != saved["head_revision_id"]
         or command["expected_lifecycle_revision"] != saved["lifecycle_revision"]
-        or not service.db.execute("SELECT aep.workspace_empty_initial(%s,%s,%s)", scope).fetchone()[
-            0
-        ]
+        or not service.db.execute("SELECT aep.workspace_suspendable(%s,%s,%s)", scope).fetchone()[0]
     ):
         fail(409)
     selection = service.capability_selection(workspace_id)

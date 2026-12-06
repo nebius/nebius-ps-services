@@ -222,7 +222,7 @@ export function WorkspaceSuspend({
         setPending(null);
         setReview(null);
         setMessage(
-          "Suspension was refused. The workspace may contain history or pending work, or access changed.",
+          "Suspension was refused. Upload or cleanup work may still be pending, or access changed.",
         );
         return;
       }
@@ -290,9 +290,9 @@ export function WorkspaceSuspend({
     <section aria-label="Workspace suspension">
       <h5>Workspace suspension</h5>
       <p>
-        Suspension currently supports empty private workspaces. The server
-        verifies there is no file, specification, upload or dispatched-work
-        history.
+        Suspension preserves files, specifications and storage charges. The
+        server requires all upload, scan, download and cleanup work to be
+        settled.
       </p>
       {eligible && (
         <button disabled={!canReview} onClick={() => setReview(workspace)}>
@@ -303,8 +303,11 @@ export function WorkspaceSuspend({
         <div role="group" aria-label="Review workspace suspension">
           <p>
             Request suspension of {review.name}, lifecycle revision{" "}
-            {review.lifecycle_revision}, with no file revision. Existing work
-            will not be canceled. Restore is not available.
+            {review.lifecycle_revision}, with{" "}
+            {review.head_revision_id === null
+              ? "no file revision"
+              : `file revision ${review.head_revision_id}`}
+            . Existing work will not be canceled. Restore is not available.
           </p>
           <button disabled={!canReview} onClick={() => void send(false)}>
             Confirm workspace suspension

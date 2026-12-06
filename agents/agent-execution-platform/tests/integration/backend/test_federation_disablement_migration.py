@@ -15,6 +15,8 @@ pytestmark = pytest.mark.local_network
 @pytest.fixture
 def database(monkeypatch):
     owner = importlib.import_module("ai_support.db.migrate")
+    monkeypatch.setattr(owner, "migrate_retained_workspace_lifecycle", lambda *_: None)
+    monkeypatch.setattr(owner, "migrate_resource_reservations", lambda *_: None)
     # The test restores M38 through this same monkeypatch owner. A nested
     # context would restore first, then leak its saved no-op at test teardown.
     monkeypatch.setattr(owner, "migrate_federation_disablement", lambda *_: None)

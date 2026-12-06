@@ -1,17 +1,32 @@
-# Empty private workspace suspension
+# Private workspace suspension with retained content
 
 `POST /v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/lifecycle`
-accepts the canonical `WorkspaceLifecycleCommand`. Initial support is limited to
+accepts the canonical `WorkspaceLifecycleCommand`. Current support is limited to
 `suspend` and `reject_if_active`, the current private owner, an active workspace
 at lifecycle revision zero, and matching saved file head and lifecycle revision.
 The owner needs an explicit custom-role grant of `project.workspaces.manage`;
 project administration alone does not grant this permission.
 
 The server verifies the initial owner membership and empty capability selection,
-including its canonical digest, and rejects any quota, upload, attempt, file
-revision, specification, assessment or acceptance history. Even a zeroed quota
-row is outside this initial subset. A null visible head or expired upload does
-not establish quiescence. There is no remote I/O or execution cancellation.
+including its canonical digest. Retained file revisions, specification drafts,
+assessments and accepted heads are supported. The current subset permits these
+upload states only:
+
+<!-- markdownlint-disable MD013 -->
+
+| Upload history | Required durable evidence |
+| --- | --- |
+| Retained original | Verified object custody, quiescent writer, cleaned scan, positive scanner quiescence, existing reserved or retained charge |
+| Collected original | Deleted state and released charge, no committed file/reference, settled scan or never-started scan, plus the collector's never-sent proof or settled exact deletion attempt |
+| Every attempt | Released with positive worker quiescence and spool cleanup, including recovery, download and collection |
+
+<!-- markdownlint-enable MD013 -->
+
+An empty quota row is harmless. A null head, expired admission, zero quota total,
+terminal scan result or elapsed attempt deadline does not establish quiescence.
+Unsent admissions must be settled by their existing collector before suspension;
+unknown writers, incomplete cleanup and retiring collection refuse the command.
+There is no remote I/O, refund or execution cancellation during suspension.
 
 Migration 44 serializes suspension and all workspace child writes through the
 workspace row lock. Existing services acquire tenant authority, workspace,
@@ -26,8 +41,24 @@ audit/outbox records, the admission receipt, and retained metadata with state
 `suspended` and lifecycle revision one. Deferred constraints reject incomplete
 fences and journals. The head cannot be reset, deleted or created already
 suspended. Existing active file/specification head updates remain supported.
-Migration checks all predecessor lifecycle states and rolls back on unknown
-states or partial DDL failure.
+Migration 44 checked predecessor lifecycle states and initially admitted only
+empty workspaces. Forward migration 48 replaces that admission predicate and
+the deferred empty-head condition, while preserving exact previous-head guards,
+forced RLS, narrow function permissions and every child-write fence. It preserves
+all prior rows and rolls back on partial DDL failure.
+
+The transition changes only lifecycle state/revision. Every file/specification
+head, immutable revision, custody record, quota counter and completed attempt
+remains unchanged. Unreferenced completed originals stay retained and charged.
+Metadata, membership and capability reads remain available; content reads and
+writes require an active workspace. Restore is not implemented in this subset,
+so suspension is not a way to release storage. General Run/lease quiescence,
+shared workspaces, cancellation/drain, archive and deletion remain separate work.
+
+The fresh-snapshot predicate follows PostgreSQL's
+[VOLATILE function visibility](https://www.postgresql.org/docs/18/xfunc-volatility.html)
+after the shared
+[row lock](https://www.postgresql.org/docs/18/explicit-locking.html).
 
 The HTTP 202 body is a terminal `WorkOperation` with kind `workspace_lifecycle`,
 originating operation `change_workspace_lifecycle`, the exact workspace target,
@@ -52,13 +83,35 @@ reporting completion. Read epochs and remembered state/revisions prevent an old
 active response from reopening writers. Status refresh does not resend the
 command. Restore is not yet available in this subset.
 
-Native tests cover HTTPS admission/replay/status, stale commands, current
+## Retained-content verification
+
+Three native HTTPS/PostgreSQL/versioned-object-store trials use the real
+source-bound scanner. They create and accept a specification with retained
+originals, and independently exercise both never-sent and exact-version
+collection before suspension. SQL and passive provider observations confirm
+unchanged child rows, file/specification heads, object versions and charges.
+The collection trials use a scoped eligibility-clock fixture; they do not prove
+naturally elapsed retention time.
+
+Thirty-five focused database cases cover unresolved claims, all attempt purposes,
+positive cleanup, no-send collection, uncertain deletion and lock ordering.
+Two M48 cases prove populated upgrade, rollback and idempotency; three M44 cases
+retain the historical boundary. All 21 existing lifecycle cases and ten focused
+browser-consumer tests pass. The browser retains the reviewed file head for
+populated workspaces. General Run/lease quiescence, archive, restore, deletion,
+shared workspaces, full workspace acceptance and deployment qualification remain
+open.
+
+## Historical empty-workspace verification
+
+The original M44 native tests covered HTTPS admission/replay/status, stale
+commands, current
 authority, expiry after lock waits, rollback, competing writers, SQL fences and
 migration rollback. Frontend tests exercise explicit review, unknown outcomes,
 retries, late acknowledgements, canonical Locations, permission loss and stale
-metadata. These are local source checks; full SLICE-141/W-07 acceptance, populated
-workspace suspension, Run/lease quiescence, cancel-and-drain, archive, restore,
-deletion and deployment qualification remain open.
+metadata. Those results qualified only the empty private subset. The retained
+content extension and its evidence are described above; the broader qualification
+limits remain in force.
 
 The frozen local browser trial binds 1,524 source/build files. Ordinary login,
 explicit review and confirmation produced one HTTP 202 operation. Independent

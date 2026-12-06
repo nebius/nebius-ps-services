@@ -181,7 +181,7 @@ def wait_blocked(protocol, pid, count=1):
         time.sleep(0.01)
 
 
-def test_writer_winner_prevents_suspend_even_with_empty_heads(protocol):
+def test_settled_quota_writer_winner_preserves_quota_and_allows_suspend(protocol):
     workspace = create(protocol).json()
     with ThreadPoolExecutor(max_workers=1) as workers:
         with protocol.database.connect(runtime=True) as db:
@@ -189,11 +189,17 @@ def test_writer_winner_prevents_suspend_even_with_empty_heads(protocol):
             quota(db, protocol, workspace)
             pending = workers.submit(suspend, protocol, workspace)
             wait_blocked(protocol, db.info.backend_pid)
-        assert pending.result(timeout=10).status_code == 409
-    assert (
-        protocol.client.get(protocol.base + "/" + workspace["cloud_workspace_id"]).json()
-        == workspace
-    )
+        assert pending.result(timeout=10).status_code == 202
+    assert protocol.client.get(protocol.base + "/" + workspace["cloud_workspace_id"]).json() == {
+        **workspace,
+        "state": "suspended",
+        "lifecycle_revision": 1,
+    }
+    assert protocol.database.observe(
+        "SELECT limit_bytes,reserved_bytes,retained_bytes,manifest_bytes,revision_count "
+        "FROM aep.workspace_upload_quota WHERE cloud_workspace_id=%s",
+        (workspace["cloud_workspace_id"],),
+    ) == [(1048576, 0, 0, 0, 0)]
 
 
 def test_suspend_winner_fences_waiting_direct_sql_writer(protocol):
@@ -364,6 +370,6 @@ def test_initial_suspended_insert_and_wrong_selection_digest_fail_closed(protoco
                 ),
             )
             assert db.execute(
-                "SELECT aep.workspace_empty_initial(%s,%s,%s)", tuple(scope.values())
+                "SELECT aep.workspace_suspendable(%s,%s,%s)", tuple(scope.values())
             ).fetchone() == (False,)
         assert suspend(protocol, record).status_code == 409

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Extend private workspace suspension to retained files and accepted
+  specifications after positive upload, scan, download and collection quiescence.
+  Migration 48 preserves content, file/specification heads and storage charges,
+  retains the existing child-writer fence, and rejects pending or uncertain work.
+  The UI explains retention and the server's pending-work refusal.
+
 - Add project extension ZIP uploads to the Agent Execution UI with independent
   tool-install permission. Keep one selected file across navigation, validate
   quarantine receipts, and preserve the original upload identity for explicit

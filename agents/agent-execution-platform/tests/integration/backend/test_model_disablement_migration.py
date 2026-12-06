@@ -16,6 +16,8 @@ protocol = drafts.protocol
 @pytest.fixture
 def database(monkeypatch):
     owner = importlib.import_module("ai_support.db.migrate")
+    monkeypatch.setattr(owner, "migrate_retained_workspace_lifecycle", lambda *_: None)
+    monkeypatch.setattr(owner, "migrate_resource_reservations", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_model_disablement", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_native_profile_disablement", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_connection_disconnection", lambda *_: None)
