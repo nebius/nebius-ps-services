@@ -22,6 +22,9 @@ The private [cgroup measurement reader](docs/development/resource-measurements.m
 captures bounded CPU, charged-memory and PID files with identity checks and
 counter-reset detection. Its partial measurements do not establish trusted
 sandbox identity, ancestor/node/storage coverage or runtime qualification.
+Its optional fixed child-process owner bounds result admission and retains
+unresolved cleanup custody; it returns measurements only after child reaping and
+process-group absence.
 
 The selected [installation design](docs/contracts/behavior/product-installation.md)
 uses one ASA/AEP product chart with standard Helm or Flux and finite product-owned

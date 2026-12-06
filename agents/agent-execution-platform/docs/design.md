@@ -532,7 +532,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-003 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-004 reqs=REQ-004 status=ready delivery=unassessed priority=P0 version=11 -->
+<!-- FEATURE: FEAT-004 reqs=REQ-004 status=ready delivery=unassessed priority=P0 version=12 -->
 ### FEAT-004: Agent resource management and self-monitoring
 
 #### Requirements Covered
@@ -796,7 +796,8 @@ symlinks. Refuse special files, changed identities, missing mandatory fields,
 duplicate keys, malformed or overflowing unsigned integers, incompatible cgroup
 types and changing enforcement settings. Bound path depth and file bytes; check the finite capture deadline and
 cancellation cooperatively between operations. Synchronous filesystem IO may
-block; a hard interruption guarantee requires later independent custody. Close
+block; use independent process custody where needed and retain uncertainty if
+termination cannot be confirmed. Close
 every descriptor on success or a returned error, cancellation or deadline.
 Read only the fixed memory, CPU, cpuset, PID and cgroup event files. No writes,
 commands, network, target discovery, periodic sampler or public route is added.
@@ -845,6 +846,59 @@ imports both reader entry points in an isolated installed environment and retain
 the exact runtime lock. That packaging check does not execute a genuine Linux
 cgroup or establish trusted observation, complete C-33 containment or runtime
 acceptance. Full S049 and resource-safety qualification remain open.
+
+#### Private measurement child custody prerequisite
+
+Add one caller-owned `CgroupMeasurementProcess` around the fixed file reader.
+The caller constructs and retains the owner before a single capture. Execute only
+its fixed installed Python module with isolated imports, an empty environment,
+closed inherited descriptors and a new process session. No caller executable,
+module, command, callback or environment override is admitted. The input contains
+only the explicit directory, device/inode pin and finite cooperative read budget.
+
+Bound the closed JSON request and aggregate stdout/stderr pipes; reject duplicate
+or unknown keys, invalid types, identities, ranges, settings, tables and monotonic
+capture bounds. Reconstruct immutable measurements with partial/unqualified flags
+set by the parent. A supplied device/inode remains a file-custody pin, never proof
+of cgroup provenance, workload membership or trusted resource health.
+
+The parent stops accepting results at its finite deadline or cancellation, then
+attempts bounded TERM/KILL cleanup. Return measurements only after successful
+protocol validation, direct-child reaping and observed process-group absence.
+Signal delivery and a direct-child exit alone do not prove group cleanup. If
+cleanup cannot be confirmed, raise `MeasurementCleanupPending` carrying the exact
+retained owner; its cleanup method retries cleanup only and cannot start a new
+measurement. Keep unresolved descriptors and process custody until absence is
+proven. Cleanup may outlive measurement authority. Serialize capture and cleanup with a
+nonblocking ownership lock; concurrent capture rejects and concurrent cleanup
+returns false without touching active custody. Recheck capture deadline and
+cancellation after successful cleanup immediately before returning measurements.
+
+This provides a separately owned deadline path without an unconditional physical
+termination guarantee. Process creation and uninterruptible kernel IO can exceed
+an intended deadline. Preserve unknown cleanup, never release runtime reservations
+or return a healthy fallback. The existing direct reader remains available for
+callers that explicitly accept cooperative IO; neither path grants resource
+admission, starts a periodic observer or exposes a public route.
+
+Verify actual fixed-module capture and isolated installed-wheel execution on
+bounded file fixtures, plus controlled timeout, cancellation, malformed/oversized
+output, child death, lingering descendants and retained-cleanup trials. Fixture
+children used for faults are test setup, never production command authority.
+These proofs do not qualify real cgroups, C-33 containment or RM-05/RM-06.
+[Python process documentation](https://docs.python.org/3.13/library/subprocess.html)
+defines spawn/session/wait limits; its
+[monotonic clock contract](https://docs.python.org/3.13/library/time.html#time.monotonic)
+permits comparing capture bounds between processes on the same supported host.
+
+The fixed child custody implementation passes 139 combined reader, protocol and
+actual local process checks. Two review regressions first reproduced concurrent
+double admission and cancellation during cleanup; both are repaired and covered,
+including expiry during a real cleanup delay. The actual sdist-built wheel also
+executes its installed fixed child against bounded file fixtures, preserving the
+exact runtime lock. Source/security review found no remaining serious issue.
+These are local file/process and packaging proofs; trusted node binding, genuine
+cgroup measurements and complete resource/containment qualification remain open.
 
 <!-- /FEATURE: FEAT-004 -->
 

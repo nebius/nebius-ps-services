@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Add private fixed-module process custody for resource measurements, with closed
+  bounded JSON, deadline/cancellation checks and independently confirmed cleanup.
+  Retain unresolved child ownership and keep all measurements unqualified.
+
 - Reject floating-point model-connection revisions before writes or idempotent
   receipt replay in tenant and project scopes, preserving permission checks and
   valid integer retries.

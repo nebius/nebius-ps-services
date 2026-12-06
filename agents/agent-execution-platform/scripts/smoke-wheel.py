@@ -29,7 +29,7 @@ RESOURCES: tuple[str, ...] = (
     "data/schemas/model-credential-approvals.schema.json",
 )
 
-VERIFY = """
+VERIFY = r"""
 import importlib, importlib.metadata, importlib.resources, inspect, json, pathlib, sys
 package, name, version, resources = json.loads(sys.argv[1])
 module = importlib.import_module(package)
@@ -96,6 +96,30 @@ from ai_support.cloud_workspaces.migration import migrate_cloud_workspaces
 assert callable(install_workspace_routes) and callable(migrate_cloud_workspaces)
 from ai_support.resource_measurements import read_cgroup_measurements, compare_cgroup_counters
 assert callable(read_cgroup_measurements) and callable(compare_cgroup_counters)
+from ai_support.resource_measurement_process import CgroupMeasurementProcess
+import tempfile
+with tempfile.TemporaryDirectory(prefix='measurement-wheel-') as folder:
+    scope = pathlib.Path(folder).resolve()
+    files = {
+        'cgroup.type': 'domain', 'memory.max': '1024', 'pids.max': '32',
+        'cpu.max': '200000 100000', 'cpuset.cpus.effective': '0-1',
+        'memory.current': '700', 'pids.current': '4',
+        'memory.events': 'low 0\nhigh 0\nmax 0\noom 0\noom_kill 0',
+        'memory.stat': 'anon 500\nfile 200\nkernel 0\nshmem 0',
+        'cpu.stat': 'usage_usec 1\nuser_usec 1\nsystem_usec 0\nnr_periods 1\nnr_throttled 0\nthrottled_usec 0',
+        'pids.events': 'max 0', 'cgroup.events': 'populated 1\nfrozen 0',
+    }
+    for name, value in files.items():
+        (scope / name).write_text(value + '\n')
+    identity = (scope.stat().st_dev, scope.stat().st_ino)
+    owner = CgroupMeasurementProcess(str(scope), expected_identity=identity)
+    try:
+        measurement = owner.capture()
+        assert measurement.memory_bytes == 700 and measurement.directory_identity == identity
+        assert measurement.completeness == 'partial' and not measurement.qualified_for_runtime
+        assert owner.quiescent
+    finally:
+        assert owner.stop(cleanup_timeout_ms=1000)
 from ai_support.contracts import ContractRegistry
 from ai_support.model_connections.credential_policy import load_approvals
 try:
