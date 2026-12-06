@@ -27,7 +27,7 @@ from .custody import LocalCustody
 from .inputs import (
     PROFILE_BYTES,
     LocalOperatorError,
-    Scope,
+    RuntimeScope,
     closed,
     protected_read,
     require,
@@ -126,7 +126,7 @@ class JournalBinding:
     @classmethod
     def from_profile(cls, raw_profile, scope, raw_binding):
         require(
-            type(scope) is Scope
+            type(scope) is RuntimeScope
             and type(raw_profile) is bytes
             and len(raw_profile) <= PROFILE_BYTES
         )

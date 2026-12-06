@@ -73,12 +73,27 @@ def closed(raw: bytes, fields: set[str], limit: int = FACTOR_BYTES) -> dict:
 
 
 @dataclass(frozen=True, slots=True)
-class Scope:
+class RuntimeScope:
     deployment_id: str
     environment_id: str
     recovery_generation: str
     profile_sha256: str
     namespace: str
+
+    @classmethod
+    def from_profile(
+        cls, raw: bytes, deployment: str, environment: str, recovery: PinnedRecoveryGeneration
+    ):
+        scope, _ = _profile_scope(raw, deployment, environment, recovery)
+        return scope
+
+    def key(self) -> tuple[str, str]:
+        return self.deployment_id, self.environment_id
+
+
+@dataclass(frozen=True, slots=True)
+class EnrollmentInputs:
+    scope: RuntimeScope
     bootstrap_name: str
     bootstrap_key: str
     bootstrap_consumer: str
@@ -87,39 +102,40 @@ class Scope:
     def from_profile(
         cls, raw: bytes, deployment: str, environment: str, recovery: PinnedRecoveryGeneration
     ):
-        require(type(raw) is bytes and 0 < len(raw) <= PROFILE_BYTES)
-        text(deployment)
-        text(environment)
-        require(isinstance(recovery, PinnedRecoveryGeneration))
-        try:
-            profile = strict_json(raw, max_bytes=PROFILE_BYTES)
-            ContractRegistry().validate("DeploymentProfile", profile)
-            require(profile["metadata"]["name"] == deployment)
-            refs = profile["spec"]["configuration_repositories"]
-            require(any(row["environment_id"] == environment for row in refs))
-            require(len({row["binding_id"] for row in refs}) == len(refs))
-            ref = profile["spec"]["human_access"]["bootstrap_secret_ref"]
-            require(type(ref) is dict)
-            require(ref["namespace_ref"] == "control")
-            namespace = profile["spec"]["namespace_bindings"]["control"]
-            return cls(
-                deployment,
-                environment,
-                recovery.recovery_generation,
-                hashlib.sha256(raw).hexdigest(),
-                namespace,
-                ref["secret_name"],
-                ref["key"],
-                ref["consumer_id"],
-            )
-        except (ValueError, TypeError, KeyError, UnicodeError):
-            raise LocalOperatorError("Local operator scope rejected") from None
-
-    def key(self) -> tuple[str, str]:
-        return self.deployment_id, self.environment_id
+        scope, profile = _profile_scope(raw, deployment, environment, recovery)
+        ref = profile["spec"]["human_access"]["bootstrap_secret_ref"]
+        require(type(ref) is dict)
+        return cls(scope, ref["secret_name"], ref["key"], ref["consumer_id"])
 
 
-def bootstrap(raw: bytes, scope: Scope, now: datetime) -> dict:
+def _profile_scope(raw, deployment, environment, recovery):
+    """One full profile boundary; bootstrap presence belongs only to enrollment."""
+    require(type(raw) is bytes and 0 < len(raw) <= PROFILE_BYTES)
+    text(deployment)
+    text(environment)
+    require(isinstance(recovery, PinnedRecoveryGeneration))
+    try:
+        profile = strict_json(raw, max_bytes=PROFILE_BYTES)
+        ContractRegistry().validate("DeploymentProfile", profile)
+        require(profile["metadata"]["name"] == deployment)
+        refs = profile["spec"]["configuration_repositories"]
+        require(any(row["environment_id"] == environment for row in refs))
+        require(len({row["binding_id"] for row in refs}) == len(refs))
+        ref = profile["spec"]["human_access"]["bootstrap_secret_ref"]
+        require(ref is None or type(ref) is dict and ref["namespace_ref"] == "control")
+        scope = RuntimeScope(
+            deployment,
+            environment,
+            recovery.recovery_generation,
+            hashlib.sha256(raw).hexdigest(),
+            profile["spec"]["namespace_bindings"]["control"],
+        )
+        return scope, profile
+    except (ValueError, TypeError, KeyError, UnicodeError):
+        raise LocalOperatorError("Local operator scope rejected") from None
+
+
+def bootstrap(raw: bytes, scope: RuntimeScope, now: datetime) -> dict:
     value = closed(
         raw,
         {

@@ -26,15 +26,15 @@ from .inputs import (
     MAX_CHALLENGES,
     SESSION_SECONDS,
     LocalOperatorError,
-    Scope,
+    RuntimeScope,
     require,
     text,
 )
 
 
 class LocalAuthentication(PlatformPrimitives):
-    def __init__(self, scope: Scope, pool: DomainPool, custody, protected_key: bytes):
-        require(isinstance(scope, Scope) and type(pool) is DomainPool)
+    def __init__(self, scope: RuntimeScope, pool: DomainPool, custody, protected_key: bytes):
+        require(type(scope) is RuntimeScope and type(pool) is DomainPool)
         require(type(protected_key) is bytes and len(protected_key) == 32)
         require(
             pool.binding["database_name"] == "application_db"

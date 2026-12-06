@@ -44,6 +44,9 @@ class Issuer:
         self.name = x509.Name(
             [x509.NameAttribute(NameOID.COMMON_NAME, "disposable fixture issuer")]
         )
+        self.subject_key_identifier = x509.SubjectKeyIdentifier.from_public_key(
+            self.key.public_key()
+        )
         now = datetime.now(UTC)
         self.certificate = (
             x509.CertificateBuilder()
@@ -54,6 +57,7 @@ class Issuer:
             .not_valid_before(now - timedelta(minutes=1))
             .not_valid_after(now + timedelta(days=2))
             .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
+            .add_extension(self.subject_key_identifier, critical=False)
             .add_extension(
                 x509.KeyUsage(False, False, False, False, False, True, True, False, False),
                 critical=True,
@@ -83,6 +87,15 @@ class Issuer:
             .not_valid_after(now + timedelta(days=-0.01 if expired else 1))
             .add_extension(
                 x509.BasicConstraints(ca=ca, path_length=0 if ca else None), critical=True
+            )
+            .add_extension(
+                x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False
+            )
+            .add_extension(
+                x509.AuthorityKeyIdentifier.from_issuer_subject_key_identifier(
+                    self.subject_key_identifier
+                ),
+                critical=False,
             )
             .add_extension(
                 x509.KeyUsage(True, False, False, False, False, ca, ca, False, False), critical=True

@@ -391,6 +391,9 @@ provide fixed-profile password verification, TOTP matching and recovery-code
 matching with 114 passing focused checks. They perform no persistence or
 authentication grant. The [private local-operator owner](docs/development/local-operators.md)
 adds durable enrollment, custody, factor reservations, sessions and denial records.
+Runtime and journal inputs accept a null bootstrap reference through a separate
+scope type; protected enrollment still requires its explicit bootstrap inputs.
+Complete profile digests remain bound to existing enrollment and journal evidence.
 The expanded private runtime-authentication owner passes 62 unit and 66 local
 PostgreSQL/HTTPS cases with independent cleanup verification. Public login, tenant
 authority and recovery-safe reopening remain pending.

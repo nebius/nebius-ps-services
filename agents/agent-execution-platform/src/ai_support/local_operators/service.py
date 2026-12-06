@@ -24,8 +24,9 @@ from .common import ArgonNotStarted, ArgonPool, PlatformPrimitives
 from .inputs import (
     CHALLENGE_SECONDS,
     MAX_REVISION,
+    EnrollmentInputs,
     LocalOperatorError,
-    Scope,
+    RuntimeScope,
     bootstrap,
     disclose,
     output_preflight,
@@ -38,12 +39,22 @@ from .inputs import (
 
 class LocalOperators(PlatformPrimitives):
     def __init__(
-        self, scope: Scope, binding: dict, database_url: str, custody, protected_key: bytes
+        self,
+        enrollment: EnrollmentInputs,
+        binding: dict,
+        database_url: str,
+        custody,
+        protected_key: bytes,
     ):
         require(
-            isinstance(scope, Scope) and type(protected_key) is bytes and len(protected_key) == 32
+            type(enrollment) is EnrollmentInputs
+            and type(enrollment.scope) is RuntimeScope
+            and type(protected_key) is bytes
+            and len(protected_key) == 32
         )
+        scope = enrollment.scope
         self.scope = scope
+        self.enrollment = enrollment
         self.binding = validate_binding(binding)
         require(self.binding["database_name"] == "application_db")
         validate_connection(self.binding, database_url, "migration")
@@ -155,7 +166,7 @@ class LocalOperators(PlatformPrimitives):
         if initial:
             require(operator_id is None)
             async with self.custody.observe(
-                self.scope.bootstrap_name, self.scope.bootstrap_key
+                self.enrollment.bootstrap_name, self.enrollment.bootstrap_key
             ) as material:
                 with self._transaction() as (connection, _):
                     grant = bootstrap(material.reveal(), self.scope, self._now(connection))

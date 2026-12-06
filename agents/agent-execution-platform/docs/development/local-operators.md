@@ -18,11 +18,24 @@ recovery-safe local-login journey.
 
 ## Private runtime authentication
 
+`RuntimeScope.from_profile` validates the complete profile, exact deployment and
+declared environment, physical control namespace and protected recovery generation.
+It accepts a null bootstrap reference. `EnrollmentInputs.from_profile` shares that
+validation and additionally requires the supported control-namespace bootstrap
+reference; only the protected enrollment owner accepts those inputs. Runtime
+authentication and journal commands receive no bootstrap fields.
+
+Both paths retain the SHA-256 of the complete original profile bytes. Removing a
+bootstrap reference changes that digest and does not rebind existing enrollment,
+journal or opening evidence. The existing digest and generation checks still
+apply. Parsing runtime inputs supplies no opening receipt, permission or session.
+
 `LocalAuthentication(scope, pool, custody, protected_key)` borrows the existing
 application `DomainPool`, custody resolver and protected key. Its `close()` releases
 only its process-wide Argon borrower; the caller still owns the pool and resolver.
 It never opens a migration connection or changes database roles. Protected
-`LocalOperators` owns enrollment and lifecycle only; it exposes no authentication
+`LocalOperators(enrollment, binding, database_url, custody, protected_key)` owns
+enrollment and lifecycle only; it exposes no authentication
 compatibility wrappers.
 
 Create a challenge with `challenge(browser, purpose="login", prior_session=None)`.

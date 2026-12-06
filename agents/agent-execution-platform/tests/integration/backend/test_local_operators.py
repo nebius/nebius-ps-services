@@ -39,7 +39,12 @@ from ai_support.db.pool import DomainPool
 from ai_support.local_operators import service
 from ai_support.local_operators.authentication import LocalAuthentication
 from ai_support.local_operators.custody import CustodyUnknown, LocalCustody
-from ai_support.local_operators.inputs import LocalOperatorError, Scope, protected_read
+from ai_support.local_operators.inputs import (
+    EnrollmentInputs,
+    LocalOperatorError,
+    RuntimeScope,
+    protected_read,
+)
 from ai_support.local_operators.service import LocalOperators
 from ai_support.login_credentials import KubernetesCredentialResolver, KubernetesRuntime
 from ai_support.login_freshness import PinnedRecoveryGeneration
@@ -71,7 +76,10 @@ def reserve_in_process(path):
     try:
         pool.open()
         owner = LocalAuthentication(
-            Scope(**values["scope"]), pool, LocalCustody(resolver), bytes.fromhex(values["key"])
+            RuntimeScope(**values["scope"]),
+            pool,
+            LocalCustody(resolver),
+            bytes.fromhex(values["key"]),
         )
         assert sys.stdin.buffer.read(1) == bytes([1])
         for _ in range(5):
@@ -201,7 +209,8 @@ class SecretServer:
         protected_file(path, canonical_json(value))
         self.objects[name] = path
 
-    def bootstrap(self, scope):
+    def bootstrap(self, enrollment):
+        scope = enrollment.scope
         grant = {
             "format": "aep.local-bootstrap.v1",
             "bootstrap_id": uuid.uuid4().hex,
@@ -214,14 +223,16 @@ class SecretServer:
             "enrollment_grant": secrets.token_hex(32),
         }
         self.store(
-            scope.bootstrap_name,
+            enrollment.bootstrap_name,
             {
                 "apiVersion": "v1",
                 "kind": "Secret",
                 "type": "Opaque",
                 "immutable": True,
-                "metadata": {"namespace": scope.namespace, "name": scope.bootstrap_name},
-                "data": {scope.bootstrap_key: base64.b64encode(canonical_json(grant)).decode()},
+                "metadata": {"namespace": scope.namespace, "name": enrollment.bootstrap_name},
+                "data": {
+                    enrollment.bootstrap_key: base64.b64encode(canonical_json(grant)).decode()
+                },
             },
         )
 
@@ -255,17 +266,18 @@ class World:
             "consumer_id": "local-operator",
         }
         self.profile = canonical_json(profile)
-        self.scope = Scope.from_profile(
+        self.enrollment = EnrollmentInputs.from_profile(
             self.profile,
             profile["metadata"]["name"],
             profile["spec"]["configuration_repositories"][0]["environment_id"],
             PinnedRecoveryGeneration(uuid.uuid4().hex),
         )
+        self.scope = self.enrollment.scope
         self.password = secrets.token_urlsafe(32)
         self.key = secrets.token_bytes(32)
         try:
             self.server = SecretServer(directory, self.scope.namespace)
-            self.server.bootstrap(self.scope)
+            self.server.bootstrap(self.enrollment)
             self.runtime = KubernetesRuntime(
                 "https://localhost:" + str(self.server.port),
                 self.scope.namespace,
@@ -274,7 +286,7 @@ class World:
             )
             self.resolver = KubernetesCredentialResolver(self.runtime)
             self.owner = LocalOperators(
-                self.scope,
+                self.enrollment,
                 database.bindings["application"],
                 database.migration_urls["application_db"],
                 LocalCustody(self.resolver),
@@ -595,7 +607,7 @@ def test_custody_lost_reply_reconciles_exact_bytes_but_never_rediscloses(world):
 def test_pinned_profile_and_nonnull_bootstrap_binding_are_not_rebased(world):
     receipt, _, _ = world.prepare()
     changed = LocalOperators(
-        replace(world.scope, profile_sha256="f" * 64),
+        replace(world.enrollment, scope=replace(world.scope, profile_sha256="f" * 64)),
         world.database.bindings["application"],
         world.database.migration_urls["application_db"],
         world.owner.custody,
@@ -774,7 +786,7 @@ def test_replacement_keeps_old_operator_until_confirmation_and_fences_sessions(w
 def test_last_operator_guard_and_completed_bootstrap_do_not_reopen(world):
     first, _, _ = world.enrolled()
     before = len(world.server.events)
-    world.server.bootstrap(world.scope)  # New physical bootstrap cannot be used after completion.
+    world.server.bootstrap(world.enrollment)  # A new bootstrap cannot reopen completed authority.
     second, output, _ = world.prepare(username="second")
     assert not any(path.endswith("/initial-bootstrap") for _, path in world.server.events[before:])
     with pytest.raises(LocalOperatorError):

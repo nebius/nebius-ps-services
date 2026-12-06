@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Separate local-operator runtime scope from enrollment-only bootstrap inputs.
+  Runtime and journal profile parsing accepts a null bootstrap reference while
+  preserving complete profile digests, generation checks and enrollment custody.
+  Correct disposable TLS fixture certificate identifiers for Python 3.13 strict
+  verification without relaxing product certificate validation.
+
 - Join original configuration/release signatures, complete candidate inputs,
   selected product-chart bytes and bounded local rendering in a read-only preview.
   Check resource attribution and preserve unresolved verifier/renderer custody

@@ -20,8 +20,9 @@ from .custody import LocalCustody
 from .inputs import (
     FACTOR_BYTES,
     PROFILE_BYTES,
+    EnrollmentInputs,
     LocalOperatorError,
-    Scope,
+    RuntimeScope,
     closed,
     protected_read,
     require,
@@ -45,7 +46,7 @@ async def _execute(args):
         "disable": common | {"operator_id", "expected_revision"},
     }
     command = closed(protected_read(Path(args.command_file)), fields[args.action])
-    scope = Scope.from_profile(
+    enrollment = EnrollmentInputs.from_profile(
         protected_read(Path(args.profile_file), PROFILE_BYTES),
         command["deployment_id"],
         command["environment_id"],
@@ -59,7 +60,7 @@ async def _execute(args):
     owner = None
     try:
         owner = LocalOperators(
-            scope,
+            enrollment,
             strict_json(protected_read(Path(args.binding_file))),
             protected_read(Path(args.database_file)).decode("utf-8"),
             LocalCustody(resolver),
@@ -126,7 +127,7 @@ async def _journal_execute(args):
     expires = datetime.fromisoformat(command["deadline"])
     deadline(expires)
     profile = protected_read(Path(args.profile_file), PROFILE_BYTES)
-    scope = Scope.from_profile(
+    scope = RuntimeScope.from_profile(
         profile,
         command["deployment_id"],
         command["environment_id"],

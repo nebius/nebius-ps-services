@@ -23,7 +23,7 @@ import pytest
 
 from ai_support.contracts import canonical_json
 from ai_support.local_operators.custody import LocalCustody
-from ai_support.local_operators.inputs import LocalOperatorError, Scope
+from ai_support.local_operators.inputs import LocalOperatorError, RuntimeScope
 from ai_support.local_operators.journal import (
     ZERO,
     InstallationLocator,
@@ -461,7 +461,7 @@ def inputs():
     ]
     spec["recovery"]["journal_binding_id"] = "journal"
     raw = canonical_json(profile)
-    scope = Scope.from_profile(
+    scope = RuntimeScope.from_profile(
         raw,
         profile["metadata"]["name"],
         spec["configuration_repositories"][0]["environment_id"],
@@ -485,6 +485,25 @@ def inputs():
 def binding_for(inputs):
     profile, scope, binding = inputs
     return JournalBinding.from_profile(canonical_json(profile), scope, canonical_json(binding))
+
+
+def test_journal_runtime_profile_needs_no_bootstrap_reference(inputs):
+    profile, original, binding = inputs
+    profile["spec"]["human_access"]["bootstrap_secret_ref"] = None
+    raw = canonical_json(profile)
+    scope = RuntimeScope.from_profile(
+        raw,
+        original.deployment_id,
+        original.environment_id,
+        PinnedRecoveryGeneration(original.recovery_generation),
+    )
+    result = JournalBinding.from_profile(raw, scope, canonical_json(binding))
+    assert result.raw == canonical_json(binding)
+    assert identity(scope) == identity(original)
+    assert full_scope(scope)["profile_sha256"] == hashlib.sha256(raw).hexdigest()
+    assert scope.profile_sha256 != original.profile_sha256
+    with pytest.raises(LocalOperatorError):
+        JournalBinding.from_profile(raw, original, canonical_json(binding))
 
 
 def pin_for(scope, binding):

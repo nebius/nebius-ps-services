@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import copy
+import hashlib
 import json
 import os
 import pickle
@@ -20,8 +21,9 @@ from ai_support.local_operators.common import ArgonPool, SessionMaterial
 from ai_support.local_operators.custody import CustodyUnknown, LocalCustody, Material
 from ai_support.local_operators.inputs import (
     FACTOR_BYTES,
+    EnrollmentInputs,
     LocalOperatorError,
-    Scope,
+    RuntimeScope,
     bootstrap,
     closed,
     disclose,
@@ -51,12 +53,46 @@ def profile():
 
 
 def scoped(profile):
-    return Scope.from_profile(
+    return RuntimeScope.from_profile(
         canonical_json(profile),
         profile["metadata"]["name"],
         profile["spec"]["configuration_repositories"][0]["environment_id"],
         PinnedRecoveryGeneration("recovery-test"),
     )
+
+
+def enrollment_inputs(profile):
+    return EnrollmentInputs.from_profile(
+        canonical_json(profile),
+        profile["metadata"]["name"],
+        profile["spec"]["configuration_repositories"][0]["environment_id"],
+        PinnedRecoveryGeneration("recovery-test"),
+    )
+
+
+def test_runtime_scope_accepts_null_bootstrap_without_enrollment_authority(profile):
+    from ai_support.local_operators.service import LocalOperators
+
+    original = scoped(profile)
+    enrollment = enrollment_inputs(profile)
+    assert enrollment.scope == original
+    assert enrollment.bootstrap_name == "bootstrap-test"
+    assert enrollment.bootstrap_key == "bundle"
+    assert enrollment.bootstrap_consumer == "local-operator"
+    profile["spec"]["human_access"]["bootstrap_secret_ref"] = None
+    runtime = scoped(profile)
+    assert runtime.key() == original.key()
+    assert runtime.namespace == original.namespace
+    assert runtime.recovery_generation == original.recovery_generation
+    assert runtime.profile_sha256 == hashlib.sha256(canonical_json(profile)).hexdigest()
+    assert runtime.profile_sha256 != original.profile_sha256
+    for field in ("bootstrap_name", "bootstrap_key", "bootstrap_consumer"):
+        assert not hasattr(runtime, field)
+    with pytest.raises(LocalOperatorError):
+        enrollment_inputs(profile)
+    # A runtime input cannot enter the protected owner, even with unused bad peers.
+    with pytest.raises(LocalOperatorError):
+        LocalOperators(runtime, {}, None, object(), bytes(32))
 
 
 def test_scope_uses_profile_deployment_and_explicit_environment(profile):
@@ -67,22 +103,19 @@ def test_scope_uses_profile_deployment_and_explicit_environment(profile):
         ("release-is-not-deployment", result.environment_id),
         (result.deployment_id, "unknown"),
     ):
-        with pytest.raises(LocalOperatorError):
-            Scope.from_profile(
-                canonical_json(profile),
-                deployment,
-                environment,
-                PinnedRecoveryGeneration("recovery-test"),
-            )
+        for owner in (RuntimeScope, EnrollmentInputs):
+            with pytest.raises(LocalOperatorError):
+                owner.from_profile(
+                    canonical_json(profile),
+                    deployment,
+                    environment,
+                    PinnedRecoveryGeneration("recovery-test"),
+                )
 
 
-@pytest.mark.parametrize(
-    "mutation", ["null", "physical", "unknown", "invalid", "duplicate_binding"]
-)
+@pytest.mark.parametrize("mutation", ["physical", "unknown", "invalid", "duplicate_binding"])
 def test_scope_rejects_unsupported_profile_reference(profile, mutation):
-    if mutation == "null":
-        profile["spec"]["human_access"]["bootstrap_secret_ref"] = None
-    elif mutation in ("physical", "unknown"):
+    if mutation in ("physical", "unknown"):
         profile["spec"]["human_access"]["bootstrap_secret_ref"]["namespace_ref"] = (
             profile["spec"]["namespace_bindings"]["control"]
             if mutation == "physical"
@@ -94,6 +127,29 @@ def test_scope_rejects_unsupported_profile_reference(profile, mutation):
         profile["spec"]["configuration_repositories"].append(
             copy.deepcopy(profile["spec"]["configuration_repositories"][0])
         )
+    for parse in (scoped, enrollment_inputs):
+        with pytest.raises(LocalOperatorError):
+            parse(profile)
+
+
+@pytest.mark.parametrize("raw", [b"", b"x" * 1_048_577, bytearray(b"{}"), b'{"spec":{},"spec":{}}'])
+def test_shared_scope_keeps_strict_profile_byte_boundary(raw, profile):
+    for owner in (RuntimeScope, EnrollmentInputs):
+        with pytest.raises(LocalOperatorError):
+            owner.from_profile(
+                raw,
+                profile["metadata"]["name"],
+                profile["spec"]["configuration_repositories"][0]["environment_id"],
+                PinnedRecoveryGeneration("recovery-test"),
+            )
+
+
+def test_runtime_null_bootstrap_still_requires_protected_generation_and_full_profile(profile):
+    profile["spec"]["human_access"]["bootstrap_secret_ref"] = None
+    raw = canonical_json(profile)
+    with pytest.raises(LocalOperatorError):
+        RuntimeScope.from_profile(raw, profile["metadata"]["name"], "dev", "recovery-test")
+    del profile["spec"]["human_access"]["permission_catalog_digest"]
     with pytest.raises(LocalOperatorError):
         scoped(profile)
 
