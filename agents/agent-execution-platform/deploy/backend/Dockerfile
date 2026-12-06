@@ -42,7 +42,7 @@ WORKDIR /opt/aep
 COPY --from=build /opt/aep/venv /opt/aep/venv
 USER 65532:65532
 STOPSIGNAL SIGTERM
-# Liveness/readiness belong to the worker chart's fixed exec probes.
+# Liveness/readiness belong to the product chart's fixed worker exec probes.
 HEALTHCHECK NONE
 ENTRYPOINT ["/opt/aep/venv/bin/python", "-I", "-B", "-m", "ai_support.case_worker"]
 CMD ["run"]

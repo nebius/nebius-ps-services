@@ -5230,6 +5230,9 @@
           "minItems": 1,
           "maxItems": 500,
           "uniqueItems": true
+        },
+        "chart_source": {
+          "$ref": "#/$defs/ChartSourceDescriptor"
         }
       },
       "required": [
@@ -5355,6 +5358,20 @@
               "source_commit": {
                 "type": "string",
                 "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "chart_source"
+            ]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "const": "chart"
               }
             }
           }
@@ -50693,6 +50710,32 @@
       ],
       "additionalProperties": false,
       "description": "Internal controller-owned attempt. Workspace identity is opaque, never a filesystem path. Removal requires independent quiescence and retained evidence; unknown cleanup retains custody."
+    },
+    "ChartSourceDescriptor": {
+      "type": "object",
+      "properties": {
+        "repository_binding_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        },
+        "chart_path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*//)[a-zA-Z0-9_.-]+(?:/[a-zA-Z0-9_.-]+)*$"
+        }
+      },
+      "required": [
+        "repository_binding_id",
+        "commit",
+        "chart_path"
+      ],
+      "additionalProperties": false
     }
   }
 }

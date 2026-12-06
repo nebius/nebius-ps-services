@@ -5,6 +5,7 @@ import copy
 from aep_deployment.plan import (
     graph_errors,
     plan_errors,
+    resource_sharing_errors,
 )
 from aep_deployment.plan import (
     resource_key as resource_key,
@@ -18,7 +19,7 @@ def catalog_errors(catalog, packaging):
     units = {u["id"]: u for u in catalog["units"]}
     workloads = {w["id"]: w for w in packaging["workloads"]}
     families = {a["id"]: a for a in packaging["artifacts"]}
-    errors = []
+    errors = resource_sharing_errors(catalog)
     if len(units) != len(catalog["units"]):
         errors.append("DEP_UNIT_DUPLICATE")
     covered = {w for u in units.values() for w in u["workload_ids"]}
@@ -49,14 +50,28 @@ def catalog_errors(catalog, packaging):
             if w in workloads and workloads[w]["chart_id"]
         ):
             errors.append("DEP_CHART_OWNER")
-        if (u["kind"] in {"release", "job"}) != (u["chart_id"] is not None):
+        if (u["kind"] in {"release", "component", "connector", "operation"}) != (
+            u["chart_id"] is not None
+        ):
             errors.append("DEP_CHART_OWNER")
-        if u["kind"] in {"release", "job"} and any(
+        if u["chart_id"] is not None and any(
             workloads[w]["kind"] == "Pod" and workloads[w]["owner"] == "controller"
             for w in u["workload_ids"]
             if w in workloads
         ):
             errors.append("DEP_RUNTIME_OWNER")
+        profile = {
+            "release": "upstream",
+            "component": "central",
+            "connector": "connector",
+            "operation": "lifecycle",
+        }.get(u["kind"])
+        if u["release_profile"] != profile or (
+            profile in {"central", "connector", "lifecycle"} and u["chart_id"] != "chart:aep"
+        ):
+            errors.append("DEP_CHART_OWNER")
+        if profile == "upstream" and u["chart_id"].startswith("chart:aep"):
+            errors.append("DEP_CHART_OWNER")
     for row in catalog["required_artifact_dependencies"]:
         if row["catalog_id"] not in families or not set(row["requires"]) <= families.keys():
             errors.append("DEP_BUILD_REFERENCE")

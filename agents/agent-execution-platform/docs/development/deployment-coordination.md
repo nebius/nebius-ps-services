@@ -10,9 +10,12 @@ operation/attempt, target origin/control namespace/CA digest, deployment,
 environment, owner, cluster, release/configuration/profile/plan, foundation
 instance/chart/values/tool and original expiry. Validation only proves this
 internal shape and joins the target to `KubernetesRuntime`; it does not
-authenticate a profile, manifest, release or target approval. A later
-`foundation_apply` composition must invoke the complete original-input verifiers
-and establish qualified authority before using these primitives.
+authenticate a profile, manifest, release or target approval. This intent shape
+belongs to the predecessor component; it is not current ProductInstallationPlan
+admission. The future installation owner must bind its complete original inputs
+and qualified authority before composing these primitives. The specialized
+foundation writer/terminal methods have been retired, and current installation
+admission refuses before using this protocol.
 
 The Lease name depends on deployment identity, never desired release or
 configuration. A fresh owner creates or observes the exact owned control

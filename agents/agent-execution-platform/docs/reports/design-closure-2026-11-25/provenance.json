@@ -38,7 +38,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/deployment.json",
       "active": "contracts/deployment.json",
       "source_sha256": "70a4a3094af89b62fa3d112c472475e14dd1313b71c4779602c084c162ee4283",
-      "active_sha256": "70a4a3094af89b62fa3d112c472475e14dd1313b71c4779602c084c162ee4283"
+      "active_sha256": "9e61a62049ad15238d365267ff684089bc78d5167b316b4b09b530ec54a8ed16"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/capabilities.json",
@@ -116,7 +116,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/packaging.json",
       "active": "contracts/packaging.json",
       "source_sha256": "5d533895113361c5a1ec58ae20948b0f28035af2396b6ef13fa4b2a6479aefc4",
-      "active_sha256": "6166cd90a63e8510a7fc140151bacd4264667675f5ee6a8cfe1c68f838103863"
+      "active_sha256": "c2731ad41a0f3f3b2a241466a02cc1ccb41d723d749fed677d4ecb6962e5b170"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/native-integrations.json",
@@ -194,7 +194,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/installation-and-upgrades.md",
       "active": "contracts/behavior/installation-and-upgrades.md",
       "source_sha256": "a15e01fea39f96eb533c407cc3b09526ff2809fb64c74ffe1fb87c3980acd615",
-      "active_sha256": "14ae2623cec278cc694d61c81095f0e759ff9bd341b576a59dc23c2b52eb5080"
+      "active_sha256": "1517574e7029414074038faf633613830412471a70d67274ff9f6b2dba09ceae"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/model-provider-administration.md",
@@ -266,7 +266,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/packaging-configuration-and-deployment.md",
       "active": "contracts/behavior/packaging-configuration-and-deployment.md",
       "source_sha256": "09679c227a655bc6d7cde39c42af9bfcbdda0ae8329c6fd39589a4d74e8c10b4",
-      "active_sha256": "864a69df0e9b1dc58266f8402d70bcf2f7206ed256eab0691682f4eaf35513fa"
+      "active_sha256": "f86e572fc19985e61511e689a5f777859fd31b0a23513f95e9f78aa6ffc3894f"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/capability-registration-and-configuration.md",
@@ -608,7 +608,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/domain.schema.json",
       "active": "contracts/schemas/domain.schema.json",
       "source_sha256": "6f191d54137dbf830847f32504e93b8f5f7899993c35f270c4508cb1d1e15c81",
-      "active_sha256": "f791496071c043129734cc6ca94907520dcda89de24eff8860d84de8e2238038"
+      "active_sha256": "32061a00db7817c60750339f3b7df94b2e558267b3fcdba6020c1f4f526822cb"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/observability.schema.json",
@@ -620,7 +620,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/deployment.schema.json",
       "active": "contracts/schemas/deployment.schema.json",
       "source_sha256": "906bc2a1e3e837f921a13d2fcefeebfa154074845be3260e4fa3d28f61a3300f",
-      "active_sha256": "906bc2a1e3e837f921a13d2fcefeebfa154074845be3260e4fa3d28f61a3300f"
+      "active_sha256": "573afc0d4d85f994822cb86112df89976ae31bc74c5146266605057dd4e6261f"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/information-boundaries.schema.json",
@@ -632,7 +632,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/packaging.schema.json",
       "active": "contracts/schemas/packaging.schema.json",
       "source_sha256": "8283912490bbe603307071ab4659f7cb88cc56dca00edab3b6c74e2c163a73f0",
-      "active_sha256": "8283912490bbe603307071ab4659f7cb88cc56dca00edab3b6c74e2c163a73f0"
+      "active_sha256": "427e59d5c89d3efc967cd300b5873402d760c07d5245bf657ef13507dd4647de"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/role-catalog.schema.json",
@@ -650,7 +650,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/deployment-plan.schema.json",
       "active": "contracts/schemas/deployment-plan.schema.json",
       "source_sha256": "075ea160d2ef699ed33fbc5a064690d5c9d758fb7af12fcbb317d688747ca2a9",
-      "active_sha256": "075ea160d2ef699ed33fbc5a064690d5c9d758fb7af12fcbb317d688747ca2a9"
+      "active_sha256": "5096e1d97e944e2303884391b6cc35b0ec74004343c2354062bed47ae69a7b7b"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/domain.json",
@@ -680,7 +680,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/deployment.json",
       "active": "contracts/fixtures/deployment.json",
       "source_sha256": "28941812a95018e9722f144a3f067f27d3555186823ce850363394de1355102c",
-      "active_sha256": "28941812a95018e9722f144a3f067f27d3555186823ce850363394de1355102c"
+      "active_sha256": "327d16ea5fed816ab034d00aed90d8e9cec8bde7812bfae914487585c150dd03"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/capabilities.json",
@@ -734,7 +734,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/packaging.json",
       "active": "contracts/fixtures/packaging.json",
       "source_sha256": "cb86f791cfd95c4f581d94aa444163b49e8e5f837c71561c288045cc96b2db53",
-      "active_sha256": "f91c2447771fc5ad6a66e9384038b66813bac6b9967cd9c983da2f7f82d4ad2b"
+      "active_sha256": "b1eaca60a9fb2cf70a935fa037e64de04f0208f7052b0a9e6ebb62fdfb3b2a42"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/distributed.json",
@@ -1395,7 +1395,7 @@
     {
       "active": "contracts/behavior/asa-aep-api-boundary.md",
       "origin": "User-directed ASA/AEP product and API boundary amendment; design and synthetic contract evidence only, not runtime acceptance.",
-      "active_sha256": "e070e1ec95378f791c14cfe77829ea6563a76abe868546a1c189149d906f43f0"
+      "active_sha256": "0765d52b07e2dd097d55f025add8ab7cf22742c31ee03acabfdccbe118a9c1f5"
     },
     {
       "active": "contracts/behavior/local-operator-journal.md",
@@ -1432,7 +1432,7 @@
       },
       {
         "project_relative": "deployment/src/aep_deployment/plan.py",
-        "sha256": "91c31b379691431d68fc13e81e11eaa185a945c0aaa096bfd20bf7c2d2481eca"
+        "sha256": "e1bee3f965cd2590c5bfb0211a59ee9f9fc4b8341982aa91d32a18771a4a5145"
       },
       {
         "project_relative": "tools/design-validation/Makefile",
@@ -1504,11 +1504,11 @@
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/predicates/deployment_fixture_support.py",
-        "sha256": "539c61d4d648d4bc77169cfc1831398d6fdd54855067f120bc7f7cd4c0fb641e"
+        "sha256": "109d8a15d3d7410d51be10c6ca9b87e040e00371cc2f5ee98b14ecca511dbf32"
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/predicates/deployment_validation.py",
-        "sha256": "e9468cc32f7b8248bf666aac6c7dd5ffec2e41f9c575e31c81a217818ebedbe3"
+        "sha256": "75ffc55a11cd52d5e5a66529117bf88e0c380452522a9a2d884486b6ce53e330"
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/predicates/distributed_validation.py",
@@ -1540,7 +1540,7 @@
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/predicates/packaging_validation.py",
-        "sha256": "666d6ef22d3283838f11cbb98b7d15447f29557bf33d54fdc4e8f089d0f8411f"
+        "sha256": "cf24e0053837d3927bd6282e723cdf44d6da1b2dd427c8b5eeb53b5e2e13f260"
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/predicates/platform_validation.py",
@@ -1608,7 +1608,7 @@
       },
       {
         "project_relative": "tools/design-validation/tests/unit/test_deployment_selection.py",
-        "sha256": "b36dbc1fff1690b32d46289bbc08eb75c6ce4085aa8148e6ba56f9ea99ea187d"
+        "sha256": "343ade0858b6eb5bcafd2f21995b0f9b5fa082e2d9caffc1ea74985e869a2319"
       },
       {
         "project_relative": "tools/design-validation/tests/unit/test_package.py",
@@ -1630,6 +1630,6 @@
   },
   "canonical_pair": {
     "docs/requirements.md": "005fb8be49aa518bc9dacb0ffab324392630d7dc9a81beb2d5a6e4369701c9b2",
-    "docs/design.md": "64deb2374b588928b3c4fce0473838539c8901ecacb81ed6d6f8eb9c61325292"
+    "docs/design.md": "ee0784cb15e93d6966019d26aa6d3d6cbdf977a757b4b02cb2395ff5b2b46f39"
   }
 }

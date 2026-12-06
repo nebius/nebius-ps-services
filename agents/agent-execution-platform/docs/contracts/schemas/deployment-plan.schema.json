@@ -1,301 +1,7 @@
 {
-  "type": "object",
-  "properties": {
-    "schema_version": {
-      "const": 1
-    },
-    "deployment_id": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 512
-    },
-    "cluster_binding": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 512
-    },
-    "release_manifest_digest": {
-      "type": "string",
-      "pattern": "^[a-f0-9]{64}$"
-    },
-    "configuration_digest": {
-      "type": "string",
-      "pattern": "^[a-f0-9]{64}$"
-    },
-    "deployment_catalog_digest": {
-      "type": "string",
-      "pattern": "^[a-f0-9]{64}$"
-    },
-    "enabled_workload_ids": {
-      "type": "array",
-      "items": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 512
-      },
-      "minItems": 1,
-      "maxItems": 500,
-      "uniqueItems": true
-    },
-    "instances": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/Instance"
-      },
-      "minItems": 1,
-      "maxItems": 500,
-      "uniqueItems": true
-    },
-    "rendered_resources": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "cluster_binding": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 512
-          },
-          "api_group": {
-            "type": "string",
-            "maxLength": 253
-          },
-          "kind": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 512
-          },
-          "namespace": {
-            "type": "string",
-            "maxLength": 253
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 512
-          },
-          "owner_instance_id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 512
-          }
-        },
-        "required": [
-          "cluster_binding",
-          "api_group",
-          "kind",
-          "namespace",
-          "name",
-          "owner_instance_id"
-        ],
-        "additionalProperties": false
-      },
-      "minItems": 0,
-      "maxItems": 500,
-      "uniqueItems": true
-    },
-    "upgrade_from": {
-      "anyOf": [
-        {
-          "type": "object",
-          "properties": {
-            "release_manifest_digest": {
-              "type": "string",
-              "pattern": "^[a-f0-9]{64}$"
-            },
-            "data_version": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "active_build_manifest_digests": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "pattern": "^[a-f0-9]{64}$"
-              },
-              "minItems": 0,
-              "maxItems": 500,
-              "uniqueItems": true
-            },
-            "rollback_requested": {
-              "type": "boolean"
-            },
-            "retained_worker_instances": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/Instance"
-              },
-              "maxItems": 500,
-              "uniqueItems": true
-            }
-          },
-          "required": [
-            "release_manifest_digest",
-            "data_version",
-            "active_build_manifest_digests",
-            "rollback_requested",
-            "retained_worker_instances"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "null"
-        }
-      ]
-    }
-  },
-  "required": [
-    "schema_version",
-    "deployment_id",
-    "cluster_binding",
-    "release_manifest_digest",
-    "configuration_digest",
-    "deployment_catalog_digest",
-    "enabled_workload_ids",
-    "instances",
-    "rendered_resources",
-    "upgrade_from"
-  ],
-  "additionalProperties": false,
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$ref": "#/$defs/ProductInstallationPlan",
   "$defs": {
-    "Instance": {
-      "type": "object",
-      "properties": {
-        "instance_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
-        },
-        "unit_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
-        },
-        "mode": {
-          "enum": [
-            "install",
-            "reuse",
-            "reference"
-          ]
-        },
-        "cluster_binding": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
-        },
-        "namespace": {
-          "type": "string",
-          "maxLength": 63
-        },
-        "release_name": {
-          "type": "string",
-          "maxLength": 53
-        },
-        "owner_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
-        },
-        "ownership_evidence_ref": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "minLength": 1
-        },
-        "release_manifest_digest": {
-          "type": "string",
-          "pattern": "^[a-f0-9]{64}$"
-        },
-        "artifact_bindings": {
-          "type": "object",
-          "propertyNames": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 512
-          },
-          "additionalProperties": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 512
-          },
-          "maxProperties": 200
-        },
-        "values_digest": {
-          "anyOf": [
-            {
-              "type": "string",
-              "pattern": "^[a-f0-9]{64}$"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "needs": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 512
-          },
-          "minItems": 0,
-          "maxItems": 500,
-          "uniqueItems": true
-        },
-        "postcondition_ids": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 512
-          },
-          "minItems": 1,
-          "maxItems": 500,
-          "uniqueItems": true
-        },
-        "site_binding_id": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "minLength": 1,
-          "maxLength": 512
-        },
-        "configuration_digest": {
-          "type": "string",
-          "pattern": "^[a-f0-9]{64}$"
-        },
-        "build_id": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "minLength": 1,
-          "maxLength": 512
-        }
-      },
-      "required": [
-        "instance_id",
-        "unit_id",
-        "mode",
-        "cluster_binding",
-        "namespace",
-        "release_name",
-        "owner_id",
-        "ownership_evidence_ref",
-        "release_manifest_digest",
-        "artifact_bindings",
-        "values_digest",
-        "needs",
-        "postcondition_ids",
-        "site_binding_id",
-        "configuration_digest",
-        "build_id"
-      ],
-      "additionalProperties": false
-    },
     "ObservedResource": {
       "type": "object",
       "properties": {
@@ -351,6 +57,31 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 512
+        },
+        "owner_kind": {
+          "enum": [
+            "release",
+            "retained"
+          ]
+        },
+        "delivery_owner": {
+          "enum": [
+            "helm",
+            "flux",
+            null
+          ]
+        },
+        "delivery_owner_ref": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -364,7 +95,753 @@
         "owner_id",
         "owner_release_name",
         "owner_release_namespace",
-        "resource_uid"
+        "resource_uid",
+        "owner_kind",
+        "delivery_owner",
+        "delivery_owner_ref"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "owner_kind": {
+                "const": "release"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "delivery_owner": {
+                "enum": [
+                  "helm",
+                  "flux"
+                ]
+              },
+              "delivery_owner_ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "delivery_owner": {
+                "type": "null"
+              },
+              "delivery_owner_ref": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ProductRelease": {
+      "type": "object",
+      "properties": {
+        "release_instance_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "chart_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "profile": {
+          "enum": [
+            "central",
+            "connector",
+            "lifecycle",
+            "upstream"
+          ]
+        },
+        "cluster_binding": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "namespace": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 63,
+          "pattern": "^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$"
+        },
+        "release_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 53,
+          "pattern": "^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$"
+        },
+        "owner_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "delivery_owner": {
+          "enum": [
+            "helm",
+            "flux"
+          ]
+        },
+        "delivery_owner_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "mode": {
+          "enum": [
+            "install",
+            "reuse"
+          ]
+        },
+        "ownership_evidence_ref": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "release"
+                },
+                "artifact_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                }
+              },
+              "required": [
+                "kind",
+                "artifact_id"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "git"
+                },
+                "repository_binding_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "commit": {
+                  "type": "string",
+                  "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+                },
+                "chart_path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512,
+                  "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*//)[a-zA-Z0-9_.-]+(?:/[a-zA-Z0-9_.-]+)*$"
+                },
+                "artifact_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                }
+              },
+              "required": [
+                "kind",
+                "repository_binding_id",
+                "commit",
+                "chart_path",
+                "artifact_id"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "values_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "delivery_needs": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "objects_delivered"
+                  },
+                  "release_instance_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  }
+                },
+                "required": [
+                  "kind",
+                  "release_instance_id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "postcondition"
+                  },
+                  "step_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "postcondition_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  }
+                },
+                "required": [
+                  "kind",
+                  "step_id",
+                  "postcondition_id"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "site_binding_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "operation_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attempt_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "artifact_bindings": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "minProperties": 1,
+          "maxProperties": 200
+        }
+      },
+      "required": [
+        "release_instance_id",
+        "chart_id",
+        "profile",
+        "cluster_binding",
+        "namespace",
+        "release_name",
+        "owner_id",
+        "delivery_owner",
+        "delivery_owner_ref",
+        "mode",
+        "ownership_evidence_ref",
+        "source",
+        "values_digest",
+        "delivery_needs",
+        "site_binding_id",
+        "operation_id",
+        "attempt_id",
+        "artifact_bindings"
+      ],
+      "additionalProperties": false
+    },
+    "LifecycleStep": {
+      "type": "object",
+      "properties": {
+        "step_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "unit_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "phase": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "needs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "minItems": 0,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "postcondition_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "release_instance_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workload_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "minItems": 0,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "build_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "site_binding_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "operation_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attempt_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "step_id",
+        "unit_id",
+        "phase",
+        "needs",
+        "postcondition_ids",
+        "release_instance_id",
+        "workload_ids",
+        "build_id",
+        "site_binding_id",
+        "operation_id",
+        "attempt_id"
+      ],
+      "additionalProperties": false
+    },
+    "ProductWorkerBuild": {
+      "type": "object",
+      "properties": {
+        "build_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "release_manifest_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "configuration_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "image_artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "build_id",
+        "release_manifest_digest",
+        "configuration_digest",
+        "image_artifact_id"
+      ],
+      "additionalProperties": false
+    },
+    "ProductInstallationPlan": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "deployment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "owner_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "cluster_binding": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "release_manifest_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "configuration_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "deployment_catalog_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "enabled_workload_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "releases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProductRelease"
+          },
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LifecycleStep"
+          },
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "worker_builds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProductWorkerBuild"
+          },
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "retained_owners": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RetainedResourceOwner"
+          },
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "rendered_resources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "cluster_binding": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "api_group": {
+                "type": "string",
+                "maxLength": 253
+              },
+              "kind": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "namespace": {
+                "type": "string",
+                "maxLength": 253
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "owner_instance_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "owner_kind": {
+                "enum": [
+                  "release",
+                  "retained"
+                ]
+              },
+              "placement_step_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "api_version": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 320
+              }
+            },
+            "required": [
+              "cluster_binding",
+              "api_group",
+              "kind",
+              "namespace",
+              "name",
+              "owner_instance_id",
+              "owner_kind",
+              "placement_step_id",
+              "api_version"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "upgrade_from": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "release_manifest_digest": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "data_version": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "active_build_manifest_digests": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "minItems": 0,
+                  "maxItems": 500,
+                  "uniqueItems": true
+                },
+                "rollback_requested": {
+                  "type": "boolean"
+                },
+                "retained_worker_builds": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ProductWorkerBuild"
+                  },
+                  "maxItems": 500,
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "release_manifest_digest",
+                "data_version",
+                "active_build_manifest_digests",
+                "rollback_requested",
+                "retained_worker_builds"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "deployment_id",
+        "owner_id",
+        "cluster_binding",
+        "release_manifest_digest",
+        "configuration_digest",
+        "deployment_catalog_digest",
+        "enabled_workload_ids",
+        "releases",
+        "steps",
+        "worker_builds",
+        "retained_owners",
+        "rendered_resources",
+        "upgrade_from"
+      ],
+      "additionalProperties": false
+    },
+    "RetainedResourceOwner": {
+      "type": "object",
+      "properties": {
+        "owner_instance_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "owner_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "cluster_binding": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "custody_kind": {
+          "enum": [
+            "platform",
+            "installation-lifecycle"
+          ]
+        },
+        "resource_keys": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "cluster_binding": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "api_group": {
+                "type": "string",
+                "maxLength": 253
+              },
+              "kind": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "namespace": {
+                "type": "string",
+                "maxLength": 253
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            },
+            "required": [
+              "cluster_binding",
+              "api_group",
+              "kind",
+              "namespace",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "owner_instance_id",
+        "owner_id",
+        "cluster_binding",
+        "custody_kind",
+        "resource_keys"
       ],
       "additionalProperties": false
     }

@@ -5216,11 +5216,12 @@ Jobs must not depend on services they unblock; delivery readiness must not
 create a dependency cycle with lifecycle readiness. No final post-install hook
 can stand in for these phases.
 
-The combined-chart compiler, delivery adapters and original installation
-producer remain required implementation. Existing component chart/Helmfile
-contracts and historical proof are predecessors, not combined-chart delivery.
-W-01 prepares the coherent contract/compiler change and W-08 qualifies both
-modes, interruption and upgrade without cxcli. No delivery status advances.
+The combined-chart catalog, ProductInstallationPlan and structural values/graph
+compiler are implemented prerequisites. Delivery adapters and the original
+installation producer remain required work. Existing standalone chart/Helmfile
+proof is predecessor evidence. W-01 completes original verification and delivery
+composition; W-02 supplies runtime assembly and W-08 qualifies both modes,
+interruption and upgrade without cxcli. No whole-slice delivery status advances.
 
 <!-- /FEATURE: FEAT-017 -->
 
@@ -8537,6 +8538,12 @@ remains separate from the installed component-harness evidence above.
 
 #### Offline static foundation chart — C-02 component boundary
 
+Historical predecessor specification and evidence: the standalone foundation
+chart/writer and specialized terminal methods have been retired. This subsection
+does not describe a current installation path. The combined product amendment
+below owns current chart/release semantics; generic custody and coordination
+primitives remain separately available. Previous tests do not qualify the successor.
+
 The namespace quota compiler is followed by the implemented
 `chart:aep-foundation` package data under
 `deployment/src/aep_deployment/data/charts/aep-foundation/`. Use a normal Helm
@@ -8625,6 +8632,12 @@ qualification. The complete feature delivery remains unassessed.
 
 #### Foundation bootstrap ownership — selected successor
 
+Historical predecessor specification and evidence: the standalone foundation
+chart/writer and specialized terminal methods have been retired. This subsection
+does not describe a current installation path. The combined product amendment
+below owns current chart/release semantics; generic custody and coordination
+primitives remain separately available. Previous tests do not qualify the successor.
+
 The preceding fifteen-object evidence remains historical. For the first actual
 foundation-apply profile, select `namespace_bindings.control` as the approved
 deployment-control coordination namespace. No sixth namespace or new profile
@@ -8669,6 +8682,12 @@ unchanged. This local source/installed/render proof grants no cluster bootstrap,
 Lease/receipt persistence, quota/CNI enforcement or complete C2 qualification.
 
 #### Fixed private coordination and foundation component — selected increment
+
+Historical predecessor specification and evidence: the standalone foundation
+chart/writer and specialized terminal methods have been retired. This subsection
+does not describe a current installation path. The combined product amendment
+below owns current chart/release semantics; generic custody and coordination
+primitives remain separately available. Previous tests do not qualify the successor.
 
 Implement the next fixed component in application-side `deployment_control`;
 keep compilation and chart ownership in the independent `aep_deployment` wheel.
@@ -8770,8 +8789,14 @@ reconciliation and actual Kubernetes/CNI qualification remain separate work.
 
 #### Fixed original-input foundation apply — selected composition
 
+Historical predecessor specification and evidence: the standalone foundation
+chart/writer and specialized terminal methods have been retired. This subsection
+does not describe a current installation path. The combined product amendment
+below owns current chart/release semantics; generic custody and coordination
+primitives remain separately available. Previous tests do not qualify the successor.
+
 Implement the private original-input facade and single shared complete-plan
-predicate described in the [foundation apply contract](contracts/behavior/installation-and-upgrades.md#fixed-original-input-foundation-apply).
+predicate described in the [foundation apply contract](contracts/behavior/installation-and-upgrades.md#current-installation-component-boundary).
 The handler captures the complete original signed configuration/release/archive
 closure and complete raw first-install plan; it derives the unique foundation
 instance, values and coordination intent. Protected target/operator authority is
@@ -8900,11 +8925,23 @@ The product lifecycle computes candidate plus required retained worker builds.
 Chart reconciliation, rollback and uninstall cannot implicitly retire active
 builds, namespaces, data, installation identity or recovery material.
 
-The existing component chart IDs, compiler schemas and proof remain predecessor
-implementation, not the selected finished composition. W-01 must coherently
-materialize `chart:aep`, values/profiles, catalog/workload/ownership joins,
-release-instance semantics, validators, fixtures and generated interfaces before
-activation. W-02 assembly, W-07 recovery and W-08 delivery qualification remain
+The current structural implementation uses only `chart:aep`, closed central,
+connector and finite-operation profiles, separate release/step/build records,
+exact source/artifact/value joins and explicit retained custody. The old component
+chart IDs and per-instance writer have been removed from the selected path.
+The candidate compiler reconstructs complete first-party values, bounds original
+retained manifests, checks mandatory delivery/readiness prerequisites and binds
+rendered placement to selected namespace/GVK permissions. The fixed pending-worker
+handoff preserves the actual process and credential-mount contract. No source
+comparison, digest or declared owner grants authenticated installation authority.
+
+The private installation admission boundary refuses before input or side effects.
+Shared immutable capture, bounded parsing, read-only preview and generic
+coordination retain their owners. Typed operator custom-resource assembly and
+complete runtime handoffs remain unfinished; unsupported rendering fails closed.
+Original-input authentication, actual rendering provenance, current ownership,
+exclusive delivery, receipts and authoritative postconditions must be composed
+before installation or activation. W-02 assembly, W-07 recovery and W-08 delivery qualification remain
 inside the existing 190 slices. Only cxcli's optional wizard/catalog adapter and
 its integration qualification follow all 190; it feeds the same inputs and
 cannot become a runtime dependency, second reconciler or lifecycle authority.
@@ -8916,9 +8953,11 @@ checks pass. Independent design/security review identified and verified the
 minimal delivery-bootstrap correction; no remaining finding was reported.
 Synthetic catalog/subject/record digests were rebound without advancing acceptance
 statuses or changing expected outcomes. This verifies documentation and synthetic
-consistency only: the combined chart, lifecycle/inventory producer, native
-Helm/Flux installation and cluster-loss recovery remain unimplemented or
-unqualified. No slice is newly complete and no cxcli or baseline edit is included.
+consistency only and remains predecessor evidence for the current source change.
+The combined chart and structural contracts are now materialized; the
+lifecycle/inventory producer, native Helm/Flux installation and cluster-loss
+recovery remain unimplemented or unqualified. The current work closes no whole
+slice and introduces no cxcli dependency.
 
 <!-- /FEATURE: FEAT-026 -->
 

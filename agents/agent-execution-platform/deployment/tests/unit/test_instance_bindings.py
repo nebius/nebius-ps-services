@@ -1,124 +1,41 @@
-"""Explicit candidate instance binding; synthetic inputs confer no authority."""
+"""One actual release binds its chart, values and logical lifecycle steps."""
 
 import copy
-import hashlib
-import importlib
 import json
-from pathlib import Path
 
 import pytest
+from tests.unit.installation_fixtures import CONTRACTS, digest, fixture
 
-ROOT = Path(__file__).resolve().parents[3]
-CONTRACTS = ROOT / "docs/contracts"
-
-
-def digest(value):
-    return hashlib.sha256(value).hexdigest()
+from aep_deployment.instance_bindings import DATA, bind_candidate_release
 
 
-def fixture(unit_id="foundation", *, reuse=False):
-    values = {
-        row["name"]: row["value"]
-        for row in json.loads((CONTRACTS / "fixtures/domain.json").read_text())["fixtures"]
-    }
-    profile = values["DeploymentProfile-valid"]
-    spec = profile["spec"]
-    spec["namespace_bindings"] = {key: "fixture-" + key for key in spec["namespace_bindings"]}
-    packaging_bytes = (CONTRACTS / "packaging.json").read_bytes()
-    deployment_bytes = (CONTRACTS / "deployment.json").read_bytes()
-    packaging, deployment = json.loads(packaging_bytes), json.loads(deployment_bytes)
-    manifest = json.loads(
-        (ROOT / "deployment/tests/fixtures/slice008/crypto/original-manifest.json").read_bytes()
-    )
-    manifest.update(
-        packaging_catalog_digest=digest(packaging_bytes),
-        deployment_catalog_digest=digest(deployment_bytes),
-        configuration_schema_digest=digest((CONTRACTS / "schemas/domain.schema.json").read_bytes()),
-    )
-    if unit_id == "site-connector":
-        spec["installation"]["enabled_optional_workload_ids"] = ["site-gateway", "site-connector"]
-        spec["installation"]["kubernetes_sites"] = [
-            dict(
-                site_binding_id="site-one",
-                cluster_binding="remote",
-                namespace="site",
-                release_name="site-connector",
-            )
-        ]
-        for workload in ("site-gateway", "site-connector"):
-            if workload not in manifest["selected_workload_ids"]:
-                manifest["selected_workload_ids"].append(workload)
-    baseline = [row["id"] for row in packaging["workloads"] if row["condition"] == "baseline"]
-    manifest["selected_workload_ids"] = sorted(
-        set(manifest["selected_workload_ids"]) | set(baseline)
-    )
-    raw_manifest = json.dumps(manifest).encode()
-    spec["release_manifest_digest"] = digest(raw_manifest)
-    unit = next(row for row in deployment["units"] if row["id"] == unit_id)
-    required = {
-        family
-        for workload in packaging["workloads"]
-        if workload["id"] in unit["workload_ids"] and workload["condition"] == "baseline"
-        for family in workload["artifact_ids"]
-    }
-    if unit_id == "site-connector":
-        required = set(
-            next(row for row in packaging["workloads"] if row["id"] == unit_id)["artifact_ids"]
-        )
-    bindings = {}
-    for family in required:
-        candidates = [
-            artifact["artifact_id"]
-            for artifact in manifest["artifacts"]
-            if artifact["catalog_id"] == family
-        ]
-        assert len(candidates) == 1, family
-        bindings[family] = candidates[0]
-    helm = unit["kind"] in {"release", "job"}
-    values_bytes = b"replicaCount: 2\n" if helm else None
-    instance = dict(
-        instance_id=unit_id + ":candidate",
-        unit_id=unit_id,
-        mode="install" if helm or unit["kind"] == "credential" else "reference",
-        cluster_binding=spec["cluster_binding"],
-        namespace=spec["namespace_bindings"].get(unit["namespace_role"], ""),
-        release_name=unit_id if helm else "",
-        owner_id=profile["metadata"]["owner"],
-        ownership_evidence_ref=None,
-        release_manifest_digest=spec["release_manifest_digest"],
-        configuration_digest=spec["configuration_digest"],
-        artifact_bindings=bindings,
-        values_digest=digest(values_bytes) if values_bytes else None,
-        needs=["unexpanded:" + key for key in unit["needs"]],
-        postcondition_ids=unit["postconditions"],
-        site_binding_id=None,
-        build_id="explicit-build" if unit_id == "workers" else None,
-    )
-    if unit["owner"] == "platform":
+def request_for(unit="core", *, reuse=False):
+    whole = fixture(sites=unit == "site-connector")
+    step = next(row for row in whole["plan"]["steps"] if row["unit_id"] == unit)
+    key = step["release_instance_id"]
+    release = next(row for row in whole["plan"]["releases"] if row["release_instance_id"] == key)
+    if reuse:
         operator = next(
-            row for row in spec["installation"]["operators"] if row["unit_id"] == unit_id
+            row
+            for row in whole["profile"]["spec"]["installation"]["operators"]
+            if row["unit_id"] == unit
         )
-        if reuse:
-            operator["mode"] = "reuse"
-            instance["ownership_evidence_ref"] = "owner-observation"
-        instance.update(
-            {key: operator[key] for key in ("mode", "namespace", "release_name", "owner_id")}
+        operator["mode"] = release["mode"] = "reuse"
+        release["ownership_evidence_ref"] = "synthetic-owner-evidence"
+    return {
+        name: whole[name]
+        for name in (
+            "profile",
+            "raw_manifest",
+            "packaging_catalog_bytes",
+            "deployment_catalog_bytes",
         )
-    if unit_id == "site-connector":
-        instance.update(spec["installation"]["kubernetes_sites"][0])
-    return dict(
-        profile=profile,
-        raw_manifest=raw_manifest,
-        packaging_catalog_bytes=packaging_bytes,
-        deployment_catalog_bytes=deployment_bytes,
-        instance=instance,
-        values_bytes=values_bytes,
-    )
-
-
-def bind(**kwargs):
-    return importlib.import_module("aep_deployment.instance_bindings").bind_candidate_instance(
-        **kwargs
+    } | dict(
+        release=release,
+        steps=[row for row in whole["plan"]["steps"] if row["release_instance_id"] == key],
+        values_bytes=whole["values_by_release"][key],
+        worker_builds=whole["plan"]["worker_builds"] if release["profile"] == "central" else [],
+        retained_manifest_bytes={},
     )
 
 
@@ -126,73 +43,57 @@ def revise_manifest(request, change):
     manifest = json.loads(request["raw_manifest"])
     change(manifest)
     request["raw_manifest"] = json.dumps(manifest).encode()
-    value = digest(request["raw_manifest"])
-    request["profile"]["spec"]["release_manifest_digest"] = value
-    request["instance"]["release_manifest_digest"] = value
+    request["profile"]["spec"]["release_manifest_digest"] = digest(request["raw_manifest"])
 
 
 @pytest.mark.parametrize(
-    "unit", ["foundation", "core", "workers", "cnpg", "credentials", "platform", "site-connector"]
+    "unit", ["foundation", "core", "workers", "cnpg", "application-schema", "site-connector"]
 )
 def test_binds_explicit_candidate_without_claiming_complete_plan(unit):
-    request = fixture(unit)
+    request = request_for(unit)
     before = copy.deepcopy(request)
-    result = bind(**request)
+    result = bind_candidate_release(**request)
     assert request == before
+    assert result.release == request["release"]
     assert (
-        result.instance == request["instance"]
-        or dict(
-            result.instance,
-            needs=list(result.instance["needs"]),
-            postcondition_ids=list(result.instance["postcondition_ids"]),
-        )
-        == request["instance"]
+        not result.authenticated
+        and not result.qualified_for_apply
+        and not result.qualified_for_runtime
     )
-    assert set(request["instance"]["artifact_bindings"].values()) <= set(
-        result.artifact_closure_ids
-    )
-    assert result.authenticated is False
-    assert result.qualified_for_apply is False
-    assert result.qualified_for_runtime is False
-    assert result.instance_dependencies_verified is False
-    with pytest.raises(TypeError):
-        result.instance["owner_id"] = "other"
-    with pytest.raises(TypeError):
-        result.instance["artifact_bindings"]["new"] = "other"
+    result.release["artifact_bindings"].clear()
+    assert result.release["artifact_bindings"]
 
 
 def test_reuse_requires_exact_operator_binding_and_evidence_reference():
-    request = fixture("cnpg", reuse=True)
-    assert bind(**request).instance["mode"] == "reuse"
-    request["instance"]["ownership_evidence_ref"] = None
-    with pytest.raises(ValueError):
-        bind(**request)
+    request = request_for("cnpg", reuse=True)
+    bind_candidate_release(**request)
+    request["release"]["ownership_evidence_ref"] = None
+    with pytest.raises(ValueError, match="^binding_reuse$"):
+        bind_candidate_release(**request)
 
 
 def test_explicit_version_choice_is_preserved_without_first_match_selection():
-    request = fixture()
-    family = "chart:aep-foundation"
+    request = request_for()
 
     def add_version(manifest):
-        second = copy.deepcopy(
-            next(row for row in manifest["artifacts"] if row["catalog_id"] == family)
+        chart = copy.deepcopy(
+            next(row for row in manifest["artifacts"] if row["artifact_id"] == "chart:aep")
         )
-        second.update(artifact_id="foundation-second", version="2.0.0")
-        manifest["artifacts"].append(second)
+        chart.update(artifact_id="selected-product-version", version="2.0.0")
+        manifest["artifacts"].append(chart)
 
     revise_manifest(request, add_version)
-    request["instance"]["artifact_bindings"][family] = "foundation-second"
-    result = bind(**request)
-    assert result.instance["artifact_bindings"][family] == "foundation-second"
-    assert "foundation-second" in result.artifact_closure_ids
-    assert family not in result.artifact_closure_ids
+    request["release"]["artifact_bindings"]["chart:aep"] = "selected-product-version"
+    request["release"]["source"]["artifact_id"] = "selected-product-version"
+    refresh_binding_values(request)
+    result = bind_candidate_release(**request)
+    assert "selected-product-version" in result.artifact_closure_ids
+    assert "chart:aep" not in result.artifact_closure_ids
 
 
 @pytest.mark.parametrize(
     "case",
     [
-        "manifest",
-        "configuration",
         "values_digest",
         "values_bytes",
         "missing_values",
@@ -205,75 +106,59 @@ def test_explicit_version_choice_is_preserved_without_first_match_selection():
         "release_name",
         "owner",
         "mode",
-        "build",
         "site",
-        "postcondition",
         "unknown_unit",
-        "self_dependency",
+        "postcondition",
+        "wrong_profile",
+        "source_artifact",
     ],
 )
-def test_rejects_substituted_or_incomplete_instance_bindings(case):
-    request = fixture()
-    bind(**request)
-    instance = request["instance"]
-    if case in {"manifest", "configuration", "values_digest"}:
-        instance[
-            {
-                "manifest": "release_manifest_digest",
-                "configuration": "configuration_digest",
-                "values_digest": "values_digest",
-            }[case]
-        ] = "f" * 64
+def test_rejects_substituted_or_incomplete_release_bindings(case):
+    request = request_for()
+    release = request["release"]
+    if case == "values_digest":
+        release["values_digest"] = "f" * 64
     elif case == "values_bytes":
-        request["values_bytes"] += b"# changed\n"
+        request["values_bytes"] += b" changed"
     elif case == "missing_values":
         request["values_bytes"] = None
     elif case == "extra_family":
-        instance["artifact_bindings"]["image:aep-backend"] = "image:aep-backend"
+        release["artifact_bindings"]["extra"] = "extra"
     elif case == "missing_family":
-        instance["artifact_bindings"].clear()
+        release["artifact_bindings"].pop("image:aep-backend")
     elif case in {"unknown_artifact", "wrong_family"}:
-        instance["artifact_bindings"]["chart:aep-foundation"] = (
+        release["artifact_bindings"]["chart:aep"] = (
             "missing" if case == "unknown_artifact" else "image:aep-backend"
         )
-    elif case in {
-        "cluster",
-        "namespace",
-        "release_name",
-        "owner",
-        "mode",
-        "build",
-        "site",
-        "unknown_unit",
-    }:
-        key = {
+        release["source"]["artifact_id"] = release["artifact_bindings"]["chart:aep"]
+    elif case in {"cluster", "namespace", "release_name", "owner", "mode", "site"}:
+        field = {
             "cluster": "cluster_binding",
             "namespace": "namespace",
             "release_name": "release_name",
             "owner": "owner_id",
             "mode": "mode",
-            "build": "build_id",
             "site": "site_binding_id",
-            "unknown_unit": "unit_id",
         }[case]
-        instance[key] = {"release_name": "INVALID", "mode": "reference"}.get(case, "foreign")
+        release[field] = {"release_name": "INVALID", "mode": "reference"}.get(case, "foreign")
+    elif case == "unknown_unit":
+        request["steps"][0]["unit_id"] = "unknown"
     elif case == "postcondition":
-        instance["postcondition_ids"] = ["unrelated"]
+        request["steps"][0]["postcondition_ids"] = ["unrelated"]
+    elif case == "wrong_profile":
+        release["profile"] = "lifecycle"
     else:
-        instance["needs"].append(instance["instance_id"])
+        release["source"]["artifact_id"] = "other-chart"
     with pytest.raises(ValueError):
-        bind(**request)
+        bind_candidate_release(**request)
 
 
 @pytest.mark.parametrize("case", ["missing", "cycle", "duplicate", "required_family"])
 def test_rejects_invalid_selected_artifact_closure(case):
-    request = fixture()
-    bind(**request)
+    request = request_for()
 
     def change(manifest):
-        root = next(
-            row for row in manifest["artifacts"] if row["artifact_id"] == "chart:aep-foundation"
-        )
+        root = next(row for row in manifest["artifacts"] if row["artifact_id"] == "chart:aep")
         if case == "missing":
             root["dependencies"] = ["missing"]
         elif case == "cycle":
@@ -284,7 +169,7 @@ def test_rejects_invalid_selected_artifact_closure(case):
     if case == "required_family":
         catalog = json.loads(request["deployment_catalog_bytes"])
         catalog["required_artifact_dependencies"].append(
-            {"catalog_id": "chart:aep-foundation", "requires": ["image:aep-backend"]}
+            {"catalog_id": "chart:aep", "requires": ["image:aep-backend"]}
         )
         request["deployment_catalog_bytes"] = json.dumps(catalog).encode()
         revise_manifest(
@@ -296,12 +181,10 @@ def test_rejects_invalid_selected_artifact_closure(case):
     else:
         revise_manifest(request, change)
     with pytest.raises(ValueError):
-        bind(**request)
+        bind_candidate_release(**request)
 
 
-def test_packaged_instance_schema_matches_canonical_contract():
-    from aep_deployment.instance_bindings import DATA
-
+def test_packaged_schema_matches_canonical_contract():
     assert (DATA / "deployment-plan.schema.json").read_bytes() == (
         CONTRACTS / "schemas/deployment-plan.schema.json"
     ).read_bytes()
@@ -309,93 +192,82 @@ def test_packaged_instance_schema_matches_canonical_contract():
 
 @pytest.mark.parametrize("key", ["mode", "namespace", "release_name", "owner_id"])
 def test_platform_operator_coordinates_cannot_be_substituted(key):
-    request = fixture("cnpg")
-    bind(**request)
-    request["instance"][key] = "reuse" if key == "mode" else "substituted"
+    request = request_for("cnpg")
+    request["release"][key] = "reuse" if key == "mode" else "foreign"
     with pytest.raises(ValueError, match="^binding_operator$"):
-        bind(**request)
+        bind_candidate_release(**request)
 
 
 @pytest.mark.parametrize("key", ["site_binding_id", "cluster_binding", "namespace", "release_name"])
 def test_site_coordinates_cannot_be_substituted(key):
-    request = fixture("site-connector")
-    bind(**request)
-    request["instance"][key] = "substituted"
+    request = request_for("site-connector")
+    request["release"][key] = "foreign"
     with pytest.raises(ValueError, match="^binding_site$"):
-        bind(**request)
+        bind_candidate_release(**request)
 
 
-def test_worker_requires_explicit_build_identity():
-    request = fixture("workers")
-    bind(**request)
-    request["instance"]["build_id"] = None
-    with pytest.raises(ValueError, match="^binding_build$"):
-        bind(**request)
-
-
-def test_unknown_platform_owner_fails_with_bounded_binding_error():
-    request = fixture()
-    bind(**request)
-    deployment = json.loads(request["deployment_catalog_bytes"])
-    next(row for row in deployment["units"] if row["id"] == "foundation")["owner"] = "platform"
-    request["deployment_catalog_bytes"] = json.dumps(deployment).encode()
-    revise_manifest(
-        request,
-        lambda manifest: manifest.update(
-            deployment_catalog_digest=digest(request["deployment_catalog_bytes"])
-        ),
-    )
-    with pytest.raises(ValueError, match="^binding_operator$"):
-        bind(**request)
-
-
-@pytest.mark.parametrize("case", ["release", "digest", "bytes"])
-def test_non_helm_instance_rejects_values_and_release_identity(case):
-    request = fixture("credentials")
-    bind(**request)
-    if case == "release":
-        request["instance"]["release_name"] = "unexpected"
-    elif case == "digest":
-        request["instance"]["values_digest"] = "a" * 64
-    else:
-        request["values_bytes"] = b"unexpected"
-    with pytest.raises(ValueError, match="^binding_non_helm_values$"):
-        bind(**request)
-
-
-@pytest.mark.parametrize(
-    "value",
-    [b"", bytearray(b"data"), "data", b"x" * (8 * 1024 * 1024 + 1)],
-    ids=["empty", "mutable", "text", "oversized"],
-)
+@pytest.mark.parametrize("value", [None, b"", "text", bytearray(b"data"), memoryview(b"data")])
 def test_values_have_finite_exact_bytes_boundary(value):
-    request = fixture()
-    bind(**request)
+    request = request_for()
     request["values_bytes"] = value
     with pytest.raises(ValueError, match="^binding_values$"):
-        bind(**request)
+        bind_candidate_release(**request)
 
 
-def test_local_project_namespace_is_reserved_but_remote_site_binding_is_explicit():
-    request = fixture("site-connector")
-    prefix = request["profile"]["spec"]["project_execution"]["namespace_prefix"]
-    site = request["profile"]["spec"]["installation"]["kubernetes_sites"][0]
-    site["namespace"] = request["instance"]["namespace"] = prefix + "-one"
-    bind(**request)
-    site["cluster_binding"] = request["instance"]["cluster_binding"] = request["profile"]["spec"][
-        "cluster_binding"
-    ]
-    with pytest.raises(ValueError, match="^selection_namespace$"):
-        bind(**request)
+def test_logical_step_cannot_be_submitted_as_an_independent_release():
+    request = request_for()
+    request["release"] = request["steps"][0]
+    with pytest.raises(ValueError, match="^selection_schema$"):
+        bind_candidate_release(**request)
+
+
+def test_source_revision_is_exact_and_no_mutable_ref_is_accepted():
+    request = request_for()
+    chart = next(
+        row
+        for row in json.loads(request["raw_manifest"])["artifacts"]
+        if row["artifact_id"] == "chart:aep"
+    )
+    request["release"]["source"] = dict(
+        kind="git",
+        repository_binding_id="approved-public-source",
+        commit=chart["source_commit"],
+        chart_path="agents/agent-execution-platform/deployment/src/aep_deployment/data/charts/aep",
+        artifact_id="chart:aep",
+    )
+    with pytest.raises(ValueError, match="^binding_chart_source$"):
+        bind_candidate_release(**request)
+    descriptor = {
+        key: request["release"]["source"][key]
+        for key in ("repository_binding_id", "commit", "chart_path")
+    }
+    revise_manifest(
+        request,
+        lambda manifest: next(
+            row for row in manifest["artifacts"] if row["artifact_id"] == "chart:aep"
+        ).update(chart_source=descriptor),
+    )
+    refresh_binding_values(request)
+    bind_candidate_release(**request)
+    for field in ("repository_binding_id", "chart_path"):
+        old = request["release"]["source"][field]
+        request["release"]["source"][field] = "other-source"
+        with pytest.raises(ValueError, match="^binding_chart_source$"):
+            bind_candidate_release(**request)
+        request["release"]["source"][field] = old
+    request["release"]["source"]["commit"] = "f" * 40
+    with pytest.raises(ValueError, match="^binding_chart_source$"):
+        bind_candidate_release(**request)
+    request["release"]["source"]["commit"] = "main"
+    with pytest.raises(ValueError, match="^selection_schema$"):
+        bind_candidate_release(**request)
 
 
 def test_transitive_shared_artifact_dependencies_and_detached_output():
-    request = fixture()
+    request = request_for()
 
     def graph(manifest):
-        base = next(
-            row for row in manifest["artifacts"] if row["artifact_id"] == "chart:aep-foundation"
-        )
+        base = next(row for row in manifest["artifacts"] if row["artifact_id"] == "chart:aep")
         for key, dependencies in (("left", ["shared"]), ("right", ["shared"]), ("shared", [])):
             node = copy.deepcopy(base)
             node.update(artifact_id=key, dependencies=dependencies)
@@ -403,14 +275,12 @@ def test_transitive_shared_artifact_dependencies_and_detached_output():
         base["dependencies"] = ["left", "right"]
 
     revise_manifest(request, graph)
-    result = bind(**request)
-    assert result.artifact_closure_ids == ("chart:aep-foundation", "left", "right", "shared")
-    request["instance"]["artifact_bindings"].clear()
-    request["instance"]["needs"].clear()
-    assert result.instance["artifact_bindings"] == {"chart:aep-foundation": "chart:aep-foundation"}
-    assert result.instance["needs"]
-
-    request = fixture()
+    refresh_binding_values(request)
+    result = bind_candidate_release(**request)
+    assert {"chart:aep", "left", "right", "shared"} <= set(result.artifact_closure_ids)
+    request["release"]["artifact_bindings"].clear()
+    assert result.release["artifact_bindings"]
+    request = request_for()
     revise_manifest(request, graph)
 
     def cycle(manifest):
@@ -420,4 +290,135 @@ def test_transitive_shared_artifact_dependencies_and_detached_output():
 
     revise_manifest(request, cycle)
     with pytest.raises(ValueError, match="^binding_artifact_cycle$"):
-        bind(**request)
+        bind_candidate_release(**request)
+
+
+def refresh_binding_values(request):
+    import rfc8785
+
+    from aep_deployment.instance_bindings import _prepare_inputs
+    from aep_deployment.product_chart import _product_values
+
+    context = _prepare_inputs(
+        **{
+            key: request[key]
+            for key in (
+                "profile",
+                "raw_manifest",
+                "packaging_catalog_bytes",
+                "deployment_catalog_bytes",
+            )
+        }
+    )
+    for build in request["worker_builds"]:
+        build["release_manifest_digest"] = context.selection.release_manifest_sha256
+    rows = json.loads(request["values_bytes"])["workloads"]
+    runtime = {
+        row["step_id"] + "/" + row["workload_id"]: dict(
+            runtime=row["runtime"], image_artifact_id=row["image_artifact_id"]
+        )
+        for row in rows
+    }
+    values = _product_values(
+        context,
+        request["release"],
+        request["steps"],
+        request["worker_builds"],
+        runtime,
+        request["retained_manifest_bytes"],
+    )
+    request["values_bytes"] = rfc8785.dumps(values)
+    request["release"]["values_digest"] = digest(request["values_bytes"])
+
+
+@pytest.mark.parametrize(
+    "payload", [b"{}", b"{", b'{"profile":"central","profile":"central"}', b'{"x":NaN}']
+)
+def test_digest_correct_non_product_values_are_rejected(payload):
+    request = request_for()
+    request["values_bytes"] = payload
+    request["release"]["values_digest"] = digest(payload)
+    with pytest.raises(ValueError):
+        bind_candidate_release(**request)
+
+
+@pytest.mark.parametrize("entrypoint", ["binding", "graph"])
+@pytest.mark.parametrize(
+    "case",
+    [
+        "unknown",
+        "owner",
+        "source",
+        "quota",
+        "inputs",
+        "image",
+        "resources",
+        "namespace",
+        "missing",
+        "extra",
+        "duplicate",
+        "foundation",
+        "operation",
+        "root",
+        "mount",
+        "probes",
+        "identity",
+    ],
+)
+def test_digest_correct_values_cannot_replace_selected_contract(entrypoint, case):
+    from aep_deployment.instance_graph import compile_candidate_graph
+
+    whole = fixture()
+    release = next(row for row in whole["plan"]["releases"] if row["profile"] == "central")
+    values = json.loads(whole["values_by_release"]["product"])
+    rows = values["workloads"]
+    row = rows[0]
+    if case == "unknown":
+        values["arbitrary_manifest"] = {}
+    elif case == "owner":
+        values["owner_id"] = "foreign"
+    elif case == "source":
+        values["source"]["artifact_id"] = "other"
+    elif case == "quota":
+        values["namespaces"]["control"]["hard"]["requests.cpu"] = "1m"
+    elif case == "inputs":
+        values["inputs"]["profile_digest"] = "f" * 64
+    elif case == "image":
+        row["image"] = "example.invalid/other@sha256:" + "f" * 64
+    elif case == "resources":
+        row["resources"]["requests"]["memory"] = "1"
+    elif case == "namespace":
+        row["namespace"] = "fixture-identity"
+    elif case == "missing":
+        rows.pop()
+    elif case == "extra":
+        rows.append(dict(row, step_id="unselected"))
+    elif case == "duplicate":
+        rows.append(copy.deepcopy(row))
+    elif case == "foundation":
+        values["foundation_step_id"] = "other"
+    elif case == "operation":
+        values["operation_id"] = "other"
+    elif case == "root":
+        row["runtime"]["uid"] = 0
+    elif case == "mount":
+        row["runtime"]["volumes"] = [
+            dict(name="data", kind="memory", source_name=None, size_bytes=1024)
+        ]
+        row["runtime"]["volume_mounts"] = [dict(name="data", mount_path="/", read_only=False)]
+    elif case == "probes":
+        row["runtime"]["readiness"] = None
+    else:
+        core = [value for value in rows if value["step_id"] == "core"]
+        core[1]["runtime"]["service_account_name"] = core[0]["runtime"]["service_account_name"]
+    payload = json.dumps(values).encode()
+    release["values_digest"] = digest(payload)
+    if entrypoint == "graph":
+        whole["values_by_release"]["product"] = payload
+        with pytest.raises(ValueError):
+            compile_candidate_graph(**whole)
+    else:
+        request = request_for()
+        request.update(release=release, values_bytes=payload)
+        with pytest.raises(ValueError):
+            bind_candidate_release(**request)

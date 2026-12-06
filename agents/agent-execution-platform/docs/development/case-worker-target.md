@@ -34,10 +34,10 @@ WebSockets, proxy headers, reload, access logs or lifespan hooks. Its five-secon
 graceful-shutdown deadline fits the selected chart's ten-second termination grace.
 An interrupted or malformed probe cannot change process readiness.
 
-The separate worker chart/image own the fixed Python installation, UID/GID 65532,
+The combined product chart and backend image own the fixed Python installation, UID/GID 65532,
 Pod-local custody mount, public issuer file, resource inputs and exec probes.
 The process itself creates no custody files or deployment resources. Keep the
-foundation chart and C-21 one-shot coordinator boundaries separate. See the
+retained installation custody and C-21 one-shot coordinator boundaries separate. See the
 [selected target contract](../contracts/behavior/asa-aep-api-boundary.md#initial-pending-case-worker-deployment-target).
 
 ## Verification boundaries

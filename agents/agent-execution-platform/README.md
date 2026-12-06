@@ -80,39 +80,29 @@ separate platform request and generated contracts now pass 170 contract cases;
 Actual actor storage and audited activation remain pending. Restored opening
 still needs the explicit successor-generation journal handoff.
 
-The foundation chart now reserves the existing control Namespace for installer
-coordination and renders the other four Namespaces plus quotas/policies in all
-five. All 149 focused cases and its ordinary installed-wheel smoke pass. The
-older fifteen-object proof remains historical. Private
-[coordination](docs/development/deployment-coordination.md) now passes 272 distinct
-cases, including two controlled HTTPS tests, using the protected target, stable
-deployment Lease and bounded nonsecret attempt receipts. The private
-[foundation apply handler](docs/development/foundation-apply.md) is now integrated
-with 300 unit executions and 57 overlapping affected executions after the final
-deadline correction. One actual offline Helm check passes both metadata probes
-and the fourteen-object render, with verified process cleanup. Seven additional
-signed synthetic checks exercise the real original-input verifier chain. Their
-Git-index byte-preservation guard failed and is retained separately; all staged
-entries and frozen execution inputs were unchanged. Current production approval,
-mutating install, cluster application and CNI enforcement remain unverified.
-The missing model-approval schema is now included in ordinary wheels; a fresh
-installed consumer passes all four resource checks and five installed tests.
-Its source-only version does not establish a release version. No additional queue
-or service is introduced.
-The shared complete-plan predicate is integrated with 59 deployment and 47
-affected design-tool tests passing. Its installed consumer passes 149 original
-criteria and four code-binding controls. These results close no whole slice.
+The combined [product chart](docs/development/foundation-chart.md) is the single
+first-party chart. Its closed central, remote-connector and finite-operation
+profiles share explicit release ownership and source pins. Logical lifecycle
+steps remain separate from Helm releases; retained namespace/Lease/receipt custody
+remains outside ordinary chart cleanup. The candidate compiler checks expanded
+prerequisites, selected artifacts, values, worker-build coexistence and rendered
+placement. These checks do not authenticate a release or qualify installation.
 
-The pending-only [worker process](docs/development/case-worker-target.md),
-ordinary backend image recipe and separate worker chart are integrated. The
-process passes 44 unit and three actual local process cases; the separate worker
-chart passes 65 cases plus its installed-wheel smoke. The foundation successor's
-149-case result is separate.
-Readiness remains false, including after certificate installation. One emulated
-Linux/amd64 image build and installed inventory pass with 40 exact distributions.
-The build owner's cleanup inspection failure is retained separately from verified
-exact cleanup. Worker execution in that image, native AMD64/Pod custody, issuer
-enrollment, queue/build admission and Case application remain unqualified.
+The former standalone foundation/worker charts and private foundation writer have
+been retired. Their focused and native results remain predecessor evidence.
+The current [installation admission](docs/development/foundation-apply.md) refuses
+before credentials, filesystem changes, coordination or process execution.
+Original-input verification, protected custody and bounded preview primitives are
+preserved for the future installation owner. Complete runtime assembly, operator
+custom-resource rendering, actual application and recovery qualification remain
+pending.
+
+The pending-only [worker process](docs/development/case-worker-target.md) and
+ordinary backend image recipe remain integrated. The combined chart preserves
+its exact process, local probes and credential mounts. Readiness remains false,
+including after certificate installation. Prior local process and emulated
+Linux/amd64 inventory results do not qualify the new chart, native AMD64/Pod
+custody, issuer enrollment, queue/build admission or Case application.
 
 The local worker credential command is integrated with 62 focused passing tests.
 The initial agent-validation backend is integrated with 196 component passes,
@@ -413,10 +403,10 @@ The [namespace quota compiler](docs/development/namespace-quotas.md)
 requires explicit allocations for the five static service namespaces through the
 existing deployment profile. Compiler, generation and installed CLI checks pass;
 the five rendered ResourceQuotas remain unqualified for cluster admission.
-The packaged [foundation chart](docs/development/foundation-chart.md) reuses those
-quotas with retained Namespaces and default-deny NetworkPolicies. Its 143 focused
-cases and installed-package smoke pass, including fifteen-object rendering from
-both the installed chart and its Helm archive. Cluster verification remains pending.
+The packaged [product chart](docs/development/foundation-chart.md) reuses those
+quotas and default-deny NetworkPolicies in its central profile. Namespace custody
+belongs to the installation lifecycle. Render checks remain separate from actual
+Kubernetes admission, CNI enforcement and complete installation qualification.
 
 The [agent configuration compiler](docs/development/agent-configuration.md)
 resolves exact resource and budget references from one supplied deployment

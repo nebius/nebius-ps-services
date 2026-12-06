@@ -706,8 +706,9 @@ Run, execute a task or operate on another command kind.
 ### Initial pending Case-worker deployment target
 
 Implement the continuing worker prerequisite as one normal process in
-`image:aep-backend` and one separate `aep-workers` Deployment chart. The existing
-foundation chart and C-21 one-shot agent coordinator retain their owners.
+`image:aep-backend` and one Deployment per active build in the central `aep`
+release. The combined product chart owns placement; C-21 one-shot agent
+coordination and retained installation custody remain separate.
 This increment stays pending: successful enrollment alone never starts polling,
 changes readiness or calls the Case application API.
 
@@ -722,7 +723,7 @@ grace and ten-second Pod termination grace. Certificate presence cannot change
 the readiness result. Polling, I-09 admission and current C10 application are
 subsequent explicit implementation obligations, not simulated success paths.
 
-The chart emits one Deployment and a dedicated ServiceAccount, with no RBAC,
+The chart emits each Deployment using an explicitly supplied dedicated ServiceAccount, with no RBAC,
 service-account token, Service, ingress, init-container or sidecar. Use one
 `case-worker` container, UID/GID 65532, read-only root filesystem, no privilege
 escalation, all capabilities dropped and RuntimeDefault seccomp. Omit fsGroup:
@@ -738,15 +739,13 @@ init-container. The existing approved public-issuer ConfigMap supplies only
 profile. Exact Linux/Kubernetes ownership, link count and mode remain runtime
 qualification obligations.
 
-Add a narrow `compile_worker_values` adapter beside the existing foundation
-adapter. Consume the existing closed deployment-plan instance, DeploymentProfile,
-raw ReleaseManifest, explicit environment and resource-profile ID, dedicated
-service-account name and public-issuer ConfigMap name. Require unit_id=workers,
-install mode, no site binding, a nonempty build ID and matching deployment,
-owner, cluster and control-namespace coordinates. Bind the explicit bounded
-environment ID as unqualified rendering intent; these inputs contain no existing
-authoritative environment ID to compare. Current authenticated enrollment later
-verifies environment scope.
+Use the closed `pending_worker_runtime` handoff with the shared
+`compile_product_values` producer. Supply explicit environment and resource-profile
+IDs, dedicated service-account name, public-issuer ConfigMap and image-pull
+references. The release/step/build contract binds deployment, owner, cluster,
+control namespace, immutable image and original manifest/configuration. Environment
+identity remains unqualified rendering intent until authenticated enrollment
+verifies scope. No separate worker chart adapter or release exists.
 
 Select exactly one existing ResourceWorkloadProfile with `workload_class=control`.
 Reuse the C-21 adapter's selected-profile check pattern: consumed quantities are
@@ -758,11 +757,11 @@ to the deployment compiler. Require matching configuration/manifest digests and
 the plan artifact's actual ID to match the unique first-party OCI artifact whose
 catalog_id is `image:aep-backend`, digest_kind is `oci_manifest`, and platform is
 exactly Linux/amd64. Render only its immutable digest-addressed image reference.
-Use the plan release name as Deployment name. Emit canonical values and bound
+Derive each Deployment name from its release and build placement identity. Emit canonical values and bound
 input digests with `qualified_for_runtime=false`. No sizing defaults, namespace
 creation, live discovery, public-trust issuance or runtime authority are supplied.
-Extend deployment wheel inventories explicitly; preserve the foundation chart's
-existing exact members and checks.
+Keep the combined chart inventory explicit in the deployment wheel; preserve
+predecessor evidence without reviving its retired adapters.
 
 The selected initial Linux/amd64 Python base is
 `docker.io/library/python:3.12.16-slim-trixie@sha256:4a68d3169325c47e1bafbb86425220f03fbdff6f079a419e8d39407183288217`.

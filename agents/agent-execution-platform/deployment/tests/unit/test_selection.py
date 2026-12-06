@@ -230,7 +230,9 @@ def test_rejects_inconsistent_selection_and_recipe_inputs(case):
     elif case == "runtime_owner":
         units["runtime-content"]["namespace_role"] = "data"
     elif case == "chart_owner":
-        units["core"]["chart_id"] = "chart:aep-integrations"
+        workload = next(row for row in packaging["workloads"] if row["id"] == "api")
+        workload["chart_id"] = "chart:temporal"
+        workload["artifact_ids"].append("chart:temporal")
     errors = {
         **dict.fromkeys(
             (
@@ -248,7 +250,9 @@ def test_rejects_inconsistent_selection_and_recipe_inputs(case):
             ("duplicate_site", "duplicate_operator", "duplicate_unit", "duplicate_workload"),
             "selection_duplicate",
         ),
-        **dict.fromkeys(("site_collision", "operator_collision", "invalid_watch"), "selection_namespace"),
+        **dict.fromkeys(
+            ("site_collision", "operator_collision", "invalid_watch"), "selection_namespace"
+        ),
         "missing_watch": "selection_operator_watch",
         **dict.fromkeys(("missing_workload", "unknown_inventory"), "selection_inventory"),
         **dict.fromkeys(("missing_recipe", "unknown_recipe_workload"), "selection_coverage"),

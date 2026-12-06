@@ -332,7 +332,8 @@
           "lifecycle_owner": {
             "enum": [
               "chart",
-              "project-lifecycle"
+              "project-lifecycle",
+              "installation-lifecycle"
             ]
           }
         },
@@ -363,9 +364,38 @@
               "properties": {
                 "chart_id": {
                   "type": "null"
-                },
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "lifecycle_owner": {
+                  "const": "project-lifecycle"
+                }
+              }
+            },
+            "then": {
+              "properties": {
                 "scope": {
                   "const": "project-execution-namespaces-baseline-policy-quotas"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "lifecycle_owner": {
+                  "const": "installation-lifecycle"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "scope": {
+                  "const": "installation-namespaces-bootstrap-coordination-recovery"
                 }
               }
             }

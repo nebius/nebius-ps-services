@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Materialize the single product chart and release/step installation contracts,
+  source-bound values, retained worker builds and resource placement checks.
+  Preserve the pending worker handoff and bounded preview/capture primitives;
+  retire the standalone charts and foundation writer. Installation admission
+  remains unavailable pending complete runtime assembly and qualification.
+
 - Materialize explicit Run repository selections, immutable manifests and exact
   checkout/result/integration joins, with matching schema mirrors, OpenAPI,
   permission mappings, generated types and Python/JavaScript checks. Keep
