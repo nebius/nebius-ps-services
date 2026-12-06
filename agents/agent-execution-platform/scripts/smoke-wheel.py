@@ -178,8 +178,9 @@ else:
     raise AssertionError('malformed model credential approvals were admitted')
 from ai_support.model_connections.catalog_policy import load_catalog_approvals
 from ai_support.model_gateway.catalog_executor import CatalogExecutor
-from ai_support.model_gateway.catalog_startup import catalog_control_config, catalog_gateway
+from ai_support.model_gateway.catalog_startup import catalog_control_config, catalog_gateway, run_catalog_gateway
 assert callable(CatalogExecutor) and callable(catalog_control_config) and callable(catalog_gateway)
+assert callable(run_catalog_gateway)
 try:
     load_catalog_approvals({}, None, ContractRegistry(), None)
 except ValueError as error:

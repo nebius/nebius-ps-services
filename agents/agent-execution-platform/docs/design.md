@@ -6510,7 +6510,7 @@ does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-019 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=unassessed priority=P0 version=19 -->
+<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=unassessed priority=P0 version=22 -->
 ### FEAT-020: Model provider administration
 
 #### Requirements Covered
@@ -7000,7 +7000,40 @@ are separate proof boundaries, not a native combined browser/provider trial.
 M36 regression checks also verify global hidden-predecessor validation, forced
 RLS restoration, replay and autocommit refusal before schema mutation.
 
-Deployment scheduling and automatic pickup remain unfinished. Controlled providers
+Select a continuing C20 catalog worker using the existing registered boot and
+protected control channel. C10 discovery authenticates the current designated
+boot before tenant lookup and uses forced project RLS. It returns at most eight
+accepted, unfinished, unexpired operation IDs for exact independently approved
+provider-policy digests in that project and environment. Discovery conveys no
+claim or dispatch permission and never changes operation state.
+
+The worker rotates through the finite approved project scopes, one ordered
+keyset page per scope, with a separate cursor for each. It advances past refused
+operations and resets only an exhausted scope. Validate response scope, cursor,
+strict ID order and uniqueness. Bound each interruptible interval to 0.05–30
+seconds, default one second, including after a nonempty page. Execute serially
+through the existing claim, custody, fresh dispatch and completion owners; never
+retry an operation within its page or rediscover held, dispatched or uncertain
+claims. A failed discovery request or malformed discovery page stops this worker
+without rebootstrap. An expected per-operation refusal or ambiguous control reply
+retains that operation and permits progress on other pending operations.
+
+Check shutdown before discovery and each new operation, join already-started
+work before closing custody, and preserve cancellation/unknown-send evidence.
+Expired accepted operations remain retained and keep their unfinished slot;
+this worker neither reconciles nor cleans expired operations. Native validation
+must observe worker startup before API admission, automatic execution, current
+boot and policy isolation, cursor fairness, lost replies and joined shutdown.
+The continuing owner is implemented. Registered native trials observe discovery
+before API admission and automatic completion through real custody and provider
+TLS fixtures. They verify unknown/replaced boot rejection, project/environment
+and independently selected policy isolation, both approved provider profiles,
+pagination past eight refused operations without starving another project,
+retained lost-dispatch uncertainty without another send, and joined shutdown
+during custody and provider work. Unit controls separately cover malformed pages,
+lower-ID insertion, interval bounds and stopped/duplicate worker admission.
+
+Deployment packaging remains unfinished. Controlled providers
 and operator connectivity do not establish live provider compatibility, inference,
 identity/billing or activation. The
 [implementation guide](development/model-catalog-check.md) fixes these boundaries;

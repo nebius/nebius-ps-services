@@ -15,7 +15,7 @@ from ai_support.model_connections.catalog_policy import CatalogApprovals
 from ai_support.model_connections.credential_custody import ModelCredentialCustody
 
 from .app import GatewayApplication, _owned_call
-from .catalog_executor import CatalogExecutor
+from .catalog_executor import CatalogExecutor, worker_inputs
 from .client import GatewayClient
 from .contracts import require, revision
 from .registry import GatewayControl
@@ -127,3 +127,12 @@ async def catalog_gateway(
             )
         finally:
             await resolver.close()
+
+
+async def run_catalog_gateway(*, stop_event, poll_interval_seconds=1.0, **gateway_inputs):
+    """Own actual boot, continuing pickup and joined shutdown of one C20 worker."""
+    worker_inputs(stop_event, poll_interval_seconds)
+    if stop_event.is_set():
+        return
+    async with catalog_gateway(**gateway_inputs) as executor:
+        await executor.run(stop_event=stop_event, poll_interval_seconds=poll_interval_seconds)

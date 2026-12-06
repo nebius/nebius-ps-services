@@ -52,6 +52,27 @@ class CatalogApprovals:
     _canonical_bytes: bytes
     _ca_pem: bytes
 
+    def approved_scopes(self, environment):
+        """Finite project discovery scopes from this detached startup policy."""
+        return tuple(
+            sorted(
+                {
+                    (row["selector"]["tenant_id"], row["selector"]["application_project_id"])
+                    for row in strict_json(self._canonical_bytes)
+                    if row["selector"]["environment_id"] == environment
+                }
+            )
+        )
+
+    def scope_digests(self, tenant, project, environment):
+        """All approved provider profiles in exactly one project/environment."""
+        return tuple(
+            CatalogApproval(canonical_json(row), self._ca_pem).digest
+            for row in strict_json(self._canonical_bytes)
+            if tuple(row["selector"][name] for name in _SELECTOR[:3])
+            == (tenant, project, environment)
+        )
+
     def resolve(self, tenant, project, settings):
         selector = {
             "tenant_id": tenant,

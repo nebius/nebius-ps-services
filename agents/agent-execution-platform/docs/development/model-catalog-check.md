@@ -30,9 +30,32 @@ and explicit release of unresolved claims remain unavailable.
 
 `catalog_control_config` builds the real protected control application and mTLS
 transport. `catalog_gateway` boots an actually registered gateway and constructs
-its database-free executor and Kubernetes custody client. Deployment scheduling
-and automatic pickup of admitted operations remain unfinished; these composition
-owners are not an installed background worker.
+its database-free executor and Kubernetes custody client. `run_catalog_gateway`
+owns that boot, continuing automatic pickup and joined shutdown. Deployment
+packaging must supply the original protected registration/designation, trust,
+custody and approval inputs; the worker creates none of those prerequisites.
+
+Discovery uses the current designated boot and forced project RLS. It returns
+only accepted, unfinished, unexpired operation IDs matching independently
+approved provider policies in that project/environment, at most eight per page.
+These selectors grant neither a claim nor dispatch authority. The worker rotates
+through finite approved scopes, keeping a separate ordered cursor per scope and
+resetting only an exhausted page. Refused operations cannot hold up later pages.
+Held, dispatched and uncertain operations are never rediscovered or adopted.
+
+The caller supplies an `asyncio.Event` for shutdown and may select an interval
+from 0.05 to 30 seconds (default one second) between pages. Idle waits are
+interruptible. Setting the event prevents new discovery/execution and joins an
+already-started operation before custody closes. Task cancellation still joins
+bounded control calls and preserves ambiguous dispatch outcomes. A failed
+discovery request or malformed discovery page stops this worker; it never
+retries boot CAS.
+Expected per-operation control refusal or uncertain custody advances the cursor
+without retrying within that page. Unexpected failures propagate.
+
+Expired accepted operations retain their unfinished connection slot. Automatic
+delivery does not provide expiry cleanup, reconciliation or release authority.
+Deployment packaging remains open.
 
 Staging validates the custody receipt's HMAC. Catalog execution binds to that
 retained receipt and retrieves its exact immutable Kubernetes Secret UID. The
@@ -78,6 +101,14 @@ dispatch replies, gateway boot replacement, completion limits and exact replay.
 They independently verify retained uncertainty, unchanged active/promoted state
 and resource cleanup. Controlled providers do not establish live provider
 compatibility. Operator connectivity checks cannot substitute for this workflow.
+
+Automatic-delivery trials observe the real worker discovering before API
+admission, then completing without a fixture executor call. They verify policy,
+project and environment filtering, rejected old/unknown boots, two approved
+provider profiles, and progress across projects and beyond eight refused
+operations. Lost dispatch replies retain the sender without rediscovery; stopping
+during custody or provider work joins the active owner. Scripted unit controls
+separately cover malformed pages, lower-ID insertion and lifecycle input bounds.
 
 ## WebUI
 

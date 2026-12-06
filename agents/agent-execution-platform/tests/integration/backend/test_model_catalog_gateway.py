@@ -7,6 +7,7 @@ Adversarial fixture changes are declared per test; no inference/activation proof
 
 import asyncio
 import base64
+import copy
 import json
 import secrets
 import socket
@@ -80,17 +81,34 @@ def listener(config):
 
 
 @contextmanager
-def native_trial(protocol, tmp_path, provider_policy, key, *, lose_dispatch_reply=False):
+def native_trial(
+    protocol,
+    tmp_path,
+    provider_policy,
+    key,
+    *,
+    lose_dispatch_reply=False,
+    admit=True,
+    max_pending_checks=1,
+    additional_projects=0,
+    policy_variants=(),
+    control_max_models=None,
+):
     tmp_path.chmod(0o700)
-    created = protocol.client.post(
-        f"/v1/tenants/{protocol.tenant}/projects",
-        json={"display_name": "Catalog gateway"},
-        headers=protocol.headers(protocol.session),
-    )
-    assert created.status_code == 202
-    project = created.json()["application_project_id"]
-    grant(protocol, "model-administrator", project)
-    grant(protocol, "credential-administrator", project)
+    projects = []
+    for _ in range(additional_projects + 1):
+        created = protocol.client.post(
+            f"/v1/tenants/{protocol.tenant}/projects",
+            json={"display_name": "Catalog gateway"},
+            headers=protocol.headers(protocol.session),
+        )
+        assert created.status_code == 202
+        project = created.json()["application_project_id"]
+        grant(protocol, "model-administrator", project)
+        grant(protocol, "credential-administrator", project)
+        projects.append(project)
+    projects.sort()
+    project = projects[0]
     issuer = Issuer(tmp_path)
     server_cert = issuer.issue(server=True)
     certificate = issuer.issue()
@@ -134,18 +152,35 @@ def native_trial(protocol, tmp_path, provider_policy, key, *, lose_dispatch_repl
                     "deadline_seconds": 2,
                     "max_response_bytes": 10000,
                     "max_models": 100,
-                    "max_pending_checks": 1,
+                    "max_pending_checks": max_pending_checks,
                 }
             ],
         }
+        # These are independent fixture startup approvals, fixed before either
+        # product listener starts. They do not perform claim or delivery steps.
+        staging_row, catalog_row = staging["approvals"][0], approvals["approvals"][0]
+        staging["approvals"], approvals["approvals"] = [], []
+        for selected_project in projects:
+            for environment, provider in (("environment", "provider"), *policy_variants):
+                selector = {
+                    "application_project_id": selected_project,
+                    "environment_id": environment,
+                    "provider_profile_id": provider,
+                }
+                staging["approvals"].append({**copy.deepcopy(staging_row), **selector})
+                approvals["approvals"].append({**copy.deepcopy(catalog_row), **selector})
         config.update(
             deployment_profile=deployment,
             model_credential_approvals=staging,
             model_catalog_approvals=approvals,
         )
         registry = ContractRegistry()
+        control_approvals = copy.deepcopy(approvals)
+        if control_max_models is not None:
+            for row in control_approvals["approvals"]:
+                row["max_models"] = control_max_models
         policy = load_catalog_approvals(
-            approvals, deployment, registry, load_approvals(staging, deployment, registry)
+            control_approvals, deployment, registry, load_approvals(staging, deployment, registry)
         )
         database = protocol.database
         binding, url = database.bindings["application"], database.migration_urls["application_db"]
@@ -199,12 +234,13 @@ def native_trial(protocol, tmp_path, provider_policy, key, *, lose_dispatch_repl
             key_file=server_cert[1],
             ca_file=issuer.path,
         )
-        if lose_dispatch_reply:
-            product = control_config.loaded_app
+        product = control_config.loaded_app
+        control_observations = []
 
-            async def interrupted_response(scope, receive, send):
-                if scope.get("path") != "/internal/v1/model-gateway/catalog/dispatch":
-                    return await product(scope, receive, send)
+        async def observed_control(scope, receive, send):
+            if lose_dispatch_reply and scope.get("path") == (
+                "/internal/v1/model-gateway/catalog/dispatch"
+            ):
 
                 async def discard(_event):
                     pass
@@ -219,8 +255,13 @@ def native_trial(protocol, tmp_path, provider_policy, key, *, lose_dispatch_repl
                     }
                 )
                 await send({"type": "http.response.body", "body": b""})
+            else:
+                await product(scope, receive, send)
+            # Record only completed route names after the product call; this
+            # observation neither changes commands nor performs a product step.
+            control_observations.append(scope.get("path", "").rsplit("/", 1)[-1])
 
-            control_config.loaded_app = interrupted_response
+        control_config.loaded_app = observed_control
         with (
             listener(control_config) as origin,
             TestClient(
@@ -247,6 +288,8 @@ def native_trial(protocol, tmp_path, provider_policy, key, *, lose_dispatch_repl
                 record=created.json(),
                 path=created.headers["location"],
                 custody=custody,
+                projects=tuple(projects),
+                control_observations=control_observations,
             )
             material = submission(trial)
             material["secret_value"] = key
@@ -254,8 +297,9 @@ def native_trial(protocol, tmp_path, provider_policy, key, *, lose_dispatch_repl
             material.clear()
             assert staged.status_code == 202 and staged.json()["state"] == "succeeded"
             trial.staged = staged.json()
-            trial.response = check(trial)
-            assert trial.response.status_code == 202
+            trial.response = check(trial) if admit else None
+            if admit:
+                assert trial.response.status_code == 202
             trial.gateway_inputs = {
                 "control_origin": origin,
                 "certificate_file": certificate[0],
@@ -269,11 +313,12 @@ def native_trial(protocol, tmp_path, provider_policy, key, *, lose_dispatch_repl
                 "expected_designation_revision": 1,
                 "expected_boot_epoch": 0,
             }
-            trial.execute_inputs = {
-                "tenant_id": protocol.tenant,
-                "application_project_id": project,
-                "operation_id": trial.response.json()["operation_id"],
-            }
+            if admit:
+                trial.execute_inputs = {
+                    "tenant_id": protocol.tenant,
+                    "application_project_id": project,
+                    "operation_id": trial.response.json()["operation_id"],
+                }
             trial.issuer = issuer
             yield trial
     finally:

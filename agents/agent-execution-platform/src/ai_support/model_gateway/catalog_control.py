@@ -20,7 +20,7 @@ from ai_support.model_connections.catalog_commands import staged_pins
 from ai_support.model_connections.catalog_policy import CatalogApprovals
 from ai_support.model_connections.credentials import COLUMNS, NAMES, ModelCredentialCommands
 
-from .catalog_contracts import catalog_command
+from .catalog_contracts import MAX_CATALOG_DISCOVERY_ITEMS, catalog_command
 from .contracts import GatewayError, require
 from .publication import lock_gateway
 from .registry import _designated
@@ -233,6 +233,37 @@ def _finish(control, db, value, operation, claim):
     return _transition(control, db, value, operation, state, observation=observation)
 
 
+def _discover(control, db, value):
+    """Read-only selectors; original/current authority remains a claim prerequisite."""
+    digests = control._catalog_approvals.scope_digests(
+        value["tenant_id"], value["application_project_id"], control.environment
+    )
+    require(bool(digests))
+    after = value["after_operation_id"]
+    rows = db.execute(
+        "SELECT operation_id FROM aep.model_catalog_checks "
+        "WHERE tenant_id=%s AND application_project_id=%s "
+        "AND state='accepted' AND NOT finished AND expires_at>clock_timestamp() "
+        "AND context->>'policy_sha256'=ANY(%s) "
+        'AND (%s::text IS NULL OR operation_id COLLATE "C">%s COLLATE "C") '
+        'ORDER BY operation_id COLLATE "C" LIMIT %s',
+        (
+            value["tenant_id"],
+            value["application_project_id"],
+            list(digests),
+            after,
+            after,
+            MAX_CATALOG_DISCOVERY_ITEMS,
+        ),
+    ).fetchall()
+    return {
+        "tenant_id": value["tenant_id"],
+        "application_project_id": value["application_project_id"],
+        "after_operation_id": after,
+        "operation_ids": [row[0] for row in rows],
+    }
+
+
 def handle_catalog(control, action, scope, raw):
     """Only a current designated mTLS boot can consume its original claim."""
     peer = peer_from_scope(scope)
@@ -271,6 +302,11 @@ def handle_catalog(control, action, scope, raw):
                     and value["boot_epoch"] == gateway["boot_epoch"]
                     and value["boot_id"] == gateway["boot_id"]
                 )
+                if action == "discover":
+                    result = _discover(control, db, value)
+                    _designated(db, control.deployment, control.environment, peer)
+                    _deadline(started)
+                    return result
                 captured = _operation(db, value)
                 if action in {"claim", "dispatch"}:
                     staged, approval = _current(control, db, value, captured)

@@ -7,17 +7,30 @@ send. A fresh explicit admission is separate from metadata-only reconciliation.
 from __future__ import annotations
 
 import asyncio
+import math
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 
 from ai_support.contracts import ContractRegistry, canonical_json, strict_json
 from ai_support.deployment_control.inputs import identity
 from ai_support.model_connections.catalog_policy import CatalogApprovals
-from ai_support.model_connections.credential_custody import ModelCredentialCustody
+from ai_support.model_connections.credential_custody import CustodyUncertain, ModelCredentialCustody
 
 from .app import _owned_call
+from .catalog_contracts import MAX_CATALOG_DISCOVERY_ITEMS
 from .catalog_transport import CatalogObservation, observe_catalog
 from .client import GatewayClient
-from .contracts import require, revision
+from .contracts import GatewayError, require, revision
+
+
+def worker_inputs(stop_event, poll_interval_seconds):
+    """Reject invalid local lifecycle inputs before boot or discovery effects."""
+    require(type(stop_event) is asyncio.Event)
+    require(
+        type(poll_interval_seconds) in {int, float}
+        and math.isfinite(poll_interval_seconds)
+        and 0.05 <= poll_interval_seconds <= 30
+    )
 
 
 class CatalogExecutor:
@@ -50,6 +63,7 @@ class CatalogExecutor:
         self.designation, self.epoch = revision(designation_revision), revision(boot_epoch)
         self.boot = identity(boot_id)
         self._lock = asyncio.Lock()
+        self._running = False
 
     async def _call(self, action, value):
         # The bounded synchronous control client is joined before cancellation
@@ -60,15 +74,17 @@ class CatalogExecutor:
         raw = await _owned_call(request)
         return strict_json(raw, max_bytes=524288)
 
-    def _command(self, tenant, project, operation):
+    def _scope_command(self, tenant, project):
         return {
             "tenant_id": identity(tenant),
             "application_project_id": identity(project),
-            "catalog_operation_id": identity(operation),
             "expected_designation_revision": self.designation,
             "boot_epoch": self.epoch,
             "boot_id": self.boot,
         }
+
+    def _command(self, tenant, project, operation):
+        return {**self._scope_command(tenant, project), "catalog_operation_id": identity(operation)}
 
     def _claim(self, value, command):
         require(
@@ -196,3 +212,69 @@ class CatalogExecutor:
         result = await self._call("status", value)
         self._result(result, value)
         return result
+
+    async def discover(self, *, tenant_id, application_project_id, after_operation_id=None):
+        """One bounded selector page; discovery supplies no dispatch authority."""
+        command = self._scope_command(tenant_id, application_project_id)
+        command["after_operation_id"] = (
+            None if after_operation_id is None else identity(after_operation_id)
+        )
+        result = await self._call("discover", command)
+        require(
+            type(result) is dict
+            and set(result)
+            == {"tenant_id", "application_project_id", "after_operation_id", "operation_ids"}
+        )
+        require(
+            all(
+                result[name] == command[name]
+                for name in ("tenant_id", "application_project_id", "after_operation_id")
+            )
+        )
+        items = result["operation_ids"]
+        require(type(items) is list and len(items) <= MAX_CATALOG_DISCOVERY_ITEMS)
+        for item in items:
+            identity(item)
+        require(items == sorted(set(items)))
+        require(after_operation_id is None or all(item > after_operation_id for item in items))
+        return items
+
+    async def run(self, *, stop_event, poll_interval_seconds=1.0):
+        """Rotate approved scopes; join each operation and never adopt old claims."""
+        worker_inputs(stop_event, poll_interval_seconds)
+        require(not self._running)
+        scopes = self.approvals.approved_scopes(self.environment)
+        require(bool(scopes))
+        cursors = dict.fromkeys(scopes)
+        self._running = True
+        try:
+            while not stop_event.is_set():
+                for tenant, project in scopes:
+                    if stop_event.is_set():
+                        return
+                    # Discovery failures stop this boot's worker. Never mint a
+                    # replacement boot or suppress malformed/foreign pages.
+                    items = await self.discover(
+                        tenant_id=tenant,
+                        application_project_id=project,
+                        after_operation_id=cursors[(tenant, project)],
+                    )
+                    cursors[(tenant, project)] = items[-1] if items else None
+                    for operation in items:
+                        if stop_event.is_set():
+                            return
+                        try:
+                            await self.execute(
+                                tenant_id=tenant,
+                                application_project_id=project,
+                                operation_id=operation,
+                            )
+                        except (GatewayError, CustodyUncertain):
+                            # Refusal or ambiguous control response conveys no
+                            # retry authority. Held/dispatched rows are absent
+                            # from future discovery, even after another boot.
+                            continue
+                    with suppress(TimeoutError):
+                        await asyncio.wait_for(stop_event.wait(), poll_interval_seconds)
+        finally:
+            self._running = False

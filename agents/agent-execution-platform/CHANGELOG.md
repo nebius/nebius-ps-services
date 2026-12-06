@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Add bounded pending-catalog discovery for the current designated gateway and
+  a continuing worker with project cursor rotation and joined shutdown. Preserve
+  uncertain claims and require existing protected startup inputs; deployment
+  packaging and expired-operation cleanup remain open.
+
 - Add explicit staged-credential catalog checks with forced-RLS storage,
   separately approved destinations, registered private gateway claims, exact
   Secret custody and one-use dispatch. Preserve uncertain outcomes without

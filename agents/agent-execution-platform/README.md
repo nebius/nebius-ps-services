@@ -22,7 +22,10 @@ The [staged credential catalog check](docs/development/model-catalog-check.md)
 adds explicit project API/WebUI commands and a registered private gateway path
 for one bounded provider catalog request. Unknown outcomes retain their sender
 claim; discovered IDs grant no inference, credential promotion or activation.
-Deployment scheduling and automatic operation pickup remain unfinished.
+An explicit continuing gateway owner discovers approved pending operations and
+executes them through the existing claims. Controlled native trials verify
+automatic delivery, scope isolation, pagination and joined shutdown. Deployment
+packaging remains unfinished.
 
 The private [task graph accounting participant](docs/development/task-graphs.md)
 retains immutable lifetime task identities and graph revisions in PostgreSQL.

@@ -32,6 +32,7 @@ The fixed POST routes beneath `/internal/v1/model-gateway` are:
 | `/loads/{load_id}/inputs` | Operation ID, load ID, designation/boot | Return bounded original verification inputs |
 | `/loads/{load_id}/acknowledge` | Operation ID, load ID/generation, designation/boot, four loaded digests | Retain historical load assertion |
 | `/loads/{load_id}/status` | Operation ID, load ID, designation/boot | Read current authoritative association |
+| `/catalog/discover` | Approved project, ordered cursor and current boot pins | Read at most eight pending selectors; no dispatch authority |
 | `/catalog/claim` | Original catalog operation, project and boot pins | Retain one exact staged-credential claim |
 | `/catalog/dispatch` | Original operation, claim and boot pins | Grant one committed send decision |
 | `/catalog/complete` | Exact claim and bounded sanitized observation | Retain one correlated outcome |

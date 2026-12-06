@@ -67,7 +67,8 @@ class GatewayApplication:
             elif path == _ROOT + "/loads/prepare":
                 action = "prepare"
             elif path in {
-                _ROOT + "/catalog/" + name for name in ("claim", "dispatch", "complete", "status")
+                _ROOT + "/catalog/" + name
+                for name in ("discover", "claim", "dispatch", "complete", "status")
             }:
                 catalog, action = True, path.rsplit("/", 1)[1]
             else:
