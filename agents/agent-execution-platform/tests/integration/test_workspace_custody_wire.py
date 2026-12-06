@@ -405,6 +405,7 @@ def test_tls_requires_approved_ca_and_checks_endpoint_identity(tmp_path):
         )
         assert accepted.state == "candidate" and len(state.requests) == 1
     wrong = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    wrong.minimum_version = ssl.TLSVersion.TLSv1_2
     wrong.load_cert_chain(tmp_path / "wrong.pem", tmp_path / "wrong-key.pem")
     with serving_peer(wrong) as state:
         denied = put(
