@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Add explicit development-cluster coordination tests for real Namespace,
+  Lease and attempt-receipt behavior, independent object verification and exact
+  UID-guarded cleanup. Qualify renewal, contention, prepared release/reacquisition
+  and unresolved-attempt retention without claiming installation authority.
+
 - Add saved-agent tool-setup navigation, private context recovery after reload
   and exact-agent return to Capabilities. Preserve draft/setup revision checks,
   unchanged uncertain retries and current access boundaries; withhold tool

@@ -170,6 +170,12 @@ preserved for the future installation owner. Complete runtime assembly, operator
 custom-resource rendering, actual application and recovery qualification remain
 pending.
 
+The private [coordination component](docs/development/deployment-coordination.md)
+also passes two opt-in trials against an actual development Kubernetes API:
+Lease contention/renewal/prepared release/reacquisition and unresolved-attempt
+retention. Independent object reads and exact namespace cleanup qualify these
+protocol operations with synthetic inputs, not complete product installation.
+
 The pending-only [worker process](docs/development/case-worker-target.md) and
 ordinary backend image recipe remain integrated. The combined chart preserves
 its exact process, local probes and credential mounts. Readiness remains false,

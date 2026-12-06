@@ -7418,7 +7418,7 @@ adapter.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=89 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=90 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -10327,6 +10327,30 @@ The combined chart and structural contracts are now materialized; the
 lifecycle/inventory producer, native Helm/Flux installation and cluster-loss
 recovery remain unimplemented or unqualified. The current work closes no whole
 slice and introduces no cxcli dependency.
+
+#### Actual Kubernetes coordination proof — 2026-12-06
+
+Two opt-in development-cluster cases now exercise the unchanged private
+coordination owner against a real authenticated Kubernetes API. Independent
+HTTPS reads verify original Namespace/Lease/receipt identities, held-contender
+refusal without object changes, renewal, stale publication-pin rejection,
+prepared release and same-Lease/new-attempt reacquisition. A separate attempt
+verifies submitted/unknown receipt retention after release and successor refusal.
+Both unique namespaces are deleted by the fixture only after product contexts
+close, with ownership/UID checks and authoritative absence independently verified.
+Seven isolated cleanup controls cover foreign/replaced identity refusal, exact
+UID preconditions, absent resources and replacement after deletion.
+
+The artifact and configuration intent pins are synthetic fixture inputs, never
+release approval or installation authority. Source hashes are frozen throughout
+the passing trial; protected temporary credential files are removed afterward.
+An earlier invalid fractional expiry failed before product requests and remains
+failed fixture evidence. The corrected trial and 46 protocol/cleanup/local-TLS
+checks pass. No production implementation correction was required. Complete
+installation, expired-holder recovery, writer fencing, Helm/CNI qualification
+and full DEPLOY/S155 acceptance remain open. The external gate and operational
+cleanup boundary are documented in the
+[coordination guide](development/deployment-coordination.md).
 
 <!-- /FEATURE: FEAT-026 -->
 
