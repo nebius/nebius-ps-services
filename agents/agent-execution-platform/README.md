@@ -480,6 +480,13 @@ Current scoped authorization, a shared bounded storage pool, exact object
 custody and immutable retries precede each receipt. Uploads confer no validation,
 installation or execution authority; those extension lifecycle paths remain open.
 
+The Agent Execution project view now provides a ZIP upload panel for users with
+current tool-install permission. Selected files survive navigation within the
+application; access changes discard their bytes. An uncertain result retains its
+original upload identity for explicit retry, with exact file reselection when
+needed. The panel displays quarantine receipts without claiming validation,
+installation or activation.
+
 The [private file API](docs/development/private-workspace-uploads.md) admits uploads,
 stores and scans their exact bytes, publishes immutable workspace revisions and
 downloads committed files. Publication uses a complete manifest and current-head

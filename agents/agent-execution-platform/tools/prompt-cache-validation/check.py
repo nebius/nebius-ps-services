@@ -904,11 +904,11 @@ FROZEN_INPUTS = {
 CURRENT_POSTIMAGES = {
     "docs/contracts/openapi.json": "cf7fc641a0d4e0649dbf43618a535ebe491acf189a432058bb12e6535ef11bcd",
     "docs/contracts/schemas/domain.schema.json": "82064f6b75f8e387097b68316a6dac0d801d07b88b0d54b604febdc8bfc6896c",
-    "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts": "7d187d700c55258c3acefe9adf233ed2e12bce2b45f1a81898a932475d4a9cec",
+    "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts": "1c6b4e276822a36bfd30be04c7fd5a29c238f3ad9e4107abf4f1966c20d8ba34",
     "pyproject.toml": "b0e42ef469fa717e185b279e75a1880712bf179b7d76f705a2ae2900c06caed6",
     "src/ai_support/contracts.py": "2d43a1e5772c2e5e47e9777f176a8a19ef5cfc0a49e54283efa99b670b7277c5",
     "src/ai_support/data/schemas/domain.schema.json": "82064f6b75f8e387097b68316a6dac0d801d07b88b0d54b604febdc8bfc6896c",
-    "tests/integration/test_prompt_cache_contract_parity.py": "51ae293ab638a5eeb8c90049cdd414cc751a7c03dc5fc52830c3c7e85929bcc1",
+    "tests/integration/test_prompt_cache_contract_parity.py": "773e43a1dabc32dbebbb61c15e0784870688c5edf9d625f8b47978ab9d90f570",
     "uv.lock": "4bbf447c21b1d6eca66ee8da98b644a98ca65decd294053ef52af9e5ab0790fd",
 }
 CURRENT_ADDITIONAL_INPUTS = {

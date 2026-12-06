@@ -3118,7 +3118,7 @@ selected local draft owner; it does not qualify active Git consumers or W-07.
 <!-- /FEATURE: FEAT-012 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-013 reqs=REQ-013 status=ready delivery=unassessed priority=P0 version=8 -->
+<!-- FEATURE: FEAT-013 reqs=REQ-013 status=ready delivery=unassessed priority=P0 version=9 -->
 ### FEAT-013: Hosted extensions
 
 #### Requirements Covered
@@ -3415,6 +3415,49 @@ preserves the exact runtime lock. Scoped lint, Markdown and independent source/
 security review pass. The new content fingerprint does not authenticate the
 declared bundle digest, artifacts or selected inventories. Positive installation,
 current authority, effective publication and full S015 qualification remain open.
+
+#### Project ZIP quarantine browser consumer — S096 component boundary
+
+Add a project Tools upload panel using the existing raw ZIP quarantine POST and
+ExtensionUploadReceipt. Gate it independently by current project.tools.install,
+active access and the selected unsuspended project. Do not require agent-read
+permission or add a foundation upload control to this project step. Show a
+quarantined receipt, never validated, installed, activated or executable status.
+Full EX-02 build/test/activation and S096 qualification remain open.
+
+The session client owns one bounded retained File across SPA navigation, with a
+separate extension-upload owner; file bytes never enter the metadata-only outcome
+registry, query cache, local storage, logs or durable browser storage. Limit raw
+input to 50 MiB and hash incrementally without extracting or interpreting ZIP
+contents. Retain a scoped operation identity, original retry key, digest, size
+and outcome. Bound remembered scope records to 64 and refuse new scope admission
+at that ceiling instead of evicting unknown outcomes. Replace a confirmed record
+only on a new explicit selection. Abort/clear the retained file on access
+invalidation, actor/project changes, logout or disposal; preserve uncertain
+metadata across access refresh and permit exact file reselection under restored
+matching authority. Logout/disposal clears this client state consistently with
+existing session behavior; no durable cross-reload recovery is claimed.
+
+Explicit upload and same-upload retry use current CSRF and contract identity,
+same-origin credentials, redirect rejection and the original file/key. Recheck
+permission after asynchronous hashing and before every dispatch. A selected-file
+or request owner outlives its editor, so navigation cannot produce a duplicate
+attempt; settle a validated response against its exact original owner independently
+of whether that editor remains mounted. Reject foreign, malformed or mismatched
+receipts; compare tenant/project, digest, bytes, artifact identity and expiry.
+
+There is no upload-status GET and no advertised retry window on a lost response.
+Allow only explicit original-file/key reconciliation, with the backend enforcing
+its immutable 24-hour identity; never infer a fresh allowance from timeout, 409,
+503, missing retry headers or a malformed receipt. Do not automatically retry,
+resubmit a remote PUT, generate a replacement key or claim a cleanup/refund.
+Keep unresolved outcomes visible when matching access returns; another actor or
+project must not see their receipt or retained bytes.
+
+Qualify client/React behavior, the actual Playwright browser upload and native
+API/PostgreSQL/versioned-object-store custody separately. Declare fixture identity,
+configuration and permission setup, any response-loss intervention and independent
+storage observations. This UI step supplies no installation or containment proof.
 
 <!-- /FEATURE: FEAT-013 -->
 

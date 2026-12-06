@@ -7,6 +7,7 @@ import { NativeProfileDrafts } from "./NativeProfileDrafts";
 import { WorkspaceMetadata } from "./WorkspaceMetadata";
 import { IntegrationIdentityIntents } from "./IntegrationIdentityIntents";
 import { ConnectionReservations } from "./ConnectionReservations";
+import { ExtensionUpload } from "./ExtensionUpload";
 import type { Project, SessionView } from "./lib/contracts";
 import type { createSessionClient } from "./lib/session";
 
@@ -177,6 +178,11 @@ export function ProductLanding({ area }: { area?: "execution" | "support" }) {
         project.status !== "suspended" &&
         session.access_state === "active" && (
           <>
+            <ExtensionUpload
+              client={client}
+              session={session}
+              projectId={selected}
+            />
             <IntegrationIdentityIntents
               client={client}
               session={session}

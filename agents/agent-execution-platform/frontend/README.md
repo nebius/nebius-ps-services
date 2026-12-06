@@ -35,6 +35,18 @@ not expose another owner's workspace. Empty file and accepted-specification head
 are displayed explicitly. Files, sharing and Runs remain separate workflows.
 See the [workspace guide](../docs/development/cloud-workspaces.md).
 
+The project **Upload an extension ZIP** panel requires current
+`project.tools.install`, independently of agent-read access. It sends raw ZIP
+bytes through the shared session transport and displays a validated quarantine
+receipt. The session client retains one bounded File across SPA navigation,
+outside its metadata-only outcome registry and query cache. Access invalidation
+discards the File while preserving uncertain upload metadata; restoring the
+same principal and scope requires exact original-file reselection before retry.
+There is no upload status GET or inferred retry window after a lost response.
+Explicit retries reuse the original upload identity. Sign-out, client disposal
+and full page reload end this volatile state. See the
+[extension quarantine guide](../docs/development/extension-quarantine.md).
+
 The [workspace suspension control](../docs/development/workspace-suspension.md)
 reviews an empty private workspace's saved head and lifecycle revision. It needs
 an explicit management grant and server verification of no child history.

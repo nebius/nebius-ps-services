@@ -78,6 +78,7 @@ FOUNDATION_ROOTS = (
     "WorkspaceLifecycleCommand",
     "WorkOperation",
     "UploadAdmissionCreate",
+    "ExtensionUploadReceipt",
     "UploadAdmission",
     "UploadComplete",
     "WorkspaceRevisionCreate",
@@ -459,7 +460,7 @@ def test_runtime_schema_closure_matches_canonical_ten_roots_and_foundation():
         canonical["$defs"], set(CACHE_NAMES) | set(FOUNDATION_ROOTS) | set(SPECIALIST_ROOTS)
     )
     assert _closure(canonical["$defs"], {"CaseMessage"}) == {"CaseMessage"}
-    assert len(expected) == 183
+    assert len(expected) == 184
     assert set(runtime) == {"$schema", "$defs"}
     assert runtime["$schema"] == canonical["$schema"] == packaged["$schema"]
     assert set(runtime["$defs"]) == expected

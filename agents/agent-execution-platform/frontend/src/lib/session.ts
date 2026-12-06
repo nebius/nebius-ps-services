@@ -9,6 +9,12 @@ import {
   opaqueKey,
 } from "./session-outcomes";
 import type { TenantRoleAttempt } from "./session-outcomes";
+import {
+  createExtensionUploadOwner,
+  extensionScope,
+  extensionUploadPath,
+  MAX_EXTENSION_BYTES,
+} from "./extension-upload";
 export type {
   FederationUpload,
   ModelCredentialTarget,
@@ -267,6 +273,42 @@ export function createSessionClient(
   const creates = new Map<string, symbol>();
   const createListeners = new Set<() => void>();
   const outcomes = createOutcomeRegistry(() => current);
+  const extensionUploads = createExtensionUploadOwner(
+    () => current,
+    async (path, file, retryKey, signal) => {
+      const scope = extensionScope(current);
+      if (
+        !scope ||
+        path !== extensionUploadPath(scope) ||
+        !opaqueKey(retryKey) ||
+        !(file instanceof File) ||
+        !Number.isSafeInteger(file.size) ||
+        file.size < 1 ||
+        file.size > MAX_EXTENSION_BYTES
+      )
+        throw new Error("Current scoped ZIP upload required");
+      const session = current!;
+      return request(
+        path,
+        {
+          method: "POST",
+          redirect: "error",
+          cache: "no-store",
+          signal,
+          headers: {
+            "Content-Type": "application/zip",
+            "X-CSRF-Token": session.csrf_token,
+            "X-AEP-Contract-Identity": identityDigest(
+              session.contract_identity,
+            ),
+            "Idempotency-Key": retryKey,
+          },
+          body: file,
+        },
+        epoch,
+      );
+    },
+  );
   function creationScope(kind: CreationKind): string | null {
     const project = current?.project_permissions?.application_project_id;
     if (
@@ -301,6 +343,7 @@ export function createSessionClient(
   ): void {
     epoch += 1;
     current = null;
+    extensionUploads.invalidate();
     outcomes.notify();
     for (const controller of controllers) controller.abort();
     controllers.clear();
@@ -325,7 +368,8 @@ export function createSessionClient(
     ownerSignal?.addEventListener("abort", cancel, { once: true });
     if (ownerSignal?.aborted) cancel();
     const deadline =
-      /\/workspaces\/[^/]+\/(?:uploads|files|revisions)(?:\/|$)/.test(path)
+      /\/workspaces\/[^/]+\/(?:uploads|files|revisions)(?:\/|$)/.test(path) ||
+      /\/tools\/uploads$/.test(path)
         ? setTimeout(cancel, 10 * 60 * 1000)
         : null;
     const started = {
@@ -471,6 +515,12 @@ export function createSessionClient(
   }
 
   return {
+    extensionUpload: {
+      snapshot: extensionUploads.snapshot,
+      subscribe: extensionUploads.subscribe,
+      select: extensionUploads.select,
+      submit: extensionUploads.submit,
+    },
     // Invalidation keeps unresolved operation metadata; only logout/disposal
     // erase it. This performs no request and grants no new session authority.
     clearAccess(): void {
@@ -665,6 +715,7 @@ export function createSessionClient(
       creates.clear();
       notifyCreates();
       outcomes.clear();
+      extensionUploads.dispose();
       if (!session) return;
       await request(
         "/auth/logout",
@@ -700,6 +751,7 @@ export function createSessionClient(
       creates.clear();
       notifyCreates();
       outcomes.clear();
+      extensionUploads.dispose();
     },
   };
 }

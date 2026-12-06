@@ -122,6 +122,7 @@ const names = new Set([
   "WorkspaceMembership",
   "WorkspaceCapabilitySelection",
   "UploadAdmissionCreate",
+  "ExtensionUploadReceipt",
   "UploadAdmission",
   "UploadComplete",
   "WorkspaceRevisionCreate",

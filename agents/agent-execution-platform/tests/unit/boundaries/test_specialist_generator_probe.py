@@ -260,6 +260,7 @@ def test_private_approval_reference_is_not_admitted_by_public_model_extension(
     "name",
     [
         "UploadAdmissionCreate",
+        "ExtensionUploadReceipt",
         "UploadAdmission",
         "UploadComplete",
         "WorkspaceRevisionCreate",

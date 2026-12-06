@@ -3940,6 +3940,31 @@
       "pattern": "^[A-Za-z0-9_-]+$",
       "description": "Opaque authenticated cursor bound to principal, tenant/project, stream kind and case or Run identity, committed sequence, visibility/recovery epoch and expiry. Never interchangeable across scopes; not an authorization credential."
     },
+    "ExtensionUploadReceipt": {
+      "type": "object",
+      "properties": {
+        "artifact_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "size_bytes": { "type": "integer", "minimum": 1, "maximum": 52428800 },
+        "expires_at": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "artifact_id",
+        "tenant_id",
+        "application_project_id",
+        "sha256",
+        "size_bytes",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
     "FederationActivate": {
       "type": "object",
       "properties": {

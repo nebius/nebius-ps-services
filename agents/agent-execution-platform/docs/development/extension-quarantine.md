@@ -10,6 +10,38 @@ An upload stores inert bytes. It does not extract, inspect, validate, install or
 execute an extension. Even a ZIP containing an unsafe path remains quarantined
 and must pass the separate package-validation owner before further use.
 
+## Project browser upload
+
+The scoped Agent Execution view exposes **Upload an extension ZIP** for an
+unsuspended selected project with active access and `project.tools.install`.
+Agent-read permission is not required. Tenant foundation uploads remain an API
+operation; this panel does not provide a foundation control.
+
+Select a nonempty `.zip` file up to 50 MiB, then explicitly upload it. The client
+hashes its raw bytes incrementally without opening the archive. One File stays in
+the session client across SPA navigation, separate from the metadata-only outcome
+registry and query cache. At most 64 principal/tenant/project records are retained;
+the client refuses additional scopes instead of evicting uncertain outcomes.
+
+After a lost or malformed response, use **Retry original upload**. It sends the
+same file and original idempotency key through current session, CSRF and contract
+checks. The client makes no automatic retry, status GET, replacement-key decision
+or claim that an error released capacity. The backend retains its original
+24-hour identity; absent retry headers do not create a new client allowance.
+
+Access invalidation cancels pending hashing or requests and drops the File.
+Uncertain metadata remains visible only when matching authorized access returns.
+Reselecting a file then requires the original SHA-256 and size before another
+explicit retry. A different actor or project cannot acquire the prior File or
+receipt. Logout and client disposal clear the volatile owner, and full-page
+reload recovery is not provided.
+
+A successful receipt must match the current canonical schema, original scope,
+hash and byte count, with a valid artifact identity and expiry. It settles its
+original operation even if the editor has unmounted. A historical receipt does
+not establish current availability after expiry, package validation or activation.
+Client hashing and request lifetimes are each bounded to ten minutes.
+
 ## Protected configuration
 
 The API's protected `extension_quarantine` setting selects `inert-zip-v1` and
@@ -92,3 +124,20 @@ sessions. Separate controlled trials explicitly discard a PUT observation or
 advance only the collector's eligibility clock; neither is production failure
 or elapsed-time qualification. Full extension installation and containment
 acceptance remain separate from these local upload checks.
+
+The browser contribution is separately checked in an actual Playwright-driven
+Chrome browser against the production frontend build, native HTTPS API,
+PostgreSQL and versioned local MinIO. The selected File survives navigation to
+Support and back before upload. The rendered receipt matches the independently
+observed database record and exact stored object version, including raw bytes,
+SHA-256, size, retained charge and zero active transfers. Frozen product and build
+inputs remain unchanged through that trial.
+
+This trial uses a fixture-established OIDC session, a protected cookie handoff,
+loopback certificate trust handling and a fixture static-serving wrapper. Those
+are setup boundaries, not browser SSO or complete installation qualification.
+The fixture wrapper serves only the frontend root and assets; API and lifespan
+calls retain the real application and its checks. Separate client/React tests
+cover lost responses, malformed receipts, exact-key retry, scope changes,
+timeouts and disposal. They do not turn browser response-loss or provider
+qualification into proven behavior.

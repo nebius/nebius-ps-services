@@ -142,6 +142,7 @@ def closure(copy, evidence):
         },
         {
             "UploadAdmissionCreate",
+            "ExtensionUploadReceipt",
             "UploadAdmission",
             "UploadComplete",
             "WorkspaceRevisionCreate",

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Add project extension ZIP uploads to the Agent Execution UI with independent
+  tool-install permission. Keep one selected file across navigation, validate
+  quarantine receipts, and preserve the original upload identity for explicit
+  retry after an uncertain response. Access changes discard retained bytes;
+  matching access can restore them only by reselecting the original file.
+  Uploading does not validate, install or activate an extension.
+
 - Add an empty migration 47 and private physical reservation kernel. Immutable
   physical identities, protected allocation ceilings and database-owned counters
   conserve global, tenant and project capacity. Whole vectors commit atomically;
