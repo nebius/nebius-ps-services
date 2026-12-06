@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Require an external conditional dispatch witness for the private installation
+  reservation consumer. Bind its exact recovery-store location in the canonical
+  v2 original record; reject earlier records without inferring or migrating
+  authority. Preserve one-push behavior across competing hosts, lost replies and
+  restored local state. Installation issuance and provider recovery qualification
+  remain separate prerequisites.
+
 - Add an installed catalog-gateway command with closed protected startup inputs
   and joined Unix signal shutdown. Reuse original approval, boot, TLS and custody
   owners; retain uncertain claims and the existing Case-worker image default.

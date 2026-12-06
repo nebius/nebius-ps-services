@@ -1414,8 +1414,8 @@
     },
     {
       "active": "contracts/behavior/product-installation.md",
-      "origin": "Selected combined product chart, Helm/Flux ownership and original installation inventory amendment; implementation and qualification pending.",
-      "active_sha256": "328c10220713e5a15b1493b7610164f4157fcde38ee9340ebf28b43aff6766b3"
+      "origin": "Selected combined product installation contract; private external dispatch witness implemented and tested against installed local fixtures. Original issuance, combined delivery and provider qualification remain open.",
+      "active_sha256": "f7fe1c9570a51d1dadacb161230a8eee20b3d4de76c9162b608533f6ac57a578"
     },
     {
       "active": "contracts/research/product-installation-2026-12-05.md",
@@ -1634,7 +1634,7 @@
     ]
   },
   "canonical_pair": {
-    "docs/design.md": "51949fd0d674268e1e3eab248b81416c08d0becf5e5ac282393c1eed0892c2b4",
+    "docs/design.md": "e702c527841d1c5f05ffaa3e2daac04c408665528464a6cc2667295a148f39b0",
     "docs/requirements.md": "005fb8be49aa518bc9dacb0ffab324392630d7dc9a81beb2d5a6e4369701c9b2"
   }
 }

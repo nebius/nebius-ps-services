@@ -6161,7 +6161,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=6 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=9 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -6318,6 +6318,88 @@ lost response, missing/tampered state, redirects/auth failures, cancellation and
 independent exact commit/tree/ref observations. Retain failed trials and separate
 fixture setup from product effects. Generic REST non-fast-forward updates and
 bare leases are rejected because they do not establish exact-old-head CAS.
+
+#### Independent reservation dispatch witness — 2026-12-06
+
+Extend the existing private reservation consumer with a required, lifecycle-owned
+external witness in the independently selected recovery store. This is a concrete
+anti-replay prerequisite, not original installation issuance or opening authority.
+Keep the pending approved bootstrap, immutable cluster-identity observation and
+recovery-authorization joins explicit; fixture-created original state proves none
+of them. No public command, new service or parallel runtime authority registry.
+
+Reuse JournalStorage and its existing bounded authenticated S3 child owner.
+Select a regular versioned bucket with a fixed independently approved binding,
+namespace and physical-target key. Changes to deployment IDs or configuration
+cannot choose another uniqueness domain. Bind canonical nonsecret intent,
+repository/ref/prefix, original expected parent, deterministic candidate and exact
+storage location. Exclude local custody paths and credentials so independently
+hosted copies can reconcile the same command. The caller must retain the exact
+qualified binding; a private constructor is not proof of its authorization.
+Use one canonical local record format aep.installation-reservation.v2, adding a
+closed witness location with storage_binding_id, endpoint_url, region, bucket,
+namespace and ca_sha256. Compare it with the actual JournalStorage binding and
+pinned CA before any network operation. Reject v1 rather than silently migrating
+or inferring a location. The private reserve_intent entry requires an
+InstallationWitness owner; no optional bypass. That owner retains and joins its
+actual JournalStorage children, including uncertain cleanup, without accepting a
+caller-supplied transport implementation. Its exact object key is the bound
+namespace plus /installation_reservations/ and the existing physical-target key.
+
+Create the original prepared witness with If-None-Match only on the invocation
+that moves local bound state to prepared. Persist that local phase first; a crash
+before creation may strand the attempt. An existing local prepared state never
+recreates missing external evidence. Reconcile an existing exact witness; reject
+contradictory command or location bindings. Missing, malformed or uncertain
+observations cannot authorize a push. Verify non-null version IDs and exact
+version bytes; ETags remain opaque condition tokens, never content digests.
+
+Persist local dispatched state before the external prepared-to-dispatched CAS.
+Only the invocation receiving a successful conditional PUT response for that
+transition may perform the one push. A GET, retained success record, restored
+local phase or later observation of dispatched never grants another send.
+Unknown CAS response, marker failure, cancellation or crash may permanently consume
+automatic sending; absent remote effects never justify retry or takeover. A delayed
+winner may still send, so recovery cannot release or replace it without independent
+old-writer quiescence. Distinct monotonic phase contents prevent protocol ABA.
+
+After independently reconstructing and observing the exact reserved commit, the
+consumer may conditionally mark the witness observed. Returning observed requires
+both current Git evidence and matching external evidence. Readback reconciles lost
+responses without resending the push. No observation becomes a reusable authority
+token for initialization, genesis, migration, activation or public opening.
+
+Conditional-write support is documented for Nebius regular buckets; configured
+atomicity, retention and administrative separation remain live qualification.
+Versioning is not WORM. Safety does not depend on a GET being the latest head:
+a fresh successful conditional dispatch transition is required. It does depend
+on atomic conditions and intact independent custody; deletion, replacement or
+rewinding that custody is outside this prerequisite's proof. Do not import AWS
+strong-consistency guarantees or filesystem-bucket condition semantics.
+
+Validate real authenticated TLS Git plus the existing native versioned S3 fixture:
+one dispatch across independent host directories, contradictory command/location,
+stale observation and rejected CAS, lost CAS reply, crash boundaries, restored
+local plus remote branch state, delayed writer and lost push reply. Independently
+count actual pushes and inspect exact witness versions/commit ancestry. Retain all
+failed trials; native fixture proof does not qualify Nebius or complete S024.
+
+#### Reservation witness delivery evidence — 2026-12-06
+
+The required external witness and canonical local v2 binding are implemented
+in the existing private reservation consumer. Thirty-nine focused unit checks
+pass. The built distribution, installed in an isolated environment, passes all
+47 native authenticated TLS Git and versioned S3 cases, including cross-host
+contention, stale observations, lost replies, restoration, cancellation and
+contradictory evidence after dispatch. The actual storage server rejects wrong
+signatures. Independent cleanup checks confirm termination and removal of the
+owned trial processes, temporary directories and storage containers.
+
+The source distribution and wheel retain the exact authored Python sources;
+the canonical installed-wheel smoke check passes. These are local fixture and
+installed-artifact results. Nebius recovery-store qualification, genuine approved
+bootstrap issuance, immutable cluster identity, recovery authorization and
+combined installation remain open. FEAT-017 and S024 are not fully accepted.
 
 <!-- /FEATURE: FEAT-017 -->
 

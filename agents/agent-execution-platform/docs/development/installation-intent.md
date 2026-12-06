@@ -1,114 +1,156 @@
 # Protected installation intent consumer
 
-The private deployment lifecycle can reserve one nonsecret installation intent
-through authenticated Git smart HTTPS. This is the reservation **consumer** in
-[FEAT-017](../design.md#feat-017-whole-system-installation-and-upgrade-contract),
-under S024/W02-C3/P43. Combined installation and configuration-origin admission
-still refuse. There is no public command, route, original-state issuer or reset
-operation. A reservation observation does not authorize initialization, journal
-genesis, enrollment, activation or public opening.
+The private deployment lifecycle reserves one nonsecret installation intent
+through authenticated Git smart HTTPS, with an external conditional dispatch
+witness. This is a prerequisite under S024/W02-C3/P43 and
+[FEAT-017](../design.md#feat-017-whole-system-installation-and-upgrade-contract).
+Combined installation and configuration-origin admission still refuse. There is
+no public command, original-state issuer or reset operation. A reservation
+observation never authorizes initialization, journal genesis, enrollment,
+activation or public opening.
 
-## Original custody
+## Original custody and fixed recovery location
 
-The future installation owner must supply a canonical, owner-only directory
-containing the original `<target-key>.json` record and `<target-key>.lock` file.
-The key is SHA256 of canonical `[cluster_uid, release_namespace, release_name]`.
-The cluster identity must be independently established and immutable; a context
-name, API alias or generated request identifier is insufficient. The remaining
-target identities, installation/operation UUIDs, original UTC timestamp,
-source/release/configuration digests, Helm/Flux owner and recovery references are
-immutable record associations. They cannot create another target key.
+The future installation owner supplies a canonical, owner-only directory with
+the original `<target-key>.json` record and `<target-key>.lock` file. The target
+key is SHA256 of canonical `[cluster_uid, release_namespace, release_name]`.
+The immutable cluster identity must be independently established; a context
+name, API alias or generated request identifier is insufficient. Installation
+and operation UUIDs, original UTC timestamp, source/release/configuration
+digests, Helm/Flux owner and recovery references are immutable associations.
 
-The closed record binds its canonical custody directory, HTTPS repository,
-branch ref, inventory prefix, expected original commit, dedicated credential and
-CA file paths, and trusted Git toolchain paths. Credential files contain one
-Basic-auth username/password pair; they and the CA use protected bounded reads.
-No credentials are stored in Git, returned observations, arguments or diagnostics.
-The inventory prefix must be outside all Flux-applied paths; the future compiled
-bootstrap owner must establish that association. Do not reuse task publication
-credentials or infer installation permission from runtime RepositoryBinding.
+The canonical local format is `aep.installation-reservation.v2`. Its closed
+`witness` location contains `storage_binding_id`, `endpoint_url`, `region`,
+`bucket`, `namespace` and `ca_sha256`. The actual concrete `JournalStorage`
+binding and pinned CA must match before network I/O. Earlier records are
+rejected; there is no automatic migration or inferred recovery destination.
+`reserve_intent` requires an `InstallationWitness` owner, with no optional
+local-only path.
 
-Missing state always refuses, including after directory recreation. Path binding
-rejects a copy at another location. Locking and compare-before-replace protect
-supported concurrent users of the original custody location. Atomic replacement
-and file/directory fsync retain monotonic phases:
+The external key is the fixed namespace, `/installation_reservations/` and the
+physical-target key. The deployment owner must independently fix and qualify
+that recovery location. Changing deployment IDs, configuration, credentials,
+bucket or prefix cannot establish another legitimate uniqueness domain.
+Protected file ownership and a private constructor alone do not establish this
+authorization or prevent a privileged owner from replacing the binding.
 
-| Phase | Permitted next action |
+The local record also binds its custody directory, HTTPS repository/ref/inventory
+prefix, original expected commit, protected credential/CA paths and trusted Git
+toolchain. The external record binds the complete nonsecret intent, repository,
+expected parent, deterministic candidate and recovery location. Local directory
+and credential-file paths are excluded so separate hosts can reconcile the same
+command. Credential values never enter external records or diagnostics.
+
+The inventory prefix must remain outside Flux-applied paths. The future compiled
+bootstrap owner must establish that association; runtime repository credentials
+do not confer installation authority.
+
+## One dispatch across hosts and restored copies
+
+Filesystem locking and atomic, fsynced local transitions remain required.
+The external record adds a monotonic prepared/dispatched/observed history.
+
+| Local phase | Permitted behavior |
 | --- | --- |
-| `bound` | Reconcile exact expected head and construct the deterministic candidate. |
-| `prepared` | Verify the same candidate and durably record dispatch. |
-| `dispatched` | Independently read back; never push again. |
-| `observed` | Fresh readback only; return unknown if continuity cannot be established. |
+| `bound` | Reconstruct the candidate; persist prepared before attempting create-only external custody. |
+| `prepared` | Reconcile existing exact custody; never recreate missing evidence. |
+| `dispatched` | Observe the original effect; never regain permission to push. |
+| `observed` | Independently recheck both records; uncertainty does not authorize replay. |
 
-Filesystem ownership does not detect restoring a valid older snapshot, protect
-against the privileged owner, or serialize independently duplicated stores.
-Genuine issuance, one canonical target association across hosts, independently
-retained evidence and anti-rollback recovery custody remain prerequisites. This
-module introduces no parallel runtime authority registry.
+Only the invocation that moves local bound state to prepared may attempt the
+initial `If-None-Match: *` write. A crash between those actions can strand the
+attempt. Existing contradictory custody refuses; an exact existing witness can
+be reconciled without replacing it.
 
-## Exact reservation and reconciliation
+Before requesting the external prepared-to-dispatched transition, persist the
+local dispatched marker. Only the invocation receiving a fresh successful
+`If-Match` response for that transition may perform one Git push. Reading an
+existing dispatched record, retaining its success response on disk, or restoring
+a local snapshot cannot authorize another send.
 
-Use a fresh private bare SHA-1 repository, with no checkout. Construct one commit
-whose sole parent is the original expected head. Its author/committer identities,
-timestamp/timezone, message, encoding, JSON and `100644` record mode are fixed.
-The original tree must not contain the target record or a non-tree ancestor.
-Only the one inventory path is added. Push the exact candidate with `--atomic`
-and explicit `--force-with-lease=ref:expected`; neither a bare lease nor generic
-REST non-fast-forward behavior establishes this compare-and-set condition.
+A lost conditional-write response, cancellation, failed local marker or crash
+after the transition may consume automatic sending without a push. This
+availability cost is deliberate. An absent commit never authorizes takeover or
+retry. A delayed original winner may still send later; recovery must establish
+its quiescence before considering a replacement.
 
-The dispatch marker is durable before starting the one push. A crash before
-the child starts can therefore leave an unavailable attempt; availability never
-justifies resending. A lost reply, cancellation or timeout resumes the original
-operation through readback. A successful push response alone is insufficient.
-Confirmation requires reconstruction of the original candidate, its presence in
-the current branch history and the unchanged exact record throughout bounded
-later history. Copied content, a rewritten branch, changed-then-restored records
-or exhausted history never prove continuity. Complex merges that cannot preserve
-that evidence conservatively remain unknown.
+After independent Git observation, the consumer may conditionally advance the
+external record to observed. Returning observed requires matching external
+evidence and the actual original commit. A matching witness alone is insufficient.
 
-The result is only `observed`, `conflict` before dispatch, or `unknown`; malformed
-or unavailable original inputs raise a fixed diagnostic. These are observations,
-not permanent authority tokens or installation-birth receipts.
+## Exact Git observation
 
-## Process and resource boundary
+Use a fresh private bare SHA-1 repository with a closed environment and no
+checkout. Construct one deterministic commit with the original expected head as
+its sole parent. Author/committer identities, timestamp/timezone, message,
+encoding, canonical record and `100644` mode remain fixed. The original tree
+must not already contain the target record or a non-tree ancestor.
 
-The child environment excludes ambient Git configuration, hooks, templates,
-credential helpers, proxies, prompts, redirects, replacement objects, lazy
-fetching, submodules and non-HTTPS transports. The explicit CA verifies TLS.
-The deployment owner must qualify the complete installed Git toolchain, including
-HTTP helpers and libraries; a main-binary digest alone would be insufficient.
+Push with `--atomic` and explicit `--force-with-lease=ref:expected`. A bare lease
+or generic REST non-fast-forward update is insufficient. Confirmation requires
+reconstruction of the exact candidate, its presence in current bounded history,
+and an unchanged inventory record throughout later history. Copied content,
+rewritten history, changed-then-restored records or exhausted history remain
+unknown. A successful push response alone proves none of these postconditions.
 
-Each child has a 25-second result-admission deadline, within a 90-second call,
-256 KiB combined output limit and 256 MiB per-file POSIX limit. Fetch/observation
-history is capped at 256 commits. Trusted children share one owned process group;
-cancellation and failures join cleanup before deleting their workspace. Uncertain
-cleanup raises `GitCleanupPending` with the exact owner retained for cleanup-only
-retry. Inconclusive process-group probes remain unknown and are reconciled
-within the original cleanup budget; only observed absence plus a reaped child
-releases custody. Signal-delivery denial never counts as cleanup. Async callers
-must join the blocking owner, not abandon its thread.
-Spawn/kernel operations are not physically deadline-bounded. Aggregate storage,
-memory and process containment remain lifecycle-host prerequisites; per-file
-limits and sampling are not quotas. No automatic retry widens any bound.
+The result remains observed, conflict before dispatch, or unknown; unavailable
+original inputs raise a fixed diagnostic. These are observations, never reusable
+installation authority tokens.
 
-## Qualification
+## Storage and cleanup boundaries
 
-The native fixture uses authenticated TLS and actual `git-http-backend`. Its
-synthetic preexisting original record is an explicit fixture prerequisite, not
-proof of a product-issued bootstrap. Product code constructs and publishes the
-intent; independent native Git reads verify parent, tree, record and branch.
-The concurrent trial advertises the same original head to two writers and lets
-the real server arbitrate both pushes. Lost-response injection occurs only after
-the server has completed its real reference update. Later-history mutations are
-declared fault/other-writer setup, never substituted installation behavior.
+Reuse the journal's bounded authenticated SDK child owner, pinned HTTPS trust,
+explicit credentials, finite operations and non-null version IDs. Verify exact
+version bytes. Treat ETags as opaque condition tokens, not hashes. There is no
+DELETE, LIST, unconditional write, automatic resend or ambient credential
+fallback in the product witness.
 
-Focused tests cover exact replay, stale/concurrent updates, lost responses,
-cancellation, missing/copied/modified state, transport refusal, later history,
-process output/file/deadline bounds and descendant cleanup. Existing combined
-installation refusal tests remain part of the gate. These tests qualify the
-consumer on the tested host/toolchain, not customer Git protection policy,
-cross-host issuance, original recovery, Kubernetes delivery or complete S024.
+A stale GET cannot grant dispatch by itself: the transition must succeed against
+the current condition token. This requires atomic conditional writes and intact
+independent custody. Distinct phase contents prevent protocol ABA. Versioning
+does not prevent privileged deletion, lifecycle expiration, bucket replacement
+or rewind; those require independently qualified administrative and retention
+boundaries. Do not infer them from local file modes or a bucket versioning read.
 
-Official mechanism references: [explicit Git push leases](https://git-scm.com/docs/git-push),
-[Git configuration](https://git-scm.com/docs/git-config), and
-[smart HTTP backend](https://git-scm.com/docs/git-http-backend).
+The witness retains cleanup ownership of its actual storage children. The Git
+owner retains its process group and workspace. Cancellation must join both;
+unknown cleanup remains owned and cannot become a successful reservation result.
+The host must separately bound aggregate workspace storage.
+
+## Verification limits
+
+The native test plan combines actual authenticated TLS Git with the existing
+pinned MinIO image, enabled versioning and a forwarding HTTPS fixture. The store
+performs authentication and conditional updates. Declared fault injections may
+drop responses, delay a winner or return a stale observation; retain those trials
+separately from ordinary execution.
+
+Verify exact versions, Git ancestry and actual push counts across two independent
+local custody directories, contradictory bindings, conditional conflicts, lost
+replies, crash boundaries and restored local plus Git state. Independently verify
+owned processes, listeners, containers and temporary resources are gone after
+cleanup. Passing local tests does not qualify Nebius, original installation
+issuance, recovery opening, Kubernetes delivery or complete S024.
+
+## Provider evidence
+
+The official Nebius documentation supports conditional PutObject operations for
+regular buckets. Filesystem bucket conditions are best-effort and unsuitable
+here. Enabled versioning supplies object versions, not WORM; Object Lock and
+Legal Hold are unsupported. Enabling versioning on an existing bucket can require
+propagation time, so configuration acceptance alone is insufficient for admission.
+
+Reviewed 2026-12-06 through Nebius documentation tools, with official-domain
+Tavily retrieval for remaining gaps:
+
+- [S3 compatibility and conditional headers](https://docs.nebius.com/object-storage/interfaces/s3-api-compatibility)
+- [Object versioning and propagation](https://docs.nebius.com/object-storage/buckets/versioning)
+- [Supported role actions](https://docs.nebius.com/object-storage/supported-actions)
+- [Bucket policies](https://docs.nebius.com/object-storage/buckets/bucket-policy)
+
+No explicit provider guarantee of strong GET/LIST consistency was established.
+Do not import AWS guarantees. The deployed regular bucket's atomic conditions,
+effective permissions, deletion separation and retention remain qualification
+requirements. The existing Git mechanism uses
+[explicit push leases](https://git-scm.com/docs/git-push) and the
+[smart HTTP protocol](https://git-scm.com/docs/git-http-backend).

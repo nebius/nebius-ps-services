@@ -146,6 +146,15 @@ external denial journal, secret/key custody or independent recovery qualificatio
 Do not assume Object Lock/WORM or native cross-region replication exists on the
 selected storage provider.
 
+The private [reservation consumer](../../development/installation-intent.md)
+requires a conditional dispatch witness at the independently fixed recovery
+location. Only a fresh successful prepared-to-dispatched write may grant its
+single reservation push. Restoring local custody or reading a prior successful
+record cannot grant another send. This prerequisite does not supply original
+installation approval, cluster identity, journal genesis or recovery opening;
+the deployment owner must still establish those boundaries and qualify the
+actual store's atomic conditions and independent retention.
+
 The [local journal contract](local-operator-journal.md) still requires genuine
 original lineage, exact InstallationLocator/pin/genesis and independent recovery
 qualification before first public opening. A matching generation, empty database,

@@ -13,9 +13,13 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
 import pytest
+from tests.fixtures.installation_witness import WitnessPeer, observe_processes
+from tests.integration.backend.test_credential_connections import observe_owned
+from tests.integration.test_workspace_custody_s3 import objects as objects
 from tests.unit.test_configuration_review_reader import certificate_material
 
 from ai_support.contracts import canonical_json
@@ -27,7 +31,8 @@ pytestmark = pytest.mark.local_network
 
 
 class Fixture:
-    def __init__(self, root):
+    def __init__(self, root, witness_peer):
+        self.witness_peer = witness_peer
         self.root = root.resolve()
         self.root.chmod(0o700)
         self.git = str(Path(shutil.which("git")).resolve())
@@ -67,6 +72,7 @@ class Fixture:
                 pass
 
             def handle_request(self):
+                self.connection.settimeout(8)
                 if (
                     self.headers.get("Authorization")
                     != "Basic " + base64.b64encode(fixture.credential).decode()
@@ -144,6 +150,12 @@ class Fixture:
         self.thread = threading.Thread(target=self.server.serve_forever)
         self.thread.start()
         self.url = "https://127.0.0.1:" + str(self.server.server_port) + "/repo.git"
+        observe_owned(
+            "installation-git-created",
+            port=self.server.server_port,
+            thread=self.thread.ident,
+            directory=str(self.root),
+        )
 
     def environment(self):
         return {
@@ -220,7 +232,8 @@ class Fixture:
         }
         key = target_key(intent)
         record = {
-            "format": "aep.installation-reservation.v1",
+            "format": "aep.installation-reservation.v2",
+            "witness": dict(self.witness_peer.location),
             "custody_directory": str(root),
             "intent": intent,
             "repository": {
@@ -256,20 +269,38 @@ class Fixture:
         self.server.server_close()
         self.thread.join(3)
         assert not self.thread.is_alive()
+        assert self.server.socket.fileno() == -1
+        observe_owned("installation-git-absent", thread=self.thread.ident)
 
 
 @pytest.fixture
-def native(tmp_path):
-    fixture = Fixture(tmp_path)
+def native(objects, monkeypatch):
+    temporary = TemporaryDirectory(prefix="aep-installation-witness-")
+    directory = Path(temporary.name).resolve()
     try:
-        yield fixture
+        with temporary:
+            observe_owned("installation-directory-created", directory=str(directory))
+            git_root, storage_root = directory / "git", directory / "storage"
+            git_root.mkdir(mode=0o700)
+            storage_root.mkdir(mode=0o700)
+            with observe_processes(monkeypatch), WitnessPeer(objects, storage_root) as peer:
+                fixture = Fixture(git_root, peer)
+                try:
+                    yield fixture
+                finally:
+                    fixture.close()
+                    assert not list(fixture.root.glob("*/.installation-git-*"))
     finally:
-        fixture.close()
-        assert not list(fixture.root.glob("*/.installation-git-*"))
+        assert not directory.exists()
+        observe_owned("installation-directory-absent", directory=str(directory))
 
 
-def call(root, key, event=None):
-    return reserve_intent(root, key, cancel_event=event or threading.Event())
+def call(native, root, key, event=None):
+    witness = native.witness_peer.owner()
+    try:
+        return reserve_intent(root, key, cancel_event=event or threading.Event(), witness=witness)
+    finally:
+        assert witness.close()
 
 
 def test_native_reservation_and_exact_replay(native, monkeypatch):
@@ -279,12 +310,12 @@ def test_native_reservation_and_exact_replay(native, monkeypatch):
     monkeypatch.setenv("GIT_CONFIG_KEY_0", "http.proxy")
     monkeypatch.setenv("GIT_CONFIG_VALUE_0", "http://127.0.0.1:1")
     monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:1")
-    first = call(root, key)
+    first = call(native, root, key)
     assert first.outcome == "observed"
     assert first.operation_id == record["intent"]["operation_id"]
     assert first.candidate_commit == native.head()
     assert native.pushes == 1
-    assert call(root, key) == first
+    assert call(native, root, key) == first
     assert native.pushes == 1
     command = ("--git-dir=" + str(native.repo),)
     commit = native.command(*command, "cat-file", "commit", native.head())
@@ -309,12 +340,12 @@ def test_native_reservation_and_exact_replay(native, monkeypatch):
 def test_actual_update_with_lost_reply_reconciles_original_commit(native):
     root, key, _ = native.state()
     native.lose_response = True
-    first = call(root, key)
+    first = call(native, root, key)
     assert native.after_update.is_set()
     assert first.outcome == "observed"
     assert first.candidate_commit == native.head()
     assert native.pushes == 1
-    assert call(root, key) == first
+    assert call(native, root, key) == first
     assert native.pushes == 1
 
 
@@ -324,14 +355,14 @@ def test_cancellation_after_remote_update_retains_original_attempt(native):
     native.lose_response = True
     cancelled = threading.Event()
     with ThreadPoolExecutor(max_workers=1) as pool:
-        future = pool.submit(call, root, key, cancelled)
+        future = pool.submit(call, native, root, key, cancelled)
         assert native.after_update.wait(10)
         cancelled.set()
         result = future.result(timeout=10)
     assert result.outcome == "unknown"
     assert json.loads((root / (key + ".json")).read_bytes())["phase"] == "dispatched"
     native.hold_after_push.set()
-    assert call(root, key).outcome == "observed"
+    assert call(native, root, key).outcome == "observed"
     assert native.pushes == 1
 
 
@@ -340,7 +371,7 @@ def test_concurrent_different_intents_use_exact_old_head_cas(native):
     two = native.state("two", cluster="another-cluster")
     native.advertisement_barrier = threading.Barrier(2)
     with ThreadPoolExecutor(max_workers=2) as pool:
-        futures = [pool.submit(call, *item[:2]) for item in (one, two)]
+        futures = [pool.submit(call, native, *item[:2]) for item in (one, two)]
         results = [future.result(timeout=30) for future in futures]
     assert sum(result.outcome == "observed" for result in results) == 1
     assert {result.outcome for result in results} <= {"observed", "conflict", "unknown"}
@@ -351,26 +382,26 @@ def test_concurrent_different_intents_use_exact_old_head_cas(native):
 
 def test_later_unrelated_commit_preserves_original_observation(native):
     root, key, _ = native.state()
-    first = call(root, key)
+    first = call(native, root, key)
     later = native.append("unrelated.txt", b"unrelated later configuration\n")
     assert later != first.candidate_commit
-    assert call(root, key) == first
+    assert call(native, root, key) == first
     assert native.pushes == 1
 
 
 def test_changed_then_restored_record_remains_unknown(native):
     root, key, record = native.state()
-    assert call(root, key).outcome == "observed"
+    assert call(native, root, key).outcome == "observed"
     path = "installation-intents/" + key + ".json"
     native.append(path, b"changed inventory\n")
     native.append(path, canonical_json(record["intent"]))
-    assert call(root, key).outcome == "unknown"
+    assert call(native, root, key).outcome == "unknown"
     assert native.pushes == 1
 
 
 def test_rewritten_branch_never_reinitializes(native):
     root, key, _ = native.state()
-    first = call(root, key)
+    first = call(native, root, key)
     native.command(
         "--git-dir=" + str(native.repo),
         "update-ref",
@@ -378,7 +409,7 @@ def test_rewritten_branch_never_reinitializes(native):
         native.original,
         first.candidate_commit,
     )
-    assert call(root, key).outcome == "unknown"
+    assert call(native, root, key).outcome == "unknown"
     assert native.pushes == 1
 
 
@@ -390,7 +421,7 @@ def test_existing_inventory_cannot_be_adopted_by_new_original_state(native, kind
     record["expected_head"] = predecessor
     native.store(root, key, record)
     with pytest.raises(IntentError):
-        call(root, key)
+        call(native, root, key)
     assert native.head() == predecessor
     assert native.pushes == 0
 
@@ -398,7 +429,7 @@ def test_existing_inventory_cannot_be_adopted_by_new_original_state(native, kind
 def test_stale_original_head_does_not_dispatch(native):
     root, key, _ = native.state()
     predecessor = native.append("unrelated.txt", b"another writer won before reservation\n")
-    assert call(root, key).outcome == "conflict"
+    assert call(native, root, key).outcome == "conflict"
     assert native.head() == predecessor
     assert native.pushes == 0
     assert json.loads((root / (key + ".json")).read_bytes())["phase"] == "bound"
@@ -406,7 +437,7 @@ def test_stale_original_head_does_not_dispatch(native):
 
 def test_history_exhaustion_remains_unknown_without_resending(native):
     root, key, _ = native.state()
-    first = call(root, key)
+    first = call(native, root, key)
     # Deliberately advance the actual fixture branch beyond the consumer's
     # declared history window; no synthetic product observation is supplied.
     commands = []
@@ -427,7 +458,7 @@ def test_history_exhaustion_remains_unknown_without_resending(native):
     native.command(
         "--git-dir=" + str(native.repo), "fast-import", "--quiet", data=b"".join(commands)
     )
-    assert call(root, key).outcome == "unknown"
+    assert call(native, root, key).outcome == "unknown"
     assert native.pushes == 1
 
 
@@ -460,7 +491,7 @@ def test_protected_state_refusals_do_not_push(native, fault):
         record.update(phase="prepared", candidate_commit="0" * 40)
         native.store(root, key, record)
     with pytest.raises(IntentError):
-        call(root, key)
+        call(native, root, key)
     assert native.head() == native.original
     assert native.pushes == 0
 
@@ -475,7 +506,7 @@ def test_transport_refusal_before_dispatch(native, fault):
     else:
         native.ca.write_bytes(certificate_material()[0])
     with pytest.raises(IntentError):
-        call(root, key)
+        call(native, root, key)
     assert native.pushes == 0
     assert json.loads((root / (key + ".json")).read_bytes())["phase"] == "bound"
 
@@ -486,7 +517,7 @@ def test_prior_dispatched_but_unobserved_attempt_never_resends(native):
     # product-issued operation or actual remote delivery.
     record.update(phase="dispatched", candidate_commit="4" * 40)
     native.store(root, key, record)
-    assert call(root, key).outcome == "unknown"
+    assert call(native, root, key).outcome == "unknown"
     assert native.pushes == 0
     assert native.head() == native.original
 
@@ -498,14 +529,14 @@ def test_duplicate_owner_lock_fails_without_io(native):
     with (root / (key + ".lock")).open("rb") as stream:
         fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
         with pytest.raises(IntentError):
-            call(root, key)
+            call(native, root, key)
     assert native.pushes == 0
 
 
 @pytest.mark.parametrize("fault", ["cancel", "deadline"])
 def test_final_workspace_cleanup_cannot_admit_observed_result(native, monkeypatch, fault):
     root, key, _ = native.state()
-    assert call(root, key).outcome == "observed"
+    assert call(native, root, key).outcome == "observed"
     event = threading.Event()
     original = InstallationGit.close
 
@@ -517,6 +548,6 @@ def test_final_workspace_cleanup_cannot_admit_observed_result(native, monkeypatc
             owner.deadline = 0
 
     monkeypatch.setattr(InstallationGit, "close", finish)
-    assert call(root, key, event).outcome == "unknown"
+    assert call(native, root, key, event).outcome == "unknown"
     assert native.pushes == 1
     assert json.loads((root / (key + ".json")).read_bytes())["phase"] == "observed"

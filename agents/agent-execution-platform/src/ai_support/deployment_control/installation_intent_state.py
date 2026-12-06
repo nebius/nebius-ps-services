@@ -84,11 +84,29 @@ def validate(raw, root, key):
                 "expected_head",
                 "candidate_commit",
                 "phase",
+                "witness",
             }
         )
         require(raw == canonical_json(value))
-        require(value["format"] == "aep.installation-reservation.v1")
+        require(value["format"] == "aep.installation-reservation.v2")
         require(value["custody_directory"] == str(root))
+        location = value["witness"]
+        require(
+            type(location) is dict
+            and set(location)
+            == {"storage_binding_id", "endpoint_url", "region", "bucket", "namespace", "ca_sha256"}
+        )
+        for name, maximum in (
+            ("storage_binding_id", 128),
+            ("endpoint_url", 2048),
+            ("region", 64),
+            ("bucket", 63),
+            ("namespace", 256),
+        ):
+            item = location[name]
+            require(type(item) is str and 1 <= len(item) <= maximum)
+            require(all(33 <= ord(char) <= 126 for char in item))
+        digest(location["ca_sha256"])
         intent = value["intent"]
         require(
             type(intent) is dict

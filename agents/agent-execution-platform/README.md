@@ -44,10 +44,12 @@ issuance, current Run admission and runtime containment remain separate unfinish
 predecessors. The empty migration enables no execution or public admission route.
 
 The private [installation-intent consumer](docs/development/installation-intent.md)
-reserves an exact customer-Git head using protected original bootstrap state.
-It durably records dispatch before one push and reconciles ambiguous outcomes
-without resending. Genuine state issuance and independent recovery custody
-remain required; combined installation and origin admission stay unavailable.
+reserves an exact customer-Git head using protected original bootstrap state
+and an external conditional dispatch record. Only the invocation that wins the
+dispatch transition may push; restored local state and ambiguous outcomes cannot
+grant another send. Genuine state issuance and qualification of independent
+recovery custody remain required; combined installation and origin admission
+stay unavailable.
 
 The [local composition repair](docs/development/local-composition.md) synchronizes
 packaged schemas with the canonical disconnected-reservation contract and keeps
