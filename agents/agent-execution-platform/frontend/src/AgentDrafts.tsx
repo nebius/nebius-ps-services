@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { AgentDraftSteps } from "./AgentDraftSteps";
 import { AgentDraftCapabilities } from "./AgentDraftCapabilities";
 import type { SessionView } from "./lib/contracts";
 import { isRetryWindowOpen, RequestError } from "./lib/session";
@@ -898,9 +899,7 @@ export function AgentDrafts({
                   reconciled.
                 </p>
               )}
-              <p aria-label="Draft authoring steps">
-                Purpose → Capabilities → Review
-              </p>
+              <AgentDraftSteps step={step} label="Draft authoring steps" />
               {step === "purpose" ? (
                 <form
                   onSubmit={(event) => {

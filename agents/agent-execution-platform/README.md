@@ -341,7 +341,9 @@ authority and retry checks. The WebUI saves new conversation-only drafts from a
 profile or Custom, with explicit resource, budget and safeguard choices. It lists
 saved drafts and revises purpose, resource/budget references, three requested
 usage limits and independent Safeguards through Purpose → Capabilities → Review,
-preserving other settings. The saved-revision Disable action clears the active
+preserving other settings. Both editors identify the current step and move
+keyboard focus to its heading on step transitions while retaining entered values.
+The saved-revision Disable action clears the active
 pointer while retaining immutable history; uncertain retries retain their exact
 key and payload. Profile selection alone saves nothing.
 The implemented [configuration check](docs/contracts/behavior/platform-and-agents.md#durable-agent-configuration-check)

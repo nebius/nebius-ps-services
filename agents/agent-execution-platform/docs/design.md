@@ -12709,7 +12709,7 @@ and extraction evidence remain intact.
 <!-- /FEATURE: FEAT-037 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-038 reqs=REQ-038 status=ready delivery=unassessed priority=P0 version=30 -->
+<!-- FEATURE: FEAT-038 reqs=REQ-038 status=ready delivery=unassessed priority=P0 version=32 -->
 ### FEAT-038: Workspace tools, agent assignments and execution environments
 
 #### Requirements Covered
@@ -13051,6 +13051,59 @@ deployment resource/budget references from one supplied profile, returning
 detached records and source digests. This does not authenticate a signed current
 revision, establish grants/model readiness or activate an agent; see the
 [compiler boundary](development/agent-configuration.md).
+
+#### Authoring step orientation and keyboard focus — 2026-12-06
+
+The existing new and saved draft editors share one presentation owner for the
+Purpose, Capabilities and Review step indicator. Use an ordered list with one
+current step and a visible heading naming the step and its position. On an
+in-place step transition, move keyboard focus to that heading after React commits
+the updated content. The heading is outside the normal Tab sequence; Tab moves
+into the new step's controls. Initial mount and same-step data refreshes do not
+take focus. Preserve entered values and the existing explicit forward/back
+controls, validation, permissions, uncertainty barriers and save semantics.
+No mutation is admitted merely by moving focus or changing steps.
+
+This selected ACR-12 contribution repairs lost focus when a wizard replaces the
+currently focused navigation button. It adds no form library, routing, dependency,
+API or authoring authority. Test actual rendered new/saved editors for focus,
+current-step semantics, retained inputs and unchanged mutation counts, including
+invalid transitions and asynchronous choice updates. A frozen production build
+must exercise keyboard navigation and usable authoring layout at 320, 390, 1024
+and 1440 px against the real local HTTPS API and PostgreSQL. Declare synthetic
+identity, author grants and startup choices as fixture prerequisites; saving and
+revision creation remain product-owned and require independent database proof.
+
+Unavailable models, tools and effective settings remain visibly unqualified.
+These checks do not complete all ACR-12 journeys, I20 usability qualification,
+SLICE-107, W-06, activation or Start work. The current source still lacks their
+broader product-owned prerequisites. Initial editor-entry and save-result focus
+are outside this selected in-place step transition contract.
+
+The shared step presentation is implemented. Both original focus regression
+checks fail before the repair; all 162 affected editor checks pass afterward,
+including initial/asynchronous focus preservation, invalid navigation, retained
+purpose and no implicit writes. The production TypeScript/Vite build, frontend
+formatting and lint pass with existing warnings. Design validation passes 19,037
+assertions. Two pre-existing canonical Markdown blank-line findings remain.
+
+The frozen production browser trial passes at all four declared viewport widths.
+Keyboard-only Tab, Enter, input and native select typeahead traverse the new and
+saved editors; each in-place transition focuses its heading, Tab enters its
+controls, entered purpose survives back navigation, and no horizontal overflow
+is observed. Each journey creates one draft, saves one revision, explicitly checks
+configuration and reloads the persisted revision and blockers. Independent SQL
+matches all eight immutable settings/digests across four definitions, revision-two
+draft heads and null active pointers, with no new work commands or model
+connections. Custody and all 921 frozen inputs remain unchanged. Browser, API,
+database, volume and protected cookie cleanup are independently verified.
+
+Two earlier harness attempts stop at project selection before creating drafts;
+their failed evidence is retained. A bounded key-event probe establishes native
+select typeahead on this host. The successful replay changes only that harness
+interaction and uses fresh browser contexts. These are scoped local UI/API/storage
+results with declared prerequisites, not completion of the wider acceptance
+boundaries above.
 
 #### Verification Evidence
 

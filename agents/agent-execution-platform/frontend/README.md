@@ -20,6 +20,9 @@ Saved drafts can be listed, opened and revised through Purpose → Capabilities 
 Review. The editor preserves existing capability settings and submits the exact
 expected revision. It validates returned scope, settings and revision, rejects
 older projections, and clears protected content when scope or access changes.
+Both draft editors show an ordered current-step indicator and focus the new
+step heading after forward/back navigation. Initial mount, asynchronous choices
+and same-step edits preserve focus. The heading stays outside the Tab sequence.
 The new-draft editor starts from a selected profile or Custom and follows Purpose
 → Capabilities → Review. Conversation-only drafts require explicit resource and
 budget choices from scoped authoring options, plus user-entered safeguard requests.

@@ -10,6 +10,12 @@ their other settings. Profile selection alone remains read-only. Configuration c
 draft blockers. Activation admission rejects unavailable authority; successful
 activation remains pending.
 
+Both editors show the current step in an ordered indicator and a heading with
+its position. Forward and back transitions focus that heading; Tab continues
+into the step controls. Entered values remain available when going back. Initial
+mount, same-step updates and rejected validation do not take focus. This behavior
+does not save, validate, activate or start an agent by itself.
+
 ## Routes and authority
 
 All routes use `/v1/tenants/{tenant_id}/projects/{application_project_id}`:

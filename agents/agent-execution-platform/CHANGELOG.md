@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Identify the current authoring step and retain keyboard position when new or
+  saved agent drafts move between Purpose, Capabilities and Review. Preserve
+  entered values and avoid taking focus on initial load or same-step updates.
+
 - Extend private workspace suspension to retained files and accepted
   specifications after positive upload, scan, download and collection quiescence.
   Migration 48 preserves content, file/specification heads and storage charges,
