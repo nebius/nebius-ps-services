@@ -326,8 +326,17 @@ def test_helm_strict_lint_with_explicit_lint_release(helm, tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def _backend_enrollment():
+    # The observer lives in the backend package, which this deployment-only
+    # environment does not install; these proofs need a combined environment.
+    return pytest.importorskip(
+        "ai_support.deployment_control.kubernetes_worker_enrollment",
+        reason="Backend package is required for the existing mount observer proof",
+    )
+
+
 def test_actual_helm_two_objects_security_resources_and_existing_mount_observer(helm, tmp_path):
-    from ai_support.deployment_control.kubernetes_worker_enrollment import _mount_profile
+    _mount_profile = _backend_enrollment()._mount_profile
 
     value = compile_worker_values(**inputs()).values
     run = render(helm, tmp_path, value)
@@ -443,10 +452,9 @@ def test_actual_helm_refuses_unlisted_or_inconsistent_values(helm, tmp_path, mut
 
 @pytest.mark.parametrize("mutation", ["uid", "mount", "sidecar", "trust_subpath"])
 def test_existing_observer_refuses_mutated_rendered_identity(helm, tmp_path, mutation):
-    from ai_support.deployment_control.kubernetes_worker_enrollment import (
-        WorkerEnrollmentError,
-        _mount_profile,
-    )
+    enrollment = _backend_enrollment()
+    WorkerEnrollmentError = enrollment.WorkerEnrollmentError
+    _mount_profile = enrollment._mount_profile
 
     value = compile_worker_values(**inputs()).values
     run = render(helm, tmp_path, value)
