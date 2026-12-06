@@ -423,3 +423,34 @@ def test_readers_include_the_portal_path_for_a_human_profile(monkeypatch):
         "Backend metrics-remote",
         "Nebius Grafana metrics-remote",
     ]
+
+
+def test_loki_delivery_query_sets_an_explicit_end(monkeypatch):
+    from urllib.parse import parse_qs
+
+    monkeypatch.setattr(e2e.time, "time_ns", lambda: 2_000_000_000_000)
+
+    path, ndjson = e2e.query_path("loki", {"cxcli_run": "run-1"}, "trace", 1000.0)
+
+    query = parse_qs(path.split("?", 1)[1])
+    assert path.startswith("loki/api/v1/query_range?") and ndjson is False
+    assert query["start"] == ["1000000000000"] and query["end"] == ["2000000000000"]
+
+
+def test_api_client_identifies_itself_to_read_endpoints():
+    import io
+
+    seen = {}
+
+    class Opener:
+        def open(self, request, timeout):
+            seen.update(request.header_items())
+            return io.BytesIO(b"{}")
+
+    client = e2e.GrafanaClient(
+        "https://read.example.invalid/", e2e.GrafanaAuth("Bearer t"), assert_authority=lambda: None
+    )
+    client.opener = Opener()
+
+    assert client.request("GET", "api/v1/query") == {}
+    assert seen["User-agent"] == "nebius-cxcli"

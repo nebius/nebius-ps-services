@@ -186,8 +186,9 @@ def query_path(
         query = '{__bucket__="default"}' + "".join(
             f" |= {json.dumps(v)}" for v in identity.values()
         )
+        # The Nebius log reader rejects a range query without an explicit end.
         return "loki/api/v1/query_range?" + urlencode(
-            {"query": query, "start": int(started * 1e9), "limit": 20}
+            {"query": query, "start": int(started * 1e9), "end": time.time_ns(), "limit": 20}
         ), False
     if kind == "victoriametrics-logs-datasource":
         query = " AND ".join(json.dumps(v) for v in identity.values())

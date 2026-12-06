@@ -152,7 +152,13 @@ class GrafanaClient:
         if path.startswith(("/", "http:", "https:")) or ".." in path.split("/"):
             raise ValueError("Grafana API paths must be relative to the selected destination")
         self.assert_authority()
-        headers = {"Accept": "application/json", "Authorization": self.auth.header}
+        # Nebius read endpoints reject the default Python client signature
+        # with HTTP 403 before authentication is even considered.
+        headers = {
+            "Accept": "application/json",
+            "Authorization": self.auth.header,
+            "User-Agent": "nebius-cxcli",
+        }
         if self.org_id is not None:
             headers["X-Grafana-Org-Id"] = str(self.org_id)
         data = None

@@ -6,6 +6,11 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- The "Observability delivery" check can now read the Nebius storage backends
+  at all. Its requests carried no client name and were rejected with HTTP 403
+  before authentication, and the log query omitted the end time the Nebius log
+  reader requires (HTTP 400), so the backend evidence was never found and the
+  check failed after a full wait.
 - `terraform init` no longer downloads the whole source repository for every
   Git-hosted module. cxcli fetches only the folders that hold the modules, once
   per repository and ref, and serves them to Terraform from a temporary local
