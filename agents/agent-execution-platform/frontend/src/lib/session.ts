@@ -50,7 +50,7 @@ export type CreationKind =
   | "tenant-model"
   | "tenant-access"
   | "federation-test"
-  | "federation-activation"
+  | "federation-write"
   | "project-model"
   | "workspace"
   | "workspace-specification"
@@ -275,7 +275,7 @@ export function createSessionClient(
       (kind !== "tenant-model" &&
         kind !== "tenant-access" &&
         kind !== "federation-test" &&
-        kind !== "federation-activation" &&
+        kind !== "federation-write" &&
         !project)
     )
       return null;
@@ -286,7 +286,7 @@ export function createSessionClient(
       kind === "tenant-model" ||
       kind === "tenant-access" ||
       kind === "federation-test" ||
-      kind === "federation-activation"
+      kind === "federation-write"
         ? null
         : project,
     ]);

@@ -35,10 +35,38 @@ migration ledger. Its populated upgrade and rollback checks use real PostgreSQL.
 The native tests use a controlled HTTPS issuer, the real API and PostgreSQL.
 They do not establish future provider availability, production recovery,
 independently protected denial-tail replication, distributed execution
-termination, browser delivery or full OIDC-03 qualification. The UI and protected
-platform recovery remain separate work.
+termination or full OIDC-03 qualification. Protected platform recovery remains
+separate work.
 
 ```sh
 uv run pytest tests/integration/backend/test_federation_disablement.py \
   tests/integration/backend/test_federation_disablement_migration.py
 ```
+
+## Identity provider Settings
+
+Open **Settings · Identity providers**, select the saved target and choose
+**Review disablement**. Review the provider, issuer, saved client ID, expected
+revision and session impact, then explicitly confirm. Unsaved draft form values
+are not submitted. The current sign-in provider cannot be disabled from that
+session. A different-provider session and `tenant.federation.manage` expose the
+review; the server independently verifies the required tenant-administrator
+assignment. No local recovery checkbox or sensitive-authentication proof replaces
+that check.
+
+The control validates HTTP 200, the exact next candidate revision and detail
+Location, disabled state, absent credential/test references, and unchanged
+provider identity and activation history. A confirmed response refreshes tenant
+authority through the shared shell. A failed refresh leaves stale authority
+unavailable across navigation.
+
+Activation and disablement share one principal/tenant session outcome barrier.
+An unknown command blocks new draft, credential, test, activation and disablement
+writes. It also invalidates an already-issued test continuation. A fresh definite
+refusal requires another review; a denied retry cannot settle the earlier command.
+Only the mounted control retains the original frozen candidate, body and key.
+Explicit retry uses that exact command and the original server-provided lifetime;
+later responses cannot extend it. Page lifecycle changes invalidate retry access,
+including late responses. Navigation discards retry material while retaining
+uncertainty. Reading a disabled provider never proves an unknown command succeeded.
+No Web Storage or automatic retry is used.

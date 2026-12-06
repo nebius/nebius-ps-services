@@ -102,3 +102,8 @@ scope-specific catalog. Unknown commands share a session barrier with tenant
 membership and assignments; their request bodies never enter Web Storage.
 Confirmed changes refresh authority before further editing, including during
 concurrent shell work. See the [custom-role guide](../docs/development/custom-access-roles.md).
+
+Identity provider Settings also supports [reviewed disablement](../docs/development/federation-disablement.md).
+The server verifies alternate-provider administrator authority. Activation and
+disablement share a session barrier; a denied retry or provider read cannot
+resolve an unknown command, and retry replies cannot extend its original lifetime.

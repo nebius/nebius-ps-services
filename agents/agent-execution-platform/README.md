@@ -21,7 +21,9 @@ The application design is in
 The [federation disablement API](docs/development/federation-disablement.md)
 fences one connection while requiring the requester to retain current
 administrator access through another provider. It preserves activation history
-and requires fresh testing for reactivation. Provider and recovery qualification
+and requires fresh testing for reactivation. Identity provider Settings provides
+explicit impact review and exact-result validation, with a shared activation/
+disablement uncertainty barrier. Provider and recovery qualification
 remain open.
 
 The [tenant session-revocation command](docs/development/user-session-revocation.md)

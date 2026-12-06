@@ -110,6 +110,7 @@ async function setup(
             projects: [],
             client,
             refreshAccess,
+            refreshTenantAccess: refreshAccess,
             captureFederationHandoff:
               (tenant: string, provider: string) =>
               (outcome: "confirmed" | "unconfirmed" | "not-sent") => {
@@ -155,6 +156,168 @@ afterEach(() => {
   clients.splice(0).forEach((client) => client.dispose());
   caches.splice(0).forEach((cache) => cache.clear());
   vi.restoreAllMocks();
+});
+
+function disableResult(candidate = record()) {
+  return {
+    ...candidate,
+    revision: candidate.revision + 1,
+    state: "disabled" as const,
+    credential: metadata("absent"),
+    test_receipt_id: null,
+  };
+}
+function reviewDisable() {
+  fireEvent.click(screen.getByRole("button", { name: "Review disablement" }));
+}
+function confirmDisable() {
+  fireEvent.click(screen.getByRole("button", { name: "Confirm disablement" }));
+}
+it("reviews saved provider impact and confirms disablement through the shared authority refresh", async () => {
+  let current = record();
+  const t = await setup({
+    get: async () => json(current),
+    post: async () => {
+      current = disableResult(current);
+      return json(current, 200, detail);
+    },
+  });
+  await t.open();
+  fireEvent.change(screen.getByLabelText("Display name"), {
+    target: { value: "Unsaved name" },
+  });
+  reviewDisable();
+  expect(t.writes).toHaveLength(0);
+  expect(
+    screen.getByRole("region", { name: "Review provider disablement" }),
+  ).toHaveTextContent("revokes existing sessions");
+  confirmDisable();
+  await waitFor(() => expect(t.writes).toHaveLength(1));
+  await waitFor(() =>
+    expect(screen.queryByLabelText("Display name")).not.toBeInTheDocument(),
+  );
+  await t.open();
+  expect(
+    screen.getByRole("button", { name: "Review disablement" }),
+  ).toBeDisabled();
+  expect(t.writes[0]).toMatchObject({
+    path: detail + "/disable",
+    body: { expected_revision: 2 },
+  });
+  expect(t.client.hasUnconfirmedCreate("federation-write")).toBe(false);
+});
+it("refuses the current sign-in provider and respects an existing activation barrier", async () => {
+  const t = await setup({
+    session: () => ({ ...session(), identity_provider_id: "provider-one" }),
+  });
+  await t.open();
+  expect(
+    screen.getByRole("button", { name: "Review disablement" }),
+  ).toBeDisabled();
+  expect(t.writes).toHaveLength(0);
+});
+it("an unresolved activation blocks fresh disablement", async () => {
+  const t = await setup();
+  await t.open();
+  await act(async () => {
+    t.client.beginCreate("federation-write");
+  });
+  expect(
+    screen.getByRole("button", { name: "Review disablement" }),
+  ).toBeDisabled();
+});
+it.each([400, 409, 422])(
+  "settles a fresh disablement rejection %s and requires another review",
+  async (status) => {
+    const t = await setup({ post: async () => json({}, status) });
+    await t.open();
+    reviewDisable();
+    confirmDisable();
+    await screen.findByText(/Disablement was refused/);
+    expect(t.client.hasUnconfirmedCreate("federation-write")).toBe(false);
+    expect(
+      screen.getByRole("button", { name: "Review disablement" }),
+    ).toBeDisabled();
+    expect(t.writes).toHaveLength(1);
+  },
+);
+it("a malformed success remains unknown across navigation and blocks all new federation writes", async () => {
+  const t = await setup({
+    post: async () => json(disableResult(), 200, detail + "/foreign"),
+  });
+  await t.open();
+  reviewDisable();
+  confirmDisable();
+  await screen.findByText(/Disablement remains unconfirmed/);
+  for (const name of [
+    "Review disablement",
+    "Save draft",
+    "Start sign-in test",
+    "Activate tested settings",
+  ])
+    expect(screen.getByRole("button", { name })).toBeDisabled();
+  expect(screen.getByLabelText("Client secret")).toBeDisabled();
+  fireEvent.click(screen.getByRole("link", { name: "Leave settings" }));
+  fireEvent.click(screen.getByRole("link", { name: "Return to settings" }));
+  await t.open();
+  expect(t.client.hasUnconfirmedCreate("federation-write")).toBe(true);
+  expect(
+    screen.queryByRole("button", { name: "Retry original disablement" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Review disablement" }),
+  ).toBeDisabled();
+});
+it.each([false, true])(
+  "retries only the original disablement and preserves uncertainty on retry denial (%s)",
+  async (denied) => {
+    let calls = 0;
+    const t = await setup({
+      post: async () =>
+        ++calls === 1
+          ? testResponse({}, 503)
+          : json(disableResult(), denied ? 409 : 200, detail),
+    });
+    await t.open();
+    reviewDisable();
+    confirmDisable();
+    await screen.findByText(/Disablement remains unconfirmed/);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retry original disablement" }),
+    );
+    await waitFor(() => expect(t.writes).toHaveLength(2));
+    expect(t.writes[1]!.body).toEqual(t.writes[0]!.body);
+    expect(t.writes[1]!.init.headers).toEqual(t.writes[0]!.init.headers);
+    await waitFor(() =>
+      expect(t.client.hasUnconfirmedCreate("federation-write")).toBe(denied),
+    );
+    if (denied)
+      expect(
+        screen.getByRole("button", { name: "Retry original disablement" }),
+      ).toBeDisabled();
+  },
+);
+it("pagehide prevents a late reply from restoring disable retry permission", async () => {
+  let release: ((value: Response) => void) | undefined;
+  const t = await setup({
+    post: () =>
+      new Promise<Response>((resolve) => {
+        release = resolve;
+      }),
+  });
+  await t.open();
+  reviewDisable();
+  confirmDisable();
+  await waitFor(() => expect(release).toBeDefined());
+  fireEvent(window, new Event("pagehide"));
+  await act(async () => {
+    release!(testResponse({}, 503));
+  });
+  await screen.findByText(/Disablement remains unconfirmed/);
+  expect(
+    screen.getByRole("button", { name: "Retry original disablement" }),
+  ).toBeDisabled();
+  expect(t.client.hasUnconfirmedCreate("federation-write")).toBe(true);
 });
 
 const testCandidate = () => record({ credential: metadata("staged", 1) });
@@ -1117,7 +1280,7 @@ it("activates the saved candidate despite unsaved fields and displays a fresh ne
   expect(
     screen.getByRole("heading", { name: "New saved draft" }),
   ).toBeInTheDocument();
-  expect(t.client.hasUnconfirmedCreate("federation-activation")).toBe(false);
+  expect(t.client.hasUnconfirmedCreate("federation-write")).toBe(false);
   expect(t.handoffs).toEqual([]);
 });
 it("requires another explicit review when complete saved settings change before activation", async () => {
@@ -1137,7 +1300,7 @@ it("requires another explicit review when complete saved settings change before 
     "Saved settings changed. Review the current candidate before explicitly activating it.",
   );
   expect(t.writes).toEqual([]);
-  expect(t.client.hasUnconfirmedCreate("federation-activation")).toBe(false);
+  expect(t.client.hasUnconfirmedCreate("federation-write")).toBe(false);
 });
 it.each(["no-receipt", "draft", "credential-unknown", "test-unknown"])(
   "does not dispatch activation for %s",
@@ -1209,14 +1372,14 @@ it("a refresh/remount retains uncertainty but cannot reconstruct the original ac
   fireEvent.click(screen.getByRole("link", { name: "Leave settings" }));
   fireEvent.click(screen.getByRole("link", { name: "Return to settings" }));
   await t.open();
-  expect(t.client.hasUnconfirmedCreate("federation-activation")).toBe(true);
+  expect(t.client.hasUnconfirmedCreate("federation-write")).toBe(true);
   expect(
     screen.queryByRole("button", { name: "Retry original activation request" }),
   ).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
   await t.refresh();
   await t.open();
-  expect(t.client.hasUnconfirmedCreate("federation-activation")).toBe(true);
+  expect(t.client.hasUnconfirmedCreate("federation-write")).toBe(true);
   expect(t.writes).toHaveLength(1);
 });
 it.each([401, 403])(
@@ -1239,7 +1402,7 @@ it.each([401, 403])(
       ]),
     );
     await t.refresh();
-    expect(t.client.hasUnconfirmedCreate("federation-activation")).toBe(true);
+    expect(t.client.hasUnconfirmedCreate("federation-write")).toBe(true);
   },
 );
 it.each([401, 403])(
@@ -1264,7 +1427,7 @@ it.each([401, 403])(
       ]),
     );
     await t.refresh();
-    expect(t.client.hasUnconfirmedCreate("federation-activation")).toBe(false);
+    expect(t.client.hasUnconfirmedCreate("federation-write")).toBe(false);
   },
 );
 it("self-activation resolves before handoff and makes no post-revocation status or logout request", async () => {
@@ -1281,7 +1444,7 @@ it("self-activation resolves before handoff and makes no post-revocation status 
   await t.open();
   await activateSelected();
   await waitFor(() => expect(t.handoffs[0]?.outcome).toBe("confirmed"));
-  expect(t.client.hasUnconfirmedCreate("federation-activation")).toBe(false);
+  expect(t.client.hasUnconfirmedCreate("federation-write")).toBe(false);
   expect(gets).toBe(2);
   expect(t.writes).toHaveLength(1);
 });
@@ -1300,10 +1463,61 @@ it("a malformed activation acknowledgement cannot settle the marker", async () =
   await screen.findByText(
     /Activation could not be confirmed. New federation writes/,
   );
-  expect(t.client.hasUnconfirmedCreate("federation-activation")).toBe(true);
+  expect(t.client.hasUnconfirmedCreate("federation-write")).toBe(true);
   expect(t.handoffs).toEqual([]);
 });
 
+it("disablement retry never extends the original response window", async () => {
+  const wall = Date.now();
+  const wallClock = vi.spyOn(Date, "now").mockReturnValue(wall);
+  const monoClock = vi.spyOn(performance, "now").mockReturnValue(1000);
+  let calls = 0;
+  const t = await setup({
+    post: async () => {
+      const response = testResponse({}, 503);
+      response.headers.set("Date", new Date(wall).toUTCString());
+      response.headers.set(
+        "Idempotency-Key-Expires-At",
+        new Date(wall + (++calls === 1 ? 10_000 : 100_000)).toISOString(),
+      );
+      return response;
+    },
+  });
+  await t.open();
+  reviewDisable();
+  confirmDisable();
+  const retry = await screen.findByRole("button", {
+    name: "Retry original disablement",
+  });
+  await waitFor(() => expect(retry).toBeEnabled());
+  wallClock.mockReturnValue(wall + 8000);
+  monoClock.mockReturnValue(9000);
+  fireEvent.click(retry);
+  await waitFor(() => expect(t.writes).toHaveLength(2));
+  await waitFor(() => expect(retry).toBeEnabled());
+  wallClock.mockReturnValue(wall + 11000);
+  monoClock.mockReturnValue(12000);
+  fireEvent.click(retry);
+  expect(t.writes).toHaveLength(2);
+  expect(t.client.hasUnconfirmedCreate("federation-write")).toBe(true);
+});
+it("disablement removes an already-issued sign-in-test continuation", async () => {
+  const t = await setup({
+    get: async () => json(testCandidate()),
+    post: async ({ path }) =>
+      path.endsWith("/test") ? testResponse() : testResponse({}, 503),
+  });
+  await t.open();
+  startTest();
+  await screen.findByRole("link", { name: "Continue sign-in test" });
+  reviewDisable();
+  confirmDisable();
+  await screen.findByText(/Disablement remains unconfirmed/);
+  expect(
+    screen.queryByRole("link", { name: "Continue sign-in test" }),
+  ).not.toBeInTheDocument();
+  expect(t.writes).toHaveLength(2);
+});
 it("activation retry never extends the original response window", async () => {
   const wall = Date.now();
   const wallClock = vi.spyOn(Date, "now").mockReturnValue(wall);
@@ -1338,7 +1552,7 @@ it("activation retry never extends the original response window", async () => {
   monoClock.mockReturnValue(12000);
   fireEvent.click(retry);
   expect(t.writes).toHaveLength(2);
-  expect(t.client.hasUnconfirmedCreate("federation-activation")).toBe(true);
+  expect(t.client.hasUnconfirmedCreate("federation-write")).toBe(true);
 });
 it.each(["pagehide", "pageshow", "visibilitychange"])(
   "activation retry is invalidated by %s without settling uncertainty",
@@ -1360,7 +1574,7 @@ it.each(["pagehide", "pageshow", "visibilitychange"])(
       ),
     );
     expect(retry).toBeDisabled();
-    expect(t.client.hasUnconfirmedCreate("federation-activation")).toBe(true);
+    expect(t.client.hasUnconfirmedCreate("federation-write")).toBe(true);
     fireEvent.click(retry);
     expect(t.writes).toHaveLength(1);
   },
@@ -1368,7 +1582,7 @@ it.each(["pagehide", "pageshow", "visibilitychange"])(
 it("activation uncertainty blocks credential reconciliation without blocking authorized reads", async () => {
   const t = await setup({ get: async () => json(record()) });
   act(() => {
-    t.client.beginCreate("federation-activation");
+    t.client.beginCreate("federation-write");
     const key = t.client.beginFederationUpload(
       "provider-one",
       "unknown-key-0001",

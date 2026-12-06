@@ -3379,7 +3379,7 @@ IAM/runtime/production qualification remain open.
 <!-- /FEATURE: FEAT-014 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-015 reqs=REQ-015 status=ready delivery=unassessed priority=P0 version=54 -->
+<!-- FEATURE: FEAT-015 reqs=REQ-015 status=ready delivery=unassessed priority=P0 version=57 -->
 ### FEAT-015: Identity and access management
 
 #### Requirements Covered
@@ -5427,6 +5427,76 @@ runtime directories are independently absent after cleanup. Pre-trial fixture
 failures and a corrected locator assertion remain retained separately. These
 results qualify this local workflow only; full slice and deployment claims remain
 open. Existing bundle-size and control-regex warnings are unchanged.
+
+#### Reviewed federation disablement Settings
+
+Expose the existing disable_federation command through tenant Identity provider
+Settings. Require current tenant.federation.manage and a different current
+identity provider; explain that the server additionally verifies an active
+tenant-administrator assignment. Do not infer that assignment from a permission
+projection or substitute a local recovery checkbox. Review the exact saved
+provider identity, candidate revision and impact: new sign-in and pending
+callbacks stop, existing target-provider sessions are revoked, the candidate
+credential is cleared and activation history remains retained. Self-provider
+disablement is unavailable. Disabled/retired or incomplete candidates cannot
+start another fresh disable command.
+
+Use the existing AccessRevisionCommand and POST disable route. Validate HTTP 200,
+the exact successor revision, disabled state, retained provider identity and
+activation history, absent credential/test references and canonical relative
+Location. A confirmed result clears stale views and refreshes tenant authority
+before further editing; failure cannot regain stale authority through navigation.
+Use one canonical session-owned federation-write barrier for activation and
+disablement. Unknown disablement blocks new edits, tests, credentials and
+activation across navigation; unknown activation blocks disablement. Existing
+target credential/test uncertainty also blocks a fresh disablement.
+
+Keep the original immutable disable body/key and candidate only in the mounted
+control; retain only outcome identity in session memory. Retry explicitly with
+the exact original command inside a server-issued live retry window. Page
+lifecycle changes invalidate that window, including late responses. Remount
+without the body retains uncertainty. A fresh definite rejection can settle its
+own attempt; a denied retry, current disabled record or readback cannot settle an
+earlier unknown attempt. Stale revision requires refresh and new review. Do not
+retry automatically or persist command material in Web Storage.
+
+Verify response binding, authority loss, navigation, cross-command barriers,
+stale CAS and unknown/retry behavior. A frozen browser/API/PostgreSQL trial uses
+two actual controlled providers: an administrator signed in through the alternate
+provider reviews and disables a product-activated target. Independently verify
+target-session denial, preserved actor access, disabled head/history, and atomic
+tenant epoch/journals. Fixture identity and issuer registration are declared
+setup; they cannot pre-perform tested activation or disablement. This contributes
+to SLICE-086/W-06-C6 and IAM-18; IAM-16, complete IAM-18, SLICE-085/W05 prerequisites,
+real corporate-provider and deployment/recovery qualification remain open.
+
+The reviewed disablement control is implemented and locally verified. One shared
+federation-write barrier also invalidates issued test continuations; a retry
+cannot extend its original server-provided lifetime. Two negative regressions
+failed before these review repairs and pass afterward. The full frontend suite
+passed 2,468 tests before the repairs; the final focused run passed 124 tests,
+with type, build, lint, format and generated-contract checks passing.
+
+A frozen browser trial over the real API and PostgreSQL passed using two
+controlled providers. Product test/callback and activation created the target's
+active publication, and ordinary sessions authenticated through both providers.
+Keyboard review and confirmation at a 390-pixel viewport issued one exact
+revision-bound disable command and refreshed current tenant access. Independent
+SQL verified candidate revision 1 to 2, tenant epoch 1 to 2, target-session
+revocation and proof clearance, unchanged test/activation record counts and
+publication identity, and one new revision, disablement, audit and outbox record.
+Historical row contents were not compared byte for byte. Pending callback count
+was zero before and after, so this UI trial does not prove in-flight cancellation.
+Target session access returned
+401; alternate session access returned 200. Session probes did not change the
+captured postconditions. No Web Storage or browser errors were observed, and
+the owned API, database, volumes and fixture directories were removed.
+
+Earlier fixture setup and premature-navigation attempts remain separate
+evidence. The latter performed disablement but discarded the mounted response
+consumer, correctly retaining uncertainty; it did not establish normal confirmed
+refresh. The fresh trial above establishes that path. These results do not close
+the broader slice, prerequisite, corporate-provider or deployment gates.
 
 <!-- /FEATURE: FEAT-015 -->
 
@@ -10685,7 +10755,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-035 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=31 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=33 -->
 ### FEAT-036: Web UI and agent workspace
 
 #### Requirements Covered
@@ -11202,6 +11272,16 @@ refresh authority despite concurrent shell work; failed refresh cannot restore
 editing through navigation. Full frontend, generated-contract and frozen browser
 checks pass within that evidence boundary. Broader web and IAM delivery remains
 unassessed.
+
+Identity provider Settings additionally exposes the reviewed disablement workflow
+selected in FEAT-015, using the existing API and shared federation-write outcome
+barrier. Keep target metadata and impact review distinct from server-verified
+administrator authority. Preserve exact-response and explicit-retry boundaries;
+do not add an automatic alternate-login or recovery path.
+
+This control and its shared uncertainty barrier are implemented and locally
+verified by the frontend and frozen browser/API/database checks recorded in
+FEAT-015. Broader web and federation acceptance remains unassessed.
 
 <!-- /FEATURE: FEAT-036 -->
 

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Add reviewed federation disablement in Identity provider Settings with an
+  alternate-provider authority requirement, exact successor validation and
+  tenant access refresh. Share activation/disablement uncertainty across
+  navigation; preserve the original retry lifetime and invalidate prior test
+  continuations when a federation change is unresolved.
+
 - Add Tenant roles Settings with explicit scope and permission review, immutable
   builtin roles, exact revision/response checks, and same-command retry only
   inside the server-provided window. Share unknown-command barriers with tenant

@@ -1,3 +1,4 @@
+import { FederationDisable } from "./FederationDisable";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useOutletContext, useParams } from "react-router";
 import type { WorkspaceContext } from "./ProductLanding";
@@ -90,6 +91,7 @@ function FederationManager({
   session,
   tenant,
   refreshAccess,
+  refreshTenantAccess,
   captureFederationHandoff,
 }: WorkspaceContext & { tenant: string }) {
   const [page, setPage] = useState<Page | null>(null);
@@ -126,16 +128,19 @@ function FederationManager({
   const testUnknown = useSyncExternalStore(client.subscribeCreates, () =>
     client.hasUnconfirmedCreate("federation-test"),
   );
-  const activationUnknown = useSyncExternalStore(client.subscribeCreates, () =>
-    client.hasUnconfirmedCreate("federation-activation"),
+  const writeUnknown = useSyncExternalStore(client.subscribeCreates, () =>
+    client.hasUnconfirmedCreate("federation-write"),
   );
   const reauthentication = session ? sensitiveSignInPath(session) : null;
+  useEffect(() => {
+    if (writeUnknown) setTestNavigation(null);
+  }, [writeUnknown]);
   function canStartTest() {
     return (
       !busy &&
       !unavailable &&
       !testUnknown &&
-      !client.hasUnconfirmedCreate("federation-activation") &&
+      !client.hasUnconfirmedCreate("federation-write") &&
       !upload &&
       !!record &&
       record.provider_kind === "oidc" &&
@@ -393,7 +398,7 @@ function FederationManager({
       unavailable ||
       upload ||
       testIntent ||
-      client.hasUnconfirmedCreate("federation-activation") ||
+      client.hasUnconfirmedCreate("federation-write") ||
       record.state === "retired"
     )
       return;
@@ -464,7 +469,7 @@ function FederationManager({
       unavailable ||
       upload ||
       testIntent ||
-      client.hasUnconfirmedCreate("federation-activation") ||
+      client.hasUnconfirmedCreate("federation-write") ||
       record.provider_kind !== "oidc" ||
       !record.client_id
     )
@@ -622,7 +627,7 @@ function FederationManager({
 
   async function reconcile() {
     if (
-      client.hasUnconfirmedCreate("federation-activation") ||
+      client.hasUnconfirmedCreate("federation-write") ||
       !record ||
       !upload?.generation ||
       !recoveryReady ||
@@ -688,7 +693,7 @@ function FederationManager({
 
   async function sendTest(intent: TestIntent, retry: boolean) {
     if (
-      client.hasUnconfirmedCreate("federation-activation") ||
+      client.hasUnconfirmedCreate("federation-write") ||
       working.current ||
       unavailable ||
       (retry && !isRetryWindowOpen(intent.window))
@@ -824,7 +829,7 @@ function FederationManager({
       ) ||
       busy ||
       unavailable ||
-      client.hasUnconfirmedCreate("federation-activation") ||
+      client.hasUnconfirmedCreate("federation-write") ||
       testUnknown ||
       testIntent ||
       upload
@@ -958,7 +963,7 @@ function FederationManager({
           "/activate",
         key: crypto.randomUUID(),
         window: null,
-        resolve: client.beginCreate("federation-activation"),
+        resolve: client.beginCreate("federation-write"),
         handoff,
         self: session?.identity_provider_id === candidate.identity_provider_id,
       };
@@ -991,11 +996,11 @@ function FederationManager({
         client secret does not activate sign-in.
       </p>
       {message && <p role="status">{message}</p>}
-      {activationUnknown && (
+      {writeUnknown && (
         <div className="receipt" role="status">
           <p>
-            An activation request needs confirmation. New federation writes in
-            this tenant are paused.
+            An earlier federation change needs confirmation. New federation
+            writes in this tenant are paused.
           </p>
           {activationIntent ? (
             <>
@@ -1018,8 +1023,8 @@ function FederationManager({
             </>
           ) : (
             <p>
-              The original request is no longer available on this page. Provider
-              reads cannot confirm its outcome.
+              Only an available original request can be retried. Provider reads
+              cannot confirm an earlier command's outcome.
             </p>
           )}
         </div>
@@ -1037,7 +1042,7 @@ function FederationManager({
                 disabled={
                   busy ||
                   unavailable ||
-                  activationUnknown ||
+                  writeUnknown ||
                   !isRetryWindowOpen(testIntent.window)
                 }
                 onClick={() => void sendTest(testIntent, true)}
@@ -1132,6 +1137,23 @@ function FederationManager({
                     " (administrator supplied)"}
                 </dd>
               </dl>
+              <FederationDisable
+                key={JSON.stringify([
+                  record.identity_provider_id,
+                  record.revision,
+                ])}
+                candidate={record}
+                session={session!}
+                client={client}
+                blocked={
+                  busy ||
+                  unavailable ||
+                  testUnknown ||
+                  testIntent !== null ||
+                  upload !== null
+                }
+                refreshTenantAccess={refreshTenantAccess}
+              />
               <section aria-label="Activate saved sign-in settings">
                 <h4>Activate saved sign-in settings</h4>
                 <p>
@@ -1183,7 +1205,7 @@ function FederationManager({
                   A saved client ID and an unexpired client secret are needed.
                   Testing does not activate sign-in.
                 </p>
-                {testNavigation && (
+                {testNavigation && !writeUnknown && (
                   <a
                     href={testNavigation.receipt.redirect_url}
                     referrerPolicy="no-referrer"
@@ -1191,6 +1213,7 @@ function FederationManager({
                       if (
                         busy ||
                         unavailable ||
+                        client.hasUnconfirmedCreate("federation-write") ||
                         !isRetryWindowOpen(testNavigation.window) ||
                         !sameFederationTestCandidate(
                           testNavigation.candidate,
@@ -1224,7 +1247,7 @@ function FederationManager({
                     busy ||
                     !!upload ||
                     !!testIntent ||
-                    activationUnknown ||
+                    writeUnknown ||
                     record.state === "retired"
                   }
                 >
@@ -1272,7 +1295,7 @@ function FederationManager({
                   {upload.generation !== null && (
                     <button
                       type="button"
-                      disabled={busy || activationUnknown || !recoveryReady}
+                      disabled={busy || writeUnknown || !recoveryReady}
                       onClick={() => void reconcile()}
                     >
                       Check submission status
@@ -1291,7 +1314,7 @@ function FederationManager({
                   <fieldset
                     disabled={
                       busy ||
-                      activationUnknown ||
+                      writeUnknown ||
                       !!upload ||
                       !!testIntent ||
                       !record.client_id
