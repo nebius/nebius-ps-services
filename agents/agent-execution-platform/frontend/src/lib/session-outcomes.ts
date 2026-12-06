@@ -45,11 +45,20 @@ export type WorkspacePublication = Readonly<{
   expectedHead: string | null;
   manifestDigest: string;
 }>;
+export type ProjectLifecycleAttempt = Readonly<{
+  operation: symbol;
+  operationKey: string;
+  revision: number;
+  authorization: number;
+  requestDigest: string;
+  receiptId: string | null;
+}>;
 type OutcomeValues = {
   federation: FederationUpload;
   model: ModelCredentialAttempt;
   "workspace-upload": WorkspaceUploadAttempt;
   "workspace-publication": WorkspacePublication;
+  "project-lifecycle": ProjectLifecycleAttempt;
 };
 type Outcome = {
   [K in keyof OutcomeValues]: { kind: K; value: OutcomeValues[K] };
@@ -176,6 +185,22 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
     const value = scope === null ? undefined : records.get(scope);
     return value?.kind === kind ? (value.value as OutcomeValues[K]) : null;
   }
+  function lifecycleScope(project: string): string | null {
+    const active = base();
+    if (
+      !active ||
+      !opaqueIdentity(project) ||
+      active[0].project_permissions?.application_project_id !== project ||
+      !(
+        active[0].governance_permissions.includes("tenant.projects.manage") ||
+        active[0].project_permissions.permissions.includes(
+          "project.lifecycle.manage",
+        )
+      )
+    )
+      return null;
+    return JSON.stringify(["project-lifecycle", active[1], active[2], project]);
+  }
   return {
     notify,
     clear() {
@@ -183,6 +208,66 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
       notify();
     },
     subscribeFederationUploads: subscribe,
+    subscribeProjectLifecycle: subscribe,
+    projectLifecycle(project: string) {
+      return get(lifecycleScope(project), "project-lifecycle");
+    },
+    beginProjectLifecycle(
+      project: string,
+      input: Omit<ProjectLifecycleAttempt, "operation" | "receiptId">,
+    ): ProjectLifecycleAttempt {
+      const scope = lifecycleScope(project);
+      if (
+        scope === null ||
+        records.has(scope) ||
+        !opaqueKey(input.operationKey) ||
+        !digest(input.requestDigest) ||
+        ![input.revision, input.authorization].every(
+          (n) =>
+            Number.isSafeInteger(n) && n >= 0 && n < Number.MAX_SAFE_INTEGER,
+        )
+      )
+        throw new Error("Resolve the previous lifecycle command first");
+      const value = Object.freeze({
+        operation: Symbol(),
+        operationKey: input.operationKey,
+        revision: input.revision,
+        authorization: input.authorization,
+        requestDigest: input.requestDigest,
+        receiptId: null,
+      });
+      records.set(scope, { kind: "project-lifecycle", value });
+      notify();
+      return value;
+    },
+    recordProjectLifecycleReceipt(
+      project: string,
+      operation: symbol,
+      receiptId: string,
+    ) {
+      const scope = lifecycleScope(project),
+        previous = get(scope, "project-lifecycle");
+      if (
+        scope === null ||
+        previous?.operation !== operation ||
+        !opaqueIdentity(receiptId) ||
+        (previous.receiptId !== null && previous.receiptId !== receiptId)
+      )
+        throw new Error("Invalid lifecycle receipt identity");
+      const value = Object.freeze({ ...previous, receiptId });
+      records.set(scope, { kind: "project-lifecycle", value });
+      notify();
+    },
+    resolveProjectLifecycle(project: string, operation: symbol) {
+      const scope = lifecycleScope(project);
+      if (
+        scope !== null &&
+        get(scope, "project-lifecycle")?.operation === operation
+      ) {
+        records.delete(scope);
+        notify();
+      }
+    },
     federationUpload(provider: string) {
       return get(federationScope(provider), "federation");
     },

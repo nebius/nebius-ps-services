@@ -151,6 +151,22 @@
       ],
       "additionalProperties": false
     },
+    "AccessProjectLifecycleCommand": {
+      "type": "object",
+      "properties": {
+        "expected_revision": { "type": "integer", "minimum": 0 },
+        "expected_authorization_revision": { "type": "integer", "minimum": 0 },
+        "operation": { "enum": ["suspend", "enable", "retry_provisioning"] },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 512 }
+      },
+      "required": [
+        "expected_revision",
+        "expected_authorization_revision",
+        "operation",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
     "AccessProjectPage": {
       "type": "object",
       "properties": {

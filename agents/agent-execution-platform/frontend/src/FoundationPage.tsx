@@ -1,6 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import {
+  NavLink,
+  Outlet,
+  useLocation,
+  useMatch,
+  useNavigate,
+} from "react-router";
 import { App } from "./App";
 import { areaPath } from "./ProductLanding";
 import type { Project, Receipt, SessionView } from "./lib/contracts";
@@ -21,6 +27,7 @@ import {
 } from "./lib/federation";
 import { accessScope, accessSettingsPath } from "./lib/project-access";
 import { tenantScope, tenantMembersPath } from "./lib/tenant-membership";
+import { lifecycleScope, lifecycleSettingsPath } from "./lib/project-lifecycle";
 
 type ProjectRequest = {
   scope: string;
@@ -35,6 +42,7 @@ const createScope = (session: SessionView) =>
 export function FoundationPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const projectRoute = useMatch("/t/:tenantId/p/:projectId/:area/*");
   const queries = useQueryClient();
   const client = useMemo(() => createSessionClient(queries), [queries]);
   const version = useRef(0);
@@ -66,6 +74,13 @@ export function FoundationPage() {
   currentSession.current = session;
   const access = accessScope(session, selected);
   const tenantAccess = tenantScope(session);
+  const lifecycle = lifecycleScope(session, selected);
+  const protectedProjectRoute =
+    session?.tenant_id === projectRoute?.params.tenantId &&
+    selected === projectRoute?.params.projectId &&
+    ["execution", "support"].includes(
+      projectRoute?.params.area?.toLowerCase() ?? "",
+    );
   async function loadProjects(
     value: SessionView,
     admitted: number,
@@ -234,7 +249,6 @@ export function FoundationPage() {
     retryGeneration.current += 1;
     federationHandoff.current = false;
     setFederationSignIn(null);
-    if (busy) return;
     const admitted = ++version.current;
     pageVersion.current += 1;
     setSession(null);
@@ -266,7 +280,7 @@ export function FoundationPage() {
       if (admitted === version.current)
         setMessage("Current access is unavailable. Reload to try again.");
     } finally {
-      setBusy(false);
+      if (admitted === version.current) setBusy(false);
     }
   }
   async function page(cursor: string | null) {
@@ -373,7 +387,7 @@ export function FoundationPage() {
       }
     } finally {
       creating.current = false;
-      setBusy(false);
+      if (admitted === version.current) setBusy(false);
     }
   }
   async function refreshTenantAccess() {
@@ -488,6 +502,11 @@ export function FoundationPage() {
           {tenantAccess && (
             <NavLink to={tenantMembersPath(tenantAccess)}>
               Settings · Tenant members
+            </NavLink>
+          )}
+          {lifecycle && (
+            <NavLink to={lifecycleSettingsPath(lifecycle)}>
+              Settings · Project lifecycle
             </NavLink>
           )}
           {session.access_state === "active" &&
@@ -657,26 +676,36 @@ export function FoundationPage() {
           )}
         </section>
       )}
-      <Outlet
-        context={{
-          session,
-          selected,
-          projects: selectedProject
-            ? [
-                ...projects.filter(
-                  (project) =>
-                    project.application_project_id !==
-                    selectedProject.application_project_id,
-                ),
-                selectedProject,
-              ]
-            : projects,
-          client,
-          refreshAccess: reload,
-          refreshTenantAccess,
-          captureFederationHandoff,
-        }}
-      />
+      {selectedProject?.status === "suspended" && protectedProjectRoute ? (
+        <section className="panel" aria-label="Suspended project">
+          <h2>Project suspended</h2>
+          <p>
+            Project content and new work are unavailable. Use authorized
+            Settings to manage this project.
+          </p>
+        </section>
+      ) : (
+        <Outlet
+          context={{
+            session,
+            selected,
+            projects: selectedProject
+              ? [
+                  ...projects.filter(
+                    (project) =>
+                      project.application_project_id !==
+                      selectedProject.application_project_id,
+                  ),
+                  selectedProject,
+                ]
+              : projects,
+            client,
+            refreshAccess: reload,
+            refreshTenantAccess,
+            captureFederationHandoff,
+          }}
+        />
+      )}
     </App>
   );
 }

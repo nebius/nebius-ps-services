@@ -80,6 +80,7 @@ const names = new Set([
   "SessionView",
   "AccessProject",
   "AccessProjectPage",
+  "AccessProjectLifecycleCommand",
   "ProjectProvisioningReceipt",
   "ModelConnection",
   "ModelConnectionPage",

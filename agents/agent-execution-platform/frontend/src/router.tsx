@@ -3,6 +3,7 @@ import { FederationSettings } from "./FederationSettings";
 import { FoundationPage } from "./FoundationPage";
 import { ProductLanding } from "./ProductLanding";
 import { ProjectAccess } from "./ProjectAccess";
+import { ProjectLifecycle } from "./ProjectLifecycle";
 import { SupportTickets } from "./SupportTickets";
 import { TenantMembership } from "./TenantMembership";
 
@@ -15,6 +16,10 @@ export const routes = [
       {
         path: "t/:tenantId/p/:projectId/settings/access",
         element: <ProjectAccess />,
+      },
+      {
+        path: "t/:tenantId/p/:projectId/settings/lifecycle",
+        element: <ProjectLifecycle />,
       },
       {
         path: "t/:tenantId/settings/identity-providers",

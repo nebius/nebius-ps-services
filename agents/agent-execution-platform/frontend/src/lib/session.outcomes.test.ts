@@ -48,6 +48,61 @@ const project: ModelCredentialTarget = {
 };
 const key = "original-operation-key";
 
+it("keeps only scoped lifecycle metadata across refresh and permission loss", async () => {
+  const { client, view } = await setup();
+  view.project_permissions!.permissions.push("project.lifecycle.manage");
+  await client.bootstrap("project-one");
+  const attempt = client.beginProjectLifecycle("project-one", {
+    operationKey: key,
+    revision: 2,
+    authorization: 3,
+    requestDigest: "a".repeat(64),
+    reason: "must not be retained",
+  } as Parameters<typeof client.beginProjectLifecycle>[1]);
+  expect(Object.keys(attempt).sort()).toEqual(
+    [
+      "operation",
+      "operationKey",
+      "revision",
+      "authorization",
+      "requestDigest",
+      "receiptId",
+    ].sort(),
+  );
+  expect(Object.isFrozen(attempt)).toBe(true);
+  expect(() => client.beginProjectLifecycle("project-one", attempt)).toThrow();
+  client.recordProjectLifecycleReceipt(
+    "project-one",
+    attempt.operation,
+    "receipt-one",
+  );
+  expect(() =>
+    client.recordProjectLifecycleReceipt(
+      "project-one",
+      attempt.operation,
+      "other",
+    ),
+  ).toThrow();
+  client.resolveProjectLifecycle("project-one", Symbol());
+  expect(client.projectLifecycle("project-one")?.receiptId).toBe("receipt-one");
+  client.clearAccess();
+  expect(client.projectLifecycle("project-one")).toBeNull();
+  await client.bootstrap("project-one");
+  expect(client.projectLifecycle("project-one")?.operation).toBe(
+    attempt.operation,
+  );
+  view.project_permissions!.permissions = [];
+  await client.bootstrap("project-one");
+  expect(client.projectLifecycle("project-one")).toBeNull();
+  view.governance_permissions.push("tenant.projects.manage");
+  await client.bootstrap("project-one");
+  expect(client.projectLifecycle("project-one")?.operation).toBe(
+    attempt.operation,
+  );
+  client.resolveProjectLifecycle("project-one", attempt.operation);
+  expect(client.projectLifecycle("project-one")).toBeNull();
+});
+
 it("permits an unpublished ready upload to expire without claiming publication", async () => {
   const { client } = await setup();
   const attempt = client.beginWorkspaceUpload(

@@ -33,6 +33,11 @@ remain open.
 The [project suspension API](docs/development/project-lifecycle.md) commits its
 access fence, denial/audit/outbox and durable receipt atomically. Current project
 or tenant managers can suspend; authorized metadata polling remains available.
+Project lifecycle Settings now reviews the impact and reason, binds the command
+to both current revisions and validates its exact receipt. Confirmed suspension
+clears old client content and retains authorized Settings. Unconfirmed requests
+remain unresolved across navigation; only an explicit original-request retry
+within its server window or a matching receipt can resolve them.
 Namespace readiness, enablement and distributed enforcement remain open.
 
 The private [cgroup measurement reader](docs/development/resource-measurements.md)

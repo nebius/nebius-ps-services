@@ -10297,7 +10297,7 @@ The deadline uses [Python asyncio.timeout](https://docs.python.org/3.12/library/
 <!-- /FEATURE: FEAT-033 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-034 reqs=REQ-034 status=ready delivery=unassessed priority=P0 version=5 -->
+<!-- FEATURE: FEAT-034 reqs=REQ-034 status=ready delivery=unassessed priority=P0 version=6 -->
 ### FEAT-034: Tenants, projects and execution isolation
 
 #### Requirements Covered
@@ -10317,6 +10317,9 @@ Use explicit immutable tenant/project ownership, composite keys, non-owner RLS
 and atomic project bootstrap with independent cloud identity. No default
 project, cross-project content sharing or retry that reinstates removed grants;
 model connection exceptions stay explicit.
+
+The scoped Settings suspension consumer is specified in FEAT-036 and uses
+this same lifecycle authority and terminal receipt without a second mutation path.
 
 #### Selected Option
 
@@ -10556,7 +10559,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-035 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=28 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=29 -->
 ### FEAT-036: Web UI and agent workspace
 
 #### Requirements Covered
@@ -10569,6 +10572,69 @@ separately in the report.
 [source manifest](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/portable-manifest.json);
 [research](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/research.md).
 No implemented path existed in this target at intake.
+
+#### Project suspension Settings control
+
+Add a project lifecycle Settings route in the authenticated shell. Current
+project.lifecycle.manage or tenant.projects.manage admits the control for the
+selected tenant/project. Load authoritative project metadata, show current status
+and review the suspension impact with a bounded required reason before sending
+one exact AccessProjectLifecycleCommand. The control exposes suspension only;
+enablement and provisioning retry still lack their product-owned prerequisites.
+
+The command binds both current project revisions and one retained retry key.
+An independent client validator binds the response to tenant, project, requester,
+operation, canonical request digest and expected revision transition. Suspension
+receipts are terminal: only state=suspended with both revisions advanced once,
+no blocking codes and no bootstrap assignments confirms success. Failed/fenced
+receipts retain the original expected revisions and are refusals. HTTP202 alone
+is insufficient. Require the exact same-origin receipt Location. Poll only that
+validated receipt identity; read projection must satisfy the same binding.
+
+Use the existing session-owned outcome registry for closed token-free command
+metadata: key, digest, revisions and optional receipt identity. Retry bodies and
+reason remain only in the editor and are cleared on teardown. Unknown requests
+survive route remount/access refresh as uncertainty; never reconstruct a lost
+body, silently resend, or clear uncertainty on a later denied retry. An explicit
+same-request retry requires retained exact body/key and a currently valid
+server-advertised retry window. No browser persistence or query-string state is
+added. A matching terminal receipt resolves only its own operation marker.
+
+After confirmed suspension, refresh through the existing session owner so its
+abort/epoch/cache teardown rejects late pre-fence replies, then reload project
+metadata and current permissions. The shared shell withholds suspended project
+content routes while preserving permitted lifecycle and membership settings and
+tenant administration. A current metadata observation of suspension also triggers
+that refresh; it is not evidence that an earlier uncertain command succeeded.
+The backend remains the authority for all content and metadata requests.
+
+Validate scope/receipt/Unicode/revision helpers, permission branches, review,
+unknown outcomes and exact retries, remount, failed/fenced results, permission
+loss, late responses and content teardown. A frozen production build uses the
+existing controlled HTTPS issuer/API/PostgreSQL fixture and Playwright for real
+click/receipt/storage observations, keyboard/mobile layout and cleanup. Fixture
+identity/grant setup is separate from the product suspension transition. Full
+S101, phase predecessors, deployment, real provider and distributed execution
+qualification remain open.
+
+Local delivery now implements this control and passes 67 focused client/shell
+checks, including unknown outcomes, exact retries, current authority, concurrent
+shell creation and case-variant routes. An independent review found the original
+busy-refresh and route-matching gaps; both are repaired with regression coverage.
+The full frontend run passed 2,417 tests and found one stale generated-inventory
+assertion; the corrected additive inventory then passes its 192-test oracle.
+All 172 prior runtime definitions remain intact alongside the new command root.
+
+One frozen production build passes ordinary controlled-issuer browser login,
+product project creation, keyboard review and exactly one suspension command.
+Independent PostgreSQL observations bind the browser receipt and native request
+digest to the exact project/tenant revision increments and atomic journal rows.
+Authorized metadata and membership Settings remain available; content is denied,
+reload preserves suspension, 390px layout has no overflow and web storage stays
+empty. No page errors are observed. Earlier fixture static/issuer hosting and
+assertion errors are retained separately; product lifecycle rows were not repaired
+by the fixture. Browser context and exact API/container/directory cleanup pass.
+This is local UI/API evidence, not full S101 or distributed lifecycle acceptance.
 
 #### Design Details
 

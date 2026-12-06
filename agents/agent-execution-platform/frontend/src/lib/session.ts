@@ -14,6 +14,7 @@ export type {
   ModelCredentialAttempt,
   WorkspaceUploadAttempt,
   WorkspacePublication,
+  ProjectLifecycleAttempt,
 } from "./session-outcomes";
 
 export class ContractMismatchError extends Error {

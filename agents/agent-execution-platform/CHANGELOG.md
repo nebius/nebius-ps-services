@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Add project lifecycle Settings with impact review, dual-revision suspension,
+  exact receipt validation and scoped unknown-outcome retention. Confirmed
+  suspension aborts old reads and clears cached content even during another
+  shell operation; suspended content routes follow the router's case matching
+  while authorized Settings remain available.
+
 - Add atomic federation disablement with exact candidate revision checks, a
   current alternate administrator session, target-session and callback fencing,
   and migration 38's immutable denial records. Preserve activation history,

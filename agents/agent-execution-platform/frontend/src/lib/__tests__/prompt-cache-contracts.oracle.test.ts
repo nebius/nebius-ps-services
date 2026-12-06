@@ -996,10 +996,18 @@ describe("PC20 deterministic client generation", () => {
       "TaskAssignment",
     ]);
     expect(repositoryClosure).toHaveLength(172);
+    const lifecycleClosure = referenceClosure(definitions, [
+      ...repositoryClosure,
+      "AccessProjectLifecycleCommand",
+    ]);
+    expect(
+      lifecycleClosure.filter((name) => !repositoryClosure.includes(name)),
+    ).toEqual(["AccessProjectLifecycleCommand"]);
+    expect(lifecycleClosure).toHaveLength(173);
     const generated = object(runtimeSchema.$defs);
-    expect(Object.keys(generated).sort()).toEqual(repositoryClosure);
+    expect(Object.keys(generated).sort()).toEqual(lifecycleClosure);
     expect(runtimeSchema.$schema).toBe(canonical.$schema);
-    for (const name of repositoryClosure)
+    for (const name of lifecycleClosure)
       expect(generated[name]).toStrictEqual(definitions[name]);
   });
 
