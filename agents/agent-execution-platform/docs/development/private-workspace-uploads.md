@@ -115,8 +115,11 @@ AEP_UPLOAD_SCANNER_BINDING=/absolute/path/private-scanner-binding.json \
 
 Missing explicit scanner input skips this opt-in suite before fixture creation.
 Qualification requires all selected cases to execute without skips. Tests never
-pull or build images. Fixture identities, versioned empty storage and protected
-bindings are separate from the product workflow. The native cases exercise actual
+pull or build images. Each native trial gets a fresh, independently checked empty
+object namespace on the module-scoped versioned server. Prior trials' retained
+originals remain outside its inventory; no cleanup pre-satisfies retention.
+Fixture identities, storage namespaces and protected bindings are separate from
+the product workflow. The native cases exercise actual
 HTTPS/PostgreSQL/S3/scanner publication and download, logout during an open body,
 and scanner rejection. Independent SQL observes durable state. A bounded pinned
 `mc admin trace --call s3` observer confirms positive upload writes and zero

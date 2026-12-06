@@ -412,6 +412,8 @@ the [storage adapter](docs/development/workspace-custody.md) and
 Selected local HTTPS/PostgreSQL/storage/scanner workflows pass. Unknown external
 outcomes retain their reservations; local checks do not establish deployment or
 provider qualification.
+Native upload trials isolate their object namespaces so retained originals from
+earlier trials cannot contaminate publication or retention inventories.
 
 The [namespace quota compiler](docs/development/namespace-quotas.md)
 requires explicit allocations for the five static service namespaces through the

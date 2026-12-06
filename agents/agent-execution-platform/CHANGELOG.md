@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Isolate native upload trials with fresh object namespaces, preserving earlier
+  retained originals while making publication and retention checks independent
+  of test order.
+
 - Add a bounded private cgroup-v2 file reader and documented-counter comparison.
   Reject replaced inputs, changed limits and counter resets; preserve partial
   measurement status without granting resource admission or cleanup authority.
