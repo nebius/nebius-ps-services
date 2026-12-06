@@ -9973,6 +9973,105 @@ def test_vm_ha_status_view_is_healthy_for_either_authoritative_owner(
     assert "shared-private" not in rendered
 
 
+def _vm_ha_view_with_owner(**owner_fields: object) -> tuple[_VMHAMemberEvidence, ...]:
+    members = list(_vm_ha_view_members())
+    members[0] = replace(members[0], record={**(members[0].record or {}), **owner_fields})
+    return tuple(members)
+
+
+def test_vm_ha_status_view_reports_deferred_owner_routing_as_degraded() -> None:
+    rearm_command = "nebius-vpngw apply --local-config-file fixture.yaml"
+    members = _vm_ha_view_with_owner(
+        state="degraded",
+        reasons=["owner-route-refresh-deferred-member-mismatch", "configuration-digest-mismatch"],
+        promotion_ready=False,
+        promotion_committed=False,
+    )
+
+    view = _vm_ha_status_view(
+        _VMHACloudAuthority("active", "exact", "nebius-vpn-gw-0", "node-active", None, ()),
+        t.cast(tuple[_VMHAMemberEvidence, _VMHAMemberEvidence], members),
+        rearm_command=rearm_command,
+    )
+
+    # The owner still forwards, so this is degraded routing, not a blocked pair.
+    assert view.overall == "DEGRADED"
+    overall = next(row for row in view.summary_rows if row[0] == "Overall")
+    assert "owner-route-refresh-deferred-member-mismatch" in overall[2]
+    assert "configuration-digest-mismatch" in overall[2]
+    assert "authoritative-owner-not-serving" not in repr(view.summary_rows)
+    owner = next(row for row in view.summary_rows if row[0] == "Owner")
+    assert "routing degraded" in owner[2]
+    action = next(row for row in view.summary_rows if row[0] == "Action")
+    assert action[1] == rearm_command
+    assert "routing degraded" in action[2]
+    assert "members disagree" in action[2]
+
+
+def test_vm_ha_status_view_reports_a_failed_owner_route_refresh_as_degraded() -> None:
+    rearm_command = "nebius-vpngw apply --local-config-file fixture.yaml"
+    members = _vm_ha_view_with_owner(
+        state="degraded",
+        reasons=["owner-route-refresh-deferred"],
+    )
+
+    view = _vm_ha_status_view(
+        _VMHACloudAuthority("active", "exact", "nebius-vpn-gw-0", "node-active", None, ()),
+        t.cast(tuple[_VMHAMemberEvidence, _VMHAMemberEvidence], members),
+        rearm_command=rearm_command,
+    )
+
+    assert view.overall == "DEGRADED"
+    assert "authoritative-owner-not-serving" not in repr(view.summary_rows)
+    assert "unexpected-controller-operation" not in repr(view.summary_rows)
+    owner = next(row for row in view.summary_rows if row[0] == "Owner")
+    assert "routing degraded" in owner[2]
+    action = next(row for row in view.summary_rows if row[0] == "Action")
+    assert action[1] == rearm_command
+    assert "publishing BGP-learned route changes failed" in action[2]
+    assert "members disagree" not in action[2]
+
+
+@pytest.mark.parametrize(
+    "deferral",
+    [
+        ["owner-route-refresh-deferred-member-mismatch", "configuration-digest-mismatch"],
+        ["owner-route-refresh-deferred"],
+    ],
+)
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"data_plane_mode": "passive"},
+        {"apply_locked": True},
+        {"pending_operation_id": "operation-a"},
+        {"reasons": ["local-evidence-unknown"]},
+    ],
+)
+def test_vm_ha_status_view_only_treats_an_exact_serving_deferral_as_degraded(
+    override: dict[str, object],
+    deferral: list[str],
+) -> None:
+    fields: dict[str, object] = {
+        "state": "degraded",
+        "reasons": deferral,
+        "promotion_ready": False,
+        "promotion_committed": False,
+        **override,
+    }
+    members = _vm_ha_view_with_owner(**fields)
+
+    view = _vm_ha_status_view(
+        _VMHACloudAuthority("active", "exact", "nebius-vpn-gw-0", "node-active", None, ()),
+        t.cast(tuple[_VMHAMemberEvidence, _VMHAMemberEvidence], members),
+        rearm_command="nebius-vpngw apply --local-config-file fixture.yaml",
+    )
+
+    assert view.overall == "BLOCKED"
+    assert "authoritative-owner-not-serving" in repr(view.summary_rows)
+    assert "routing degraded" not in repr(view.summary_rows)
+
+
 def test_vm_ha_status_view_reports_disabled_standby_restoration_as_maintenance() -> None:
     rearm_command = "nebius-vpngw apply --local-config-file nebius-gcp-classic-vpn.config.yaml"
     members = list(_vm_ha_view_members())

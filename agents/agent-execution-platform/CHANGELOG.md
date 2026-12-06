@@ -12,6 +12,15 @@
 - Keep validation selection independent of inherited pytest filters and isolate
   component environments. Preserve current explicit native-tool prerequisites.
 
+- Update cryptography to 50.0.0 in the application and deployment locks and
+  reconcile the reviewed prompt-cache dependency fingerprints. Retain strict
+  input-drift checks and require fresh validation for the updated bytes.
+
+- Resolve OIDC fixture paths from declared case constants, retaining host and
+  token rejection boundaries and rendering code filenames from bounded integers.
+  Refresh reviewed fixture source pins without
+  carrying forward runtime qualification for the revised bytes.
+
 - Align the active deployment decision, observability composition and required
   tool pins with the combined product chart and exclusive Helm/Flux design;
   label predecessor tooling and publication examples explicitly.

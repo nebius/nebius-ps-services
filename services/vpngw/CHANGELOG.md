@@ -11,6 +11,28 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Keep the VM-HA owner forwarding through BGP-learned route changes (#307). The
+  active owner now publishes a withdrawn or newly learned prefix in place
+  (withdrawal still after three consistent absence observations) instead of
+  sitting in `local-evidence-unknown`. A failed in-place refresh keeps
+  forwarding, releases its pending operation so an operator `apply` is still
+  admitted, and retries with backoff, also when the failure left a recorded
+  route change unfinished (the retry or the apply finishes it instead of the
+  owner fencing itself). An accepted route creation remains pending even if
+  its BGP prefix disappears and the previous desired route set returns;
+  an older receipt cannot hide it from recovery. The agent journal logs the failure and
+  `status` reports degraded routing with `apply` as the action. An agent reload
+  whose readiness drops again during the reload now defers instead of crashing,
+  and a restarted agent no longer fences an owner its controller still holds.
+  `promotion_committed` is true again once an in-place refresh by the same owner
+  in the same ownership epoch completes; it reads false only while the refresh
+  is in flight. When the members disagree, a BGP change is deferred instead of
+  fencing the owner, and the agent journal and `status` report degraded routing
+  with `apply` as the action. A relearned prefix is published again even when
+  the deleted route was one the deployment approved for adoption: an approved
+  route that no longer exists is skipped instead of refusing every refresh and
+  promotion.
+
 ## [nebius-vpngw-v0.8.0] - 2026-12-03
 
 - Stop the VM-HA warm-standby rearm service from holding the rearm lock for

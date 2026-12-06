@@ -882,7 +882,7 @@ FROZEN_INPUTS = {
     "frontend/tsconfig.node.json": "f5b292bacec7cc7984d3da14ea86f085ab693dc0ae25cddd43c9e9a02fc3def3",
     "frontend/vite.config.ts": "eca485c281977125366d4800553256e419f364984e615f75a2d2bae54f7857fd",
     "frontend/vitest.config.ts": "c54a43905f7b0d6f7163f82bb9da18b46a34c10fd35eb4efdf96c092d9d6c5eb",
-    "pyproject.toml": "461ad5289491045fe32e7f3559ecf82ed4c0c161e5393a4b2d86dae8429605ba",
+    "pyproject.toml": "05307006b7e77112d08ac55ce1f9a7352086a8aef55ad2fe391d802b7ddb7de9",
     "src/ai_support/contracts.py": "f9bf26f5e450d79051619dd8c65d22bbc67036eca1530efb1c4039bb01d8f2ee",
     "src/ai_support/data/schemas/domain.schema.json": "82fd5dbcea7115a1a70fb6fe623a90c3b772d35b6ede4dbd1cb1c4e4572e8e00",
     "tests/conftest.py": "e1168f14749a90edb7eea365cd43bf69a9c03e3a6da83ab868ccb510aa940c42",
@@ -894,7 +894,7 @@ FROZEN_INPUTS = {
     "tests/unit/test_prompt_cache_contracts_oracle.py": "a36614ee3fb314bf7da71508bf51a39d00360610de7d7d5861a3a48bcecefd19",
     "tests/unit/test_prompt_cache_profile_oracle.py": "6dc1f3049c30a37b04f1a5b9a807c941c49c30cba6b019ee6de455ff948efbc9",
     "tools/foundation-validation/check.py": "969a9f4bee237cc5004bc37c139acd835976ba3bf0d979030f0bdfd54e97f696",
-    "uv.lock": "15f1b2fc989cf1bb56e370bf84da9b019ebc79c28576b80172cf9dd19dea007c",
+    "uv.lock": "b8fa0e06ec7e54c757fd3f95e17f9ce542b2562583b0735512703954771a1d37",
 }
 ENCLOSING_FIELDS = [
     ("ModelProfile", "cache_capabilities", "PromptCacheCapabilities"),

@@ -584,6 +584,10 @@ lockfiles. `make check-offline` checks portable components, both installed Pytho
 artifacts, frontend and design tooling. It excludes local-network/Docker trials;
 `make check` retains those integration checks and needs qualified local fixture
 images. Dependency setup and artifact build isolation may use package indexes.
+After reviewing dependency updates, reconcile the affected fingerprints in
+`tools/prompt-cache-validation/check.py` and run
+`tests/unit/test_prompt_cache_driver_inputs.py`. Updated inputs require fresh
+validation; previous runtime qualification does not cover the changed bytes.
 Run `make prepare-domain-fixture` explicitly to build the pinned local Linux/arm64
 PgBouncer/S3 fixture. Ordinary tests verify its protected source/image binding and
 do not build or pull it implicitly. See the
