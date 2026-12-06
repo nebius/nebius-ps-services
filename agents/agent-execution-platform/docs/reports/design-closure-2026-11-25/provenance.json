@@ -1395,7 +1395,7 @@
     {
       "active": "contracts/behavior/asa-aep-api-boundary.md",
       "origin": "User-directed ASA/AEP product and API boundary amendment; design and synthetic contract evidence only, not runtime acceptance.",
-      "active_sha256": "0765d52b07e2dd097d55f025add8ab7cf22742c31ee03acabfdccbe118a9c1f5"
+      "active_sha256": "ba831974fc585bae115a93349ccaff4d1ba538f62b4113be17e4b250b971042d"
     },
     {
       "active": "contracts/behavior/local-operator-journal.md",
@@ -1629,7 +1629,7 @@
     ]
   },
   "canonical_pair": {
-    "docs/design.md": "6584dc4e6cfc44305d8d40011c2a450f4ec3e65989e932b45d8143097c94903a",
+    "docs/design.md": "0c2e951ac597d722f37966dc940e488506018917056c42d50895cba10b8c2e9d",
     "docs/requirements.md": "005fb8be49aa518bc9dacb0ffab324392630d7dc9a81beb2d5a6e4369701c9b2"
   }
 }

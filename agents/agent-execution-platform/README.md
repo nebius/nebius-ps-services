@@ -228,6 +228,13 @@ dispatcher registers migrations 30 and 31 after 29. Seven separate storage/upgra
 criteria pass, covering four manual Case-storage criteria and three historical
 upgrade paths. Authenticated worker application remains pending.
 
+The [Case detail reader](docs/development/case-projection-reads.md) now returns
+the latest committed application projection under current Case/source/audience
+rights. One SQL snapshot joins its head and immutable projection; each response
+receives a fresh reader-bound cursor. Seven new native reader criteria and ten
+storage/upgrade regressions pass with explicit fixture-owned application tuples.
+This verifies reads, not authenticated application, Temporal or event delivery.
+
 The [continuing-worker observer](docs/development/deployment-worker-identity.md)
 now reuses the bounded Kubernetes HTTP reader to join Namespace, Deployment,
 ReplicaSet and Pod ownership. Its 163 unit cases and two controlled HTTPS cases

@@ -516,6 +516,30 @@ their own owner and are never cleared by this transition. Reopening requires an
 applied original create receipt as well as the existing seal, authority and
 recovery checks; rejected/expired initialization requires a new corrected Case.
 
+### Committed Case detail reads
+
+The existing `get_case` operation reads the latest committed generation-one
+projection from the M30/M33 application head. Join that head and its exact
+tenant/project/Case/generation/binding/version projection in one SQL snapshot.
+Absence of application progress or a zero-version head retains the admitted
+projection; a missing positive projection, ambiguous head or inconsistent
+canonical association refuses. Pending and negative message outcomes do not
+advance the business projection. Receipt, transition and Event consistency
+remains enforced by the existing deferred storage constraints.
+
+Preserve current `case.read`, content eligibility, original source narrowing and
+creator/shared-output-audience access before reading. Recheck source expiry
+before publication and session expiry at the transaction boundary. Issue the
+existing opaque event cursor for the actual reader, current authorization and
+selected projection; stored cursor bytes are historical data. An authorized
+snapshot does not authorize a later event read or any mutation.
+
+This reader writes no application state, does not publish conversation entries
+or stream Events, and neither authenticates a worker nor grants runtime or
+reopen authority. Native reader trials may supply explicitly declared committed
+application tuples through fixture-owner SQL. Those prerequisites cannot count
+as proof of product-owned application or complete S029/W-02 acceptance.
+
 ### Private Case worker authority
 
 The trusted Activity uses one fixed private handler in the existing backend for

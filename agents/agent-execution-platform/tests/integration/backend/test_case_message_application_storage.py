@@ -48,6 +48,9 @@ def database():
             patch.setattr(migrator, "migrate_model_connection_disablement", lambda *_: None)
             patch.setattr(migrator, "migrate_workspace_lifecycle", lambda *_: None)
             patch.setattr(migrator, "migrate_case_cancellation", lambda *_: None)
+            patch.setattr(migrator, "migrate_extension_uploads", lambda *_: None)
+            patch.setattr(migrator, "migrate_resource_reservations", lambda *_: None)
+            patch.setattr(migrator, "migrate_retained_workspace_lifecycle", lambda *_: None)
             result = resources.enter_context(intake.connections.ObservedDatabase())
         yield result
 
@@ -303,7 +306,7 @@ def test_populated32_upgrade_preserves_original_seed_and_application_history(pro
         seed[key] is None for key in ("command_id", "workflow_binding_id", "transition_sequence")
     )
     assert commit(protocol, message_rows(protocol, pending))
-    assert protocol.client.get("/v1/cases/" + created["case_id"]).json()["projection_version"] == 0
+    assert protocol.client.get("/v1/cases/" + created["case_id"]).json()["projection_version"] == 2
 
 
 def test_applied_negative_applied_keep_distinct_sequences_and_saved_receipt_versions(protocol):

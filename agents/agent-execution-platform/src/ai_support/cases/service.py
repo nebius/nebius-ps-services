@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy
 import re
 from dataclasses import asdict
 
@@ -19,6 +18,7 @@ from ai_support.cases.contracts import (
     InitiatingAuthority,
     case_deadlines,
 )
+from ai_support.cases.projections import read_projection
 from ai_support.contracts import canonical_json, strict_json
 from ai_support.domain import CurrentProjectAuthority, fail, identifier
 from ai_support.security import seal
@@ -217,8 +217,8 @@ class Cases:
     def get(self, db, session, case_id):
         self.permission(session, "case.read")
         try:
-            stored, _, payload = self.access(db, session, case_id)
-            result = copy.deepcopy(stored)
+            stored, command, payload = self.access(db, session, case_id)
+            result = read_projection(db, self.domain.registry, session, stored, command)
             result["events_cursor"] = self.cursor(session, case_id, result["projection_version"])
             self.domain.registry.validate("Case", result)
             self.authority(db, session).historical_source(payload)

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Read the latest committed Case projection through the existing detail API,
+  preserving current source and audience authorization and issuing a reader-bound
+  event cursor. Pending or negative commands do not invent projection progress.
+  Keep application writers, conversation/event delivery and Temporal qualification
+  separate from this read path.
+
 - Identify the current authoring step and retain keyboard position when new or
   saved agent drafts move between Purpose, Capabilities and Review. Preserve
   entered values and avoid taking focus on initial load or same-step updates.

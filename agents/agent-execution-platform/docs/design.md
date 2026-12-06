@@ -12139,7 +12139,7 @@ retains the local boundary; full S147/W-07 and deployment remain open.
 <!-- /FEATURE: FEAT-036 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-037 reqs=REQ-037 status=ready delivery=unassessed priority=P0 version=28 -->
+<!-- FEATURE: FEAT-037 reqs=REQ-037 status=ready delivery=unassessed priority=P0 version=29 -->
 ### FEAT-037: Workflows and effects
 
 #### Requirements Covered
@@ -12705,6 +12705,36 @@ The component evidence above is source-bound local verification. The wider
 workflow feature remains unassessed; workflow application, runtime authority and
 deployed qualification remain separate. Prior failures
 and extraction evidence remain intact.
+
+#### Committed Case detail reader — 2026-12-06
+
+The existing Case GET now consumes the latest committed M30/M33 projection
+through one scoped SQL snapshot. Join the application head and exact immutable
+projection, validate their original intake/binding and canonical associations,
+and refuse missing or ambiguous positive state. Absent progress or negative
+initialization retains the admitted projection zero. Pending and negative
+message commands do not fabricate a version increment. Existing deferred
+constraints retain receipt/transition/Event consistency ownership.
+
+Current permission, content eligibility and original source/output-audience
+checks precede the read; source and session expiry remain checked before
+publication. Generate the existing reader/authority/version-bound cursor rather
+than reusing stored cursor bytes. No application write, new route, schema,
+database privilege, event stream or execution authority is introduced.
+
+The baseline native regression returned projection zero despite committed
+projection one. The final 262 focused Python cases and 17 HTTPS/PostgreSQL
+criteria pass: seven new reader checks and ten storage/upgrade regressions.
+Independent SQL checks compare projected versions and unchanged business state;
+real uncommitted/rollback reads, source revocation and removed shared membership
+are covered. Frozen source and exact owned-resource absence are verified.
+Earlier cursor-comparison and predecessor-fixture failures remain separate.
+
+Application tuples are explicit fixture-owner prerequisites. These results
+qualify the reader, not authenticated application, Temporal, conversation/Event
+delivery, Run execution, deployment or full S029/W02-C1. See the
+[detail-reader guide](development/case-projection-reads.md). FEAT-037 remains
+ready with unassessed full delivery.
 
 <!-- /FEATURE: FEAT-037 -->
 

@@ -43,7 +43,7 @@ pytestmark = pytest.mark.local_network
 @pytest.fixture(scope="module")
 def database():
     # Explicit predecessor construction, before any storage criterion. The root
-    # registers migrations 30 through 36; omit them only during predecessor setup
+    # registers migrations through 48; omit later ones only during predecessor setup
     # to retain the exact 29 -> 30 upgrade test. No application writer is patched.
     migrator = importlib.import_module("ai_support.db.migrate")
     with ExitStack() as resources:
@@ -64,6 +64,9 @@ def database():
             patch.setattr(migrator, "migrate_model_connection_disablement", lambda *_: None)
             patch.setattr(migrator, "migrate_workspace_lifecycle", lambda *_: None)
             patch.setattr(migrator, "migrate_case_cancellation", lambda *_: None)
+            patch.setattr(migrator, "migrate_extension_uploads", lambda *_: None)
+            patch.setattr(migrator, "migrate_resource_reservations", lambda *_: None)
+            patch.setattr(migrator, "migrate_retained_workspace_lifecycle", lambda *_: None)
             result = resources.enter_context(intake.connections.ObservedDatabase())
         yield result
 
@@ -303,8 +306,9 @@ def test_populated_predecessor_preserved_and_runtime_only_reads(protocol):
             assert db.execute(
                 sql.SQL("SELECT count(*) FROM aep.{}").format(sql.Identifier(table))
             ).fetchone() == (0,)
-    # The public reader remains intentionally unmounted from the new projection.
-    assert protocol.client.get("/v1/cases/" + receipt["case_id"]).json()["projection_version"] == 0
+    # The current reader consumes this committed fixture tuple; the write above
+    # still proves storage only, not authenticated worker application.
+    assert protocol.client.get("/v1/cases/" + receipt["case_id"]).json()["projection_version"] == 1
 
 
 def test_initial_matrix_immutable_replay_and_missing_evidence(protocol):
