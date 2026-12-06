@@ -32,47 +32,23 @@ REGISTRATION = (
 )
 REQUIRED = (
     "implement/references/implementation-loop.md",
+    "implement/references/worktree-cleanup.md",
+    "commit/scripts/commit_transaction.py",
+    "commit/scripts/implement_local.py",
     "global-context-management/references/agent-hosts.md",
     "global-context-management/references/host-memory.md",
     "global-context-management/scripts/host_memory.py",
     "global-context-management/scripts/host_load.py",
 )
-SDLC_REQUIRED = (
-    "implement/references/lead-workflow.md",
-    "implement/references/objective-contract.md",
-)
 LEAD_CLOSURE = (
     "implement",
+    "commit",
     "global-context-management",
     "maintain-project-specs",
     "align",
     "code-review",
     "apply-security",
     "linter",
-)
-PHASE_ENTRIES = (
-    "sdlc-start",
-    "sdlc-implement-plan",
-    "sdlc-gather-context",
-    "sdlc-create-requirements",
-    "sdlc-create-design",
-    "sdlc-create-plan",
-    "sdlc-tdd",
-    "sdlc-validate-codes",
-    "sdlc-unit-tests",
-    "sdlc-evaluate",
-    "sdlc-update-documents",
-)
-# The retained verifier has its own explicit catalog contract. Its test below
-# does not make those packages prerequisites of lead-driven installation.
-VERIFIER_CLOSURE = (
-    LEAD_CLOSURE
-    + PHASE_ENTRIES
-    + (
-        "implement-test",
-        "worktree",
-        "sdlc-workflow-test",
-    )
 )
 INSTRUCTION_DEPENDENCIES = set(LEAD_CLOSURE) - {"implement"}
 
@@ -127,7 +103,7 @@ class LocalWorkflowInstallTests(unittest.TestCase):
         )
 
     def complete(self) -> None:
-        for name in (*REQUIRED, *SDLC_REQUIRED):
+        for name in REQUIRED:
             self.write(name)
         for name in LEAD_CLOSURE:
             self.write(f"{name}/SKILL.md")
@@ -184,6 +160,7 @@ class LocalWorkflowInstallTests(unittest.TestCase):
             + 'hash_string() { printf "fixture-catalog"; }\n'
             + 'configure_hook_support() { HOOK_SUPPORT_ROOT="$SRC_DIR/support"; }\n'
             + "validate_hook_dest_collisions() { :; }\n"
+            + "preflight_shared_support_closure() { :; }\n"
             + "reject_inline_agent_nebius_auth_config_hook() { :; }\n"
             + "preflight_register_hooks_manifests() { :; }\n"
             + 'rsync() { printf "SYNC %s\\n" "${@: -2:1}" >&2; }\n'
@@ -221,8 +198,6 @@ class LocalWorkflowInstallTests(unittest.TestCase):
 
     def test_lead_catalog_requires_no_runner_or_phase_packages(self) -> None:
         self.complete()
-        for name in SDLC_REQUIRED:
-            (self.root / name).unlink()
         self.assertFalse((self.root / "worktree").exists())
         self.assertFalse((self.root / "sdlc-start").exists())
         before = {
@@ -319,16 +294,13 @@ class LocalWorkflowInstallTests(unittest.TestCase):
 
     def test_each_required_payload_is_checked(self) -> None:
         self.complete()
-        self.write("sdlc-start/SKILL.md")
-        continuation = "sdlc-start/references/continuation-policy.md"
-        self.write(continuation)
-        for name in (*REQUIRED, *SDLC_REQUIRED, continuation):
+        for name in REQUIRED:
             with self.subTest(name=name):
                 path = self.root / name
                 contents = path.read_bytes()
                 path.unlink()
                 try:
-                    for selected in ((), (*LEAD_CLOSURE, "sdlc-start")):
+                    for selected in ((), LEAD_CLOSURE):
                         result = self.check(selected=selected)
                         self.assertNotEqual(result.returncode, 0)
                         self.assertIn(name, result.stderr)
@@ -338,7 +310,7 @@ class LocalWorkflowInstallTests(unittest.TestCase):
 
     def test_single_profile_never_uses_installed_or_source_siblings(self) -> None:
         self.complete()
-        for name in ("implement", *PHASE_ENTRIES):
+        for name in ("implement",):
             with self.subTest(name=name):
                 self.write(f"{name}/SKILL.md")
                 result = self.check(self.root / name)
@@ -481,32 +453,17 @@ class LocalWorkflowInstallTests(unittest.TestCase):
         self.complete()
         result = self.check(selected=LEAD_CLOSURE)
         self.assertEqual(result.returncode, 0, result.stderr)
-        for missing in LEAD_CLOSURE:
+        for missing in INSTRUCTION_DEPENDENCIES:
             with self.subTest(missing=missing):
                 selected = tuple(name for name in LEAD_CLOSURE if name != missing)
-                # A phase entry still requires implement when that owner is missing.
-                self.write("sdlc-start/SKILL.md")
-                result = self.check(selected=(*selected, "sdlc-start"))
+                result = self.check(selected=selected)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("instruction dependencies", result.stderr)
                 self.assertIn(missing, result.stderr)
 
-    def test_each_phase_adds_only_itself_to_lead_instruction_closure(self) -> None:
-        self.complete()
-        for entry in PHASE_ENTRIES:
-            with self.subTest(entry=entry):
-                skill = self.write(f"{entry}/SKILL.md")
-                if entry == "sdlc-start":
-                    self.write("sdlc-start/references/continuation-policy.md")
-                result = self.check(selected=(*LEAD_CLOSURE, entry))
-                self.assertEqual(result.returncode, 0, result.stderr)
-                shutil.rmtree(skill.parent)
-
     def test_full_lead_source_requires_every_instruction_dependency(self) -> None:
         self.complete()
-        self.write("sdlc-start/SKILL.md")
-        self.write("sdlc-start/references/continuation-policy.md")
-        for missing in LEAD_CLOSURE:
+        for missing in INSTRUCTION_DEPENDENCIES:
             with self.subTest(missing=missing):
                 path = self.root / missing / "SKILL.md"
                 original = path.read_bytes()
@@ -539,82 +496,36 @@ class LocalWorkflowInstallTests(unittest.TestCase):
                     payload.unlink()
                     payload.parent.rmdir()
 
-    def test_fresh_documented_catalog_supports_verifier_snapshot(self) -> None:
-        # Stage payload copies only; never run the installer, register hooks,
-        # create native workers, invoke browser actions or contact a service.
+    def test_fresh_documented_catalog_supports_source_verifier_only(self) -> None:
         catalog = self.root / "fresh-agent/skills"
         catalog.mkdir(parents=True)
-        for name in VERIFIER_CLOSURE:
-            if name == "sdlc-workflow-test":
-                continue
-            shutil.copytree(
-                SKILLS / name,
-                catalog / name,
-                ignore=shutil.ignore_patterns(
-                    "__pycache__", "*.pyc", "*.pyo", ".install-source-id"
-                ),
-            )
+        for name in ("implement", "implement-test"):
+            shutil.copytree(SKILLS / name, catalog / name,
+                            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".install-source-id"))
         command = """from pathlib import Path
-import json
 import sys
 root = Path(sys.argv[1]).resolve()
 sys.path.insert(0, str(root / 'implement-test/scripts'))
 import implement_catalog
-assert implement_catalog.anchor() == root
-record = implement_catalog.native_snapshot()
-import implement_browser
-helper = implement_browser.support()
-assert Path(helper.__file__).resolve() == root / 'sdlc-workflow-test/scripts/three_tier_browser.py'
-assert 'sdlc-workflow-test/scripts/three_tier_browser.py' in record['files']
-assert 'worktree/scripts/workflow_process.py' in record['files']
-assert 'worktree/scripts/workflow_verification.py' in record['files']
-implement_catalog.check_imports()
-print(json.dumps({'catalog_root':record['catalog_root'], 'files':len(record['files']), 'packages':list(implement_catalog.PACKAGES)}))
+record = implement_catalog.snapshot()
+implement_catalog.validate_source_record(record)
+assert record['catalog_root'] == str(root)
+try:
+    implement_catalog.native_snapshot()
+except implement_catalog.LifecycleError as error:
+    assert 'Archived native-trial support is unavailable' in str(error)
+else:
+    raise AssertionError('ordinary source bundle cannot satisfy a historical native trial')
 """
-        argv = [sys.executable, "-B", "-c", command, str(catalog)]
-        missing = subprocess.run(
-            argv,
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=False,
-            cwd=self.root,
-        )
-        self.assertNotEqual(missing.returncode, 0)
-        self.assertIn("required verifier dependency is missing", missing.stderr)
-        shutil.copytree(
-            SKILLS / "sdlc-workflow-test",
-            catalog / "sdlc-workflow-test",
-            ignore=shutil.ignore_patterns(
-                "__pycache__", "*.pyc", "*.pyo", ".install-source-id"
-            ),
-        )
-        before = sorted(
-            str(path.relative_to(self.root)) for path in self.root.rglob("*")
-        )
-        result = subprocess.run(
-            argv,
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=False,
-            cwd=self.root,
-        )
+        result = subprocess.run([sys.executable, "-B", "-c", command, str(catalog)],
+                                cwd=self.root, capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
-        record = json.loads(result.stdout)
-        self.assertEqual(record["catalog_root"], str(catalog))
-        self.assertGreater(record["files"], 0)
-        self.assertTrue(set(record["packages"]).issubset(VERIFIER_CLOSURE))
-        self.assertEqual(
-            before,
-            sorted(str(path.relative_to(self.root)) for path in self.root.rglob("*")),
-        )
 
-    def test_phase_entries_do_not_borrow_installed_instruction_dependencies(
+    def test_implement_does_not_borrow_installed_instruction_dependencies(
         self,
     ) -> None:
         self.complete()
-        for name in ("implement", *PHASE_ENTRIES):
+        for name in ("implement",):
             with self.subTest(name=name):
                 self.write(f"{name}/SKILL.md")
                 result = self.check(selected=(name,))
@@ -749,7 +660,7 @@ print(json.dumps({'catalog_root':record['catalog_root'], 'files':len(record['fil
         )
         projector = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(projector)
-        manifest = SKILLS / "sdlc-start/assets/hooks.json.template"
+        manifest = SKILLS / "global-context-management/assets/hooks.json.template"
         source_hooks = json.loads(manifest.read_text())["hooks"]
         for host, settings_name in (
             ("codex", "hooks.json"),
@@ -780,7 +691,7 @@ print(json.dumps({'catalog_root':record['catalog_root'], 'files':len(record['fil
                     "1",
                     "",
                     "0",
-                    "sdlc-start",
+                    "global-context-management",
                     str(manifest),
                 ]
                 environment = {
@@ -804,7 +715,7 @@ print(json.dumps({'catalog_root':record['catalog_root'], 'files':len(record['fil
                 self.assertEqual(actual, {"userPolicy": "preserved", "hooks": expected})
                 handler = actual["hooks"]["SessionStart"][1]["hooks"][0]
                 self.assertIn(
-                    "--hook session_start_local_workflow.py", handler["command"]
+                    "--hook session_start_context.py", handler["command"]
                 )
                 self.assertIn("--agent " + host, handler["command"])
                 self.assertEqual(handler["timeout"], 10)
