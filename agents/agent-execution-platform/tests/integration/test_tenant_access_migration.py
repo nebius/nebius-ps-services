@@ -22,6 +22,7 @@ def test_tenant_migration_atomic_failure_then_supported_retry_and_idempotence(mo
         patch.setattr(migration, "migrate_federation_disablement", lambda *_args: None)
         patch.setattr(migration, "migrate_custom_roles", lambda *_args: None)
         patch.setattr(migration, "migrate_model_disablement", lambda *_args: None)
+        patch.setattr(migration, "migrate_native_profile_disablement", lambda *_args: None)
         with fixture.foundation.DatabaseFixture() as database:
             ledger = sql.Identifier(
                 *database.bindings["application"]["migration_ledger"].split(".")

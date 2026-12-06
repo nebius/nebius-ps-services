@@ -542,6 +542,7 @@ def test_migration_preserves_existing_rows_and_fails_atomically_without_history(
     original_disablement = migration.migrate_federation_disablement
     original_custom_roles = migration.migrate_custom_roles
     original_model_disablement = migration.migrate_model_disablement
+    original_native_disablement = migration.migrate_native_profile_disablement
     monkeypatch.setattr(migration, "migrate_models", lambda *_: None)
     monkeypatch.setattr(migration, "migrate_model_configurations", lambda *_: None)
     monkeypatch.setattr(migration, "migrate_model_credentials", lambda *_: None)
@@ -558,6 +559,7 @@ def test_migration_preserves_existing_rows_and_fails_atomically_without_history(
     monkeypatch.setattr(migration, "migrate_federation_disablement", lambda *_: None)
     monkeypatch.setattr(migration, "migrate_custom_roles", lambda *_: None)
     monkeypatch.setattr(migration, "migrate_model_disablement", lambda *_: None)
+    monkeypatch.setattr(migration, "migrate_native_profile_disablement", lambda *_: None)
     with fixture.DatabaseFixture() as database, fixture.ProtocolFixture(database) as protocol:
         monkeypatch.setattr(migration, "migrate_models", original)
         monkeypatch.setattr(migration, "migrate_model_configurations", original_configurations)
@@ -575,6 +577,9 @@ def test_migration_preserves_existing_rows_and_fails_atomically_without_history(
         monkeypatch.setattr(migration, "migrate_federation_disablement", original_disablement)
         monkeypatch.setattr(migration, "migrate_custom_roles", original_custom_roles)
         monkeypatch.setattr(migration, "migrate_model_disablement", original_model_disablement)
+        monkeypatch.setattr(
+            migration, "migrate_native_profile_disablement", original_native_disablement
+        )
         assert protocol.login()[0].status_code == 303
         protocol.session = protocol.client.get("/v1/session").json()
         created = post(

@@ -1629,7 +1629,7 @@
     ]
   },
   "canonical_pair": {
-    "docs/requirements.md": "005fb8be49aa518bc9dacb0ffab324392630d7dc9a81beb2d5a6e4369701c9b2",
-    "docs/design.md": "78dde607dacba4f33c5db7687742f94d84df38a060d5daa5e40cce0d47dca3f0"
+    "docs/design.md": "2dd5b5338761ecde8ab414748dc86972dafc1efd06b54ce8926194f8069b1181",
+    "docs/requirements.md": "005fb8be49aa518bc9dacb0ffab324392630d7dc9a81beb2d5a6e4369701c9b2"
   }
 }

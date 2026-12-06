@@ -48,6 +48,7 @@ from ai_support.model_configurations.qualification_migration import migrate_mode
 from ai_support.model_connections.credential_migration import migrate_model_credentials
 from ai_support.model_connections.migration import migrate_models
 from ai_support.model_gateway.migration import migrate_model_gateway
+from ai_support.native_profiles.disablement_migration import migrate_native_profile_disablement
 from ai_support.native_profiles.migration import migrate_native_profiles
 from ai_support.task_permissions.migration import migrate_permissions
 
@@ -229,3 +230,4 @@ def migrate(database_urls, bindings):
                 migrate_federation_disablement(connection, ledger, runtime)
                 migrate_custom_roles(connection, ledger, runtime)
                 migrate_model_disablement(connection, ledger, runtime)
+                migrate_native_profile_disablement(connection, ledger, runtime)

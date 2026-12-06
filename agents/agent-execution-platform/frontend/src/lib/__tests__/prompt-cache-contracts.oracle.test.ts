@@ -892,6 +892,8 @@ describe("PC20 deterministic client generation", () => {
       "NativeIntegrationProfileCreate",
       "NativeIntegrationProfileRevision",
       "NativeIntegrationProfilePage",
+      "NativeResourceCommand",
+      "AdminOperation",
     ];
     const nativeClosure = referenceClosure(definitions, [
       ...activationClosure,
@@ -900,9 +902,14 @@ describe("PC20 deterministic client generation", () => {
     expect(
       nativeClosure.filter((name) => !activationClosure.includes(name)),
     ).toEqual(
-      [...nativeProfileRoots, "NativeEndpointPolicy", "ServiceTarget"].sort(),
+      [
+        ...nativeProfileRoots,
+        "NativeEndpointPolicy",
+        "ServiceTarget",
+        "SmtpConnectionTestReceipt",
+      ].sort(),
     );
-    expect(nativeClosure).toHaveLength(150);
+    expect(nativeClosure).toHaveLength(153);
     const expected = referenceClosure(definitions, [
       ...nativeClosure,
       "CaseCreate",
@@ -919,7 +926,7 @@ describe("PC20 deterministic client generation", () => {
         "WorkSteeringState",
       ].sort(),
     );
-    expect(expected).toHaveLength(156);
+    expect(expected).toHaveLength(159);
     const connectionRoots = [
       "IntegrationIdentityRequest",
       "IntegrationIdentity",
@@ -940,7 +947,7 @@ describe("PC20 deterministic client generation", () => {
         "SmtpSubmissionProfile",
       ].sort(),
     );
-    expect(current).toHaveLength(165);
+    expect(current).toHaveLength(168);
     const workspaceAccessRoots = [
       "WorkspaceMembership",
       "WorkspaceCapabilitySelection",
@@ -952,7 +959,7 @@ describe("PC20 deterministic client generation", () => {
     expect(
       workspaceAccessClosure.filter((name) => !current.includes(name)),
     ).toEqual([...workspaceAccessRoots].sort());
-    expect(workspaceAccessClosure).toHaveLength(167);
+    expect(workspaceAccessClosure).toHaveLength(170);
     expect(referenceClosure(definitions, ["CaseMessage"])).toEqual([
       "CaseMessage",
     ]);
@@ -963,7 +970,7 @@ describe("PC20 deterministic client generation", () => {
     expect(
       messageClosure.filter((name) => !workspaceAccessClosure.includes(name)),
     ).toEqual(["CaseMessage"]);
-    expect(messageClosure).toHaveLength(168);
+    expect(messageClosure).toHaveLength(171);
     const platformActivationClosure = referenceClosure(definitions, [
       ...messageClosure,
       "PlatformFederationActivate",
@@ -973,7 +980,7 @@ describe("PC20 deterministic client generation", () => {
         (name) => !messageClosure.includes(name),
       ),
     ).toEqual(["PlatformFederationActivate"]);
-    expect(platformActivationClosure).toHaveLength(169);
+    expect(platformActivationClosure).toHaveLength(172);
     const repositoryRoots = [
       "RepositoryResolveRequest",
       "RepositoryResolveResponse",
@@ -1001,7 +1008,7 @@ describe("PC20 deterministic client generation", () => {
       "RepositoryResolveResponse",
       "TaskAssignment",
     ]);
-    expect(repositoryClosure).toHaveLength(176);
+    expect(repositoryClosure).toHaveLength(179);
     const lifecycleClosure = referenceClosure(definitions, [
       ...repositoryClosure,
       "AccessProjectLifecycleCommand",
@@ -1009,7 +1016,7 @@ describe("PC20 deterministic client generation", () => {
     expect(
       lifecycleClosure.filter((name) => !repositoryClosure.includes(name)),
     ).toEqual(["AccessProjectLifecycleCommand"]);
-    expect(lifecycleClosure).toHaveLength(177);
+    expect(lifecycleClosure).toHaveLength(180);
     const generated = object(runtimeSchema.$defs);
     expect(Object.keys(generated).sort()).toEqual(lifecycleClosure);
     expect(runtimeSchema.$schema).toBe(canonical.$schema);

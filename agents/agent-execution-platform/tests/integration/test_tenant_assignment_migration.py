@@ -208,6 +208,7 @@ def test_populated_schema16_upgrade_is_atomic_repeatable_and_preserves_old_data(
         patch.setattr(owner, "migrate_federation_disablement", lambda *_: None)
         patch.setattr(owner, "migrate_custom_roles", lambda *_: None)
         patch.setattr(owner, "migrate_model_disablement", lambda *_: None)
+        patch.setattr(owner, "migrate_native_profile_disablement", lambda *_: None)
         with membership.fixture.foundation.DatabaseFixture() as database:
             populate(database)
             before = catalog.histories(database)
@@ -287,6 +288,7 @@ def test_hidden_historical_denial_divergence_blocks_migration_without_rewriting(
         patch.setattr(owner, "migrate_federation_disablement", lambda *_: None)
         patch.setattr(owner, "migrate_custom_roles", lambda *_: None)
         patch.setattr(owner, "migrate_model_disablement", lambda *_: None)
+        patch.setattr(owner, "migrate_native_profile_disablement", lambda *_: None)
         with membership.fixture.foundation.DatabaseFixture() as database:
             tenants = populate(database)
             with database.connect() as db:

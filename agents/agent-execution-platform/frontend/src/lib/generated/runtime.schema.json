@@ -1227,6 +1227,111 @@
         }
       ]
     },
+    "AdminOperation": {
+      "type": "object",
+      "properties": {
+        "operation_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "environment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "resource_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "verify_connection",
+            "submit_credential",
+            "disconnect",
+            "validate_submission",
+            "review_submission",
+            "verify_native_resource",
+            "activate_native_resource",
+            "disable_native_resource",
+            "revoke_native_resource"
+          ]
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "accepted",
+            "running",
+            "succeeded",
+            "failed",
+            "reconciliation_required"
+          ]
+        },
+        "blocking_codes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "created_at": { "type": "string", "format": "date-time" },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "native_resource_kind": {
+          "type": "string",
+          "enum": [
+            "native_integration_profile",
+            "repository_binding",
+            "artifact_destination"
+          ]
+        },
+        "expected_revision": { "type": "integer", "minimum": 1 },
+        "smtp_test_receipt": { "$ref": "#/$defs/SmtpConnectionTestReceipt" }
+      },
+      "required": [
+        "operation_id",
+        "tenant_id",
+        "environment_id",
+        "resource_id",
+        "kind",
+        "state",
+        "blocking_codes",
+        "created_at",
+        "application_project_id"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "verify_native_resource",
+                  "activate_native_resource",
+                  "disable_native_resource",
+                  "revoke_native_resource"
+                ]
+              }
+            }
+          },
+          "then": { "required": ["native_resource_kind", "expected_revision"] },
+          "else": {
+            "properties": {
+              "native_resource_kind": false,
+              "expected_revision": false
+            }
+          }
+        },
+        {
+          "if": { "required": ["smtp_test_receipt"] },
+          "then": {
+            "properties": {
+              "kind": { "const": "verify_connection" },
+              "state": {
+                "enum": ["succeeded", "failed", "reconciliation_required"]
+              }
+            }
+          }
+        }
+      ]
+    },
     "AgentAuthoringOptions": {
       "type": "object",
       "properties": {
@@ -5285,6 +5390,14 @@
       "required": ["expected_revision", "configuration"],
       "additionalProperties": false
     },
+    "NativeResourceCommand": {
+      "type": "object",
+      "properties": {
+        "expected_revision": { "type": "integer", "minimum": 1 }
+      },
+      "required": ["expected_revision"],
+      "additionalProperties": false
+    },
     "PlatformFederationActivate": {
       "type": "object",
       "properties": {
@@ -7740,6 +7853,53 @@
           "additionalProperties": false
         }
       ]
+    },
+    "SmtpConnectionTestReceipt": {
+      "type": "object",
+      "properties": {
+        "operation_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "connection_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "configuration_generation": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "credential_generation": {
+          "anyOf": [
+            { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+            { "type": "null" }
+          ]
+        },
+        "authorization_generation": { "type": "integer", "minimum": 0 },
+        "profile_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "result": { "type": "string", "enum": ["verified", "failed", "stale"] },
+        "verified_peer_identity": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "completed_at": { "type": "string", "format": "date-time" },
+        "reason_code": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": [
+        "operation_id",
+        "connection_id",
+        "configuration_generation",
+        "credential_generation",
+        "authorization_generation",
+        "profile_digest",
+        "result",
+        "verified_peer_identity",
+        "completed_at",
+        "reason_code"
+      ],
+      "additionalProperties": false
     },
     "SmtpSubmissionProfile": {
       "type": "object",

@@ -174,7 +174,9 @@ def test_combined_migrations_preserve_identity_and_proposal_across_role_epochs(
     assert all(
         33 not in {v for v, _ in ledger_before[domain]} for domain in ("knowledge", "memory")
     )
-    assert [v for v, _ in ledger_before["application"] if v in (34, 35, 36, 37, 38, 39, 40)] == [
+    assert [
+        v for v, _ in ledger_before["application"] if v in (34, 35, 36, 37, 38, 39, 40, 41)
+    ] == [
         34,
         35,
         36,
@@ -182,9 +184,10 @@ def test_combined_migrations_preserve_identity_and_proposal_across_role_epochs(
         38,
         39,
         40,
+        41,
     ]
     assert all(
-        not {34, 35, 36, 37, 38, 39, 40}.intersection(v for v, _ in ledger_before[domain])
+        not {34, 35, 36, 37, 38, 39, 40, 41}.intersection(v for v, _ in ledger_before[domain])
         for domain in ("knowledge", "memory")
     )
     application_idle = idle_application_counts(protocol.database)

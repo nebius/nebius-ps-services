@@ -7,8 +7,10 @@ create (`201`), revise (`200`), list and get. Reads require current
 `revise_nativeintegrationprofile`. No route, public schema or generated client
 changes at this boundary.
 
-Create assigns a server profile ID and revision 1. Responses always derive
-`state: draft` and null qualification/configuration-review evidence. The
+Create assigns a server profile ID and revision 1. Create/revision receipts derive
+`state: draft` and null qualification/configuration-review evidence. Current reads
+overlay `disabled` after the separate [draft disablement](native-profile-disablement.md)
+owner commits its immutable fence; stored configuration history remains unchanged. The
 configuration digest is lowercase SHA-256 of RFC 8785 canonical bytes of the
 complete ten-field Create configuration. Revision expectations and server result
 fields are excluded. Numeric settings and expected revisions are exact integers;

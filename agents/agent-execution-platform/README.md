@@ -336,7 +336,11 @@ The [native profile draft owner](docs/development/native-profile-drafts.md)
 implements project-scoped create, list, get and revision metadata with immutable
 history and reserved-connection checks. Source review, 61 unit cases and 21 actual
 database/HTTPS cases pass, with independent SQL and cleanup verification. Profiles
-remain inert drafts, with provider verification and activation pending.
+remain inert declarations, with provider verification and activation pending.
+The [native draft disablement owner](docs/development/native-profile-disablement.md)
+adds reviewed disablement of a saved never-active draft, a durable SQL fence,
+bound operation status and exact retry. It preserves configuration and connection
+history; disabled profiles cannot be revised or disabled again with a new command.
 The [native draft panel](docs/development/native-profile-drafts-ui.md) supports
 bounded creation, inspection and revision in the shared project shell. Its 138
 focused UI/adapter cases and production build pass. The ordinary local browser

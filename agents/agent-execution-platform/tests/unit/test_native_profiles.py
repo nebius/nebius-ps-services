@@ -50,6 +50,8 @@ class Capture:
 
     def execute(self, statement, values):
         self.calls.append((statement, values))
+        if "SELECT 1 FROM aep.native_profile_disablements" in statement:
+            return SimpleNamespace(fetchone=lambda: None)
         result = (
             self.connection
             if "SELECT record FROM aep.credential_connections" in statement

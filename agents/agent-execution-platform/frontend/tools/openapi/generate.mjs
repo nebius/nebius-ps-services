@@ -146,6 +146,8 @@ const names = new Set([
   "NativeIntegrationProfileCreate",
   "NativeIntegrationProfileRevision",
   "NativeIntegrationProfilePage",
+  "NativeResourceCommand",
+  "AdminOperation",
   "IntegrationIdentityRequest",
   "IntegrationIdentity",
   "IntegrationIdentityPage",

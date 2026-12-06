@@ -2511,7 +2511,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-011 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=12 -->
+<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=14 -->
 ### FEAT-012: Git repositories, builds, and artifact publication
 
 #### Requirements Covered
@@ -2797,6 +2797,84 @@ Current preparation is bound by 22 inert controls; earlier missing preparation
 snapshots remain explicitly unavailable. This qualifies the declared ordinary
 local flow only, not credential enrollment, external providers, activation,
 negative paths, deployment or complete SLICE016.
+
+#### Never-active native integration profile disablement — selected local contribution
+
+Implement the existing disable_nativeintegrationprofile command with exact
+positive safe-integer expected_revision and both current project.integrations.manage
+and project.credentials.manage permissions. Only the installed immutable draft
+owner is supported: migration 24 admits draft projections with null qualification
+and review evidence and has no enrollment/dispatch writer. Migration 41 must
+validate that predecessor invariant; do not classify arbitrary legacy active or
+unknown resources as never active. Active-resource/queued-dispatch enforcement
+and in-flight reconciliation remain unqualified.
+
+Persist a separate immutable disable fence and succeeded AdminOperation without
+rewriting configuration bytes, digest, revision, connection or earlier history.
+Bind the fence to the exact owned head/revision, original actor and matching
+metadata-only audit/outbox pair. Commit all effects with the original-key receipt
+before HTTP 202 and canonical tenant administration-operation Location. SQL
+immutability, exact journal integrity and head/revision guards make the fence
+sticky: refuse later revisions and delete/recreate/reenable attempts until a
+separately implemented enable owner exists. No provider, credential, enrollment
+or external I/O occurs. Current configuration GET/list projects disabled state;
+exact historical save replay keeps its original immutable draft response.
+
+Implement only this operation kind in the existing tenant administration-status
+route. Resolve the immutable stored project through a tenant-and-originating-actor
+scoped selector, then reauthorize that project and both originating permissions
+before reading or returning the operation. Full fence reads/writes retain forced
+project RLS; a same-actor tenant-only lookup may resolve the stored owner but never
+bypass public current-project checks. Other kinds remain unsupported. Recheck
+current actor/permissions and real expiry after command/admission locks and before
+commit. Exact original-key replay returns historical status without repeated
+effects; stale/fresh duplicate commands conflict.
+
+Expose reviewed disablement in the existing native-profile draft panel. Review
+saved identity/environment/revision/digest and credential/history retention,
+excluding unsaved edits. Validate the complete bound succeeded AdminOperation,
+202 and exact canonical Location; explicit status refresh never resends. Share
+native-profile uncertainty with create/revise/disable across navigation. Keep
+body/key only in the mounted editor, preserve the original server retry window
+and invalidate retry access on page lifecycle changes. Fence old reads and query
+deduplication before installing/refreshing a confirmed disabled projection; it
+cannot reopen from a stale same-revision draft. Disabled profiles remain readable
+and never expose a fresh revision or disable control.
+
+Verify real HTTP/PostgreSQL create/reserve/revise/disable/read/list/status,
+independent unchanged immutable/connection history, both race orders, exact retry,
+either-permission loss, originating actor/tenant/project isolation, session expiry
+while waiting, SQL guards and atomic populated migration rollback/reapplication.
+Run focused UI/contract tests and a frozen browser review/disable/status trial.
+This contributes to SLICE-162 without completing its larger inventory, SLICE-161,
+W-07 prerequisites, active dispatch, provider or deployment acceptance.
+
+Local source now implements this never-active contribution with M41, the bound
+operation-status reader and reviewed native draft UI. Negative-first checks
+reproduced and repaired privileged journal rewriting, mismatched outbox inserts,
+noncanonical URL encoding, lost revision uncertainty after navigation and retry
+deadline extension. Hidden noninert predecessors refuse migration without
+rewriting their history; populated upgrade, rollback and repeat application pass.
+The expanded backend run has 42 passing cases plus a fixture teardown failure
+caused by a second actor login inside the no-custody-I/O observation window.
+Moving actor setup before that window passes the isolated regression; retain the
+original failed run. All 36 migration alignment checks pass. The full frontend
+suite passes 2,535 tests; type, production build, lint, format and generated-schema
+checks pass with existing bundle-size/control-regex warnings. Scoped reviews find
+no remaining confirmed backend or UI defects.
+
+A frozen 1,504-file production-build browser trial passes ordinary synthetic-
+issuer login, explicit project selection, saved-candidate review and keyboard
+confirmation. Exactly one UI command returns 202 with the bound terminal operation;
+status GET returns that immutable operation without resending. Independent SQL
+proves one fence, audit/outbox pair and receipt, unchanged configuration/head,
+connection/identity and authorization histories, and no effects after fresh
+revision/disable commands return 409. Unsaved form limits are excluded. The 390px
+view has no horizontal overflow, Web Storage or page errors. The exact browser
+context, API, database container, volumes and directories are closed and verified
+absent. The initial deep-link reload needed explicit project selection before any
+command; this setup correction is retained. This is local persistence/UI proof,
+not active-runtime, provider, recovery, deployment or full SLICE-162 acceptance.
 
 <!-- /FEATURE: FEAT-012 -->
 
@@ -10825,7 +10903,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-035 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=35 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=37 -->
 ### FEAT-036: Web UI and agent workspace
 
 #### Requirements Covered
@@ -11363,6 +11441,18 @@ fences both older reads and in-flight query deduplication before current-head
 refresh; a stale same-revision draft cannot restore editing. Strict component
 encoding matches producer status Locations. Broader web acceptance remains
 unassessed.
+
+Native integration drafts additionally expose the reviewed never-active disable
+workflow selected in FEAT-012, using the saved projection, originating-operation
+status binding and shared native-profile uncertainty barrier. Disabled projections
+remain readable while authoring and repeated disablement stay unavailable.
+
+The native disablement consumer now passes the full 2,535-test frontend suite
+and the frozen browser trial recorded in FEAT-012. Shared uncertainty includes
+revision requests across navigation; original retry deadlines and canonical
+opaque path encoding are enforced. Disabled records remain readable with fresh
+revision/disable submission controls disabled. Full UI feature acceptance remains
+unassessed beyond the bounded local evidence.
 
 <!-- /FEATURE: FEAT-036 -->
 

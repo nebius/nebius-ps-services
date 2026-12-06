@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- Add reviewed never-active native integration-profile disablement with current
+  integration and credential authority, exact-revision fencing, immutable terminal
+  operation/audit/outbox records and original-actor status. Preserve declaration
+  and connection history; reject subsequent revision and fresh disable commands.
+  Migration 41 validates every predecessor before installing forced-RLS fences.
+  Share uncertain-command barriers across create, revise and disable navigation,
+  preserve original retry deadlines, and bind canonical operation URLs.
+
 - Add reviewed, atomic disablement of never-active model configurations with
   current authority, exact revision/digest checks, immutable operation/audit/outbox
   records and migration 40's sticky disabled-head fence. Preserve candidate and
