@@ -121,6 +121,31 @@ with tempfile.TemporaryDirectory(prefix='measurement-wheel-') as folder:
     finally:
         assert owner.stop(cleanup_timeout_ms=1000)
 from ai_support.contracts import ContractRegistry
+from ai_support.extensions.bundle_candidates import BundleCandidateExpectations, inspect_bundle_candidate
+expectations = BundleCandidateExpectations('fixture-tenant', 'fixture-project', 1, 1, 1, 1)
+selected, previous = [], []
+for origin in ('platform', 'tenant', 'project'):
+    identity = origin + '/opaque/component'
+    selected.append({
+        'component_id': identity, 'origin': origin, 'kind': 'skill',
+        'artifact_digest': 'a' * 64, 'version': 'v1', 'mandatory': origin == 'tenant',
+        'dependency_ids': previous, 'eligible_role_ids': ['diagnostician'],
+    })
+    previous = [identity]
+candidate = {
+    'tenant_id': 'fixture-tenant', 'application_project_id': 'fixture-project',
+    'tenant_revision': 1, 'project_revision': 1, 'policy_revision': 1,
+    'project_authorization_revision': 1, 'bundle_digest': 'd' * 64,
+    'created_at': '2026-12-06T00:00:00Z', 'components': selected,
+}
+inspected = inspect_bundle_candidate(
+    json.dumps(candidate).encode(), expectations=expectations,
+    platform_components=json.dumps(selected[:1]).encode(),
+    tenant_components=json.dumps(selected[1:2]).encode(),
+    project_components=json.dumps(selected[2:]).encode(),
+)
+assert len(inspected.component_order) == 3
+assert not inspected.qualified_for_runtime and not inspected.declared_digest_verified
 from ai_support.model_connections.credential_policy import load_approvals
 try:
     load_approvals({}, None, ContractRegistry())

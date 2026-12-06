@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Inspect selected extension-bundle candidates against independent declarations,
+  preserving mandatory tenant order and exact scope/component bindings. Reject
+  shadowing, missing or cyclic dependencies and unsupported optional tenant
+  placement; keep declared digests and runtime authority unverified.
+
 - Add private fixed-module process custody for resource measurements, with closed
   bounded JSON, deadline/cancellation checks and independently confirmed cleanup.
   Retain unresolved child ownership and keep all measurements unqualified.

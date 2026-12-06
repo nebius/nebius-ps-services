@@ -218,6 +218,12 @@ cleanup; the 107-case focused unit corpus also passes. Earlier failed trials rem
 retained. These reads add no sharing or runtime capability grant; actual workspace
 browser qualification remains separate.
 
+The [extension candidate inspector](docs/development/extension-bundle-candidates.md)
+checks independent platform, mandatory-tenant and project selections, exact
+scope/revision bindings and deterministic dependency order. It preserves mandatory
+tenant sequence and returns detached structural evidence; declared bundle digests
+and runtime authority remain unverified.
+
 The [extension package validator](docs/development/extension-package-validation.md)
 now rejects embedded private-key markers and credential assignments using the
 existing shared scanner rules. Its 216 affected unit and six boundary CLI cases

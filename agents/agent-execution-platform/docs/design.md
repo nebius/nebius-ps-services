@@ -2801,7 +2801,7 @@ negative paths, deployment or complete SLICE016.
 <!-- /FEATURE: FEAT-012 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-013 reqs=REQ-013 status=ready delivery=unassessed priority=P0 version=5 -->
+<!-- FEATURE: FEAT-013 reqs=REQ-013 status=ready delivery=unassessed priority=P0 version=6 -->
 ### FEAT-013: Hosted extensions
 
 #### Requirements Covered
@@ -2974,6 +2974,70 @@ high-level ZIP-reader counterexample demonstrates why the validator checks full
 compressed-stream consumption. Uploaded content is never extracted or executed.
 These results establish local structural validation only, without installed-wheel,
 hosted installation, secret-safety, authority or runtime qualification claims.
+
+#### Selected extension-bundle candidate structure prerequisite
+
+Add a private `inspect_bundle_candidate` that compares one immutable
+EffectiveExtensionBundle JSON byte string with three independently supplied
+selected-component JSON arrays: platform, mandatory tenant and project. Reuse the
+existing flattened component schema for every array. A frozen private expectations
+record supplies tenant/project IDs and tenant, project, policy and project-
+authorization revisions. These are unverified structural inputs, not an
+authenticated registry, active installation inventory or current-authority grant.
+
+The selected profile supports only mandatory tenant components. Optional tenant
+placement is not defined by the current three-tier contract and must reject
+explicitly. Require the candidate to contain the exact disjoint union of selected
+components, without additions, omissions or changes to artifact/version,
+mandatory flag, eligible roles or dependencies. Bind the candidate scope and
+exact integer revisions to the independent expectations. Keep all original
+metadata untrusted and apply the existing shared metadata secret-pattern check.
+
+Treat the middle identity segment as an opaque namespace: the current contract
+does not establish equality with an owner ID or package namespace. Require the
+leading scope segment to equal both component origin and its selected array;
+reject duplicate identities and reserved-scope substitution. No short-name alias
+resolution is supported. Neither names nor namespace consistency authenticate
+ownership or artifact contents.
+
+Resolve dependencies in the declared platform, mandatory-tenant, project order.
+Reject missing/self dependencies, cycles and dependencies on a higher tier.
+Platform and project components use lexical component-ID tie-breaking among
+ready nodes. Preserve the independently supplied mandatory-tenant sequence
+exactly; an incompatible dependency rejects rather than reorders that sequence.
+This also preserves tenant hooks before project hooks. The candidate's order
+must equal the resolved sequence; never repair it silently.
+
+Bound each of the four byte strings to 1 MiB, their combined size to 4 MiB and
+all selected components together to the existing 500-component ceiling. Retain
+existing per-component 100-dependency/100-role limits and strict JSON bounds.
+Check cancellation throughout bounded schema and graph work. This is cooperative
+cancellation, not interruption of an individual synchronous JSON/schema call.
+Use the existing canonical JSON implementation for detached content fingerprints.
+
+No public EffectiveExtensionBundle digest-normalization rule currently exists.
+Therefore preserve its declared bundle digest as unverified metadata and compute
+a separate candidate-content SHA-256 over the complete canonical object,
+including that declaration and timestamp. Fingerprint each selected array as
+well. Do not remove fields, assert a self-digest convention, mint a new effective
+bundle or claim artifact verification. Return frozen structural observations with
+`qualified_for_runtime=false` and `declared_digest_verified=false` set locally.
+
+Verify cross-tier shadows, scope/revision substitution, mandatory omission and
+weakening, tenant sequence reversal, missing/cyclic/higher-tier dependencies,
+deterministic ordering, strict limits/types, cancellation and immutable detached
+results. This prerequisite produces no receipt, installation, active pointer,
+context compiler, credential access or dispatch authority. Current-policy,
+installation provenance, bundle-digest authentication, executable containment and
+full S015 qualification remain with their later owners.
+
+The candidate inspector passes 61 focused structural cases; together with the
+existing package validator, all 243 selected cases pass. The actual sdist-built
+wheel executes a three-tier inspection in an isolated installed environment and
+preserves the exact runtime lock. Scoped lint, Markdown and independent source/
+security review pass. The new content fingerprint does not authenticate the
+declared bundle digest, artifacts or selected inventories. Positive installation,
+current authority, effective publication and full S015 qualification remain open.
 
 <!-- /FEATURE: FEAT-013 -->
 
