@@ -15,6 +15,8 @@ pytestmark = pytest.mark.local_network
 def database(monkeypatch, record_testsuite_property):
     owner = importlib.import_module("ai_support.db.migrate")
     monkeypatch.setattr(owner, "migrate_retained_workspace_lifecycle", lambda *_: None)
+    # Current HTTPS setup keeps independent session-activity migration 49.
+    # This trial qualifies the target-table predecessor, not an old release.
     monkeypatch.setattr(owner, "migrate_extension_uploads", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_resource_reservations", lambda *_: None)
     with fixture.DatabaseFixture() as result:
@@ -31,7 +33,7 @@ def test_m46_atomic_migration_and_idempotent_retry(database, monkeypatch, fault)
     before = database.observe(
         "SELECT version,applied_at FROM aep.application_migrations ORDER BY version"
     )
-    assert before[-1][0] == 45
+    assert [row[0] for row in before[-2:]] == [45, 49]
     assert database.observe("SELECT to_regclass('aep.extension_uploads')") == [(None,)]
 
     class Fault:
@@ -68,7 +70,8 @@ def test_m46_atomic_migration_and_idempotent_retry(database, monkeypatch, fault)
     installed = database.observe(
         "SELECT version,applied_at FROM aep.application_migrations ORDER BY version"
     )
-    assert installed[:-1] == before and installed[-1][0] == 46
+    assert [row for row in installed if row[0] != 46] == before
+    assert sum(row[0] == 46 for row in installed) == 1
     tables = database.observe(
         "SELECT oid,relname,relrowsecurity,relforcerowsecurity FROM pg_class "
         "WHERE relnamespace='aep'::regnamespace AND relname IN "

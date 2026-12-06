@@ -17,6 +17,8 @@ protocol = cancellation.protocol
 def database(monkeypatch):
     owner = importlib.import_module("ai_support.db.migrate")
     monkeypatch.setattr(owner, "migrate_retained_workspace_lifecycle", lambda *_: None)
+    # Current HTTPS setup keeps independent session-activity migration 49.
+    # This trial qualifies the target-table predecessor, not an old release.
     monkeypatch.setattr(owner, "migrate_resource_reservations", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_case_cancellation", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_extension_uploads", lambda *_: None)
@@ -54,7 +56,7 @@ def test_known_case_upgrade_and_ddl_rollback_preserve_unrelated_fences(
             (protocol.tenant, protocol.project),
         )
     before = snapshot(database)
-    assert before["ledger"][-1] == (44,)
+    assert before["ledger"][-2:] == [(44,), (49,)]
     owner = importlib.import_module("ai_support.db.migrate")
 
     class Fault:
@@ -83,7 +85,7 @@ def test_known_case_upgrade_and_ddl_rollback_preserve_unrelated_fences(
     owner.migrate(database.migration_urls, database.bindings)
     owner.migrate(database.migration_urls, database.bindings)
     after = snapshot(database)
-    assert after["ledger"] == [*before["ledger"], (45,)]
+    assert after["ledger"] == sorted([*before["ledger"], (45,)])
     assert after["rls"] == before["rls"]
     for row in after["fences"]:
         record = row[0]

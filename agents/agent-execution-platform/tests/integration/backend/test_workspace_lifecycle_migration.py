@@ -17,6 +17,8 @@ protocol = lifecycle.protocol
 def database(monkeypatch):
     owner = importlib.import_module("ai_support.db.migrate")
     monkeypatch.setattr(owner, "migrate_retained_workspace_lifecycle", lambda *_: None)
+    # Current HTTPS setup keeps independent session-activity migration 49.
+    # This trial qualifies the target-table predecessor, not an old release.
     monkeypatch.setattr(owner, "migrate_resource_reservations", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_workspace_lifecycle", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_case_cancellation", lambda *_: None)
@@ -49,7 +51,7 @@ def test_populated_upgrade_preserves_metadata_and_failed_ddl_rolls_back(
     lifecycle.create(protocol)
     owner = importlib.import_module("ai_support.db.migrate")
     before = snapshot(database)
-    assert before["ledger"][-1] == (43,)
+    assert before["ledger"][-2:] == [(43,), (49,)]
 
     class Fault:
         def __init__(self, db):
@@ -77,7 +79,7 @@ def test_populated_upgrade_preserves_metadata_and_failed_ddl_rolls_back(
     owner.migrate(database.migration_urls, database.bindings)
     owner.migrate(database.migration_urls, database.bindings)
     after = snapshot(database)
-    assert after["ledger"] == [*before["ledger"], (44,)]
+    assert after["ledger"] == sorted([*before["ledger"], (44,)])
     assert {key: value for key, value in after.items() if key != "ledger"} == {
         key: value for key, value in before.items() if key != "ledger"
     }

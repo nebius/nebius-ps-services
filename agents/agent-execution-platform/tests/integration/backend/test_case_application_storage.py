@@ -67,6 +67,8 @@ def database():
             patch.setattr(migrator, "migrate_extension_uploads", lambda *_: None)
             patch.setattr(migrator, "migrate_resource_reservations", lambda *_: None)
             patch.setattr(migrator, "migrate_retained_workspace_lifecycle", lambda *_: None)
+            # Current HTTPS setup keeps independent session-activity migration 49.
+            # This trial qualifies the target-table predecessor, not an old release.
             result = resources.enter_context(intake.connections.ObservedDatabase())
         yield result
 
@@ -83,9 +85,9 @@ def protocol(database):
         binding = database.bindings["application"]
         ledger = sql.Identifier(*binding["migration_ledger"].split("."))
         with database.connect() as db:
-            assert db.execute(sql.SQL("SELECT max(version) FROM {}").format(ledger)).fetchone() == (
-                29,
-            )
+            assert db.execute(
+                sql.SQL("SELECT max(version) FROM {} WHERE version<>49").format(ledger)
+            ).fetchone() == (29,)
             migrate_case_application(db, ledger, binding["runtime_role"])
         result.migration_ledger = database.observe(
             sql.SQL("SELECT version,applied_at FROM {} ORDER BY version").format(ledger).as_string()
@@ -267,7 +269,7 @@ def stored(protocol, receipt):
 
 
 def test_populated_predecessor_preserved_and_runtime_only_reads(protocol):
-    assert protocol.migration_ledger[-1][0] == 30
+    assert [row[0] for row in protocol.migration_ledger[-2:]] == [30, 49]
     receipt = protocol.predecessor_receipt
     assert all(not value for value in stored(protocol, receipt).values())
     assert protocol.client.get("/v1/commands/" + receipt["command_id"]).json() == receipt

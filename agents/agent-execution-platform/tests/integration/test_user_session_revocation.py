@@ -14,6 +14,7 @@ from threading import Barrier
 import httpx
 import pytest
 from tests.integration import test_tenant_group_membership as membership
+from tests.integration.backend.test_credential_connections import observe_owned
 
 pytestmark = pytest.mark.local_network
 database = membership.database
@@ -92,6 +93,7 @@ def second_owner(world, cookies):
             start_new_session=True,
             env=environment,
         )
+        observe_owned("api-started", pid=process.pid, directory=str(protocol.directory))
     try:
         with httpx.Client(
             base_url=origin, verify=protocol.context, trust_env=False, cookies=cookies, timeout=5

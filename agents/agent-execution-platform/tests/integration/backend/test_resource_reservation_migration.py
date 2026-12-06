@@ -15,6 +15,8 @@ pytestmark = pytest.mark.local_network
 def test_m47_atomic_empty_migration_and_retry(monkeypatch, record_testsuite_property, fault):
     owner = importlib.import_module("ai_support.db.migrate")
     monkeypatch.setattr(owner, "migrate_retained_workspace_lifecycle", lambda *_: None)
+    # Current HTTPS setup keeps independent session-activity migration 49.
+    # This trial qualifies the target-table predecessor, not an old release.
     monkeypatch.setattr(owner, "migrate_resource_reservations", lambda *_: None)
     with fixture.DatabaseFixture() as database:
         record_testsuite_property("resource_fixture_directory", str(database.directory))
@@ -24,7 +26,7 @@ def test_m47_atomic_empty_migration_and_retry(monkeypatch, record_testsuite_prop
         before = database.observe(
             "SELECT version,applied_at FROM aep.application_migrations ORDER BY version"
         )
-        assert before[-1][0] == 46
+        assert [row[0] for row in before[-2:]] == [46, 49]
 
         class Fault:
             def __init__(self, db):
@@ -64,7 +66,8 @@ def test_m47_atomic_empty_migration_and_retry(monkeypatch, record_testsuite_prop
         installed = database.observe(
             "SELECT version,applied_at FROM aep.application_migrations ORDER BY version"
         )
-        assert installed[:-1] == before and installed[-1][0] == 47
+        assert [row for row in installed if row[0] != 47] == before
+        assert sum(row[0] == 47 for row in installed) == 1
         runtime = database.bindings["application"]["runtime_role"]
         for name in TABLES:
             assert database.observe(f"SELECT count(*) FROM aep.{name}") == [(0,)]

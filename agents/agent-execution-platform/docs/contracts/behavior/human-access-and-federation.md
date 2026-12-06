@@ -486,6 +486,30 @@ OIDC authenticates users; OAuth 2.0 supplies the authorization flow. Corporate u
 
 Local logout revokes the application session. An upstream IdP cannot directly invalidate our cookie; disablement becomes effective through bounded identity revalidation and provider propagation, not an instantaneous guarantee. Provider-wide logout is a separately qualified capability. New authentication does not prove fresh MFA or automatically resume tasks. See [research](../research/project-isolation-and-federation-2026-10-31.md) and [project boundaries](tenancy-and-projects.md).
 
+## Browser idle implementation
+
+The current API enforces the ordinary browser's 30-minute idle deadline through
+application migration 49. Original login or sensitive rotation creates a
+tenant-qualified activity row atomically with its session, capped by the
+unchanged identity lease. Upgrade creates no historical activity; prior sessions
+must authenticate again. Forced RLS and a session foreign key apply, with runtime
+updates restricted to the deadline column.
+
+One authenticated browser request may advance an unexpired idle deadline in a
+short transaction before the application transaction. The existing connection
+is reused and the activity lock is released before command/resource waits.
+Current authorization is independently resolved again. Repeated in-request
+checks, streaming requests and background authority observations cannot renew
+activity. Current-session resolution and application commit reject missing or
+expired idle evidence, including expiry after waits. No activity update renews
+identity, changes grants or creates recent-authentication proof.
+
+Local signed-issuer/HTTPS/PostgreSQL trials cover expiry, two API processes,
+renewal, rollback, RLS and existing concurrent logout/rotation behavior. The
+[implementation guide](../../development/browser-session-idle.md) records the
+fixture and migration boundaries. Selected-provider propagation, SSE transport,
+deployment and complete OIDC-04 qualification remain open.
+
 ## Machine identity separation
 
 The [Nebius machine identity contract](nebius-workload-identity.md) maps external

@@ -98,6 +98,10 @@ class Database:
         query = query.replace(chr(34), "")
         if query == "SELECT clock_timestamp()":
             return Rows([(self.now,)])
+        if query.startswith("SELECT idle_expires_at"):
+            return Rows([(self.expires,)])
+        if query.startswith("UPDATE aep.session_activity"):
+            return Rows()
         if query.startswith("SELECT current_setting"):
             return Rows([(None, None, None)])
         if query.startswith("SELECT principal_id,identity_provider_id"):
@@ -228,6 +232,7 @@ def context():
     request = Request(
         {
             "type": "http",
+            "method": "POST",
             "headers": [
                 (b"cookie", (COOKIE + "=" + token).encode()),
                 (b"idempotency-key", b"original-authority-retry-123"),
@@ -458,7 +463,7 @@ def test_production_reference_is_private_digest_bound_and_replay_never_replaces_
         (b"x-csrf-token", domain.csrf(later).encode()),
     ]
     second, _, repeated = produce(
-        (domain, db, Request({"type": "http", "headers": headers}), later)
+        (domain, db, Request({"type": "http", "method": "POST", "headers": headers}), later)
     )
     assert second == first and repeated == original
     assert len(db.inputs) == 1

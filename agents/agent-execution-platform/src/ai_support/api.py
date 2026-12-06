@@ -778,9 +778,11 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
         parts = path.split("/")
         if len(parts) >= 5 and parts[0] == "tenants" and parts[2] == "projects":
             access_path = parts[4] == "access"
-            with domain.session(request, parts[3], parts[1], content=not access_path):
+            with domain.session(
+                request, parts[3], parts[1], content=not access_path, activity=False
+            ):
                 fail(404 if access_path else 503)
-        with domain.session(request):
+        with domain.session(request, activity=False):
             fail(503)
 
     source = json.loads((contracts / "openapi.json").read_text())

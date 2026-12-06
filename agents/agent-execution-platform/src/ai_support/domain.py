@@ -23,6 +23,12 @@ from ai_support.contracts import DATA, canonical_json
 from ai_support.db.transaction import tenant_transaction
 from ai_support.login_freshness import CurrentSession
 from ai_support.security import digest, unseal
+from ai_support.session_activity import (
+    IdleSessionError,
+    browser_activity,
+    read_activity,
+    record_activity,
+)
 
 COOKIE = "__Host-aep-session"
 
@@ -103,6 +109,27 @@ class Domain:
             return self.resolve_current_session(db, tenant, session_id, lock=lock)
         except CurrentAuthorityError as error:
             fail(error.status)
+
+    @staticmethod
+    def check_activity(db, tenant, session_id, expires):
+        try:
+            read_activity(db, tenant, session_id, expires)
+        except IdleSessionError as error:
+            raise CurrentAuthorityError(error.outcome) from None
+
+    def observe_browser_activity(self, connection, request, tenant, session_id):
+        # One short transaction on the existing connection. Its activity lock
+        # never spans command/resource waits, and no extra pool slot is needed.
+        with tenant_transaction(connection, tenant_id=tenant, principal_id="session-activity"):
+            connection.execute(
+                "SELECT tenant_id FROM aep.tenants WHERE tenant_id=%s FOR SHARE", (tenant,)
+            ).fetchone()
+            current = self.resolve_current_session(connection, tenant, session_id)
+            try:
+                record_activity(connection, current)
+            except IdleSessionError as error:
+                raise CurrentAuthorityError(error.outcome) from None
+        request.scope["aep.activity_recorded"] = True
 
     def resolve_current_session(self, db, tenant, session_id, *, lock=False):
         """Resolve and classify private authority under the caller's tenant guard.
@@ -199,6 +226,7 @@ class Domain:
             raise CurrentAuthorityError("unavailable")
         if metadata["recovery_generation"] != self.recovery.recovery_generation:
             raise CurrentAuthorityError("denied")
+        self.check_activity(db, tenant, session_id, expires)
         # Creation metadata is immutable; ordinary access uses current grants.
         return CurrentSession(
             tenant,
@@ -269,6 +297,7 @@ class Domain:
             project_revision = record[0]["authorization_revision"]
         if current.expires_at <= connection.execute("SELECT clock_timestamp()").fetchone()[0]:
             raise CurrentAuthorityError("expired")
+        self.check_activity(connection, tenant, session_hash, current.expires_at)
         return CurrentProjectAuthority(
             current,
             revision,
@@ -326,6 +355,7 @@ class Domain:
         authorization_write=False,
         session_write=False,
         content=False,
+        activity=True,
     ):
         token = request.cookies.get(COOKIE, "")
         try:
@@ -337,35 +367,34 @@ class Domain:
             fail(401)
         if tenant is not None and tenant != own_tenant:
             fail(404)
-        with (
-            self.pool.connection() as connection,
-            tenant_transaction(
-                connection,
-                tenant_id=own_tenant,
-                principal_id="session-resolution",
-                application_project_id=project,
-            ),
-        ):
+        with self.pool.connection() as connection:
             try:
-                authority = self.current_project_authority(
+                if activity and browser_activity(request):
+                    self.observe_browser_activity(connection, request, own_tenant, digest(token))
+                with tenant_transaction(
                     connection,
-                    own_tenant,
-                    digest(token),
-                    project,
-                    resource=resource,
-                    authorization_write=authorization_write,
-                    session_write=session_write,
-                    content=content,
-                )
+                    tenant_id=own_tenant,
+                    principal_id="session-resolution",
+                    application_project_id=project,
+                ):
+                    authority = self.current_project_authority(
+                        connection,
+                        own_tenant,
+                        digest(token),
+                        project,
+                        resource=resource,
+                        authorization_write=authorization_write,
+                        session_write=session_write,
+                        content=content,
+                    )
+                    yield SessionContext(connection, authority, self.session_view(authority, token))
+                    # Check current wall time and committed idle evidence after
+                    # any command/resource wait, before publishing or committing.
+                    self.check_activity(
+                        connection, own_tenant, digest(token), authority.current_session.expires_at
+                    )
             except CurrentAuthorityError as error:
                 fail(error.status)
-            yield SessionContext(connection, authority, self.session_view(authority, token))
-            # Admission/resource locks may outlast the session; roll back before publication.
-            if (
-                authority.current_session.expires_at
-                <= connection.execute("SELECT clock_timestamp()").fetchone()[0]
-            ):
-                fail(401)
 
     @contextmanager
     def session(
@@ -378,6 +407,7 @@ class Domain:
         authorization_write=False,
         session_write=False,
         content=False,
+        activity=True,
     ):
         """Unchanged three-item public HTTP adapter over the typed context."""
         with self.session_context(
@@ -388,6 +418,7 @@ class Domain:
             authorization_write=authorization_write,
             session_write=session_write,
             content=content,
+            activity=activity,
         ) as context:
             yield context.db, context.view, set(context.authority.visible_projects)
 

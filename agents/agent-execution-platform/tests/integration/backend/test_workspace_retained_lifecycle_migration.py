@@ -22,6 +22,8 @@ protocol = lifecycle.protocol
 def database(monkeypatch, record_testsuite_property):
     owner = importlib.import_module("ai_support.db.migrate")
     monkeypatch.setattr(owner, "migrate_retained_workspace_lifecycle", lambda *_: None)
+    # Current HTTPS setup keeps independent session-activity migration 49.
+    # This trial qualifies the target-table predecessor, not an old release.
     with lifecycle.workspace_tests.fixture.DatabaseFixture() as result:
         record_testsuite_property("retained_fixture_directory", str(result.directory))
         record_testsuite_property("retained_database_container", result.container_id)
@@ -62,7 +64,7 @@ def test_m48_populated_upgrade_rollback_idempotency_and_current_admission(
             {"expected_head_revision_id": None, "manifest": manifest(source)}, quota_limit=QUOTA
         )
     before = snapshot(workspace)
-    assert before["ledger"][-1][0] == 47
+    assert [row[0] for row in before["ledger"][-2:]] == [47, 49]
     owner = importlib.import_module("ai_support.db.migrate")
 
     class Fault:
@@ -96,7 +98,8 @@ def test_m48_populated_upgrade_rollback_idempotency_and_current_admission(
     assert {k: v for k, v in before.items() if k not in {"ledger", "functions"}} == {
         k: v for k, v in after.items() if k not in {"ledger", "functions"}
     }
-    assert after["ledger"][:-1] == before["ledger"] and after["ledger"][-1][0] == 48
+    assert [row for row in after["ledger"] if row[0] != 48] == before["ledger"]
+    assert sum(row[0] == 48 for row in after["ledger"]) == 1
     assert workspace.database.observe(
         "SELECT to_regprocedure('aep.workspace_empty_initial(text,text,text)')"
     ) == [(None,)]

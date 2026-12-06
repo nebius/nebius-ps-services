@@ -51,6 +51,8 @@ def database():
             patch.setattr(migrator, "migrate_extension_uploads", lambda *_: None)
             patch.setattr(migrator, "migrate_resource_reservations", lambda *_: None)
             patch.setattr(migrator, "migrate_retained_workspace_lifecycle", lambda *_: None)
+            # Current HTTPS setup keeps independent session-activity migration 49.
+            # This trial qualifies the target-table predecessor, not an old release.
             result = resources.enter_context(intake.connections.ObservedDatabase())
         yield result
 
@@ -69,9 +71,9 @@ def protocol(database):
         binding = database.bindings["application"]
         ledger = sql.Identifier(*binding["migration_ledger"].split("."))
         with database.connect() as db:
-            assert db.execute(sql.SQL("SELECT max(version) FROM {}").format(ledger)).fetchone() == (
-                32,
-            )
+            assert db.execute(
+                sql.SQL("SELECT max(version) FROM {} WHERE version<>49").format(ledger)
+            ).fetchone() == (32,)
             migrate_case_message_application(db, ledger, binding["runtime_role"])
         result.upgrade_receipts = (created, pending)
         result.upgrade_before = before
@@ -294,7 +296,7 @@ def commit(protocol, candidate):
 
 def test_populated32_upgrade_preserves_original_seed_and_application_history(protocol):
     created, pending = protocol.upgrade_receipts
-    assert protocol.upgrade_ledger[-1][0] == 33
+    assert [row[0] for row in protocol.upgrade_ledger[-2:]] == [33, 49]
     assert seed_bytes(protocol, created) == protocol.upgrade_seed
     after = snapshot(protocol, created)
     assert {k: v for k, v in after.items() if k != "case_messages"} == {

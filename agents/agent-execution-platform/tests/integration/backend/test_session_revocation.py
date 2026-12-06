@@ -278,6 +278,13 @@ def test_session_expiring_during_command_wait_rolls_back_or_denies_replay(protoc
             "WHERE tenant_id=%s AND session_hash=%s",
             (protocol.tenant, digest(protocol.client.cookies.get(COOKIE))),
         )
+        # Keep the declared shorter identity lease and its idle deadline coherent.
+        db.execute(
+            "UPDATE aep.session_activity a SET idle_expires_at=s.expires_at "
+            "FROM aep.sessions s WHERE a.tenant_id=s.tenant_id AND a.session_hash=s.session_hash "
+            "AND a.tenant_id=%s",
+            (protocol.tenant,),
+        )
     before = outputs(protocol)
     with ThreadPoolExecutor(max_workers=1) as workers:
         with protocol.database.connect() as blocker:
@@ -303,6 +310,12 @@ def test_session_expiring_during_initial_row_lock_wait_is_denied(protocol):
         db.execute(
             "UPDATE aep.sessions SET expires_at=clock_timestamp()+interval '1 second' "
             "WHERE tenant_id=%s",
+            (protocol.tenant,),
+        )
+        db.execute(
+            "UPDATE aep.session_activity a SET idle_expires_at=s.expires_at "
+            "FROM aep.sessions s WHERE a.tenant_id=s.tenant_id AND a.session_hash=s.session_hash "
+            "AND a.tenant_id=%s",
             (protocol.tenant,),
         )
     with ThreadPoolExecutor(max_workers=1) as workers:

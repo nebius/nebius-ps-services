@@ -16,6 +16,8 @@ pytestmark = pytest.mark.local_network
 def database(monkeypatch):
     owner = importlib.import_module("ai_support.db.migrate")
     monkeypatch.setattr(owner, "migrate_retained_workspace_lifecycle", lambda *_: None)
+    # Current HTTPS setup keeps independent session-activity migration 49.
+    # This trial qualifies the target-table predecessor, not an old release.
     monkeypatch.setattr(owner, "migrate_resource_reservations", lambda *_: None)
     # The test restores M38 through this same monkeypatch owner. A nested
     # context would restore first, then leak its saved no-op at test teardown.

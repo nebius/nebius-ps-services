@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Enforce the 30-minute tenant browser idle limit without extending the original
+  identity lease. Record activity once per request before command transactions,
+  preserve concurrent session reads and logout ordering, and reject expiry after
+  waits. Migration 49 adds forced-RLS activity storage without historical backfill;
+  earlier sessions require fresh login.
+
 - Read the latest committed Case projection through the existing detail API,
   preserving current source and audience authorization and issuing a reader-bound
   event cursor. Pending or negative commands do not invent projection progress.

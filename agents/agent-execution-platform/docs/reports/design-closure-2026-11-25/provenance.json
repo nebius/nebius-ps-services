@@ -326,7 +326,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/human-access-and-federation.md",
       "active": "contracts/behavior/human-access-and-federation.md",
       "source_sha256": "44ff463666a7a5b0626982cfc58601f2db2b09b0b739845660c02a49b1bd4257",
-      "active_sha256": "107a500c4573a7a0671bacdd25a78eaa27e61169d07f9c34de1f3e3b788e3456"
+      "active_sha256": "294ee41031e3bfaf6a635211bbca6f916308fe5f92bfc6879f54a2969bd6e229"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/troubleshooting-method.md",
@@ -1629,7 +1629,7 @@
     ]
   },
   "canonical_pair": {
-    "docs/design.md": "0c2e951ac597d722f37966dc940e488506018917056c42d50895cba10b8c2e9d",
+    "docs/design.md": "57ccf657d2e6208a7dfc0ed8f2435b512dc696aef284f02bcf66efd163817c86",
     "docs/requirements.md": "005fb8be49aa518bc9dacb0ffab324392630d7dc9a81beb2d5a6e4369701c9b2"
   }
 }

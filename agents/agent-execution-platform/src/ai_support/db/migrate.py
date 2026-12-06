@@ -34,6 +34,7 @@ from ai_support.credential_connections.disconnection_migration import (
 from ai_support.credential_connections.migration import migrate_connection_reservations
 from ai_support.db.binding import check_identity, validate_binding, validate_connection
 from ai_support.db.login_migration import migrate_login
+from ai_support.db.session_activity_migration import migrate_session_activity
 from ai_support.deployment_control.configuration_evidence_migration import (
     migrate_configuration_evidence,
 )
@@ -249,3 +250,4 @@ def migrate(database_urls, bindings):
                 migrate_extension_uploads(connection, ledger, runtime)
                 migrate_resource_reservations(connection, ledger, runtime)
                 migrate_retained_workspace_lifecycle(connection, ledger, runtime)
+                migrate_session_activity(connection, ledger, runtime)

@@ -45,6 +45,11 @@ explicit impact review and exact-result validation, with a shared activation/
 disablement uncertainty barrier. Provider and recovery qualification
 remain open.
 
+The [browser idle policy](docs/development/browser-session-idle.md) enforces a
+30-minute idle deadline within the original identity lease. Activity refreshes
+release their locks before application commands; background and stream checks
+do not renew activity. Migration 49 requires fresh login for earlier sessions.
+
 The [tenant session-revocation command](docs/development/user-session-revocation.md)
 atomically invalidates stored sessions and records a tenant denial while
 preserving memberships and grants. Replay after a new login retains that new

@@ -17,6 +17,8 @@ protocol = drafts.protocol
 def database(monkeypatch):
     owner = importlib.import_module("ai_support.db.migrate")
     monkeypatch.setattr(owner, "migrate_retained_workspace_lifecycle", lambda *_: None)
+    # Current HTTPS setup keeps independent session-activity migration 49.
+    # This trial qualifies the target-table predecessor, not an old release.
     monkeypatch.setattr(owner, "migrate_resource_reservations", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_model_disablement", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_native_profile_disablement", lambda *_: None)
@@ -62,7 +64,7 @@ def test_populated_upgrade_preserves_exact_history_and_rolls_back_ddl(
     for kind in ("validate", "probe"):
         assert operations.post(protocol, record, kind).status_code == 202
     before = snapshot(database, protocol)
-    assert before["ledger"][-1] == (39,)
+    assert before["ledger"][-2:] == [(39,), (49,)]
 
     class Fault:
         def __init__(self, db):
@@ -95,7 +97,7 @@ def test_populated_upgrade_preserves_exact_history_and_rolls_back_ddl(
     owner.migrate(database.migration_urls, database.bindings)
     owner.migrate(database.migration_urls, database.bindings)
     after = snapshot(database, protocol)
-    assert after["ledger"] == [*before["ledger"], (40,)]
+    assert after["ledger"] == sorted([*before["ledger"], (40,)])
     assert {k: v for k, v in after.items() if k not in ("ledger", "constraints")} == {
         k: v for k, v in before.items() if k not in ("ledger", "constraints")
     }

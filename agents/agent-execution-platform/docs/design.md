@@ -3520,7 +3520,7 @@ storage observations. This UI step supplies no installation or containment proof
 <!-- /FEATURE: FEAT-013 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-014 reqs=REQ-014 status=ready delivery=unassessed priority=P0 version=14 -->
+<!-- FEATURE: FEAT-014 reqs=REQ-014 status=ready delivery=unassessed priority=P0 version=15 -->
 ### FEAT-014: Human access and federation
 
 #### Requirements Covered
@@ -3853,6 +3853,42 @@ lock; this smoke does not execute the installed HTTP/database workflow. Scoped
 lint, formatting, Markdown, diff and independent code/security review pass.
 The user-directory projection, upstream IdP logout, Slack identity and broader
 IAM/runtime/production qualification remain open.
+
+#### Server-owned browser idle expiry — 2026-12-06
+
+Login and sensitive rotation now create a tenant-qualified idle deadline
+atomically with the new session. The deadline is bounded by 30 minutes and the
+original one-hour/token-expiry lease. Implemented authenticated browser requests
+record activity once, without changing identity validation, creation metadata,
+permissions or MFA freshness. Current-authority observations, repeated checks
+inside a request, streaming Accept requests and unavailable routes do not renew
+activity. Future SSE transport remains a separate implementation obligation.
+
+A short transaction on the existing pooled connection serializes activity
+before the application transaction. It checks database wall time after lock
+waits, cannot revive expired state, and releases its activity lock before
+command/resource waits. Application authorization and final idle expiry are
+checked again. Existing logout, rotation and independent-request ordering are
+preserved; recording authenticated activity does not grant operation access.
+
+Forward migration 49 creates an empty forced-RLS table with a session foreign
+key and deadline-only runtime update privilege. Historical session bytes are
+preserved, with no manufactured activity backfill: existing sessions require
+fresh login. Upgrade before starting the updated API; no legacy path is added.
+
+The baseline HTTPS regression accepted a session missing idle evidence. After
+implementation, 355 focused unit cases and 86 distinct HTTPS/PostgreSQL cases
+pass across reconciled trials, including original issuance, absolute bounds,
+two API owners, real lock waits, schema-48 upgrade, rollback/retry, atomic login,
+tenant isolation, privileges and existing revocation concurrency. Test-fixture
+and lock-oracle corrections are retained separately from earlier passing
+product evidence; these counts are not one combined test execution. Deliberate
+deadline aging is fixture setup, not a 30-minute wall-clock measurement.
+
+This is scoped local source/runtime evidence. It does not qualify a selected
+external provider's disablement propagation, SSE, deployment or full S090 and
+OIDC-04. See the [idle-expiry guide](development/browser-session-idle.md).
+FEAT-014 remains ready with unassessed full delivery.
 
 <!-- /FEATURE: FEAT-014 -->
 
