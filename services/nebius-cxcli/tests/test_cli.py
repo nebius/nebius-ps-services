@@ -10119,9 +10119,7 @@ def test_headless_wireguard_create_writes_deployable_sizing(
 
     assert result.exit_code == 0, result.output
     payload = yaml.safe_load(_project_config_path(deployments_root).read_text(encoding="utf-8"))
-    (row,) = [
-        item for item in payload["infra"]["components"] if item.get("id") == "wireguard-gw"
-    ]
+    (row,) = [item for item in payload["infra"]["components"] if item.get("id") == "wireguard-gw"]
     assert row["access"]["operator_group_id"] == "group-e00test"
     assert row["inputs"]["platform"] == "cpu-d3"
     assert row["inputs"]["preset"] == "4vcpu-16gb"

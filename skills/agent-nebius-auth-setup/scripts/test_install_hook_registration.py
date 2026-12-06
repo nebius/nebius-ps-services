@@ -905,11 +905,11 @@ class AgentNebiusAuthHookInstallRegistrationTest(unittest.TestCase):
         self.assertIn("files: unchanged 3", second.stdout)
         self.assertIn("files: unchanged 4", second.stdout)
         self.assertIn("files: unchanged 5", second.stdout)
-        self.assertIn("files: unchanged 13", second.stdout)
+        self.assertIn("files: unchanged 14", second.stdout)
         self.assertIn("registrations: unchanged 1", second.stdout)
         self.assertIn("registrations: unchanged 2", second.stdout)
         self.assertIn(
-            "Summary: files updated 0, unchanged 34; registrations unchanged 14",
+            "Summary: files updated 0, unchanged 35; registrations unchanged 14",
             second.stdout,
         )
         self.assertTrue(

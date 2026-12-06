@@ -79,7 +79,9 @@ def access_dependencies(config: Any) -> dict[str, dict[str, Any]]:
             )
         access = owner.get("access", {})
         if not access.get("operator_group_id"):
-            raise ValueError("WireGuard requires an operator group: select one in the wizard or pass --wireguard-operator-group GROUP_ID")
+            raise ValueError(
+                "WireGuard requires an operator group: select one in the wizard or pass --wireguard-operator-group GROUP_ID"
+            )
         if access.get("lifecycle") == "retained" and (
             owner.get("enabled")
             or not access.get("generation")

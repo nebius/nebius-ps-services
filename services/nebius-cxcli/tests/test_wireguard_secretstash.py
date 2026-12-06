@@ -114,7 +114,10 @@ def test_personal_keys_are_rejected():
         validate_access(
             {
                 "enabled": True,
-                "access": {"operator_group_id": "group", "secretstash_ref": "mysterybox@vpn-access"},
+                "access": {
+                    "operator_group_id": "group",
+                    "secretstash_ref": "mysterybox@vpn-access",
+                },
                 "inputs": {"ssh_public_key": "key"},
             }
         )
@@ -774,5 +777,7 @@ def test_access_readback_uses_exact_sdk_metadata_and_narrow_grants(monkeypatch, 
                 resources, project="project", operator_group="admins", names=names
             )
     else:
-        api.verify_access_resources(resources, project="project", operator_group="admins", names=names)
+        api.verify_access_resources(
+            resources, project="project", operator_group="admins", names=names
+        )
         assert len(calls) == 8

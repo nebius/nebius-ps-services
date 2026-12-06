@@ -178,6 +178,7 @@ from .credential_compensation import (
     CredentialDeliveryIntent,
     TransformedCredentialDeliveryAdapter,
 )
+from .dashboard_import_validation import _dashboard_import_file_issues
 from .deploy_targets import (
     DEPLOY_TARGET_KIND_FIELD,
     DEPLOY_TARGET_OWNERSHIP_FIELD,
@@ -640,6 +641,12 @@ from .soperator_config_materialization import (
     _soperator_string_list,
     _soperator_target_mode_by_target,
 )
+from .soperator_create_support import (
+    _bind_chart_to_release_repository,
+    _name_new_soperator_cluster,
+    _soperator_cluster_name_option,
+    _warn_regenerated_soperator_node_group_fields,
+)
 from .soperator_deployment_profile import (
     FAST_DEPLOY_NOTICE,
     FAST_DEV_TEST,
@@ -991,6 +998,7 @@ from .terraform_backend import (
     ensure_state_bucket,
     read_state_lock_info,
 )
+from .terraform_local_processes import _local_terraform_processes_from_ps
 from .terraform_ops import (
     terraform_apply,
     terraform_destroy,
@@ -1035,6 +1043,7 @@ from .wireguard_clients import (
     normalize_local_subnets,
     update_wireguard_local_subnets,
 )
+from .wireguard_operator_group import _apply_wireguard_operator_groups
 
 console = Console()
 progress_console = Console(stderr=True)
@@ -12253,19 +12262,6 @@ def _soperator_maintenance_held_job_ids(
     return tuple(sorted(held))
 
 
-def _soperator_cluster_name_option(value: str | None) -> str | None:
-    if value is None:
-        return None
-    name = normalize_component_token(value)
-    if not INSTANCE_ID_PATTERN.fullmatch(name):
-        raise typer.BadParameter(
-            "use 1-63 lowercase letters, digits or hyphens, starting and ending with a "
-            "letter or digit",
-            param_hint="--cluster-name",
-        )
-    return name
-
-
 @soperator_app.command(
     "create",
     short_help="Run the Soperator wizard and write the desired project configuration.",
@@ -19328,40 +19324,6 @@ class _ValidationProgress:
         return result
 
 
-def _dashboard_import_file_issues(config: Any, paths: Any) -> list[str]:
-    """Check every dashboard file that render will read, so validate fails first."""
-    from .grafana_dashboards import content_digest, read_dashboard
-    from .project_bundle_transaction import normalize_project_bundle_target
-
-    issues: list[str] = []
-    payload = to_plain_data(config)
-    apps = payload.get("apps") if isinstance(payload, Mapping) else None
-    rows = apps.get("charts") if isinstance(apps, Mapping) else None
-    for row in rows if isinstance(rows, list) else []:
-        if not isinstance(row, Mapping) or not row.get("enabled", False):
-            continue
-        for declaration in row.get("dashboard_imports") or []:
-            if not isinstance(declaration, Mapping) or not declaration.get("replay", True):
-                continue
-            json_file = str(declaration.get("json_file") or "")
-            try:
-                project_dir = Path(paths.project_dir)
-                dashboard = read_dashboard(
-                    normalize_project_bundle_target(project_dir, project_dir / json_file)
-                )
-                if dashboard["uid"] != declaration.get("uid"):
-                    raise ValueError("its UID differs from the declared uid")
-                if content_digest(
-                    dashboard, str(declaration.get("folder_uid") or "")
-                ) != declaration.get("sha256"):
-                    raise ValueError(
-                        "its content changed since it was declared; run grafana import --overwrite"
-                    )
-            except (OSError, ValueError, KeyError, RuntimeError) as exc:
-                issues.append(f"Grafana dashboard import {json_file!r} is not usable: {exc}")
-    return issues
-
-
 def _run_runtime_validation(
     *,
     config_path: Path,
@@ -19924,27 +19886,6 @@ def _split_multi_value_tokens(raw_values: list[str] | None) -> list[str]:
             if token:
                 tokens.append(token)
     return tokens
-
-
-def _warn_regenerated_soperator_node_group_fields(config_path: Path) -> None:
-    """Tell the operator which authored node-group fields the Soperator profile replaces."""
-    from .soperator_config_materialization import soperator_regenerated_node_group_notices
-
-    try:
-        payload = _read_config_payload(config_path)
-    except (OSError, RuntimeError, ValueError, yaml.YAMLError):
-        return  # The command's own config load reports an unreadable source.
-    for notice in soperator_regenerated_node_group_notices(payload):
-        console.print(f"{warning_markup('Warning:')} {escape(notice)}")
-
-
-def _bind_chart_to_release_repository(chart: dict[str, Any], frozen: Any) -> None:
-    """Point the Soperator chart row at the target release's own official repository.
-
-    The repository belongs to the release and can move between releases; source
-    validation rejects a row that still names the previous release's repository.
-    """
-    chart["repo"] = frozen.snapshot.chart_oci_url("umbrella")
 
 
 def _read_config_payload(config_path: Path) -> dict[str, Any]:
@@ -20735,86 +20676,6 @@ def _parse_vpc_id_overrides(
     if bare_values and scoped_values:
         raise RuntimeError(f"Do not mix bare and scoped {option_name} values in one command.")
     return tuple(bare_values), scoped_values
-
-
-_WIREGUARD_OPERATOR_GROUP_OPTION = "--wireguard-operator-group"
-
-
-def _apply_wireguard_operator_groups(
-    *,
-    payload: dict[str, Any],
-    selected_infra: set[str],
-    operator_groups: list[str] | None,
-) -> None:
-    """Set the operator group of newly selected WireGuard gateways from the command line.
-
-    Members of that group can read the gateway's SSH login key, so the value is an
-    exact IAM group ID that must exist in the configured tenant or project.
-    """
-    option = _WIREGUARD_OPERATOR_GROUP_OPTION
-    bare, scoped = _parse_vpc_id_overrides(raw_values=operator_groups, option_name=option)
-    if not bare and not scoped:
-        return
-    # An empty selection means "every enabled row" to the selection helper. Here it
-    # must mean "none", or adding an unrelated component would rewrite the group of
-    # a gateway that already exists.
-    rows = (
-        {
-            component_instance_id(row): row
-            for row in _selected_infra_rows_for_vpc_override(
-                payload=payload,
-                selected_infra=selected_infra,
-                component_ids=frozenset({"wireguard-gw"}),
-            )
-        }
-        if selected_infra
-        else {}
-    )
-    if not rows:
-        raise RuntimeError(f"{option} applies only when a wireguard-gw component is selected.")
-    scoped_form = f"{option} infra:wireguard-gw@<name>=<group-id>"
-    assignments: dict[str, str] = {}
-    for (component_id, instance_id), value in (
-        {("wireguard-gw", None): bare[0]} if bare else scoped
-    ).items():
-        if component_id != "wireguard-gw":
-            raise RuntimeError(f"{option} applies only to wireguard-gw; use '{scoped_form}'.")
-        if instance_id is None:
-            if len(rows) != 1:
-                raise RuntimeError(
-                    f"More than one WireGuard gateway is selected; use '{scoped_form}'."
-                )
-            instance_id = next(iter(rows))
-        if instance_id not in rows:
-            raise RuntimeError(
-                f"{option} names WireGuard gateway '{instance_id}', which is not selected."
-            )
-        assignments[instance_id] = value
-
-    from .wireguard_secret_api import wireguard_api
-
-    nebius = payload.get("client_info", {}).get("nebius", {})
-    with wireguard_api() as api:
-        for group_id in sorted(set(assignments.values())):
-            try:
-                api.validate_group(
-                    group_id, str(nebius.get("tenant_id", "")), str(nebius.get("project_id", ""))
-                )
-            except Exception as exc:
-                raise RuntimeError(
-                    f"{option} group '{group_id}' could not be confirmed as an IAM group of "
-                    f"the configured tenant or project: {exc}"
-                ) from exc
-    # The selection helper returns normalised copies, so write to the source rows.
-    for row in _scope_rows(payload, scope="infra"):
-        if (
-            isinstance(row, dict)
-            and component_type_id(row) == "wireguard-gw"
-            and component_instance_id(row) in assignments
-        ):
-            row.setdefault("access", {})["operator_group_id"] = assignments[
-                component_instance_id(row)
-            ]
 
 
 def _selected_infra_rows_for_vpc_override(
@@ -22682,21 +22543,6 @@ def _soperator_slurm_preimage_for_admission(
     if not isinstance(stored_payload, Mapping):
         raise SoperatorSafetyPauseError("The active Soperator Slurm admission preimage is missing")
     return slurm_upgrade_preimage_from_payload(stored_payload)
-
-
-def _name_new_soperator_cluster(payload: dict[str, Any], cluster_name: str) -> None:
-    """Give the new Soperator cluster an operator-chosen name and realign every reference.
-
-    The instance ID must equal the cluster name, and apps, Soperator values and
-    shared filesystems are all keyed by it, so the wizard's rename path is reused.
-    """
-    for row in _scope_rows(payload, scope="infra"):
-        if isinstance(row, dict) and row.get("id") == MK8S_COMPONENT_ID and row.get("enabled"):
-            row.setdefault("inputs", {}).setdefault("cluster", {})["cluster_name"] = cluster_name
-    renames = _align_new_infra_instance_ids_with_resource_names(payload)
-    if renames:
-        _materialize_single_target_app_bindings(payload)
-        _retarget_soperator_sfs_profile_defaults(payload, target_renames=renames)
 
 
 def _retarget_soperator_sfs_profile_defaults(
@@ -51167,43 +51013,6 @@ def _current_lock_owner_identity() -> str:
     return f"{user}@{host}"
 
 
-_LOCAL_TERRAFORM_PROCESS_PATTERN = re.compile(
-    r"\b(terraform (apply|plan|force-unlock)|nebius-cxcli (deploy|terraform apply|terraform plan|terraform unlock))\b"
-)
-
-
-def _local_terraform_processes_from_ps(ps_output: str, *, current_pid: int) -> tuple[str, ...]:
-    """Select competing Terraform/deploy commands from ``ps -axo pid=,ppid=,command=``.
-
-    The current process and its ancestors are excluded: a wrapper shell, task
-    runner or CI step that launched this command carries the same command text
-    in its arguments but is waiting on this process, not writing state.
-    """
-    rows: list[tuple[int, int, str]] = []
-    for raw_line in ps_output.splitlines():
-        fields = raw_line.split(None, 2)
-        if len(fields) < 3:
-            continue
-        try:
-            pid, parent_pid = int(fields[0]), int(fields[1])
-        except ValueError:
-            continue
-        command = fields[2].strip()
-        if command:
-            rows.append((pid, parent_pid, command))
-    parent_by_pid = {pid: parent_pid for pid, parent_pid, _command in rows}
-    own_chain = {current_pid}
-    cursor = parent_by_pid.get(current_pid)
-    while cursor is not None and cursor > 0 and cursor not in own_chain:
-        own_chain.add(cursor)
-        cursor = parent_by_pid.get(cursor)
-    return tuple(
-        command
-        for pid, _parent_pid, command in rows
-        if pid not in own_chain and _LOCAL_TERRAFORM_PROCESS_PATTERN.search(command)
-    )
-
-
 def _active_local_terraform_processes() -> tuple[str, ...]:
     try:
         completed = kubernetes_process.run(
@@ -54130,9 +53939,7 @@ def bootstrap_ci_command(
                     f"{len(email_sync.removed_secrets)} secret(s)"
                 )
             else:
-                console.print(
-                    f"{email_off_reason}; GitHub email settings are already absent."
-                )
+                console.print(f"{email_off_reason}; GitHub email settings are already absent.")
         console.print(f"Canonical Nebius auth secrets synced: {len(synced_auth_secrets)} secret(s)")
         console.print("CI bootstrap completed.")
     except Exception as exc:  # pragma: no cover - CLI surface
