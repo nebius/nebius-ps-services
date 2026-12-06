@@ -42,6 +42,7 @@ from ai_support.integration_identities.migration import migrate_integration_iden
 from ai_support.local_operators.authentication_migration import migrate_local_authentication
 from ai_support.local_operators.journal_migration import migrate_local_journal
 from ai_support.local_operators.migration import migrate_local_operators
+from ai_support.model_configurations.disablement_migration import migrate_model_disablement
 from ai_support.model_configurations.migration import migrate_model_configurations
 from ai_support.model_configurations.qualification_migration import migrate_model_qualifications
 from ai_support.model_connections.credential_migration import migrate_model_credentials
@@ -227,3 +228,4 @@ def migrate(database_urls, bindings):
                 migrate_user_sessions(connection, ledger, runtime)
                 migrate_federation_disablement(connection, ledger, runtime)
                 migrate_custom_roles(connection, ledger, runtime)
+                migrate_model_disablement(connection, ledger, runtime)

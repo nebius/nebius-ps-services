@@ -5907,7 +5907,7 @@ does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-019 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=unassessed priority=P0 version=11 -->
+<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=unassessed priority=P0 version=13 -->
 ### FEAT-020: Model provider administration
 
 #### Requirements Covered
@@ -6204,6 +6204,76 @@ of that duration from the actual claim clock and the original grant/budget
 deadlines. This execution cutoff does not renew or shorten the original
 qualification-consumption lifetime. Freeze the protected per-operation plan once
 from the actual admitted operation and authenticated selected template.
+
+#### Draft model-configuration disablement
+
+Implement the existing project model-configuration disable route for a saved
+configuration with no active revision. Require current project.models.manage,
+exact immutable project owner and expected candidate revision/digest. Recheck
+authority after lock waits. Disablement narrows availability and does not require
+current provider approvals, a usable connection or credential-management rights.
+Reject an active revision, revoked/disabled state or stale candidate with 409.
+Active-model disablement remains unavailable until an actual gateway dispatch
+fence can be implemented and qualified; signed-publication reads are insufficient.
+
+Commit a disabled head, immutable succeeded ProjectModelOperation, exact audit and
+outbox records and original-key receipt atomically before returning 202 and the
+canonical operation Location. Preserve settings, candidate revision/digest,
+credential binding/generation and all earlier operations/publication history.
+No provider or credential I/O occurs. The succeeded status describes this local
+draft fence only, not reconciliation of already-admitted probe work. Current
+originating actor and models.manage govern replay and status; a historical
+binding-changing revision does not add a credential permission to this command.
+
+Persist the fence at the SQL owner as well as the API: a disabled head cannot be
+deleted/recreated, revised back to draft or promoted by a delayed writer. Draft
+revision and validate/probe admission reject it, and protected claim/publication
+checks retain their disabled-head refusal. Existing operation records and send
+claims remain intact for their original reconciliation owner. Fresh-key repeated
+disablement conflicts; exact original-key replay returns the historical operation
+without repeating journals. Future reactivation needs a separately designed
+owning transition; no implicit reenable or compatibility path is introduced.
+
+Add a reviewed draft-only UI with exact saved identity/revision/digest and clear
+credential-retention impact. Validate the bound 202 operation and canonical
+status Location before resolving its outcome. Explicit status refresh never
+resends the command. Use the existing project model-configuration session barrier
+to block new writes while a disablement is unknown. Keep command body/key only in
+the mounted control, retain uncertainty across navigation, preserve the original
+server retry lifetime and invalidate retry access on page lifecycle changes.
+
+Verify native HTTPS/API/PostgreSQL positive disablement, receipt replay, current
+authority, CAS, scope isolation, rollback and concurrent revision/disablement;
+inspect immutable history and unchanged credential state independently. Prove SQL
+fence and migration behavior, plus a frozen browser draft review/disable/status
+trial. This is a contribution to SLICE-152, not completion of its Phase-8A inventory,
+SLICE-151/W07 prerequisites, active dispatch, provider or deployment qualification.
+
+This local draft-disable contribution is implemented. Migration 40 binds each
+terminal operation to the exact disabled head and immutable audit/outbox pair,
+including a deferred reverse-integrity check. Native HTTP/PostgreSQL tests prove
+exact receipt recovery, current actor authority without credential permission,
+both revision/disable winner orders, real expiry during a head-lock wait, SQL
+immutability and atomic populated upgrade/rollback. Expiry returns 401 after
+rollback. Draft revision responses preserve the protected credential generation
+already stored on the head. Historical migration fixtures use one patch owner
+so a temporary no-op cannot escape into later upgrade trials.
+
+The frontend review, binding, canonical encoding, uncertainty and stale-read
+regressions pass. A full frontend run passed 2,500 tests with one generated-root
+oracle mismatch; the corrected root/delta/count oracle passed independently.
+Build, type, format and lint checks pass with existing non-fatal warnings.
+The frozen 1,496-file browser trial uses ordinary login, explicit project
+selection, saved-candidate review and keyboard confirmation. Exactly one UI POST
+returns the bound succeeded operation, refreshes the disabled detail and blocks
+editing. Status reads do not resend. Independent SQL proves one operation,
+audit/outbox pair and receipt, unchanged candidate/history/credential hashes,
+and no additional effects after fresh disable/revision refusals. The 390px view
+has no horizontal overflow, Web Storage or page errors. Exact owned browser,
+API process, container and temporary directories are independently closed.
+This is local never-active draft proof only; the wider SLICE-152 prerequisites,
+active dispatch fence, provider qualification and deployment acceptance remain
+open. Feature delivery remains unassessed.
 
 <!-- /FEATURE: FEAT-020 -->
 
@@ -10755,7 +10825,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-035 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=33 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=35 -->
 ### FEAT-036: Web UI and agent workspace
 
 #### Requirements Covered
@@ -11282,6 +11352,17 @@ do not add an automatic alternate-login or recovery path.
 This control and its shared uncertainty barrier are implemented and locally
 verified by the frontend and frozen browser/API/database checks recorded in
 FEAT-015. Broader web and federation acceptance remains unassessed.
+
+Project model drafts expose the reviewed local disablement selected in FEAT-020.
+Active configurations remain unavailable for this action. Preserve current
+authority, exact operation binding and the shared unknown-outcome barrier.
+
+The reviewed model draft-disable consumer is implemented and locally verified
+by the native and frozen browser evidence recorded in FEAT-020. Confirmation
+fences both older reads and in-flight query deduplication before current-head
+refresh; a stale same-revision draft cannot restore editing. Strict component
+encoding matches producer status Locations. Broader web acceptance remains
+unassessed.
 
 <!-- /FEATURE: FEAT-036 -->
 

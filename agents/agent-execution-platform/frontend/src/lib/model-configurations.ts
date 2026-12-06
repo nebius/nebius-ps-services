@@ -8,6 +8,8 @@ const names = [
   "ProjectModelConfigurationPage",
   "ProjectModelConfigurationCreate",
   "ProjectModelConfigurationRevision",
+  "ProjectModelConfigurationCommand",
+  "ProjectModelOperation",
 ] as const;
 export type ModelConfigurationContracts = Pick<
   components["schemas"],
@@ -81,6 +83,13 @@ export function modelConfigurationIdentity(value: string): boolean {
     })
   );
 }
+function quotedComponent(value: string): string {
+  return encodeURIComponent(value).replace(
+    /[!'()*]/g,
+    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
+
 export function modelConfigurationPath(
   scope: ModelConfigurationScope,
   identity?: string,
@@ -94,8 +103,8 @@ export function modelConfigurationPath(
   )
     throw new Error("Invalid model configuration path");
   return (
-    `/v1/tenants/${encodeURIComponent(scope.tenant)}/projects/${encodeURIComponent(scope.project)}/model-configurations` +
-    (identity === undefined ? "" : `/${encodeURIComponent(identity)}`)
+    `/v1/tenants/${quotedComponent(scope.tenant)}/projects/${quotedComponent(scope.project)}/model-configurations` +
+    (identity === undefined ? "" : `/${quotedComponent(identity)}`)
   );
 }
 export function modelConfigurationFields(
@@ -232,4 +241,60 @@ export function validateModelConfigurationSaved(
   )
     throw new Error("Model configuration save response differs");
   return record;
+}
+
+export function modelConfigurationDisableCommand(
+  candidate: ModelConfiguration,
+) {
+  validateModelConfiguration(candidate, {
+    tenant: candidate.tenant_id,
+    project: candidate.application_project_id,
+  });
+  if (
+    candidate.active_revision !== null ||
+    ["active", "disabled", "revoked"].includes(candidate.state)
+  )
+    throw new Error(
+      "Only a saved configuration without an active revision can be disabled",
+    );
+  return Object.freeze(
+    validate("ProjectModelConfigurationCommand", {
+      expected_revision: candidate.revision,
+      candidate_digest: candidate.candidate_digest,
+    }),
+  );
+}
+
+export function validateModelConfigurationDisableOperation(
+  value: unknown,
+  status: number,
+  location: string | null,
+  candidate: ModelConfiguration,
+  previous?: ModelConfigurationContracts["ProjectModelOperation"],
+) {
+  const result = validate("ProjectModelOperation", value);
+  const expected =
+    modelConfigurationPath({
+      tenant: candidate.tenant_id,
+      project: candidate.application_project_id,
+    }) +
+    "/operations/" +
+    quotedComponent(result.operation_id);
+  if (
+    !modelConfigurationIdentity(result.operation_id) ||
+    status !== (previous ? 200 : 202) ||
+    location !== expected ||
+    result.tenant_id !== candidate.tenant_id ||
+    result.application_project_id !== candidate.application_project_id ||
+    result.configuration_id !== candidate.configuration_id ||
+    result.revision !== candidate.revision ||
+    result.candidate_digest !== candidate.candidate_digest ||
+    result.kind !== "disable" ||
+    result.state !== "succeeded" ||
+    result.blocking_codes.length !== 0 ||
+    (previous &&
+      JSON.stringify(ordered(result)) !== JSON.stringify(ordered(previous)))
+  )
+    throw new Error("Model disablement operation differs");
+  return result;
 }

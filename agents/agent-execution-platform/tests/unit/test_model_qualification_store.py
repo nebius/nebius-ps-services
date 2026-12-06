@@ -113,7 +113,7 @@ class DraftDB:
         if query.startswith("SELECT revision,environment_id,active_revision"):
             if not self.connection_locked:
                 raise AssertionError("model head acquired before connection")
-            return Result((self.revision, self.environment, 1))
+            return Result((self.revision, self.environment, 1, "draft", 5))
         if query.startswith("SELECT source_pins"):
             return Result((self.pins,))
         return Result()
@@ -145,6 +145,7 @@ def test_revision_locks_connection_before_model_and_preserves_active_revision():
         {"settings": settings(), "expected_revision": 1}, "configuration"
     )
     assert status == 200 and record["revision"] == 2 and record["active_revision"] == 1
+    assert record["credential_generation"] == 5
     locks = [query for query, _ in db.statements if "FOR SHARE" in query or "FOR UPDATE" in query]
     assert "model_connections" in locks[0] and "project_model_configurations" in locks[1]
     assert len([query for query, _ in db.statements if query.startswith("INSERT")]) == 1

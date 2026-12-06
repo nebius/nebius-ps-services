@@ -107,3 +107,8 @@ Identity provider Settings also supports [reviewed disablement](../docs/developm
 The server verifies alternate-provider administrator authority. Activation and
 disablement share a session barrier; a denied retry or provider read cannot
 resolve an unknown command, and retry replies cannot extend its original lifetime.
+
+The model configuration panel supports [reviewed draft disablement](../docs/development/model-configuration-disablement.md).
+It binds confirmation and status reads to the saved revision/digest, fences older
+reads, and retains an opaque unresolved-change barrier across navigation.
+The control applies only to configurations with no active predecessor.

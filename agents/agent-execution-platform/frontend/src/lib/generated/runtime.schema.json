@@ -5405,6 +5405,15 @@
       ],
       "additionalProperties": false
     },
+    "ProjectModelConfigurationCommand": {
+      "type": "object",
+      "properties": {
+        "expected_revision": { "type": "integer", "minimum": 1 },
+        "candidate_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      },
+      "required": ["expected_revision", "candidate_digest"],
+      "additionalProperties": false
+    },
     "ProjectModelConfigurationCreate": {
       "type": "object",
       "properties": {
@@ -5476,6 +5485,65 @@
       ],
       "additionalProperties": false,
       "description": "Write-only model API-key ingress for approved staging only. Preserve 1–65,536 characters exactly, without trimming or normalization; enforce at most 262,144 UTF-8 bytes and 1 MiB JSON ingress. Before consuming material, recheck owner credential authority, contract identity, Origin/CSRF, operation key, retained custody and approval. Never replay secret bodies; recover metadata by the original key or operation ID."
+    },
+    "ProjectModelOperation": {
+      "type": "object",
+      "properties": {
+        "operation_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "configuration_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": { "type": "integer", "minimum": 1 },
+        "candidate_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "kind": {
+          "enum": [
+            "credentials",
+            "validate",
+            "probe",
+            "submit_review",
+            "activate",
+            "disable",
+            "disconnect"
+          ]
+        },
+        "state": {
+          "enum": [
+            "accepted",
+            "running",
+            "succeeded",
+            "failed",
+            "reconciliation_required"
+          ]
+        },
+        "blocking_codes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "operation_id",
+        "tenant_id",
+        "application_project_id",
+        "configuration_id",
+        "revision",
+        "candidate_digest",
+        "kind",
+        "state",
+        "blocking_codes",
+        "created_at"
+      ],
+      "additionalProperties": false
     },
     "ProjectModelSettings": {
       "type": "object",

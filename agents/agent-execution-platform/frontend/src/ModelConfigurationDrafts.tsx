@@ -23,6 +23,7 @@ import {
   RequestError,
 } from "./lib/session";
 import type { createSessionClient, RetryWindow } from "./lib/session";
+import { ModelConfigurationDisable } from "./ModelConfigurationDisable";
 
 type Props = {
   client: ReturnType<typeof createSessionClient>;
@@ -116,6 +117,8 @@ function ConfigurationPanel({
   const version = useRef(0),
     retryGeneration = useRef(0),
     working = useRef(false);
+  const readEpoch = useRef(crypto.randomUUID());
+  const disabled = useRef(new Set<string>());
   const revisions = useRef(
     new Map<string, { revision: number; digest: string }>(),
   );
@@ -127,6 +130,8 @@ function ConfigurationPanel({
   function fresh(record: ModelConfiguration, minimum = 0) {
     const known = revisions.current.get(record.configuration_id);
     if (
+      (disabled.current.has(record.configuration_id) &&
+        record.state !== "disabled") ||
       record.revision < Math.max(minimum, known?.revision ?? 0) ||
       (record.revision === known?.revision &&
         record.candidate_digest !== known.digest)
@@ -134,6 +139,8 @@ function ConfigurationPanel({
       throw new Error("Older or conflicting model configuration projection");
   }
   function remember(record: ModelConfiguration) {
+    if (record.state === "disabled")
+      disabled.current.add(record.configuration_id);
     revisions.current.set(record.configuration_id, {
       revision: record.revision,
       digest: record.candidate_digest,
@@ -143,8 +150,12 @@ function ConfigurationPanel({
     const params = new URLSearchParams({ limit: "50" });
     if (after !== null) params.set("cursor", after);
     return validateModelConfigurationPage(
-      (await client.query(["model-configurations", after], `${base}?${params}`))
-        .value,
+      (
+        await client.query(
+          ["model-configurations", readEpoch.current, after],
+          `${base}?${params}`,
+        )
+      ).value,
       scope,
       after,
     );
@@ -170,7 +181,7 @@ function ConfigurationPanel({
     const result = validateModelConfiguration(
       (
         await client.query(
-          ["model-configuration", identity],
+          ["model-configuration", readEpoch.current, identity],
           modelConfigurationPath(scope, identity),
         )
       ).value,
@@ -212,6 +223,7 @@ function ConfigurationPanel({
       setUnavailable(true);
       setMessage("");
       revisions.current.clear();
+      disabled.current.clear();
       visited.current.clear();
     });
     const invalidate = () => {
@@ -279,7 +291,7 @@ function ConfigurationPanel({
         installPage(result, after);
         if (uncertain)
           setMessage(
-            "The create outcome remains unconfirmed. Matching list rows cannot confirm that request.",
+            "The configuration change remains unconfirmed. Matching list rows cannot confirm that request.",
           );
       }
     } catch {
@@ -304,6 +316,19 @@ function ConfigurationPanel({
       }
     }
   }
+  async function refreshDisabled(candidate: ModelConfiguration) {
+    // A terminal operation fences reads begun before its commit, including
+    // query-cache deduplication and detail requests still in flight.
+    version.current += 1;
+    working.current = false;
+    readEpoch.current = crypto.randomUUID();
+    installCurrent({
+      ...candidate,
+      state: "disabled",
+      blocking_codes: ["configuration_disabled"],
+    });
+    await load(null, candidate.configuration_id);
+  }
   function start() {
     if (
       !canManage ||
@@ -327,7 +352,9 @@ function ConfigurationPanel({
       pending ||
       needsRefresh ||
       working.current ||
-      (!current && uncertain)
+      uncertain ||
+      current?.state === "disabled" ||
+      current?.state === "revoked"
     )
       return;
     try {
@@ -345,6 +372,7 @@ function ConfigurationPanel({
       !canManage ||
       unavailable ||
       working.current ||
+      (!retry && client.hasUnconfirmedCreate("model-configuration")) ||
       (retry && !isRetryWindowOpen(request.retryWindow))
     )
       return;
@@ -466,6 +494,9 @@ function ConfigurationPanel({
       pending ||
       needsRefresh ||
       !canManage ||
+      uncertain ||
+      current?.state === "disabled" ||
+      current?.state === "revoked" ||
       working.current
     )
       return;
@@ -507,7 +538,9 @@ function ConfigurationPanel({
     !canManage ||
     Boolean(pending) ||
     Boolean(needsRefresh) ||
-    (!current && uncertain);
+    uncertain ||
+    current?.state === "disabled" ||
+    current?.state === "revoked";
   const refreshIdentity =
     needsRefresh?.identity ?? pending?.identity ?? current?.configuration_id;
   return (
@@ -534,8 +567,8 @@ function ConfigurationPanel({
           {message && <p role="status">{message}</p>}
           {uncertain && !pending && (
             <p role="status">
-              An earlier configuration create is still unconfirmed. New
-              configurations are paused in this project.
+              An earlier configuration change is still unconfirmed. New
+              configuration writes are paused in this project.
             </p>
           )}
           {!canRead && (
@@ -666,6 +699,19 @@ function ConfigurationPanel({
                   <li key={code}>{code.replaceAll("_", " ")}</li>
                 ))}
               </ul>
+              <ModelConfigurationDisable
+                key={current.configuration_id + ":" + current.revision}
+                candidate={current}
+                session={session}
+                client={client}
+                blocked={
+                  busy ||
+                  unavailable ||
+                  Boolean(pending) ||
+                  Boolean(needsRefresh)
+                }
+                onConfirmed={refreshDisabled}
+              />
             </article>
           )}
           {fields && (

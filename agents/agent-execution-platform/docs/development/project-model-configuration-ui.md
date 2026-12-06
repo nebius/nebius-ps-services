@@ -17,7 +17,7 @@ whether a changed effective binding additionally requires
 An unavailable or suspended project exposes no model configuration content.
 The area overview makes no model configuration requests.
 
-Responses are validated against the four generated public runtime contracts.
+Responses are validated against the generated public runtime contracts.
 The adapter also rejects unsafe path identities, scope mismatches, unsafe integer
 values, duplicate page entries and invalid continuations. List requests ask for
 50 entries. Current detail cannot replace an observed newer revision, and a
@@ -69,6 +69,27 @@ populate another view. Initial definitive admission or validation rejection can
 release its own marker; later retry rejection cannot. Sign-out, client disposal
 or a full page reload ends the in-memory session guard. There is no operation-key
 lookup or durable recovery interface in this increment.
+
+## Reviewed draft disablement
+
+Select **Review draft disablement** on a saved never-active candidate. Review
+its saved revision, candidate digest and retained-history impact, then explicitly
+confirm. Unsaved editor fields never enter the command. The control validates
+HTTP 202, the complete terminal operation and its canonical same-origin status
+Location. **Refresh disablement operation** reads that immutable operation and
+never resends the command. See [draft disablement](model-configuration-disablement.md).
+
+An unknown disable outcome shares the session's `model-configuration` barrier:
+fresh creates, revisions and disable commands remain paused across navigation.
+Only the mounted editor holds the original body/key for an exact retry within
+the original server window. A later retry response cannot extend that lifetime;
+lifecycle changes invalidate it. Initial definitive denial may release only its
+own marker; a denied retry cannot resolve an earlier uncertain result.
+
+A validated terminal receipt fences prior detail/list reads and cache request
+deduplication before fetching the current head. It immediately makes the bound
+candidate non-editable. A same-revision stale draft projection cannot reopen it.
+Active predecessors, disabled heads and revoked heads expose no fresh disable.
 
 ## Verification boundary
 

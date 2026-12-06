@@ -189,6 +189,8 @@ def test_populated_migration_is_atomic_repeatable_and_preserves_membership_histo
         patch.setattr(owner, "migrate_tenant_assignments", lambda *_args: None)
         patch.setattr(owner, "migrate_user_sessions", lambda *_args: None)
         patch.setattr(owner, "migrate_federation_disablement", lambda *_args: None)
+        patch.setattr(owner, "migrate_custom_roles", lambda *_args: None)
+        patch.setattr(owner, "migrate_model_disablement", lambda *_args: None)
         with membership.fixture.foundation.DatabaseFixture() as database:
             populate_history(database)
             before = histories(database)
@@ -257,6 +259,8 @@ def test_migration_rejects_hidden_historical_divergence_without_rewriting(monkey
         patch.setattr(owner, "migrate_tenant_assignments", lambda *_args: None)
         patch.setattr(owner, "migrate_user_sessions", lambda *_args: None)
         patch.setattr(owner, "migrate_federation_disablement", lambda *_args: None)
+        patch.setattr(owner, "migrate_custom_roles", lambda *_args: None)
+        patch.setattr(owner, "migrate_model_disablement", lambda *_args: None)
         with membership.fixture.foundation.DatabaseFixture() as database:
             tenants = populate_history(database)
             with database.connect() as db:

@@ -140,6 +140,8 @@ const names = new Set([
   "ProjectModelConfigurationPage",
   "ProjectModelConfigurationCreate",
   "ProjectModelConfigurationRevision",
+  "ProjectModelConfigurationCommand",
+  "ProjectModelOperation",
   "NativeIntegrationProfile",
   "NativeIntegrationProfileCreate",
   "NativeIntegrationProfileRevision",

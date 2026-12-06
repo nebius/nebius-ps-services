@@ -123,8 +123,9 @@ def test_exact_operation_replay_precedes_new_candidate_cas_and_current_authority
     )
     assert changed.status_code == 200
     retry = post(protocol, record, "validate", headers=headers)
-    assert retry.status_code == 202 and retry.content == first.content
+    assert retry.status_code == 202 and retry.json() == first.json()
     assert post(protocol, record, "validate").status_code == 409
+    drafts.grant(protocol, "user")
     drafts.revoke(protocol, "model-administrator")
     assert post(protocol, record, "validate", headers=headers).status_code == 403
 

@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- Add reviewed, atomic disablement of never-active model configurations with
+  current authority, exact revision/digest checks, immutable operation/audit/outbox
+  records and migration 40's sticky disabled-head fence. Preserve candidate and
+  credential history; reject later revisions and qualification admission.
+  Bind UI confirmation/status to the saved candidate, fence old reads and retain
+  unknown-command barriers across navigation. Keep active-runtime disablement
+  unavailable. Align revision responses with retained credential generations.
+
 - Add reviewed federation disablement in Identity provider Settings with an
   alternate-provider authority requirement, exact successor validation and
   tenant access refresh. Share activation/disablement uncertainty across

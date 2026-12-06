@@ -376,14 +376,23 @@ def test_concurrent_same_key_cas_and_active_predecessor(protocol):
             (first["configuration_id"],),
         )
     body = {"expected_revision": 1, "settings": {**first["settings"], "max_output_tokens": 99}}
+    revision_headers = [protocol.headers(protocol.session) for _ in range(2)]
     with ThreadPoolExecutor(max_workers=2) as pool:
         responses = list(
-            pool.map(lambda _: post(protocol, location + "/revisions", body), range(2))
+            pool.map(
+                lambda headers: post(protocol, location + "/revisions", body, headers),
+                revision_headers,
+            )
         )
     assert sorted(r.status_code for r in responses) == [200, 409]
     current = protocol.client.get(location).json()
     assert current["revision"] == 2 and current["active_revision"] == 1
-    assert current["credential_generation"] is None and current["state"] == "draft"
+    assert current["credential_generation"] == 5 and current["state"] == "draft"
+    accepted = next(i for i, response in enumerate(responses) if response.status_code == 200)
+    assert responses[accepted].json() == current
+    assert (
+        post(protocol, location + "/revisions", body, revision_headers[accepted]).json() == current
+    )
     assert create(protocol, link["connection_id"], headers).json() == first
     assert protocol.database.observe(
         "SELECT revision,settings->>'max_output_tokens' FROM aep.project_model_revisions WHERE tenant_id=%s ORDER BY revision",
@@ -432,7 +441,7 @@ def test_saved_draft_readable_after_approval_removed(protocol):
     with TestClient(
         create_app(config, cancel_event=threading.Event()),
         base_url=protocol.origin,
-        cookies=protocol.client.cookies,
+        cookies=protocol.client.cookies.jar,
     ) as client:
         assert client.get(created.headers["location"]).json() == created.json()
         assert client.get(protocol.base).json()["items"] == [created.json()]

@@ -579,7 +579,9 @@ limits and rechecks binding-change authority on receipt replay. Capabilities
 remain Not checked. The shared [model configuration editor](docs/development/project-model-configuration-ui.md)
 lists, inspects, creates and revises these candidates in AEP. It keeps
 limits explicit, preserves revision CAS and exact retries, and reads the current
-head after a save. Provider qualification, grants and activation remain pending.
+head after a save. [Reviewed draft disablement](docs/development/model-configuration-disablement.md)
+atomically fences a never-active candidate while preserving its history and
+credentials. Provider qualification, grants and active-runtime disablement remain pending.
 
 [Federation drafts](docs/development/federation-drafts.md) reserve an inert callback
 and revise metadata using an explicitly supplied platform-approved profile catalog.
