@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- Add reviewed local disconnection for never-enrolled connection reservations.
+  Migration 42 preserves immutable metadata, serializes native-profile attachment,
+  and atomically records a sticky authorization fence, operation, audit/outbox and
+  retry receipt. Current reads return the exact disconnected generation-1 /
+  authorization-2 projection without credential or approval authority. The UI
+  shares create/disconnect uncertainty, rejects stale reads, binds status to the
+  originating actor and isolates controls between selected reservations.
+
 - Add reviewed never-active native integration-profile disablement with current
   integration and credential authority, exact-revision fencing, immutable terminal
   operation/audit/outbox records and original-actor status. Preserve declaration

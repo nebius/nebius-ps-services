@@ -1892,7 +1892,26 @@
           "WorkloadIdentityConsumer-valid",
           "WorkloadIdentityConsumer-extra-field-invalid",
           "WorkloadIdentityAdapterQualification-valid",
-          "WorkloadIdentityAdapterQualification-extra-field-invalid"
+          "WorkloadIdentityAdapterQualification-extra-field-invalid",
+          "CredentialConnection-disconnected-never-enrolled-valid",
+          "CredentialConnection-disconnected-never-enrolled-reject-generation",
+          "CredentialConnection-disconnected-never-enrolled-reject-authorization_generation",
+          "CredentialConnection-disconnected-never-enrolled-reject-credential_generation",
+          "CredentialConnection-disconnected-never-enrolled-reject-credential_ref",
+          "CredentialConnection-disconnected-never-enrolled-reject-verified_subject",
+          "CredentialConnection-disconnected-never-enrolled-reject-verified_provider_tenant",
+          "CredentialConnection-disconnected-never-enrolled-reject-expires_at",
+          "CredentialConnection-disconnected-never-enrolled-reject-last_verified_at",
+          "CredentialConnection-disconnected-never-enrolled-reject-workload_identity_binding_id",
+          "CredentialConnection-disconnected-never-enrolled-reject-granted_scopes",
+          "CredentialConnection-disconnected-never-enrolled-reject-refresh_supported",
+          "CredentialConnection-disconnected-never-enrolled-reject-upstream_revocation",
+          "CredentialConnection-disconnected-never-enrolled-reject-blocking_codes",
+          "CredentialConnection-disconnected-never-enrolled-reject-tenant-owner",
+          "CredentialConnection-disconnected-never-enrolled-nebius-federated-oidc-v1",
+          "CredentialConnection-disconnected-never-enrolled-nebius-federated-oidc-v1-reject-binding",
+          "CredentialConnection-disconnected-never-enrolled-nebius-compute-metadata-v1",
+          "CredentialConnection-disconnected-never-enrolled-nebius-compute-metadata-v1-reject-binding"
         ]
       },
       "/http_fixtures": {

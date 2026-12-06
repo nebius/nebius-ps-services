@@ -27981,6 +27981,752 @@
         "result": "passed",
         "unexpected": true
       }
+    },
+    {
+      "name": "CredentialConnection-disconnected-never-enrolled-valid",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-tavily",
+        "tenant_id": "tenant",
+        "environment_id": "dev",
+        "integration_profile_id": "docs",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "tavily-key",
+        "auth_profile": "service_api_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": null,
+        "generation": 1,
+        "authorization_generation": 2,
+        "credential_generation": null,
+        "credential_ref": null,
+        "state": "disconnected",
+        "granted_scopes": [],
+        "verified_subject": null,
+        "verified_provider_tenant": null,
+        "expires_at": null,
+        "last_verified_at": null,
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [
+          "connection_disconnected"
+        ],
+        "application_project_id": "project-example",
+        "workload_identity_binding_id": null,
+        "owner_scope": "project",
+        "target": {
+          "kind": "mcp",
+          "definition_id": "tavily"
+        },
+        "smtp_profile": null
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "CredentialConnection-disconnected-never-enrolled-reject-generation",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-tavily",
+        "tenant_id": "tenant",
+        "environment_id": "dev",
+        "integration_profile_id": "docs",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "tavily-key",
+        "auth_profile": "service_api_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": null,
+        "generation": 2,
+        "authorization_generation": 2,
+        "credential_generation": null,
+        "credential_ref": null,
+        "state": "disconnected",
+        "granted_scopes": [],
+        "verified_subject": null,
+        "verified_provider_tenant": null,
+        "expires_at": null,
+        "last_verified_at": null,
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [
+          "connection_disconnected"
+        ],
+        "application_project_id": "project-example",
+        "workload_identity_binding_id": null,
+        "owner_scope": "project",
+        "target": {
+          "kind": "mcp",
+          "definition_id": "tavily"
+        },
+        "smtp_profile": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "CredentialConnection-disconnected-never-enrolled-reject-authorization_generation",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-tavily",
+        "tenant_id": "tenant",
+        "environment_id": "dev",
+        "integration_profile_id": "docs",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "tavily-key",
+        "auth_profile": "service_api_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": null,
+        "generation": 1,
+        "authorization_generation": 1,
+        "credential_generation": null,
+        "credential_ref": null,
+        "state": "disconnected",
+        "granted_scopes": [],
+        "verified_subject": null,
+        "verified_provider_tenant": null,
+        "expires_at": null,
+        "last_verified_at": null,
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [
+          "connection_disconnected"
+        ],
+        "application_project_id": "project-example",
+        "workload_identity_binding_id": null,
+        "owner_scope": "project",
+        "target": {
+          "kind": "mcp",
+          "definition_id": "tavily"
+        },
+        "smtp_profile": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "CredentialConnection-disconnected-never-enrolled-reject-credential_generation",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-tavily",
+        "tenant_id": "tenant",
+        "environment_id": "dev",
+        "integration_profile_id": "docs",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "tavily-key",
+        "auth_profile": "service_api_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": null,
+        "generation": 1,
+        "authorization_generation": 2,
+        "credential_generation": 1,
+        "credential_ref": null,
+        "state": "disconnected",
+        "granted_scopes": [],
+        "verified_subject": null,
+        "verified_provider_tenant": null,
+        "expires_at": null,
+        "last_verified_at": null,
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [
+          "connection_disconnected"
+        ],
+        "application_project_id": "project-example",
+        "workload_identity_binding_id": null,
+        "owner_scope": "project",
+        "target": {
+          "kind": "mcp",
+          "definition_id": "tavily"
+        },
+        "smtp_profile": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "CredentialConnection-disconnected-never-enrolled-reject-credential_ref",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-tavily",
+        "tenant_id": "tenant",
+        "environment_id": "dev",
+        "integration_profile_id": "docs",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "tavily-key",
+        "auth_profile": "service_api_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": null,
+        "generation": 1,
+        "authorization_generation": 2,
+        "credential_generation": null,
+        "credential_ref": {
+          "backend": "kubernetes",
+          "namespace": "example",
+          "name": "example",
+          "key": "credential"
+        },
+        "state": "disconnected",
+        "granted_scopes": [],
+        "verified_subject": null,
+        "verified_provider_tenant": null,
+        "expires_at": null,
+        "last_verified_at": null,
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [
+          "connection_disconnected"
+        ],
+        "application_project_id": "project-example",
+        "workload_identity_binding_id": null,
+        "owner_scope": "project",
+        "target": {
+          "kind": "mcp",
+          "definition_id": "tavily"
+        },
+        "smtp_profile": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "CredentialConnection-disconnected-never-enrolled-reject-verified_subject",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-tavily",
+        "tenant_id": "tenant",
+        "environment_id": "dev",
+        "integration_profile_id": "docs",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "tavily-key",
+        "auth_profile": "service_api_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": null,
+        "generation": 1,
+        "authorization_generation": 2,
+        "credential_generation": null,
+        "credential_ref": null,
+        "state": "disconnected",
+        "granted_scopes": [],
+        "verified_subject": "previous-subject",
+        "verified_provider_tenant": null,
+        "expires_at": null,
+        "last_verified_at": null,
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [
+          "connection_disconnected"
+        ],
+        "application_project_id": "project-example",
+        "workload_identity_binding_id": null,
+        "owner_scope": "project",
+        "target": {
+          "kind": "mcp",
+          "definition_id": "tavily"
+        },
+        "smtp_profile": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "CredentialConnection-disconnected-never-enrolled-reject-verified_provider_tenant",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-tavily",
+        "tenant_id": "tenant",
+        "environment_id": "dev",
+        "integration_profile_id": "docs",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "tavily-key",
+        "auth_profile": "service_api_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": null,
+        "generation": 1,
+        "authorization_generation": 2,
+        "credential_generation": null,
+        "credential_ref": null,
+        "state": "disconnected",
+        "granted_scopes": [],
+        "verified_subject": null,
+        "verified_provider_tenant": "previous-realm",
+        "expires_at": null,
+        "last_verified_at": null,
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [
+          "connection_disconnected"
+        ],
+        "application_project_id": "project-example",
+        "workload_identity_binding_id": null,
+        "owner_scope": "project",
+        "target": {
+          "kind": "mcp",
+          "definition_id": "tavily"
+        },
+        "smtp_profile": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "CredentialConnection-disconnected-never-enrolled-reject-expires_at",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-tavily",
+        "tenant_id": "tenant",
+        "environment_id": "dev",
+        "integration_profile_id": "docs",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "tavily-key",
+        "auth_profile": "service_api_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": null,
+        "generation": 1,
+        "authorization_generation": 2,
+        "credential_generation": null,
+        "credential_ref": null,
+        "state": "disconnected",
+        "granted_scopes": [],
+        "verified_subject": null,
+        "verified_provider_tenant": null,
+        "expires_at": "2030-01-01T00:00:00Z",
+        "last_verified_at": null,
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [
+          "connection_disconnected"
+        ],
+        "application_project_id": "project-example",
+        "workload_identity_binding_id": null,
+        "owner_scope": "project",
+        "target": {
+          "kind": "mcp",
+          "definition_id": "tavily"
+        },
+        "smtp_profile": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "CredentialConnection-disconnected-never-enrolled-reject-last_verified_at",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-tavily",
+        "tenant_id": "tenant",
+        "environment_id": "dev",
+        "integration_profile_id": "docs",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "tavily-key",
+        "auth_profile": "service_api_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": null,
+        "generation": 1,
+        "authorization_generation": 2,
+        "credential_generation": null,
+        "credential_ref": null,
+        "state": "disconnected",
+        "granted_scopes": [],
+        "verified_subject": null,
+        "verified_provider_tenant": null,
+        "expires_at": null,
+        "last_verified_at": "2026-01-01T00:00:00Z",
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [
+          "connection_disconnected"
+        ],
+        "application_project_id": "project-example",
+        "workload_identity_binding_id": null,
+        "owner_scope": "project",
+        "target": {
+          "kind": "mcp",
+          "definition_id": "tavily"
+        },
+        "smtp_profile": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "CredentialConnection-disconnected-never-enrolled-reject-workload_identity_binding_id",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-tavily",
+        "tenant_id": "tenant",
+        "environment_id": "dev",
+        "integration_profile_id": "docs",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "tavily-key",
+        "auth_profile": "service_api_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": null,
+        "generation": 1,
+        "authorization_generation": 2,
+        "credential_generation": null,
+        "credential_ref": null,
+        "state": "disconnected",
+        "granted_scopes": [],
+        "verified_subject": null,
+        "verified_provider_tenant": null,
+        "expires_at": null,
+        "last_verified_at": null,
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [
+          "connection_disconnected"
+        ],
+        "application_project_id": "project-example",
+        "workload_identity_binding_id": "previous-binding",
+        "owner_scope": "project",
+        "target": {
+          "kind": "mcp",
+          "definition_id": "tavily"
+        },
+        "smtp_profile": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "CredentialConnection-disconnected-never-enrolled-reject-granted_scopes",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-tavily",
+        "tenant_id": "tenant",
+        "environment_id": "dev",
+        "integration_profile_id": "docs",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "tavily-key",
+        "auth_profile": "service_api_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": null,
+        "generation": 1,
+        "authorization_generation": 2,
+        "credential_generation": null,
+        "credential_ref": null,
+        "state": "disconnected",
+        "granted_scopes": [
+          "read"
+        ],
+        "verified_subject": null,
+        "verified_provider_tenant": null,
+        "expires_at": null,
+        "last_verified_at": null,
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [
+          "connection_disconnected"
+        ],
+        "application_project_id": "project-example",
+        "workload_identity_binding_id": null,
+        "owner_scope": "project",
+        "target": {
+          "kind": "mcp",
+          "definition_id": "tavily"
+        },
+        "smtp_profile": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "CredentialConnection-disconnected-never-enrolled-reject-refresh_supported",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-tavily",
+        "tenant_id": "tenant",
+        "environment_id": "dev",
+        "integration_profile_id": "docs",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "tavily-key",
+        "auth_profile": "service_api_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": null,
+        "generation": 1,
+        "authorization_generation": 2,
+        "credential_generation": null,
+        "credential_ref": null,
+        "state": "disconnected",
+        "granted_scopes": [],
+        "verified_subject": null,
+        "verified_provider_tenant": null,
+        "expires_at": null,
+        "last_verified_at": null,
+        "refresh_supported": true,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [
+          "connection_disconnected"
+        ],
+        "application_project_id": "project-example",
+        "workload_identity_binding_id": null,
+        "owner_scope": "project",
+        "target": {
+          "kind": "mcp",
+          "definition_id": "tavily"
+        },
+        "smtp_profile": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "CredentialConnection-disconnected-never-enrolled-reject-upstream_revocation",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-tavily",
+        "tenant_id": "tenant",
+        "environment_id": "dev",
+        "integration_profile_id": "docs",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "tavily-key",
+        "auth_profile": "service_api_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": null,
+        "generation": 1,
+        "authorization_generation": 2,
+        "credential_generation": null,
+        "credential_ref": null,
+        "state": "disconnected",
+        "granted_scopes": [],
+        "verified_subject": null,
+        "verified_provider_tenant": null,
+        "expires_at": null,
+        "last_verified_at": null,
+        "refresh_supported": false,
+        "upstream_revocation": "confirmed",
+        "blocking_codes": [
+          "connection_disconnected"
+        ],
+        "application_project_id": "project-example",
+        "workload_identity_binding_id": null,
+        "owner_scope": "project",
+        "target": {
+          "kind": "mcp",
+          "definition_id": "tavily"
+        },
+        "smtp_profile": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "CredentialConnection-disconnected-never-enrolled-reject-blocking_codes",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-tavily",
+        "tenant_id": "tenant",
+        "environment_id": "dev",
+        "integration_profile_id": "docs",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "tavily-key",
+        "auth_profile": "service_api_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": null,
+        "generation": 1,
+        "authorization_generation": 2,
+        "credential_generation": null,
+        "credential_ref": null,
+        "state": "disconnected",
+        "granted_scopes": [],
+        "verified_subject": null,
+        "verified_provider_tenant": null,
+        "expires_at": null,
+        "last_verified_at": null,
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [],
+        "application_project_id": "project-example",
+        "workload_identity_binding_id": null,
+        "owner_scope": "project",
+        "target": {
+          "kind": "mcp",
+          "definition_id": "tavily"
+        },
+        "smtp_profile": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "CredentialConnection-disconnected-never-enrolled-reject-tenant-owner",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-tavily",
+        "tenant_id": "tenant",
+        "environment_id": "dev",
+        "integration_profile_id": "docs",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "tavily-key",
+        "auth_profile": "service_api_key",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": null,
+        "generation": 1,
+        "authorization_generation": 2,
+        "credential_generation": null,
+        "credential_ref": null,
+        "state": "disconnected",
+        "granted_scopes": [],
+        "verified_subject": null,
+        "verified_provider_tenant": null,
+        "expires_at": null,
+        "last_verified_at": null,
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [
+          "connection_disconnected"
+        ],
+        "application_project_id": null,
+        "workload_identity_binding_id": null,
+        "owner_scope": "tenant",
+        "target": {
+          "kind": "mcp",
+          "definition_id": "tavily"
+        },
+        "smtp_profile": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "CredentialConnection-disconnected-never-enrolled-nebius-federated-oidc-v1",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-tavily",
+        "tenant_id": "tenant",
+        "environment_id": "dev",
+        "integration_profile_id": "docs",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "nebius-federated-oidc-v1",
+        "auth_profile": "workload_identity",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": null,
+        "generation": 1,
+        "authorization_generation": 2,
+        "credential_generation": null,
+        "credential_ref": null,
+        "state": "disconnected",
+        "granted_scopes": [],
+        "verified_subject": null,
+        "verified_provider_tenant": null,
+        "expires_at": null,
+        "last_verified_at": null,
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [
+          "connection_disconnected"
+        ],
+        "application_project_id": "project-example",
+        "workload_identity_binding_id": null,
+        "owner_scope": "project",
+        "target": {
+          "kind": "mcp",
+          "definition_id": "tavily"
+        },
+        "smtp_profile": null
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "CredentialConnection-disconnected-never-enrolled-nebius-federated-oidc-v1-reject-binding",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-tavily",
+        "tenant_id": "tenant",
+        "environment_id": "dev",
+        "integration_profile_id": "docs",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "nebius-federated-oidc-v1",
+        "auth_profile": "workload_identity",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": null,
+        "generation": 1,
+        "authorization_generation": 2,
+        "credential_generation": null,
+        "credential_ref": null,
+        "state": "disconnected",
+        "granted_scopes": [],
+        "verified_subject": null,
+        "verified_provider_tenant": null,
+        "expires_at": null,
+        "last_verified_at": null,
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [
+          "connection_disconnected"
+        ],
+        "application_project_id": "project-example",
+        "workload_identity_binding_id": "previous-binding",
+        "owner_scope": "project",
+        "target": {
+          "kind": "mcp",
+          "definition_id": "tavily"
+        },
+        "smtp_profile": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "CredentialConnection-disconnected-never-enrolled-nebius-compute-metadata-v1",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-tavily",
+        "tenant_id": "tenant",
+        "environment_id": "dev",
+        "integration_profile_id": "docs",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "nebius-compute-metadata-v1",
+        "auth_profile": "workload_identity",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": null,
+        "generation": 1,
+        "authorization_generation": 2,
+        "credential_generation": null,
+        "credential_ref": null,
+        "state": "disconnected",
+        "granted_scopes": [],
+        "verified_subject": null,
+        "verified_provider_tenant": null,
+        "expires_at": null,
+        "last_verified_at": null,
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [
+          "connection_disconnected"
+        ],
+        "application_project_id": "project-example",
+        "workload_identity_binding_id": null,
+        "owner_scope": "project",
+        "target": {
+          "kind": "mcp",
+          "definition_id": "tavily"
+        },
+        "smtp_profile": null
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "CredentialConnection-disconnected-never-enrolled-nebius-compute-metadata-v1-reject-binding",
+      "definition": "CredentialConnection",
+      "value": {
+        "connection_id": "connection-tavily",
+        "tenant_id": "tenant",
+        "environment_id": "dev",
+        "integration_profile_id": "docs",
+        "identity_id": "identity-tavily",
+        "authentication_profile_id": "nebius-compute-metadata-v1",
+        "auth_profile": "workload_identity",
+        "destination_binding_id": "docs-destination",
+        "approved_configuration_digest": null,
+        "generation": 1,
+        "authorization_generation": 2,
+        "credential_generation": null,
+        "credential_ref": null,
+        "state": "disconnected",
+        "granted_scopes": [],
+        "verified_subject": null,
+        "verified_provider_tenant": null,
+        "expires_at": null,
+        "last_verified_at": null,
+        "refresh_supported": false,
+        "upstream_revocation": "not_requested",
+        "blocking_codes": [
+          "connection_disconnected"
+        ],
+        "application_project_id": "project-example",
+        "workload_identity_binding_id": "previous-binding",
+        "owner_scope": "project",
+        "target": {
+          "kind": "mcp",
+          "definition_id": "tavily"
+        },
+        "smtp_profile": null
+      },
+      "expected_valid": false
     }
   ],
   "http_fixtures": [

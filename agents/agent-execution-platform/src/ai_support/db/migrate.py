@@ -23,6 +23,9 @@ from ai_support.cloud_workspaces.specification_readiness_migration import (
     migrate_specification_readiness,
 )
 from ai_support.cloud_workspaces.upload_migration import migrate_workspace_uploads
+from ai_support.credential_connections.disconnection_migration import (
+    migrate_connection_disconnection,
+)
 from ai_support.credential_connections.migration import migrate_connection_reservations
 from ai_support.db.binding import check_identity, validate_binding, validate_connection
 from ai_support.db.login_migration import migrate_login
@@ -231,3 +234,4 @@ def migrate(database_urls, bindings):
                 migrate_custom_roles(connection, ledger, runtime)
                 migrate_model_disablement(connection, ledger, runtime)
                 migrate_native_profile_disablement(connection, ledger, runtime)
+                migrate_connection_disconnection(connection, ledger, runtime)

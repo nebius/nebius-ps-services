@@ -9330,6 +9330,7 @@ export interface components {
       unknown &
       unknown &
       unknown &
+      unknown &
       unknown);
     CredentialConnectionPage: {
       items: components["schemas"]["CredentialConnection"][];

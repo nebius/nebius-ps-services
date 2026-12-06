@@ -1,0 +1,139 @@
+"""M41 predecessor validation and transactional M42 upgrade using the real owner."""
+
+import importlib
+
+import pytest
+from psycopg import sql
+from tests.integration.backend import test_credential_connections as connections
+
+from ai_support.credential_connections.disconnection_migration import (
+    migrate_connection_disconnection,
+)
+
+pytestmark = pytest.mark.local_network
+protocol = connections.protocol
+
+
+@pytest.fixture
+def database(monkeypatch):
+    owner = importlib.import_module("ai_support.db.migrate")
+    monkeypatch.setattr(owner, "migrate_connection_disconnection", lambda *_: None)
+    with connections.ObservedDatabase() as result:
+        yield result
+
+
+def snapshot(database, protocol):
+    result = {
+        table: database.observe(
+            "SELECT row_to_json(r) FROM aep."
+            + table
+            + " r WHERE tenant_id=%s ORDER BY row_to_json(r)::text",
+            (protocol.tenant,),
+        )
+        for table in (
+            "native_profile_heads",
+            "native_profile_revisions",
+            "credential_connections",
+            "access_audit",
+            "access_outbox",
+            "idempotency_requests",
+        )
+    }
+    result["ledger"] = database.observe(
+        "SELECT version FROM aep.application_migrations ORDER BY version"
+    )
+    result["rls"] = database.observe(
+        "SELECT relname,relrowsecurity,relforcerowsecurity FROM pg_class "
+        "WHERE oid IN ('aep.credential_connections'::regclass,'aep.native_profile_revisions'::regclass) ORDER BY relname"
+    )
+    result["triggers"] = database.observe(
+        "SELECT tgname,pg_get_triggerdef(oid) FROM pg_trigger WHERE NOT tgisinternal "
+        "AND tgrelid IN ('aep.credential_connections'::regclass,'aep.native_profile_revisions'::regclass) ORDER BY tgname"
+    )
+    return result
+
+
+@pytest.mark.parametrize("fault", [False, True])
+def test_populated_upgrade_and_ddl_rollback(protocol, database, monkeypatch, fault):
+    owner = importlib.import_module("ai_support.db.migrate")
+    created = connections.create(protocol)
+    assert created.status_code == 201
+    record = created.json()
+    before = snapshot(database, protocol)
+    assert before["ledger"][-1] == (41,)
+
+    class Fault:
+        def __init__(self, db):
+            self.db = db
+
+        def execute(self, statement, *args):
+            text = (
+                statement.as_string(self.db) if isinstance(statement, sql.Composable) else statement
+            )
+            if 'INSERT INTO "aep"."application_migrations"(version) VALUES(42)' in text:
+                raise RuntimeError("Declared migration42 failure before ledger")
+            return self.db.execute(statement, *args)
+
+    if fault:
+        monkeypatch.setattr(
+            owner,
+            "migrate_connection_disconnection",
+            lambda db, ledger, runtime: migrate_connection_disconnection(
+                Fault(db), ledger, runtime
+            ),
+        )
+        with pytest.raises(RuntimeError, match="Declared migration42 failure"):
+            owner.migrate(database.migration_urls, database.bindings)
+        assert snapshot(database, protocol) == before
+        assert database.observe("SELECT to_regclass('aep.connection_disconnections')") == [(None,)]
+        assert database.observe(
+            "SELECT to_regprocedure('aep.check_connection_disconnection_outbox()')"
+        ) == [(None,)]
+    monkeypatch.setattr(owner, "migrate_connection_disconnection", migrate_connection_disconnection)
+    owner.migrate(database.migration_urls, database.bindings)
+    owner.migrate(database.migration_urls, database.bindings)
+    after = snapshot(database, protocol)
+    assert after["ledger"] == [*before["ledger"], (42,)]
+    assert {k: v for k, v in after.items() if k not in ("ledger", "triggers")} == {
+        k: v for k, v in before.items() if k not in ("ledger", "triggers")
+    }
+    response = protocol.client.post(
+        protocol.base + "/" + record["connection_id"] + "/disconnect",
+        json={"expected_generation": 1, "expected_authorization_generation": 1},
+        headers=protocol.headers(protocol.session),
+    )
+    assert response.status_code == 202
+    with database.connect(runtime=True) as db:
+        connections.scoped(db, protocol, project="foreign-project")
+        assert db.execute("SELECT count(*) FROM aep.connection_disconnections").fetchone() == (0,)
+    assert database.observe(
+        "SELECT relrowsecurity,relforcerowsecurity FROM pg_class WHERE oid='aep.connection_disconnections'::regclass"
+    ) == [(True, True)]
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("state", '"active"'),
+        ("credential_generation", "1"),
+        ("approved_configuration_digest", '"' + "a" * 64 + '"'),
+    ],
+)
+def test_unscoped_migration_rejects_hidden_noninert_predecessor(
+    protocol, database, monkeypatch, field, value
+):
+    owner = importlib.import_module("ai_support.db.migrate")
+    assert connections.create(protocol).status_code == 201
+    # Declared predecessor corruption, completed before the migration trial.
+    with database.connect() as db:
+        connections.scoped(db, protocol)
+        db.execute(
+            "UPDATE aep.credential_connections SET record=jsonb_set(record,%s,%s::jsonb)",
+            ([field], value),
+        )
+    before = snapshot(database, protocol)
+    monkeypatch.setattr(owner, "migrate_connection_disconnection", migrate_connection_disconnection)
+    with pytest.raises(ValueError, match="not a proven never-enrolled reservation"):
+        owner.migrate(database.migration_urls, database.bindings)
+    assert snapshot(database, protocol) == before
+    assert database.observe("SELECT to_regclass('aep.connection_disconnections')") == [(None,)]

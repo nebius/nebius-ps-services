@@ -70,15 +70,25 @@ class ConnectionReservations:
             fail(404)
         return {key: row[0][key] for key in ("identity_id", "generation", "intent_digest")}
 
+    @staticmethod
+    def select():
+        return (
+            "SELECT c.page_key,CASE WHEN f.operation_id IS NULL THEN c.record ELSE "
+            "c.record || jsonb_build_object('state','disconnected','authorization_generation',f.authorization_generation,"
+            "'blocking_codes','[\"connection_disconnected\"]'::jsonb) END "
+            "FROM aep.credential_connections c LEFT JOIN aep.connection_disconnections f "
+            "USING(tenant_id,application_project_id,connection_id) "
+            "WHERE c.tenant_id=%s AND c.application_project_id=%s "
+        )
+
     def get(self, identity):
         row = self.db.execute(
-            "SELECT record FROM aep.credential_connections WHERE tenant_id=%s "
-            "AND application_project_id=%s AND connection_id=%s",
+            self.select() + "AND c.connection_id=%s",
             (self.tenant, self.project, identity),
         ).fetchone()
         if row is None:
             fail(404)
-        return row[0]
+        return row[1]
 
     def listing(self, page, environment):
         rows: list[tuple[bytes, dict[str, object]]] = []
@@ -86,9 +96,8 @@ class ConnectionReservations:
         with self.db.cursor(name="connection_reservation_page") as result:
             result.itersize = 1
             result.execute(
-                "SELECT page_key,record FROM aep.credential_connections WHERE tenant_id=%s "
-                "AND application_project_id=%s AND environment_id=%s AND page_key>%s "
-                "ORDER BY page_key LIMIT %s",
+                self.select()
+                + "AND c.environment_id=%s AND c.page_key>%s ORDER BY c.page_key LIMIT %s",
                 (self.tenant, self.project, environment, page.after, page.limit + 1),
             )
             for key, record in result:
@@ -189,10 +198,6 @@ def install_routes(app, domain, *, body, query, output, admitted_response, origi
             key = domain.mutation(request, session, "project.integrations.manage", origin)
             if value["auth_profile"] != "none":
                 require(session, "project.credentials.manage")
-            if len(request.headers.getlist("idempotency-key")) != 1 or not re.fullmatch(
-                r"[A-Za-z0-9_-]{16,128}", key
-            ):
-                fail(422)
             service = ConnectionReservations(db, domain, session)
             binding = service.identity_binding(value)
             result = domain.admitted(
@@ -254,3 +259,42 @@ def install_routes(app, domain, *, body, query, output, admitted_response, origi
             return output(
                 "CredentialConnection", ConnectionReservations(db, domain, session).get(id)
             )
+
+    @app.post(base + "/{id}/disconnect", operation_id="tenant_disconnect_connection")
+    async def disconnect(request: Request, tenant_id: str, id: str):
+        from ai_support.credential_connections.disconnection import (
+            OPERATION as DISCONNECT,
+        )
+        from ai_support.credential_connections.disconnection import (
+            authorize_operation,
+            current_authority,
+            disconnect_reservation,
+        )
+        from ai_support.native_profiles.service import validate_identity, validate_revision
+
+        query(request)
+        validate_identity(id)
+        value = await body(request, "ConnectionCommand")
+        for expected in value.values():
+            validate_revision(expected)
+
+        def command():
+            with domain.session(
+                request, tenant=tenant_id, resource=("credential_connection", id), content=True
+            ) as (db, session, _):
+                key = domain.mutation(request, session, "project.credentials.manage", origin)
+                service = ConnectionReservations(db, domain, session)
+                result = domain.admitted(
+                    db,
+                    session,
+                    key,
+                    DISCONNECT,
+                    request.url.path,
+                    value,
+                    lambda _: disconnect_reservation(service, request, id, value),
+                    validate_after_lock=lambda: current_authority(service, request),
+                )
+                authorize_operation(service, request, result[1])
+            return admitted_response(result)
+
+        return await run_in_threadpool(command)

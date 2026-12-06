@@ -5,6 +5,7 @@ import schema from "./generated/runtime.schema.json";
 import { opaqueIdentity } from "./session-outcomes";
 
 export type ConnectionCreate = components["schemas"]["ConnectionCreate"];
+export type ConnectionOperation = components["schemas"]["AdminOperation"];
 export type Reservation = components["schemas"]["CredentialConnection"];
 export type ReservationPage = components["schemas"]["CredentialConnectionPage"];
 export type ConnectionIdentity = components["schemas"]["IntegrationIdentity"];
@@ -107,6 +108,8 @@ const ajv = new Ajv2020({
 addFormats(ajv);
 const names = [
   "ConnectionCreate",
+  "ConnectionCommand",
+  "AdminOperation",
   "CredentialConnection",
   "CredentialConnectionPage",
   "IntegrationIdentity",
@@ -301,6 +304,12 @@ export function connectionSubmission(
     ),
   );
 }
+function quotedComponent(value: string): string {
+  return encodeURIComponent(value).replace(
+    /[!'()*]/g,
+    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
 export function connectionPath(
   scope: Pick<ReservationScope, "tenant" | "project">,
   id?: string,
@@ -312,7 +321,7 @@ export function connectionPath(
     )
   )
     throw new Error("Invalid reservation path");
-  return `/v1/tenants/${encodeURIComponent(scope.tenant)}/agent-administration/${identities ? "integration-identities" : "connections"}${id === undefined ? "" : `/${encodeURIComponent(id)}`}`;
+  return `/v1/tenants/${quotedComponent(scope.tenant)}/agent-administration/${identities ? "integration-identities" : "connections"}${id === undefined ? "" : `/${quotedComponent(id)}`}`;
 }
 export function connectionListPath(
   scope: ReservationScope,
@@ -357,9 +366,10 @@ export function validateReservation(
     record.owner_scope !== "project" ||
     (id !== undefined && record.connection_id !== id) ||
     !opaqueIdentity(record.connection_id) ||
-    record.state !== "reserved" ||
+    !["reserved", "disconnected"].includes(record.state) ||
     record.generation !== 1 ||
-    record.authorization_generation !== 1 ||
+    record.authorization_generation !==
+      (record.state === "disconnected" ? 2 : 1) ||
     record.approved_configuration_digest !== null ||
     record.credential_ref !== null ||
     record.credential_generation !== null ||
@@ -372,7 +382,9 @@ export function validateReservation(
     record.granted_scopes.length !== 0 ||
     record.upstream_revocation !== "not_requested" ||
     reservationBytes(record.blocking_codes) !==
-      '["configuration_review_required"]'
+      (record.state === "disconnected"
+        ? '["connection_disconnected"]'
+        : '["configuration_review_required"]')
   )
     throw new Error("Invalid reserved connection projection");
   return record;
@@ -386,8 +398,9 @@ export function validateReservationSaved(
   if (status !== 201) throw new Error("Reservation confirmation requires 201");
   const record = validateReservation(value, scope);
   if (
+    record.state !== "reserved" ||
     reservationBytes(reservationConfiguration(record)) !==
-    reservationBytes(body)
+      reservationBytes(body)
   )
     throw new Error("Reservation receipt does not match submitted metadata");
   return record;
@@ -449,4 +462,62 @@ export function validateConnectionIdentityPage(
     after,
   );
   return page;
+}
+
+export function disconnectedReservation(candidate: Reservation): Reservation {
+  return {
+    ...structuredClone(candidate),
+    state: "disconnected",
+    authorization_generation: 2,
+    blocking_codes: ["connection_disconnected"],
+  };
+}
+export function reservationImmutableBytes(record: Reservation): string {
+  return reservationBytes({
+    ...record,
+    state: "reserved",
+    authorization_generation: 1,
+    blocking_codes: ["configuration_review_required"],
+  });
+}
+export function connectionDisconnectCommand(candidate: Reservation) {
+  validateReservation(candidate, {
+    tenant: candidate.tenant_id,
+    project: candidate.application_project_id!,
+    environment: candidate.environment_id,
+  });
+  if (candidate.state !== "reserved")
+    throw new Error("Only never-enrolled reservations can disconnect");
+  const body = Object.freeze({
+    expected_generation: candidate.generation,
+    expected_authorization_generation: candidate.authorization_generation,
+  });
+  valid("ConnectionCommand", body);
+  return body;
+}
+export function validateConnectionDisconnectOperation(
+  value: unknown,
+  status: number,
+  location: string | null,
+  candidate: Reservation,
+  previous?: ConnectionOperation,
+): ConnectionOperation {
+  valid("AdminOperation", value);
+  const result = value as ConnectionOperation;
+  const expected = `/v1/tenants/${quotedComponent(candidate.tenant_id)}/agent-administration/administration-operations/${quotedComponent(result.operation_id)}`;
+  if (
+    !opaqueIdentity(result.operation_id) ||
+    status !== (previous ? 200 : 202) ||
+    location !== expected ||
+    result.kind !== "disconnect" ||
+    result.state !== "succeeded" ||
+    result.blocking_codes.length !== 0 ||
+    result.tenant_id !== candidate.tenant_id ||
+    result.application_project_id !== candidate.application_project_id ||
+    result.environment_id !== candidate.environment_id ||
+    result.resource_id !== candidate.connection_id ||
+    (previous && reservationBytes(previous) !== reservationBytes(result))
+  )
+    throw new Error("Disconnect operation binding differs");
+  return result;
 }

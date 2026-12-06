@@ -96,9 +96,14 @@ def inventory_errors(bindings, services, namespaces, cluster_binding, sites=()):
     return sorted(errors)
 
 
-def connection_errors(connection, binding):
+def connection_errors(connection, binding, validator):
     """Check active Nebius connection metadata against its approved binding."""
     errors = set()
+    if (
+        connection["state"] == "disconnected"
+        and connection["approved_configuration_digest"] is None
+    ):
+        return ["WI_DISCONNECTED_METADATA"] if list(validator.iter_errors(connection)) else []
     if connection["state"] == "reserved":
         return [] if connection["workload_identity_binding_id"] is None else ["WI_RESERVED_BINDING"]
     expected_profile = {
@@ -267,7 +272,10 @@ def validate_workload_identity(load, domain, check):
     connection = fixtures["connection"]
     connection_validator = validator("CredentialConnection")
     check(not list(connection_validator.iter_errors(connection)), "Workload connection shape")
-    check(not connection_errors(connection, base), "Workload connection identity")
+    check(
+        not connection_errors(connection, base, connection_validator),
+        "Workload connection identity",
+    )
     for field, value, code in [
         ("application_project_id", "other", "WI_CONNECTION_SCOPE"),
         ("verified_subject", "other", "WI_CONNECTION_SUBJECT"),
@@ -275,7 +283,8 @@ def validate_workload_identity(load, domain, check):
         ("workload_identity_binding_id", "other", "WI_CONNECTION_BINDING"),
     ]:
         check(
-            connection_errors(dict(connection, **{field: value}), base) == [code],
+            connection_errors(dict(connection, **{field: value}), base, connection_validator)
+            == [code],
             "Workload connection mismatch: " + field,
         )
     for field, value in [
@@ -299,7 +308,10 @@ def validate_workload_identity(load, domain, check):
         granted_scopes=[],
     )
     check(not list(connection_validator.iter_errors(reserved)), "Unbound Nebius reservation")
-    check(not connection_errors(reserved, base), "Reservation holds no workload authority")
+    check(
+        not connection_errors(reserved, base, connection_validator),
+        "Reservation holds no workload authority",
+    )
     check(
         bool(
             list(
@@ -310,6 +322,32 @@ def validate_workload_identity(load, domain, check):
         ),
         "Reservation cannot attach workload identity before enrollment",
     )
+    disconnected = dict(
+        reserved,
+        state="disconnected",
+        generation=1,
+        authorization_generation=2,
+        blocking_codes=["connection_disconnected"],
+        expires_at=None,
+    )
+    check(
+        not list(connection_validator.iter_errors(disconnected)),
+        "Disconnected never-enrolled workload reservation",
+    )
+    check(
+        not connection_errors(disconnected, base, connection_validator),
+        "Disconnected reservation holds no workload authority",
+    )
+    for field, value in (
+        ("authorization_generation", 1),
+        ("workload_identity_binding_id", base["binding_id"]),
+        ("verified_subject", "previous-subject"),
+    ):
+        check(
+            connection_errors(dict(disconnected, **{field: value}), base, connection_validator)
+            == ["WI_DISCONNECTED_METADATA"],
+            "Disconnected reservation refuses evidence: " + field,
+        )
     for fixture in load("fixtures/domain.json")["fixtures"]:
         if fixture["definition"] == "DeploymentProfile" and fixture["expected_valid"]:
             spec = fixture["value"]["spec"]

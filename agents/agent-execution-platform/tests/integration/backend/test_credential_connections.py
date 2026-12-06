@@ -474,17 +474,15 @@ def test_closed_inputs_request_guards_and_excluded_routes(protocol):
         ({"Origin": "https://invalid.example"}, 403),
         ({"X-CSRF-Token": "wrong"}, 403),
         ({"X-AEP-Contract-Identity": "0" * 64}, 409),
-        ({"Idempotency-Key": "bad.key.with.dots"}, 422),
+        ({"Idempotency-Key": "bad.key.with.dots"}, 400),
         ({"Idempotency-Key": "short"}, 400),
         ({"Cookie": ""}, 401),
     ]:
-        assert (
-            create(protocol, headers={**protocol.headers(protocol.session), **change}).status_code
-            == status
-        )
+        response = create(protocol, headers={**protocol.headers(protocol.session), **change})
+        assert response.status_code == status, (tuple(change), status, response.status_code)
     headers = list(protocol.headers(protocol.session).items())
     headers.append(("Idempotency-Key", "duplicate-retry-key"))
-    assert create(protocol, headers=headers).status_code == 422
+    assert create(protocol, headers=headers).status_code == 400
     assert protocol.client.get(protocol.base).status_code == 422
     assert listing(protocol, limit=0).status_code == 400
     assert listing(protocol, unexpected="x").status_code == 400
@@ -502,7 +500,6 @@ def test_closed_inputs_request_guards_and_excluded_routes(protocol):
     for suffix in [
         "/unknown/credentials",
         "/unknown/verify",
-        "/unknown/disconnect",
         "/unknown/oauth/start",
         "/unknown/revisions",
     ]:
@@ -512,6 +509,14 @@ def test_closed_inputs_request_guards_and_excluded_routes(protocol):
             ).status_code
             == 503
         )
+    assert (
+        protocol.client.post(
+            protocol.base + "/unknown/disconnect",
+            json={"expected_generation": 1, "expected_authorization_generation": 1},
+            headers=protocol.headers(protocol.session),
+        ).status_code
+        == 404
+    )
     assert protocol.client.get("/v1/admin/connections").status_code == 503
     assert effects(protocol) == before
 

@@ -50,7 +50,10 @@ class Capture:
 
     def execute(self, statement, values):
         self.calls.append((statement, values))
-        if "SELECT 1 FROM aep.native_profile_disablements" in statement:
+        if any(
+            table in statement
+            for table in ("aep.native_profile_disablements", "aep.connection_disconnections")
+        ):
             return SimpleNamespace(fetchone=lambda: None)
         result = (
             self.connection

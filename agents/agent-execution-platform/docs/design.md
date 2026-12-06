@@ -63,7 +63,7 @@ tooling,
 not an application runtime or a new authority owner.
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-001 reqs=REQ-001 status=ready delivery=unassessed priority=P0 version=11 -->
+<!-- FEATURE: FEAT-001 reqs=REQ-001 status=ready delivery=unassessed priority=P0 version=14 -->
 ### FEAT-001: Administrator capabilities and connections
 
 #### Requirements Covered
@@ -152,7 +152,8 @@ returning synthetic IDs or adding a parallel approval registry would not.
 Implement only tenant_create_connection, tenant_list_connections and
 tenant_get_connection through their existing project-owned connection routes.
 Keep platform administration, credential submission, OAuth, enrollment,
-verification, disconnect, activation and effects unavailable. Preserve the
+verification, activation and effects unavailable. The separately selected
+never-enrolled reservation disconnect below extends this initial owner. Preserve the
 existing model-provider facade; reject that target on this initial generic route.
 
 Validate the closed ConnectionCreate request and return a schema-valid
@@ -340,6 +341,104 @@ jobs have exited; no external service was created. The existing large-bundle and
 private-output-directory warnings remain recorded. This proof belongs to the
 frozen combined candidate before later documentation and local-factor design
 updates; it does not qualify browser workflows, deployment or complete slices.
+
+#### Never-enrolled reservation disconnect — local contribution
+
+Implement existing tenant_disconnect_connection with ConnectionCommand carrying
+exact positive safe-integer expected_generation and expected_authorization_generation.
+Require current project.credentials.manage, original actor, content-aware project
+access and existing Origin/CSRF/contract/idempotency admission. Resolve the stored
+immutable project owner; do not infer it from an untrusted body or tenant role.
+Only M22's never-enrolled reservations are supported: generation and authorization
+generation one, no promoted credential, approval/verification/workload binding,
+no granted scopes or refresh support. M42 validates all predecessor records under
+checked-owner exclusive locks, preserving forced RLS on commit or rollback. Reject
+unknown or enrolled predecessors instead of pretending their revocation is done.
+
+Store an immutable project-scoped disconnect fence with exact expected generations,
+original actor and succeeded AdminOperation kind disconnect. The current connection
+projection retains generation one and reservation configuration/identity bytes,
+advances authorization_generation to two, sets state disconnected and blocker
+connection_disconnected. Keep upstream_revocation not_requested because no
+upstream credential or grant exists. This is local reservation closure, not a
+provider revocation or cleanup claim. No provider, credential or enrollment I/O.
+Atomically commit the fence, exact access audit/outbox pair and original-key receipt;
+reverse deferred integrity rejects partial journals, and SQL guards prevent fence
+or reservation reset/delete/recreation. Lock and recheck current authority after
+waiting and before commit; expired authority denies without effects. Fresh duplicate
+or stale-generation requests conflict; exact authorized replay returns its original
+operation and canonical tenant administration-status Location without new effects.
+
+Move the existing tenant administration-status reader to one shared closed owner
+and explicitly dispatch only native-profile disablement and connection disconnect.
+Resolve the stored project via actor-filtered immutable audit metadata, then apply
+the originating command's current permission set and project RLS before reading its
+operation. Preserve native-profile status behavior and unsupported-kind refusal.
+
+Native-profile service and SQL revision admission must lock the connection and
+then read its current disconnect fence in a fresh statement. Reject new attachment
+or revision carrying a disconnected reservation, including a writer that waited
+behind disconnect. If profile revision commits first, retain that immutable history;
+later disconnect still fences the connection. Do not rewrite existing profiles or
+claim cancellation of active dispatch. Future enrollment/promotion must honor the
+same authorization fence; none is implemented at this boundary.
+
+Add saved-reservation review and confirmation to ConnectionReservations. Show
+identity/environment, both generations, local-only effect and retained history;
+exclude unsaved create fields. Bind 202 and immutable AdminOperation/status to the
+saved resource/scope, then require a nonregressing disconnected current projection.
+Share create/disconnect uncertainty across navigation through the existing memory
+owner; retain body/key only in the mounted control, original retry deadline and
+lifecycle invalidation. Fence old reads/query deduplication so reserved projections
+cannot reopen a confirmed disconnected control. Status refresh never resends.
+
+Verify actual HTTP/PostgreSQL reservation/disconnect/read/list/status, both
+attachment/disconnect winner orders, exact retry, current credential permission
+and originating actor, tenant/project isolation, session expiry after waits,
+atomic outbox failure, SQL integrity and populated migration rollback/reapplication.
+Use focused UI/contract checks and a frozen browser confirmation/status trial.
+This contributes to SLICE-150; SLICE-149/W-07, enrolled revocation, runtime dispatch,
+real providers and deployment/full feature acceptance remain open.
+
+CredentialConnection admits a narrow never-enrolled local-disconnect branch: disconnected with null approved_configuration_digest
+must have project ownership, generation one, authorization generation two,
+null credential/verification/expiry/workload fields, empty scopes, no refresh,
+upstream_revocation not_requested and exactly connection_disconnected. Apply
+the same branch to the Nebius workload-binding conditional. Preserve the enrolled
+non-null-approval branch and reject arbitrary disconnected/active records without
+its required proof; never fabricate approval evidence to satisfy a response schema.
+PostgreSQL row locking requires UPDATE on one column. Grant only connection_id
+and install an unconditional UPDATE/DELETE immutability trigger before that grant;
+prove both runtime and owner writes remain rejected while row locking succeeds.
+
+
+#### Never-enrolled disconnect local implementation evidence
+
+Migration 42 and the mounted consumer now implement this selected contribution.
+The final backend selection passes 178 checks, including exact retry and actor
+status, current credential authority, expiry after waiting, immutable rows and
+journals, transactional rollback, and both HTTP/direct-SQL attachment race orders.
+Historical/current migration alignment passes 43 checks. The full frontend suite
+passes 2,589 tests; after correcting two new test signatures, 119 focused checks
+and the type/build gate pass. Late acknowledgements resolve only their own
+uncertainty entry, and selecting another reservation starts a fresh control.
+
+A frozen local browser/API/PostgreSQL trial confirms one reviewed HTTP 202 with
+saved generations 1/1 while excluding an unsaved form value. Current reads show
+generation 1, authorization generation 2 and disconnected state. Operation GET
+returns the exact succeeded record without resend. Independent SQL observes one
+new fence, audit, outbox and receipt, with byte-identical original reservation,
+native-profile, identity and authorization records. A fresh duplicate and a
+otherwise matching native-profile attachment both return 409 without effects.
+The 390-pixel view has no horizontal overflow, Web Storage or page errors. All
+1,511 frozen inputs stay unchanged through the trial, and owned context, API,
+container, volumes and runtime directories are independently retired.
+
+The first browser trial is retained as partial evidence because its fixture lacked
+a valid native-profile attachment prerequisite. A fresh fixture supplies that
+prerequisite for the passing trial; no production or provider behavior is inferred.
+Full slice 150, predecessor slice 149, W-07, active-consumer termination, enrolled
+credential revocation and deployment qualification remain open.
 
 <!-- /FEATURE: FEAT-001 -->
 
@@ -2511,7 +2610,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-011 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=14 -->
+<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=16 -->
 ### FEAT-012: Git repositories, builds, and artifact publication
 
 #### Requirements Covered
@@ -2875,6 +2974,18 @@ context, API, database container, volumes and directories are closed and verifie
 absent. The initial deep-link reload needed explicit project selection before any
 command; this setup correction is retained. This is local persistence/UI proof,
 not active-runtime, provider, recovery, deployment or full SLICE-162 acceptance.
+
+Native profile attachment must also honor the never-enrolled connection disconnect
+fence selected in FEAT-001, at both service and SQL revision admission. Serialize
+against disconnect and reject a disconnected reservation without modifying earlier
+configuration or connection history. This does not qualify active native execution.
+
+
+The implemented migration-42 reservation fence is verified through service and
+SQL attachment races in both winner orders. A frozen local browser trial also
+rejects an otherwise matching native-profile attachment after disconnection,
+without rewriting earlier profile or connection history. This supplements the
+selected local draft owner; it does not qualify active Git consumers or W-07.
 
 <!-- /FEATURE: FEAT-012 -->
 
@@ -10903,7 +11014,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-035 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=37 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=39 -->
 ### FEAT-036: Web UI and agent workspace
 
 #### Requirements Covered
@@ -11453,6 +11564,21 @@ revision requests across navigation; original retry deadlines and canonical
 opaque path encoding are enforced. Disabled records remain readable with fresh
 revision/disable submission controls disabled. Full UI feature acceptance remains
 unassessed beyond the bounded local evidence.
+
+The connection-reservation panel gains reviewed never-enrolled disconnect as
+specified in FEAT-001, including bound operation status, shared uncertainty and
+stale-read fencing. Provider revocation and credential-enrollment UI remain outside
+this local reservation contribution.
+
+
+The connection reservation disconnect consumer now passes reviewed confirmation,
+current-detail fencing, immutable operation GET and shared create/disconnect
+uncertainty checks. Negative-first regressions repair late acknowledgements and
+control state leaking between selected reservations. A frozen local mobile-width
+browser trial confirms saved generations while excluding unsaved create fields;
+independent storage and exact cleanup evidence are recorded under FEAT-001.
+Provider revocation, active-work cleanup and full UI/deployment acceptance remain
+unqualified.
 
 <!-- /FEATURE: FEAT-036 -->
 

@@ -110,11 +110,17 @@ class NativeProfiles:
             return
         row = self.db.execute(
             "SELECT record FROM aep.credential_connections WHERE tenant_id=%s "
-            "AND application_project_id=%s AND connection_id=%s",
+            "AND application_project_id=%s AND connection_id=%s FOR UPDATE",
             (self.tenant, self.project, value["connection_id"]),
         ).fetchone()
         if row is None:
             fail(404)
+        if self.db.execute(
+            "SELECT 1 FROM aep.connection_disconnections WHERE tenant_id=%s "
+            "AND application_project_id=%s AND connection_id=%s",
+            (self.tenant, self.project, value["connection_id"]),
+        ).fetchone():
+            fail(409)
         connection = row[0]
         if (
             connection["tenant_id"] != self.tenant
@@ -344,37 +350,3 @@ def install_routes(app, domain, *, body, query, output, admitted_response, origi
             return admitted_response(result)
 
         return await run_in_threadpool(command)
-
-    @app.get(
-        "/v1/tenants/{tenant_id}/agent-administration/administration-operations/{id}",
-        operation_id="tenant_get_administration_operation",
-    )
-    def administration_status(request: Request, tenant_id: str, id: str):
-        from ai_support.native_profiles.disablement import OPERATION, authorize_operation
-
-        query(request)
-        validate_identity(id)
-        # The existing immutable governance journal reveals only the stored
-        # project selector. No operation payload is read before project authority.
-        with domain.session(request, tenant=tenant_id) as (db, session, _):
-            row = db.execute(
-                "SELECT application_project_id FROM aep.access_audit WHERE tenant_id=%s "
-                "AND event_id=%s AND record->>'actor_id'=%s AND record->>'operation'=%s",
-                (tenant_id, id, session["principal_id"], OPERATION),
-            ).fetchone()
-            if row is None:
-                fail(404)
-            project = row[0]
-        with domain.session(request, project, tenant_id, content=True) as (db, session, _):
-            require(session, "project.integrations.manage")
-            require(session, "project.credentials.manage")
-            row = db.execute(
-                "SELECT record FROM aep.native_profile_disablements "
-                "WHERE tenant_id=%s AND application_project_id=%s AND operation_id=%s",
-                (tenant_id, project, id),
-            ).fetchone()
-            if row is None:
-                fail(404)
-            service = NativeProfiles(db, domain, session)
-            authorize_operation(service, request, row[0])
-            return output("AdminOperation", row[0])

@@ -689,6 +689,12 @@ passes 249 frontend tests, type checks, lint and build. A frozen local browser
 journey also passes identity creation, reservation, reads and reload, with
 independent SQL and all 18 cleanup checks. Provider verification and activation
 remain separate.
+A reviewed local disconnect now closes never-enrolled reservations with an immutable
+operation receipt and authorization-generation fence. Current reads show the
+closed projection, new native-profile attachments are refused, and the UI shares
+one uncertainty barrier with reservation creation. Earlier metadata remains
+unchanged; credential enrollment, provider revocation and active-consumer shutdown
+are separate work.
 
 Domain storage has distinct non-login owners, migration logins and runtime
 credentials; bounded transaction pools; separate ledgers; and generated S3

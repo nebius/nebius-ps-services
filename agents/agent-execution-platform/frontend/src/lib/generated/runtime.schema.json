@@ -2545,6 +2545,15 @@
       ],
       "description": "One existing command journal: Case-owned commands have a real Case, positive generation and workflow binding, with nullable Run; standalone Run commands require a Run and null Case generation. Ownerless commands are forbidden. Current originating authority precedes replay."
     },
+    "ConnectionCommand": {
+      "type": "object",
+      "properties": {
+        "expected_generation": { "type": "integer", "minimum": 1 },
+        "expected_authorization_generation": { "type": "integer", "minimum": 1 }
+      },
+      "required": ["expected_generation", "expected_authorization_generation"],
+      "additionalProperties": false
+    },
     "ConnectionCreate": {
       "type": "object",
       "properties": {
@@ -2964,7 +2973,17 @@
           }
         },
         {
-          "if": { "properties": { "state": { "const": "reserved" } } },
+          "if": {
+            "anyOf": [
+              { "properties": { "state": { "const": "reserved" } } },
+              {
+                "properties": {
+                  "state": { "const": "disconnected" },
+                  "approved_configuration_digest": { "type": "null" }
+                }
+              }
+            ]
+          },
           "then": {
             "properties": {
               "approved_configuration_digest": { "type": "null" },
@@ -3029,7 +3048,17 @@
                 }
               },
               {
-                "if": { "properties": { "state": { "const": "reserved" } } },
+                "if": {
+                  "anyOf": [
+                    { "properties": { "state": { "const": "reserved" } } },
+                    {
+                      "properties": {
+                        "state": { "const": "disconnected" },
+                        "approved_configuration_digest": { "type": "null" }
+                      }
+                    }
+                  ]
+                },
                 "then": {
                   "properties": {
                     "workload_identity_binding_id": { "type": "null" }
@@ -3192,6 +3221,32 @@
                 "minLength": 1,
                 "maxLength": 512
               }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": { "const": "disconnected" },
+              "approved_configuration_digest": { "type": "null" }
+            }
+          },
+          "then": {
+            "properties": {
+              "credential_generation": { "type": "null" },
+              "credential_ref": { "type": "null" },
+              "verified_subject": { "type": "null" },
+              "verified_provider_tenant": { "type": "null" },
+              "expires_at": { "type": "null" },
+              "last_verified_at": { "type": "null" },
+              "workload_identity_binding_id": { "type": "null" },
+              "owner_scope": { "const": "project" },
+              "generation": { "const": 1 },
+              "authorization_generation": { "const": 2 },
+              "granted_scopes": { "maxItems": 0 },
+              "refresh_supported": { "const": false },
+              "upstream_revocation": { "const": "not_requested" },
+              "blocking_codes": { "const": ["connection_disconnected"] }
             }
           }
         }

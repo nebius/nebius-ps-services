@@ -21,6 +21,7 @@ def database(monkeypatch):
     monkeypatch.setattr(owner, "migrate_custom_roles", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_model_disablement", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_native_profile_disablement", lambda *_: None)
+    monkeypatch.setattr(owner, "migrate_connection_disconnection", lambda *_: None)
     with fixture.DatabaseFixture() as result:
         yield result
 

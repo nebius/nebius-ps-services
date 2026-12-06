@@ -1,6 +1,9 @@
 import { expect, it } from "vitest";
 import {
   connectionListPath,
+  disconnectedReservation,
+  connectionDisconnectCommand,
+  validateConnectionDisconnectOperation,
   connectionPath,
   connectionSubmission,
   emptyReservationFields,
@@ -429,6 +432,109 @@ it("picker accepts unverified intent only in exact scope", () => {
       { ...page, items: [identity, identity] },
       scope,
       null,
+    ),
+  ).toThrow();
+});
+
+it("keeps disconnected current metadata distinct from the original create receipt", () => {
+  const disconnected = disconnectedReservation(record());
+  expect(validateReservationSaved(record(), 201, scope, body())).toEqual(
+    record(),
+  );
+  expect(validateReservation(disconnected, scope)).toEqual(disconnected);
+  expect(() =>
+    validateReservationSaved(disconnected, 201, scope, body()),
+  ).toThrow();
+  expect(connectionDisconnectCommand(record())).toEqual({
+    expected_generation: 1,
+    expected_authorization_generation: 1,
+  });
+  expect(() => connectionDisconnectCommand(disconnected)).toThrow();
+});
+it.each([
+  { authorization_generation: 1 },
+  { generation: 2 },
+  { credential_generation: 1 },
+  { credential_ref: "credential" },
+  { approved_configuration_digest: "a".repeat(64) },
+  { verified_subject: "subject" },
+  { workload_identity_binding_id: "binding" },
+  { granted_scopes: ["read"] },
+  { refresh_supported: true },
+  { upstream_revocation: "succeeded" },
+  { blocking_codes: [] },
+])("rejects non-inert disconnected metadata %j", (change) => {
+  expect(() =>
+    validateReservation(
+      { ...disconnectedReservation(record()), ...change },
+      scope,
+    ),
+  ).toThrow();
+});
+const disconnectOperation = () => ({
+  operation_id: "operation'one",
+  tenant_id: scope.tenant,
+  application_project_id: scope.project,
+  environment_id: scope.environment,
+  resource_id: record().connection_id,
+  kind: "disconnect",
+  state: "succeeded",
+  blocking_codes: [],
+  created_at: "2026-01-01T00:00:00Z",
+});
+const operationPath =
+  "/v1/tenants/tenant-one/agent-administration/administration-operations/operation%27one";
+it("binds the operation to canonical quoted Location and immutable status content", () => {
+  const operation = validateConnectionDisconnectOperation(
+    disconnectOperation(),
+    202,
+    operationPath,
+    record(),
+  );
+  expect(
+    validateConnectionDisconnectOperation(
+      operation,
+      200,
+      operationPath,
+      record(),
+      operation,
+    ),
+  ).toEqual(operation);
+  expect(() =>
+    validateConnectionDisconnectOperation(
+      { ...operation, created_at: "2026-02-01T00:00:00Z" },
+      200,
+      operationPath,
+      record(),
+      operation,
+    ),
+  ).toThrow();
+  expect(() =>
+    validateConnectionDisconnectOperation(
+      operation,
+      202,
+      operationPath.replace("%27", "'"),
+      record(),
+    ),
+  ).toThrow();
+  expect(connectionPath(scope, "connection'one")).toContain("connection%27one");
+});
+it.each([
+  { tenant_id: "another" },
+  { application_project_id: "another" },
+  { environment_id: "another" },
+  { resource_id: "another" },
+  { kind: "disable" },
+  { state: "pending" },
+  { blocking_codes: ["unverified"] },
+  { expected_generation: 1 },
+])("rejects a mismatched or open disconnect operation %j", (change) => {
+  expect(() =>
+    validateConnectionDisconnectOperation(
+      { ...disconnectOperation(), ...change },
+      202,
+      operationPath,
+      record(),
     ),
   ).toThrow();
 });

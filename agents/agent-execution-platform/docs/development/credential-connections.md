@@ -1,8 +1,9 @@
 # Connection reservation metadata
 
 The tenant connection create, list and detail routes persist project-owned,
-immutable proposals. They return `reserved`, generation 1, authorization generation
-1 and `configuration_review_required`. They do not enroll or verify credentials,
+immutable proposals. Creation returns `reserved`, generation 1, authorization generation
+1 and `configuration_review_required`. Current reads include the local disconnected
+projection described below. They do not enroll or verify credentials,
 contact a provider, activate configuration, or grant capability. Model-provider
 targets continue through the model connection facade.
 
@@ -25,7 +26,10 @@ Changed intent under the same key conflicts.
 Migration 22 stores canonical request bytes and SHA256, the public reserved record
 and captured identity pins in one immutable row. The insert trigger enforces the
 exact parent environment and pins as well as the reserved projection. Forced
-project/tenant RLS and SELECT/INSERT-only runtime grants prevent mutation. The
+project/tenant RLS and immutable-row triggers prevent metadata mutation. Migration
+42 grants UPDATE on only the connection ID so runtime transactions can lock a row;
+an unconditional trigger still rejects every UPDATE and DELETE, including owner
+writes. The
 existing command receipt and minimal audit/outbox pair commit atomically; audit
 contains neither the request nor identity pins. Authority epochs, identity state,
 model state and configuration activation remain unchanged.
@@ -34,13 +38,45 @@ List requires `application_project_id` and `environment_id`; filtering precedes
 byte-bounded keyset pagination with the existing default of 50. Cursors bind both
 selectors and current authority. Detail uses stored ownership through visible
 projects. There is no platform-administration, revision, enrollment, OAuth,
-verification, disconnect or credential-submission implementation in this owner.
+verification or credential-submission implementation in this owner.
+
+## Disconnect a never-enrolled reservation
+
+POST `/v1/tenants/{tenant}/agent-administration/connections/{id}/disconnect`
+accepts the closed `ConnectionCommand` with both expected generations. It requires
+current `project.credentials.manage`, project content access and the original
+actor for retry/status; integration-management permission is unnecessary for this
+authority-narrowing action. Only the immutable generation-1, authorization-1,
+never-enrolled reservation is eligible.
+
+Migration 42 validates all predecessor rows under exclusive locks and restores
+forced RLS before commit. Unknown or enrolled predecessor metadata fails the
+upgrade transaction. The command locks the reservation, then rereads current
+authority and the sticky disconnect fence. One transaction stores the fence, an
+exact succeeded `AdminOperation`, its audit/outbox pair and the command receipt.
+Deferred journal completeness and immutable journal guards prevent partial or
+rewritten history. An outbox fault rolls back the entire command. Exact retries
+retain the original HTTP 202 operation; fresh duplicates conflict. Read-only
+operation status reauthorizes the stored project and originating actor.
+
+Current detail/list reads retain generation 1 and project, environment, identity
+and configuration metadata; authorization generation becomes 2, state becomes
+`disconnected`, and the blocker becomes `connection_disconnected`. Credential,
+approval, verification and workload fields remain null. The schema admits this
+exact never-enrolled projection without inventing an approval digest. Upstream
+revocation remains `not_requested`: there were no enrolled credentials to revoke.
+
+Native-profile attachment and revision lock the profile head before the
+reservation, then check the fence in a separate fresh statement. The SQL insertion
+guard follows the same order. An attachment that commits first retains its
+history; a waiter after disconnection is rejected. This is local metadata
+serialization, not active-consumer cancellation or provider revocation proof.
 
 Focused verification:
 
 ```sh
 python -m pytest tests/unit/test_credential_connections.py tests/unit/test_credential_connection_migration.py
-python -m pytest tests/integration/backend/test_credential_connections.py
+python -m pytest tests/integration/backend/test_credential_connections.py tests/integration/backend/test_connection_disconnection.py tests/integration/backend/test_connection_disconnection_migration.py
 ```
 
 The native suite uses the existing owned HTTPS/PostgreSQL fixture, actual identity

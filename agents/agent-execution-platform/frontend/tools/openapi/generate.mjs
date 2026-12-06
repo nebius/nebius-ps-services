@@ -152,6 +152,7 @@ const names = new Set([
   "IntegrationIdentity",
   "IntegrationIdentityPage",
   "ConnectionCreate",
+  "ConnectionCommand",
   "CredentialConnection",
   "CredentialConnectionPage",
   "CaseCreate",

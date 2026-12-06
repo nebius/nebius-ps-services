@@ -1,3 +1,4 @@
+import { ConnectionDisconnect } from "./ConnectionDisconnect";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { SessionView } from "./lib/contracts";
 import { opaqueIdentity } from "./lib/session-outcomes";
@@ -14,7 +15,8 @@ import {
   connectionSubmission,
   connectionTargets,
   emptyReservationFields,
-  reservationBytes,
+  disconnectedReservation,
+  reservationImmutableBytes,
   smtpTextFields,
   validateConnectionIdentityPage,
   validateReservation,
@@ -184,7 +186,8 @@ function ReservationPanel({
   const version = useRef(0),
     retryGeneration = useRef(0),
     working = useRef(false);
-  const seen = useRef(new Map<string, string>());
+  const seen = useRef(new Map<string, Reservation>());
+  const readEpoch = useRef(crypto.randomUUID());
   const cursors = useRef(new Set<string>()),
     identityCursors = useRef(new Set<string>());
   const snapshot = useRef<string | null>(null),
@@ -193,17 +196,26 @@ function ReservationPanel({
     client.hasUnconfirmedCreate("connection-reservation"),
   );
   function remember(record: Reservation) {
-    const bytes = reservationBytes(record),
-      previous = seen.current.get(record.connection_id);
-    if (previous !== undefined && previous !== bytes)
-      throw new Error("Immutable reservation changed");
-    seen.current.set(record.connection_id, bytes);
+    const previous = seen.current.get(record.connection_id);
+    if (
+      previous &&
+      (reservationImmutableBytes(previous) !==
+        reservationImmutableBytes(record) ||
+        record.authorization_generation < previous.authorization_generation)
+    )
+      throw new Error("Reservation metadata changed or lifecycle regressed");
+    seen.current.set(record.connection_id, structuredClone(record));
   }
   async function readPage(after: string | null) {
     const value = validateReservationPage(
       (
         await client.query(
-          ["connection-reservations", scope.environment, after],
+          [
+            "connection-reservations",
+            readEpoch.current,
+            scope.environment,
+            after,
+          ],
           connectionListPath(scope, after),
         )
       ).value,
@@ -294,6 +306,19 @@ function ReservationPanel({
     canRead,
   ]);
 
+  async function refreshDisconnected(candidate: Reservation) {
+    ++version.current;
+    working.current = false;
+    readEpoch.current = crypto.randomUUID();
+    const projection = disconnectedReservation(candidate);
+    remember(projection);
+    setDetail(projection);
+    setPage(null);
+    cursors.current.clear();
+    snapshot.current = null;
+    await load(null, candidate.connection_id);
+  }
+
   async function load(after: string | null, id?: string, identityList = false) {
     if (!canRead || unavailable || working.current) return;
     const admitted = ++version.current;
@@ -329,7 +354,7 @@ function ReservationPanel({
         const value = validateReservation(
           (
             await client.query(
-              ["connection-reservation", id],
+              ["connection-reservation", readEpoch.current, id],
               connectionPath(scope, id),
             )
           ).value,
@@ -346,7 +371,7 @@ function ReservationPanel({
       }
       if (uncertain)
         setMessage(
-          "The earlier create remains unconfirmed. Current list or detail records cannot confirm its outcome.",
+          "An earlier connection command remains unconfirmed. Current list or detail records cannot confirm its outcome.",
         );
     } catch {
       if (version.current === admitted) {
@@ -408,14 +433,21 @@ function ReservationPanel({
         request.key,
       );
       retryWindow =
-        retryEpoch === retryGeneration.current ? response.retryWindow : null;
+        retryEpoch === retryGeneration.current
+          ? (request.retryWindow ?? response.retryWindow)
+          : null;
       const result = validateReservationSaved(
         response.value,
         response.status,
         scope,
         request.body,
       );
-      remember(result);
+      const known = seen.current.get(result.connection_id);
+      if (
+        known &&
+        reservationImmutableBytes(known) !== reservationImmutableBytes(result)
+      )
+        throw new Error("Conflicting historical reservation receipt");
       request.resolve();
       if (version.current !== admitted) return;
       setPending(null);
@@ -441,7 +473,7 @@ function ReservationPanel({
         !retry &&
         (error instanceof ContractMismatchError ||
           (error instanceof RequestError &&
-            [401, 403, 413, 422].includes(error.status ?? 0)));
+            [400, 401, 403, 404, 409, 413, 422].includes(error.status ?? 0)));
       if (definitive) request.resolve();
       if (version.current !== admitted) return;
       if (definitive) {
@@ -456,7 +488,7 @@ function ReservationPanel({
             error.status !== null && error.status >= 400 && error.status < 500
               ? null
               : retryEpoch === retryGeneration.current
-                ? error.retryWindow
+                ? (request.retryWindow ?? error.retryWindow)
                 : null;
         setPending({ ...request, retryWindow });
         setMessage(
@@ -512,7 +544,8 @@ function ReservationPanel({
       {unavailable && <p role="alert">Current access is unavailable.</p>}
       {uncertain && (
         <p>
-          New reservations are paused by an unconfirmed create in this project.
+          New connection commands are paused by an unconfirmed operation in this
+          project.
         </p>
       )}
       {canRead && (
@@ -559,6 +592,19 @@ function ReservationPanel({
         <section aria-label="Current reservation detail">
           <h3>Current reservation detail</h3>
           <ReservationMetadata record={detail} />
+          <ConnectionDisconnect
+            key={JSON.stringify([
+              detail.tenant_id,
+              detail.application_project_id,
+              detail.environment_id,
+              detail.connection_id,
+            ])}
+            candidate={detail}
+            session={session}
+            client={client}
+            blocked={busy || unavailable || pending !== null}
+            onConfirmed={refreshDisconnected}
+          />
         </section>
       )}
       {saved && (
@@ -850,7 +896,13 @@ function ReservationMetadata({ record }: { record: Reservation }) {
     ["Reservation ID", record.connection_id],
     ["Project", record.application_project_id!],
     ["Environment", record.environment_id],
-    ["State", "Reserved — configuration review required"],
+    [
+      "State",
+      record.state === "disconnected"
+        ? "Disconnected — local reservation closed"
+        : "Reserved — configuration review required",
+    ],
+    ["Authorization generation", String(record.authorization_generation)],
     ["Generation", String(record.generation)],
     ["Target", `${record.target.kind} / ${record.target.definition_id}`],
     ["Integration profile reference", record.integration_profile_id],

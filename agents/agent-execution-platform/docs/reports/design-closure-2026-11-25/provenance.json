@@ -608,7 +608,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/domain.schema.json",
       "active": "contracts/schemas/domain.schema.json",
       "source_sha256": "6f191d54137dbf830847f32504e93b8f5f7899993c35f270c4508cb1d1e15c81",
-      "active_sha256": "11b2ddfaaa667479ef0dee08d4292d8cda0aef73ae28ab2ae1ac3c0c62950ad7"
+      "active_sha256": "82064f6b75f8e387097b68316a6dac0d801d07b88b0d54b604febdc8bfc6896c"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/observability.schema.json",
@@ -656,7 +656,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/domain.json",
       "active": "contracts/fixtures/domain.json",
       "source_sha256": "0f73515cdff4177354546af9fb1f65d22dbc9836da5570571e13ffb90ebe04b2",
-      "active_sha256": "07ce0848327eafb7ec5d0db389be9f958ac6a028d038b500410d7d9c9d4dea86"
+      "active_sha256": "fb3e4da9af693933adfb7ff9d2b4db2a4817db0e58a2acdaff92e8a70cd152e1"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/iam.json",
@@ -1472,7 +1472,7 @@
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/fixture-registry.json",
-        "sha256": "3f014998a1772103c426eb5178950939f3b444d83fa4dbeb1363e7d3dc4b1a2d"
+        "sha256": "b810b8ad9a9a384ce35acf4e21c2f52c6834b03d6d7381b944ea62480b42f7a0"
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/predicates/__init__.py",
@@ -1580,7 +1580,7 @@
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/predicates/workload_identity_validation.py",
-        "sha256": "a6232415ab2c0215787c102e417a9cb70bf90dc818ea6a4be09a81c47dce210b"
+        "sha256": "2a9ec84c546744ba7d997f1e611694daf2d190a9b79ed55bbe321a8d29f4b6ca"
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/schemas.py",
@@ -1629,7 +1629,7 @@
     ]
   },
   "canonical_pair": {
-    "docs/design.md": "2dd5b5338761ecde8ab414748dc86972dafc1efd06b54ce8926194f8069b1181",
+    "docs/design.md": "8e67601402faab573ac4b8d944bfaf019a046002c50daaea4d5d0645e904c262",
     "docs/requirements.md": "005fb8be49aa518bc9dacb0ffab324392630d7dc9a81beb2d5a6e4369701c9b2"
   }
 }

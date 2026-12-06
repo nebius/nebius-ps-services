@@ -25,6 +25,9 @@ from starlette.responses import JSONResponse, Response
 
 from ai_support._protected_key import check_cancelled
 from ai_support.access.routes import install_routes
+from ai_support.administration_operations import (
+    install_routes as install_administration_operation_routes,
+)
 from ai_support.agent_profiles import install_routes as install_profile_routes
 from ai_support.agents.service import install_routes as install_agent_routes
 from ai_support.agents.validation import load_validation_candidate
@@ -743,6 +746,8 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
         admitted_response=admitted_response,
         origin=config.public_origin,
     )
+
+    install_administration_operation_routes(app, domain, query=query, output=output)
 
     @app.api_route("/v1/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
     def unavailable(request: Request, path: str):
