@@ -6,6 +6,10 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- `render` keeps the `flux-system/` manifests that `flux bootstrap` committed
+  inside a target's generated Flux folder. Previously every render after a
+  bootstrap dropped them, so committing the bundle deleted Flux's own files
+  from the customer repository.
 - A WireGuard gateway created without the wizard (`create --no-interactive` or
   `component add --no-interactive`) is now deployable as written. The catalog
   supplies the platform (`cpu-d3`), preset (`4vcpu-16gb`), image family, a

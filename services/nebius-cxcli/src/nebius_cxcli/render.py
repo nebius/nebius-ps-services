@@ -442,6 +442,31 @@ def _preserve_lifecycle_report_artifacts(
         _copy_missing_lifecycle_report_tree(source, target)
 
 
+def _preserve_flux_bootstrap_artifacts(
+    staged_paths: ProjectPaths,
+    final_paths: ProjectPaths,
+) -> None:
+    """Keep the `flux-system/` manifests `flux bootstrap` committed inside a target.
+
+    Flux owns those files and commits them to the customer repository. A render
+    that dropped them would show up as a deletion in the next commit of the
+    bundle, and the next bootstrap would have to recreate them. They are kept
+    only for targets the new render still produces.
+    """
+    final_targets = final_paths.flux_dir / "targets"
+    if not final_targets.is_dir():
+        return
+    for target_dir in sorted(final_targets.iterdir()):
+        source = target_dir / "flux-system"
+        staged_target = staged_paths.flux_dir / "targets" / target_dir.name
+        if source.is_symlink() or not source.is_dir() or not staged_target.is_dir():
+            continue
+        destination = staged_target / "flux-system"
+        if destination.exists():
+            continue
+        shutil.copytree(source, destination, symlinks=True)
+
+
 def _copy_missing_lifecycle_report_tree(source: Path, target: Path) -> None:
     if source.is_file():
         if target.exists():
@@ -539,6 +564,7 @@ def promote_staged_generated_paths(
     try:
         runtime.enter_context(_preserve_ssh_trust(staged_paths, final_paths))
         _preserve_lifecycle_report_artifacts(staged_paths, final_paths)
+        _preserve_flux_bootstrap_artifacts(staged_paths, final_paths)
         _preserve_terraform_runtime_artifacts(staged_paths, final_paths)
         if final_paths.generated_dir.exists():
             backup_dir = final_paths.project_dir / f".generated-backup-{uuid4().hex}"

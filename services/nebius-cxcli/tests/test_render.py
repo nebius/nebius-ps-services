@@ -5548,3 +5548,25 @@ def test_api_import_declarations_survive_load_and_render_without_provisioning(
             render_flux(loaded, paths, ordinary_only=ordinary_only)
     else:
         render_flux(loaded, paths, ordinary_only=ordinary_only)
+
+
+def test_flux_bootstrap_manifests_survive_render_for_targets_still_rendered(tmp_path):
+    config = tmp_path / "config.yaml"
+    config.write_text("cluster: lab\n")
+    paths = resolve_project_paths(config)
+    for target in ("kept", "removed"):
+        bootstrap = paths.flux_dir / "targets" / target / "flux-system"
+        bootstrap.mkdir(parents=True)
+        (bootstrap / "gotk-sync.yaml").write_text(f"sync for {target}\n")
+        (bootstrap.parent / "helmrelease-old.yaml").write_text("stale\n")
+    staged = staged_generated_paths(paths)
+    staged_target = staged.flux_dir / "targets" / "kept"
+    staged_target.mkdir(parents=True)
+    (staged_target / "helmrelease-new.yaml").write_text("fresh\n")
+
+    promote_staged_generated_paths(staged, paths)
+
+    kept = paths.flux_dir / "targets" / "kept"
+    assert (kept / "flux-system" / "gotk-sync.yaml").read_text() == "sync for kept\n"
+    assert sorted(item.name for item in kept.iterdir()) == ["flux-system", "helmrelease-new.yaml"]
+    assert not (paths.flux_dir / "targets" / "removed").exists()
