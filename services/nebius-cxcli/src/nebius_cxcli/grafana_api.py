@@ -148,6 +148,7 @@ class GrafanaClient:
         *,
         ndjson: bool = False,
         timeout_seconds: float = 30,
+        binary_decoder: Callable[[bytes], Any] | None = None,
     ) -> Any:
         if path.startswith(("/", "http:", "https:")) or ".." in path.split("/"):
             raise ValueError("Grafana API paths must be relative to the selected destination")
@@ -193,9 +194,15 @@ class GrafanaClient:
                 else json.loads(data)
             )
         except (ValueError, UnicodeError):
-            raise GrafanaError(
-                "Grafana API did not return JSON; browser SSO is not API authentication"
-            ) from None
+            # Some backends answer in a binary format whatever the request accepts.
+            try:
+                if binary_decoder is None:
+                    raise ValueError("no binary decoder")
+                result = binary_decoder(data)
+            except (ValueError, UnicodeError):
+                raise GrafanaError(
+                    "Grafana API did not return JSON; browser SSO is not API authentication"
+                ) from None
         self.check_conversion(result)
         return result
 

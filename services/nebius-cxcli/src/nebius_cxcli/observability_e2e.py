@@ -28,6 +28,7 @@ from .grafana_runtime import (
 )
 from .observability_intent import effective_write_destinations, trace_endpoint
 from .observability_routing import connections, effective_signals, target_settings
+from .tempo_trace_proto import decode_tempo_trace
 
 PROBE_IMAGE = "python:3.13.12-alpine3.23@sha256:bb1f2fdb1065c85468775c9d680dcd344f6442a2d1181ef7916b60a623f11d40"
 MANAGED_GRAFANA = "https://grafana.nebius.dev/"
@@ -581,6 +582,10 @@ def run_validation(
                             prefix + query,
                             ndjson=ndjson,
                             timeout_seconds=min(10, max(0.1, deadline - time.monotonic())),
+                            # The Nebius tracing reader returns protobuf traces.
+                            binary_decoder=(
+                                decode_tempo_trace if connection["type"] == "tempo" else None
+                            ),
                         )
                         passed = matches(connection["type"], result, identity, trace_id, started)
                     except RuntimeError:
