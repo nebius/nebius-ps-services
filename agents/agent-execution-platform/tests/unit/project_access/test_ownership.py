@@ -13,11 +13,41 @@ import pytest
 from fastapi import HTTPException
 from psycopg import sql
 from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 from ai_support.access.journal import access_change
 from ai_support.access.migration import migrate_access
 from ai_support.access.service import ProjectAccess
 from ai_support.pagination import Page
+
+
+@pytest.mark.parametrize(
+    ("tenant", "project", "resource", "expected"),
+    [
+        (
+            "tenant-a",
+            "project-a",
+            "group-a",
+            "/v1/tenants/tenant-a/projects/project-a/access/groups/group-a",
+        ),
+        (
+            "tenant-😀!'()*",
+            "project-%?#",
+            "group é",
+            "/v1/tenants/tenant-%F0%9F%98%80%21%27%28%29%2A/projects/project-%25%3F%23/access/groups/group%20%C3%A9",
+        ),
+        (
+            "tenant?part",
+            "project#part",
+            "group%20",
+            "/v1/tenants/tenant%3Fpart/projects/project%23part/access/groups/group%2520",
+        ),
+    ],
+)
+def test_project_location_survives_response_headers(tenant, project, resource, expected):
+    access = ProjectAccess(None, None, {"tenant_id": tenant}, project)
+    response = JSONResponse({}, headers={"Location": access.location("groups", resource)})
+    assert response.headers["location"] == expected
 
 
 @pytest.fixture
@@ -196,7 +226,10 @@ def test_project_access_membership_readd_does_not_reuse_revision(session, connec
         )
         # Membership alone cannot activate a pending principal: the emitted
         # update requires a valid role assignment and excludes suspended users.
-        assert "access_state=CASE WHEN EXISTS (" in reconcile.args[0]
+        assert (
+            "access_state=CASE WHEN p.access_state NOT IN ('active','awaiting_assignment') "
+            "THEN p.access_state WHEN EXISTS ("
+        ) in reconcile.args[0]
         assert "JOIN aep.role_assignments a USING (tenant_id,group_id)" in reconcile.args[0]
         assert "THEN 'active' ELSE 'awaiting_assignment' END" in reconcile.args[0]
         assert "p.access_state IN ('active','awaiting_assignment')" in reconcile.args[0]
@@ -205,6 +238,7 @@ def test_project_access_membership_readd_does_not_reuse_revision(session, connec
             ["project-reader"],
             "tenant-a",
             ["person-b"],
+            False,
         )
         assert domain.access_change.call_args.kwargs == {
             "removed": not member,
@@ -231,7 +265,9 @@ def test_project_access_membership_readd_does_not_reuse_revision(session, connec
 
     connection.reset_mock()
     connection.execute.return_value.fetchone.side_effect = [("group-a", "Revision fence", 1)]
-    connection.execute.return_value.fetchall.return_value = [(b"a" * 32, "person-b", 3)]
+    connection.execute.return_value.fetchall.return_value = [
+        (b"a" * 32, "person-b", 3, "Named teammate")
+    ]
     page = Page(
         Request({"type": "http", "query_string": b""}),
         bytes(range(32)),
@@ -242,7 +278,13 @@ def test_project_access_membership_readd_does_not_reuse_revision(session, connec
     )
     assert access.members(page, "group-a") == {
         "items": [
-            {"tenant_id": "tenant-a", "group_id": "group-a", "user_id": "person-b", "revision": 3}
+            {
+                "tenant_id": "tenant-a",
+                "group_id": "group-a",
+                "user_id": "person-b",
+                "revision": 3,
+                "display_name": "Named teammate",
+            }
         ],
         "next_cursor": None,
     }

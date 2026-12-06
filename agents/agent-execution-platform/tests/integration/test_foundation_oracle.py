@@ -98,6 +98,7 @@ def authenticate(protocol):
     session = bootstrap.json()
     source_validate("SessionView", session)
     assert session["principal_id"] == protocol.person
+    assert session["tenant_slug"] == protocol.slug != session["tenant_id"]
     assert session["project_permissions"] is None
     assert "tenant.projects.create" in session["governance_permissions"]
     assert (
@@ -572,6 +573,40 @@ def test_draft_model_boundary_requires_separate_explicit_role_and_stays_inactive
     target = path + "/" + record["connection_id"]
     fetched = protocol.client.get(target)
     assert fetched.status_code == 200 and fetched.json() == record
+    before_revision = mutation_snapshot(protocol)
+    model_only = protocol.client.post(
+        target + "/revisions",
+        json={
+            "expected_revision": record["revision"],
+            "settings": {**settings, "name": "Revised draft"},
+        },
+        headers=protocol.headers(session),
+    )
+    assert model_only.status_code == 403
+    assert mutation_snapshot(protocol) == before_revision
+    # Revision requires both canonical permissions; this additional fixture
+    # grant does not qualify the product credential-administration workflow.
+    importlib.import_module("aep_deployment.foundation").seed_identity_fixture(
+        protocol.database.migration_urls,
+        {
+            **records,
+            "groups": [],
+            "group_memberships": [],
+            "role_assignments": [
+                {
+                    "tenant_id": protocol.tenant,
+                    "group_id": group,
+                    "assignment_id": "assignment-" + uuid.uuid4().hex,
+                    "role_id": "credential-administrator",
+                    "scope": scope,
+                    "revision": 1,
+                }
+            ],
+        },
+        bindings=protocol.database.bindings,
+    )
+    session = protocol.client.get("/v1/session", params={"application_project_id": project}).json()
+    assert "project.credentials.manage" in session["project_permissions"]["permissions"]
     revised = protocol.client.post(
         target + "/revisions",
         json={

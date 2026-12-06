@@ -1,0 +1,9 @@
+apiVersion: v2
+name: aep-workers
+description: Explicit pending Case worker; no enrollment or polling authority
+type: application
+version: 0.1.0-dev.1
+appVersion: "development"
+keywords:
+  - case-worker
+  - credential-pending

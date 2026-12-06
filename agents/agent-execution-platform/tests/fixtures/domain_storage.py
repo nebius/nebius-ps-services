@@ -18,8 +18,13 @@ import time
 import uuid
 from pathlib import Path
 
-FIXTURE_IMAGE = "sha256:15e4c39289c47c977f827f80f55af4fd7a38ef217874021a764cd25929ad9b57"
 BUCKET = "aep-domain-fixture"
+image_spec = importlib.util.spec_from_file_location(
+    "aep_domain_image", Path(__file__).with_name("domain_image") / "prepare.py"
+)
+assert image_spec is not None and image_spec.loader is not None
+image_preparation = importlib.util.module_from_spec(image_spec)
+image_spec.loader.exec_module(image_preparation)
 spec = importlib.util.spec_from_file_location(
     "aep_domain_foundation", Path(__file__).with_name("foundation.py")
 )
@@ -67,6 +72,7 @@ class DomainServices:
         self.network = None
         self.proxy_network = None
         self.containers = []
+        self.image = None
         self.pooled_urls = {}
         self.configurations = {}
         self.directory = database.directory / "domain-services"
@@ -112,7 +118,7 @@ class DomainServices:
         # Register the unique name before launch; ambiguous CLI completion is
         # resolved by the exact owner label during cleanup.
         self.containers.append(name)
-        docker(*options, FIXTURE_IMAGE, *arguments)
+        docker(*options, self.image, *arguments)
         return name
 
     def launch_proxy(self, suffix, target):
@@ -148,7 +154,7 @@ class DomainServices:
             "no-new-privileges",
             "--publish",
             "127.0.0.1::6432",
-            FIXTURE_IMAGE,
+            self.image,
             "socat",
             "TCP-LISTEN:6432,bind=0.0.0.0,reuseaddr,fork",
             "TCP:" + target + ":6432",
@@ -161,7 +167,7 @@ class DomainServices:
         try:
             from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
-            docker("image", "inspect", "--format", "{{.Id}}", FIXTURE_IMAGE)
+            self.image = image_preparation.require_image()
             self.network = self.owner
             docker(
                 "network",

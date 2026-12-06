@@ -9,18 +9,14 @@ import io
 import json
 import lzma
 import os
-import re
 import stat
 import struct
-import tarfile
 import zipfile
 
 from ._common import entries, file_map, opened, read_file, relative_name, require, strings
+from ._tar import tar_members
+from ._text import contains_secret
 
-SECRET = re.compile(
-    r"""(?ix)(?<![\w])(?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|password|passwd|client[_-]?secret|secret[_-]?key)["']?\s*[:=]\s*["']?([^\s,"';}\r\n]+)"""
-)
-PRIVATE_KEY = re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----")
 EXECUTABLE_SUFFIXES = {
     ".py",
     ".pyc",
@@ -66,13 +62,7 @@ class Scanner:
 
     def text(self, text, location):
         require(not any(item in text for item in self.identifiers), "PRIVATE_IDENTIFIER", location)
-        require(not PRIVATE_KEY.search(text), "SECRET", location)
-        for match in SECRET.finditer(text):
-            value = match.group(1)
-            reference = value.startswith(("<", "${", "secret:", "secret://"))
-            require(
-                reference or value.lower() in {"null", "none", "placeholder"}, "SECRET", location
-            )
+        require(not contains_secret(text), "SECRET", location)
 
     def path(self, name, location, *, directory=False):
         require(relative_name(name), "UNSAFE_PATH", location)
@@ -235,31 +225,8 @@ class Scanner:
             with compression(fileobj=io.BytesIO(data)) as source:
                 data = source.read(self.budget.remaining + 1)
             self.budget.take(len(data), location)
-        seen = set()
-        with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as archive:
-            for entry in archive:
-                place = self.budget.member(depth + 1)
-                name = entry.name.rstrip("/") if entry.isdir() else entry.name
-                self.path(name, place, directory=entry.isdir())
-                require(name not in seen, "UNSAFE_PATH", place)
-                seen.add(name)
-                require(entry.isfile() or entry.isdir(), "UNSAFE_PATH", place)
-                require(not entry.sparse, "UNINSPECTABLE", place)
-                self.text(json.dumps([entry.uname, entry.gname, entry.pax_headers]), place)
-                if entry.isdir():
-                    require(entry.size == 0, "UNINSPECTABLE", place)
-                    continue
-                self.budget.size(entry.size, place)
-                with archive.extractfile(entry) as source:
-                    content = source.read(self.budget.remaining + 1)
-                self.budget.take(len(content), place)
-                require(len(content) == entry.size, "UNINSPECTABLE", place)
+        for entry, name, content, place in tar_members(data, self.budget, depth, location):
+            self.path(name, place, directory=entry.isdir())
+            self.text(json.dumps([entry.uname, entry.gname, entry.pax_headers]), place)
+            if not entry.isdir():
                 self.payload(content, name, entry.mode, depth + 1, place)
-            # Iteration stops at a zero or invalid header. Only complete zero
-            # padding may remain; never silently accept a concatenated archive.
-            padding = memoryview(data)[archive.offset :]
-            require(
-                len(padding) >= 1024 and len(padding) % 512 == 0 and not any(padding),
-                "UNINSPECTABLE",
-                location,
-            )

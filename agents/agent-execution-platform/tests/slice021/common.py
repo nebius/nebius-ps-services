@@ -32,6 +32,10 @@ FRONTEND_BUILD_OUTPUTS = (
     "frontend/tools/openapi/node_modules/",
     "frontend/dist/",
 )
+CURRENT_BUILD_SOURCES = {
+    "pyproject.toml": "e720c954cd22ba9bfeac66529ac3ee263e9aabc9ffde11781d7967b58b52c622",
+    "uv.lock": "685a12a4978846f8c3d6d80428652a971ff2bfe72619c4765e686dabe1b17c55",
+}
 
 
 def stable(value):
@@ -55,13 +59,31 @@ def corpus():
 def frozen_contract(name, original_name):
     data = (FIXTURES / name).read_bytes()
     # Public test-data projections retain the exact frozen commands and wheels.
+    # Historical source bindings and all seven build-wheel identities stay exact.
+    # current_build_sources separately checks the reviewed current composition.
     # Private workflow status, timestamps and planning history stay outside Git.
     projected = {
         "native-check-commands-candidate-0005.json": "2ece00c8d793e7932e873edd1c52788ff1bbb2a76967c8f487baa603f8960d21",
-        "build-dependencies-candidate-0001.json": "687ed10662f25de7140be7f5626f10d9c34694e7eb233e2da882a0ca4d01c240",
+        "build-dependencies-candidate-0001.json": "7ff798d979e80b59766bf969710cd73a9bc9886555349eeed2356abd667b5f06",
     }
     assert digest(data) == projected[original_name]
     return json.loads(data)
+
+
+def current_build_sources(root):
+    """Compose reviewed current inputs with the unchanged historical wheel contract."""
+    historical = frozen_contract(
+        "build-dependencies.json", "build-dependencies-candidate-0001.json"
+    )
+    assert {historical[key]["path"] for key in ("source_lock", "source_pyproject")} == set(
+        CURRENT_BUILD_SOURCES
+    )
+    for relative, expected in CURRENT_BUILD_SOURCES.items():
+        path = root / relative
+        assert path.is_file() and not path.is_symlink(), "Current build input type changed"
+        assert stat.S_IMODE(path.stat().st_mode) == 0o644, "Current build input mode changed"
+        assert digest(path.read_bytes()) == expected, "Current build input bytes changed"
+    return dict(CURRENT_BUILD_SOURCES)
 
 
 def environment(*, source=True):

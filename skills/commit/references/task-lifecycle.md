@@ -4,8 +4,8 @@ These are coordinator implementation details, not public skill flags. Use the
 canonical installed `commit/scripts/commit_transaction.py`, native session ID,
 exact repository root and hook-provided receipt digest. Never manufacture a
 receipt or write private authority records. Explicit root-user intent supplies
-authority; the receipt proves its origin. Delegated Worktree and Implement
-callers retain their existing interfaces and schemas.
+authority; the receipt proves its origin. Worktree retains its delegated
+interface; Implement uses [native scoped local commits](implement-local.md).
 
 This root-task lifecycle applies only to standalone commit, commit-push and
 create-pr requests. Retained historical SDLC claims are not new root authority.

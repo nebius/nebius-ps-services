@@ -16,6 +16,7 @@ import html
 import importlib.util
 import json
 import os
+import posixpath
 import re
 import shutil
 import stat
@@ -51,12 +52,64 @@ BOOTSTRAP_DRIVERS = {
         "mode": 420,
     },
     "tools/oidc-profile-validation/check.py": {
-        "sha256": "a921fa6aecc8930ac8bc486b616ea2473f471809d356d1f0d641688927df8e4e",
+        "sha256": "8b334b789f1356063492c4d3df6968ce6a8bc79f8b07d88f808d1f22009e1c5b",
         "mode": 420,
+    },
+}
+# Reviewed current callers are exact postimages of these retained inventory rows.
+# This does not rewrite the original inventory or accept both source versions.
+CURRENT_POSTIMAGES = {
+    "tests/fixtures/oidc_login/identity.py": {
+        "original": {
+            "mode": 420,
+            "sha256": "02757b5b874f4b3c95fe64799b9b90a372bfe26f52907634695a73324a3b1cf7",
+        },
+        "sha256": "973e4dd6eb9932519cb9a49e64c288f0df46c38803b731fe43f4d67cec03604b",
+    },
+    "tools/foundation-validation/check.py": {
+        "original": {
+            "mode": 420,
+            "sha256": "1115b463a7ef385f360a8d11cf5f2e5139d6387e9e0617624ca879949dc11452",
+        },
+        "sha256": "1384306846de3a29473495da815721fe016a7e8ed5dbed3c479c3275218b7cc1",
+    },
+    "tests/fixtures/foundation.py": {
+        "original": {
+            "mode": 420,
+            "sha256": "dd48e74ba211bb4b935b62dbe13bf6ea0b8e7751e540205fbb8bf9694731f7a5",
+        },
+        "sha256": "06de0ede1fe2846c7a97acf2de7b9460a1b52b3d7d66c4b3a2b3c76c237e9ded",
+    },
+    "tests/integration/test_domain_storage_oracle.py": {
+        "original": {
+            "mode": 420,
+            "sha256": "e7f244a861c6304a122526294ef51293c5cd44eae4d6c42202d0f05712391205",
+        },
+        "sha256": "9849a370e3a074e11a691d37049e4e8c0c38ef47df58b5698cec82279760f57a",
+    },
+    "tests/integration/test_foundation_oracle.py": {
+        "original": {
+            "mode": 420,
+            "sha256": "04eca19bf03af2313483128023449a2aa1f0e8be0fe2f14885adbfb572262c0f",
+        },
+        "sha256": "bbb11618afec4a89aef0aec3f78941f763aeabe7050ffc1dd74ccf89d39b2f34",
     },
 }
 _BASE_SOURCE_SHA256 = BOOTSTRAP_DRIVERS["tools/oidc-profile-validation/check.py"]["sha256"]
 _INVENTORY = None
+
+# A deliberate current tool qualification, not an alternative historical runtime.
+# The original manifest and all 1,403 package records remain byte-identical.
+CURRENT_MARKDOWN_NODE = {
+    "original_manifest_sha256": "01481a64f873779464f3f27fa9d5f38735c560dde1847c79e9cbda4c60210c07",
+    "original_node_sha256": "baf711fcb4123b962f3bc68558ff3f757fdc1186964911d31f31f794a56df1c9",
+    "sha256": "266dec4dce3a6cdcf5cdc38722a00cf5ae6a12cc51068d2a227655bbb75751ec",
+    "version": "v26.13.1",
+    "platform": "darwin",
+    "architecture": "arm64",
+    "archive_url": "https://nodejs.org/dist/v26.13.1/node-v26.13.1-darwin-arm64.tar.gz",
+    "archive_sha256": "aec2514ea1ceb2ba52455e9ec65986f6749a06dd759e5db2a72e6889668c9735",
+}
 
 
 class DriverError(RuntimeError):
@@ -137,6 +190,10 @@ def bootstrap_sources(root):
     """Verify both accepted owners without importing either source reader."""
     result = {}
     for name, expected in BOOTSTRAP_DRIVERS.items():
+        postimage = CURRENT_POSTIMAGES.get(name)
+        if postimage is not None:
+            need(postimage["original"] == expected, "bootstrap-original-binding")
+        expected_digest = (postimage or expected)["sha256"]
         relative_path = relative(name)
         parent = directory_descriptor(root / relative_path.parent)
         try:
@@ -172,7 +229,7 @@ def bootstrap_sources(root):
                 need(
                     len(raw) <= MAX_RECORD
                     and identity(before) == identity(after) == identity(bound)
-                    and digest(raw) == expected["sha256"],
+                    and digest(raw) == expected_digest,
                     "bootstrap-driver-drift",
                 )
                 result[name] = raw
@@ -194,7 +251,19 @@ def load(root, relative_path, name):
 
 
 def inventory(root):
-    value = document(root / "tests/fixtures/oidc_login/inventory.json")
+    # Retain the original inventory and case identities byte for byte. Reviewed
+    # current callers must still identify their exact historical rows and modes.
+    raw_inventory = bounded_bytes(root / "tests/fixtures/oidc_login/inventory.json")
+    need(
+        digest(raw_inventory) == "35fe758759c830a96988dee1bea8bd0833930dccb1fccfc213e48ca26112584d",
+        "original-inventory-binding",
+    )
+    value = json.loads(raw_inventory)
+    for name, binding in CURRENT_POSTIMAGES.items():
+        need(
+            value["files"].get(name) == binding["original"],
+            "original-historical-caller-binding",
+        )
     need(
         value.get("schema") == INVENTORY_SCHEMA and set(value["groups"]) == {*LEAVES, "runtime"},
         "inventory-schema",
@@ -208,7 +277,8 @@ def inventory(root):
         # Read every parent without following a symlink, through the unchanged
         # source reader used by the original acceptance driver.
         raw, mode = reader.candidate_file(root, relative(name))
-        need(digest(raw) == row["sha256"] and mode == row["mode"], "frozen-input-drift")
+        expected = CURRENT_POSTIMAGES.get(name, row)["sha256"]
+        need(digest(raw) == expected and mode == row["mode"], "frozen-input-drift")
     for group in value["groups"].values():
         need(
             0 < group["count"] <= 2048 and len(group["cases"]) == group["count"],
@@ -898,9 +968,77 @@ def file_sha256(path, limit):
         return value.hexdigest(), size, stat.S_IMODE(before.st_mode)
 
 
+def markdown_inventory(rows):
+    """Validate complete unique path identities without making traversal order authority."""
+    need(isinstance(rows, list) and 0 < len(rows) <= 4096, "markdownlint-inventory-bound")
+    result = {}
+    for row in rows:
+        need(isinstance(row, dict), "markdownlint-inventory-row")
+        name = row.get("path")
+        need(
+            isinstance(name, str)
+            and 0 < len(name) <= 4096
+            and name != "."
+            and "\\" not in name
+            and not any(
+                ord(char) < 32 or ord(char) == 127 or 0xD800 <= ord(char) <= 0xDFFF for char in name
+            )
+            and Path(name).as_posix() == name
+            and not Path(name).is_absolute()
+            and not {"..", "."}.intersection(Path(name).parts)
+            and name not in result,
+            "markdownlint-inventory-path",
+        )
+        if row.get("kind") == "file":
+            need(
+                set(row) == {"path", "kind", "bytes", "mode", "sha256"}
+                and type(row["bytes"]) is int
+                and 0 <= row["bytes"] <= 1024 * 1024
+                and type(row["mode"]) is int
+                and 0 <= row["mode"] <= 0o777
+                and isinstance(row["sha256"], str)
+                and re.fullmatch(r"[0-9a-f]{64}", row["sha256"]) is not None,
+                "markdownlint-inventory-file",
+            )
+        else:
+            target = row.get("target")
+            need(
+                set(row) == {"path", "kind", "target"}
+                and row["kind"] == "symlink"
+                and isinstance(target, str)
+                and 0 < len(target) <= 4096
+                and "\\" not in target
+                and not any(
+                    ord(char) < 32 or ord(char) == 127 or 0xD800 <= ord(char) <= 0xDFFF
+                    for char in target
+                )
+                and not Path(target).is_absolute(),
+                "markdownlint-inventory-link",
+            )
+            resolved = posixpath.normpath(posixpath.join(posixpath.dirname(name), target))
+            need(resolved != ".." and not resolved.startswith("../"), "markdownlint-inventory-link")
+        result[name] = row
+    return result
+
+
 def markdown_tool(root, value):
-    tool = document(root / relative(value["markdownlint_file"]))
+    manifest = root / relative(value["markdownlint_file"])
+    raw_manifest = bounded_bytes(manifest)
+    need(
+        digest(raw_manifest) == CURRENT_MARKDOWN_NODE["original_manifest_sha256"],
+        "markdownlint-original-manifest-binding",
+    )
+    tool = json.loads(raw_manifest)
     need(tool.get("schema") == "aep/oidc-login-markdown-tool-v1", "markdownlint-binding-schema")
+    expected = markdown_inventory(tool["package_inventory"])
+    need(
+        tool["node_sha256"] == CURRENT_MARKDOWN_NODE["original_node_sha256"]
+        and tool["node_version"] == CURRENT_MARKDOWN_NODE["version"]
+        and len(expected) == tool["package_file_count"]
+        and sum(row.get("bytes", 0) for row in expected.values()) == tool["package_bytes"]
+        and digest(encode(tool["package_inventory"])) == tool["package_tree_sha256"],
+        "markdownlint-original-inventory-binding",
+    )
     executable, node = shutil.which("markdownlint"), shutil.which("node")
     need(executable is not None and node is not None, "markdownlint-unavailable")
     entry, runtime = Path(executable).resolve(), Path(node).resolve()
@@ -908,7 +1046,7 @@ def markdown_tool(root, value):
     need(
         entry.name == tool["entry_relative"]
         and file_sha256(entry, 1024 * 1024)[0] == tool["executable_sha256"]
-        and file_sha256(runtime, 256 * 1024 * 1024)[0] == tool["node_sha256"],
+        and file_sha256(runtime, 256 * 1024 * 1024)[0] == CURRENT_MARKDOWN_NODE["sha256"],
         "markdownlint-runtime-identity",
     )
     rows, total = [], 0
@@ -934,13 +1072,40 @@ def markdown_tool(root, value):
                 }
             rows.append(row)
             need(len(rows) <= 4096 and total <= 32 * 1024 * 1024, "markdownlint-package-bound")
-    rows.sort(key=lambda row: row["path"])
     need(
-        rows == tool["package_inventory"]
+        markdown_inventory(rows) == expected
         and len(rows) == tool["package_file_count"]
-        and total == tool["package_bytes"]
-        and digest(encode(rows)) == tool["package_tree_sha256"],
+        and total == tool["package_bytes"],
         "markdownlint-package-identity",
+    )
+    try:
+        observed = subprocess.run(
+            [
+                str(runtime),
+                "-p",
+                "JSON.stringify({version:process.version,platform:process.platform,arch:process.arch})",
+            ],
+            capture_output=True,
+            check=False,
+            timeout=10,
+            env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
+        )
+        need(
+            observed.returncode == 0 and not observed.stderr and len(observed.stdout) <= 1024,
+            "markdownlint-runtime-observation",
+        )
+        identity = json.loads(observed.stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        raise DriverError("markdownlint-runtime-observation") from None
+    need(
+        identity
+        == {
+            "version": CURRENT_MARKDOWN_NODE["version"],
+            "platform": CURRENT_MARKDOWN_NODE["platform"],
+            "arch": CURRENT_MARKDOWN_NODE["architecture"],
+        }
+        and file_sha256(runtime, 256 * 1024 * 1024)[0] == CURRENT_MARKDOWN_NODE["sha256"],
+        "markdownlint-current-runtime-binding",
     )
     return str(entry)
 

@@ -184,7 +184,9 @@
           "agent_definition_id": "agent-root",
           "agent_revision": 1
         }
-      }
+      },
+      "caller_kind": "browser",
+      "admission_command_id": null
     },
     "cases": [
       {
@@ -1149,7 +1151,8 @@
               "tenant": "tenant-a",
               "project": "project-a",
               "case_id": "case-synthetic",
-              "current_generation": true
+              "current_generation": true,
+              "admission_command_id": "investigate-example"
             }
           },
           {
@@ -1179,6 +1182,18 @@
               "purpose"
             ],
             "value": "investigation"
+          },
+          {
+            "path": [
+              "caller_kind"
+            ],
+            "value": "asa-service"
+          },
+          {
+            "path": [
+              "admission_command_id"
+            ],
+            "value": "investigate-example"
           }
         ],
         "expected_codes": [],
@@ -1214,7 +1229,8 @@
               "tenant": "tenant-a",
               "project": "project-a",
               "case_id": "case-synthetic",
-              "current_generation": true
+              "current_generation": true,
+              "admission_command_id": "investigate-example"
             }
           },
           {
@@ -1251,6 +1267,18 @@
               "purpose"
             ],
             "value": "investigation"
+          },
+          {
+            "path": [
+              "caller_kind"
+            ],
+            "value": "asa-service"
+          },
+          {
+            "path": [
+              "admission_command_id"
+            ],
+            "value": "investigate-example"
           }
         ],
         "expected_codes": [
@@ -1279,6 +1307,28 @@
               "entry_point"
             ],
             "value": "support_agent"
+          },
+          {
+            "path": [
+              "caller_kind"
+            ],
+            "value": "asa-service"
+          },
+          {
+            "path": [
+              "admission_command_id"
+            ],
+            "value": "investigate-example"
+          },
+          {
+            "path": [
+              "permissions"
+            ],
+            "value": [
+              "chat.use",
+              "case.contribute",
+              "task.start"
+            ]
           }
         ],
         "expected_codes": [
@@ -2042,6 +2092,191 @@
             "selection": "config-tf"
           }
         }
+      },
+      {
+        "name": "support-without-public-AEP-authoring-grants",
+        "mutations": [
+          {
+            "path": [
+              "entry_point"
+            ],
+            "value": "support_agent"
+          },
+          {
+            "path": [
+              "support_case"
+            ],
+            "value": {
+              "tenant": "tenant-a",
+              "project": "project-a",
+              "case_id": "case-synthetic",
+              "current_generation": true,
+              "admission_command_id": "investigate-example"
+            }
+          },
+          {
+            "path": [
+              "agent",
+              "template"
+            ],
+            "value": "support-agent"
+          },
+          {
+            "path": [
+              "permissions"
+            ],
+            "value": [
+              "project.runs.create",
+              "project.models.use",
+              "project.agents.read",
+              "case.contribute",
+              "chat.use",
+              "task.start"
+            ]
+          },
+          {
+            "path": [
+              "model_bindings",
+              0,
+              "purpose"
+            ],
+            "value": "investigation"
+          },
+          {
+            "path": [
+              "caller_kind"
+            ],
+            "value": "asa-service"
+          },
+          {
+            "path": [
+              "admission_command_id"
+            ],
+            "value": "investigate-example"
+          },
+          {
+            "path": [
+              "permissions"
+            ],
+            "value": [
+              "chat.use",
+              "case.contribute",
+              "task.start"
+            ]
+          }
+        ],
+        "expected_codes": [],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
+      },
+      {
+        "name": "browser-forged-support-origin",
+        "mutations": [
+          {
+            "path": [
+              "entry_point"
+            ],
+            "value": "support_agent"
+          },
+          {
+            "path": [
+              "support_case"
+            ],
+            "value": {
+              "tenant": "tenant-a",
+              "project": "project-a",
+              "case_id": "case-synthetic",
+              "current_generation": true,
+              "admission_command_id": "investigate-example"
+            }
+          },
+          {
+            "path": [
+              "agent",
+              "template"
+            ],
+            "value": "support-agent"
+          },
+          {
+            "path": [
+              "permissions"
+            ],
+            "value": [
+              "project.runs.create",
+              "project.models.use",
+              "project.agents.read",
+              "case.contribute",
+              "chat.use",
+              "task.start"
+            ]
+          },
+          {
+            "path": [
+              "model_bindings",
+              0,
+              "purpose"
+            ],
+            "value": "investigation"
+          },
+          {
+            "path": [
+              "caller_kind"
+            ],
+            "value": "asa-service"
+          },
+          {
+            "path": [
+              "admission_command_id"
+            ],
+            "value": "investigate-example"
+          },
+          {
+            "path": [
+              "permissions"
+            ],
+            "value": [
+              "chat.use",
+              "case.contribute",
+              "task.start"
+            ]
+          },
+          {
+            "path": [
+              "caller_kind"
+            ],
+            "value": "browser"
+          }
+        ],
+        "expected_codes": [
+          "AEP_CALLER_ORIGIN",
+          "AEP_PERMISSION"
+        ],
+        "bindings": {
+          "root": {
+            "source": "project",
+            "selection": "config-tf"
+          },
+          "reviewer": {
+            "source": "parent",
+            "selection": "config-tf"
+          },
+          "verifier": {
+            "source": "parent",
+            "selection": "config-tf"
+          }
+        }
       }
     ]
   },
@@ -2643,7 +2878,8 @@
         "agent_revision": 1,
         "support_case": {
           "case_id": "case-a",
-          "case_generation": 1
+          "case_generation": 1,
+          "admission_command_id": "investigate-example"
         },
         "model_bindings": [
           {
@@ -2689,7 +2925,8 @@
         "agent_revision": 1,
         "support_case": {
           "case_id": "case-a",
-          "case_generation": 1
+          "case_generation": 1,
+          "admission_command_id": "investigate-example"
         },
         "model_bindings": [
           {
@@ -3144,6 +3381,1146 @@
         "expected_cancellation_generation": 0,
         "budget_reset": true
       }
+    },
+    {
+      "name": "asa-execution-selection",
+      "definition": "AsaExecutionSelection",
+      "value": {
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "environment_id": "dev",
+        "deployment_id": "deployment-a",
+        "revision": 1,
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "model_bindings": [
+          {
+            "slot_id": "root",
+            "role": "root",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "investigation"
+          },
+          {
+            "slot_id": "reviewer",
+            "role": "reviewer",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "review"
+          },
+          {
+            "slot_id": "verifier",
+            "role": "verifier",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "verification"
+          }
+        ],
+        "budget_profile_id": "small",
+        "expires_at": "2026-12-04T23:00:00Z"
+      },
+      "valid": true
+    },
+    {
+      "name": "asa-execution-selection-closed",
+      "definition": "AsaExecutionSelection",
+      "value": {
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "environment_id": "dev",
+        "deployment_id": "deployment-a",
+        "revision": 1,
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "model_bindings": [
+          {
+            "slot_id": "root",
+            "role": "root",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "investigation"
+          },
+          {
+            "slot_id": "reviewer",
+            "role": "reviewer",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "review"
+          },
+          {
+            "slot_id": "verifier",
+            "role": "verifier",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "verification"
+          }
+        ],
+        "budget_profile_id": "small",
+        "expires_at": "2026-12-04T23:00:00Z",
+        "unapproved": true
+      },
+      "valid": false
+    },
+    {
+      "name": "asa-service-registration",
+      "definition": "AsaServiceRegistration",
+      "value": {
+        "registration_id": "asa-registration",
+        "certificate_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "deployment_id": "deployment-a",
+        "environment_id": "dev",
+        "service_role": "asa-service",
+        "instance_id": "asa-instance",
+        "tenant_id": "tenant-a",
+        "audience": "aep",
+        "revision": 1,
+        "created_at": "2026-12-04T00:00:00Z",
+        "expires_at": "2026-12-04T22:00:00Z",
+        "revoked_at": null,
+        "project_bindings": [
+          {
+            "application_project_id": "project-a",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "name": "asa-service-registration-closed",
+      "definition": "AsaServiceRegistration",
+      "value": {
+        "registration_id": "asa-registration",
+        "certificate_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "deployment_id": "deployment-a",
+        "environment_id": "dev",
+        "service_role": "asa-service",
+        "instance_id": "asa-instance",
+        "tenant_id": "tenant-a",
+        "audience": "aep",
+        "revision": 1,
+        "created_at": "2026-12-04T00:00:00Z",
+        "expires_at": "2026-12-04T22:00:00Z",
+        "revoked_at": null,
+        "project_bindings": [
+          {
+            "application_project_id": "project-a",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          }
+        ],
+        "unapproved": true
+      },
+      "valid": false
+    },
+    {
+      "name": "asa-no-authoring-grant",
+      "definition": "AsaServiceRegistration",
+      "value": {
+        "registration_id": "asa-registration",
+        "certificate_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "deployment_id": "deployment-a",
+        "environment_id": "dev",
+        "service_role": "asa-service",
+        "instance_id": "asa-instance",
+        "tenant_id": "tenant-a",
+        "audience": "aep",
+        "revision": 1,
+        "created_at": "2026-12-04T00:00:00Z",
+        "expires_at": "2026-12-04T22:00:00Z",
+        "revoked_at": null,
+        "project_bindings": [
+          {
+            "application_project_id": "project-a",
+            "allowed_operations": [
+              "create_project_agent"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "asa-no-lifecycle-identity",
+      "definition": "AsaServiceRegistration",
+      "value": {
+        "registration_id": "asa-registration",
+        "certificate_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "deployment_id": "deployment-a",
+        "environment_id": "dev",
+        "service_role": "lifecycle-jobs",
+        "instance_id": "asa-instance",
+        "tenant_id": "tenant-a",
+        "audience": "aep",
+        "revision": 1,
+        "created_at": "2026-12-04T00:00:00Z",
+        "expires_at": "2026-12-04T22:00:00Z",
+        "revoked_at": null,
+        "project_bindings": [
+          {
+            "application_project_id": "project-a",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "asa-project-grant-bound",
+      "definition": "AsaServiceRegistration",
+      "value": {
+        "registration_id": "asa-registration",
+        "certificate_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "deployment_id": "deployment-a",
+        "environment_id": "dev",
+        "service_role": "asa-service",
+        "instance_id": "asa-instance",
+        "tenant_id": "tenant-a",
+        "audience": "aep",
+        "revision": 1,
+        "created_at": "2026-12-04T00:00:00Z",
+        "expires_at": "2026-12-04T22:00:00Z",
+        "revoked_at": null,
+        "project_bindings": [
+          {
+            "application_project_id": "project-0",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-1",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-2",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-3",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-4",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-5",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-6",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-7",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-8",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-9",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-10",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-11",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-12",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-13",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-14",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-15",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-16",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-17",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-18",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-19",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-20",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-21",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-22",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-23",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-24",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-25",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-26",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-27",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-28",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-29",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-30",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-31",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-32",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-33",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-34",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-35",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-36",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-37",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-38",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-39",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-40",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-41",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-42",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-43",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-44",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-45",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-46",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-47",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-48",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-49",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-50",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-51",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-52",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-53",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-54",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-55",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-56",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-57",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-58",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-59",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-60",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-61",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-62",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-63",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-64",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-65",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-66",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-67",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-68",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-69",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-70",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-71",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-72",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-73",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-74",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-75",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-76",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-77",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-78",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-79",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-80",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-81",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-82",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-83",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-84",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-85",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-86",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-87",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-88",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-89",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-90",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-91",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-92",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-93",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-94",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-95",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-96",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-97",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-98",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-99",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          },
+          {
+            "application_project_id": "project-100",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          }
+        ]
+      },
+      "valid": false
     }
   ],
   "budget_profile": {
@@ -3447,5 +4824,2791 @@
         "AEP_BUDGET_ORDER"
       ]
     }
-  ]
+  ],
+  "asa_boundary": {
+    "evidence_boundary": "Declared synthetic observations only; no TLS, signature, authorization, HTTP, database, concurrency or runtime qualification. Existing finite WorkAuthorization path remains required for autonomous work and is not represented by a fabricated human.",
+    "base": {
+      "caller": "asa-service",
+      "listener": "private-cert-required",
+      "operation": "create_project_run",
+      "now": "2026-12-04T12:00:00Z",
+      "session_current": false,
+      "origin_valid": false,
+      "csrf_valid": false,
+      "peer_ca_verified": true,
+      "peer_certificate_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "identity_header_present": false,
+      "synthetic_session_present": false,
+      "registration": {
+        "registration_id": "asa-registration",
+        "certificate_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "deployment_id": "deployment-a",
+        "environment_id": "dev",
+        "service_role": "asa-service",
+        "instance_id": "asa-instance",
+        "tenant_id": "tenant-a",
+        "audience": "aep",
+        "revision": 1,
+        "created_at": "2026-12-04T00:00:00Z",
+        "expires_at": "2026-12-04T22:00:00Z",
+        "revoked_at": null,
+        "project_bindings": [
+          {
+            "application_project_id": "project-a",
+            "allowed_operations": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ],
+            "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+          }
+        ]
+      },
+      "selection": {
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "environment_id": "dev",
+        "deployment_id": "deployment-a",
+        "revision": 1,
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "model_bindings": [
+          {
+            "slot_id": "root",
+            "role": "root",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "investigation"
+          },
+          {
+            "slot_id": "reviewer",
+            "role": "reviewer",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "review"
+          },
+          {
+            "slot_id": "verifier",
+            "role": "verifier",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "verification"
+          }
+        ],
+        "budget_profile_id": "small",
+        "expires_at": "2026-12-04T23:00:00Z"
+      },
+      "signed_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac",
+      "current_registration_revision": 1,
+      "certificate_not_before": "2026-12-03T00:00:00Z",
+      "certificate_not_after": "2026-12-05T00:00:00Z",
+      "policy_expires_at": "2026-12-05T00:00:00Z",
+      "scope": {
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "environment_id": "dev",
+        "deployment_id": "deployment-a"
+      },
+      "request": {
+        "objective": "Synthetic task",
+        "entry_point": "support_agent",
+        "budget_profile_id": "small",
+        "agent_definition_id": "agent-a",
+        "agent_revision": 1,
+        "support_case": {
+          "case_id": "case-example",
+          "case_generation": 1,
+          "admission_command_id": "investigate-example"
+        },
+        "model_bindings": [
+          {
+            "slot_id": "root",
+            "role": "root",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": null,
+            "selection": null,
+            "purpose": "investigation"
+          },
+          {
+            "slot_id": "reviewer",
+            "role": "reviewer",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "review"
+          },
+          {
+            "slot_id": "verifier",
+            "role": "verifier",
+            "agent_definition_id": "agent-a",
+            "agent_revision": 1,
+            "parent_slot_id": "root",
+            "selection": null,
+            "purpose": "verification"
+          }
+        ],
+        "workspace": null
+      },
+      "invocation": {
+        "kind": "investigate",
+        "command_id": "investigate-example",
+        "case_id": "case-example",
+        "generation": 1,
+        "tenant_id": "tenant-a",
+        "application_project_id": "project-a",
+        "principal_id": "human-a",
+        "identity_lease_expires_at": "2026-12-04T13:00:00Z",
+        "source_grant_revision": 3,
+        "authorization_revision": 7,
+        "asa_service_registration_id": "asa-registration"
+      },
+      "current_case_generation": 1,
+      "current_human_principal": "human-a",
+      "current_source_grant_revision": 3,
+      "current_human_authorization_revision": 7,
+      "source_access": true,
+      "human_permissions": [
+        "chat.use",
+        "case.read",
+        "case.contribute",
+        "task.start",
+        "task.cancel"
+      ],
+      "slot_command_id": "investigate-example",
+      "slot_state": "pending",
+      "canceled": false,
+      "case_budget": {
+        "limit": 1000,
+        "spent": 200,
+        "held": 100
+      },
+      "requested_budget": 10,
+      "transport_command_id": "investigate-example",
+      "new_run_count": 1,
+      "target_run_command_id": "investigate-example",
+      "existing_run_id": null,
+      "response_run_id": "run-one",
+      "control_command_registration_id": "asa-registration",
+      "audit_registration_id": "asa-registration",
+      "current_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac",
+      "current_human_lease_expires_at": "2026-12-04T13:00:00Z",
+      "case_access": true,
+      "receipt_origin_kind": "investigate",
+      "receipt_origin_principal_id": "human-a",
+      "receipt_origin_registration_id": "asa-registration"
+    },
+    "cases": [
+      {
+        "name": "asa-current-grant-and-original-human",
+        "mutations": [],
+        "expected_codes": []
+      },
+      {
+        "name": "asa-public-listener-rejected",
+        "mutations": [
+          {
+            "path": [
+              "listener"
+            ],
+            "value": "public-session"
+          }
+        ],
+        "expected_codes": [
+          "ASA_SERVICE_IDENTITY"
+        ]
+      },
+      {
+        "name": "asa-unverified-ca-rejected",
+        "mutations": [
+          {
+            "path": [
+              "peer_ca_verified"
+            ],
+            "value": false
+          }
+        ],
+        "expected_codes": [
+          "ASA_SERVICE_IDENTITY"
+        ]
+      },
+      {
+        "name": "asa-wrong-certificate",
+        "mutations": [
+          {
+            "path": [
+              "peer_certificate_sha256"
+            ],
+            "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ],
+        "expected_codes": [
+          "ASA_SERVICE_IDENTITY"
+        ]
+      },
+      {
+        "name": "asa-header-spoof-rejected",
+        "mutations": [
+          {
+            "path": [
+              "identity_header_present"
+            ],
+            "value": true
+          }
+        ],
+        "expected_codes": [
+          "ASA_SERVICE_IDENTITY"
+        ]
+      },
+      {
+        "name": "asa-no-synthetic-session",
+        "mutations": [
+          {
+            "path": [
+              "synthetic_session_present"
+            ],
+            "value": true
+          }
+        ],
+        "expected_codes": [
+          "ASA_SERVICE_IDENTITY"
+        ]
+      },
+      {
+        "name": "lifecycle-registration-not-asa",
+        "mutations": [
+          {
+            "path": [
+              "registration",
+              "service_role"
+            ],
+            "value": "lifecycle-jobs"
+          }
+        ],
+        "expected_codes": [
+          "ASA_SERVICE_IDENTITY"
+        ]
+      },
+      {
+        "name": "asa-wrong-audience",
+        "mutations": [
+          {
+            "path": [
+              "registration",
+              "audience"
+            ],
+            "value": "other"
+          }
+        ],
+        "expected_codes": [
+          "ASA_SERVICE_IDENTITY"
+        ]
+      },
+      {
+        "name": "asa-expired-registration",
+        "mutations": [
+          {
+            "path": [
+              "registration",
+              "expires_at"
+            ],
+            "value": "2026-12-04T11:00:00Z"
+          }
+        ],
+        "expected_codes": [
+          "ASA_REGISTRATION_CURRENT"
+        ]
+      },
+      {
+        "name": "asa-same-socket-revocation",
+        "mutations": [
+          {
+            "path": [
+              "registration",
+              "revoked_at"
+            ],
+            "value": "2026-12-04T11:00:00Z"
+          }
+        ],
+        "expected_codes": [
+          "ASA_REGISTRATION_CURRENT"
+        ]
+      },
+      {
+        "name": "asa-stale-registration-generation",
+        "mutations": [
+          {
+            "path": [
+              "current_registration_revision"
+            ],
+            "value": 2
+          }
+        ],
+        "expected_codes": [
+          "ASA_REGISTRATION_CURRENT"
+        ]
+      },
+      {
+        "name": "asa-registration-longer-than-24h",
+        "mutations": [
+          {
+            "path": [
+              "registration",
+              "created_at"
+            ],
+            "value": "2026-12-03T00:00:00Z"
+          }
+        ],
+        "expected_codes": [
+          "ASA_REGISTRATION_CURRENT"
+        ]
+      },
+      {
+        "name": "asa-certificate-expired",
+        "mutations": [
+          {
+            "path": [
+              "certificate_not_after"
+            ],
+            "value": "2026-12-04T11:00:00Z"
+          }
+        ],
+        "expected_codes": [
+          "ASA_REGISTRATION_CURRENT"
+        ]
+      },
+      {
+        "name": "asa-registration-policy-expired",
+        "mutations": [
+          {
+            "path": [
+              "policy_expires_at"
+            ],
+            "value": "2026-12-04T11:00:00Z"
+          }
+        ],
+        "expected_codes": [
+          "ASA_REGISTRATION_CURRENT"
+        ]
+      },
+      {
+        "name": "asa-foreign-tenant",
+        "mutations": [
+          {
+            "path": [
+              "registration",
+              "tenant_id"
+            ],
+            "value": "tenant-b"
+          }
+        ],
+        "expected_codes": [
+          "ASA_SCOPE"
+        ]
+      },
+      {
+        "name": "asa-foreign-project",
+        "mutations": [
+          {
+            "path": [
+              "registration",
+              "project_bindings"
+            ],
+            "value": [
+              {
+                "application_project_id": "project-b",
+                "allowed_operations": [
+                  "create_project_run",
+                  "get_project_run",
+                  "cancel_project_run"
+                ],
+                "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+              }
+            ]
+          }
+        ],
+        "expected_codes": [
+          "ASA_OPERATION",
+          "ASA_PROJECT_GRANT",
+          "ASA_SELECTION"
+        ]
+      },
+      {
+        "name": "asa-duplicate-project-grant",
+        "mutations": [
+          {
+            "path": [
+              "registration",
+              "project_bindings"
+            ],
+            "value": [
+              {
+                "application_project_id": "project-a",
+                "allowed_operations": [
+                  "create_project_run",
+                  "get_project_run",
+                  "cancel_project_run"
+                ],
+                "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+              },
+              {
+                "application_project_id": "project-a",
+                "allowed_operations": [
+                  "get_project_run"
+                ],
+                "execution_selection_digest": "2642637781993d159ac742385e46bdb984ef4d0d7fa79df78f611854ad8bc8ac"
+              }
+            ]
+          }
+        ],
+        "expected_codes": [
+          "ASA_OPERATION",
+          "ASA_PROJECT_GRANT",
+          "ASA_SELECTION"
+        ]
+      },
+      {
+        "name": "asa-definition-authoring-denied",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "create_project_agent"
+          }
+        ],
+        "expected_codes": [
+          "ASA_OPERATION"
+        ]
+      },
+      {
+        "name": "asa-ungranted-operation",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "steer_project_run"
+          }
+        ],
+        "expected_codes": [
+          "ASA_OPERATION"
+        ]
+      },
+      {
+        "name": "asa-unapproved-selection",
+        "mutations": [
+          {
+            "path": [
+              "signed_selection_digest"
+            ],
+            "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ],
+        "expected_codes": [
+          "ASA_SELECTION"
+        ]
+      },
+      {
+        "name": "asa-selection-request-drift",
+        "mutations": [
+          {
+            "path": [
+              "request",
+              "agent_revision"
+            ],
+            "value": 2
+          }
+        ],
+        "expected_codes": [
+          "ASA_SELECTION_REQUEST"
+        ]
+      },
+      {
+        "name": "asa-forged-standalone-origin",
+        "mutations": [
+          {
+            "path": [
+              "request",
+              "entry_point"
+            ],
+            "value": "project_run"
+          },
+          {
+            "path": [
+              "request",
+              "support_case"
+            ],
+            "value": null
+          }
+        ],
+        "expected_codes": [
+          "ASA_ORIGIN"
+        ]
+      },
+      {
+        "name": "asa-foreign-admission-command",
+        "mutations": [
+          {
+            "path": [
+              "request",
+              "support_case",
+              "admission_command_id"
+            ],
+            "value": "other"
+          }
+        ],
+        "expected_codes": [
+          "ASA_INVOCATION"
+        ]
+      },
+      {
+        "name": "asa-stale-case-generation",
+        "mutations": [
+          {
+            "path": [
+              "current_case_generation"
+            ],
+            "value": 2
+          }
+        ],
+        "expected_codes": [
+          "ASA_INVOCATION"
+        ]
+      },
+      {
+        "name": "asa-occupied-slot-different-command",
+        "mutations": [
+          {
+            "path": [
+              "slot_command_id"
+            ],
+            "value": "other"
+          }
+        ],
+        "expected_codes": [
+          "ASA_INVOCATION"
+        ]
+      },
+      {
+        "name": "asa-not-an-investigate-command",
+        "mutations": [
+          {
+            "path": [
+              "invocation",
+              "kind"
+            ],
+            "value": "message"
+          }
+        ],
+        "expected_codes": [
+          "ASA_INVOCATION"
+        ]
+      },
+      {
+        "name": "asa-expired-original-human-lease",
+        "mutations": [
+          {
+            "path": [
+              "invocation",
+              "identity_lease_expires_at"
+            ],
+            "value": "2026-12-04T11:00:00Z"
+          }
+        ],
+        "expected_codes": [
+          "ASA_HUMAN_AUTHORITY"
+        ]
+      },
+      {
+        "name": "asa-revoked-source-grant",
+        "mutations": [
+          {
+            "path": [
+              "current_source_grant_revision"
+            ],
+            "value": 4
+          }
+        ],
+        "expected_codes": [
+          "ASA_HUMAN_AUTHORITY"
+        ]
+      },
+      {
+        "name": "asa-revoked-human-grant",
+        "mutations": [
+          {
+            "path": [
+              "current_human_authorization_revision"
+            ],
+            "value": 8
+          }
+        ],
+        "expected_codes": [
+          "ASA_HUMAN_AUTHORITY"
+        ]
+      },
+      {
+        "name": "asa-denied-source",
+        "mutations": [
+          {
+            "path": [
+              "source_access"
+            ],
+            "value": false
+          }
+        ],
+        "expected_codes": [
+          "ASA_HUMAN_AUTHORITY"
+        ]
+      },
+      {
+        "name": "asa-service-cert-without-task-start",
+        "mutations": [
+          {
+            "path": [
+              "human_permissions"
+            ],
+            "value": [
+              "case.contribute",
+              "chat.use"
+            ]
+          }
+        ],
+        "expected_codes": [
+          "ASA_HUMAN_AUTHORITY"
+        ]
+      },
+      {
+        "name": "asa-cannot-replace-human",
+        "mutations": [
+          {
+            "path": [
+              "current_human_principal"
+            ],
+            "value": "asa-instance"
+          }
+        ],
+        "expected_codes": [
+          "ASA_HUMAN_AUTHORITY"
+        ]
+      },
+      {
+        "name": "asa-cancel-before-bind",
+        "mutations": [
+          {
+            "path": [
+              "canceled"
+            ],
+            "value": true
+          }
+        ],
+        "expected_codes": [
+          "ASA_INVOCATION_FENCE"
+        ]
+      },
+      {
+        "name": "asa-lost-reply-same-command",
+        "mutations": [
+          {
+            "path": [
+              "slot_state"
+            ],
+            "value": "reconciliation_required"
+          },
+          {
+            "path": [
+              "new_run_count"
+            ],
+            "value": 0
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "asa-new-key-cannot-replace-semantic-command",
+        "mutations": [
+          {
+            "path": [
+              "transport_command_id"
+            ],
+            "value": "new-command"
+          }
+        ],
+        "expected_codes": [
+          "ASA_SEMANTIC_DUPLICATE"
+        ]
+      },
+      {
+        "name": "asa-concurrent-duplicate-run-denied",
+        "mutations": [
+          {
+            "path": [
+              "new_run_count"
+            ],
+            "value": 2
+          }
+        ],
+        "expected_codes": [
+          "ASA_SEMANTIC_DUPLICATE"
+        ]
+      },
+      {
+        "name": "asa-exhausted-same-reopen-budget-denies-investigate",
+        "mutations": [
+          {
+            "path": [
+              "case_budget",
+              "limit"
+            ],
+            "value": 300
+          }
+        ],
+        "expected_codes": [
+          "ASA_BUDGET"
+        ]
+      },
+      {
+        "name": "asa-unknown-held-reservations-conserved",
+        "mutations": [
+          {
+            "path": [
+              "case_budget",
+              "held"
+            ],
+            "value": 800
+          }
+        ],
+        "expected_codes": [
+          "ASA_BUDGET"
+        ]
+      },
+      {
+        "name": "asa-authorized-bound-run-read",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "get_project_run"
+          },
+          {
+            "path": [
+              "slot_state"
+            ],
+            "value": "bound"
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "asa-foreign-run-read",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "get_project_run"
+          },
+          {
+            "path": [
+              "target_run_command_id"
+            ],
+            "value": "other"
+          }
+        ],
+        "expected_codes": [
+          "ASA_FOREIGN_RUN"
+        ]
+      },
+      {
+        "name": "unknown-caller-rejected",
+        "mutations": [
+          {
+            "path": [
+              "caller"
+            ],
+            "value": "controller"
+          }
+        ],
+        "expected_codes": [
+          "ASA_CALLER"
+        ]
+      },
+      {
+        "name": "browser-standalone-current",
+        "mutations": [
+          {
+            "path": [
+              "caller"
+            ],
+            "value": "browser"
+          },
+          {
+            "path": [
+              "listener"
+            ],
+            "value": "public-session"
+          },
+          {
+            "path": [
+              "session_current"
+            ],
+            "value": true
+          },
+          {
+            "path": [
+              "origin_valid"
+            ],
+            "value": true
+          },
+          {
+            "path": [
+              "csrf_valid"
+            ],
+            "value": true
+          },
+          {
+            "path": [
+              "request",
+              "entry_point"
+            ],
+            "value": "project_run"
+          },
+          {
+            "path": [
+              "request",
+              "support_case"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "human_permissions"
+            ],
+            "value": [
+              "project.runs.create",
+              "project.models.use",
+              "project.agents.read"
+            ]
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "browser-cannot-claim-support",
+        "mutations": [
+          {
+            "path": [
+              "caller"
+            ],
+            "value": "browser"
+          },
+          {
+            "path": [
+              "listener"
+            ],
+            "value": "public-session"
+          },
+          {
+            "path": [
+              "session_current"
+            ],
+            "value": true
+          },
+          {
+            "path": [
+              "origin_valid"
+            ],
+            "value": true
+          },
+          {
+            "path": [
+              "csrf_valid"
+            ],
+            "value": true
+          },
+          {
+            "path": [
+              "request",
+              "entry_point"
+            ],
+            "value": "project_run"
+          },
+          {
+            "path": [
+              "request",
+              "support_case"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "human_permissions"
+            ],
+            "value": [
+              "project.runs.create",
+              "project.models.use",
+              "project.agents.read"
+            ]
+          },
+          {
+            "path": [
+              "request",
+              "entry_point"
+            ],
+            "value": "support_agent"
+          },
+          {
+            "path": [
+              "request",
+              "support_case"
+            ],
+            "value": {
+              "case_id": "case-example",
+              "case_generation": 1,
+              "admission_command_id": "investigate-example"
+            }
+          }
+        ],
+        "expected_codes": [
+          "ASA_ORIGIN"
+        ]
+      },
+      {
+        "name": "browser-csrf-still-required",
+        "mutations": [
+          {
+            "path": [
+              "caller"
+            ],
+            "value": "browser"
+          },
+          {
+            "path": [
+              "listener"
+            ],
+            "value": "public-session"
+          },
+          {
+            "path": [
+              "session_current"
+            ],
+            "value": true
+          },
+          {
+            "path": [
+              "origin_valid"
+            ],
+            "value": true
+          },
+          {
+            "path": [
+              "csrf_valid"
+            ],
+            "value": true
+          },
+          {
+            "path": [
+              "request",
+              "entry_point"
+            ],
+            "value": "project_run"
+          },
+          {
+            "path": [
+              "request",
+              "support_case"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "human_permissions"
+            ],
+            "value": [
+              "project.runs.create",
+              "project.models.use",
+              "project.agents.read"
+            ]
+          },
+          {
+            "path": [
+              "csrf_valid"
+            ],
+            "value": false
+          }
+        ],
+        "expected_codes": [
+          "ASA_BROWSER_AUTH"
+        ]
+      },
+      {
+        "name": "browser-origin-still-required",
+        "mutations": [
+          {
+            "path": [
+              "caller"
+            ],
+            "value": "browser"
+          },
+          {
+            "path": [
+              "listener"
+            ],
+            "value": "public-session"
+          },
+          {
+            "path": [
+              "session_current"
+            ],
+            "value": true
+          },
+          {
+            "path": [
+              "origin_valid"
+            ],
+            "value": true
+          },
+          {
+            "path": [
+              "csrf_valid"
+            ],
+            "value": true
+          },
+          {
+            "path": [
+              "request",
+              "entry_point"
+            ],
+            "value": "project_run"
+          },
+          {
+            "path": [
+              "request",
+              "support_case"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "human_permissions"
+            ],
+            "value": [
+              "project.runs.create",
+              "project.models.use",
+              "project.agents.read"
+            ]
+          },
+          {
+            "path": [
+              "origin_valid"
+            ],
+            "value": false
+          }
+        ],
+        "expected_codes": [
+          "ASA_BROWSER_AUTH"
+        ]
+      },
+      {
+        "name": "browser-session-still-required",
+        "mutations": [
+          {
+            "path": [
+              "caller"
+            ],
+            "value": "browser"
+          },
+          {
+            "path": [
+              "listener"
+            ],
+            "value": "public-session"
+          },
+          {
+            "path": [
+              "session_current"
+            ],
+            "value": true
+          },
+          {
+            "path": [
+              "origin_valid"
+            ],
+            "value": true
+          },
+          {
+            "path": [
+              "csrf_valid"
+            ],
+            "value": true
+          },
+          {
+            "path": [
+              "request",
+              "entry_point"
+            ],
+            "value": "project_run"
+          },
+          {
+            "path": [
+              "request",
+              "support_case"
+            ],
+            "value": null
+          },
+          {
+            "path": [
+              "human_permissions"
+            ],
+            "value": [
+              "project.runs.create",
+              "project.models.use",
+              "project.agents.read"
+            ]
+          },
+          {
+            "path": [
+              "session_current"
+            ],
+            "value": false
+          }
+        ],
+        "expected_codes": [
+          "ASA_BROWSER_AUTH"
+        ]
+      },
+      {
+        "name": "asa-other-same-project-registration-denied",
+        "mutations": [
+          {
+            "path": [
+              "registration",
+              "registration_id"
+            ],
+            "value": "other-asa"
+          },
+          {
+            "path": [
+              "registration",
+              "certificate_sha256"
+            ],
+            "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          {
+            "path": [
+              "peer_certificate_sha256"
+            ],
+            "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ],
+        "expected_codes": [
+          "ASA_INVOCATION"
+        ]
+      },
+      {
+        "name": "asa-replay-existing-run-no-second-allocation",
+        "mutations": [
+          {
+            "path": [
+              "existing_run_id"
+            ],
+            "value": "run-one"
+          },
+          {
+            "path": [
+              "slot_state"
+            ],
+            "value": "bound"
+          },
+          {
+            "path": [
+              "new_run_count"
+            ],
+            "value": 0
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "asa-replay-cannot-create-second-run",
+        "mutations": [
+          {
+            "path": [
+              "existing_run_id"
+            ],
+            "value": "run-one"
+          }
+        ],
+        "expected_codes": [
+          "ASA_SEMANTIC_DUPLICATE"
+        ]
+      },
+      {
+        "name": "asa-replay-cannot-return-different-run",
+        "mutations": [
+          {
+            "path": [
+              "existing_run_id"
+            ],
+            "value": "run-one"
+          },
+          {
+            "path": [
+              "new_run_count"
+            ],
+            "value": 0
+          },
+          {
+            "path": [
+              "response_run_id"
+            ],
+            "value": "run-two"
+          }
+        ],
+        "expected_codes": [
+          "ASA_SEMANTIC_DUPLICATE"
+        ]
+      },
+      {
+        "name": "asa-replay-current-revocation-denied",
+        "mutations": [
+          {
+            "path": [
+              "existing_run_id"
+            ],
+            "value": "run-one"
+          },
+          {
+            "path": [
+              "new_run_count"
+            ],
+            "value": 0
+          },
+          {
+            "path": [
+              "registration",
+              "revoked_at"
+            ],
+            "value": "2026-12-04T11:00:00Z"
+          }
+        ],
+        "expected_codes": [
+          "ASA_REGISTRATION_CURRENT"
+        ]
+      },
+      {
+        "name": "asa-replay-current-human-lease-denied",
+        "mutations": [
+          {
+            "path": [
+              "existing_run_id"
+            ],
+            "value": "run-one"
+          },
+          {
+            "path": [
+              "new_run_count"
+            ],
+            "value": 0
+          },
+          {
+            "path": [
+              "invocation",
+              "identity_lease_expires_at"
+            ],
+            "value": "2026-12-04T11:00:00Z"
+          }
+        ],
+        "expected_codes": [
+          "ASA_HUMAN_AUTHORITY"
+        ]
+      },
+      {
+        "name": "asa-service-cancel-records-actual-caller",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "cancel_project_run"
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "asa-service-cancel-missing-command-origin",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "cancel_project_run"
+          },
+          {
+            "path": [
+              "control_command_registration_id"
+            ],
+            "value": null
+          }
+        ],
+        "expected_codes": [
+          "ASA_CALLER_AUDIT"
+        ]
+      },
+      {
+        "name": "asa-service-cancel-impersonated-audit",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "cancel_project_run"
+          },
+          {
+            "path": [
+              "audit_registration_id"
+            ],
+            "value": "other-asa"
+          }
+        ],
+        "expected_codes": [
+          "ASA_CALLER_AUDIT"
+        ]
+      },
+      {
+        "name": "asa-autonomous-no-fabricated-human",
+        "mutations": [
+          {
+            "path": [
+              "invocation",
+              "principal_id"
+            ],
+            "value": null
+          }
+        ],
+        "expected_codes": [
+          "ASA_HUMAN_AUTHORITY"
+        ]
+      },
+      {
+        "name": "expired-work-lease-current-get_project_run",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "get_project_run"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ]
+          },
+          {
+            "path": [
+              "invocation",
+              "identity_lease_expires_at"
+            ],
+            "value": "2026-12-04T11:00:00Z"
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "historical-generation-current-get_project_run",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "get_project_run"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ]
+          },
+          {
+            "path": [
+              "current_case_generation"
+            ],
+            "value": 2
+          },
+          {
+            "path": [
+              "slot_command_id"
+            ],
+            "value": "new-investigation"
+          },
+          {
+            "path": [
+              "slot_state"
+            ],
+            "value": "quiescent"
+          },
+          {
+            "path": [
+              "current_selection_digest"
+            ],
+            "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "expired-current-registration-get_project_run",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "get_project_run"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ]
+          },
+          {
+            "path": [
+              "registration",
+              "expires_at"
+            ],
+            "value": "2026-12-04T11:00:00Z"
+          }
+        ],
+        "expected_codes": [
+          "ASA_REGISTRATION_CURRENT"
+        ]
+      },
+      {
+        "name": "expired-work-lease-current-get_command_receipt",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "get_command_receipt"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run",
+              "get_command_receipt"
+            ]
+          },
+          {
+            "path": [
+              "invocation",
+              "identity_lease_expires_at"
+            ],
+            "value": "2026-12-04T11:00:00Z"
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "historical-generation-current-get_command_receipt",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "get_command_receipt"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run",
+              "get_command_receipt"
+            ]
+          },
+          {
+            "path": [
+              "current_case_generation"
+            ],
+            "value": 2
+          },
+          {
+            "path": [
+              "slot_command_id"
+            ],
+            "value": "new-investigation"
+          },
+          {
+            "path": [
+              "slot_state"
+            ],
+            "value": "quiescent"
+          },
+          {
+            "path": [
+              "current_selection_digest"
+            ],
+            "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "expired-current-registration-get_command_receipt",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "get_command_receipt"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run",
+              "get_command_receipt"
+            ]
+          },
+          {
+            "path": [
+              "registration",
+              "expires_at"
+            ],
+            "value": "2026-12-04T11:00:00Z"
+          }
+        ],
+        "expected_codes": [
+          "ASA_REGISTRATION_CURRENT"
+        ]
+      },
+      {
+        "name": "expired-work-lease-current-cancel_project_run",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "cancel_project_run"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ]
+          },
+          {
+            "path": [
+              "invocation",
+              "identity_lease_expires_at"
+            ],
+            "value": "2026-12-04T11:00:00Z"
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "historical-generation-current-cancel_project_run",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "cancel_project_run"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ]
+          },
+          {
+            "path": [
+              "current_case_generation"
+            ],
+            "value": 2
+          },
+          {
+            "path": [
+              "slot_command_id"
+            ],
+            "value": "new-investigation"
+          },
+          {
+            "path": [
+              "slot_state"
+            ],
+            "value": "quiescent"
+          },
+          {
+            "path": [
+              "current_selection_digest"
+            ],
+            "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "expired-current-registration-cancel_project_run",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "cancel_project_run"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ]
+          },
+          {
+            "path": [
+              "registration",
+              "expires_at"
+            ],
+            "value": "2026-12-04T11:00:00Z"
+          }
+        ],
+        "expected_codes": [
+          "ASA_REGISTRATION_CURRENT"
+        ]
+      },
+      {
+        "name": "expired-work-lease-denies-submit_run_input",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "submit_run_input"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run",
+              "submit_run_input"
+            ]
+          },
+          {
+            "path": [
+              "invocation",
+              "identity_lease_expires_at"
+            ],
+            "value": "2026-12-04T11:00:00Z"
+          }
+        ],
+        "expected_codes": [
+          "ASA_HUMAN_AUTHORITY"
+        ]
+      },
+      {
+        "name": "expired-work-lease-denies-steer_project_run",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "steer_project_run"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run",
+              "steer_project_run"
+            ]
+          },
+          {
+            "path": [
+              "invocation",
+              "identity_lease_expires_at"
+            ],
+            "value": "2026-12-04T11:00:00Z"
+          }
+        ],
+        "expected_codes": [
+          "ASA_HUMAN_AUTHORITY"
+        ]
+      },
+      {
+        "name": "current-reader-only-get_project_run",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "get_project_run"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ]
+          },
+          {
+            "path": [
+              "current_human_principal"
+            ],
+            "value": "current-authorized-reader"
+          },
+          {
+            "path": [
+              "human_permissions"
+            ],
+            "value": [
+              "case.read"
+            ]
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "missing-current-permission-get_project_run",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "get_project_run"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ]
+          },
+          {
+            "path": [
+              "human_permissions"
+            ],
+            "value": []
+          }
+        ],
+        "expected_codes": [
+          "ASA_HUMAN_AUTHORITY"
+        ]
+      },
+      {
+        "name": "expired-current-reader-get_project_run",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "get_project_run"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ]
+          },
+          {
+            "path": [
+              "current_human_lease_expires_at"
+            ],
+            "value": "2026-12-04T11:00:00Z"
+          }
+        ],
+        "expected_codes": [
+          "ASA_HUMAN_AUTHORITY"
+        ]
+      },
+      {
+        "name": "denied-current-case-get_project_run",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "get_project_run"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ]
+          },
+          {
+            "path": [
+              "case_access"
+            ],
+            "value": false
+          }
+        ],
+        "expected_codes": [
+          "ASA_HUMAN_AUTHORITY"
+        ]
+      },
+      {
+        "name": "current-reader-only-cancel_project_run",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "cancel_project_run"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ]
+          },
+          {
+            "path": [
+              "current_human_principal"
+            ],
+            "value": "current-authorized-reader"
+          },
+          {
+            "path": [
+              "human_permissions"
+            ],
+            "value": [
+              "task.cancel"
+            ]
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "missing-current-permission-cancel_project_run",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "cancel_project_run"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ]
+          },
+          {
+            "path": [
+              "human_permissions"
+            ],
+            "value": []
+          }
+        ],
+        "expected_codes": [
+          "ASA_HUMAN_AUTHORITY"
+        ]
+      },
+      {
+        "name": "expired-current-reader-cancel_project_run",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "cancel_project_run"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ]
+          },
+          {
+            "path": [
+              "current_human_lease_expires_at"
+            ],
+            "value": "2026-12-04T11:00:00Z"
+          }
+        ],
+        "expected_codes": [
+          "ASA_HUMAN_AUTHORITY"
+        ]
+      },
+      {
+        "name": "denied-current-case-cancel_project_run",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "cancel_project_run"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ]
+          },
+          {
+            "path": [
+              "case_access"
+            ],
+            "value": false
+          }
+        ],
+        "expected_codes": [
+          "ASA_HUMAN_AUTHORITY"
+        ]
+      },
+      {
+        "name": "receipt-wrong-original-actor",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "get_command_receipt"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run",
+              "get_command_receipt"
+            ]
+          },
+          {
+            "path": [
+              "current_human_principal"
+            ],
+            "value": "another-reader"
+          }
+        ],
+        "expected_codes": [
+          "ASA_HUMAN_AUTHORITY"
+        ]
+      },
+      {
+        "name": "receipt-requires-current-origin-policy",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "get_command_receipt"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run",
+              "get_command_receipt"
+            ]
+          },
+          {
+            "path": [
+              "human_permissions"
+            ],
+            "value": [
+              "case.read"
+            ]
+          }
+        ],
+        "expected_codes": [
+          "ASA_HUMAN_AUTHORITY"
+        ]
+      },
+      {
+        "name": "receipt-wrong-origin-registration",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "get_command_receipt"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run",
+              "get_command_receipt"
+            ]
+          },
+          {
+            "path": [
+              "receipt_origin_registration_id"
+            ],
+            "value": "other-asa"
+          }
+        ],
+        "expected_codes": [
+          "ASA_HUMAN_AUTHORITY"
+        ]
+      },
+      {
+        "name": "cancel-only-own-receipt-without-work-lease",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "get_command_receipt"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run",
+              "get_command_receipt"
+            ]
+          },
+          {
+            "path": [
+              "receipt_origin_kind"
+            ],
+            "value": "cancel"
+          },
+          {
+            "path": [
+              "human_permissions"
+            ],
+            "value": [
+              "task.cancel"
+            ]
+          },
+          {
+            "path": [
+              "invocation",
+              "identity_lease_expires_at"
+            ],
+            "value": "2026-12-04T11:00:00Z"
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "stale-signed-selection-create_project_run",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "create_project_run"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run"
+            ]
+          },
+          {
+            "path": [
+              "current_selection_digest"
+            ],
+            "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          {
+            "path": [
+              "target_agent_id"
+            ],
+            "value": "agent-a"
+          },
+          {
+            "path": [
+              "target_agent_revision"
+            ],
+            "value": 1
+          }
+        ],
+        "expected_codes": [
+          "ASA_SELECTION"
+        ]
+      },
+      {
+        "name": "stale-signed-selection-get_project_agent",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "get_project_agent"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run",
+              "get_project_agent"
+            ]
+          },
+          {
+            "path": [
+              "current_selection_digest"
+            ],
+            "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          {
+            "path": [
+              "target_agent_id"
+            ],
+            "value": "agent-a"
+          },
+          {
+            "path": [
+              "target_agent_revision"
+            ],
+            "value": 1
+          }
+        ],
+        "expected_codes": [
+          "ASA_SELECTION"
+        ]
+      },
+      {
+        "name": "approved-agent-exact-revision",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "get_project_agent"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run",
+              "get_project_agent"
+            ]
+          },
+          {
+            "path": [
+              "target_agent_id"
+            ],
+            "value": "agent-a"
+          },
+          {
+            "path": [
+              "target_agent_revision"
+            ],
+            "value": 1
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "metadata-foreign-agent",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "get_project_agent"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run",
+              "get_project_agent"
+            ]
+          },
+          {
+            "path": [
+              "target_agent_id"
+            ],
+            "value": "agent-other"
+          },
+          {
+            "path": [
+              "target_agent_revision"
+            ],
+            "value": 1
+          }
+        ],
+        "expected_codes": [
+          "ASA_AGENT_SCOPE"
+        ]
+      },
+      {
+        "name": "metadata-foreign-revision",
+        "mutations": [
+          {
+            "path": [
+              "operation"
+            ],
+            "value": "get_project_agent"
+          },
+          {
+            "path": [
+              "registration",
+              "project_bindings",
+              0,
+              "allowed_operations"
+            ],
+            "value": [
+              "create_project_run",
+              "get_project_run",
+              "cancel_project_run",
+              "get_project_agent"
+            ]
+          },
+          {
+            "path": [
+              "target_agent_id"
+            ],
+            "value": "agent-a"
+          },
+          {
+            "path": [
+              "target_agent_revision"
+            ],
+            "value": 2
+          }
+        ],
+        "expected_codes": [
+          "ASA_AGENT_SCOPE"
+        ]
+      }
+    ]
+  },
+  "ticket_boundary": {
+    "base": {
+      "kind": "create",
+      "before": {
+        "run_id": null,
+        "objective_revision": 1,
+        "case_budget": {
+          "limit": 300,
+          "spent": 200,
+          "held": 100
+        },
+        "investigation_command_id": null
+      },
+      "after": {
+        "run_id": null,
+        "objective_revision": 1,
+        "case_budget": {
+          "limit": 300,
+          "spent": 200,
+          "held": 100
+        }
+      },
+      "permissions": [
+        "chat.use",
+        "case.contribute",
+        "task.cancel"
+      ],
+      "source_access": true,
+      "aep_available": false,
+      "new_run_ids": [],
+      "new_agent_ids": [],
+      "execution_reservations": [],
+      "new_investigation_commands": [],
+      "expected_objective_revision": 1,
+      "receipt_status": 202,
+      "command_run_id": null
+    },
+    "cases": [
+      {
+        "name": "ticket-create-with-aep-unavailable",
+        "mutations": [],
+        "expected_codes": []
+      },
+      {
+        "name": "ticket-message-no-execution",
+        "mutations": [
+          {
+            "path": [
+              "kind"
+            ],
+            "value": "message"
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "ticket-reopen-exhausted-budget",
+        "mutations": [
+          {
+            "path": [
+              "kind"
+            ],
+            "value": "reopen"
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "ticket-contributor-no-run-steer",
+        "mutations": [
+          {
+            "path": [
+              "kind"
+            ],
+            "value": "steer"
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "ticket-cancel-without-run",
+        "mutations": [
+          {
+            "path": [
+              "kind"
+            ],
+            "value": "cancel"
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "ticket-no-run-resume-rejected",
+        "mutations": [
+          {
+            "path": [
+              "kind"
+            ],
+            "value": "resume_authorization"
+          }
+        ],
+        "expected_codes": [
+          "ASA_NO_ADMITTED_WORK"
+        ]
+      },
+      {
+        "name": "ticket-message-cannot-change-objective",
+        "mutations": [
+          {
+            "path": [
+              "kind"
+            ],
+            "value": "message"
+          },
+          {
+            "path": [
+              "after",
+              "objective_revision"
+            ],
+            "value": 2
+          }
+        ],
+        "expected_codes": [
+          "ASA_MESSAGE_OBJECTIVE"
+        ]
+      },
+      {
+        "name": "ticket-source-denial",
+        "mutations": [
+          {
+            "path": [
+              "source_access"
+            ],
+            "value": false
+          }
+        ],
+        "expected_codes": [
+          "ASA_TICKET_AUTHORITY"
+        ]
+      },
+      {
+        "name": "ticket-intake-cannot-create-agent",
+        "mutations": [
+          {
+            "path": [
+              "new_agent_ids"
+            ],
+            "value": [
+              "agent"
+            ]
+          }
+        ],
+        "expected_codes": [
+          "ASA_TICKET_EXECUTION"
+        ]
+      },
+      {
+        "name": "ticket-intake-cannot-reserve-execution",
+        "mutations": [
+          {
+            "path": [
+              "execution_reservations"
+            ],
+            "value": [
+              "reservation"
+            ]
+          }
+        ],
+        "expected_codes": [
+          "ASA_TICKET_EXECUTION"
+        ]
+      },
+      {
+        "name": "ticket-message-cannot-investigate",
+        "mutations": [
+          {
+            "path": [
+              "kind"
+            ],
+            "value": "message"
+          },
+          {
+            "path": [
+              "new_investigation_commands"
+            ],
+            "value": [
+              "investigate"
+            ]
+          }
+        ],
+        "expected_codes": [
+          "ASA_TICKET_EXECUTION"
+        ]
+      },
+      {
+        "name": "ticket-intake-cannot-fabricate-run",
+        "mutations": [
+          {
+            "path": [
+              "after",
+              "run_id"
+            ],
+            "value": "run"
+          },
+          {
+            "path": [
+              "command_run_id"
+            ],
+            "value": "run"
+          }
+        ],
+        "expected_codes": [
+          "ASA_TICKET_RUN"
+        ]
+      },
+      {
+        "name": "ticket-reopen-cannot-refill",
+        "mutations": [
+          {
+            "path": [
+              "kind"
+            ],
+            "value": "reopen"
+          },
+          {
+            "path": [
+              "after",
+              "case_budget",
+              "spent"
+            ],
+            "value": 0
+          }
+        ],
+        "expected_codes": [
+          "ASA_BUDGET_REFILL"
+        ]
+      },
+      {
+        "name": "ticket-steer-cas",
+        "mutations": [
+          {
+            "path": [
+              "kind"
+            ],
+            "value": "steer"
+          },
+          {
+            "path": [
+              "expected_objective_revision"
+            ],
+            "value": 2
+          }
+        ],
+        "expected_codes": [
+          "ASA_OBJECTIVE_CAS"
+        ]
+      },
+      {
+        "name": "ticket-live-run-steer-requires-execution",
+        "mutations": [
+          {
+            "path": [
+              "kind"
+            ],
+            "value": "steer"
+          },
+          {
+            "path": [
+              "before",
+              "run_id"
+            ],
+            "value": "run"
+          },
+          {
+            "path": [
+              "after",
+              "run_id"
+            ],
+            "value": "run"
+          },
+          {
+            "path": [
+              "command_run_id"
+            ],
+            "value": "run"
+          }
+        ],
+        "expected_codes": [
+          "ASA_EXECUTION_AUTHORITY"
+        ]
+      },
+      {
+        "name": "ticket-live-run-steer-authorized",
+        "mutations": [
+          {
+            "path": [
+              "kind"
+            ],
+            "value": "steer"
+          },
+          {
+            "path": [
+              "before",
+              "run_id"
+            ],
+            "value": "run"
+          },
+          {
+            "path": [
+              "after",
+              "run_id"
+            ],
+            "value": "run"
+          },
+          {
+            "path": [
+              "command_run_id"
+            ],
+            "value": "run"
+          },
+          {
+            "path": [
+              "permissions"
+            ],
+            "value": [
+              "chat.use",
+              "case.contribute",
+              "task.start"
+            ]
+          }
+        ],
+        "expected_codes": []
+      },
+      {
+        "name": "ticket-pending-investigation-steer-requires-execution",
+        "mutations": [
+          {
+            "path": [
+              "kind"
+            ],
+            "value": "steer"
+          },
+          {
+            "path": [
+              "before",
+              "investigation_command_id"
+            ],
+            "value": "pending"
+          }
+        ],
+        "expected_codes": [
+          "ASA_EXECUTION_AUTHORITY"
+        ]
+      }
+    ]
+  }
 }

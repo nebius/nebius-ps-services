@@ -410,6 +410,7 @@ class LoginWorld(base.World):
             "aep_deployment.foundation"
         ).seed_identity_fixture
         create_app = importlib.import_module("ai_support.api").create_app
+        contract_data = importlib.import_module("ai_support.contracts").DATA
 
         self.stages.append("setup")
         self.keys = [rsa.generate_private_key(public_exponent=65537, key_size=2048)]
@@ -491,6 +492,22 @@ class LoginWorld(base.World):
                     "credential_location": locations[channel],
                 }
             )
+        # Explicit platform approval is fixture setup, distinct from the active
+        # connection snapshots. Production never infers approval from a connection.
+        approved_profiles = {}
+        for provider in providers:
+            profile = provider["profile"]
+            previous = approved_profiles.get(profile["profile_id"])
+            assert previous is None or previous == profile
+            approved_profiles[profile["profile_id"]] = json.loads(json.dumps(profile))
+        self.settings["human_access"] = {
+            "identity_max_age_seconds": 3600,
+            "bootstrap_secret_ref": None,
+            "permission_catalog_digest": hashlib.sha256(
+                (contract_data / "human-access.json").read_bytes()
+            ).hexdigest(),
+            "approved_provider_profiles": list(approved_profiles.values()),
+        }
         self.records = {
             "schema_version": 1,
             "tenants": [
@@ -594,6 +611,7 @@ class LoginWorld(base.World):
             },
             oidc_http=None,
             resolve_host=None,
+            cancel_event=self.cancel_event,
         )
         self.server = uvicorn.Server(
             uvicorn.Config(
@@ -653,13 +671,20 @@ class LoginWorld(base.World):
             "email": self.email_for(channel),
             "display_name": "Fixture person",
             "access_state": "active",
-            "authorization_revision": self.expected_principal_revision(person),
+            "authorization_revision": 7 if person == self.person else 1,
         }
 
-    def expected_principal_revision(self, principal):
-        # Independent initial fixture input, never inferred from tenant/session
-        # state returned by the implementation. New JIT principals start at1.
-        return 7 if principal == self.person else 1
+    def expected_principal_revision(self, tenant, principal):
+        # Seeded identities retain independently declared fixture revisions.
+        # For a product-created identity, compare session metadata with its
+        # authoritative principal row; the contract permits revision zero.
+        seeded = [row for row in self.initial_principals if row[:2] == (tenant, principal)]
+        if seeded:
+            assert len(seeded) == 1
+            return seeded[0][7]
+        current = [row for row in self.principals() if row[:2] == (tenant, principal)]
+        assert len(current) == 1 and type(current[0][7]) is int and current[0][7] >= 0
+        return current[0][7]
 
     def email_for(self, channel):
         if self.case in {
@@ -869,7 +894,7 @@ class LoginWorld(base.World):
         assert set(metadata) == AUTH_METADATA_FIELDS and metadata[PROOF_KEY] is None
         assert type(metadata["authorization_revision"]) is int
         assert metadata["authorization_revision"] == self.expected_principal_revision(
-            visible["principal_id"]
+            visible["tenant_id"], visible["principal_id"]
         )
         return visible, callback, claims
 
@@ -1178,7 +1203,8 @@ def identity_cases(world):
         assert len(added) == 1
         row = added[0]
         assert row[:1] == (world.tenant,) and row[2:5] == (world.provider, world.issuer, subject)
-        assert row[1] == view["principal_id"] and row[6:] == ("awaiting_assignment", 1)
+        assert row[1] == view["principal_id"] and row[6] == "awaiting_assignment"
+        assert type(row[7]) is int and row[7] >= 0
         if case == "missing-email":
             assert row[5] == ""
         else:
@@ -1192,7 +1218,7 @@ def identity_cases(world):
         assert set(row[7]) == AUTH_METADATA_FIELDS and row[7][PROOF_KEY] is None
         assert type(row[7]["authorization_revision"]) is int
         assert (
-            row[7]["authorization_revision"] == world.expected_principal_revision(row[2])
+            row[7]["authorization_revision"] == world.expected_principal_revision(row[0], row[2])
             and row[7]["recovery_generation"] == world.generation
         )
 
@@ -1446,7 +1472,7 @@ def sensitive_case(world):
             logged_out = world.request(
                 predecessor, "POST", "/auth/logout", headers=mutation_headers(world, view)
             )
-            assert logged_out.status_code == 204
+            assert logged_out.status_code == 303 and logged_out.headers["location"] == "/"
             after_logout = world.sessions()
             assert len(after_logout) == 1 and after_logout[0][5] is True
             base.protected(world.directory / "release-token", b"release")

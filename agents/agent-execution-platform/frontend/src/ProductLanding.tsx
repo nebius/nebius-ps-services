@@ -1,10 +1,29 @@
 import { useOutletContext, useParams } from "react-router";
+import { ProfileCatalog } from "./ProfileCatalog";
+import { AgentDrafts } from "./AgentDrafts";
+import { ModelConnectionDrafts } from "./ModelConnectionDrafts";
+import { ModelConfigurationDrafts } from "./ModelConfigurationDrafts";
+import { NativeProfileDrafts } from "./NativeProfileDrafts";
+import { WorkspaceMetadata } from "./WorkspaceMetadata";
+import { IntegrationIdentityIntents } from "./IntegrationIdentityIntents";
+import { ConnectionReservations } from "./ConnectionReservations";
 import type { Project, SessionView } from "./lib/contracts";
+import type { createSessionClient } from "./lib/session";
 
 export type WorkspaceContext = {
   session: SessionView | null;
   selected: string;
   projects: Project[];
+  client: ReturnType<typeof createSessionClient>;
+  refreshAccess: () => Promise<void>;
+  refreshTenantAccess: () => Promise<void>;
+  captureFederationHandoff: (
+    tenant: string,
+    provider: string,
+  ) => (
+    outcome: "confirmed" | "unconfirmed" | "not-sent",
+    accessAlreadyCleared: boolean,
+  ) => void;
 };
 
 export function areaPath(
@@ -18,7 +37,8 @@ export function areaPath(
 }
 
 export function ProductLanding({ area }: { area?: "execution" | "support" }) {
-  const { session, selected, projects } = useOutletContext<WorkspaceContext>();
+  const { session, selected, projects, client, refreshAccess } =
+    useOutletContext<WorkspaceContext>();
   const { tenantId, projectId } = useParams();
   if (!session) return null;
   const project = projects.find(
@@ -63,8 +83,9 @@ export function ProductLanding({ area }: { area?: "execution" | "support" }) {
               agent and selected helpers.
             </p>
             <p className="availability">
-              Coming next: profile selection, agent creation, workspaces and
-              Runs.
+              Select a project to browse profiles, save or revise agent drafts,
+              or prepare an empty private workspace. Configuration checks,
+              activation and Runs are coming next.
             </p>
           </article>
         )}
@@ -83,9 +104,113 @@ export function ProductLanding({ area }: { area?: "execution" | "support" }) {
           </article>
         )}
       </div>
+      {matches && session.access_state === "active" && session.tenant_id && (
+        <ModelConnectionDrafts
+          client={client}
+          session={session}
+          projectId={
+            projectId && project && project.status !== "suspended"
+              ? selected
+              : null
+          }
+          refreshAccess={refreshAccess}
+        />
+      )}
+      {area === "execution" &&
+        matches &&
+        projectId &&
+        project &&
+        (project.status === "suspended" ||
+          !session.project_permissions?.permissions.includes(
+            "project.agents.read",
+          )) && (
+          <p>
+            Agent profiles are unavailable with your current project access.
+          </p>
+        )}
+      {area === "execution" &&
+        matches &&
+        projectId &&
+        project &&
+        project.status !== "suspended" &&
+        session.access_state === "active" &&
+        session.project_permissions?.permissions.includes(
+          "project.agents.read",
+        ) && (
+          <div
+            key={JSON.stringify([
+              session.principal_id,
+              session.tenant_id,
+              selected,
+              session.authorization_revision,
+              session.project_permissions.authorization_revision,
+            ])}
+          >
+            <ProfileCatalog
+              client={client}
+              session={session}
+              refreshAccess={refreshAccess}
+            />
+            <AgentDrafts
+              client={client}
+              session={session}
+              refreshAccess={refreshAccess}
+            />
+          </div>
+        )}
+      {area === "execution" &&
+        matches &&
+        projectId &&
+        project &&
+        project.status !== "suspended" && (
+          <WorkspaceMetadata
+            client={client}
+            session={session}
+            projectId={selected}
+            refreshAccess={refreshAccess}
+          />
+        )}
+      {area === "execution" &&
+        matches &&
+        projectId &&
+        project &&
+        project.status !== "suspended" &&
+        session.access_state === "active" && (
+          <>
+            <IntegrationIdentityIntents
+              client={client}
+              session={session}
+              projectId={selected}
+              refreshAccess={refreshAccess}
+            />
+            <ConnectionReservations
+              client={client}
+              session={session}
+              projectId={selected}
+              refreshAccess={refreshAccess}
+            />
+          </>
+        )}
+      {matches && projectId && project && project.status !== "suspended" && (
+        <>
+          <ModelConfigurationDrafts
+            client={client}
+            session={session}
+            projectId={selected}
+            refreshAccess={refreshAccess}
+          />
+          <NativeProfileDrafts
+            client={client}
+            session={session}
+            projectId={selected}
+            refreshAccess={refreshAccess}
+          />
+        </>
+      )}
       <p>
-        These workflows are not available in this foundation build. Both areas
-        share the same login, project context and permissions.
+        Agent execution and support workflows are not available in this
+        foundation build. Both areas share the same login, project context and
+        permissions.
       </p>
     </section>
   );

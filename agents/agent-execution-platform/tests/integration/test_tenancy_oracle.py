@@ -8,7 +8,9 @@ the role-assignment or provisioning lifecycle. No production or HA claim follows
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import json
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager
@@ -17,7 +19,9 @@ from threading import Barrier
 
 import psycopg
 import pytest
+from psycopg.types.json import Jsonb
 
+from ai_support.contracts import canonical_json
 from ai_support.db.pool import DomainPool
 from ai_support.db.transaction import tenant_transaction
 
@@ -79,10 +83,8 @@ def records(database):
                     "INSERT INTO aep.access_projects VALUES (%s,%s,'{}')", (tenant, project)
                 )
                 connection.execute("SELECT set_config('aep.project_id',%s,true)", (project,))
-                connection.execute(
-                    "INSERT INTO aep.model_connections VALUES (%s,%s,%s,'{}')",
-                    (tenant, project, record),
-                )
+                insert_model_revision(connection, (tenant, project, record))
+                insert_model_head(connection, (tenant, project, record))
                 values.append((tenant, project, record))
     return values
 
@@ -96,11 +98,46 @@ def scope(connection, row):
     )
 
 
+def insert_model_revision(connection, row):
+    settings = {
+        "name": "Synthetic tenancy model",
+        "environment_id": "fixture-environment",
+        "provider_profile_id": "fixture-unqualified",
+        "provider_metadata": {
+            "kind": "self_hosted",
+            "locality": "fixture",
+            "budget_owner_ref": "fixture-budget",
+        },
+    }
+    connection.execute(
+        "INSERT INTO aep.model_connection_revisions "
+        "(tenant_id,application_project_id,connection_id,revision,settings,candidate_digest,"
+        "credential_connection_id) VALUES (%s,%s,%s,1,%s,%s,'fixture-reference')",
+        (*row, Jsonb(settings), hashlib.sha256(canonical_json(settings)).hexdigest()),
+    )
+
+
+def insert_model_head(connection, row, *, on_conflict=False):
+    statement = (
+        "INSERT INTO aep.model_connections "
+        "(tenant_id,application_project_id,connection_id,revision,state,blocking_codes,page_key) "
+        "VALUES (%s,%s,%s,1,'draft','[]',%s)"
+    )
+    if on_conflict:
+        statement += (
+            " ON CONFLICT (tenant_id,owner_key,connection_id) DO UPDATE SET state=EXCLUDED.state"
+        )
+    connection.execute(statement, (*row, hashlib.sha256(row[2].encode()).digest()))
+
+
 def snapshot(database, records):
     return database.observe(
-        "SELECT tenant_id,application_project_id,connection_id,record::text "
-        "FROM aep.model_connections WHERE connection_id=ANY(%s::text[]) "
-        "ORDER BY tenant_id,application_project_id,connection_id",
+        "SELECT h.tenant_id,h.application_project_id,h.connection_id,"
+        "jsonb_build_object('head',to_jsonb(h),'revision',to_jsonb(r))::text "
+        "FROM aep.model_connections h JOIN aep.model_connection_revisions r "
+        "USING (tenant_id,owner_key,connection_id,revision) "
+        "WHERE h.connection_id=ANY(%s::text[]) "
+        "ORDER BY h.tenant_id,h.application_project_id,h.connection_id",
         ([row[2] for row in records],),
     )
 
@@ -115,15 +152,19 @@ def test_tenancy_actual_nonowner_forced_rls(database, pooled, record_property):
             "SELECT c.relname,c.relrowsecurity,c.relforcerowsecurity,r.rolname=current_user "
             "FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
             "JOIN pg_roles r ON r.oid=c.relowner WHERE n.nspname='aep' "
-            "AND c.relname IN ('access_projects','model_connections','project_provisioning_receipts')"
+            "AND c.relname IN ('access_projects','model_connections',"
+            "'model_connection_revisions','project_provisioning_receipts')"
         ).fetchall()
-        assert len(tables) == 3
+        assert len(tables) == 4
         assert all(rls and forced and not owner for _name, rls, forced, owner in tables)
     assert database.identity["server_version"].startswith("18.6")
     record_property("tenancy_runtime", "PostgreSQL18.6/nonowner/FORCE-RLS/transaction-pool")
 
 
 def test_tenancy_two_by_two_sql_read_write_denials(database, pooled, records):
+    class RollbackControl(Exception):
+        pass
+
     before = snapshot(database, records)
     for own in records:
         with pooled.connection() as connection, scope(connection, own):
@@ -140,37 +181,44 @@ def test_tenancy_two_by_two_sql_read_write_denials(database, pooled, records):
                 )
                 assert (
                     connection.execute(
-                        "UPDATE aep.model_connections SET record='{}' WHERE connection_id=%s",
+                        "UPDATE aep.model_connections SET state='disabled' WHERE connection_id=%s",
                         (foreign[2],),
-                    ).rowcount
-                    == 0
-                )
-                assert (
-                    connection.execute(
-                        "DELETE FROM aep.model_connections WHERE connection_id=%s", (foreign[2],)
                     ).rowcount
                     == 0
                 )
                 with pytest.raises(psycopg.errors.InsufficientPrivilege), connection.transaction():
                     connection.execute(
-                        "INSERT INTO aep.model_connections VALUES (%s,%s,%s,'{}') "
-                        "ON CONFLICT (tenant_id,application_project_id,connection_id) "
-                        "DO UPDATE SET record=EXCLUDED.record",
-                        foreign,
+                        "DELETE FROM aep.model_connections WHERE connection_id=%s", (foreign[2],)
                     )
-            # Positive control: the runtime can write inside its exact owner.
-            with connection.transaction():
-                connection.execute(
-                    "INSERT INTO aep.model_connections VALUES (%s,%s,%s,'{}')",
-                    (own[0], own[1], "positive-" + own[2]),
-                )
+                with pytest.raises(psycopg.errors.InsufficientPrivilege), connection.transaction():
+                    insert_model_head(connection, foreign, on_conflict=True)
+                with pytest.raises(psycopg.errors.InsufficientPrivilege), connection.transaction():
+                    insert_model_revision(connection, (foreign[0], foreign[1], "foreign-insert"))
+            # Revision rows are immutable even inside the runtime's own scope.
+            for statement in (
+                "UPDATE aep.model_connection_revisions SET settings=settings",
+                "DELETE FROM aep.model_connection_revisions",
+            ):
+                with pytest.raises(psycopg.errors.InsufficientPrivilege), connection.transaction():
+                    connection.execute(statement)
+            # Positive insert/update control rolls back through the transaction
+            # owner; deleting immutable history is deliberately unavailable.
+            with pytest.raises(RollbackControl), connection.transaction():
+                positive = (own[0], own[1], "positive-" + own[2])
+                insert_model_revision(connection, positive)
+                insert_model_head(connection, positive)
                 assert (
                     connection.execute(
-                        "DELETE FROM aep.model_connections WHERE connection_id=%s",
-                        ("positive-" + own[2],),
+                        "UPDATE aep.model_connections SET state='disabled' WHERE connection_id=%s",
+                        (positive[2],),
                     ).rowcount
                     == 1
                 )
+                with pytest.raises(psycopg.errors.InsufficientPrivilege), connection.transaction():
+                    connection.execute(
+                        "DELETE FROM aep.model_connections WHERE connection_id=%s", (positive[2],)
+                    )
+                raise RollbackControl()
     assert snapshot(database, records) == before
 
 
@@ -185,20 +233,19 @@ def test_tenancy_missing_context_denies_project_operations(database, pooled, rec
             connection.execute("SELECT connection_id FROM aep.model_connections").fetchall() == []
         )
         with pytest.raises(psycopg.errors.InsufficientPrivilege), connection.transaction():
-            connection.execute(
-                "INSERT INTO aep.model_connections VALUES (%s,%s,%s,'{}')",
-                (records[0][0], records[0][1], "missing-context"),
-            )
+            insert_model_revision(connection, (records[0][0], records[0][1], "missing-context"))
         with tenant_transaction(connection, tenant_id=records[0][0], principal_id="governance"):
             assert (
                 connection.execute("SELECT connection_id FROM aep.model_connections").fetchall()
                 == []
             )
-            assert connection.execute("UPDATE aep.model_connections SET record='{}'").rowcount == 0
+            assert (
+                connection.execute("UPDATE aep.model_connections SET state='disabled'").rowcount
+                == 0
+            )
             with pytest.raises(psycopg.errors.InsufficientPrivilege), connection.transaction():
-                connection.execute(
-                    "INSERT INTO aep.model_connections VALUES (%s,%s,%s,'{}')",
-                    (records[0][0], records[0][1], "tenant-only-context"),
+                insert_model_revision(
+                    connection, (records[0][0], records[0][1], "tenant-only-context")
                 )
     assert snapshot(database, records) == before
 
@@ -222,7 +269,7 @@ def test_tenancy_pooled_retry_and_nested_rollback(database, pooled, records):
                     ):
                         pytest.fail("Nested transaction changed authority")
                     connection.execute(
-                        "UPDATE aep.model_connections SET record=jsonb_build_object('attempt',%s::int) "
+                        "UPDATE aep.model_connections SET blocking_codes=jsonb_build_array('attempt-' || %s::text) "
                         "WHERE connection_id=%s",
                         (attempt, own[2]),
                     )
@@ -241,8 +288,10 @@ def test_tenancy_pooled_retry_and_nested_rollback(database, pooled, records):
             records[2][2],
         }
     observed = snapshot(database, records)
-    assert sum(row[3] == '{"attempt": 2}' for row in observed) == 2
-    assert sum(row[3] == "{}" for row in observed) == 2
+    assert (
+        sum(json.loads(row[3])["head"]["blocking_codes"] == ["attempt-2"] for row in observed) == 2
+    )
+    assert sum(json.loads(row[3])["head"]["blocking_codes"] == [] for row in observed) == 2
     for own in reversed(records):
         with pooled.connection() as connection:
             assert connection.execute(
@@ -261,17 +310,16 @@ def test_tenancy_composite_foreign_key_rejects_foreign_owner(database, pooled, r
     # Deliberately supplied synthetic context makes RLS's WITH CHECK true;
     # the actual composite FK must independently reject the foreign project.
     with pooled.connection() as connection, scope(connection, (own[0], foreign[1], "unused")):
-        for table, key in (
-            ("model_connections", "connection_id"),
-            ("project_provisioning_receipts", "receipt_id"),
-        ):
-            with pytest.raises(psycopg.errors.ForeignKeyViolation), connection.transaction():
-                connection.execute(
-                    psycopg.sql.SQL(
-                        "INSERT INTO aep.{} (tenant_id,application_project_id,{},record) VALUES (%s,%s,%s,'{{}}')"
-                    ).format(psycopg.sql.Identifier(table), psycopg.sql.Identifier(key)),
-                    (own[0], foreign[1], "foreign-link-" + uuid.uuid4().hex),
-                )
+        with pytest.raises(psycopg.errors.ForeignKeyViolation), connection.transaction():
+            insert_model_revision(
+                connection, (own[0], foreign[1], "foreign-link-" + uuid.uuid4().hex)
+            )
+        with pytest.raises(psycopg.errors.ForeignKeyViolation), connection.transaction():
+            connection.execute(
+                "INSERT INTO aep.project_provisioning_receipts "
+                "(tenant_id,application_project_id,receipt_id,record) VALUES (%s,%s,%s,'{}')",
+                (own[0], foreign[1], "foreign-link-" + uuid.uuid4().hex),
+            )
     assert snapshot(database, records) == before
 
 

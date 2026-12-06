@@ -192,6 +192,17 @@ If validation/activation fails, preserve the draft and show the specific failed
 step; retry cannot create a duplicate definition. The API's individual lifecycle
 operations remain canonical. Do not overload Create with a hidden first task.
 
+The selected initial activation-admission increment rejects unavailable current
+configuration/model/installation/capability authority with HTTP 409 and no state
+change. Preserve the draft, active predecessor and existing validation receipt;
+the rejected transaction creates no activation receipt or work. Authenticate and
+authorize currently, validate the exact revision/digest and recheck after waits.
+Saved diagnostics and manually validated rows cannot supply activation authority.
+This increment has no positive activation producer; actual eligible activation,
+successful durable subreceipts and Create-agent composition remain prerequisites
+for the success journey above. No qualification boolean or new receipt model is
+introduced to fill that gap.
+
 **Check configuration** is deterministic and executes no model/tool/script.
 **Test agent** starts a separately admitted Run against an exact enabled revision
 in a fresh private test workspace. Before starting, show selected test inputs,
@@ -439,6 +450,13 @@ untrusted integration are charged to their existing finite resource owners.
 
 ## Workspace and sandbox integration
 
+For Git engineering, use the [repository workspace contract](repository-workspaces.md).
+Project repository resources are selected explicitly for a Run; uploaded files
+and tools do not grant repository access. Each writing task gets a private Git
+copy and task worktree/branch. Verification and integration have separate Git
+custody and sandbox resources; linked worktrees alone provide no security
+boundary. Missing checkout recovery never falls back to a user's baseline.
+
 Retain **CloudWorkspace** and **C-33 sandbox** as different concepts. Product
 screens say **Workspace** for saved work and **Execution environment** for the
 current task's runtime status. Technical contracts keep `cloud_workspace_id`
@@ -623,14 +641,55 @@ SA-01/SA-05/SA-11 extend WT acceptance; configuration remains separate from test
 
 This is the current authoring contract. Edition 1.41 materializes the common
 profile, authoring, model-binding and minimum private-workspace start contracts
-in the domain schema and OpenAPI. Application services remain **not-started**;
-ACR-01–ACR-12 and the inherited WT/CW/SA gates remain **not-run**. The local
+in the domain schema and OpenAPI. The project-scoped profile catalog API and AEP
+previews, immutable draft persistence and private empty-workspace metadata have
+local implementations. Setup, configuration checks, activation and execution
+remain incomplete. ACR-01–ACR-12 and the inherited WT/CW/SA gates
+remain **not-run**. Historical design
 previews demonstrate selected interactions with synthetic in-memory state only.
 [Research](../research/agent-authoring-and-safeguards-2026-11-23.md) and the
 [alignment record](../reviews/agent-authoring-alignment-2026-11-23.md) explain the
 basis and remaining qualification work.
 
 ### One creation flow
+
+Draft resource and budget choices come from one bounded project-scoped
+`GET /agent-authoring-options` under current `project.agents.read` permission.
+The API accepts an explicit optional `DeploymentProfile` through its trusted
+startup settings, validates and detaches it once, and requires its `public_origin`
+to equal the API origin exactly. Missing input makes options unavailable after
+authorization; malformed input rejects startup. No new catalog service, active
+configuration store, generation, recommendation or default is inferred.
+
+`AgentAuthoringOptions` returns exact tenant/project and release identity, source
+`startup_configuration`, the declared configuration digest, computed full-profile
+digest and a digest of the complete scoped projection excluding its own digest.
+Resource choices contain only runtime profile IDs and request/limit quantities;
+budget choices contain the existing finite ceilings. Both lists are sorted and
+bounded by their source catalogs. Internal reserves, namespaces, endpoints,
+bindings, SecretRefs and private paths are excluded. Integer ceilings remain
+within the exact safe-integer range used by canonical JSON and browser clients.
+
+One product-owned validator supplies the compiler and this projection, including
+existing resource-policy ordering, memory reservation, watermark and reserve
+invariants. The independent synthetic design predicate remains a test oracle.
+Content hashes and the trusted startup input do not establish signed or currently
+active configuration; `qualified_for_runtime` is false. Later configuration checks
+and activation resolve that authority. Draft saving retains incomplete intent and
+unresolved references without a new configuration token or projection CAS. The
+new-draft UI requires explicit available choices rather than placeholder IDs and
+shows the saved draft as not checked. Startup choices are not runtime readiness.
+
+The initial editor offers **Conversation only** for all profiles and Custom;
+profile capability recommendations remain visibly unconfigured. Resource and
+budget IDs and the three positive safeguard requests are explicit user inputs.
+Show the selected budget ceilings separately. Do not infer model calls from model
+steps, round a subsecond budget into a duration request, clamp a valid zero-cost
+budget, or invent defaults. An incomplete draft may retain incompatible requests;
+the later configuration check owns compatibility and effective ceilings. The
+editor says **Configuration not checked** and saves through the existing draft
+operation without activation or work. Other safeguard presets remain subsequent
+editor work.
 
 Keep **Purpose → Capabilities → Review**. Purpose chooses a profile or **Custom**,
 then edits name, reusable instructions and examples. Capabilities has three

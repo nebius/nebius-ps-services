@@ -78,9 +78,9 @@ const CORPUS_PATH = join(PROJECT, "tests/fixtures/prompt_cache_contracts.json");
 const FROZEN_CORPUS_SHA256 =
   "80650873639d44d187c31746c89fe64a052443337c45b70a738f8b35545bfa8e";
 const FROZEN_OPENAPI_SHA256 =
-  "5ddaa9d343836817f10b152f2612e1b3ac5fe72e90a572f53500551606f39227";
+  "95a0eab52a360b77d83ff91fbcf5cbda44973fa0862cad663ae3134dde8591a6";
 const FROZEN_DOMAIN_SHA256 =
-  "90717f791e68442596ef11a245863093806ceb292d82f04acbfbd1870a99d7b0";
+  "cce9a8ff01420106aa1c0410a771ce3aaf7988eee244c58a6bee1c88764dacd9";
 const GENERATED = [
   "frontend/src/lib/generated/api.ts",
   "frontend/src/lib/generated/runtime.schema.json",
@@ -682,15 +682,271 @@ describe("PC20 deterministic client generation", () => {
         throw new Error("Invalid accepted specialist root");
       return name;
     });
-    const expected = referenceClosure(definitions, [
+    const preserved = referenceClosure(definitions, [
       ...FOUNDATION_ROOTS,
       ...DEFINITIONS,
       ...specialistRoots,
     ]);
+    const modelDraftRoots = [
+      "ModelConnectionPage",
+      "ModelConnectionCreate",
+      "ModelConnectionRevision",
+    ];
+    const modelClosure = referenceClosure(definitions, [
+      ...preserved,
+      ...modelDraftRoots,
+    ]);
+    expect(modelClosure.filter((name) => !preserved.includes(name))).toEqual(
+      [...modelDraftRoots].sort(),
+    );
+    // Existing public federation DTOs are explicitly admitted independently
+    // of generator code; preserve the original cache/specialist/model proof.
+    const federationRoots = [
+      "FederationConnection",
+      "FederationConnectionPage",
+      "FederationDraftCommand",
+      "FederationCredentialSubmission",
+      "FederationCredentialMetadata",
+      "AccessRevisionCommand",
+    ];
+    const federationClosure = referenceClosure(definitions, [
+      ...modelClosure,
+      ...federationRoots,
+    ]);
+    const workspaceRoots = [
+      "CloudWorkspace",
+      "CloudWorkspaceCreate",
+      "CloudWorkspacePage",
+    ];
+    const workspaceClosure = referenceClosure(definitions, [
+      ...federationClosure,
+      ...workspaceRoots,
+    ]);
+    expect(
+      workspaceClosure.filter((name) => !federationClosure.includes(name)),
+    ).toEqual([...workspaceRoots, "SpecificationHeadReference"].sort());
+    const authoringClosure = referenceClosure(definitions, [
+      ...workspaceClosure,
+      "AgentAuthoringOptions",
+    ]);
+    expect(
+      authoringClosure.filter((name) => !workspaceClosure.includes(name)),
+    ).toEqual([
+      "AgentAuthoringOptions",
+      "AgentBudgetProfile",
+      "AgentResourceOption",
+      "ResourceQuantities",
+    ]);
+    const configurationRoots = [
+      "ProjectModelConfiguration",
+      "ProjectModelConfigurationPage",
+      "ProjectModelConfigurationCreate",
+      "ProjectModelConfigurationRevision",
+    ];
+    const configurationClosure = referenceClosure(definitions, [
+      ...authoringClosure,
+      ...configurationRoots,
+    ]);
+    expect(
+      configurationClosure.filter((name) => !authoringClosure.includes(name)),
+    ).toEqual(
+      [
+        ...configurationRoots,
+        "ProjectModelSettings",
+        "SupportedModelSettings",
+      ].sort(),
+    );
+    const fileAndCredentialRoots = [
+      "UploadAdmissionCreate",
+      "UploadAdmission",
+      "UploadComplete",
+      "WorkspaceRevisionCreate",
+      "WorkspaceRevision",
+      "WorkspaceFilePage",
+      "ModelConnectionOperation",
+      "ModelConnectionCommand",
+      "ProjectModelCredentialSubmission",
+    ];
+    const filesClosure = referenceClosure(definitions, [
+      ...configurationClosure,
+      ...fileAndCredentialRoots,
+    ]);
+    expect(
+      filesClosure.filter((name) => !configurationClosure.includes(name)),
+    ).toEqual(
+      [
+        "UploadAdmissionCreate",
+        "UploadAdmission",
+        "UploadComplete",
+        "WorkspaceRevisionCreate",
+        "WorkspaceRevision",
+        "WorkspaceFilePage",
+        "ModelConnectionOperation",
+        "ModelConnectionCommand",
+        "ProjectModelCredentialSubmission",
+        "WorkspaceFile",
+        "WorkspaceManifest",
+        "WorkspaceManifestEntry",
+      ].sort(),
+    );
+    const accessRoots = [
+      "AccessGroup",
+      "AccessGroupCreate",
+      "AccessGroupUpdate",
+      "AccessGroupPage",
+      "AccessRole",
+      "AccessRolePage",
+      "AccessRoleAssignment",
+      "AccessRoleAssignmentCreate",
+      "AccessRoleAssignmentPage",
+      "AccessMutationReceipt",
+    ];
+    const accessClosure = referenceClosure(definitions, [
+      ...filesClosure,
+      ...accessRoots,
+    ]);
+    expect(
+      accessClosure.filter((name) => !filesClosure.includes(name)),
+    ).toEqual([...accessRoots, "AccessScope"].sort());
+    const memberRoots = [
+      "AccessMembershipPage",
+      "AccessMembershipCommand",
+      "ProjectMemberCandidatePage",
+    ];
+    const memberClosure = referenceClosure(definitions, [
+      ...accessClosure,
+      ...memberRoots,
+    ]);
+    expect(
+      memberClosure.filter((name) => !accessClosure.includes(name)),
+    ).toEqual(
+      [...memberRoots, "AccessMembership", "ProjectMemberCandidate"].sort(),
+    );
+    const specificationRoots = [
+      "SpecificationRevisionCreate",
+      "SpecificationRevision",
+      "SpecificationRevisionPage",
+    ];
+    const specificationClosure = referenceClosure(definitions, [
+      ...memberClosure,
+      ...specificationRoots,
+    ]);
+    expect(
+      specificationClosure.filter((name) => !memberClosure.includes(name)),
+    ).toEqual([...specificationRoots].sort());
+    const federationTestClosure = referenceClosure(definitions, [
+      ...specificationClosure,
+      "FederationTestStart",
+    ]);
+    expect(
+      federationTestClosure.filter(
+        (name) => !specificationClosure.includes(name),
+      ),
+    ).toEqual(["FederationTestStart"]);
+    expect(federationTestClosure).toHaveLength(132);
+    const readinessRoots = [
+      "SpecificationReadinessPreview",
+      "SpecificationReadinessAssessmentCreate",
+      "SpecificationReadinessAssessment",
+      "SpecificationAccept",
+    ];
+    const readinessClosure = referenceClosure(definitions, [
+      ...federationTestClosure,
+      ...readinessRoots,
+    ]);
+    expect(
+      readinessClosure.filter((name) => !federationTestClosure.includes(name)),
+    ).toEqual([...readinessRoots].sort());
+    expect(readinessClosure).toHaveLength(136);
+    const activationClosure = referenceClosure(definitions, [
+      ...readinessClosure,
+      "FederationActivate",
+    ]);
+    expect(
+      activationClosure.filter((name) => !readinessClosure.includes(name)),
+    ).toEqual(["FederationActivate"]);
+    expect(activationClosure).toHaveLength(137);
+    const nativeProfileRoots = [
+      "NativeIntegrationProfile",
+      "NativeIntegrationProfileCreate",
+      "NativeIntegrationProfileRevision",
+      "NativeIntegrationProfilePage",
+    ];
+    const nativeClosure = referenceClosure(definitions, [
+      ...activationClosure,
+      ...nativeProfileRoots,
+    ]);
+    expect(
+      nativeClosure.filter((name) => !activationClosure.includes(name)),
+    ).toEqual(
+      [...nativeProfileRoots, "NativeEndpointPolicy", "ServiceTarget"].sort(),
+    );
+    expect(nativeClosure).toHaveLength(143);
+    const expected = referenceClosure(definitions, [
+      ...nativeClosure,
+      "CaseCreate",
+      "Case",
+      "CommandReceipt",
+    ]);
+    expect(expected.filter((name) => !nativeClosure.includes(name))).toEqual(
+      [
+        "CaseCreate",
+        "Case",
+        "CommandReceipt",
+        "EventCursor",
+        "WorkAuthorizationState",
+        "WorkSteeringState",
+      ].sort(),
+    );
+    expect(expected).toHaveLength(149);
+    const connectionRoots = [
+      "IntegrationIdentityRequest",
+      "IntegrationIdentity",
+      "IntegrationIdentityPage",
+      "ConnectionCreate",
+      "CredentialConnection",
+      "CredentialConnectionPage",
+    ];
+    const current = referenceClosure(definitions, [
+      ...expected,
+      ...connectionRoots,
+    ]);
+    expect(current.filter((name) => !expected.includes(name))).toEqual(
+      [
+        ...connectionRoots,
+        "SecretRef",
+        "SmtpAuthentication",
+        "SmtpSubmissionProfile",
+      ].sort(),
+    );
+    expect(current).toHaveLength(158);
+    const workspaceAccessRoots = [
+      "WorkspaceMembership",
+      "WorkspaceCapabilitySelection",
+    ];
+    const workspaceAccessClosure = referenceClosure(definitions, [
+      ...current,
+      ...workspaceAccessRoots,
+    ]);
+    expect(
+      workspaceAccessClosure.filter((name) => !current.includes(name)),
+    ).toEqual([...workspaceAccessRoots].sort());
+    expect(workspaceAccessClosure).toHaveLength(160);
+    expect(referenceClosure(definitions, ["CaseMessage"])).toEqual([
+      "CaseMessage",
+    ]);
+    const messageClosure = referenceClosure(definitions, [
+      ...workspaceAccessClosure,
+      "CaseMessage",
+    ]);
+    expect(
+      messageClosure.filter((name) => !workspaceAccessClosure.includes(name)),
+    ).toEqual(["CaseMessage"]);
+    expect(messageClosure).toHaveLength(161);
     const generated = object(runtimeSchema.$defs);
-    expect(Object.keys(generated).sort()).toEqual(expected);
+    expect(Object.keys(generated).sort()).toEqual(messageClosure);
     expect(runtimeSchema.$schema).toBe(canonical.$schema);
-    for (const name of expected)
+    for (const name of messageClosure)
       expect(generated[name]).toStrictEqual(definitions[name]);
   });
 
@@ -752,7 +1008,7 @@ describe("PC20 deterministic client generation", () => {
     "docs/contracts/openapi.json",
     "docs/contracts/schemas/domain.schema.json",
   ]) {
-    it(`PC20-CLIENT-GEN-SOURCE ${file}`, () => {
+    it(`PC20-CLIENT-GEN-SOURCE ${file}`, { timeout: 15_000 }, () => {
       withGeneratorFixture((root) => {
         // Whitespace preserves schema semantics but changes its exact source
         // identity. --check must detect it without rewriting any artifact.

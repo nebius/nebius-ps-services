@@ -143,11 +143,19 @@ boundary.
 
 From the same project directory, select one mode:
 
+For `all`, explicitly set `AEP_COSIGN_EXECUTABLE` to the absolute path of the
+locally prepared pinned native verifier. The driver validates this prerequisite
+before sanitizing child environments and forwards it only to backend verification.
+Native tests verify its exact digest; missing or skipped native proof fails.
+See [validation-driver obligations](prompt-cache-validation.md) for the canonical
+signature/file-consumer mapping and source-bound evidence.
+
 ```bash
 python3.12 -B tools/prompt-cache-validation/check.py server
 python3.12 -B tools/prompt-cache-validation/check.py client
 python3.12 -B tools/prompt-cache-validation/check.py components
-python3.12 -B tools/prompt-cache-validation/check.py all
+AEP_COSIGN_EXECUTABLE=/absolute/path/to/cosign \
+  python3.12 -B tools/prompt-cache-validation/check.py all
 ```
 
 | Mode | Required local coverage |
@@ -160,7 +168,8 @@ python3.12 -B tools/prompt-cache-validation/check.py all
 For the complete scoped conformance command from the Git checkout root, use:
 
 ```bash
-python3.12 -B agents/agent-execution-platform/tools/prompt-cache-validation/check.py all
+AEP_COSIGN_EXECUTABLE=/absolute/path/to/cosign \
+  python3.12 -B agents/agent-execution-platform/tools/prompt-cache-validation/check.py all
 ```
 
 The driver freezes tracked and safe nonignored untracked project files in a

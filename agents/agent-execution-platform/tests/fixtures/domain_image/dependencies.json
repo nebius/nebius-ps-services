@@ -1,0 +1,240 @@
+{
+  "schema": "aep-domain-fixture-inputs-v1",
+  "platform": "linux/arm64",
+  "builder_image": "docker.io/library/golang@sha256:f5201dbbbfd769f9d2c034c0e0c06a91d08ea7a2cc44c12a9e009098d9fefc03",
+  "runtime_image": "docker.io/library/debian@sha256:2c7d65beae867ab7d97e2dac88cd42dc17224fe1bc8e763c350bc2ce34962a1f",
+  "go_version": "go1.24.8",
+  "debian_snapshot": "20261123T000000Z",
+  "modules": [
+    {
+      "name": "minio",
+      "module": "github.com/minio/minio",
+      "version": "v0.0.0-20251015172955-9e49d5e7a648",
+      "sum": "h1:6TdolSCLSs2nwm8i0PpWDqf9iX2Ty9WQK8wmr7dCnUM="
+    },
+    {
+      "name": "mc",
+      "module": "github.com/minio/mc",
+      "version": "v0.0.0-20250813083541-7394ce0dd2a8",
+      "sum": "h1:9tuRE4iEaDkuxatxe7pddYYh1SX5mT0/D0haofZFeTY="
+    }
+  ],
+  "packages": [
+    {
+      "name": "libc-ares2",
+      "version": "1.18.1-3",
+      "architecture": "arm64",
+      "url": "https://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/c/c-ares/libc-ares2_1.18.1-3_arm64.deb",
+      "size": 99208,
+      "sha256": "ea0a1f3c9eae54bae44e7c7b31c5a0ac44d0b949c006653d4d806893f8d94010"
+    },
+    {
+      "name": "libevent-2.1-7",
+      "version": "2.1.12-stable-8+deb12u1",
+      "architecture": "arm64",
+      "url": "https://snapshot.debian.org/archive/debian-security/20261123T000000Z/pool/updates/main/libe/libevent/libevent-2.1-7_2.1.12-stable-8+deb12u1_arm64.deb",
+      "size": 168324,
+      "sha256": "8f74fe1725164ff6baf861d352795fc166e5b4195356be6c2aeffc229bdc82c8"
+    },
+    {
+      "name": "libgdbm-compat4",
+      "version": "1.23-3",
+      "architecture": "arm64",
+      "url": "https://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/g/gdbm/libgdbm-compat4_1.23-3_arm64.deb",
+      "size": 47996,
+      "sha256": "acc13a12acbf3b17dbacc77e3c22c6c273a552150cd50fdc9bd70cdb5169af73"
+    },
+    {
+      "name": "libgdbm6",
+      "version": "1.23-3",
+      "architecture": "arm64",
+      "url": "https://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/g/gdbm/libgdbm6_1.23-3_arm64.deb",
+      "size": 70948,
+      "sha256": "3c704feaf89c5f2709a76b84126ac8affe4ddff69dc0b91af0ca9910c7e75714"
+    },
+    {
+      "name": "libgssapi-krb5-2",
+      "version": "1.20.1-2+deb12u5",
+      "architecture": "arm64",
+      "url": "https://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/k/krb5/libgssapi-krb5-2_1.20.1-2+deb12u5_arm64.deb",
+      "size": 124152,
+      "sha256": "a00678963f692a929312968f19b77a61a8fc0011690d7dc909a8a2c4810fc7b3"
+    },
+    {
+      "name": "libjson-perl",
+      "version": "4.10000-1",
+      "architecture": "all",
+      "url": "https://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/libj/libjson-perl/libjson-perl_4.10000-1_all.deb",
+      "size": 87516,
+      "sha256": "db1c2e7465d8fe9f5e7e19ee3603446ee3310e672c2a92b6b3754281d4ef92e2"
+    },
+    {
+      "name": "libk5crypto3",
+      "version": "1.20.1-2+deb12u5",
+      "architecture": "arm64",
+      "url": "https://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/k/krb5/libk5crypto3_1.20.1-2+deb12u5_arm64.deb",
+      "size": 79880,
+      "sha256": "8ae2c31cde0b3e6f80c573a495b0f90bf6d9efb4455d900728278bb54d9092e5"
+    },
+    {
+      "name": "libkeyutils1",
+      "version": "1.6.3-2",
+      "architecture": "arm64",
+      "url": "https://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/k/keyutils/libkeyutils1_1.6.3-2_arm64.deb",
+      "size": 8844,
+      "sha256": "aac46cb6faec4e737502b3c2290b7b02f8ba04e8accd5af7fd07934df0c867b1"
+    },
+    {
+      "name": "libkrb5-3",
+      "version": "1.20.1-2+deb12u5",
+      "architecture": "arm64",
+      "url": "https://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/k/krb5/libkrb5-3_1.20.1-2+deb12u5_arm64.deb",
+      "size": 315528,
+      "sha256": "c3c7227f5db903a7a8b8936d47d1d79643edcda36365c4c992e1a96bcc2d4c7e"
+    },
+    {
+      "name": "libkrb5support0",
+      "version": "1.20.1-2+deb12u5",
+      "architecture": "arm64",
+      "url": "https://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/k/krb5/libkrb5support0_1.20.1-2+deb12u5_arm64.deb",
+      "size": 32592,
+      "sha256": "3043fd4a54b945a1b503170749527f825dcfc7add2f8bf5abb4a329deeb48f4a"
+    },
+    {
+      "name": "libnsl2",
+      "version": "1.3.0-2",
+      "architecture": "arm64",
+      "url": "https://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/libn/libnsl/libnsl2_1.3.0-2_arm64.deb",
+      "size": 36908,
+      "sha256": "8f9ba58b219779b43c4ccc78c79b0a23f721fc96323c202abb31e02f942104b3"
+    },
+    {
+      "name": "libperl5.36",
+      "version": "5.36.0-7+deb12u4",
+      "architecture": "arm64",
+      "url": "https://snapshot.debian.org/archive/debian-security/20261123T000000Z/pool/updates/main/p/perl/libperl5.36_5.36.0-7+deb12u4_arm64.deb",
+      "size": 4001524,
+      "sha256": "35013c8ce9c319abd608d27719d71ff5d2090002e5a424708df26c11d18bffb3"
+    },
+    {
+      "name": "libssl3",
+      "version": "3.0.22-1~deb12u2",
+      "architecture": "arm64",
+      "url": "https://snapshot.debian.org/archive/debian-security/20261123T000000Z/pool/updates/main/o/openssl/libssl3_3.0.22-1~deb12u2_arm64.deb",
+      "size": 1829128,
+      "sha256": "3d04ecd8d0f57fed50d205abaeedfcc84c1960073ea085719c00add44b0ccd7f"
+    },
+    {
+      "name": "libtirpc-common",
+      "version": "1.3.3+ds-1",
+      "architecture": "all",
+      "url": "https://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/libt/libtirpc/libtirpc-common_1.3.3+ds-1_all.deb",
+      "size": 14048,
+      "sha256": "3e3ef129b4bf61513144236e15e1b4ec57fa5ae3dc8a72137abdbefb7a63af85"
+    },
+    {
+      "name": "libtirpc3",
+      "version": "1.3.3+ds-1",
+      "architecture": "arm64",
+      "url": "https://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/libt/libtirpc/libtirpc3_1.3.3+ds-1_arm64.deb",
+      "size": 80940,
+      "sha256": "deaf9ea54f74cab6690b4bc0b427f05cbe62cc073580d84f5f18a8d9e2ece401"
+    },
+    {
+      "name": "libwrap0",
+      "version": "7.6.q-32",
+      "architecture": "arm64",
+      "url": "https://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/t/tcp-wrappers/libwrap0_7.6.q-32_arm64.deb",
+      "size": 54652,
+      "sha256": "c5f02a234b481e7016d10188822b8d84420cc5978db19c0d253eb222452cffe7"
+    },
+    {
+      "name": "netbase",
+      "version": "6.4",
+      "architecture": "all",
+      "url": "https://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/n/netbase/netbase_6.4_all.deb",
+      "size": 12800,
+      "sha256": "29b23c48c0fe6f878e56c5ddc9f65d1c05d729360f3690a593a8c795031cd867"
+    },
+    {
+      "name": "openssl",
+      "version": "3.0.22-1~deb12u2",
+      "architecture": "arm64",
+      "url": "https://snapshot.debian.org/archive/debian-security/20261123T000000Z/pool/updates/main/o/openssl/openssl_3.0.22-1~deb12u2_arm64.deb",
+      "size": 1409768,
+      "sha256": "416af916dd59f08e996ec887acf3d267039169ef40ee4d38b44829b5ec3e92a4"
+    },
+    {
+      "name": "perl",
+      "version": "5.36.0-7+deb12u4",
+      "architecture": "arm64",
+      "url": "https://snapshot.debian.org/archive/debian-security/20261123T000000Z/pool/updates/main/p/perl/perl_5.36.0-7+deb12u4_arm64.deb",
+      "size": 239392,
+      "sha256": "b20b172eff2f1edef5c29ebb9fec09ceec5b32ca62aeb9b3700e7c71a58b5071"
+    },
+    {
+      "name": "perl-modules-5.36",
+      "version": "5.36.0-7+deb12u4",
+      "architecture": "all",
+      "url": "https://snapshot.debian.org/archive/debian-security/20261123T000000Z/pool/updates/main/p/perl/perl-modules-5.36_5.36.0-7+deb12u4_all.deb",
+      "size": 2817356,
+      "sha256": "3ed38ffa8320e9bf7597cefa01b6a6ace4a08ccc77cdfd15ef7d8b711dea7166"
+    },
+    {
+      "name": "pgbouncer",
+      "version": "1.18.0-1+deb12u1",
+      "architecture": "arm64",
+      "url": "https://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/p/pgbouncer/pgbouncer_1.18.0-1+deb12u1_arm64.deb",
+      "size": 200204,
+      "sha256": "7d76005d6eca8a4930014629873e3968c7919d4ef7264bbf5e270bee004248eb"
+    },
+    {
+      "name": "postgresql-client-common",
+      "version": "248+deb12u2",
+      "architecture": "all",
+      "url": "https://snapshot.debian.org/archive/debian-security/20261123T000000Z/pool/updates/main/p/postgresql-common/postgresql-client-common_248+deb12u2_all.deb",
+      "size": 35284,
+      "sha256": "4b2bf1863945e8a49382e594562a24e3d9cbeb3dcff2db3cf283834f4364f3d2"
+    },
+    {
+      "name": "postgresql-common",
+      "version": "248+deb12u2",
+      "architecture": "all",
+      "url": "https://snapshot.debian.org/archive/debian-security/20261123T000000Z/pool/updates/main/p/postgresql-common/postgresql-common_248+deb12u2_all.deb",
+      "size": 179624,
+      "sha256": "9de1528901ced8eb62a616835b96947238df3f501175a7a91f13da6f2ffa73df"
+    },
+    {
+      "name": "sensible-utils",
+      "version": "0.0.17+nmu1",
+      "architecture": "all",
+      "url": "https://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/s/sensible-utils/sensible-utils_0.0.17+nmu1_all.deb",
+      "size": 19020,
+      "sha256": "e0e66f783996ec4670ed5041c446160ec671c723d4be47d3bc27af93c2958a76"
+    },
+    {
+      "name": "socat",
+      "version": "1.7.4.4-2",
+      "architecture": "arm64",
+      "url": "https://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/s/socat/socat_1.7.4.4-2_arm64.deb",
+      "size": 365872,
+      "sha256": "068a29cfeefee80d5b96b13049d15f7e76e1ff86db39e55a33cbcdf7fff543b3"
+    },
+    {
+      "name": "ssl-cert",
+      "version": "1.1.2",
+      "architecture": "all",
+      "url": "https://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/s/ssl-cert/ssl-cert_1.1.2_all.deb",
+      "size": 21120,
+      "sha256": "397c14e111ac8c537c795ee3c41a6ebf969fcbbfc6f01a9c819df0136e32205c"
+    },
+    {
+      "name": "ucf",
+      "version": "3.0043+nmu1+deb12u1",
+      "architecture": "all",
+      "url": "https://snapshot.debian.org/archive/debian/20261123T000000Z/pool/main/u/ucf/ucf_3.0043+nmu1+deb12u1_all.deb",
+      "size": 55312,
+      "sha256": "928f2d5d327ef0f8d1b9c03a506134f56564cd2acf3e9f041df3dbdc68b00525"
+    }
+  ]
+}

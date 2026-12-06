@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 import jwt
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
+from starlette.concurrency import run_in_threadpool
 from starlette.responses import RedirectResponse
 
 from ai_support.db.transaction import tenant_transaction
@@ -71,6 +72,7 @@ class Authentication:
         self.credentials = credentials
         self.public_origin = public_origin
         self.jwks_cache = JWKSCache()
+        self.federation_testing = None
 
     def ready(self, tenant, provider, configuration, *, now):
         connection, profile, location = configuration
@@ -228,19 +230,27 @@ class Authentication:
         if purpose not in ("login", SENSITIVE):
             fail(400)
         provider = request.query_params.get("connection_id", "")
-        tenant, configuration = self.lookup(
-            request.query_params.get("tenant", ""), request.query_params.get("connection_id", "")
+
+        def prepare_login():
+            tenant, configuration = self.lookup(
+                request.query_params.get("tenant", ""),
+                request.query_params.get("connection_id", ""),
+            )
+            connection, approved, _binding = self.ready(
+                tenant, provider, configuration, now=datetime.now(UTC)
+            )
+            predecessor = None
+            if purpose == SENSITIVE:
+                with (
+                    self.domain.pool.connection() as db,
+                    tenant_transaction(db, tenant_id=tenant, principal_id="login"),
+                ):
+                    predecessor = self.predecessor(db, tenant, request, provider)
+            return tenant, configuration, connection, approved, predecessor
+
+        tenant, configuration, connection, approved, predecessor = await run_in_threadpool(
+            prepare_login
         )
-        connection, approved, _binding = self.ready(
-            tenant, provider, configuration, now=datetime.now(UTC)
-        )
-        predecessor = None
-        if purpose == SENSITIVE:
-            with (
-                self.domain.pool.connection() as db,
-                tenant_transaction(db, tenant_id=tenant, principal_id="login"),
-            ):
-                predecessor = self.predecessor(db, tenant, request, provider)
         # Provider and Secret IO never runs under a database lock.
         metadata = await self.issuer.request("GET", profile=approved, purpose="discovery")
         approved.verify_metadata(metadata)
@@ -273,32 +283,38 @@ class Authentication:
                 "subject": predecessor.subject,
             },
         }
-        with (
-            self.domain.pool.connection() as db,
-            tenant_transaction(db, tenant_id=tenant, principal_id="login"),
-        ):
-            db.execute("SELECT tenant_id FROM aep.tenants WHERE tenant_id=%s FOR SHARE", (tenant,))
-            active = db.execute(
-                "SELECT connection,profile,credential_location FROM aep.identity_providers "
-                "WHERE identity_provider_id=%s AND state='active' AND revision=%s FOR SHARE",
-                (provider, connection["active_revision"]),
-            ).fetchone()
-            if active != configuration:
-                fail(400)
-            if purpose == SENSITIVE:
-                self.check_predecessor(db, request, payload, lock=True)
-            db.execute(
-                "INSERT INTO aep.oidc_transactions VALUES (%s,%s,%s,%s,%s,%s,%s)",
-                (
-                    tenant,
-                    digest(state),
-                    digest(browser),
-                    connection["identity_provider_id"],
-                    connection["active_revision"],
-                    seal(self.domain.secret, "login-transaction", payload),
-                    expires,
-                ),
-            )
+
+        def persist_transaction():
+            with (
+                self.domain.pool.connection() as db,
+                tenant_transaction(db, tenant_id=tenant, principal_id="login"),
+            ):
+                db.execute(
+                    "SELECT tenant_id FROM aep.tenants WHERE tenant_id=%s FOR SHARE", (tenant,)
+                )
+                if purpose == SENSITIVE:
+                    self.check_predecessor(db, request, payload, lock=True)
+                active = db.execute(
+                    "SELECT connection,profile,credential_location FROM aep.identity_providers "
+                    "WHERE identity_provider_id=%s AND state='active' AND revision=%s FOR SHARE",
+                    (provider, connection["active_revision"]),
+                ).fetchone()
+                if active != configuration:
+                    fail(400)
+                db.execute(
+                    "INSERT INTO aep.oidc_transactions VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                    (
+                        tenant,
+                        digest(state),
+                        digest(browser),
+                        connection["identity_provider_id"],
+                        connection["active_revision"],
+                        seal(self.domain.secret, "login-transaction", payload),
+                        expires,
+                    ),
+                )
+
+        await run_in_threadpool(persist_transaction)
         challenge = (
             base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
             .rstrip(b"=")
@@ -324,77 +340,7 @@ class Authentication:
         cookie(response, TRANSACTION_COOKIE, browser, 300)
         return response
 
-    async def callback(self, request, provider):
-        query = request.query_params
-        if set(query) - {
-            "code",
-            "state",
-            "iss",
-            "error",
-            "error_description",
-            "session_state",
-        } or any(len(query.getlist(k)) != 1 for k in query):
-            fail(400)
-        if bool(query.get("code")) == bool(query.get("error")):
-            fail(400)
-        state = query.get("state", "")
-        try:
-            tenant = unseal(self.domain.secret, "state", state)["tenant_id"]
-        except (ValueError, KeyError, TypeError):
-            fail(400)
-        with (
-            self.domain.pool.connection() as db,
-            tenant_transaction(db, tenant_id=tenant, principal_id="login"),
-        ):
-            row = db.execute(
-                "DELETE FROM aep.oidc_transactions WHERE state_hash=%s AND browser_hash=%s AND identity_provider_id=%s AND expires_at>now() RETURNING payload,provider_revision,expires_at",
-                (digest(state), digest(request.cookies.get(TRANSACTION_COOKIE, "")), provider),
-            ).fetchone()
-            if row is None:
-                fail(400)
-            configuration = db.execute(
-                "SELECT connection,profile,credential_location FROM aep.identity_providers WHERE identity_provider_id=%s AND state='active' AND revision=%s",
-                (provider, row[1]),
-            ).fetchone()
-        if configuration is None or query.get("error"):
-            fail(400)
-        connection, approved, binding = self.ready(
-            tenant, provider, configuration, now=datetime.now(UTC)
-        )
-        if query.get("iss") != approved.data["issuer"]:
-            fail(400)
-        transaction = unseal(self.domain.secret, "login-transaction", row[0])
-        self.check_transaction(
-            transaction,
-            tenant=tenant,
-            provider=provider,
-            revision=row[1],
-            expires=row[2],
-            connection=connection,
-        )
-        if transaction["purpose"] == SENSITIVE:
-            with (
-                self.domain.pool.connection() as db,
-                tenant_transaction(db, tenant_id=tenant, principal_id="login"),
-            ):
-                self.check_predecessor(db, request, transaction)
-        metadata = await self.issuer.request("GET", profile=approved, purpose="discovery")
-        approved.verify_metadata(metadata)
-        async with self.credentials.borrow(
-            binding, profile=approved, now=datetime.now(UTC)
-        ) as material:
-            response = await self.issuer.request(
-                "POST",
-                profile=approved,
-                purpose="token",
-                data={
-                    "grant_type": "authorization_code",
-                    "code": query["code"],
-                    "redirect_uri": connection["redirect_uri"],
-                    "code_verifier": transaction["verifier"],
-                },
-                auth=(connection["client_id"], material.client_secret),
-            )
+    async def verified_claims(self, response, approved, connection, transaction):
         token = response.get("id_token")
         if not isinstance(token, str) or len(token) > 32768:
             fail(400)
@@ -444,101 +390,221 @@ class Authentication:
                 fail(400)
         except jwt.PyJWTError:
             raise HTTPException(400) from None
+        return claims
+
+    async def callback(self, request, provider):
+        query = request.query_params
+        if set(query) - {
+            "code",
+            "state",
+            "iss",
+            "error",
+            "error_description",
+            "session_state",
+        } or any(len(query.getlist(k)) != 1 for k in query):
+            fail(400)
+        if bool(query.get("code")) == bool(query.get("error")):
+            fail(400)
+        state = query.get("state", "")
+        try:
+            tenant = unseal(self.domain.secret, "state", state)["tenant_id"]
+        except (ValueError, KeyError, TypeError):
+            fail(400)
+
+        def authenticated_purpose():
+            with (
+                self.domain.pool.connection() as db,
+                tenant_transaction(db, tenant_id=tenant, principal_id="login"),
+            ):
+                stored = db.execute(
+                    "SELECT payload FROM aep.oidc_transactions WHERE state_hash=%s "
+                    "AND identity_provider_id=%s AND expires_at>now()",
+                    (digest(state), provider),
+                ).fetchone()
+            if stored is None:
+                fail(400)
+            try:
+                return unseal(self.domain.secret, "login-transaction", stored[0])["purpose"]
+            except (ValueError, KeyError, TypeError):
+                fail(400)
+
+        purpose = await run_in_threadpool(authenticated_purpose)
+        if purpose == "federation_test":
+            if self.federation_testing is None:
+                fail(503)
+            return await self.federation_testing.callback(request, tenant, provider, state)
+        if purpose not in ("login", SENSITIVE):
+            fail(400)
+
+        def consume_transaction():
+            with (
+                self.domain.pool.connection() as db,
+                tenant_transaction(db, tenant_id=tenant, principal_id="login"),
+            ):
+                row = db.execute(
+                    "DELETE FROM aep.oidc_transactions WHERE state_hash=%s AND browser_hash=%s AND identity_provider_id=%s AND expires_at>now() RETURNING payload,provider_revision,expires_at",
+                    (digest(state), digest(request.cookies.get(TRANSACTION_COOKIE, "")), provider),
+                ).fetchone()
+                if row is None:
+                    fail(400)
+                configuration = db.execute(
+                    "SELECT connection,profile,credential_location FROM aep.identity_providers WHERE identity_provider_id=%s AND state='active' AND revision=%s",
+                    (provider, row[1]),
+                ).fetchone()
+            return row, configuration
+
+        row, configuration = await run_in_threadpool(consume_transaction)
+        if configuration is None or query.get("error"):
+            fail(400)
+        connection, approved, binding = self.ready(
+            tenant, provider, configuration, now=datetime.now(UTC)
+        )
+        if query.get("iss") != approved.data["issuer"]:
+            fail(400)
+        transaction = unseal(self.domain.secret, "login-transaction", row[0])
+        self.check_transaction(
+            transaction,
+            tenant=tenant,
+            provider=provider,
+            revision=row[1],
+            expires=row[2],
+            connection=connection,
+        )
+        if transaction["purpose"] == SENSITIVE:
+
+            def validate_predecessor():
+                with (
+                    self.domain.pool.connection() as db,
+                    tenant_transaction(db, tenant_id=tenant, principal_id="login"),
+                ):
+                    self.check_predecessor(db, request, transaction)
+
+            await run_in_threadpool(validate_predecessor)
+        metadata = await self.issuer.request("GET", profile=approved, purpose="discovery")
+        approved.verify_metadata(metadata)
+        async with self.credentials.borrow(
+            binding, profile=approved, now=datetime.now(UTC)
+        ) as material:
+            response = await self.issuer.request(
+                "POST",
+                profile=approved,
+                purpose="token",
+                data={
+                    "grant_type": "authorization_code",
+                    "code": query["code"],
+                    "redirect_uri": connection["redirect_uri"],
+                    "code_verifier": transaction["verifier"],
+                },
+                auth=(connection["client_id"], material.client_secret),
+            )
+        claims = await self.verified_claims(response, approved, connection, transaction)
         bearer = seal(
             self.domain.secret,
             "session",
             {"tenant_id": tenant, "random": secrets.token_urlsafe(32)},
         )
-        with (
-            self.domain.pool.connection() as db,
-            tenant_transaction(db, tenant_id=tenant, principal_id="login"),
-        ):
-            db.execute("SELECT tenant_id FROM aep.tenants WHERE tenant_id=%s FOR SHARE", (tenant,))
-            active = db.execute(
-                "SELECT connection,profile,credential_location FROM aep.identity_providers WHERE identity_provider_id=%s AND state='active' AND revision=%s FOR SHARE",
-                (provider, row[1]),
-            ).fetchone()
-            if active != configuration:
-                fail(401)
-            now = datetime.now(UTC)
-            try:
-                expires = datetime.fromtimestamp(min(claims["exp"], now.timestamp() + 3600), UTC)
-            except (ValueError, OverflowError, OSError):
-                fail(400)
-            if expires <= now:
-                fail(400)
-            self.ready(tenant, provider, active, now=now)
-            self.check_transaction(
-                transaction,
-                tenant=tenant,
-                provider=provider,
-                revision=row[1],
-                expires=row[2],
-                connection=connection,
-            )
-            identity = ExternalIdentity(tenant, provider, claims["iss"], claims["sub"])
-            proof = None
-            if transaction["purpose"] == SENSITIVE:
-                current = self.check_predecessor(db, request, transaction, lock=True)
-                # The predecessor lock can wait behind logout or another
-                # rotation. Freshness uses the clock after that wait.
-                now = datetime.now(UTC)
-                person = require_same_identity(
-                    db, identity=identity, expected_principal_id=current.principal_id
-                )
-                proof = make_oidc_proof(
-                    binding=self.reauthentication_binding(transaction, digest(state)),
-                    current=current,
-                    evidence=OidcEvidence(claims["iss"], claims["sub"], claims["auth_time"]),
-                    recovery=self.domain.recovery,
-                    proof_id=identifier(),
-                    successor_session_id=digest(bearer),
-                    successor_expires_at=expires,
-                    verified_at=now,
-                )
+
+        def establish_session():
+            with (
+                self.domain.pool.connection() as db,
+                tenant_transaction(db, tenant_id=tenant, principal_id="login"),
+            ):
                 db.execute(
-                    "UPDATE aep.sessions SET revoked=true, authentication_metadata="
-                    "jsonb_set(authentication_metadata, '{sensitive_authentication_proof}', 'null'::jsonb) "
-                    "WHERE session_hash=%s",
-                    (current.session_id,),
+                    "SELECT tenant_id FROM aep.tenants WHERE tenant_id=%s FOR SHARE", (tenant,)
                 )
-            else:
-                name = claims.get("name", "New user")
-                email = claims.get("email")
-                if (
-                    not isinstance(name, str)
-                    or not name
-                    or len(name) > 512
-                    or (email is not None and (not isinstance(email, str) or len(email) > 512))
-                ):
+                current = (
+                    self.check_predecessor(db, request, transaction, lock=True)
+                    if transaction["purpose"] == SENSITIVE
+                    else None
+                )
+                active = db.execute(
+                    "SELECT connection,profile,credential_location FROM aep.identity_providers WHERE identity_provider_id=%s AND state='active' AND revision=%s FOR SHARE",
+                    (provider, row[1]),
+                ).fetchone()
+                if active != configuration:
+                    fail(401)
+                now = datetime.now(UTC)
+                try:
+                    expires = datetime.fromtimestamp(
+                        min(claims["exp"], now.timestamp() + 3600), UTC
+                    )
+                except (ValueError, OverflowError, OSError):
                     fail(400)
-                person = resolve_login_identity(
-                    db, identity=identity, display_name=name, email=email
+                if expires <= now:
+                    fail(400)
+                self.ready(tenant, provider, active, now=now)
+                self.check_transaction(
+                    transaction,
+                    tenant=tenant,
+                    provider=provider,
+                    revision=row[1],
+                    expires=row[2],
+                    connection=connection,
                 )
-            if person.access_state not in ("active", "awaiting_assignment"):
-                fail(403)
-            db.execute(
-                "INSERT INTO aep.sessions(tenant_id,session_hash,principal_id,identity_provider_id,provider_revision,expires_at,validated_at,authentication_metadata) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
-                (
-                    tenant,
-                    digest(bearer),
-                    person.principal_id,
-                    provider,
-                    row[1],
-                    expires,
-                    now,
-                    Jsonb(
-                        {
-                            "authorization_revision": person.authorization_revision,
-                            "recovery_generation": self.domain.recovery.recovery_generation,
-                            "sensitive_authentication_proof": proof,
-                        }
+                identity = ExternalIdentity(tenant, provider, claims["iss"], claims["sub"])
+                proof = None
+                if transaction["purpose"] == SENSITIVE:
+                    # The predecessor lock can wait behind logout or another
+                    # rotation. Freshness uses the clock after that wait.
+                    now = datetime.now(UTC)
+                    person = require_same_identity(
+                        db, identity=identity, expected_principal_id=current.principal_id
+                    )
+                    proof = make_oidc_proof(
+                        binding=self.reauthentication_binding(transaction, digest(state)),
+                        current=current,
+                        evidence=OidcEvidence(claims["iss"], claims["sub"], claims["auth_time"]),
+                        recovery=self.domain.recovery,
+                        proof_id=identifier(),
+                        successor_session_id=digest(bearer),
+                        successor_expires_at=expires,
+                        verified_at=now,
+                    )
+                    db.execute(
+                        "UPDATE aep.sessions SET revoked=true, authentication_metadata="
+                        "jsonb_set(authentication_metadata, '{sensitive_authentication_proof}', 'null'::jsonb) "
+                        "WHERE session_hash=%s",
+                        (current.session_id,),
+                    )
+                else:
+                    name = claims.get("name", "New user")
+                    email = claims.get("email")
+                    if (
+                        not isinstance(name, str)
+                        or not name
+                        or len(name) > 512
+                        or (email is not None and (not isinstance(email, str) or len(email) > 512))
+                    ):
+                        fail(400)
+                    person = resolve_login_identity(
+                        db, identity=identity, display_name=name, email=email
+                    )
+                if person.access_state not in ("active", "awaiting_assignment"):
+                    fail(403)
+                db.execute(
+                    "INSERT INTO aep.sessions(tenant_id,session_hash,principal_id,identity_provider_id,provider_revision,expires_at,validated_at,authentication_metadata) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                    (
+                        tenant,
+                        digest(bearer),
+                        person.principal_id,
+                        provider,
+                        row[1],
+                        expires,
+                        now,
+                        Jsonb(
+                            {
+                                "authorization_revision": person.authorization_revision,
+                                "recovery_generation": self.domain.recovery.recovery_generation,
+                                "sensitive_authentication_proof": proof,
+                            }
+                        ),
                     ),
-                ),
+                )
+            result = RedirectResponse("/", status_code=303)
+            result.delete_cookie(
+                TRANSACTION_COOKIE, path="/", secure=True, httponly=True, samesite="lax"
             )
-        result = RedirectResponse("/", status_code=303)
-        result.delete_cookie(
-            TRANSACTION_COOKIE, path="/", secure=True, httponly=True, samesite="lax"
-        )
-        cookie(result, COOKIE, bearer, max(1, int((expires - now).total_seconds())))
-        return result
+            cookie(result, COOKIE, bearer, max(1, int((expires - now).total_seconds())))
+            return result
+
+        return await run_in_threadpool(establish_session)

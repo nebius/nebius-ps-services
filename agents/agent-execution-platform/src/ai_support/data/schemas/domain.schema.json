@@ -365,7 +365,8 @@
         "message",
         "application_project_id"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "Ticket-only intake: persist Case, command, receipt and deterministic CaseWorkflow start intent, with no Run, agents or execution reservation. AEP execution availability is not an intake prerequisite."
     },
     "CaseMessage": {
       "type": "object",
@@ -389,7 +390,8 @@
         "expected_objective_revision",
         "generation"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "Append information only; no objective change, execution authority or agent provisioning."
     },
     "CaseControl": {
       "type": "object",
@@ -414,7 +416,7 @@
         "reason"
       ],
       "additionalProperties": false,
-      "description": "For reopen, generation and expected_objective_revision identify the current sealed predecessor; reason is an explanation, not replacement objective or authority. Successful CommandReceipt identifies the newly admitted successor. Cancellation retains current-generation semantics."
+      "description": "Reopen identifies the sealed predecessor; its receipt identifies the new ticket generation without a Run or renewed execution allowance. Cancel targets the current ticket and any exact admitted investigation, retaining unknown/draining work."
     },
     "Command": {
       "type": "object",
@@ -475,7 +477,8 @@
             "resume_authorization",
             "pause",
             "resume",
-            "adopt_workspace_binding"
+            "adopt_workspace_binding",
+            "investigate"
           ]
         },
         "principal_id": {
@@ -520,9 +523,23 @@
           "maxLength": 512
         },
         "run_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "asa_service_registration_id": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 512
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "description": "Server-recorded actual ASA caller registration, preserving original human principal_id. Required for investigate and for ASA-issued message/steer/cancel; never accepted as caller authority. Other command kinds forbid it. Credential succession requires explicit qualified stable-identity binding; no same-project inheritance."
         }
       },
       "required": [
@@ -551,20 +568,19 @@
             "properties": {
               "case_id": {
                 "type": "null"
-              },
-              "run_id": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 512
               }
             },
             "required": [
-              "case_id",
-              "run_id"
+              "case_id"
             ]
           },
           "then": {
             "properties": {
+              "run_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
               "generation": {
                 "type": "null"
               }
@@ -572,6 +588,56 @@
           },
           "else": {
             "properties": {
+              "case_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "generation": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "investigate"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "asa_service_registration_id"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "asa_service_registration_id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "investigate",
+                  "message",
+                  "steer",
+                  "cancel"
+                ]
+              },
+              "case_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
               "generation": {
                 "type": "integer",
                 "minimum": 1
@@ -579,7 +645,8 @@
             }
           }
         }
-      ]
+      ],
+      "description": "One existing command journal: Case-owned commands have a real Case, positive generation and workflow binding, with nullable Run; standalone Run commands require a Run and null Case generation. Ownerless commands are forbidden. Current originating authority precedes replay."
     },
     "CommandReceipt": {
       "type": "object",
@@ -644,9 +711,16 @@
           "maxLength": 512
         },
         "run_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -667,20 +741,19 @@
             "properties": {
               "case_id": {
                 "type": "null"
-              },
-              "run_id": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 512
               }
             },
             "required": [
-              "case_id",
-              "run_id"
+              "case_id"
             ]
           },
           "then": {
             "properties": {
+              "run_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
               "generation": {
                 "type": "null"
               }
@@ -688,6 +761,11 @@
           },
           "else": {
             "properties": {
+              "case_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
               "generation": {
                 "type": "integer",
                 "minimum": 1
@@ -695,7 +773,8 @@
             }
           }
         }
-      ]
+      ],
+      "description": "One existing command journal: Case-owned commands have a real Case, positive generation and workflow binding, with nullable Run; standalone Run commands require a Run and null Case generation. Ownerless commands are forbidden. Current originating authority precedes replay."
     },
     "Case": {
       "type": "object",
@@ -737,7 +816,8 @@
             "healthy",
             "degraded",
             "recovery_required"
-          ]
+          ],
+          "description": "Health of the deterministic Case workflow, not evidence of provisioned agents."
         },
         "projection_version": {
           "type": "integer",
@@ -750,6 +830,7 @@
         "delivery_status": {
           "type": "string",
           "enum": [
+            "not_requested",
             "pending",
             "delivered",
             "delayed",
@@ -815,9 +896,29 @@
           "maxLength": 512
         },
         "run_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "investigation_command_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null before investigation; otherwise the stored investigate command whose existing receipt distinguishes pending, rejected, unknown and bound outcomes. Retain history and never infer failure from a missing Run."
         }
       },
       "required": [
@@ -834,9 +935,63 @@
         "steering",
         "authorization",
         "application_project_id",
-        "run_id"
+        "run_id",
+        "investigation_command_id"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "investigation_command_id": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "investigation_command_id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "run_id": {
+                "type": "null"
+              },
+              "authorization": {
+                "type": "null"
+              },
+              "steering": {
+                "type": "null"
+              }
+            },
+            "not": {
+              "required": [
+                "cancellation"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "run_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "run_id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "investigation_command_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        }
+      ]
     },
     "Event": {
       "type": "object",
@@ -855,16 +1010,18 @@
           "maxLength": 512
         },
         "case_id": {
-          "anyOf": [
-            {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 512
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "workflow_binding_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
         },
         "sequence": {
           "type": "integer",
@@ -950,9 +1107,16 @@
           "maxLength": 512
         },
         "run_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -960,6 +1124,8 @@
         "event_id",
         "tenant_id",
         "case_id",
+        "generation",
+        "workflow_binding_id",
         "sequence",
         "event_type",
         "observed_at",
@@ -973,7 +1139,8 @@
         "application_project_id",
         "run_id"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "Case-owned committed event with an exact generation and workflow binding. The required nullable Run is an optional association, not stream ownership; standalone Run events use RunEvent."
     },
     "TaskLaunch": {
       "type": "object",
@@ -4508,6 +4675,35 @@
               "additionalProperties": false,
               "description": "Five distinct static service namespaces. Task execution namespaces resolve only through ready ProjectExecutionBinding records; never a fixed agents namespace."
             },
+            "namespace_quotas": {
+              "type": "object",
+              "properties": {
+                "control": {
+                  "$ref": "#/$defs/NamespaceQuotaAllocation"
+                },
+                "integrations": {
+                  "$ref": "#/$defs/NamespaceQuotaAllocation"
+                },
+                "data": {
+                  "$ref": "#/$defs/NamespaceQuotaAllocation"
+                },
+                "temporal": {
+                  "$ref": "#/$defs/NamespaceQuotaAllocation"
+                },
+                "observability": {
+                  "$ref": "#/$defs/NamespaceQuotaAllocation"
+                }
+              },
+              "required": [
+                "control",
+                "integrations",
+                "data",
+                "temporal",
+                "observability"
+              ],
+              "additionalProperties": false,
+              "description": "Exactly five caller-supplied static namespace quota allocations, joined only through namespace_bindings. No inferred defaults or capacity approval."
+            },
             "public_origin": {
               "type": "string",
               "pattern": "^https://[^/]+$"
@@ -4864,6 +5060,15 @@
             },
             "profile_registry": {
               "$ref": "#/$defs/QualifiedProfileRegistry"
+            },
+            "project_model_publications": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProjectModelPublication"
+              },
+              "minItems": 1,
+              "maxItems": 256,
+              "uniqueItems": true
             }
           },
           "required": [
@@ -4871,6 +5076,7 @@
             "configuration_digest",
             "cluster_binding",
             "namespace_bindings",
+            "namespace_quotas",
             "public_origin",
             "services",
             "model_profiles",
@@ -6392,6 +6598,17 @@
         },
         "contract_identity": {
           "$ref": "#/$defs/ContractIdentity"
+        },
+        "tenant_slug": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,62}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -6410,7 +6627,8 @@
         "identity_provider_id",
         "governance_permissions",
         "project_permissions",
-        "contract_identity"
+        "contract_identity",
+        "tenant_slug"
       ],
       "additionalProperties": false,
       "allOf": [
@@ -6441,6 +6659,9 @@
               },
               "project_permissions": {
                 "type": "null"
+              },
+              "tenant_slug": {
+                "type": "null"
               }
             }
           },
@@ -6470,6 +6691,10 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 512
+              },
+              "tenant_slug": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{1,62}$"
               }
             }
           }
@@ -10956,9 +11181,16 @@
           "maxItems": 30
         },
         "run_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 512
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -11009,22 +11241,21 @@
             "properties": {
               "case_id": {
                 "type": "null"
-              },
-              "run_id": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 512
               }
             },
             "required": [
-              "case_id",
-              "run_id"
+              "case_id"
             ]
           },
           "then": {
             "properties": {
               "generation": {
                 "type": "null"
+              },
+              "run_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
               }
             }
           },
@@ -21717,13 +21948,19 @@
         "revision": {
           "type": "integer",
           "minimum": 0
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
         }
       },
       "required": [
         "tenant_id",
         "group_id",
         "user_id",
-        "revision"
+        "revision",
+        "display_name"
       ],
       "additionalProperties": false
     },
@@ -22059,23 +22296,7 @@
                       "case.read",
                       "case.contribute",
                       "task.cancel",
-                      "project.view",
-                      "project.runs.read",
-                      "project.runs.create",
-                      "project.runs.steer",
-                      "project.runs.cancel",
-                      "project.agents.read",
-                      "project.models.read",
-                      "project.models.use",
-                      "project.workspaces.read",
-                      "project.workspaces.create",
-                      "project.workspaces.write",
-                      "project.workspaces.tools.configure",
-                      "project.workspaces.agents.configure",
-                      "project.workspaces.authorize",
-                      "project.specifications.read",
-                      "project.specifications.write",
-                      "project.specifications.accept"
+                      "project.view"
                     ]
                   },
                   "tenant_id": {
@@ -23757,6 +23978,52 @@
         "expected_revision",
         "expected_active_revision",
         "test_receipt_id"
+      ],
+      "additionalProperties": false
+    },
+    "PlatformFederationActivate": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "expected_active_revision": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "test_receipt_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "allOf": [
+            {
+              "pattern": "^[^\\u0000\\uD800-\\uDFFF]*$"
+            },
+            {
+              "pattern": "[^\\u0009-\\u000D\\u0020\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028-\\u2029\\u202F\\u205F\\u3000]"
+            }
+          ],
+          "description": "Exact audited reason: 1..512 Unicode scalar values, no NUL or surrogate, and at least one scalar outside the closed HUMAN-ACCESS whitespace set. No trimming, normalization or truncation."
+        }
+      },
+      "required": [
+        "expected_revision",
+        "expected_active_revision",
+        "test_receipt_id",
+        "reason"
       ],
       "additionalProperties": false
     },
@@ -28584,7 +28851,7 @@
         "display_name": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 120
+          "maxLength": 512
         }
       },
       "required": [
@@ -32023,7 +32290,8 @@
       "properties": {
         "expected_revision": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9007199254740991
         },
         "candidate_digest": {
           "type": "string",
@@ -32033,12 +32301,14 @@
           "anyOf": [
             {
               "type": "integer",
-              "minimum": 1
+              "minimum": 1,
+              "maximum": 9007199254740991
             },
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "CAS against the connection promoted credential_generation, not a proposed journal generation. Null means no promoted credential. Exact bounded integer tokens are enforced before admission."
         },
         "secret_value": {
           "type": "string",
@@ -32053,7 +32323,8 @@
         "expected_credential_generation",
         "secret_value"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "Write-only model API-key ingress for approved staging only. Preserve 1–65,536 characters exactly, without trimming or normalization; enforce at most 262,144 UTF-8 bytes and 1 MiB JSON ingress. Before consuming material, recheck owner credential authority, contract identity, Origin/CSRF, operation key, retained custody and approval. Never replay secret bodies; recover metadata by the original key or operation ID."
     },
     "ProjectModelConfiguration": {
       "type": "object",
@@ -33002,7 +33273,8 @@
       "properties": {
         "expected_revision": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9007199254740991
         },
         "candidate_digest": {
           "type": "string",
@@ -33141,7 +33413,62 @@
         "blocking_codes",
         "created_at"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "Safe model operation metadata. For kind=credentials, accepted/reconciliation_required/succeeded/failed describe staging only; succeeded proves exact material staged, never provider qualification, activation or promotion. Preserve connection state, active revision and promoted credential generation; proposed generations remain journal-only. Failed or expired eligibility never proves custody absence or permits replay.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "credentials"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "accepted",
+                  "reconciliation_required",
+                  "succeeded",
+                  "failed"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "owner_scope": {
+                "const": "tenant"
+              }
+            },
+            "required": [
+              "owner_scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "application_project_id": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "application_project_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        }
+      ]
     },
     "ModelConnectionGrantCreate": {
       "type": "object",
@@ -33914,13 +34241,87 @@
         "case_generation": {
           "type": "integer",
           "minimum": 1
+        },
+        "admission_command_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
         }
       },
       "required": [
         "case_id",
-        "case_generation"
+        "case_generation",
+        "admission_command_id"
+      ],
+      "additionalProperties": false,
+      "description": "Immutable support correlation to a stored ASA investigate command. The authenticated ASA service and current command authority, generation and exclusive slot are checked independently; caller JSON is not authority."
+    },
+    "NamespaceQuotaResources": {
+      "type": "object",
+      "properties": {
+        "cpu_millicores": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "memory_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "ephemeral_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "cpu_millicores",
+        "memory_bytes",
+        "ephemeral_bytes"
       ],
       "additionalProperties": false
+    },
+    "NamespaceQuotaAllocation": {
+      "type": "object",
+      "properties": {
+        "requests": {
+          "$ref": "#/$defs/NamespaceQuotaResources"
+        },
+        "limits": {
+          "$ref": "#/$defs/NamespaceQuotaResources"
+        },
+        "nonterminal_pods": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "job_objects": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "persistent_volume_claims": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "requested_storage_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "requests",
+        "limits",
+        "nonterminal_pods",
+        "job_objects",
+        "persistent_volume_claims",
+        "requested_storage_bytes"
+      ],
+      "additionalProperties": false,
+      "description": "Explicit static namespace allocation. Zero denies the resource; requests must not exceed corresponding limits. These are deployment ceilings, not measured capacity."
     },
     "ResourceQuantities": {
       "type": "object",
@@ -34774,15 +35175,18 @@
         },
         "max_tokens": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9007199254740991
         },
         "max_tool_calls": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9007199254740991
         },
         "max_cost_microunits": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 9007199254740991
         },
         "currency": {
           "const": "USD"
@@ -34799,11 +35203,13 @@
         },
         "max_model_steps": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9007199254740991
         },
         "max_duration_ms": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9007199254740991
         }
       },
       "required": [
@@ -37654,8 +38060,15 @@
           ]
         },
         "capability_digest": {
-          "type": "string",
-          "pattern": "^[a-f0-9]{64}$"
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "policy_digest": {
           "anyOf": [
@@ -37760,8 +38173,29 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "ready",
+                  "not_applicable"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "capability_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          }
         }
-      ]
+      ],
+      "description": "Unknown capability identity is null only while unavailable. Ready and verified not_applicable retain a non-null capability digest. Unavailable never supplies options/defaults or implies Off."
     },
     "ResolvedPromptCache": {
       "type": "object",
@@ -38297,13 +38731,27 @@
           ]
         },
         "max_output_tokens": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 1000000
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "settings_digest": {
-          "type": "string",
-          "pattern": "^[a-f0-9]{64}$"
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -38346,11 +38794,21 @@
               "qualification_record_id": {
                 "type": "string",
                 "minLength": 1
+              },
+              "max_output_tokens": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              },
+              "settings_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
               }
             }
           }
         }
-      ]
+      ],
+      "description": "Unknown maximum/output support and unknown capability digest are null only when unavailable. Qualified settings retain positive bounded maximum, non-null capability digest and qualification record. A configured draft ceiling is not observed model support."
     },
     "ModelRecommendation": {
       "type": "object",
@@ -39530,7 +39988,8 @@
         "manifest_artifact_id": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 512
+          "maxLength": 512,
+          "description": "Opaque identity of canonical manifest bytes retained in the application database; not an Artifact reference or storage locator."
         },
         "manifest_digest": {
           "type": "string",
@@ -39673,6 +40132,17 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 512
+        },
+        "ready_artifact": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Artifact"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Present only when ready, together with file_id. The artifact_id equals staging_artifact_id and identifies the artifact bound to that server-owned file_id; scope, digest, size, media type, classification and lineage match the admission and custody records. object_version is an opaque application identity mapped privately to one immutable storage version, never a provider VersionId."
         }
       },
       "required": [
@@ -39687,9 +40157,44 @@
         "blocking_codes",
         "admitted_request",
         "admitted_request_digest",
-        "initiating_principal_id"
+        "initiating_principal_id",
+        "ready_artifact"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "ready"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "file_id": {
+                "type": "string"
+              },
+              "ready_artifact": {
+                "$ref": "#/$defs/Artifact"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "file_id": {
+                "type": "null"
+              },
+              "ready_artifact": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
     },
     "UploadComplete": {
       "type": "object",
@@ -39877,7 +40382,8 @@
       "properties": {
         "expected_revision": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9007199254740991
         },
         "digest": {
           "type": "string",
@@ -39892,15 +40398,26 @@
               "type": "null"
             }
           ]
+        },
+        "readiness_assessment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "readiness_assessment_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
         }
       },
       "required": [
         "expected_revision",
         "digest",
-        "expected_accepted_head"
+        "expected_accepted_head",
+        "readiness_assessment_id",
+        "readiness_assessment_digest"
       ],
       "additionalProperties": false,
-      "description": "Atomically compare expected_accepted_head with the current workspace head, verify exact ready candidate revision/digest and current acceptance authority, then publish the accepted head and audit/outbox record. Null expects no accepted head; mismatch is 409, without overwrite."
+      "description": "Require the exact unique clear immutable readiness assessment and candidate revision/digest, then atomically compare the nullable accepted head and append acceptance. A previously accepted candidate cannot be accepted again under a fresh key or rewind the head. Original-key replay is historical. Acceptance grants no execution authority."
     },
     "WorkAuthorizationCreate": {
       "type": "object",
@@ -47476,6 +47993,2167 @@
       ],
       "additionalProperties": false,
       "description": "Run snapshot-owned subordinate scorer pin for exactly one selecting root/helper/reviewer/verifier model binding. Unique selecting_model_binding_id; absent selection means no record. It grants no independent model dispatch or budget. Configuration protocol must be typed_scoring and purpose scoring, with current connection grants and exact qualified adapter/evaluation policy."
+    },
+    "AgentResourceOption": {
+      "type": "object",
+      "properties": {
+        "profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "requests": {
+          "$ref": "#/$defs/ResourceQuantities"
+        },
+        "limits": {
+          "$ref": "#/$defs/ResourceQuantities"
+        }
+      },
+      "required": [
+        "profile_id",
+        "requests",
+        "limits"
+      ],
+      "additionalProperties": false,
+      "description": "Allowlisted runtime resource choice from explicit startup configuration. No admission, reservation or runtime qualification."
+    },
+    "AgentAuthoringOptions": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "source": {
+          "const": "startup_configuration"
+        },
+        "release_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "declared_configuration_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "deployment_profile_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "projection_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "resource_profiles": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/AgentResourceOption"
+          }
+        },
+        "budget_profiles": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/AgentBudgetProfile"
+          }
+        },
+        "qualified_for_runtime": {
+          "const": false
+        }
+      },
+      "required": [
+        "tenant_id",
+        "application_project_id",
+        "source",
+        "release_id",
+        "declared_configuration_digest",
+        "deployment_profile_sha256",
+        "projection_sha256",
+        "resource_profiles",
+        "budget_profiles",
+        "qualified_for_runtime"
+      ],
+      "additionalProperties": false,
+      "description": "Current-authorized, bounded choices from one immutable startup profile. Sorted by profile_id. projection_sha256 binds canonical JSON of this complete scoped response excluding that field. Declared configuration identity and content hashes do not prove signed or active configuration. No default or generation is inferred."
+    },
+    "ConfigurationTrustPolicy": {
+      "type": "object",
+      "properties": {
+        "repository_binding_id": {
+          "$ref": "#/$defs/DesiredConfigurationRevision/properties/repository_binding_id"
+        },
+        "environment_id": {
+          "$ref": "#/$defs/DesiredConfigurationRevision/properties/environment_id"
+        },
+        "trusted_keys": {
+          "$ref": "#/$defs/ReleaseTrustPolicy/properties/trusted_keys"
+        }
+      },
+      "required": [
+        "repository_binding_id",
+        "environment_id",
+        "trusted_keys"
+      ],
+      "additionalProperties": false,
+      "description": "Independent private-configuration signing trust for one exact repository and environment. Key approval authenticates declared content; it does not establish current Git head, review approval, desired-generation admission or active configuration. The verifier rejects one key assigned to multiple signer identities."
+    },
+    "ModelConfigurationDraftApproval": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "environment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "provider_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "model_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "purpose": {
+          "enum": [
+            "general",
+            "code",
+            "investigation",
+            "decision",
+            "troubleshooting",
+            "judging",
+            "review",
+            "verification"
+          ]
+        }
+      },
+      "required": [
+        "tenant_id",
+        "application_project_id",
+        "environment_id",
+        "provider_profile_id",
+        "model_profile_id",
+        "purpose"
+      ],
+      "additionalProperties": false
+    },
+    "ModelConfigurationDraftApprovals": {
+      "type": "object",
+      "properties": {
+        "deployment_profile_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "approvals": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/ModelConfigurationDraftApproval"
+          }
+        }
+      },
+      "required": [
+        "deployment_profile_sha256",
+        "approvals"
+      ],
+      "additionalProperties": false,
+      "description": "Explicit immutable operator input for inert same-project model drafts. Neither a client request nor signed/current configuration or provider qualification evidence."
+    },
+    "ProjectModelDraftSourcePins": {
+      "type": "object",
+      "properties": {
+        "approval_policy_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "deployment_profile_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "connection_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "effective_binding_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "approval_policy_sha256",
+        "deployment_profile_sha256",
+        "connection_revision",
+        "effective_binding_sha256"
+      ],
+      "additionalProperties": false,
+      "description": "Internal immutable draft-admission source pins. Never accepted from a browser or added to ProjectModelSettings."
+    },
+    "SpecificationReadinessAnchor": {
+      "type": "object",
+      "properties": {
+        "document": {
+          "enum": [
+            "requirements",
+            "design"
+          ]
+        },
+        "start_byte": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "end_byte": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "document",
+        "start_byte",
+        "end_byte"
+      ],
+      "additionalProperties": false
+    },
+    "SpecificationReadinessAssessment": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "const": "aep-markdown-review-v1"
+        },
+        "assessment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "proposal": {
+          "type": "object",
+          "properties": {
+            "tenant_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "application_project_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "cloud_workspace_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "specification_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "tenant_id",
+            "application_project_id",
+            "cloud_workspace_id",
+            "specification_id",
+            "revision",
+            "digest"
+          ],
+          "additionalProperties": false
+        },
+        "preview_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "review": {
+          "type": "object",
+          "properties": {
+            "dispositions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "requirement_id": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^REQ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                  },
+                  "disposition": {
+                    "enum": [
+                      "included",
+                      "deferred",
+                      "rejected",
+                      "superseded"
+                    ]
+                  },
+                  "rationale": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2048
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "replacement_requirement_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 128,
+                      "pattern": "^REQ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                    },
+                    "minItems": 0,
+                    "maxItems": 100,
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "requirement_id",
+                  "disposition",
+                  "rationale",
+                  "replacement_requirement_ids"
+                ],
+                "additionalProperties": false,
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "disposition": {
+                          "const": "included"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "rationale": {
+                          "type": "null"
+                        },
+                        "replacement_requirement_ids": {
+                          "maxItems": 0
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "disposition": {
+                          "enum": [
+                            "deferred",
+                            "rejected",
+                            "superseded"
+                          ]
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "rationale": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2048
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "disposition": {
+                          "const": "superseded"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "replacement_requirement_ids": {
+                          "minItems": 1
+                        }
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "replacement_requirement_ids": {
+                          "maxItems": 0
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 100
+            },
+            "questions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "question_id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "anchors": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "document": {
+                          "enum": [
+                            "requirements",
+                            "design"
+                          ]
+                        },
+                        "start_byte": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "end_byte": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "source_digest": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
+                        },
+                        "sha256": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
+                        }
+                      },
+                      "required": [
+                        "document",
+                        "start_byte",
+                        "end_byte",
+                        "source_digest",
+                        "sha256"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 64
+                  },
+                  "answer": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "anchors": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "document": {
+                                  "enum": [
+                                    "requirements",
+                                    "design"
+                                  ]
+                                },
+                                "start_byte": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "end_byte": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
+                                "source_digest": {
+                                  "type": "string",
+                                  "pattern": "^[a-f0-9]{64}$"
+                                },
+                                "sha256": {
+                                  "type": "string",
+                                  "pattern": "^[a-f0-9]{64}$"
+                                }
+                              },
+                              "required": [
+                                "document",
+                                "start_byte",
+                                "end_byte",
+                                "source_digest",
+                                "sha256"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minItems": 1,
+                            "maxItems": 64
+                          }
+                        },
+                        "required": [
+                          "text",
+                          "anchors"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "question_id",
+                  "text",
+                  "anchors",
+                  "answer"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 64
+            },
+            "external_normative_dependencies": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "anchors": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "document": {
+                          "enum": [
+                            "requirements",
+                            "design"
+                          ]
+                        },
+                        "start_byte": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "end_byte": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "source_digest": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
+                        },
+                        "sha256": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
+                        }
+                      },
+                      "required": [
+                        "document",
+                        "start_byte",
+                        "end_byte",
+                        "source_digest",
+                        "sha256"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 64
+                  }
+                },
+                "required": [
+                  "description",
+                  "anchors"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 64
+            },
+            "review_statement": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "anchors": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "document": {
+                        "enum": [
+                          "requirements",
+                          "design"
+                        ]
+                      },
+                      "start_byte": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "end_byte": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "source_digest": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      }
+                    },
+                    "required": [
+                      "document",
+                      "start_byte",
+                      "end_byte",
+                      "source_digest",
+                      "sha256"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 1,
+                  "maxItems": 64
+                }
+              },
+              "required": [
+                "text",
+                "anchors"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "dispositions",
+            "questions",
+            "external_normative_dependencies",
+            "review_statement"
+          ],
+          "additionalProperties": false
+        },
+        "blocking_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "minItems": 0,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "reviewer": {
+          "type": "object",
+          "properties": {
+            "tenant_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "principal_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "tenant_id",
+            "principal_id"
+          ],
+          "additionalProperties": false
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "profile",
+        "assessment_id",
+        "proposal",
+        "preview_digest",
+        "review",
+        "blocking_codes",
+        "reviewer",
+        "created_at",
+        "digest"
+      ],
+      "additionalProperties": false,
+      "description": "Immutable semantic review plus its canonical digest, at most 128 KiB serialized. Human judgment is recorded, not independent verification. No preview inventory is repeated."
+    },
+    "SpecificationReadinessAssessmentCreate": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "preview_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "dispositions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "requirement_id": {
+                "type": "string",
+                "maxLength": 128,
+                "pattern": "^REQ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+              },
+              "disposition": {
+                "enum": [
+                  "included",
+                  "deferred",
+                  "rejected",
+                  "superseded"
+                ]
+              },
+              "rationale": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "replacement_requirement_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 128,
+                  "pattern": "^REQ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                },
+                "minItems": 0,
+                "maxItems": 100,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "requirement_id",
+              "disposition",
+              "rationale",
+              "replacement_requirement_ids"
+            ],
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "disposition": {
+                      "const": "included"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "rationale": {
+                      "type": "null"
+                    },
+                    "replacement_requirement_ids": {
+                      "maxItems": 0
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "disposition": {
+                      "enum": [
+                        "deferred",
+                        "rejected",
+                        "superseded"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "rationale": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2048
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "disposition": {
+                      "const": "superseded"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "replacement_requirement_ids": {
+                      "minItems": 1
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "replacement_requirement_ids": {
+                      "maxItems": 0
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 100
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "question_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "anchors": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "document": {
+                      "enum": [
+                        "requirements",
+                        "design"
+                      ]
+                    },
+                    "start_byte": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "end_byte": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "document",
+                    "start_byte",
+                    "end_byte"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 64
+              },
+              "answer": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2048
+                      },
+                      "anchors": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "document": {
+                              "enum": [
+                                "requirements",
+                                "design"
+                              ]
+                            },
+                            "start_byte": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "end_byte": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "document",
+                            "start_byte",
+                            "end_byte"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "minItems": 1,
+                        "maxItems": 64
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "anchors"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "question_id",
+              "text",
+              "anchors",
+              "answer"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 64
+        },
+        "external_normative_dependencies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "anchors": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "document": {
+                      "enum": [
+                        "requirements",
+                        "design"
+                      ]
+                    },
+                    "start_byte": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "end_byte": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "document",
+                    "start_byte",
+                    "end_byte"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 64
+              }
+            },
+            "required": [
+              "description",
+              "anchors"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 64
+        },
+        "review_statement": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "anchors": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "document": {
+                    "enum": [
+                      "requirements",
+                      "design"
+                    ]
+                  },
+                  "start_byte": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "end_byte": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "document",
+                  "start_byte",
+                  "end_byte"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 64
+            }
+          },
+          "required": [
+            "text",
+            "anchors"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "expected_revision",
+        "digest",
+        "preview_digest",
+        "dispositions",
+        "questions",
+        "external_normative_dependencies",
+        "review_statement"
+      ],
+      "additionalProperties": false,
+      "description": "One explicit final review per immutable proposal. Maximum UTF-8 command body is 64 KiB; questions plus dependencies at most 64 and all anchors together at most 64. Original byte offsets and full review semantics are validated server-side."
+    },
+    "SpecificationReadinessPreview": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "const": "aep-markdown-review-v1"
+        },
+        "proposal": {
+          "type": "object",
+          "properties": {
+            "tenant_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "application_project_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "cloud_workspace_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "specification_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "tenant_id",
+            "application_project_id",
+            "cloud_workspace_id",
+            "specification_id",
+            "revision",
+            "digest"
+          ],
+          "additionalProperties": false
+        },
+        "source": {
+          "type": "object",
+          "properties": {
+            "tenant_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "application_project_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "cloud_workspace_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "source_revision_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "source_manifest_digest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "requirements": {
+              "type": "object",
+              "properties": {
+                "file_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "artifact_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "file_id",
+                "artifact_id",
+                "sha256"
+              ],
+              "additionalProperties": false
+            },
+            "design": {
+              "type": "object",
+              "properties": {
+                "file_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "artifact_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "file_id",
+                "artifact_id",
+                "sha256"
+              ],
+              "additionalProperties": false
+            },
+            "acceptance_ids": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "minItems": 1,
+              "maxItems": 100,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "tenant_id",
+            "application_project_id",
+            "cloud_workspace_id",
+            "source_revision_id",
+            "source_manifest_digest",
+            "requirements",
+            "design",
+            "acceptance_ids"
+          ],
+          "additionalProperties": false
+        },
+        "inventory": {
+          "type": "object",
+          "properties": {
+            "requirements": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "requirement_id": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^REQ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                  },
+                  "attributes": {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+                      },
+                      "priority": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+                      },
+                      "type": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+                      }
+                    },
+                    "required": [
+                      "status",
+                      "priority",
+                      "type"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "anchor": {
+                    "type": "object",
+                    "properties": {
+                      "document": {
+                        "enum": [
+                          "requirements",
+                          "design"
+                        ]
+                      },
+                      "start_byte": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "end_byte": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "source_digest": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      }
+                    },
+                    "required": [
+                      "document",
+                      "start_byte",
+                      "end_byte",
+                      "source_digest",
+                      "sha256"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "acceptance_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 128,
+                      "pattern": "^AC-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                    },
+                    "minItems": 0,
+                    "maxItems": 512
+                  },
+                  "sections": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "acceptance_criteria"
+                          ]
+                        },
+                        "anchor": {
+                          "type": "object",
+                          "properties": {
+                            "document": {
+                              "enum": [
+                                "requirements",
+                                "design"
+                              ]
+                            },
+                            "start_byte": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "end_byte": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "source_digest": {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{64}$"
+                            },
+                            "sha256": {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{64}$"
+                            }
+                          },
+                          "required": [
+                            "document",
+                            "start_byte",
+                            "end_byte",
+                            "source_digest",
+                            "sha256"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "nonempty": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "anchor",
+                        "nonempty"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 0
+                  }
+                },
+                "required": [
+                  "requirement_id",
+                  "attributes",
+                  "anchor",
+                  "acceptance_ids",
+                  "sections"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 100
+            },
+            "features": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "feature_id": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^FEAT-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                  },
+                  "requirement_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 128,
+                      "pattern": "^REQ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                    },
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "uniqueItems": true
+                  },
+                  "attributes": {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+                      },
+                      "delivery": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+                      },
+                      "priority": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "status",
+                      "delivery",
+                      "priority",
+                      "version"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "anchor": {
+                    "type": "object",
+                    "properties": {
+                      "document": {
+                        "enum": [
+                          "requirements",
+                          "design"
+                        ]
+                      },
+                      "start_byte": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "end_byte": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "source_digest": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      }
+                    },
+                    "required": [
+                      "document",
+                      "start_byte",
+                      "end_byte",
+                      "source_digest",
+                      "sha256"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "sections": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "selected_option",
+                            "alternatives_considered"
+                          ]
+                        },
+                        "anchor": {
+                          "type": "object",
+                          "properties": {
+                            "document": {
+                              "enum": [
+                                "requirements",
+                                "design"
+                              ]
+                            },
+                            "start_byte": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "end_byte": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "source_digest": {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{64}$"
+                            },
+                            "sha256": {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{64}$"
+                            }
+                          },
+                          "required": [
+                            "document",
+                            "start_byte",
+                            "end_byte",
+                            "source_digest",
+                            "sha256"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "nonempty": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "anchor",
+                        "nonempty"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 0
+                  }
+                },
+                "required": [
+                  "feature_id",
+                  "requirement_ids",
+                  "attributes",
+                  "anchor",
+                  "sections"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 100
+            },
+            "acceptance_criteria": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "acceptance_id": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^AC-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                  },
+                  "requirement_id": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^REQ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                  },
+                  "anchor": {
+                    "type": "object",
+                    "properties": {
+                      "document": {
+                        "enum": [
+                          "requirements",
+                          "design"
+                        ]
+                      },
+                      "start_byte": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "end_byte": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "source_digest": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      }
+                    },
+                    "required": [
+                      "document",
+                      "start_byte",
+                      "end_byte",
+                      "source_digest",
+                      "sha256"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "acceptance_id",
+                  "requirement_id",
+                  "anchor"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 512
+            }
+          },
+          "required": [
+            "requirements",
+            "features",
+            "acceptance_criteria"
+          ],
+          "additionalProperties": false
+        },
+        "machine_blocking_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "minItems": 0,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "preview_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "excerpts": {
+          "type": "object",
+          "properties": {
+            "requirements": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "requirement_id": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^REQ-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                  },
+                  "title_excerpt": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "description": "Display excerpt, excluded from the canonical preview identity; not a complete source definition."
+                  }
+                },
+                "required": [
+                  "requirement_id",
+                  "title_excerpt"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 100
+            },
+            "features": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "feature_id": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^FEAT-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                  },
+                  "title_excerpt": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "description": "Display excerpt, excluded from the canonical preview identity; not a complete source definition."
+                  }
+                },
+                "required": [
+                  "feature_id",
+                  "title_excerpt"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 100
+            },
+            "acceptance_criteria": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "acceptance_id": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^AC-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$"
+                  },
+                  "text_excerpt": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "description": "Display excerpt, excluded from the canonical preview identity; not a complete source definition."
+                  }
+                },
+                "required": [
+                  "acceptance_id",
+                  "text_excerpt"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 512
+            }
+          },
+          "required": [
+            "requirements",
+            "features",
+            "acceptance_criteria"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "profile",
+        "proposal",
+        "source",
+        "inventory",
+        "machine_blocking_codes",
+        "preview_digest",
+        "excerpts"
+      ],
+      "additionalProperties": false,
+      "description": "Read-only bounded extraction from exact committed UTF-8 Markdown bytes. Preview creates no assessment; complete response is at most 1 MiB."
+    },
+    "SpecificationReadinessSourceAnchor": {
+      "type": "object",
+      "properties": {
+        "document": {
+          "enum": [
+            "requirements",
+            "design"
+          ]
+        },
+        "start_byte": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "end_byte": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "source_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "document",
+        "start_byte",
+        "end_byte",
+        "source_digest",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "AsaExecutionSelection": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "environment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "deployment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "agent_definition_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "agent_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "model_bindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RequestedModelBinding"
+          },
+          "maxItems": 9,
+          "minItems": 3,
+          "uniqueItems": true,
+          "allOf": [
+            {
+              "contains": {
+                "properties": {
+                  "role": {
+                    "const": "root"
+                  }
+                },
+                "required": [
+                  "role"
+                ]
+              },
+              "minContains": 1,
+              "maxContains": 1
+            },
+            {
+              "contains": {
+                "properties": {
+                  "role": {
+                    "const": "reviewer"
+                  }
+                },
+                "required": [
+                  "role"
+                ]
+              },
+              "minContains": 1,
+              "maxContains": 1
+            },
+            {
+              "contains": {
+                "properties": {
+                  "role": {
+                    "const": "verifier"
+                  }
+                },
+                "required": [
+                  "role"
+                ]
+              },
+              "minContains": 1,
+              "maxContains": 1
+            }
+          ]
+        },
+        "budget_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "tenant_id",
+        "application_project_id",
+        "environment_id",
+        "deployment_id",
+        "revision",
+        "agent_definition_id",
+        "agent_revision",
+        "model_bindings",
+        "budget_profile_id",
+        "expires_at"
+      ],
+      "additionalProperties": false,
+      "description": "Signed project/service configuration selection, independent of ticket intake. Authenticate its complete canonical digest through current signed configuration; resolve existing definition/resource/model/budget policy owners and pin RunExecutionSnapshot. This declaration is not authority, availability or runtime qualification; model-purpose defaults alone cannot choose agents."
+    },
+    "AsaServiceRegistration": {
+      "type": "object",
+      "properties": {
+        "registration_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "maxLength": 128
+        },
+        "certificate_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "deployment_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "maxLength": 128
+        },
+        "environment_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "maxLength": 128
+        },
+        "service_role": {
+          "const": "asa-service"
+        },
+        "instance_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "maxLength": 128
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "audience": {
+          "const": "aep"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "revoked_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "project_bindings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "application_project_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "allowed_operations": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "create_project_run",
+                    "get_project_run",
+                    "get_run_execution_snapshot",
+                    "list_run_task_groups",
+                    "list_run_group_tasks",
+                    "list_run_messages",
+                    "submit_run_input",
+                    "list_run_actions",
+                    "list_run_resources",
+                    "stream_run_events",
+                    "get_run_input",
+                    "list_run_inputs",
+                    "steer_project_run",
+                    "cancel_project_run",
+                    "get_command_receipt",
+                    "get_project_agent"
+                  ]
+                },
+                "minItems": 1,
+                "maxItems": 16,
+                "uniqueItems": true
+              },
+              "execution_selection_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "application_project_id",
+              "allowed_operations",
+              "execution_selection_digest"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "registration_id",
+        "certificate_sha256",
+        "deployment_id",
+        "environment_id",
+        "service_role",
+        "instance_id",
+        "tenant_id",
+        "audience",
+        "revision",
+        "created_at",
+        "expires_at",
+        "revoked_at",
+        "project_bindings"
+      ],
+      "additionalProperties": false,
+      "description": "Closed protected-operator registration of an externally supplied approved-CA client leaf, not certificate issuance. One certificate/principal with unique project bindings. Lifetime <=24h and <= certificate validity, selected policy and selection expiry. Current revision/revocation rechecked transactionally per request and same socket. Only private CERT_REQUIRED listener; no optional-cert, header or synthetic-session fallback. The 100-project limit is a finite unqualified design value. Registration alone grants no human/source/execution authority."
+    },
+    "ProjectModelPublication": {
+      "type": "object",
+      "properties": {
+        "publication_id": {
+          "type": "string",
+          "pattern": "^pmp:[a-f0-9]{64}$"
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000\\ud800-\\udfff]+$"
+        },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000\\ud800-\\udfff]+$"
+        },
+        "environment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000\\ud800-\\udfff]+$"
+        },
+        "configuration_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000\\ud800-\\udfff]+$"
+        },
+        "configuration_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "candidate_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "connection_owner_scope": {
+          "const": "project"
+        },
+        "credential_connection_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000\\ud800-\\udfff]+$"
+        },
+        "model_profile_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "provider_binding_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "authentication_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000\\ud800-\\udfff]+$"
+        },
+        "authentication_profile_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "auth_profile": {
+          "const": "none"
+        },
+        "credential_generation": {
+          "type": "null"
+        },
+        "connection_grant_revision": {
+          "type": "null"
+        },
+        "qualification_record_id": {
+          "type": "string",
+          "pattern": "^pmq:[a-f0-9]{64}$"
+        },
+        "qualification_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "settings": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ProjectModelSettings"
+            },
+            {
+              "properties": {
+                "connection_grant_id": {
+                  "type": "null"
+                }
+              }
+            }
+          ]
+        },
+        "source_pins": {
+          "$ref": "#/$defs/ProjectModelDraftSourcePins"
+        }
+      },
+      "required": [
+        "publication_id",
+        "tenant_id",
+        "application_project_id",
+        "environment_id",
+        "configuration_id",
+        "configuration_revision",
+        "candidate_digest",
+        "connection_owner_scope",
+        "credential_connection_id",
+        "model_profile_digest",
+        "provider_binding_digest",
+        "authentication_profile_id",
+        "authentication_profile_digest",
+        "auth_profile",
+        "credential_generation",
+        "connection_grant_revision",
+        "qualification_record_id",
+        "qualification_digest",
+        "settings",
+        "source_pins"
+      ],
+      "additionalProperties": false,
+      "description": "Signed project-owned anonymous model mapping. Deterministic publication ID, strict scalar semantics, canonical ordering and byte bounds are enforced by the configuration owner. A declaration grants no qualification or runtime authority."
     }
   }
 }

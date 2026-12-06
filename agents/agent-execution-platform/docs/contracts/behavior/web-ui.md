@@ -1,6 +1,7 @@
 # Web UI and agent workspace
 
 > Active design revision 2026-11-25. Runtime qualification remains not-run.
+> ASA/AEP ownership amendment: 2026-12-04.
 
 Normative experience contract, edition 1.35. C-12 (`web`) owns presentation;
 C-13 (`api`) and existing domain owners own all authority and durable state.
@@ -79,6 +80,14 @@ are not implementations of this amendment. No runtime route alias is introduced.
 Tenant/project/environment context remains visible; platform administration
 visibly leaves project scope.
 
+The [ASA/AEP API boundary](asa-aep-api-boundary.md) gives each area its own
+backend owner within this shared shell. Support calls the Case API; it never
+calls agent authoring or provisions a Run itself. ASA users create tickets and
+contribute information without an agent, team, model or preset selector. A
+separately authorized user can navigate to AEP to author definitions and operate
+Runs; do not duplicate that editor in Support or label a project-wide agent
+catalog as Support-only. Shared navigation conveys no additional permission.
+
 The shared foundation mounts one session owner with nested area routes.
 `/execution` and `/support` are project-selection overviews with no project data.
 Project areas use `/t/:tenantId/p/:projectId/execution` and
@@ -86,6 +95,43 @@ Project areas use `/t/:tenantId/p/:projectId/execution` and
 areas preserves current scope, while foreign deep links require explicit project
 selection. Logout clears both areas. Unavailable workflows show truthful pending
 capability states without calling unimplemented APIs.
+
+Support ticket intake and metadata detail:
+
+Use a dedicated Support page for manual ticket intake and ticket metadata.
+The project route is `/t/:tenantId/p/:projectId/support`; an authorized ticket
+link uses `/t/:tenantId/p/:projectId/support/cases/:caseId`. Keep `/support` a
+project-selection overview. Preserve a ticket locator only after fresh session
+bootstrap confirms the exact selected tenant and project. A scope change drops
+that locator; a deep link never silently changes project or supplies authority.
+Support does not mount shared agent, model or native-integration editors.
+
+Manual intake uses `chat.use` and sends only `message` and
+`application_project_id` to `POST /v1/cases`. The backend retains its optional
+source-binding input; the browser does not invent a source-discovery API or
+selector. Accept admission only from a schema-valid `202 CommandReceipt` and
+matching `/v1/commands/{command_id}` Location. Keep the original body, key and
+server retry window for an explicitly requested retry. Maintain project-scoped
+unconfirmed-creation metadata across navigation and access refresh; ambiguous
+responses, expiry, denial and unrelated successful reads do not settle it.
+A confirmed admission remains confirmed if subsequent detail loading fails.
+
+Refresh a receipt only through an explicit authorized command read. Ticket
+metadata uses `GET /v1/cases/{case_id}` with separate `case.read`, exact object
+and project checks, response validation and stale-response fencing. Nullable
+Run fields mean a ticket can exist without execution. The Case projection has
+no message, title or conversation history: display its returned metadata without
+presenting an input echo as a loaded transcript. No list endpoint is implied.
+Unavailable backend routes remain visibly unavailable. Mocked frontend checks
+prove client behavior only; real API and browser journeys remain separate gates.
+
+The scoped Agent Execution area exposes release profile browsing and previews
+through the existing `list_agent_profiles` API. It requires explicit matching
+project selection and `project.agents.read`. The shared session client owns
+requests; schema validation and teardown fencing prevent stale profiles after
+scope changes, denial or logout. Selection retains the profile revision/digest
+in memory only. Custom is blank General authoring, not a tenth release profile.
+Durable agent save/check/activate remains pending.
 
 Frontend routes use `/t/:tenantId/p/:projectId/...`; these are browser routes,
 not API aliases. A deep link always checks the session and stored object scope.
@@ -102,7 +148,7 @@ or counts. Do not silently switch a user's current project to follow a link.
 | Models | Qualified models, effective defaults, grants, provider health and lifecycle; link to separately authorized credential enrollment | Model administration; model settings do not confer credential custody |
 | Tools | MCP, skills, hooks, bundles, Git and registries; provenance, capabilities, scope, qualification, inherited locks | Hosted extensions, native integrations, quarantine and admission |
 | Knowledge | Sources, freshness, search and cited evidence; separate Memory tab for lineage, validity, correction and deletion receipts | Knowledge Service and Memory Service remain separate owners |
-| AI Support Agent | Cases, Investigations, Customer Environments, Resolutions; case timeline and related Runs | Support domain over shared platform services |
+| AI Support Agent | Ticket intake, Cases, Investigations, Customer Environments, Resolutions; case timeline, nullable current investigation and retained Run history; no agent/team authoring | ASA API over shared platform services; ASA requests AEP execution on demand |
 | Activity | Current project's attention queue and links to Run/action histories; entitled identity audit under Settings | Existing audit/receipt owners; no invented global audit export |
 | Settings | Project settings; members/groups/roles, identity/federation, scoped grants, resource/budget profiles, installation/configuration status | Existing IAM, configuration and lifecycle owners |
 
@@ -163,13 +209,20 @@ The visual study illustrates the light theme; it does not qualify other themes.
 
 ## Primary journeys
 
-1. **First successful Run:** sign in → resolve access → choose project → see an
+The [repository workspace journey](repository-workspaces.md#webui-journey)
+adds project Repositories registration and explicit repository/ref selection in
+an agent's New Run flow. Show private task worktrees/branches, exact combined
+checks, conflicts and separate publication state. Reuse the existing resource
+and Run APIs after their selected typed amendment is implemented; do not expose
+unsupported fields or infer source rights from a pasted repository URL.
+
+1. **First successful AEP Run:** sign in → resolve access → choose project → see an
    existing eligible agent or configure one → choose qualified model/tools →
    enter objective/upload inputs → use a new automatic private workspace or
    explicitly select an existing one → review effective agent revision, model, scope, limits and
    effect policy → admit one Run → observe meaningful progress → review result.
    Offer the next missing prerequisite rather than a blank dashboard.
-2. **Build an agent:** choose template → edit instructions and allowed capabilities
+2. **Build an AEP agent:** choose template → edit instructions and allowed capabilities
    → show inherited/locked settings and effective values → validate → review
    revision changes → activate. Testing creates an explicitly admitted Run with
    the same policy/budget checks; a preview never runs tools implicitly.
@@ -179,11 +232,28 @@ The visual study illustrates the light theme; it does not qualify other themes.
 4. **Approve:** Needs attention → exact action preview → inspect source/diff and
    impact → approve or deny → see accepted decision → independently follow effect
    and verification. No automatic selection of an approval on page load.
-5. **Support investigation:** Case → linked Run → shared evidence/actions →
-   independent verification → resolution. General Runs require no Case.
+5. **Support ticket and investigation:** submit a ticket → receive its `202`
+   command receipt → inspect/contribute to the persisted Case. Intake and reopen
+   create no Run or execution reservation, including when AEP execution is
+   unavailable. ASA decides whether an authorized investigation is needed and
+   selects approved definitions server-side. Show no request, pending admission
+   with unknown Run binding, blocked admission and an admitted Run truthfully
+   through the existing receipt and projections. Then show authorized evidence,
+   independent verification and ASA's resolution decision. Run completion alone
+   never resolves a ticket. General AEP Runs require no Case.
 6. **Administer connections:** draft settings → separate credential entry → test
    exact revision → inspect scope → activate; surface expired/revoked/unqualified
    states and reconnect instructions. Never display or copy back a saved secret.
+
+Before an investigation, show CaseWorkflow health with no agent readiness claim,
+null execution authorization/steering and `not_requested` notification delivery.
+Ticket reads never resolve an uncertain investigation POST; its existing command
+receipt owns admission status. Keep pending/unknown/canceling/draining admission
+visible without freeing its exclusive slot or automatically sending a new key.
+Reopen preserves history and cumulative allowances but requires no execution
+budget merely to persist the next ticket generation. Run links and evidence
+remain subject to current object/source permissions; shared navigation cannot
+grant a support-only user standalone AEP access.
 
 Use explicit verbs: **Start Run**, **Send input**, **Update objective**,
 **Review action**, **Approve this action**, **Deny**, **Cancel Run**. A single

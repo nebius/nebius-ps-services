@@ -1,0 +1,312 @@
+# Private local-operator owner
+
+`ai_support.local_operators` owns application-DB platform identity state under
+the existing protected migration/operator authority. Migration 25 creates
+accounts, enrollment operations, attempts, challenges, private sessions and
+metadata-only audit/denial outbox records. No row uses a tenant sentinel.
+Migration 26 adds private authentication through the existing checked application
+runtime pool. Named-column grants expose authentication state while keeping
+bootstrap, disclosure and operator lifecycle changes migration-authorized.
+
+This is a private persistence and enrollment boundary. It adds no public login
+route, browser cookie, `SessionView`, Domain permission or administration grant.
+An `authenticated` private session is not a public administrator session.
+Authentication alone leaves external denial acknowledgment `pending`. The separate
+journal publisher can verify acknowledgment of its published prefix; neither
+authentication nor that prefix reopens restored authority or proves a complete
+recovery-safe local-login journey.
+
+## Private runtime authentication
+
+`LocalAuthentication(scope, pool, custody, protected_key)` borrows the existing
+application `DomainPool`, custody resolver and protected key. Its `close()` releases
+only its process-wide Argon borrower; the caller still owns the pool and resolver.
+It never opens a migration connection or changes database roles. Protected
+`LocalOperators` owns enrollment and lifecycle only; it exposes no authentication
+compatibility wrappers.
+
+Create a challenge with `challenge(browser, purpose="login", prior_session=None)`.
+No username is captured until `password(challenge_id, browser, username, password,
+trusted_ip=...)`. The first valid submission permanently binds the keyed username
+and observed nullable account/enrollment tuple. An unknown account cannot adopt a
+later creation, and an account observed without an active enrollment cannot adopt
+a later enrollment. A capacity refusal commits the binding before returning a
+generic refusal without factor work. A sensitive challenge naming another account
+also retains that binding and cannot be corrected; create a new challenge.
+
+`second_factor(..., trusted_ip=..., recovery=False)` and
+`current_session(token, sensitive=False)` retain the existing factor, recovery-only,
+deadline and consumption rules. Trusted ingress supplies IP context; callers must
+not promote a request field into that authority. No HTTP adapter is supplied here.
+Authentication and protected confirmation share one actual Argon future per
+process, without a queue. Known no-start refusals settle reservations; canceled or
+ambiguous actual work remains durably counted.
+
+Invoker guards constrain counters, recovery-slot append order, challenge binding
+and stage transitions, attempt settlement, bucket deletion and session lifetimes.
+The exclusive platform guard precedes row locks; no lock spans Argon or Secret
+I/O. Runtime operator rows are read under that guard without UPDATE grants.
+These structural constraints do not verify factors independently or render a
+compromised runtime credential harmless.
+
+## Nonsecret denial replay facts
+
+New events include `replay_facts_version: 1`, the anchor's recovery generation and
+an ordered array of at most two closed objects, discriminated by `kind`. Initial
+prepare records the consumed bootstrap identity before external work. Disclosure,
+abandonment, committed enrollment, accepted TOTP/recovery consumption and disabling
+record their exact locked subjects. Confirmation captures its predecessor before
+replacing the account pointer. Custody and factor-result events add no consumption
+facts. No password, verifier, seed, recovery code, nonce, session token or session
+hash is exported in these facts.
+
+The existing canonical event hash binds the facts, and the 4096-byte database
+record bound remains enforced. A malformed or oversized event rolls back its
+transition. Audit, outbox, optional denial and anchor head retain their order;
+runtime events name the checked runtime actor and cannot claim installer actions.
+Historical migration-25 rows and hashes remain unchanged and are not
+retrospectively replay-complete. Fact production adds no external delivery,
+acknowledgment, replay application, generation transition or recovery opening.
+
+## Protected installation inputs
+
+The CLI accepts file references only. Each input must be an owned regular file,
+have one link and no group/other permissions, and be reached without following
+a symlink in any path component. Command/factor input is at most 16 KiB; the full
+installation profile is at most 1 MiB. Duplicate JSON keys, extra command fields,
+nonfinite numbers, NUL and invalid Unicode are rejected without truncation.
+
+Every action requires these flags:
+
+| Flag | Protected contents |
+| --- | --- |
+| `--binding-file` | Existing application-DB binding JSON |
+| `--database-file` | Connection string for that binding's migration role |
+| `--profile-file` | Complete schema-valid `DeploymentProfile` |
+| `--recovery-generation-file` | Existing protected recovery-generation file |
+| `--kubernetes-runtime-file` | `api_origin`, `namespace`, `ca_file`, `token_file` |
+| `--protected-key-file` | Exactly 32 random bytes for keyed local bindings |
+| `--command-file` | Closed action-specific JSON below |
+
+The explicit deployment ID must equal `DeploymentProfile.metadata.name`.
+It is not the API release identity. The environment must occur in that profile's
+configuration-repository bindings. The immutable platform anchor pins both and
+the independently protected recovery generation.
+
+The supported `human_access.bootstrap_secret_ref` uses logical
+`namespace_ref: control`. Its physical namespace is
+`spec.namespace_bindings.control`, which must exactly equal the explicit
+`KubernetesRuntime.namespace`. Other references and a logical/physical fallback
+are rejected. The existing Kubernetes client owns protected bearer-token/CA
+loading, TLS validation and the fixed API origin. This owner adds no discovery,
+credential issuance, IAM change or alternate transport.
+
+The initial immutable Secret contains one key with a closed JSON object:
+`format` (`aep.local-bootstrap.v1`), `bootstrap_id`, `deployment_id`,
+`environment_id`, `recovery_generation`, `expires_at`, and `enrollment_grant`.
+The grant is 256 random bits encoded as 64 lowercase hexadecimal characters.
+Its original expiry must be future and at most 900 seconds away. Prepare pins
+the physical Secret UID and consumes its keyed grant binding under the platform
+guard before creating TOTP custody. A changed Secret UID or grant cannot reopen
+bootstrap after a completed enrollment exists.
+
+## File-only command interface
+
+Invoke `python -m ai_support.local_operators ACTION` with the required file flags.
+Every command contains `deployment_id` and `environment_id`, plus exactly:
+
+| Action | Additional command fields | Additional flags |
+| --- | --- | --- |
+| `initialize` | None | None |
+| `prepare` | `username`, `operator_id`, `expected_revision` | `--factor-file`, `--output-file` |
+| `confirm` | `enrollment_id`, `expected_revision` | `--factor-file` |
+| `reconcile` | `enrollment_id` | None |
+| `abandon` | `enrollment_id` | None |
+| `status` | `enrollment_id` | None |
+| `disable` | `operator_id`, `expected_revision` | None |
+
+For a new account, prepare requires both `operator_id` and `expected_revision`
+to be null. Replacement uses the exact current account ID and positive safe
+integer revision. It keeps the old usable enrollment enabled until confirmation
+commits. The prepare factor file contains only `password`; confirmation contains
+only `password`, `totp` and `confirmation_nonce`. Factors use the existing
+`local_factors` bounds and algorithms. Do not put their values in shell arguments,
+environment variables, examples, logs or evidence artifacts.
+
+The protected CLI has no transport IP and does not invent one. Its enrollment
+confirmation uses the consumed operation/account, exact revisions and deadlines,
+and at most five failed or pending attempts before abandonment. The private
+`challenge`, `password` and `second_factor` methods are separate future-ingress
+building blocks. Authentication methods require a trusted transport IP supplied
+by that ingress owner; there is no CLI flag or public request field for it.
+
+## Custody, disclosure and confirmation
+
+Prepare leaves a new account inactive. The durable state becomes `unknown`
+before the one immutable Secret POST. No database lock spans password hashing
+or Secret I/O. A lost response does not authorize another POST. Reconciliation
+only GETs the exact persisted name and checks recovered bytes against the keyed
+operation binding before pinning the physical UID. Missing, changed or malformed
+custody stays unusable. No path deletes an unknown or old Secret.
+
+Before the first output byte, prepare commits the single disclosure claim.
+The output path must be absent in an owned private directory. It is created
+exclusively, without following symlinks, with mode 0600 and fsynced. Its closed
+JSON contains the enrollment/account/scope identity, original deadline, username,
+TOTP provisioning values, ten recovery codes and a random confirmation nonce.
+It is never returned in stdout, ordinary receipts, audit records or status.
+
+An output error does not erase the durable disclosure claim or permit redisplay.
+Possession of the original nonce, password and fresh TOTP can still confirm an
+ambiguous output. Otherwise an authorized operator must explicitly abandon and
+replace the inactive generation. Reconciliation cannot reconstruct that output.
+Receipts expose only safe identity, state, revision, disclosure-claim and pending
+external-acknowledgment metadata.
+
+Confirmation rechecks the exact enrollment, account revision, scope, recovery
+generation, custody binding/UID and original deadline after waits and external
+I/O. Password, nonce and TOTP must all agree. Enabling/replacing the account,
+advancing the TOTP counter, fencing old sessions, incrementing the platform
+epoch and writing audit/outbox records form one transaction. Last-operator
+disabling is refused until another confirmed enabled operator exists.
+
+## Bounded private authentication
+
+The initial policy is `local-operator-v1`: 300-second challenges and sensitive
+proofs, 3600-second absolute and 900-second idle session expiry, five failed or
+pending attempts per challenge/account within 300 seconds, twenty per trusted
+transport IP, 1024 live challenges and 4096 throttle buckets per platform.
+These are selected ceilings, not measured throughput/capacity. A future HTTP
+owner must separately enforce its body deadline.
+
+Attempt admission is durable and shared across processes. Starting a new
+challenge does not reset account/IP counters. Unknown or canceled started work
+continues to occupy capacity after the time window. A definite local Argon
+no-start refusal is settled as a completed denial rather than left pending.
+Argon admission is shared by all owner instances in the process: one actual
+future, no waiting queue. Canceling a waiter does not release that slot; closing
+one borrower does not shut down another borrower's executor.
+
+Password-only success grants no session. TOTP counters and recovery slots have
+one transaction winner. Recovery-code login atomically consumes its slot,
+revokes other sessions and creates only `recovery_only` authority. Sensitive
+proof requires password plus TOTP and a current predecessor. Original session,
+predecessor and challenge deadlines are checked again before commit.
+
+All private platform transactions lock the platform before account/session/
+challenge rows. Enrollment uses the migration-role identity check; authentication
+uses the checked runtime pool. Both retain bounded PostgreSQL transactions.
+Audit sequence/hash linkage, denial facts,
+revision changes and session fencing commit together. Records contain no
+password, seed, recovery code, output nonce, browser token or session token.
+The implemented protected object-storage receipt/checkpoint owner remains separate
+from authentication. An application-DB high-water value or published prefix does
+not establish an independent complete denial tail or authorize recovery opening.
+
+## Focused verification boundary
+
+Unit cases exercise strict protected inputs, namespace resolution, private
+handles, bounded custody responses and actual Argon future cancellation and
+cross-owner capacity. The integration module uses the existing owned PostgreSQL
+fixture and a local HTTPS Secret-custody double with runtime-generated private
+material. The product performs enrollment, factor and session transitions;
+independent SQL reads check authoritative effects. Explicit fault controls cover
+lost custody replies, output loss, deadline changes and outbox rollback.
+
+Service allocation requires the reviewed native declaration and root resource
+GO. Those tests do not qualify Kubernetes RBAC, installed bootstrap, public
+HTTP login, an independent denial tail, recovery reopening or whole SLICE-007.
+The existing pure factor suite remains separate evidence.
+
+The ten-file private runtime-authentication contribution has passed independent
+source and evidence review: 62 unit cases and all 66 declared PostgreSQL/HTTPS
+cases, with no skips. The latter include the original enrollment regression after
+a three-line SQL alias correction in the journal guard; the preceding failed
+native and causal diagnostic trials remain recorded. Eighteen post-repair unit
+cases repeat a subset of the 62 and are not additional coverage.
+
+Independent cleanup recorded 286 successful observations, including repeated
+resource identities, and source/runtime inputs remained exact. These checks
+qualify the private runtime-role boundary above. Public login, tenant authority,
+recovery reopening and complete slice acceptance remain pending.
+
+## Private published journal prefix
+
+The journal owner attaches to an original installation-provisioned immutable
+Secret pin and exact versioned genesis. It cannot initialize, replace or reset
+either. The protected installation locator supplies the original Kubernetes
+origin/namespace, expected Secret UID, pin digest and genesis object version.
+The candidate profile cannot redirect that lookup. A missing pin/head, replaced
+UID or incomplete installation stays unresolved.
+
+The private journal binding selects exactly
+`DeploymentProfile.spec.recovery.journal_binding_id`, with `bucket_kind` equal
+to `regular`, an explicit CA file/digest and one pinned immutable credential
+Secret. That literal selects the supported configured profile; it does not prove
+the actual provider's bucket kind, IAM, retention or conditional atomicity.
+Enabled versioning and non-null object versions are required separately.
+
+The existing file-only CLI adds these finite actions:
+
+- `journal-attach`: protected migration identity; verify pin, genesis and current
+  head, then record only a secondary immutable database association.
+- `journal-publish`: checked application runtime identity; reserve one exact
+  source entry, publish it create-only and advance the head with its observed
+  ETag. Verify exact versions before recording publication and acknowledging the
+  matching outbox row.
+- `journal-reconcile`: protected read-only observation of one retained operation;
+  no PUT resend or database settlement is hidden in recovery.
+- `journal-freeze`: protected migration identity and exact expected observed
+  head; conditionally freeze that published prefix with a unique freeze ID.
+- `journal-read`: protected exact-version entry read; one predecessor check
+  does not claim whole-prefix verification.
+
+Journal actions require `--journal-binding-file` and
+`--journal-installation-file`, along with the existing profile, recovery,
+Kubernetes-runtime, database-binding, database and command files. They reject
+factor/output/key inputs. The publish database file contains runtime credentials;
+other journal actions use the checked migration identity. There is no role
+fallback. Commands include an explicit aware UTC deadline at most 60 seconds
+from dispatch; waits and transactions recheck it. This is a finite private
+operation bound, not a public HTTP or measured capacity guarantee.
+
+Migration 28 preserves audit rows and adds secondary pins plus immutable dispatch
+identities and publication receipts. A pending dispatch is never automatically
+resent. Read-only reconciliation may establish an exact external observation
+while the database acknowledgment remains pending. Unknown remote outcomes and
+unreaped local SDK children are distinct; local cleanup is not remote-writer
+quiescence. Network operations hold no platform database guard.
+
+The one-shot journal CLI retains any unreaped SDK child and withholds its normal
+result. It emits one fixed cleanup-pending diagnostic, closes unrelated database
+and credential-reader resources, then performs only exact-child cleanup until
+reaping is positively observed. This abnormal cleanup can outlive the operation
+deadline; the child's timer is not exit evidence. The CLI exits unsuccessfully
+even if a delayed reap succeeds. Its temporary SIGINT/SIGTERM handlers retain
+the first interruption through cleanup, ignore repeated cancellation requests,
+restore the prior handlers, and exit 130/143. Library callers retain their own
+cancellation policy and must keep the journal owner until `close()` succeeds.
+
+The head's conditional freeze fences earlier head updates under this protocol.
+Late immutable entry writes can leave orphans but cannot extend that frozen
+head. This does not prove process exit, credential revocation, complete denial
+history or an independent original-source cut. Public authentication, restored
+source replay, successor generations and recovery opening remain closed.
+
+Initial pure controls cover closed records, stable full-hash identity, original
+locator checks and the existing workspace custody facade. Local PostgreSQL and
+HTTPS-S3 qualification covers 50 distinct native criteria across two trials:
+28 journal criteria, including the SQL counterfactual, and 22 existing shared
+custody-wire criteria. The first trial passed 25 cases before an observer query
+selected a nonexistent outbox column. After correcting only that query's two
+projections, the successor passed the failed case and the 24 previously unrun
+cases. The original failure remains evidence; this is not one passing full50 run.
+
+A separate old/new TLS comparison qualifies the fixture's HTTP/1.1 and complete
+request-body correction. Product publication, exact outbox acknowledgment and
+freeze subsequently passed through the unchanged installed SDK. Exact resource
+cleanup and source/runtime integrity were checked independently for both native
+trials. The fixture-provisioned pin/genesis is setup, not evidence of a product
+first-provisioning owner or qualification of a deployment bucket. Provider
+durability/atomicity, independent-tail completeness and recovery opening remain
+unqualified.

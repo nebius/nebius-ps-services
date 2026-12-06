@@ -45,6 +45,7 @@ label {
   margin-top: 1rem;
 }
 input,
+textarea,
 select,
 button {
   font: inherit;
@@ -53,9 +54,44 @@ button {
   border-radius: 0.4rem;
 }
 input,
+textarea,
 select {
   width: 100%;
   max-width: 32rem;
+}
+textarea {
+  display: block;
+  resize: vertical;
+}
+.agent-drafts,
+.agent-draft-create,
+.model-connections,
+.model-configurations,
+.native-profiles,
+.workspace-metadata {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.agent-drafts fieldset,
+.agent-draft-create fieldset,
+.model-connections fieldset,
+.model-configurations fieldset,
+.native-profiles fieldset {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+}
+.native-profiles input[type="checkbox"] {
+  width: auto;
+}
+.draft-list {
+  list-style: none;
+  padding: 0;
+}
+.draft-list button {
+  text-align: left;
 }
 button {
   background: var(--accent);
@@ -103,6 +139,17 @@ button:disabled {
   color: var(--muted);
   font-weight: 600;
 }
+.profile-catalog {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+.profile-preview {
+  overflow-wrap: anywhere;
+}
+.profile-instructions {
+  white-space: pre-wrap;
+}
 @media (max-width: 36rem) {
   main {
     padding: 1.5rem 1rem;
@@ -113,4 +160,19 @@ button:disabled {
   .product-nav a {
     flex: 1 1 100%;
   }
+}
+.federation-settings {
+  overflow-wrap: anywhere;
+}
+.federation-settings fieldset {
+  min-width: 0;
+  margin-top: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+}
+.federation-settings dd {
+  margin: 0 0 0.6rem;
+}
+.federation-settings dt {
+  font-weight: 600;
 }

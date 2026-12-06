@@ -13,6 +13,7 @@ import re
 import sys
 import tomllib
 from collections import Counter
+from contextlib import suppress
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
 
@@ -24,7 +25,7 @@ from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
 from .family_runners import SUPPORTED
-from .snapshot import InvalidInput, pointer
+from .snapshot import DEPLOYMENT_MODULES, InvalidInput, pointer
 
 CONTRACTS = "docs/contracts/"
 REGISTRY = "tools/design-validation/src/aep_design_validation/fixture-registry.json"
@@ -206,10 +207,23 @@ class Validator:
         s = self.snapshot
         self.check(sys.version_info[:2] == (3, 12), "Validator requires Python 3.12")
         lock = tomllib.loads(s.data["tools/design-validation/uv.lock"].decode())
+        deployment = [p for p in lock["package"] if p["name"] == "aep-deployment"]
+        self.check(
+            len(deployment) == 1 and deployment[0]["source"] == {"directory": "../../deployment"},
+            "Required first-party deployment source differs from selected sibling",
+        )
         locked = {
-            p["name"]: p["version"] for p in lock["package"] if p["name"] != "aep-design-validation"
+            p["name"]: p["version"]
+            for p in lock["package"]
+            if p["name"] not in {"aep-design-validation", "aep-deployment"}
         }
         self.environment_packages = {}
+        # Dynamic first-party versions are not stored in uv's directory-source row.
+        # Record the installed version; Snapshot and the CLI bind its actual code.
+        with suppress(importlib.metadata.PackageNotFoundError):
+            self.environment_packages["aep-deployment"] = importlib.metadata.version(
+                "aep-deployment"
+            )
         for name, version in locked.items():
             try:
                 actual = importlib.metadata.version(name)
@@ -217,7 +231,13 @@ class Validator:
                 continue  # Optional dev groups need not be installed for a normal run.
             self.environment_packages[name] = actual
             self.check(actual == version, "Installed dependency differs from lock: " + name)
-        for name in ("jsonschema", "openapi-spec-validator", "pyyaml", "referencing"):
+        for name in (
+            "aep-deployment",
+            "jsonschema",
+            "openapi-spec-validator",
+            "pyyaml",
+            "referencing",
+        ):
             self.check(
                 name in self.environment_packages, "Required validator dependency absent: " + name
             )
@@ -655,7 +675,8 @@ class Validator:
         )
         verify(
             [(row["project_relative"], row["sha256"]) for row in provenance["tooling"]["files"]],
-            {name for name in s.data if name.startswith("tools/design-validation/")},
+            {name for name in s.data if name.startswith("tools/design-validation/")}
+            | set(DEPLOYMENT_MODULES),
             "tooling",
         )
         verify(

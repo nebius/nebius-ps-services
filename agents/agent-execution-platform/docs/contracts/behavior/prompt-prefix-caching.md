@@ -67,6 +67,15 @@ projection; the browser neither infers provider features nor intersects policy
 itself. Provider discovery's `ModelCatalogEntry.cache_capabilities` describes the
 qualified model; it cannot grant configuration or execution authority.
 
+An unavailable projection can lack a capability identity: represent its
+`capability_digest` as null, retaining empty options, no default and an explicit
+blocking code. Ready and verified not-applicable projections require a non-null
+capability digest. Likewise, unavailable `SupportedModelSettings` may report null
+`max_output_tokens` and `settings_digest`; qualified settings retain a positive
+bounded maximum, non-null digest and qualification record. Do not fabricate a
+limit or digest from configured draft ceilings. These unavailable shapes allow
+inert draft metadata, without relaxing provider qualification or Run admission.
+
 | State | Presentation and interaction |
 | --- | --- |
 | Inherited | **Use model default — Automatic** (or the actual default), with the resolved model/configuration revision visible in review. Null means inherit, never Off. |

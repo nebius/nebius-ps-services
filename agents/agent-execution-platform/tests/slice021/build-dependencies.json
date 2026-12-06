@@ -3,11 +3,11 @@
   "schema": "aep/specialist-test-build-dependencies-v1",
   "source_lock": {
     "path": "uv.lock",
-    "sha256": "c5377604525bea02d5bb779e9230dc15097d95404715a0767be96c1914cc7f26"
+    "sha256": "206fd07ce3a0025cebee20af7d2cbb347b4b9ce66f6d32492d06cd66e75fc970"
   },
   "source_pyproject": {
     "path": "pyproject.toml",
-    "sha256": "215024fb5db9c988adc9a6bc4c60848f5ed358efa6425372acde3e99b567bd44"
+    "sha256": "074ffe7601146ca5ba5c3025d8ac84cf64b16d7daab5154fedb5022c8e69783a"
   },
   "wheels": [
     {

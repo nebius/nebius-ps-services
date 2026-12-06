@@ -98,7 +98,7 @@ SECRET_DETECTOR_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
 
 def _python_reference_spans(text: str) -> set[tuple[int, int, int]]:
-    """Prove exact identifier spans, without evaluating or resolving a name.
+    """Prove exact reference spans, without evaluating or resolving a name.
 
     Only a complete native Add-file body provides source context here. Bare
     text may be an Edit fragment, and Update hunks may be inside an unchanged
@@ -149,8 +149,10 @@ def _python_reference_spans(text: str) -> set[tuple[int, int, int]]:
         except (SyntaxError, ValueError, RecursionError):
             continue
 
-        def record(value: ast.expr | None) -> None:
-            if not isinstance(value, ast.Name) or value.lineno != value.end_lineno:
+        def record(value: ast.expr | None, *, dotted: bool = False) -> None:
+            if not isinstance(value, (ast.Name, ast.Attribute) if dotted else ast.Name):
+                return
+            if value.lineno != value.end_lineno:
                 return
             index = value.lineno - 1
             if not 0 <= index < len(region):
@@ -164,7 +166,19 @@ def _python_reference_spans(text: str) -> set[tuple[int, int, int]]:
             # string columns. Decode both exact prefixes before mapping back.
             start = len(raw[: value.col_offset].decode("utf-8"))
             end = len(raw[: value.end_col_offset].decode("utf-8"))
-            if line[start:end] != value.id or not value.id.isascii():
+            parts: list[str] = []
+            current = value
+            while isinstance(current, ast.Attribute):
+                parts.append(current.attr)
+                current = current.value
+            if not isinstance(current, ast.Name):
+                return
+            parts.append(current.id)
+            spelling = ".".join(reversed(parts))
+            if (
+                line[start:end] != spelling or not spelling.isascii()
+                or dotted and re.fullmatch(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*", spelling) is None
+            ):
                 return
             spans.add((row, prefix + start, prefix + end))
 
@@ -173,6 +187,26 @@ def _python_reference_spans(text: str) -> set[tuple[int, int, int]]:
                 for keyword in node.keywords:
                     if keyword.arg in {"password", "secret", "token"}:
                         record(keyword.value)
+            elif (
+                isinstance(node, ast.Assign) and node.lineno == node.end_lineno
+                and len(node.targets) == 1 and isinstance(node.targets[0], ast.Tuple)
+                and isinstance(node.value, ast.Tuple)
+                and len(node.targets[0].elts) == len(node.value.elts) >= 2
+                and all(isinstance(target, ast.Name) for target in node.targets[0].elts)
+                and node.targets[0].elts[-1].id in {"password", "secret", "token"}
+                and all(isinstance(value, (ast.Call, ast.Subscript)) for value in node.value.elts)
+                and not any(
+                    isinstance(child, ast.Constant) and isinstance(child.value, (str, bytes))
+                    for child in ast.walk(node.value)
+                )
+            ):
+                # The lexical matcher starts at the first RHS expression even
+                # when the sensitive target is the last unpacked name. Prove
+                # the complete assignment and every element, rejecting text or
+                # byte literals even inside wrappers, before exempting only
+                # that exact callable/lookup prefix. Never evaluate the code.
+                first = node.value.elts[0]
+                record(first.func if isinstance(first, ast.Call) else first.value, dotted=True)
             elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 header = source_lines[node.lineno - 1].lstrip(" \t")
                 if len(header.encode("utf-8")) > 4096:
@@ -379,7 +413,9 @@ def extract_apply_patch_targets(command: str, cwd: Path) -> list[Path]:
     return targets
 
 
-def _python_heredoc_path_projection(command: str) -> tuple[str, dict[str, str]]:
+def _python_heredoc_path_projection(
+    command: str, *, all_literals: bool = False,
+) -> tuple[str, dict[str, str]]:
     """Keep multiline literals atomic and mask only proven Python comments."""
     lines = io.StringIO(command).readlines()
     if not lines:
@@ -387,6 +423,8 @@ def _python_heredoc_path_projection(command: str) -> tuple[str, dict[str, str]]:
     interpreter = r"(?:/(?:[A-Za-z0-9_@.+-]+/)*)?python(?:[0-9]+(?:\.[0-9]+)*)?"
     prefix = r"[ \t]*" + interpreter + r"(?:[ \t]+-[BISu])*[ \t]+-[ \t]*<<"
     if re.match(prefix, lines[0]) is None:
+        if all_literals and re.match(r"[ \t]*" + interpreter + r"\b", lines[0]) and "<<" in lines[0]:
+            raise ValueError("Unsupported Python heredoc header")
         return command, {}
     header = re.fullmatch(
         prefix + r"[ \t]*(['\"])([A-Za-z_][A-Za-z0-9_]{0,63})\1[ \t]*\r?\n",
@@ -418,7 +456,11 @@ def _python_heredoc_path_projection(command: str) -> tuple[str, dict[str, str]]:
     except (SyntaxError, tokenize.TokenError, ValueError, RecursionError) as error:
         raise ValueError("Invalid Python heredoc for path screening") from error
     nodes = list(ast.walk(tree))
-    if any(isinstance(node, ast.JoinedStr) and node.lineno != node.end_lineno for node in nodes):
+    dynamic_literals = (ast.JoinedStr,)
+    if hasattr(ast, "TemplateStr"):
+        dynamic_literals += (ast.TemplateStr,)
+    if any(isinstance(node, dynamic_literals) and (all_literals or node.lineno != node.end_lineno)
+           for node in nodes):
         raise ValueError("Unsupported dynamic multiline Python literal")
     constants_by_span: dict[tuple[int, int, int, int], list[ast.Constant]] = {}
     for node in nodes:
@@ -433,7 +475,7 @@ def _python_heredoc_path_projection(command: str) -> tuple[str, dict[str, str]]:
     literals: dict[str, str] = {}
     replacements: list[tuple[int, int, str]] = []
     for token in tokens:
-        if token.type == tokenize.STRING and token.start[0] != token.end[0]:
+        if token.type == tokenize.STRING and (all_literals or token.start[0] != token.end[0]):
             row, column = token.start
             end_row, end_column = token.end
             if not (1 <= row <= end_row <= len(body_lines)
@@ -476,6 +518,68 @@ def _python_heredoc_path_projection(command: str) -> tuple[str, dict[str, str]]:
         cursor = stop
     parts.extend((projected_body[cursor:], "".join(lines[end:])))
     return "".join(parts), literals
+
+
+def local_shell_effect_projection(command: str) -> str:
+    """Remove only literal input of leading, closed cat-to-file heredocs.
+
+    No body is interpreted as Python or shell. Preserve each actual redirection
+    and the remaining shell tail for the existing effect guards. Callers retain
+    the original text for secret and dangerous-command screening.
+    """
+    if re.match(r"[ \t]*cat\b[^\n]*<<", command) is None:
+        return command
+    if len(command) > 1024 * 1024 or len(command.encode("utf-8")) > 1024 * 1024 or "\0" in command:
+        raise ValueError("Cat heredoc exceeds screening bounds")
+    lines = io.StringIO(command).readlines()
+    parts: list[str] = []
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        if re.match(r"[ \t]*cat\b", line) is None or "<<" not in line:
+            break
+        header = re.fullmatch(
+            r"[ \t]*cat[ \t]+>[ \t]*([A-Za-z0-9_./@+-]+)[ \t]+"
+            r"<<[ \t]*(['\"])([A-Za-z_][A-Za-z0-9_]{0,63})\2[ \t]*\n",
+            line,
+        )
+        if header is None:
+            raise ValueError("Unsupported cat heredoc header")
+        delimiter = header.group(3)
+        end = next(
+            (offset for offset in range(index + 1, len(lines))
+             if lines[offset].removesuffix("\n") == delimiter),
+            None,
+        )
+        if end is None:
+            raise ValueError("Unclosed cat heredoc")
+        parts.append("cat > " + header.group(1) + "\n")
+        index = end + 1
+    if not parts:
+        return command
+    return "".join(parts + lines[index:])
+
+
+def local_shell_words(command: str) -> list[str]:
+    """Lex literal Python data atomically without hiding it from local guards.
+
+    The caller retains the original command for effect and secret screening.
+    Decoded values return as individual tokens, including executable/path
+    arguments. No Python source or shell expansion is evaluated.
+    """
+    projected, literals = _python_heredoc_path_projection(command, all_literals=True)
+    if any(re.search(r"\b(?:git|gh)\s+\S", value) for value in literals.values()):
+        raise ValueError("Inline Git/publication payload requires a direct literal command")
+    lexer = shlex.shlex(projected, posix=True, punctuation_chars=";&|<>()\n")
+    lexer.whitespace = " \t\r"
+    tokens = list(lexer)
+    marker_counts = dict.fromkeys(literals, 0)
+    for token in tokens:
+        if token in marker_counts:
+            marker_counts[token] += 1
+    if any(count != 1 for count in marker_counts.values()):
+        raise ValueError("Python literal lost its atomic token boundary")
+    return [literals.get(token, token) for token in tokens]
 
 
 def extract_obvious_command_paths(command: str, cwd: Path) -> list[Path]:
@@ -899,7 +1003,9 @@ def is_commit_transaction_command(words: list[str]) -> bool:
         and Path(words[1]).name == "commit_transaction.py"
         and words[2] in {"begin", "prepare", "execute", "review", "sync", "validate-order", "finish",
                          "checkout-target", "complete-checkout", "publish-target",
-                       "begin-review", "begin-isolated", "open-review", "review-context", "cleanup-review"}
+                       "begin-review", "begin-isolated", "open-review", "review-context", "cleanup-review",
+                       "implement-begin", "implement-resume", "implement-register", "implement-merge",
+                       "implement-prepare", "implement-execute", "implement-status", "implement-close"}
     )
 
 

@@ -28,3 +28,4 @@ mock-credential-fixtures,false,$implement-test --create Verify explicit placehol
 statistics-stage-ownership,false,$implement-test --create Verify reporting through semantic admission without manually pre-recording the statistics PASS stage.
 implement-test-positive-installed-parity,true,Use implement-test for source checks and compare the explicitly selected installed copy; do not launch a trial.
 implement-test-positive-private-report,true,Use implement-test for source checks and save a fresh private JSON report without overwriting an existing file.
+checkpoint-contract,true,"$implement-test: check checkpoint/continue grammar and private handoff source tests without resuming work."

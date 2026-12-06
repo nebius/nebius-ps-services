@@ -146,14 +146,23 @@ REQUIRED = {
             "tests/unit/test_foundation_contract.py::test_role_compiler_rejects_ambiguous_or_expanding_catalogs[escaping_entrypoint]",
             "tests/unit/test_foundation_contract.py::test_role_compiler_rejects_ambiguous_or_expanding_catalogs[executable_amplification]",
             "tests/unit/test_foundation_contract.py::test_missing_optional_skill_does_not_expand_required_closure",
-            "tests/unit/test_foundation_contract.py::test_release_artifact_binding_requires_actual_signature_and_exact_bytes[valid]",
-            "tests/unit/test_foundation_contract.py::test_release_artifact_binding_requires_actual_signature_and_exact_bytes[file_digest]",
-            "tests/unit/test_foundation_contract.py::test_release_artifact_binding_requires_actual_signature_and_exact_bytes[manifest_tamper]",
-            "tests/unit/test_foundation_contract.py::test_release_artifact_binding_requires_actual_signature_and_exact_bytes[signature]",
-            "tests/unit/test_foundation_contract.py::test_release_artifact_binding_requires_actual_signature_and_exact_bytes[path_escape]",
-            "tests/unit/test_foundation_contract.py::test_release_artifact_binding_requires_actual_signature_and_exact_bytes[untrusted_key]",
-            "tests/unit/test_foundation_contract.py::test_release_artifact_binding_requires_actual_signature_and_exact_bytes[symlink]",
-            "tests/unit/test_foundation_contract.py::test_release_artifact_binding_requires_actual_signature_and_exact_bytes[executable_mode]",
+            # Preserve the former RSA binding obligations at their canonical owners.
+            # File-consumer seam tests do not substitute for actual native verification.
+            "tests/unit/test_foundation_contract.py::test_role_artifact_composes_real_cosign_verification",
+            "tests/unit/test_foundation_contract.py::test_role_file_consumer_controls_after_unit_only_verified_seam[valid]",
+            "tests/unit/test_foundation_contract.py::test_role_file_consumer_controls_after_unit_only_verified_seam[file_digest]",
+            "tests/unit/test_foundation_contract.py::test_role_file_consumer_controls_after_unit_only_verified_seam[path_escape]",
+            "tests/unit/test_foundation_contract.py::test_role_file_consumer_controls_after_unit_only_verified_seam[symlink]",
+            "tests/unit/test_foundation_contract.py::test_role_file_consumer_controls_after_unit_only_verified_seam[executable_mode]",
+            "tests/unit/test_foundation_contract.py::test_role_artifact_requires_canonical_trust_before_file_access[manifest_changed]",
+            "tests/unit/test_release_manifest.py::test_real_signature_binds_original_bytes_and_evidence",
+            "tests/unit/test_release_manifest.py::test_changed_original_bytes_never_reuse_signature[whitespace]",
+            "tests/unit/test_release_manifest.py::test_changed_original_bytes_never_reuse_signature[reserialized]",
+            "tests/unit/test_release_manifest.py::test_changed_original_bytes_never_reuse_signature[field]",
+            "tests/unit/test_release_manifest.py::test_substituted_signature_with_rebound_digests_fails_actual_crypto",
+            "tests/unit/test_release_manifest.py::test_independent_trust_cannot_come_from_artifact_metadata[wrong_key]",
+            "tests/unit/test_release_manifest.py::test_independent_trust_cannot_come_from_artifact_metadata[revoked_key]",
+            "tests/unit/test_release_manifest.py::test_wrong_key_even_when_trusted_fails_actual_crypto",
             "tests/unit/test_foundation_contract.py::test_tool_compiler_rejects_duplicate_native_names_and_ids",
             "tests/unit/test_package.py::test_distribution",
         ],
@@ -822,7 +831,7 @@ CLIENT_REQUIRED = {
     "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 client contract foundation PC20-CLIENT-SHAPE shape.ServiceModelCacheAdmission.null_caching": 1,
     "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 client contract foundation PC20-CLIENT-SHAPE shape.ServiceModelCacheAdmission.valid": 1,
     "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 deterministic client generation PC20-CLIENT-GEN-001 preserves canonical source identities and pinned generator versions": 1,
-    "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 deterministic client generation PC20-CLIENT-GEN-002 emits exactly the canonical cache and inherited foundation closure": 1,
+    "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 deterministic client generation PC20-CLIENT-GEN-002 emits exactly the cache, foundation and accepted specialist closure": 1,
     "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 deterministic client generation PC20-CLIENT-GEN-003 adds internal component types without inventing OpenAPI routes": 1,
     "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 deterministic client generation PC20-CLIENT-GEN-004 checks clean output twice without changing bytes or metadata": 1,
     "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts::PC20 deterministic client generation PC20-CLIENT-GEN-MISSING frontend/src/lib/generated/api.ts": 1,
@@ -858,14 +867,14 @@ CLIENT_REQUIRED = {
 }
 ALL_REQUIRED = frozenset().union(*REQUIRED.values(), CLIENT_REQUIRED)
 FROZEN_INPUTS = {
-    "docs/contracts/openapi.json": "5ddaa9d343836817f10b152f2612e1b3ac5fe72e90a572f53500551606f39227",
-    "docs/contracts/schemas/domain.schema.json": "90717f791e68442596ef11a245863093806ceb292d82f04acbfbd1870a99d7b0",
+    "docs/contracts/openapi.json": "173492c3239c7960e4bd4f5fc65e9a493bd9eb3aa12bb01cfb9922bf34d721b6",
+    "docs/contracts/schemas/domain.schema.json": "af70c1d93e2e11d7d5c2b5ecb939d4351e362810fe706316c6bfccd0a3151cc4",
     "frontend/package-lock.json": "1d10c812973635c9ab44c8345aa4e26aa6936dc07be8c4f9abc3ba6e35c4a01c",
     "frontend/package.json": "61bcacb625153fdad79e4ee886126077f82009a8ebf6fd5e9812931a1507d798",
-    "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts": "81907a7b59212cce3c6185e11cd86237d232907817850a97c8cc194a7bddfed4",
-    "frontend/src/lib/contract-identity.test.tsx": "7cd9d1b732f9eace36ad6305a790c80bef8405131e3598e53f9fcb913a8bae28",
-    "frontend/src/lib/session.body.test.ts": "b0a281594d574a17913553be317af096920b5625afe9f23bcea392d70a08f5d8",
-    "frontend/src/test/foundation.test.ts": "ec5f024ba37c7babe196d973ece57b4eae91d6d3206b2bf2a71d367e9b1a07bb",
+    "frontend/src/lib/__tests__/prompt-cache-contracts.oracle.test.ts": "6137c44fbfea7a334bf47e958353da96587cf085f43bd0b8814a1687afd2a420",
+    "frontend/src/lib/contract-identity.test.tsx": "3084e6c8edf45a166e473165fee24123a1c32436f3b7ba6fa02133e784bedb3f",
+    "frontend/src/lib/session.body.test.ts": "22a0ccca2e980d602a0e48d607b9903f6f90afd30e13fcfbefe7a73ef41ce05b",
+    "frontend/src/test/foundation.test.ts": "57b0e5cf3b1327ecbd1d2f19c025c3fd8387f0f05c065f989fb1190341e2872e",
     "frontend/tools/openapi/package-lock.json": "a445d6a1152c02ca5894036fd2d36e998edbfa61c4904066ab7b1244dfb3577a",
     "frontend/tools/openapi/package.json": "8098d42985ea700dcde802cc93a2782f757517c292b741e4ecd86a21b18d3ccf",
     "frontend/tsconfig.app.json": "2d30202fecae679ddd700b5a486fd3f294b03a7603fdda92b78621f18f80444e",
@@ -873,18 +882,19 @@ FROZEN_INPUTS = {
     "frontend/tsconfig.node.json": "f5b292bacec7cc7984d3da14ea86f085ab693dc0ae25cddd43c9e9a02fc3def3",
     "frontend/vite.config.ts": "eca485c281977125366d4800553256e419f364984e615f75a2d2bae54f7857fd",
     "frontend/vitest.config.ts": "c54a43905f7b0d6f7163f82bb9da18b46a34c10fd35eb4efdf96c092d9d6c5eb",
-    "pyproject.toml": "215024fb5db9c988adc9a6bc4c60848f5ed358efa6425372acde3e99b567bd44",
-    "src/ai_support/contracts.py": "6b4c32d8f6e4268d6e7cd03444a19d27aee7e0f1789ec76c11edb9ac21294b79",
-    "src/ai_support/data/schemas/domain.schema.json": "90717f791e68442596ef11a245863093806ceb292d82f04acbfbd1870a99d7b0",
+    "pyproject.toml": "461ad5289491045fe32e7f3559ecf82ed4c0c161e5393a4b2d86dae8429605ba",
+    "src/ai_support/contracts.py": "f9bf26f5e450d79051619dd8c65d22bbc67036eca1530efb1c4039bb01d8f2ee",
+    "src/ai_support/data/schemas/domain.schema.json": "af70c1d93e2e11d7d5c2b5ecb939d4351e362810fe706316c6bfccd0a3151cc4",
     "tests/conftest.py": "e1168f14749a90edb7eea365cd43bf69a9c03e3a6da83ab868ccb510aa940c42",
     "tests/fixtures/prompt_cache_contracts.json": "80650873639d44d187c31746c89fe64a052443337c45b70a738f8b35545bfa8e",
-    "tests/integration/test_prompt_cache_contract_parity.py": "8b7256124cfb65a3f2291d84b85d7988686aeb9d2d16562fb7ed2200dcfd8c8b",
-    "tests/unit/test_foundation_contract.py": "cd35819122be0ecf1cf11cb7a0ab789d1c3b940ef08cc8028a6b0da9fa93c8f5",
+    "tests/integration/test_prompt_cache_contract_parity.py": "c1e112fca28a286cb14cc3261ffeb5a113bfbeca07efdf38d6d3fe0d8a3dbef7",
+    "tests/unit/test_foundation_contract.py": "00c3fbd5284f2185dff268e250cde68af0d559f177f0831f5a8b2434555b855e",
+    "tests/unit/test_release_manifest.py": "bd76e0992be2f2d69e3d065e155d93f0e55fc0d3d1e6ea1f8562fc6f1dbdd3fa",
     "tests/unit/test_package.py": "b07fc0cf21175c24f07a2e12b959455cc0c61d2411a433afa4e85bd0e3add37c",
     "tests/unit/test_prompt_cache_contracts_oracle.py": "a36614ee3fb314bf7da71508bf51a39d00360610de7d7d5861a3a48bcecefd19",
     "tests/unit/test_prompt_cache_profile_oracle.py": "6dc1f3049c30a37b04f1a5b9a807c941c49c30cba6b019ee6de455ff948efbc9",
-    "tools/foundation-validation/check.py": "1115b463a7ef385f360a8d11cf5f2e5139d6387e9e0617624ca879949dc11452",
-    "uv.lock": "c5377604525bea02d5bb779e9230dc15097d95404715a0767be96c1914cc7f26",
+    "tools/foundation-validation/check.py": "1384306846de3a29473495da815721fe016a7e8ed5dbed3c479c3275218b7cc1",
+    "uv.lock": "15f1b2fc989cf1bb56e370bf84da9b019ebc79c28576b80172cf9dd19dea007c",
 }
 ENCLOSING_FIELDS = [
     ("ModelProfile", "cache_capabilities", "PromptCacheCapabilities"),
@@ -1114,6 +1124,23 @@ class Diagnostics:
             file=self.console,
             flush=True,
         )
+
+
+def native_test_environment():
+    """Accept an explicit local tool; native tests verify its immutable digest."""
+    executable = os.environ.get("AEP_COSIGN_EXECUTABLE", "")
+    try:
+        path = Path(executable)
+        metadata = path.lstat()
+        if (
+            not path.is_absolute()
+            or not stat.S_ISREG(metadata.st_mode)
+            or not os.access(path, os.X_OK)
+        ):
+            raise ValueError
+    except (OSError, ValueError):
+        raise StageFailure("native-test-prerequisite", "cosign-executable-required") from None
+    return {"AEP_COSIGN_EXECUTABLE": str(path)}
 
 
 def environment(root, work, extra=None):
@@ -1591,6 +1618,7 @@ def snapshot(mode, diagnostics):
                 raise StageFailure("candidate-stability", "candidate-content-drift")
 
     try:
+        native_environment = native_test_environment() if mode == "all" else {}
         immutable_inputs(PROJECT)
         reader = load_module(
             PROJECT / "tools/foundation-validation/check.py", "cache_source_reader"
@@ -1638,7 +1666,7 @@ def snapshot(mode, diagnostics):
             "instance_sha256": digest(os.fsencode(work)),
         }
         diagnostics.record("candidate-frozen", 0, category="snapshot-frozen")
-        validate(root, mode, manifest, diagnostics, work)
+        validate(root, mode, manifest, diagnostics, work, native_environment)
     except (Exception, KeyboardInterrupt) as error:
         first_error = error
         stage = error.stage if isinstance(error, StageFailure) else "prompt-cache-driver"
@@ -1980,7 +2008,7 @@ export default class SafeReporter {
 """.replace("EXPECTED", json.dumps(required, sort_keys=True))
 
 
-def run_pytest(root, lane, diagnostics, work):
+def run_pytest(root, lane, diagnostics, work, native_environment):
     command(
         root,
         lane + "-oracle",
@@ -1994,6 +2022,7 @@ def run_pytest(root, lane, diagnostics, work):
         diagnostics,
         work,
         json_output=True,
+        extra=native_environment if lane == "backend" else None,
         report_kind="pytest",
         mandatory=len(REQUIRED[lane]),
     )
@@ -2094,7 +2123,7 @@ def document_closure(root):
             raise StageFailure("documentation", "broken-relative-link")
 
 
-def validate(root, mode, manifest, diagnostics, work):
+def validate(root, mode, manifest, diagnostics, work, native_environment):
     immutable_inputs(root)
     metadata = tracked_snapshot_state(root, manifest)
     driver = root / "tools/prompt-cache-validation/check.py"
@@ -2188,7 +2217,7 @@ def validate(root, mode, manifest, diagnostics, work):
             )
         verify_snapshot(root, manifest, metadata)
     if needs_python:
-        run_pytest(root, "server", diagnostics, work)
+        run_pytest(root, "server", diagnostics, work, native_environment)
         for name, arguments in (("lint", ["check"]), ("format", ["format", "--check"])):
             command(
                 root,
@@ -2251,10 +2280,10 @@ def validate(root, mode, manifest, diagnostics, work):
         )
         verify_snapshot(root, manifest, metadata)
     if mode in {"components", "all"}:
-        run_pytest(root, "parity", diagnostics, work)
+        run_pytest(root, "parity", diagnostics, work, native_environment)
         verify_snapshot(root, manifest, metadata)
     if mode == "all":
-        run_pytest(root, "backend", diagnostics, work)
+        run_pytest(root, "backend", diagnostics, work, native_environment)
         command(
             root,
             "backend-types",

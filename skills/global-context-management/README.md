@@ -22,11 +22,14 @@ handle; inspect its output and exit status before retaining or polling a handle.
 Cleanup verifies the recorded task/workspace owner as well as process identity.
 See [host memory guidance](references/host-memory.md).
 CPU headroom is also owned here: `scripts/host_load.py snapshot` reuses verified
-host visibility and permits new heavy admissions only while one-minute runnable
-load stays below 80 percent of logical CPU count. Unknown or pressured observations
-pause new launches; healthy existing work continues. Workflow owners consume this
-shared guard alongside native capacity, memory and claims. It is sampled load
-headroom, not CPU utilization or a physical CPU reservation.
+host visibility and permits new heavy admissions at or below 80 percent measured
+CPU utilization. A spike defers admission for a fixed 60-second recovery window;
+two consecutive healthy readings recover, and timeout or unknown data blocks the
+launch. Healthy existing work continues. Workflow owners consume this shared guard
+alongside native capacity, memory and claims. The sampled 20 percent idle margin
+is an operational target, not a physical CPU reservation. Classify the complete
+launch using comparable observed cost; unmeasured or newly combined work uses
+fresh admission through the same guard. See the CPU section of the operating guide.
 Linux systemd login scopes use native container detection before reading host
 `MemAvailable`; a non-root cgroup alone does not establish container execution.
 
@@ -215,10 +218,10 @@ remains `read-only`.
 
 Subagents inspect, summarize, and report. They do not edit code. The main agent
 owns consolidation, implementation, final verification, and the final answer.
-The main agent also owns cleanup: after spawning a helper, it should wait for
-the final summary, fold the useful result back into the parent thread, and
-close every spawned subagent handle with `close_agent` or equivalent close
-controls once it is completed or no longer needed.
+The main agent also owns cleanup: consolidate terminal results, reconcile owned
+jobs, and either reuse a quiescent helper for ready authorized work or close an
+unneeded handle with `close_agent` or equivalent controls. Waiting for one helper
+does not prevent useful independent work.
 Completed agents can remain open and count toward the concurrency limit until
 they are closed, so cleanup is part of the parent agent's completion contract
 when close controls exist.
@@ -229,11 +232,14 @@ result, then close the handle.
 Do not spawn every configured role by default. Keep
 `max_concurrent_threads_per_session = 16` as the configured local thread
 budget. Use `repo_mapper` and `test_strategist` early only when their work is
-useful and independent, close them after consolidation, then use
+useful and independent, consolidate their results, then use
 `risk_reviewer` near the end only for non-trivial or risky changes.
-When several helpers are running, the main agent should close each completed
-handle as soon as its terminal result arrives, then keep waiting for the
-remaining handles until all spawned helpers are closed.
+During active work, consolidate each result and reuse its quiescent helper through
+supported follow-up/resume controls when useful authorized work is ready. Close
+unneeded handles when possible; retained handles may still consume native slots.
+Do not wait for all peers while independent work can proceed. Wait only for
+results needed by the next dependent step or by finalization, and reconcile
+owned jobs before treating a helper as quiescent.
 Before the final answer, the main agent should run a final lifecycle sweep over
 every spawned handle and report any handle that could not be closed because
 close controls were unavailable or failed.
@@ -579,6 +585,9 @@ runtime files without symlinks or group/world write access. Missing support
 fails with an installation diagnostic; the current directory is never a
 fallback import source. The local installer supplies these files even for a
 selected script skill with no hook bundle of its own.
+Before replacing shared support, the installer checks retained hook dependency
+groups without executing hooks. An incomplete selected closure fails before
+installation writes; include the named owning bundle explicitly to repair it.
 
 Codex configuration reconciliation remains owned by `config-codex`. Its copied
 hook templates require these shared support files even though the configured

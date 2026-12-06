@@ -1,5 +1,13 @@
 # Implementation plan
 
+The selected [product installation design](contracts/behavior/product-installation.md)
+replaces separate first-party charts and mandatory Helmfile with one product chart,
+exclusive Helm/Flux delivery and finite product lifecycle operations. W-01 must
+materialize the catalog/schema/compiler/fixture changes together; W-02 assembly,
+W-07 recovery and W-08 native/Flux qualification remain within the existing 190
+slices. Preserve all slice IDs and completion evidence. Only the optional cxcli
+wizard/catalog adapter follows completion; it is not a W-08 dependency.
+
 Edition1.41, active design revision2026-11-25. This is a design handoff, not
 whole-application completion evidence. W-01 has partial local identity, access,
 admission and shared AEP/ASA WebUI foundations. Complete runtime and support
@@ -27,12 +35,44 @@ remain governed by the ordered packages below.
 
 ## Implementation order and proof
 
+The selected [repository workspace design](contracts/behavior/repository-workspaces.md)
+refines existing REQ/FEAT-010/012/036/038 and their existing packages. W-01 first
+materializes explicit Run repository selection, immutable manifests and checkout
+joins across schemas, OpenAPI and generated clients. W-04 then delivers one
+repository-to-Run vertical and independent parallel integration; W-06 completes
+governed publication/UI and W-08 qualifies recovery, isolation and resource
+limits. Preserve existing GRA and DW acceptance owners and the recorded slice
+denominator. This is selected future work, not an implemented API or a completed
+slice; current closed `RunCreate` does not accept repository selections.
+
 Start W-01 with typed schemas, permission mapping, release identity, migration
 ownership and finite profile registry. Freeze candidate version/license closure
 and prepare builder/storage/publication experiments before dependent investment.
 W-02 owns durable command/effect/recovery foundations; later vertical slices
 consume those owners without parallel ledgers. Follow every existing scoped
 completion check in [implementation.json](contracts/implementation.json).
+
+The [ASA/AEP boundary](contracts/behavior/asa-aep-api-boundary.md) refines the
+support vertical within these existing owners. First implement ticket-only ASA
+intake/list/detail/contribution and CaseWorkflow create/reopen receipts with no
+Run or execution effects, including while AEP execution is unavailable. Next
+qualify browser versus registered ASA workload callers at the same AEP Run
+admission owner, then the existing journal/outbox's on-demand investigation
+handoff and exact semantic deduplication. Qualified execution, independently
+verified support resolution and complete WebUI journeys remain later proof.
+This uses the shared deployment and platform infrastructure with separate API
+ownership; it adds no second ledger, workflow engine or ASA agent editor.
+
+Preserve command `202` versus resource `201` meanings, nullable current Case Run
+binding and retained history, current human/service authority, original retry
+identities, cumulative budgets, unknown-outcome reservations and cleanup fences.
+Add no-Run intake/reopen, forbidden agent/team input, forged service origin,
+lost-reply, concurrent-request, cancel-before-bind and authority-revocation
+negatives without deleting the existing safety cases. Historical package/190-slice
+descriptors are scope maps, not an instruction to execute the retired phase
+engine or a hard gate on independent implementation; real semantic prerequisites
+and qualification gates still apply. This documentation amendment does not
+establish implemented APIs or runtime success.
 
 New first-owner obligations are W-01 PORTABLE/CLOSURE, W-04 WSL/NBUILD/AIQ,
 W-05 AUTO, W-06 SMTP and W-08 NOBS. Tests for optional profiles are required only

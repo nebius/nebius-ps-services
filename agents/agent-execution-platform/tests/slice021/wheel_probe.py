@@ -30,25 +30,91 @@ from common import (
     stable,
 )
 
+CURRENT_SMOKE_SHA256 = "71bfd0328f031584872707ee6a78d08045a0f6f910dd7a8979527d2b43c7f59b"
+HISTORICAL_SMOKE_SHA256 = "3f7dd5fec65f4b4785088d2c3bb11781635cf2a7be562022eb748105fb0c76e1"
+SDK_SOURCE_MEMBERS = {"scripts/agent_runtime_proof.py", "src/_aep_build.py", "uv.lock"}
 
-def unchanged_archive_owner(copy):
-    def shape(data):
-        tree = ast.parse(data)
-        for node in tree.body:
-            if (
-                isinstance(node, ast.AnnAssign)
-                and isinstance(node.target, ast.Name)
-                and node.target.id == "RESOURCES"
-            ):
-                node.value = ast.Constant(value="DECLARED_RESOURCE_INVENTORY")
-        return ast.dump(tree, include_attributes=False)
 
+def current_archive_owner(copy):
+    baseline = copy / "tests/slice021/previous-smoke.txt"
     current = copy / "scripts/smoke-wheel.py"
-    assert shape(current.read_text()) == shape(
-        (copy / "tests/slice021/previous-smoke.txt").read_text()
+    for path, expected, label in (
+        (baseline, HISTORICAL_SMOKE_SHA256, "Historical smoke baseline changed"),
+        (current, CURRENT_SMOKE_SHA256, "Accepted current smoke owner changed"),
+    ):
+        assert path.is_file() and not path.is_symlink(), label
+        assert digest(path.read_bytes()) == expected, label
+    old_tree, new_tree = ast.parse(baseline.read_text()), ast.parse(current.read_text())
+
+    def verify_body(tree):
+        return next(
+            ast.parse(node.value.value).body
+            for node in tree.body
+            if isinstance(node, ast.Assign)
+            and any(
+                isinstance(target, ast.Name) and target.id == "VERIFY" for target in node.targets
+            )
+        )
+
+    old_verify, new_verify = verify_body(old_tree), verify_body(new_tree)
+    assert ast.dump(ast.Module(body=new_verify[: len(old_verify)], type_ignores=[])) == ast.dump(
+        ast.Module(body=old_verify, type_ignores=[])
+    ), "Original installed-consumer checks changed"
+    old_functions = {node.name: node for node in old_tree.body if isinstance(node, ast.FunctionDef)}
+    new_functions = {node.name: node for node in new_tree.body if isinstance(node, ast.FunctionDef)}
+    for name in ("package_member", "run"):
+        assert ast.dump(new_functions[name]) == ast.dump(old_functions[name]), (
+            "Original package predicate or command owner changed"
+        )
+
+    def source_members(function):
+        sets = [node for node in ast.walk(function) if isinstance(node, ast.Set)]
+        assert len(sets) == 1
+        values = sets[0].elts
+        assert all(
+            isinstance(value, ast.Constant) and isinstance(value.value, str) for value in values
+        )
+        assert len(values) == len({value.value for value in values})
+        return sets[0]
+
+    old_source = old_functions["verify_source_archive"]
+    new_source = new_functions["verify_source_archive"]
+    old_members, new_members = source_members(old_source), source_members(new_source)
+    assert {value.value for value in new_members.elts} == {
+        value.value for value in old_members.elts
+    } | SDK_SOURCE_MEMBERS, "Unreviewed source archive members"
+    # Only the exact three accepted SDK source entries differ. Every original
+    # path, file-type and undeclared-member rejection statement stays exact.
+    new_members.elts = old_members.elts
+    assert ast.dump(new_source) == ast.dump(old_source), (
+        "Original source archive predicates changed"
     )
-    owner = runpy.run_path(str(current), run_name="s21_original_archive_owner")
-    assert tuple(owner["RESOURCES"]) == RESOURCES
+
+    def wheel_members(function):
+        blocks = [
+            node
+            for node in ast.walk(function)
+            if isinstance(node, ast.With)
+            and any(
+                isinstance(item.context_expr, ast.Call)
+                and isinstance(item.context_expr.func, ast.Name)
+                and item.context_expr.func.id == "ZipFile"
+                for item in node.items
+            )
+        ]
+        assert len(blocks) == 1
+        return blocks[0]
+
+    assert ast.dump(wheel_members(new_functions["main"])) == ast.dump(
+        wheel_members(old_functions["main"])
+    ), "Original wheel member predicates changed"
+    owner = runpy.run_path(str(current), run_name="s21_reviewed_archive_owner")
+    assert owner["RUNTIME_LOCK"] == "data/agent-runtime.uv.lock"
+    assert tuple(owner["RESOURCES"]) == (
+        owner["RUNTIME_LOCK"],
+        *RESOURCES,
+        "data/schemas/model-credential-approvals.schema.json",
+    )
     return owner
 
 
@@ -152,7 +218,7 @@ def main():
         owned_tree("installed-consumer", evidence) as fixture,
     ):
         env = build_environment(fixture / "pip-cache")
-        owner = unchanged_archive_owner(copy)
+        owner = current_archive_owner(copy)
         command(
             [str(PROJECT / ".venv/bin/python"), "-m", "build", "--outdir", str(fixture / "dist")],
             cwd=copy,
@@ -169,6 +235,10 @@ def main():
         source, wheel = sources[0], wheels[0]
         distribution = tomllib.loads((copy / "pyproject.toml").read_text())["project"]["name"]
         owner["verify_source_archive"](source, distribution)
+        lock_identity = owner["verify_lock_archives"](
+            source, wheel, (copy / "uv.lock").read_bytes()
+        )
+        private_write(evidence / "runtime-lock-archives.json", stable(lock_identity))
         resources, version = resource_bytes(source, wheel, copy)
         environment = fixture / "environment"
         env["UV_PROJECT_ENVIRONMENT"] = str(environment)
@@ -244,9 +314,12 @@ def main():
             evidence / "archive-negative-boundary.json",
             stable(
                 {
-                    "wheel": "prebuilt archive supplied at build-result boundary; original main/predicate unmodified",
-                    "sdist": "actual original verify_source_archive",
-                    "source_owner_ast": "unchanged except declared RESOURCES",
+                    "wheel": "prebuilt archive supplied at build-result boundary; accepted current main and unchanged original wheel predicates",
+                    "sdist": "accepted current verify_source_archive with original predicates and exact SDK source additions",
+                    "source_owner_sha256": CURRENT_SMOKE_SHA256,
+                    "historical_smoke_sha256": HISTORICAL_SMOKE_SHA256,
+                    "historical_predicates": "original source checks with exact three SDK source entries; original package predicate and VERIFY prefix",
+                    "raw_lock": lock_identity,
                 }
             ),
         )

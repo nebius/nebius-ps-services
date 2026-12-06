@@ -3,6 +3,18 @@ import { bytesToHex } from "@noble/hashes/utils.js";
 import type { QueryClient } from "@tanstack/react-query";
 import { validateSession } from "./contracts";
 import type { SessionView } from "./contracts";
+import {
+  createOutcomeRegistry,
+  opaqueIdentity,
+  opaqueKey,
+} from "./session-outcomes";
+export type {
+  FederationUpload,
+  ModelCredentialTarget,
+  ModelCredentialAttempt,
+  WorkspaceUploadAttempt,
+  WorkspacePublication,
+} from "./session-outcomes";
 
 export class ContractMismatchError extends Error {
   constructor() {
@@ -11,6 +23,104 @@ export class ContractMismatchError extends Error {
     );
     this.name = "ContractMismatchError";
   }
+}
+
+export type RetryWindow = {
+  monotonicStart: number;
+  wallStart: number;
+  duration: number;
+};
+
+export function isRetryWindowOpen(window: RetryWindow | null): boolean {
+  if (!window) return false;
+  const monotonicElapsed = performance.now() - window.monotonicStart;
+  const wallElapsed = Date.now() - window.wallStart;
+  return (
+    [monotonicElapsed, wallElapsed, window.duration].every(Number.isFinite) &&
+    monotonicElapsed >= 0 &&
+    wallElapsed >= 0 &&
+    Math.max(monotonicElapsed, wallElapsed) < window.duration
+  );
+}
+
+export type CreationKind =
+  | "tenant-model"
+  | "tenant-access"
+  | "federation-test"
+  | "federation-activation"
+  | "project-model"
+  | "workspace"
+  | "workspace-specification"
+  | "agent"
+  | "agent-validation"
+  | "model-configuration"
+  | "native-profile"
+  | "integration-identity"
+  | "connection-reservation"
+  | "project-access"
+  | "case"
+  | "case-message";
+
+export type ResponseActionMetadata = { location: string | null };
+
+export class RequestError extends Error {
+  constructor(
+    readonly status: number | null,
+    readonly retryWindow: RetryWindow | null,
+    readonly actions: ResponseActionMetadata = { location: null },
+  ) {
+    super("Request denied or unavailable");
+    this.name = "RequestError";
+  }
+}
+
+export type ResponseResult<T> = {
+  status: number;
+  value: T;
+  retryWindow: RetryWindow | null;
+  actions: ResponseActionMetadata;
+};
+
+export const MAX_WORKSPACE_FILE_BYTES = 100 * 1024 * 1024;
+export const MAX_WORKSPACE_MANIFEST_BYTES = 4 * 1024 * 1024;
+export type DownloadExpectation = { bytes: number; sha256: string };
+type ResponseBody =
+  "json" | "none" | { kind: "download"; expected: DownloadExpectation };
+
+function advertisedRetryWindow(
+  response: Response,
+  started: Omit<RetryWindow, "duration">,
+): RetryWindow | null {
+  if (
+    !Number.isFinite(started.monotonicStart) ||
+    !Number.isFinite(started.wallStart)
+  )
+    return null;
+  const value = response.headers.get("Idempotency-Key-Expires-At");
+  if (
+    !value ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|\+00:00)$/.test(
+      value,
+    )
+  )
+    return null;
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed)) return null;
+  // UTC round-trip rejects normalized invalid dates such as February 30.
+  if (new Date(parsed).toISOString().slice(0, 19) !== value.slice(0, 19))
+    return null;
+  const serverDate = response.headers.get("Date");
+  if (!serverDate) return null;
+  const serverTime = Date.parse(serverDate);
+  if (
+    !Number.isFinite(serverTime) ||
+    new Date(serverTime).toUTCString() !== serverDate
+  )
+    return null;
+  // Both elapsed clocks start before transit; static browser clock lag cancels.
+  // Wall elapsed time also counts sleep when a browser pauses its monotonic clock.
+  // Subtract HTTP Date's one-second precision rather than extending its window.
+  return { ...started, duration: parsed - serverTime - 1000 };
 }
 
 function stale(): Error {
@@ -48,6 +158,7 @@ function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
 async function consume(
   response: Response,
   signal: AbortSignal,
+  limit = 1024 * 1024,
 ): Promise<unknown> {
   if (!response.body) throw new Error("Missing JSON response");
   const reader = response.body.getReader();
@@ -63,7 +174,7 @@ async function consume(
       const next = await abortable(reader.read(), signal);
       if (next.done) break;
       bytes += next.value.byteLength;
-      if (bytes > 1024 * 1024) throw new Error("Response exceeds limit");
+      if (bytes > limit) throw new Error("Response exceeds limit");
       chunks.push(next.value);
     }
     if (signal.aborted) throw stale();
@@ -83,6 +194,62 @@ async function consume(
   }
 }
 
+async function consumeDownload(
+  response: Response,
+  signal: AbortSignal,
+  expected: DownloadExpectation,
+): Promise<Blob> {
+  if (
+    !response.body ||
+    response.headers
+      .get("content-type")
+      ?.split(";", 1)[0]
+      .trim()
+      .toLowerCase() !== "application/octet-stream" ||
+    !/^attachment(?:;|$)/i.test(
+      response.headers.get("content-disposition") ?? "",
+    ) ||
+    response.headers.get("x-content-type-options")?.toLowerCase() !== "nosniff"
+  )
+    throw new Error("Invalid file response");
+  const advertised = response.headers.get("content-length");
+  if (advertised !== null && advertised !== String(expected.bytes))
+    throw new Error("File length differs");
+  const reader = response.body.getReader(),
+    hash = sha256.create();
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let count = 0;
+  const cancel = () => {
+    void reader.cancel().catch(() => undefined);
+  };
+  signal.addEventListener("abort", cancel, { once: true });
+  try {
+    if (signal.aborted) throw stale();
+    for (;;) {
+      const next = await abortable(reader.read(), signal);
+      if (next.done) break;
+      count += next.value.byteLength;
+      if (count > expected.bytes)
+        throw new Error("File exceeds expected length");
+      hash.update(next.value);
+      chunks.push(new Uint8Array(next.value));
+    }
+    if (signal.aborted) throw stale();
+    if (
+      count !== expected.bytes ||
+      bytesToHex(hash.digest()) !== expected.sha256
+    )
+      throw new Error("File content differs");
+    return new Blob(chunks, { type: "application/octet-stream" });
+  } finally {
+    signal.removeEventListener("abort", cancel);
+    cancel();
+    reader.releaseLock();
+    hash.destroy();
+    chunks.length = 0;
+  }
+}
+
 export function createSessionClient(
   queries: QueryClient,
   fetcher: typeof fetch = globalThis.fetch.bind(globalThis),
@@ -90,14 +257,47 @@ export function createSessionClient(
   let current: SessionView | null = null;
   let epoch = 0;
   const controllers = new Set<AbortController>();
-  const teardowns = new Set<() => void>();
+  const teardowns = new Set<(reason?: 401 | 403) => void>();
+  // Outcome metadata only: draft contents and retry payloads stay in the editor.
+  // Access refresh/teardown must not turn an unknown create into a fresh create.
+  const creates = new Map<string, symbol>();
+  const createListeners = new Set<() => void>();
+  const outcomes = createOutcomeRegistry(() => current);
+  function creationScope(kind: CreationKind): string | null {
+    const project = current?.project_permissions?.application_project_id;
+    if (
+      !current?.principal_id ||
+      !current.tenant_id ||
+      (kind !== "tenant-model" &&
+        kind !== "tenant-access" &&
+        kind !== "federation-test" &&
+        kind !== "federation-activation" &&
+        !project)
+    )
+      return null;
+    return JSON.stringify([
+      current.principal_id,
+      current.tenant_id,
+      kind,
+      kind === "tenant-model" ||
+      kind === "tenant-access" ||
+      kind === "federation-test" ||
+      kind === "federation-activation"
+        ? null
+        : project,
+    ]);
+  }
+  function notifyCreates(): void {
+    for (const listener of createListeners) listener();
+  }
 
-  function clear(): void {
+  function clear(reason?: 401 | 403): void {
     epoch += 1;
     current = null;
+    outcomes.notify();
     for (const controller of controllers) controller.abort();
     controllers.clear();
-    for (const teardown of teardowns) teardown();
+    for (const teardown of teardowns) teardown(reason);
     teardowns.clear();
     void queries.cancelQueries();
     queries.clear();
@@ -107,13 +307,27 @@ export function createSessionClient(
     path: string,
     init: RequestInit,
     admittedEpoch: number,
-    readBody = true,
-  ): Promise<unknown> {
+    body: ResponseBody = "json",
+  ): Promise<ResponseResult<unknown>> {
     const controller = new AbortController();
     controllers.add(controller);
+    const ownerSignal = init.signal;
+    const cancel = () => controller.abort();
+    ownerSignal?.addEventListener("abort", cancel, { once: true });
+    if (ownerSignal?.aborted) cancel();
+    const deadline =
+      /\/workspaces\/[^/]+\/(?:uploads|files|revisions)(?:\/|$)/.test(path)
+        ? setTimeout(cancel, 10 * 60 * 1000)
+        : null;
+    const started = {
+      monotonicStart: performance.now(),
+      wallStart: Date.now(),
+    };
     let response: Response | undefined;
+    let retryWindow: RetryWindow | null = null;
+    let actions: ResponseActionMetadata = { location: null };
     try {
-      if (epoch !== admittedEpoch) throw stale();
+      if (epoch !== admittedEpoch || controller.signal.aborted) throw stale();
       // Even a custom transport ignoring AbortSignal cannot install a late body.
       const pending = fetcher(endpoint(path), {
         ...init,
@@ -129,6 +343,11 @@ export function createSessionClient(
       );
       response = await abortable(pending, controller.signal);
       if (epoch !== admittedEpoch || controller.signal.aborted) throw stale();
+      retryWindow = advertisedRetryWindow(response, started);
+      const location = response.headers.get("Location");
+      actions = {
+        location: location && location.length <= 8192 ? location : null,
+      };
       if (!response.ok) {
         if (
           response.status === 409 &&
@@ -153,10 +372,26 @@ export function createSessionClient(
             throw new ContractMismatchError();
           }
         }
-        if (response.status === 401 || response.status === 403) clear();
+        if (response.status === 401 || response.status === 403)
+          clear(response.status);
         throw new Error("Request denied or unavailable");
       }
-      if (!readBody) return undefined;
+      if (body === "none")
+        return {
+          status: response.status,
+          value: undefined,
+          retryWindow,
+          actions,
+        };
+      if (typeof body === "object") {
+        const value = await consumeDownload(
+          response,
+          controller.signal,
+          body.expected,
+        );
+        if (epoch !== admittedEpoch || controller.signal.aborted) throw stale();
+        return { status: response.status, value, retryWindow, actions };
+      }
       if (
         !response.headers
           .get("content-type")
@@ -164,17 +399,74 @@ export function createSessionClient(
           .startsWith("application/json")
       )
         throw new Error("Unexpected response type");
-      const value = await consume(response, controller.signal);
+      // The complete immutable manifest may use 4 MiB, plus its bounded DTO envelope.
+      // All unrelated JSON responses retain the original 1 MiB ceiling.
+      const limit =
+        /^\/v1\/tenants\/[^/]+\/projects\/[^/]+\/workspaces\/[^/]+\/revisions(?:\/[^/?#]+)?$/.test(
+          path,
+        )
+          ? MAX_WORKSPACE_MANIFEST_BYTES + 64 * 1024
+          : 1024 * 1024;
+      const value = await consume(response, controller.signal, limit);
       if (epoch !== admittedEpoch || controller.signal.aborted) throw stale();
-      return value;
+      return { status: response.status, value, retryWindow, actions };
+    } catch (error) {
+      if (error instanceof ContractMismatchError) throw error;
+      throw new RequestError(
+        response?.status ?? null,
+        epoch === admittedEpoch ? retryWindow : null,
+        epoch === admittedEpoch ? actions : { location: null },
+      );
     } finally {
+      if (deadline !== null) clearTimeout(deadline);
+      ownerSignal?.removeEventListener("abort", cancel);
       controllers.delete(controller);
-      if (response?.body && !response.body.locked)
-        await response.body.cancel().catch(() => undefined);
+      if (response?.body && !response.body.locked) {
+        const canceled = response.body.cancel().catch(() => undefined);
+        if (typeof body !== "object") await canceled;
+      }
     }
   }
 
+  function workspaceBinaryPath(path: string, upload: boolean): string {
+    const project = current?.project_permissions;
+    if (
+      !current ||
+      current.access_state !== "active" ||
+      !current.tenant_id ||
+      !project ||
+      !project.permissions.includes("project.workspaces.read") ||
+      (upload && !project.permissions.includes("project.workspaces.write"))
+    )
+      throw new Error("Current file permission required");
+    const prefix = `/v1/tenants/${encodeURIComponent(current.tenant_id)}/projects/${encodeURIComponent(project.application_project_id)}/workspaces/`;
+    if (!path.startsWith(prefix)) throw new Error("Foreign file scope");
+    const parts = path.slice(prefix.length).split("/");
+    if (
+      parts.length !== 4 ||
+      parts[1] !== (upload ? "uploads" : "files") ||
+      parts[3] !== "content" ||
+      ![parts[0], parts[2]].every((value) => {
+        try {
+          const decoded = decodeURIComponent(value);
+          return (
+            opaqueIdentity(decoded) && encodeURIComponent(decoded) === value
+          );
+        } catch {
+          return false;
+        }
+      })
+    )
+      throw new Error("Invalid file path");
+    return path;
+  }
+
   return {
+    // Invalidation keeps unresolved operation metadata; only logout/disposal
+    // erase it. This performs no request and grants no new session authority.
+    clearAccess(): void {
+      clear();
+    },
     async bootstrap(project?: string | null): Promise<SessionView> {
       clear();
       const admitted = epoch;
@@ -183,7 +475,7 @@ export function createSessionClient(
         (project
           ? "?application_project_id=" + encodeURIComponent(project)
           : "");
-      const value = validateSession(await request(path, {}, admitted));
+      const value = validateSession((await request(path, {}, admitted)).value);
       if (epoch !== admitted) throw stale();
       if (
         (value.project_permissions?.application_project_id ?? null) !==
@@ -191,12 +483,42 @@ export function createSessionClient(
       )
         throw new Error("Wrong project bootstrap");
       current = value;
+      notifyCreates();
+      outcomes.notify();
       return value;
     },
+    hasUnconfirmedCreate(kind: CreationKind): boolean {
+      const scope = creationScope(kind);
+      return scope !== null && creates.has(scope);
+    },
+    beginCreate(kind: CreationKind): () => void {
+      const scope = creationScope(kind);
+      if (scope === null || creates.has(scope))
+        throw new Error("Create outcome must be resolved first");
+      const operation = Symbol();
+      creates.set(scope, operation);
+      notifyCreates();
+      return () => {
+        if (creates.get(scope) !== operation) return;
+        creates.delete(scope);
+        notifyCreates();
+      };
+    },
+    subscribeCreates(listener: () => void): () => void {
+      createListeners.add(listener);
+      return () => {
+        createListeners.delete(listener);
+      };
+    },
+    ...(() => {
+      const { notify: _notify, clear: _clear, ...api } = outcomes;
+      return api;
+    })(),
     async query<T = unknown>(
       key: readonly unknown[],
       path: string,
-    ): Promise<T> {
+      signal?: AbortSignal,
+    ): Promise<ResponseResult<T>> {
       if (!current) throw new Error("Session required");
       const admitted = epoch;
       const identity = [
@@ -206,17 +528,21 @@ export function createSessionClient(
         current.authorization_revision,
         current.project_permissions?.authorization_revision ?? null,
       ];
-      return queries.fetchQuery({
+      const result = await queries.fetchQuery({
         queryKey: ["aep", ...identity, ...key],
-        queryFn: async () => (await request(path, {}, admitted)) as T,
+        queryFn: () => request(path, { cache: "no-store", signal }, admitted),
+        staleTime: 0,
         retry: false,
       });
+      if (epoch !== admitted) throw stale();
+      return result as ResponseResult<T>;
     },
     async mutate<T = unknown>(
       path: string,
       value: unknown,
       retryKey: string,
-    ): Promise<T> {
+      signal?: AbortSignal,
+    ): Promise<ResponseResult<T>> {
       if (!current) throw new Error("Session required");
       if (!/^[A-Za-z0-9_.~-]{16,128}$/.test(retryKey))
         throw new Error("Invalid retry identity");
@@ -225,6 +551,8 @@ export function createSessionClient(
         path,
         {
           method: "POST",
+          redirect: "error",
+          signal,
           headers: {
             "Content-Type": "application/json",
             "X-CSRF-Token": current.csrf_token,
@@ -236,11 +564,70 @@ export function createSessionClient(
           body: JSON.stringify(value),
         },
         admitted,
-      )) as T;
+      )) as ResponseResult<T>;
+    },
+    async uploadWorkspaceContent<T = unknown>(
+      path: string,
+      file: Blob,
+      retryKey: string,
+      signal: AbortSignal,
+    ): Promise<ResponseResult<T>> {
+      workspaceBinaryPath(path, true);
+      if (
+        !opaqueKey(retryKey) ||
+        !Number.isSafeInteger(file.size) ||
+        file.size < 1 ||
+        file.size > MAX_WORKSPACE_FILE_BYTES
+      )
+        throw new Error("Invalid file submission");
+      const session = current!;
+      return (await request(
+        path,
+        {
+          method: "PUT",
+          redirect: "error",
+          cache: "no-store",
+          signal,
+          headers: {
+            "Content-Type": "application/octet-stream",
+            "X-CSRF-Token": session.csrf_token,
+            "X-AEP-Contract-Identity": identityDigest(
+              session.contract_identity,
+            ),
+            "Idempotency-Key": retryKey,
+          },
+          body: file,
+        },
+        epoch,
+      )) as ResponseResult<T>;
+    },
+    async downloadWorkspaceFile(
+      path: string,
+      expected: DownloadExpectation,
+      signal: AbortSignal,
+    ): Promise<ResponseResult<Blob>> {
+      workspaceBinaryPath(path, false);
+      if (
+        !Number.isSafeInteger(expected.bytes) ||
+        expected.bytes < 1 ||
+        expected.bytes > MAX_WORKSPACE_FILE_BYTES ||
+        expected.sha256.length !== 64 ||
+        /[^a-f0-9]/.test(expected.sha256)
+      )
+        throw new Error("Invalid file identity");
+      return (await request(
+        path,
+        { cache: "no-store", redirect: "error", signal },
+        epoch,
+        { kind: "download", expected: { ...expected } },
+      )) as ResponseResult<Blob>;
     },
     async logout(): Promise<void> {
       const session = current;
       clear();
+      creates.clear();
+      notifyCreates();
+      outcomes.clear();
       if (!session) return;
       await request(
         "/auth/logout",
@@ -254,10 +641,10 @@ export function createSessionClient(
           },
         },
         epoch,
-        false,
+        "none",
       );
     },
-    registerTeardown(teardown: () => void): () => void {
+    registerTeardown(teardown: (reason?: 401 | 403) => void): () => void {
       teardowns.add(teardown);
       return () => {
         teardowns.delete(teardown);
@@ -265,6 +652,9 @@ export function createSessionClient(
     },
     dispose(): void {
       clear();
+      creates.clear();
+      notifyCreates();
+      outcomes.clear();
     },
   };
 }

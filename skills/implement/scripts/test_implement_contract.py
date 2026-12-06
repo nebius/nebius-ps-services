@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Public Implement instruction checks, independent of SDLC and worktree."""
+"""Public Implement instruction checks, independent of SDLC and managed-worktree engines."""
 
 import importlib.util
 import json
@@ -39,7 +39,7 @@ class ImplementContractTests(unittest.TestCase):
             self.assertNotIn("objective-contract.md", text)
             self.assertNotIn("workflow_local.py", text)
             self.assertNotIn("local-workflow/plan-v1", text)
-        self.assertIn("no new\n   procedure artifact is an admission requirement", loop)
+        self.assertIn("no new procedure artifact as an admission requirement", loop)
         self.assertIn("never invent a default retry budget", loop)
 
     def test_workers_and_existing_authority_remain_bounded(self):
@@ -49,7 +49,7 @@ class ImplementContractTests(unittest.TestCase):
             "soft ceiling of eight",
             "stricter host, scope and resource limits",
             "explicit limits",
-            "Manual `$worktree` actions remain explicit-only",
+            "Native Git worktree creation for isolation is part of Implement",
             "code-review",
             "align",
         ):
@@ -74,7 +74,7 @@ class ImplementContractTests(unittest.TestCase):
                 (ROOT / "agents/openai.yaml").read_text()
             )
             original = (ROOT / "SKILL.md").read_text()
-            for action in ("workspace", "run", "integrate", "remove", "--continue"):
+            for action in ("workspace", "run", "integrate", "remove", "--resume"):
                 with self.subTest(action=action):
                     (candidate / "SKILL.md").write_text(
                         original + f"\nUse `$implement {action}`.\n"
@@ -90,7 +90,7 @@ class ImplementContractTests(unittest.TestCase):
         self.assertEqual(len({case["id"] for case in cases}), len(cases))
         self.assertTrue(all(case["prompt"] and case["assertions"] for case in cases))
         combined = json.dumps(cases)
-        self.assertIn("current checkout", combined)
+        self.assertIn("human checkout", combined)
         self.assertIn("invent", combined)
         self.assertIn("status", combined)
 

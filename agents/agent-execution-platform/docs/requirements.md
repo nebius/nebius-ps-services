@@ -274,6 +274,12 @@ Expose strict scoped APIs and thin channels with durable actor-bound idempotency
   remain enforced; a matching identity never grants permission or bypasses receipt
   authorization.
 
+- AC-008-4: ASA owns a backend API for ticket creation, queries, messages and
+  lifecycle controls, consumed by the Support WebUI. AEP owns a versioned backend
+  API consumed by the Agent Execution WebUI and the authorized ASA backend for
+  on-demand execution. Both use the same AEP admission implementation; ASA never
+  bypasses it through AEP storage, scheduler or runtime access.
+
 #### Negative Criteria
 
 - NC-008: Admission is not completion; retries retain intent identity and stale browser state cannot overwrite current authority.
@@ -334,6 +340,14 @@ Admit finite project-scoped task graphs with disjoint budgets, private repositor
 - AC-010-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/distributed-agent-runs.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-010-2: Execute DW-01, DW-02, DW-03, DW-04, DW-05, DW-06 with retained exact-candidate evidence before claiming the corresponding outcome.
 
+- AC-010-3: Ticket creation and reopening require no agent or Run. A Case may
+  retain historical investigations with nullable current Run linkage; initially
+  permit at most one nonquiescent investigation, including pending or unknown
+  admission. Keep immutable Case/generation correlation and conserved aggregate
+  accounting. AEP provisions runtime agents only for admitted execution.
+
+- AC-010-4: Parallel repository tasks use private Git writers and independently isolated verification, with dependency-ready dispatch, complete attempt/result joins, one fenced integrator and exact combined-tree validation before accepted-head CAS. Preserve the repository workspace contract and cancellation/recovery accounting. See the [selected repository workspace design](contracts/behavior/repository-workspaces.md).
+
 #### Negative Criteria
 
 - NC-010: 10,000 active agents is a qualification target, not capacity evidence; unknown tasks retain accounting and authority never refills on reopen.
@@ -393,6 +407,8 @@ Bind repository access, isolated build inputs, verified output and remote public
 
 - AC-012-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/git-repositories-and-artifact-registries.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-012-2: Execute GRA-01, GRA-02, GRA-03, GRA-04, GRA-05, GRA-15 with retained exact-candidate evidence before claiming the corresponding outcome.
+
+- AC-012-3: Users register a project repository through AEP and explicitly select its current revision, source ref/commit and permitted work for an agent Run. Use trusted staging, private task clones/worktrees and branches, separate current source/effect authority, bounded compatibility and governed publication under the repository workspace contract. See the [selected repository workspace design](contracts/behavior/repository-workspaces.md).
 
 #### Negative Criteria
 
@@ -493,6 +509,12 @@ Enforce the current 60-permission, 18-role catalog with explicit scoped assignme
 - AC-015-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/identity-and-access-management.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-015-2: Execute IAM-21, IAM-22, IAM-23, IAM-24, IAM-25, IAM-26 with retained exact-candidate evidence before claiming the corresponding outcome.
 
+- AC-015-3: Support-only user access confers no AEP agent/team authoring or
+  direct Run-creation capability. AEP roles are separately assignable. ASA uses
+  a narrowly registered workload identity and current project/operation grants,
+  preserving the initiating human lease, source rights and execution authority
+  for human-triggered work. A service certificate alone grants no execution.
+
 #### Negative Criteria
 
 - NC-015: No role implies credential-read permission or bypasses source rights; project grants are not positively inherited.
@@ -556,6 +578,8 @@ Compile and verify deterministic pinned deployment plans with explicit ownership
 
 - AC-017-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/installation-and-upgrades.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-017-2: Execute P-41, P-42, P-43, P-44, P-45, P-46, P-47, P-48, X-36, X-37, X-38 with retained exact-candidate evidence before claiming the corresponding outcome.
+
+- AC-017-3: Install the combined ASA/AEP product through standard Helm or Flux without cxcli or a separate host installer, with exactly one release owner and the same finite product-owned migration, verification, activation and recovery operations. Preserve I-00–I-10 ordering, reconcile interrupted outcomes before retry, and qualify explicit ownership handoff; delivery readiness never grants business activation.
 
 #### Negative Criteria
 
@@ -813,6 +837,8 @@ Recover durable owners using fencing, retained Temporal builds, coordinated rest
 - AC-025-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/operations-ha-and-recovery.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-025-2: Execute the source contract constraints and mapped package checks with retained exact-candidate evidence before claiming the corresponding outcome.
 
+- AC-025-3: Establish original installation identity through the product lifecycle producer, reserve intent before protected product effects after an explicitly bounded delivery bootstrap, and independently observe and retain original resource identities and journal pin/genesis references outside the application cluster. Private Git desired configuration and protected inventory cannot replace backups, denial recovery, old-writer exclusion or qualified successor-generation handoff; missing evidence never means a fresh installation.
+
 #### Negative Criteria
 
 - NC-025: Database rollback does not restore old authority; unknown external effects and writers cannot be replayed or declared clean.
@@ -851,6 +877,8 @@ Build a signed immutable artifact closure, exact runtime profiles and ownership-
 - AC-026-4: Canonical development setup prepares each independent locked Python and frontend/generator environment. CI exercises portable component checks; local infrastructure integration and external qualification are named separate lanes and cannot be inferred from offline success.
 - AC-026-5: The pure deployment ownership planner normalizes rendered resources into immutable identities; rejects duplicate identities across API versions, unknown scopes, unauthorized namespaces or sites, ungranted cluster resources and conflicting observed ownership; preserves inputs and performs no filesystem, process, network or deployment effects. Offline planning never grants apply authority.
 
+- AC-026-6: Deliver one public `aep` chart for the shared ASA/AEP product, preserving logical APIs, five namespace trust boundaries, distinct workload identities and controller-owned task Pods. Keep upstream releases independent, pin public source/release inputs, retain required old worker builds and persistent resources, and complete chart/install/recovery qualification within the existing 190 slices. Defer only the optional cxcli wizard/catalog adapter until afterward; Nebius MK8s infrastructure provisioning is external and Soperator is excluded.
+
 #### Negative Criteria
 
 - NC-026: No mutable tag authority, shared unrelated-Run coordinator or duplicate installer ownership; deployment bindings are external inputs.
@@ -870,11 +898,11 @@ Judge observed outcomes against the current active passing_evidence and qualific
 <!-- /REQUIREMENT: REQ-026 -->
 
 <!-- REQUIREMENT: REQ-027 status=active priority=P0 type=feature -->
-### REQ-027: Agent Execution Platform
+### REQ-027: Integrated AEP and ASA
 
 #### User Story
 
-Provide one integrated AEP + ASA system: Agent Execution Platform hosts cloud agents and AI Support Agent handles support cases/tickets and infrastructure or code resolution through shared tenants, projects, models, tools and durable Runs.
+Provide one integrated AEP + ASA system with distinct backend APIs and business owners. AEP owns agents and execution; ASA owns support tickets and requests AEP investigation work on demand. Both share login, tenants, projects and qualified platform services.
 
 #### Acceptance Criteria
 
@@ -887,9 +915,22 @@ Provide one integrated AEP + ASA system: Agent Execution Platform hosts cloud ag
   reflected.
 
 - AC-027-4: After authentication, Agent Execution Platform (AEP) and AI Support Agent (ASA) are persistently reachable sections in one WebUI. Navigation requires no product-mode switch, second login or duplicated configuration.
-- AC-027-5: Users create independently revisioned agents from the release-owned profile catalog or Custom, run one or multiple independent agents, or select a root agent and explicitly bounded helpers as a team. Existing task graphs, mandatory review/verification, narrowed authority and conserved budgets govern team execution.
-- AC-027-6: ASA manages support cases/tickets and links investigation to AEP Runs for infrastructure and code diagnosis, authorized remediation and independent outcome verification. A model claim or completed Run alone cannot resolve a case.
+- AC-027-5: Separately authorized AEP users create independently revisioned agents from the release-owned profile catalog or Custom, run one or multiple independent agents, or select a root agent and explicitly bounded helpers as a team. Existing task graphs, mandatory review/verification, narrowed authority and conserved budgets govern team execution.
+- AC-027-6: ASA users manage support cases/tickets without creating agents or teams. ASA requests AEP Runs only when investigation needs execution for infrastructure/code diagnosis, authorized remediation or independent outcome verification. A model claim or completed Run alone cannot resolve a case.
 - AC-027-7: Both sections remain discoverable when project access or a required connector is unavailable; their views expose no unauthorized names, counts or content and do not imply an unavailable workflow is operational.
+
+- AC-027-8: A Case is an independent support ticket. Its closed intake accepts
+  message, project and optional source, with no agent, team or model selection.
+  Valid ticket persistence remains possible when AEP execution is unavailable.
+- AC-027-9: ASA decides when investigation needs agents and requests AEP execution
+  through its API using approved definitions and immutable admitted bindings.
+  AgentDefinition authoring remains distinct from runtime provisioning; do not
+  create a definition merely because a ticket was created.
+- AC-027-10: The ASA-to-AEP request preserves durable intent, deduplication, current
+  authority, cancellation fences and finite budgets. Concurrent requests, lost
+  replies and canceled pending admissions cannot create duplicate execution or
+  release uncertain reservations. AEP outcomes remain evidence for ASA's own
+  authorized resolution decision.
 
 #### Negative Criteria
 
@@ -1175,6 +1216,13 @@ Provide the selected React/TypeScript/Vite workspace with explicit project scope
 - AC-036-5: Project routes use the declared tenant/project scope. A mismatched deep link never silently selects its project; the user explicitly selects authorized scope before content is displayed. Sign-out clears scoped content.
 - AC-036-6: The foundation presents truthful availability states for unimplemented agent execution and support workflows, dispatches no unsupported API commands, and retains the working project provisioning flow. Persistent navigation is keyboard accessible and remains usable on narrow screens.
 
+- AC-036-7: The Support WebUI uses ASA's ticket API and offers no agent/team
+  authoring or provisioning controls. The Agent Execution WebUI uses AEP's API.
+  Tickets without investigations remain usable and display truthful state;
+  a separate AEP role may grant the same person access to its authoring area.
+
+- AC-036-8: The AEP WebUI exposes repository registration and explicit Run selection through the existing resource/Run owners, showing source identity, isolated task branches, checks, conflicts and publication uncertainty separately. Do not expose repository selection until its typed API and execution capability are implemented and qualified. See the [selected repository workspace design](contracts/behavior/repository-workspaces.md).
+
 #### Negative Criteria
 
 - NC-036: Protected content stays out of browser persistence and URL state; reconnect cannot create a new mutation identity or bypass server authority.
@@ -1209,6 +1257,12 @@ Keep immutable command streams and transactional outboxes as business authority;
 - AC-037-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/workflows-and-effects.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-037-2: Execute X-26, X-30, X-31, X-32, X-33, X-39 with retained exact-candidate evidence before claiming the corresponding outcome.
 
+- AC-037-3: Deterministic Case workflow creation/reopening is separate from AEP
+  Run admission. A Case-owned command/receipt may have no Run but must retain a
+  real Case/generation/binding. An investigation intent and exclusive slot are
+  durable before the cross-API call; no transaction spans HTTP. Preserve exact
+  retry identity, current denial barriers, old-writer reconciliation and budgets.
+
 #### Negative Criteria
 
 - NC-037: Signals are wakeups, not truth; unknown effects retain reservations and cannot be refunded, resent or marked canceled without reconciliation.
@@ -1238,6 +1292,9 @@ Use Purpose → Capabilities → Review, nine profiles plus Custom, independent 
 
 - AC-038-1: Preserve every item mapped to this requirement in the [item crosswalk](reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/traceability.csv), using the complete associated behavior and failure clauses in the [owning reference](contracts/behavior/workspace-tools-and-sandboxes.md). Other sections of that reference retain their separately mapped owners and gates.
 - AC-038-2: Execute WT-01, WT-02, WT-03, WT-04, WT-05, WT-06, WT-07, WT-08, WT-09, WT-10, WT-11, WT-12 and remaining mapped criteria with retained exact-candidate evidence before claiming the corresponding outcome.
+- AC-038-3: Authorized project users can browse and preview the versioned release profile catalog through the existing list_agent_profiles API and AEP area. Current project.agents.read is required; pagination is bound to current scope and catalog revision. Selection grants no capabilities, stores no agent and starts no work; Custom is a blank General starting point.
+
+- AC-038-4: Git workspaces preserve private common directories and writable object stores per independent writer; validation and integration have separate custody and runtime resources. Repository content grants no tool, secret or policy authority, and missing-checkout recovery never falls back to human work. See the [selected repository workspace design](contracts/behavior/repository-workspaces.md).
 
 #### Negative Criteria
 

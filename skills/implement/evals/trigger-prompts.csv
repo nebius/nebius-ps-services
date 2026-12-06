@@ -12,9 +12,20 @@ implement-issue-workflow-explanation,false,Explain how $implement participates i
 implement-positive-parallel-policy,true,Use $implement for the accepted objective with up to eight authorized independent workers on this host; independently verify tasks already satisfied without changes.
 automatic-status,true,$implement status ./project-a and show my accepted objectives without changing them.
 automatic-sibling,true,$implement Add the requested CLI feature in project-b while my project-a workflow continues.
-implement-statistics-status,true,"$implement status ./project-a with component task counts, observed running workers, reserved slots and measurement gaps."
+implement-statistics-status,true,"$implement status ./project-a with accepted-unit counts, partial work, observed activity and measurement gaps."
 scoped-dirty-sibling,true,$implement Implement the accepted plan in this clean project while another project has uncommitted work.
 delivery-pending,true,$implement continue ./project-a — the original checkout is now clean; finish delivery.
 promotion-recovery,true,$implement continue ./project-a — promotion finished before the session stopped; verify and finish cleanup.
 implement-no-default-uat,true,Use $implement for this feature; I will perform UAT after the full application is ready.
-healthy-long-execution,true,$implement Build this application in the current checkout across sessions while preserving explicit limits.
+healthy-long-execution,true,$implement Build this application across sessions while preserving my baseline checkout and explicit limits.
+isolated-human-work,true,$implement the accepted feature while I continue editing and committing my baseline branch.
+manual-worktree-only,false,Create a worktree for me; do not implement anything.
+explicit-timed-status,true,$implement status with the host-local report time and time zone.
+clock-only,false,What time is it on this computer?
+explicit-repair-continuation,true,$implement continue and repair the confirmed helper defect within the accepted task.
+repair-procedure-design-only,false,Design a source-first skill repair procedure without implementing it.
+explicit-ready-queue,true,$implement continue; refill ready parallel tasks up to eight workers while serial dependencies wait.
+explicit-worker-count,true,$implement status with the current active worker count and soft limit.
+explicit-checkpoint,true,"$implement --checkpoint before I exit and upgrade the CLI."
+explicit-new-session,true,"$implement --continue in this project after restarting the session."
+implicit-checkpoint,false,"Write a generic handoff template for a project with no active Implement task."

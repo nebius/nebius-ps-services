@@ -182,6 +182,28 @@ ResourceQuota covers sums of requests/limits, Pod/Job counts, PVC count and
 requested storage. Namespace creation cannot multiply tenant/global allowances:
 the existing durable tenant/project allocations remain authoritative.
 
+The static namespace compiler requires five explicit allocations under
+`DeploymentProfile.spec.namespace_quotas`: `control`, `integrations`, `data`,
+`temporal` and `observability`. Each requires CPU millicores, memory bytes and
+ephemeral bytes in both `requests` and `limits`, plus `nonterminal_pods`,
+`job_objects`, `persistent_volume_claims` and `requested_storage_bytes`.
+Use exact integers from zero through 9007199254740991 and request ceilings no
+higher than the corresponding limits. Zero explicitly denies admission; it is
+not a resource default. Production allocations are supplied by the deployment
+policy owner; illustrative test values grant no capacity approval.
+
+The pure foundation compiler renders five unfiltered core `v1` ResourceQuota
+objects, named `aep-foundation-quota` in the exact profile-bound namespaces.
+CPU uses decimal millicores; byte and count values use decimal integer strings.
+`pods` counts nonterminal Pods, while `count/jobs.batch` counts Job objects,
+including retained completed Jobs. Quotas do not evict preexisting resources.
+See [Kubernetes quota semantics](https://kubernetes.io/docs/concepts/policy/resource-quotas/).
+The [canonical compiler contract](../../design.md#static-namespace-quota-compiler--c-02-component-boundary)
+defines the closed input, hard keys, namespace validation and acceptance checks.
+Rendered declarations stay `qualified_for_runtime=false`; applying quotas,
+LimitRange, physical capacity, rollout headroom and dynamic project namespace
+allocation require their separate owners and verification.
+
 The platform records actual `kubeReserved`, `systemReserved`, eviction thresholds
 and enforcement settings, kernel/CRI/cgroup mode, PID budget, log rotation,
 image cleanup, nodefs/imagefs/containerfs layout and pressure signals. Reserve

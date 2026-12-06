@@ -1,0 +1,3 @@
+Pending Case worker only. Liveness does not establish readiness.
+The fixed readiness probe remains credential_pending, including after enrollment.
+No polling, I-09 admission or Case application is enabled by this chart.

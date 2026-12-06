@@ -9,6 +9,7 @@ import hmac
 import json
 import logging
 import secrets
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -16,23 +17,77 @@ from urllib.parse import urlsplit
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from pydantic import BaseModel, ConfigDict, StrictBytes, StrictStr
+from pydantic import BaseModel, ConfigDict, StrictBytes, StrictInt, StrictStr
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, Response
 
+from ai_support._protected_key import check_cancelled
 from ai_support.access.routes import install_routes
+from ai_support.agent_profiles import install_routes as install_profile_routes
+from ai_support.agents.service import install_routes as install_agent_routes
+from ai_support.agents.validation import load_validation_candidate
 from ai_support.auth import Authentication
+from ai_support.authoring_options import install_routes as install_authoring_routes
+from ai_support.authoring_options import load_startup_options
+from ai_support.cases.contracts import load_case_intake_settings
+from ai_support.cases.service import install_routes as install_case_routes
+from ai_support.cloud_workspaces.service import install_routes as install_workspace_routes
+from ai_support.cloud_workspaces.specification_assessments import (
+    install_routes as install_readiness_routes,
+)
+from ai_support.cloud_workspaces.specifications import (
+    install_routes as install_specification_routes,
+)
+from ai_support.cloud_workspaces.upload_api import install_routes as install_upload_routes
+from ai_support.cloud_workspaces.upload_runtime import configure as configure_uploads
 from ai_support.contracts import ContractRegistry, strict_json
+from ai_support.credential_connections.service import install_routes as install_connection_routes
 from ai_support.db.pool import DomainPool
 from ai_support.domain import COOKIE, Domain, fail
+from ai_support.federation_drafts.activation import FederationActivation
+from ai_support.federation_drafts.activation import (
+    install_routes as install_federation_activation_routes,
+)
+from ai_support.federation_drafts.credential_custody import FederationCredentialCustody
+from ai_support.federation_drafts.credentials import install_routes as install_credential_routes
+from ai_support.federation_drafts.policy import approved_profiles
+from ai_support.federation_drafts.service import install_routes as install_federation_routes
+from ai_support.federation_drafts.testing import FederationTesting
+from ai_support.federation_drafts.testing import install_routes as install_federation_test_routes
+from ai_support.integration_identities.service import install_routes as install_integration_routes
 from ai_support.login_credentials import KubernetesCredentialResolver, KubernetesRuntime
 from ai_support.login_freshness import load_recovery_generation
+from ai_support.model_configurations.policy import load_approvals
+from ai_support.model_configurations.qualification_relay import QualificationRelay
+from ai_support.model_configurations.service import (
+    install_routes as install_model_configuration_routes,
+)
+from ai_support.model_connections.credential_custody import ModelCredentialCustody
+from ai_support.model_connections.credential_policy import (
+    load_approvals as load_model_credential_approvals,
+)
+from ai_support.model_connections.credential_routes import (
+    install_routes as install_model_credential_routes,
+)
+from ai_support.model_connections.service import install_routes as install_model_routes
+from ai_support.native_profiles.service import install_routes as install_native_profile_routes
 from ai_support.pagination import Page
 from ai_support.security import IssuerHTTP, digest
 from ai_support.task_permissions.service import TaskPermissions
 
 BODY_TIMEOUT_SECONDS = 10
+
+
+class ModelQualificationRelaySettings(BaseModel):
+    """Protected client transport settings; no control database credential."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    origin: StrictStr
+    certificate_file: StrictStr
+    key_file: StrictStr
+    ca_file: StrictStr
 
 
 class Settings(BaseModel):
@@ -45,6 +100,18 @@ class Settings(BaseModel):
     session_secret: StrictBytes
     kubernetes_runtime: dict[str, StrictStr]
     recovery_generation_file: StrictStr
+    human_access: dict[str, object] | None = None
+    deployment_profile: dict[str, object] | None = None
+    agent_validation_candidate: dict[str, object] | None = None
+    environment_id: StrictStr | None = None
+    case_intake: dict[str, object] | None = None
+    model_configuration_approvals: dict[str, object] | None = None
+    model_qualification_relay: ModelQualificationRelaySettings | None = None
+    model_credential_approvals: dict[str, object] | None = None
+    workspace_upload_profile: StrictStr | None = None
+    workspace_object_store: dict[str, object] | None = None
+    workspace_scanner: dict[str, object] | None = None
+    workspace_storage_quota_bytes: StrictInt | None = None
 
 
 def problem(status, *, contract_mismatch=False):
@@ -84,7 +151,8 @@ def problem(status, *, contract_mismatch=False):
     )
 
 
-def create_app(settings, *, oidc_http=None, resolve_host=None):
+def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resolve_host=None):
+    check_cancelled(cancel_event)
     config = Settings.model_validate(settings)
     origin = urlsplit(config.public_origin)
     if (
@@ -105,6 +173,36 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
         raise ValueError("The API accepts only its application-domain runtime credential")
     contracts = Path(config.contracts_dir)
     registry = ContractRegistry(contracts)
+    agent_validation = load_validation_candidate(
+        config.agent_validation_candidate,
+        config.deployment_profile,
+        environment_id=config.environment_id,
+        release_id=config.deployment_id,
+        public_origin=config.public_origin,
+        cancel_event=cancel_event,
+    )
+    check_cancelled(cancel_event)
+    federation_profiles = approved_profiles(config.human_access, registry)
+    authoring_options = load_startup_options(
+        config.deployment_profile,
+        registry,
+        public_origin=config.public_origin,
+        release_id=config.deployment_id,
+    )
+    model_approvals = load_approvals(
+        config.model_configuration_approvals, config.deployment_profile, registry
+    )
+    model_credential_approvals = load_model_credential_approvals(
+        config.model_credential_approvals, config.deployment_profile, registry
+    )
+    case_settings = load_case_intake_settings(
+        config.case_intake, config.deployment_profile, config.environment_id
+    )
+    qualification_relay = (
+        None
+        if config.model_qualification_relay is None
+        else QualificationRelay(**config.model_qualification_relay.model_dump())
+    )
     identity = {
         "release_id": config.deployment_id,
         "api_schema_digest": hashlib.sha256((contracts / "openapi.json").read_bytes()).hexdigest(),
@@ -116,19 +214,42 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
         ).hexdigest(),
     }
     recovery = load_recovery_generation(Path(config.recovery_generation_file))
+    check_cancelled(cancel_event)
     credentials = KubernetesCredentialResolver(KubernetesRuntime(**config.kubernetes_runtime))
     pool = DomainPool(config.database_binding, config.database_urls["application_db"])
     domain = Domain(pool, registry, config.session_secret, identity, recovery)
+    uploads = configure_uploads(
+        config.workspace_upload_profile,
+        config.workspace_object_store,
+        config.workspace_scanner,
+        config.workspace_storage_quota_bytes,
+        domain,
+        config.public_origin,
+    )
     task_permissions = TaskPermissions(domain)
     issuer = IssuerHTTP(oidc_http, resolve_host)
     authentication = Authentication(domain, issuer, credentials, config.public_origin)
+    federation_testing = FederationTesting(
+        domain,
+        authentication,
+        federation_profiles,
+        FederationCredentialCustody(credentials),
+        config.public_origin,
+    )
+    authentication.federation_testing = federation_testing
+    federation_activation = FederationActivation(federation_testing)
 
     @asynccontextmanager
     async def lifespan(_app):
         try:
+            check_cancelled(cancel_event)
             pool.open()
+            check_cancelled(cancel_event)
             yield
         finally:
+            cancel_event.set()
+            if uploads is not None:
+                await run_in_threadpool(uploads.close)
             await authentication.jwks_cache.close()
             await credentials.close()
             pending = issuer.close()
@@ -140,6 +261,8 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
             pool.close()
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    install_profile_routes(app, domain, registry)
+    install_authoring_routes(app, domain, registry, authoring_options)
 
     @app.middleware("http")
     async def public_boundary(request: Request, call_next):
@@ -179,7 +302,7 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
     async def dependency(_request, _exc):
         return problem(503)
 
-    async def body(request, definition):
+    async def body(request, definition, *, limit=1024 * 1024):
         if (
             request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
             != "application/json"
@@ -189,13 +312,13 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
         try:
             async with asyncio.timeout(BODY_TIMEOUT_SECONDS):
                 async for chunk in request.stream():
-                    if len(data) + len(chunk) > 1024 * 1024:
+                    if len(data) + len(chunk) > limit:
                         fail(413)
                     data.extend(chunk)
         except (TimeoutError, ClientDisconnect):
             raise HTTPException(400) from None
         try:
-            value = strict_json(bytes(data))
+            value = strict_json(bytes(data), max_bytes=limit)
         except (ValueError, UnicodeError, RecursionError):
             raise HTTPException(400) from None
         try:
@@ -211,7 +334,7 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
 
     def output(definition, value):
         registry.validate(definition, value)
-        return JSONResponse(value)
+        return JSONResponse(value, headers={"X-Request-ID": secrets.token_hex(16)})
 
     def admitted_response(result):
         status, value, location, expires = result
@@ -244,7 +367,7 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
     @app.post("/auth/logout", operation_id="auth_logout")
     def logout(request: Request):
         query(request)
-        with domain.session(request) as (db, session, _visible):
+        with domain.session(request, session_write=True) as (db, session, _visible):
             if request.headers.get("origin") != config.public_origin or not hmac.compare_digest(
                 request.headers.get("x-csrf-token", ""), session["csrf_token"]
             ):
@@ -256,7 +379,7 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
                 "WHERE session_hash=%s",
                 (digest(request.cookies.get(COOKIE, "")),),
             )
-        response = Response(status_code=204)
+        response = Response(status_code=303, headers={"Location": "/"})
         response.delete_cookie(COOKIE, path="/", secure=True, httponly=True, samesite="lax")
         return response
 
@@ -290,10 +413,7 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
             ).fetchall()
             return output("AccessProjectPage", page.response(rows))
 
-    @app.post("/v1/tenants/{tenant_id}/projects", operation_id="create_access_project")
-    async def create_project(request: Request, tenant_id: str):
-        query(request)
-        value = await body(request, "AccessProjectCreate")
+    def create_project_transaction(request, tenant_id, value):
         with domain.session(request, tenant=tenant_id, authorization_write=True) as (
             db,
             session,
@@ -310,6 +430,12 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
                 lambda request_digest: domain.create_project(db, session, value, request_digest),
             )
         return admitted_response(result)
+
+    @app.post("/v1/tenants/{tenant_id}/projects", operation_id="create_access_project")
+    async def create_project(request: Request, tenant_id: str):
+        query(request)
+        value = await body(request, "AccessProjectCreate")
+        return await run_in_threadpool(create_project_transaction, request, tenant_id, value)
 
     @app.get(
         "/v1/tenants/{tenant_id}/projects/{application_project_id}",
@@ -345,123 +471,21 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
                 fail(404)
             return output("ProjectProvisioningReceipt", row[0])
 
-    def model_permission(session, permission):
-        if permission not in session["project_permissions"]["permissions"]:
-            fail(403)
-
-    model_base = "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections"
-
-    @app.get(model_base, operation_id="list_project_model_connections")
-    def list_models(request: Request, tenant_id: str, application_project_id: str):
-        with domain.session(request, application_project_id, tenant_id, content=True) as (
-            db,
-            session,
-            visible,
-        ):
-            model_permission(session, "project.models.read")
-            page = Page(
-                request,
-                domain.secret,
-                session,
-                visible,
-                "model-connections",
-                application_project_id,
-            )
-            rows = db.execute(
-                "SELECT sha256(convert_to(connection_id,'UTF8')) AS page_key,record "
-                "FROM aep.model_connections WHERE tenant_id=%s AND application_project_id=%s "
-                "AND sha256(convert_to(connection_id,'UTF8'))>%s ORDER BY page_key LIMIT %s",
-                (tenant_id, application_project_id, page.after, page.limit + 1),
-            ).fetchall()
-            return output("ModelConnectionPage", page.response(rows))
-
-    @app.get(model_base + "/{id}", operation_id="get_project_model_connection")
-    def get_model(request: Request, tenant_id: str, application_project_id: str, id: str):
-        query(request)
-        with domain.session(request, application_project_id, tenant_id, content=True) as (
-            db,
-            session,
-            _visible,
-        ):
-            model_permission(session, "project.models.read")
-            row = db.execute(
-                "SELECT record FROM aep.model_connections WHERE connection_id=%s", (id,)
-            ).fetchone()
-            if row is None:
-                fail(404)
-            return output("ModelConnection", row[0])
-
-    @app.post(model_base, operation_id="create_project_model_connection")
-    async def create_model(request: Request, tenant_id: str, application_project_id: str):
-        query(request)
-        value = await body(request, "ModelConnectionCreate")
-        with domain.session(request, application_project_id, tenant_id, content=True) as (
-            db,
-            session,
-            _visible,
-        ):
-            key = domain.mutation(request, session, "project.models.manage", config.public_origin)
-            result = domain.admitted(
-                db,
-                session,
-                key,
-                "create_project_model_connection",
-                request.url.path,
-                value,
-                lambda _digest: domain.model(
-                    db, session, application_project_id, value["settings"]
-                ),
-            )
-        return admitted_response(result)
-
-    @app.post(model_base + "/{id}/revisions", operation_id="revise_project_model_connection")
-    async def revise_model(request: Request, tenant_id: str, application_project_id: str, id: str):
-        query(request)
-        value = await body(request, "ModelConnectionRevision")
-        with domain.session(request, application_project_id, tenant_id, content=True) as (
-            db,
-            session,
-            _visible,
-        ):
-            key = domain.mutation(request, session, "project.models.manage", config.public_origin)
-
-            def produce(_digest):
-                row = db.execute(
-                    "SELECT record FROM aep.model_connections WHERE connection_id=%s FOR UPDATE",
-                    (id,),
-                ).fetchone()
-                if row is None:
-                    fail(404)
-                if (
-                    row[0]["revision"] != value["expected_revision"]
-                    or row[0]["active_revision"] is not None
-                ):
-                    fail(409)
-                return domain.model(db, session, application_project_id, value["settings"], row[0])
-
-            result = domain.admitted(
-                db,
-                session,
-                key,
-                "revise_project_model_connection",
-                request.url.path,
-                value,
-                produce,
-            )
-        return admitted_response(result)
-
     @app.get("/v1/agent-tasks/{id}/permissions", operation_id="get_task_permissions")
     def get_task_permissions(request: Request, id: str):
         query(request)
         with domain.session(request, resource=("task", id)) as (db, session, _visible):
             return output("TaskPermissionReview", task_permissions.view(db, session, id))
 
-    async def decide_permission(request, id, definition):
-        query(request)
-        value = await body(request, definition)
+    def decide_permission_transaction(request, id, value):
         with domain.session(request, resource=("approval", id)) as (db, session, _visible):
             result = task_permissions.admit(db, session, request, id, value, config.public_origin)
         return admitted_response(result)
+
+    async def decide_permission(request, id, definition):
+        query(request)
+        value = await body(request, definition)
+        return await run_in_threadpool(decide_permission_transaction, request, id, value)
 
     @app.post("/v1/approvals/{id}/approve", operation_id="approve_proposal")
     async def approve_proposal(request: Request, id: str):
@@ -475,9 +499,175 @@ def create_app(settings, *, oidc_http=None, resolve_host=None):
     def get_command_receipt(request: Request, id: str):
         query(request)
         with domain.session(request, resource=("command", id)) as (db, session, _visible):
-            return output("CommandReceipt", task_permissions.receipt(db, session, id))
+            row = db.execute(
+                "SELECT record->>'kind' FROM aep.commands WHERE tenant_id=%s "
+                "AND application_project_id=%s AND command_id=%s",
+                (
+                    session["tenant_id"],
+                    session["project_permissions"]["application_project_id"],
+                    id,
+                ),
+            ).fetchone()
+            if row is None:
+                fail(404)
+            if row[0] in {"create", "message"}:
+                return output("CommandReceipt", case_service.receipt(db, session, id))
+            if row[0] == "approval":
+                return output("CommandReceipt", task_permissions.receipt(db, session, id))
+            fail(404)
+
+    case_service = install_case_routes(
+        app,
+        domain,
+        case_settings,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
 
     install_routes(
+        app,
+        domain,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+
+    install_workspace_routes(
+        app,
+        domain,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+    install_specification_routes(
+        app,
+        domain,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+    install_readiness_routes(
+        app,
+        domain,
+        uploads,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+    install_upload_routes(
+        app,
+        domain,
+        uploads,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+    install_federation_routes(
+        app,
+        domain,
+        profiles=federation_profiles,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+        testing=federation_testing,
+        activation=federation_activation,
+    )
+    install_federation_test_routes(
+        app, federation_testing, body=body, query=query, admitted_response=admitted_response
+    )
+    install_federation_activation_routes(
+        app, federation_activation, body=body, query=query, admitted_response=admitted_response
+    )
+    install_credential_routes(
+        app,
+        domain,
+        profiles=federation_profiles,
+        custody=FederationCredentialCustody(credentials),
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+    install_agent_routes(
+        app,
+        domain,
+        validation_candidate=agent_validation,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+    install_model_routes(
+        app,
+        domain,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+    install_model_credential_routes(
+        app,
+        domain,
+        approvals=model_credential_approvals,
+        custody=ModelCredentialCustody(credentials),
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+
+    install_model_configuration_routes(
+        app,
+        domain,
+        model_approvals,
+        qualification_relay=qualification_relay,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+
+    install_integration_routes(
+        app,
+        domain,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+
+    install_connection_routes(
+        app,
+        domain,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+
+    install_native_profile_routes(
         app,
         domain,
         body=body,

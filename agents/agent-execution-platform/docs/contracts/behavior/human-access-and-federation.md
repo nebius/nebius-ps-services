@@ -1,6 +1,7 @@
 # Human access and federation
 
 > Active design revision 2026-11-25. Runtime qualification remains not-run.
+> ASA/AEP ownership amendment: 2026-12-04.
 
 ## Scope and ownership
 
@@ -42,19 +43,40 @@ Groups are flat and owned either by the tenant or by one application project. Me
 | Agent Administrator | Tenant-owned capability/connection inventory and approved configuration changes; never shared resources, new tool authority or review bypass. |
 | Project Creator | Tenant grant to create a project within aggregate tenant quotas. |
 | Project Administrator | Own project groups, allowed project grants and project administration; no implicit content access. |
-| User | Project-scoped chat/task admission and own or explicitly shared objects, subject to source/action policy. |
+| User | Project-scoped support tickets and admitted investigations; own or explicitly shared objects subject to source/action policy. AEP Run and agent authoring roles remain separate. |
 | Approver | Eligible exact proposals for which object/source access and independent-approval policy also pass. |
 | Auditor | Tenant security/administration metadata, excluding conversation/evidence bodies and credentials. |
 
-Tenant administrators create custom roles from the catalog's `custom_assignable` permissions. Identity/RBAC administration and platform powers are reserved built-ins. Tenant administrators manage tenant-owned groups and tenant grants. Project administrators manage only their project-owned groups and allowed project-scoped assignments; they cannot edit tenant groups, tenant roles, role definitions, federation or platform policy. Custom roles cannot mint reserved administration powers. Project creation atomically records a project administrator group, creator membership, and separate ProjectAdministrator and User assignments; retries never reseed removed grants. Platform operators configure the first federation through the explicit `/v1/platform/tenants/{tenant_id}/identity-providers/` bootstrap/recovery facade, requiring recent local password plus MFA, `platform.recovery.manage`, a selected tenant and audited reason. It calls the same identity owner and draft/test/activate protocol without impersonating a tenant user. Platform operators establish the first tenant-administrator group membership after that person's ordinary JIT login. This explicit bootstrap/recovery operation is separately audited and never creates an SSO principal from typed email. Local operator grants are a protected installation authority, not an exception exposed by tenant role APIs.
+Tenant administrators create custom roles from the catalog's `custom_assignable` permissions. Identity/RBAC administration and platform powers are reserved built-ins. Tenant administrators manage tenant-owned groups and tenant grants. Project administrators manage only their project-owned groups and allowed project-scoped assignments; they cannot edit tenant groups, tenant roles, role definitions, federation or platform policy. Custom roles cannot mint reserved administration powers. Project creation atomically records a project administrator group, creator membership with matching initial membership-revision metadata, and separate ProjectAdministrator and User assignments; retries never recreate removed membership or reseed removed grants. Existing memberships without revision metadata are not automatically backfilled. Platform operators configure the first federation through the explicit `/v1/platform/tenants/{tenant_id}/identity-providers/` bootstrap/recovery facade, requiring recent local password plus MFA, `platform.recovery.manage`, a selected tenant and audited reason. It calls the same identity owner and draft/test/activate protocol without impersonating a tenant user. Platform operators establish the first tenant-administrator group membership after that person's ordinary JIT login. This explicit bootstrap/recovery operation is separately audited and never creates an SSO principal from typed email. Local operator grants are a protected installation authority, not an exception exposed by tenant role APIs.
 
-The catalog and OpenAPI bind every human operation to explicit permission keys and all/any matching. Only own-session/channel-link operations, preauthentication and the origin-authorized command receipt have empty static permission sets; no business endpoint defaults to allowing an unmapped operation. Command receipts require the original actor and current originating-operation permission/policy from the immutable admitted Command, so Approver-only and cancel-only roles can poll their own receipts without reading cases. Case creation needs chat.use plus task.start; messages that admit work also need case.contribute. Approvers may fetch only an eligible exact proposal without obtaining general case access.
+The catalog and OpenAPI bind every human operation to explicit permission keys and all/any matching. Only own-session/channel-link operations, preauthentication and the origin-authorized command receipt have empty static permission sets; no business endpoint defaults to allowing an unmapped operation. Command receipts require the original actor and current originating-operation permission/policy from the immutable admitted Command, so Approver-only and cancel-only roles can poll their own receipts without reading cases. Case creation needs `chat.use`; ordinary messages and reopen retain their Case contribution/source checks without `task.start` merely to persist ticket state. Actual investigation admission additionally needs current `task.start` and admitted Case authority. Ordinary messages do not admit execution. Approvers may fetch only an eligible exact proposal without obtaining general case access.
+
+The [ASA/AEP boundary](asa-aep-api-boundary.md) keeps support User capabilities
+separate from AEP Run Operator and Project Agent Administrator grants. The ASA
+backend calls AEP with a distinct registered service identity and the stored
+investigation command; it never fabricates a browser session or human lease.
+The private mTLS listener requires certificates and a narrow operation allowlist,
+while the browser listener keeps session/Origin/CSRF controls. The existing
+protected operator registrar enrolls an externally supplied approved-CA
+certificate, not a new issuer. Runtime checks registration scope, generation,
+expiry and revocation plus current invocation authority on every request.
+For human-triggered work retain the original human, current lease and Case/source
+rights; service identity cannot renew an expired lease. An autonomous invocation
+needs the separately qualified finite WorkAuthorization contract, not connector
+ingestion authority. No service credential is exposed to the browser.
 
 Each request, stream event/page, protected artifact download and workflow/effect boundary checks current tenant/user status, governance or selected-project permissions, tenant and project authorization revisions, object ownership/sharing, source/audience rights and existing policy. The browser receives separate governance_permissions and optional explicit project_permissions projections for rendering; it is not an authorization token. Resource IDs and path tenants are cross-checked against the session. Project data uses tenant/project-qualified foreign keys; tenant governance retains tenant-qualified keys. Both use row-level security under non-owner/no-BYPASSRLS application identities; transaction-local context is reapplied on retry.
 
 Existing `/v1/admin/` capability routes remain environment-operator routes. Tenant Agent Administrators use the separate `/v1/tenants/{tenant_id}/agent-administration/` facade, which pins tenant governance ownership before calling the same deterministic owners. It cannot forward arbitrary admin paths. Project credential/integration routes require the corresponding model/integration/credential/agent category grants and explicit project context for create/list; resource IDs and OAuth transactions retain immutable project ownership. Tenant Agent Administrator alone cannot manage a project credential. Shared bindings are read-only or unavailable there; new capability/credential authority still follows private-configuration review. Platform operators require an explicit authorized environment selection. Neither human role replaces agent RoleBinding, workload credentials, task scope, budgets or action approval.
 
 Membership/role/status changes serialize on the tenant authorization guard, atomically commit audit, epoch and denial/outbox state, and invalidate projections. Use expected revisions and standard scoped idempotency. No network operation occurs under database locks. Last-administrator checks include indirect group/role edits, suspension and concurrent removals; preserve a usable tenant administrator or the independently qualified local platform recovery route. Platform local-account changes serialize on a separate platform guard and cannot remove the last enrolled, enabled operator. Platform operations do not use fabricated customer tenant IDs or bypass tenant RLS for ordinary data.
+
+Deleting a project access group retains historical Case audience projections but
+invalidates their live eligibility through the existing authorization epoch and
+current group checks. The projection cannot prevent ordinary authorized deletion
+or recreate access. Its publisher validates the live tenant/project/group at every
+publication; the database enforces that write-time join under the same tenant
+guard. See [audience lifecycle](asa-aep-api-boundary.md#audience-snapshot-and-source-grants).
 
 ## Local administrator bootstrap and recovery
 
@@ -173,6 +195,126 @@ responses or the synthetic preview. Only safe status, generation, expiry
 provenance and certificate fingerprint are exposed. Uncertain, absent, revoked,
 expired or profile-incompatible credentials cannot test or activate.
 
+### Credential staging and reconciliation
+
+The first staging increment qualifies the approved generic OIDC `client_secret`
+profile with a completed, nonnull client ID, at most 4096 decoded secret bytes
+and the existing 64 KiB JSON ceiling. Certificate staging, other provider
+qualification, connection testing, activation and platform recovery remain
+separate implementation boundaries.
+
+Use one tenant-qualified journal and a nullable
+`candidate_credential_generation` attempt pointer. Allocate them only after
+valid admission. Internal `accepted` and `uncertain` project public `uncertain`;
+`staged` projects `staged`; `failed` projects `absent`, meaning no usable binding,
+not proof that a Secret does not exist. Retain the reserved generation, future
+administrator-declared expiry, `client_secret` method and null certificate
+fingerprint. Draft edits clear the attempt pointer without changing immutable
+history or active login fields.
+
+Before reading an upload body, authenticate and validate headers, look up the
+principal-scoped idempotency key and any outstanding operation, and capture
+actor, target, key and current candidate/generation fences in memory. This
+preflight is read-only. A known key or outstanding operation returns `409` with
+`Location` before consuming another secret body. Otherwise validate the bounded
+body, submitted revision, secret size and future expiry. In a short transaction,
+reauthorize, lock the head, check key/outstanding operation again, then compare
+all captured fences. Admission, dispatch and finalization use the existing
+exclusive tenant authorization guard before subordinate locks so logout and
+revocation cannot pass between authority validation and commit. Recheck session
+and credential expiry against fresh wall time after any lock wait, not only
+transaction-start time. Only the winner allocates a generation and inserts the
+accepted journal, attempt pointer and operation-bound HMAC metadata. Invalid,
+partial or stale submissions create no binding. Concurrent initial requests
+may both read their bodies; only one may admit and dispatch.
+
+Before the single immutable Secret POST, freshly check authority, fences and
+expiry, CAS `accepted` to `uncertain`, commit and release all database locks.
+Only a definite CAS winner may dispatch. An ambiguous database commit grants
+no dispatch. A reconciler may CAS `accepted` to `failed` before dispatch; a
+delayed original writer then loses its CAS and cannot send. After the dispatch
+CAS, a Secret `404` cannot establish absence or writer quiescence: retain
+`uncertain` without resend, recreation, cancellation or takeover. No lease,
+background engine or lock held across network I/O is needed.
+
+Use a domain-separated HMAC under the existing protected server secret, with
+operation nonce, tenant, provider, ingestion revision, generation and method.
+Verify the actual recovered Secret bytes; matching labels are insufficient.
+Pin the original actor/session, tenant and principal authorization revisions,
+recovery/provider fences, approved profile, candidate and predecessor generation.
+Recheck these and future expiry at finalization. A newly authorized reconciler
+cannot rebase the unfinished original authority. Once custody is committed as
+staged, its continued existence does not require the submitting browser session.
+Confirmed stale custody remains an inactive retained orphan; this increment
+does not delete active, unknown or orphan Secrets.
+
+GET and list are pure database projections. Detail GET may include `Location`
+as a reconciliation action hint, not a redirect, for the unique unresolved
+generation even if its candidate has advanced. Any current tenant federation
+manager can discover and reconcile it. Reload reads the current revision and
+action hint, then submits `AccessRevisionCommand` to
+`POST /v1/tenants/{tenant_id}/access/identity-providers/{id}/credentials/{credential_generation}/reconcile`.
+The command's `expected_revision` always CASes the current candidate; the
+original ingestion revision is a separate immutable fence. Never attach an old
+generation to a new candidate. An already staged old generation returns `409`
+without rewriting history. The response is existing
+`FederationCredentialMetadata`; only safe metadata receipts are retained under
+`CREDENTIAL-INGEST-METADATA-ONLY`. Preserve Origin/CSRF, contract identity,
+idempotency and current permission checks on every command.
+Candidate credential metadata comes from its attempt pointer and journal; never
+substitute an unrelated active connection credential after staging or clearing
+the candidate pointer.
+
+For a lost upload response with an unknown generation, retain only the original
+opaque upload key and explicitly read
+`GET /v1/tenants/{tenant_id}/access/identity-providers/{id}/credentials/operations/{operation_key}`.
+Validate the decoded key with the same 16–128 character alphabet as ingestion.
+Require current tenant federation authority and fresh session expiry, then select
+the exact tenant/provider/current-principal/key journal record. Return only
+`FederationCredentialMetadata` and its matching generation reconciliation
+`Location`, including terminal and older-candidate operations. Never substitute
+another outstanding operation. This read has no body, mutation headers, Secret
+access, receipt insertion or state transition, and uses `Cache-Control: no-store`.
+An unknown or foreign-principal key returns `404`: the operation is not observed;
+an earlier request may still admit, so uncertainty and the no-resubmission fence
+remain. Other current managers retain the existing unresolved-detail hint.
+
+An unknown-generation upload marker keeps its original key. Generic detail hints
+cannot bind that marker to another administrator's operation. Only a validated
+direct upload success or exact-key lookup establishes that correlation. A direct
+upload `409` definitively rejects that request before body admission; its action
+hint may describe another outstanding operation and is keyless recovery context,
+not proof that the returned generation belongs to the rejected upload key.
+
+The UI may resolve its local operation marker from a correlated terminal lookup,
+then refresh authoritative current detail. A generation result describes that
+operation only; never overwrite the current candidate's credential projection
+with an older generation. For an uncertain operation, refresh detail to obtain
+the current candidate revision before explicit generation reconciliation.
+Malformed bodyless upload probes and inferred correlation from list/detail state
+are not recovery paths. This follows read-only
+[HTTP GET semantics](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.3.1).
+
+The initial Web administration surface is tenant-scoped Settings at
+`/t/:tenantId/settings/identity-providers`, gated by current
+`tenant.federation.manage` and an exact session-tenant match. List and inspect
+connections, revise an existing draft while preserving its approved profile,
+stage a generic OIDC client secret and explicitly reconcile metadata. Approved
+profile discovery and guided connection creation are separate pending work;
+never invent a profile choice. Testing, activation and platform recovery remain
+unavailable until their owners are implemented and qualified.
+
+Reuse the session client's request, abort and epoch owner. Expose bounded
+response action metadata and validate every reconciliation Location against the
+exact current tenant/provider and positive generation before use. Reject
+redirects on JSON mutations so the browser cannot resend an upload body through
+a redirect. Keep the existing logout redirect behavior separate. Clear the
+password field on submission and protected form state on scope/access teardown.
+Retain only safe operation metadata after upload, never a secret-bearing retry
+record. A lost or uncertain result permits explicit status refresh and metadata
+reconciliation only; a cached or absent detail response cannot prove that an
+earlier writer is quiescent or authorize automatic secret resubmission.
+
 Platform-approved OIDCProviderProfile pins exact issuer, authorization/token/JWKS endpoint relationships, client authentication method, signing algorithms and supported mix-up/auth_time capabilities. The callback is derived from the public origin and `/auth/callback/{connection_id}`. Before code exchange verify transaction and exact connection callback; use only its pinned token endpoint. Validate authorization-response issuer when supported. Otherwise require qualified distinct-callback protection, including providers sharing an issuer. Token checks after exchange alone are insufficient. Discovery/JWKS fetches use controlled DNS and destination validation on every connection attempt, reject private/link-local/reserved addresses, and pin the vetted address with TLS hostname validation to close DNS rebinding. Reject redirects by default. Limits are 3 seconds, 256 KiB and 32 keys; unknown key refresh is bounded and rate-limited. Endpoint/metadata changes require retest; approved signing-key rotation at the pinned endpoint remains routine. Requested scopes are exactly `openid profile email`; no Graph permissions or `offline_access`. Use maintained OIDC libraries, Authorization Code with S256 PKCE, exact issuer/audience/tenant/nonce/state/redirect validation and supported signing-key rotation. Register the callback as Web, not SPA; tokens are handled by the backend.
 
 `draft → tested → active` is an explicit versioned workflow. A test redirects to the selected provider with purpose `federation_test`, tied to the initiating administrator's live session and exact draft digest, credential generation, tenant, expected directory/client, recovery generation and finite expiry. The callback proves only that configuration; it neither rotates the administrator session, creates an ordinary JIT user nor assigns access. The UI polls the authorized draft detail for a sanitized receipt. Rejected or ambiguous exchanges cannot produce passing evidence or be replayed.
@@ -214,7 +356,8 @@ submits one of these existing-owner commands after fresh authentication:
   Run; the request cannot supply a different user, lease, Case or budget.
 - The support Case journey retains `POST /v1/cases/{id}/resume-authorization`
   with expected objective revision, Case generation and authorization-block
-  revision. The server resolves its current linked Run and cancellation fence.
+  revision. The server resolves its current linked Run and cancellation fence;
+  without admitted work it rejects instead of creating execution authority.
 
 `WorkAuthorizationState` is shared by Run, Case and task projections. Its revision
 is the concurrency token for the current authorization state, not a new grant.
@@ -267,6 +410,63 @@ A Slack installation is pinned to one application tenant by the existing reviewe
 `GET /v1/session/channel-links` exposes only the authenticated user's sanitized pending/current links. `POST /v1/session/channel-links/{id}/confirm` requires the browser-bound attempt, current user and revision, and explicit portal confirmation. Then send a final private prompt through the registered Slack installation. It requires the exact DM command `confirm connection <one-use-reference>`; the reference is server-issued, hashed in storage and bound to this attempt after portal confirmation. Only a fresh signed original message.im event from the same subject/channel and installation consumes it and activates the link. Bot, edited, deleted, subtype, forwarded/reference-mismatched and duplicate events fail. This reuses the existing Events API and adds no interactive callback or LLM interpretation. Both proofs are mandatory, single-use and expire after five minutes. Forwarded links alone cannot pair another browser or activate a binding. Conflicts with an existing active mapping fail; relinking requires revocation and a new dual proof, never an overwrite. The same connection-qualified ExternalIdentityLink remains the account identity; HumanChannelLink is a separate channel mapping.
 
 API identity owner stores HumanChannelLink in application_db with tenant-qualified foreign keys and unique active `(installation_id, channel_user_id)` ownership. The existing Slack ingress owns signature/replay verification and forwards trusted pairing observations; it cannot invent portal confirmation. Self revoke, user/tenant suspension, installation removal and provider retirement fence link use with audit/denial history. Restores quarantine links until denial reconciliation and fresh identity validation. A linked Slack message still needs current permissions, source scope and the user's unexpired identity lease; pairing or a Slack message never renews it. Unlinked/expired users receive a private connection or sign-in instruction and no task is admitted. Browser-signature and portal CSRF evidence are never stored in ordinary responses or logs.
+
+## Local session dispatch and platform federation activation
+
+Public local routes consume the current guarded opening in the local-operator
+owner. Check opening revision/generation before factor work and check current
+operator authority when identity is bound. Session projection, refresh and platform
+mutation require current opening and current operator/session authority. Recheck
+captured revision, original deadlines and authority after waits or external work.
+Local SessionView tenant_id, tenant_slug, tenant_display_name, identity_provider_id
+and project_permissions are null. Do not insert local actors into tenant principals/
+sessions or pass synthetic tenant identity to Domain.session. Tenant authentication
+keeps its existing path. Recovery-only sessions retain their specified restrictions.
+Only explicit protected installation authority supplies platform permissions.
+
+platform_activate_federation consumes a separate closed PlatformFederationActivate
+body: exactly expected_revision, expected_active_revision, test_receipt_id with
+their existing FederationActivate constraints, and required reason. Reason has
+1..512 Unicode scalar values, no NUL or surrogate, and a non-whitespace scalar.
+Whitespace here is exactly U+0009..U+000D, U+0020, U+0085, U+00A0, U+1680,
+U+2000..U+200A, U+2028..U+2029, U+202F, U+205F and U+3000. Preserve accepted text;
+do not trim, normalize, truncate or derive it from a header. Tenant activation
+retains its existing closed three-field body.
+
+Include all four fields in the canonical operation/target/body digest before
+receipt lookup. Scope the platform retry key to actual local operator plus
+deployment/environment, operation and selected tenant/provider target. Current
+opening, operator, enabled target tenant and recent password/MFA checks precede
+exact replay. Same key with changed reason conflicts; exact replay returns the
+original immutable result without repeating provider work or activation, subject
+to current authority. New activation consumes only a current passed test belonging
+to that same local actor/session and exact candidate, credential generation,
+target, original deadlines and predecessor head.
+
+Use an explicit private actor union in the same federation owner. Tenant actor
+references its tenant principal/session; platform actor references its scoped
+local operator/session and protected opening. Selected tenant is resource ownership,
+not platform identity. Persist exactly one actor branch through credential
+operations, tests, consumption and receipts. Preserve existing tenant foreign keys
+and current-authority guarantees. A tenant-authored test is not transferable merely
+because both actors are administrators. Do not pass a fabricated principal through
+Domain.admitted or create a second federation activation algorithm.
+
+Commit the platform receipt and federation transition with a platform audit/outbox
+event in one application transaction. Acquire platform guard before the selected
+tenant authorization guard and existing session/provider locks; recheck original
+authority/deadlines after waits. Tenant-only paths must not acquire platform guard
+in reverse order. The platform event retains the checked database-role actor and
+adds real operator identity/revision, target tenant/provider, operation,
+before/after revisions, outcome and exact reason. changed_permissions is empty for
+activation; never impersonate a tenant AccessAuditEvent actor. The complete event
+remains at most 4096 canonical UTF-8 bytes: reject overflow before mutation, never
+truncate identifiers or reason. Preserve audit/outbox/head ordering, atomic
+rollback and immutable replay facts. Never put tokens, credentials or request
+bodies in diagnostic logs. Existing governed audit access/retention applies.
+Existing target-federation bookkeeping must retain the explicit platform actor
+discriminator and exact platform event reference; no tenant-principal assertion
+may be fabricated merely to satisfy an existing tenant-only audit foreign key.
 
 ## Recovery, audit and qualification
 

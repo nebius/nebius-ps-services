@@ -666,6 +666,7 @@ class LocalHookTests(unittest.TestCase):
         payload = self.payload("Bash", cwd=self.project, values={"command": "git add -A"})
         self.assertFalse(CONTEXT.lookup(self.project).quiescent)
         self.denied(PRE.evaluate(payload))
+
         self.denied(PRE.evaluate(self.payload(
             "Bash", cwd=self.project, values={"command": "git add -A"},
         )))
@@ -677,6 +678,51 @@ class LocalHookTests(unittest.TestCase):
         self.assertFalse(CONTEXT.lookup(self.project).quiescent)
         self.denied(PRE.evaluate(payload))
 
+    def test_implement_owner_requires_native_primary_direct_installed_call(self):
+        self.complete_root()
+        catalog = self.home / "catalog"
+        scripts = catalog / "commit/scripts"
+        scripts.mkdir(parents=True)
+        helper = scripts / "commit_transaction.py"
+        helper.write_text("# installed fixture\n")
+        (scripts / "implement_local.py").write_text("# complete fixture\n")
+        command = f"python3 -B {helper} implement-status --origin-root {self.project} --session-id fixture-native --task fixture.json"
+        payload = self.payload("Bash", cwd=self.project, values={"command": command})
+        payload.update(session_id="fixture-native", agent_type="root")
+        with mock.patch.object(sys.modules["agent_runtime"], "installed_skills_dir", return_value=catalog):
+            self.assertEqual(PRE.evaluate(payload), {})
+            with mock.patch.dict(os.environ):
+                os.environ.pop("CODEX_THREAD_ID", None)
+                self.assertEqual(PRE.evaluate(payload), {})
+                self.denied(PRE.evaluate({**payload, "session_id": None}))
+            with mock.patch.dict(os.environ, {"CODEX_THREAD_ID": "different-native-session"}):
+                self.denied(PRE.evaluate(payload))
+            for changes in ({"agent_type": "worker"}, {"is_subagent": True}, {"session_id": "other"}):
+                self.denied(PRE.evaluate({**payload, **changes}))
+            for bad in ("env " + command, command + " && echo ok", command.replace(str(helper), "/tmp/commit_transaction.py")):
+                self.denied(PRE.evaluate({**payload, "tool_input": {"command": bad}}))
+            (scripts / "implement_local.py").unlink()
+            self.denied(PRE.evaluate(payload))
+
+    def test_implement_control_record_file_write_is_denied(self):
+        self.complete_root()
+        self.denied(PRE.evaluate(self.payload("Write", cwd=self.project, values={
+            "file_path": str(self.home / "commit-transactions/repo/implement/task.json"),
+            "content": "{}",
+        })))
+
+    def test_implement_control_record_shell_writes_and_symlink_are_denied(self):
+        self.complete_root()
+        protected = self.home / "commit-transactions"
+        protected.mkdir()
+        link = self.project / "linked-control"
+        link.symlink_to(protected, target_is_directory=True)
+        for target in (protected / "task.json", link / "task.json"):
+            for command in (f"printf data > {target}",
+                            f'python3 -c "from pathlib import Path; Path(\'{target}\').write_text(\'data\')"'):
+                self.denied(PRE.evaluate(self.payload("Bash", cwd=self.project, values={"command": command})))
+        self.assertEqual(PRE.evaluate(self.payload("Bash", cwd=self.project,
+                                                  values={"command": f"cat {protected / 'task.json'}"})), {})
     def test_completed_lead_git_uses_existing_policy_without_legacy_grants(self):
         self.complete_root()
         git_policy = sys.modules["lib.sdlc_policy"]

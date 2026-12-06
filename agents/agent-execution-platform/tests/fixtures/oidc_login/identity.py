@@ -33,9 +33,89 @@ DOMAINS = {
     "memory_db": "aep_memory",
 }
 
+# Current caller qualification, not an amendment to the historical evidence.
+# A different dependency pair or interpreter requires a new explicit trial.
+HISTORICAL_QUALIFICATION = {
+    "python_minor": (3, 12),
+    "manifest_sha256": "897ef5c0d929485d9a44c2bec5235450c7b4907feed079c3e8a18c2c17fb4e1a",
+    "producers": {
+        "historical_canonical.py": "938fbbb41cd9db1a9361f0c738422b3dbe5f2e2a05915086d0ba6274a459ec6e",
+        "historical_v1_3/produce.py": "c211feb6242fa007603ca7860e4aa815d12cc0f777cbf5f833f39194ebb9a883",
+    },
+    "environment_inputs": {
+        "pyproject.toml": "074ffe7601146ca5ba5c3025d8ac84cf64b16d7daab5154fedb5022c8e69783a",
+        "uv.lock": "206fd07ce3a0025cebee20af7d2cbb347b4b9ce66f6d32492d06cd66e75fc970",
+    },
+}
+
+# Reviewed package-source composition after the SDK extra and build-derived lock
+# resource changes. Existing dependency records and producer bytes are retained.
+# These are the sole current source inputs, not a new native qualification or an
+# alternative to the historical qualification recorded above.
+CURRENT_SOURCE_COMPOSITION = {
+    "pyproject.toml": {
+        "sha256": "e720c954cd22ba9bfeac66529ac3ee263e9aabc9ffde11781d7967b58b52c622",
+        "mode": 0o644,
+    },
+    "uv.lock": {
+        "sha256": "685a12a4978846f8c3d6d80428652a971ff2bfe72619c4765e686dabe1b17c55",
+        "mode": 0o644,
+    },
+}
+
 
 class IdentityFixtureError(RuntimeError):
     """Static setup/ownership error; never a secret-bearing daemon diagnostic."""
+
+
+def qualified_historical_environment():
+    """Check current source composition and immutable producers, not native results."""
+    if sys.version_info[:2] != HISTORICAL_QUALIFICATION["python_minor"]:
+        raise IdentityFixtureError("Historical producer requires qualified Python 3.12")
+    fixture_root = Path(__file__).resolve().parent
+    historical = fixture_root / "historical_v1_3"
+
+    def bound(path, expected, *, expected_mode=None):
+        try:
+            descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            with os.fdopen(descriptor, "rb") as stream:
+                before = os.fstat(stream.fileno())
+                if (
+                    not stat.S_ISREG(before.st_mode)
+                    or before.st_size > 4 * 1024 * 1024
+                    or (expected_mode is not None and stat.S_IMODE(before.st_mode) != expected_mode)
+                ):
+                    raise IdentityFixtureError("Historical qualification input is unsafe")
+                raw = stream.read(4 * 1024 * 1024 + 1)
+                after = os.fstat(stream.fileno())
+            fields = ("st_dev", "st_ino", "st_mode", "st_size", "st_mtime_ns", "st_ctime_ns")
+            signatures = {
+                tuple(getattr(info, key) for key in fields)
+                for info in (before, after, path.lstat())
+            }
+            if (
+                len(signatures) != 1
+                or len(raw) > 4 * 1024 * 1024
+                or hashlib.sha256(raw).hexdigest() != expected
+            ):
+                raise IdentityFixtureError("Historical qualification input changed")
+            return raw
+        except OSError:
+            raise IdentityFixtureError("Historical qualification input is unavailable") from None
+
+    manifest = json.loads(
+        bound(historical / "manifest.json", HISTORICAL_QUALIFICATION["manifest_sha256"])
+    )
+    for relative, expected in manifest["files"].items():
+        path = historical / relative
+        if not path.resolve().is_relative_to(historical):
+            raise IdentityFixtureError("Historical source closure changed")
+        bound(path, expected)
+    for relative, expected in HISTORICAL_QUALIFICATION["producers"].items():
+        bound(fixture_root / relative, expected)
+    for relative, expected in CURRENT_SOURCE_COMPOSITION.items():
+        bound(PROJECT / relative, expected["sha256"], expected_mode=expected["mode"])
+    return historical
 
 
 def protected_file(path: Path, data: bytes) -> None:
@@ -409,6 +489,61 @@ class IdentityDatabaseFixture:
     def _initial_migrations(self):
         self.migrate_current()
 
+    @staticmethod
+    def provider_snapshot(tenant, provider, issuer, *, revision, state):
+        """Canonical synthetic prerequisites, never activation or login evidence."""
+        from ai_support.contracts import ContractRegistry
+
+        registry = ContractRegistry()
+        profile = registry.validate(
+            "OIDCProviderProfile",
+            {
+                "profile_id": "identity-only-profile",
+                "issuer": issuer,
+                "authorization_endpoint": issuer + "/authorize",
+                "token_endpoint": issuer + "/token",
+                "jwks_uri": issuer + "/jwks",
+                "client_auth_method": "client_secret_basic",
+                "id_token_algorithms": ["RS256"],
+                "authorization_response_iss_supported": True,
+                "pkce_s256": True,
+                "auth_time_max_age": True,
+                "metadata_digest": hashlib.sha256(b"identity-only-fixture-metadata").hexdigest(),
+                "client_assertion_algorithm": None,
+            },
+        )
+        connection = registry.validate(
+            "FederationConnection",
+            {
+                "tenant_id": tenant,
+                "identity_provider_id": provider,
+                "display_name": "Identity-only fixture connection",
+                "entra_directory_id": None,
+                "client_id": "identity-only-client",
+                "issuer": issuer,
+                "redirect_uri": "https://identity.example.invalid/auth/callback/" + provider,
+                "scopes": ["openid", "profile", "email"],
+                "revision": revision,
+                "draft_digest": hashlib.sha256(b"identity-only-fixture-draft").hexdigest(),
+                "active_revision": revision if state == "active" else None,
+                "state": state,
+                "credential": {
+                    "credential_generation": 0,
+                    "status": "absent",
+                    "expires_at": None,
+                    "method": "client_secret",
+                    "expires_at_source": "unknown",
+                    "certificate_sha256": None,
+                },
+                "test_receipt_id": None,
+                "provider_kind": "oidc",
+                "provider_profile_id": profile["profile_id"],
+                "metadata_digest": profile["metadata_digest"],
+                "first_activated_at": "2026-01-01T00:00:00Z" if state == "active" else None,
+            },
+        )
+        return connection, profile
+
     def migrate_current(self):
         """Canonical product migration; never fixture DDL or schema adaptation."""
         self.assert_owned_targets()
@@ -523,19 +658,58 @@ class IdentityDatabaseFixture:
 
 
 class HistoricalIdentityDatabaseFixture(IdentityDatabaseFixture):
-    """Explicit immutable version1-3 prerequisite; never auto-detect/fallback."""
+    """Canonical declared snapshot produced by retained version1-3 product code."""
+
+    producer = "historical_canonical.py"
+
+    def _producer_request(self, request):
+        identity = self.prerequisite
+        connection, profile = self.provider_snapshot(
+            identity["tenant_id"],
+            identity["provider_id"],
+            identity["issuer"],
+            revision=7,
+            state="disabled",
+        )
+        request["records"] = {
+            "schema_version": 1,
+            "tenants": [
+                {
+                    "tenant_id": identity["tenant_id"],
+                    "slug": identity["tenant_id"],
+                    "display_name": "Declared historical prerequisite",
+                    "authorization_revision": 31,
+                }
+            ],
+            "identity_providers": [
+                {
+                    "connection": connection,
+                    "profile": profile,
+                    "credential_file": request["legacy_file"],
+                }
+            ],
+            "principals": [
+                {
+                    "tenant_id": identity["tenant_id"],
+                    "principal_id": identity["principal_id"],
+                    "identity_provider_id": identity["provider_id"],
+                    "issuer": identity["issuer"],
+                    "subject": identity["subject"],
+                    "email": "",
+                    "display_name": "Historical preservation only",
+                    "access_state": "suspended",
+                    "authorization_revision": 29,
+                }
+            ],
+            "groups": [],
+            "group_memberships": [],
+            "role_assignments": [],
+        }
+        return request
 
     def _initial_migrations(self):
         self.assert_owned_targets()
-        root = Path(__file__).resolve().parent / "historical_v1_3"
-        manifest = json.loads((root / "manifest.json").read_text())
-        for relative, expected in manifest["files"].items():
-            path = root / relative
-            if path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
-                raise IdentityFixtureError("Historical source closure changed")
-        for relative, expected in manifest["environment_inputs"].items():
-            if hashlib.sha256((PROJECT / relative).read_bytes()).hexdigest() != expected:
-                raise IdentityFixtureError("Historical dependency environment changed")
+        root = qualified_historical_environment()
         legacy_file = self.directory / "declared-historical-material"
         protected_file(legacy_file, secrets.token_urlsafe(32).encode())
         key_file = self.directory / "declared-historical-session-key"
@@ -552,20 +726,22 @@ class HistoricalIdentityDatabaseFixture(IdentityDatabaseFixture):
         protected_file(
             request,
             json.dumps(
-                {
-                    "migration_urls": self.migration_urls,
-                    "bindings": self.bindings,
-                    "legacy_file": str(legacy_file),
-                    "key_file": str(key_file),
-                    "identity": self.prerequisite,
-                    "outcome": str(outcome),
-                }
+                self._producer_request(
+                    {
+                        "migration_urls": self.migration_urls,
+                        "bindings": self.bindings,
+                        "legacy_file": str(legacy_file),
+                        "key_file": str(key_file),
+                        "identity": self.prerequisite,
+                        "outcome": str(outcome),
+                    }
+                )
             ).encode(),
         )
         # Separate -I process prevents reuse of any future-current package module.
         # Protected input paths are the only arguments; no URL/material is logged.
         result = subprocess.run(
-            [sys.executable, "-I", "-B", str(root / "produce.py"), str(request)],
+            [sys.executable, "-I", "-B", str(root.parent / self.producer), str(request)],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -584,3 +760,12 @@ class HistoricalIdentityDatabaseFixture(IdentityDatabaseFixture):
             [r[0] for r in rows[d]] != [1] for d in ("knowledge", "memory")
         ):
             raise IdentityFixtureError("Historical producer did not establish exact prior versions")
+
+
+class MalformedHistoricalIdentityDatabaseFixture(HistoricalIdentityDatabaseFixture):
+    """Unchanged sparse historical producer, only for atomic rejection trials."""
+
+    producer = "historical_v1_3/produce.py"
+
+    def _producer_request(self, request):
+        return request

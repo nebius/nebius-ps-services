@@ -5,9 +5,46 @@ from __future__ import annotations
 import psycopg
 from psycopg import sql
 
+from ai_support.access.assignment_migration import migrate_tenant_assignments
+from ai_support.access.audience_migration import migrate_case_audiences
+from ai_support.access.catalog_migration import migrate_tenant_catalog
 from ai_support.access.migration import migrate_access
+from ai_support.access.tenant_migration import migrate_tenant_access
+from ai_support.agents.migration import migrate_agents
+from ai_support.cases.application_migration import migrate_case_application
+from ai_support.cases.message_application_migration import migrate_case_message_application
+from ai_support.cases.message_migration import migrate_case_messages
+from ai_support.cases.migration import migrate_cases
+from ai_support.cloud_workspaces.migration import migrate_cloud_workspaces
+from ai_support.cloud_workspaces.specification_migration import migrate_workspace_specifications
+from ai_support.cloud_workspaces.specification_readiness_migration import (
+    migrate_specification_readiness,
+)
+from ai_support.cloud_workspaces.upload_migration import migrate_workspace_uploads
+from ai_support.credential_connections.migration import migrate_connection_reservations
 from ai_support.db.binding import check_identity, validate_binding, validate_connection
 from ai_support.db.login_migration import migrate_login
+from ai_support.deployment_control.configuration_evidence_migration import (
+    migrate_configuration_evidence,
+)
+from ai_support.deployment_control.configuration_publication_migration import (
+    migrate_configuration_publication,
+)
+from ai_support.deployment_control.migration import migrate_deployment_identity
+from ai_support.federation_drafts.activation_migration import migrate_federation_activation
+from ai_support.federation_drafts.credential_migration import migrate_federation_credentials
+from ai_support.federation_drafts.migration import migrate_federation
+from ai_support.federation_drafts.test_migration import migrate_federation_tests
+from ai_support.integration_identities.migration import migrate_integration_identities
+from ai_support.local_operators.authentication_migration import migrate_local_authentication
+from ai_support.local_operators.journal_migration import migrate_local_journal
+from ai_support.local_operators.migration import migrate_local_operators
+from ai_support.model_configurations.migration import migrate_model_configurations
+from ai_support.model_configurations.qualification_migration import migrate_model_qualifications
+from ai_support.model_connections.credential_migration import migrate_model_credentials
+from ai_support.model_connections.migration import migrate_models
+from ai_support.model_gateway.migration import migrate_model_gateway
+from ai_support.native_profiles.migration import migrate_native_profiles
 from ai_support.task_permissions.migration import migrate_permissions
 
 DOMAINS = {"application_db", "knowledge_db", "memory_db"}
@@ -153,3 +190,34 @@ def migrate(database_urls, bindings):
                     )
                     connection.execute(sql.SQL("INSERT INTO {}(version) VALUES (4)").format(ledger))
                 migrate_login(connection, ledger)
+                migrate_agents(connection, ledger, runtime)
+                migrate_models(connection, ledger, runtime)
+                migrate_federation(connection, ledger, runtime)
+                migrate_federation_credentials(connection, ledger, runtime)
+                migrate_cloud_workspaces(connection, ledger, runtime)
+                migrate_model_configurations(connection, ledger, runtime)
+                migrate_tenant_access(connection, ledger, runtime)
+                migrate_workspace_uploads(connection, ledger, runtime)
+                migrate_model_credentials(connection, ledger, runtime)
+                migrate_deployment_identity(connection, ledger, runtime)
+                migrate_tenant_catalog(connection, ledger, runtime)
+                migrate_workspace_specifications(connection, ledger, runtime)
+                migrate_integration_identities(connection, ledger, runtime)
+                migrate_tenant_assignments(connection, ledger, runtime)
+                migrate_federation_tests(connection, ledger, runtime)
+                migrate_federation_activation(connection, ledger, runtime)
+                migrate_connection_reservations(connection, ledger, runtime)
+                migrate_specification_readiness(connection, ledger, runtime)
+                migrate_native_profiles(connection, ledger, runtime)
+                migrate_local_operators(connection, ledger, runtime)
+                migrate_local_authentication(connection, ledger, runtime)
+                migrate_cases(connection, ledger, runtime)
+                migrate_local_journal(connection, ledger, runtime)
+                migrate_case_audiences(connection, ledger, runtime)
+                migrate_case_application(connection, ledger, runtime)
+                migrate_configuration_evidence(connection, ledger, runtime)
+                migrate_case_messages(connection, ledger, runtime)
+                migrate_case_message_application(connection, ledger, runtime)
+                migrate_configuration_publication(connection, ledger, runtime)
+                migrate_model_qualifications(connection, ledger, runtime)
+                migrate_model_gateway(connection, ledger, runtime)

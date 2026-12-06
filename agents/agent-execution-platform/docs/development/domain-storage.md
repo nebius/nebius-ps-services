@@ -57,6 +57,27 @@ it never supplies missing grants or invents a replacement policy.
 
 ## Limits and proof
 
+Prepare the combined local Linux/arm64 fixture explicitly from the application
+directory with `make prepare-domain-fixture`. Its checked-in Dockerfile and
+dependency manifest pin the public builder/runtime images, Go toolchain, exact
+MinIO/mc module versions and checksums, and all 27 Debian package versions,
+sizes and hashes. Debian packages are verified before offline installation.
+Compilation is bounded; builds explicitly select the verified local daemon's
+default builder, without ambient remote-builder overrides.
+
+Preparation verifies native binary/package identities and records the exact image
+ID in a protected, source-bound local receipt. Equivalent frozen source copies
+can verify that same image. Ordinary tests never pull or build it: missing,
+stale, substituted or unreceipted images fail with the preparation instruction.
+Labels alone do not establish the image identity. This replaces the previous
+unreproducible host-local image prerequisite; it does not claim an identical
+rebuild of that earlier image or production supply-chain qualification.
+
+The rebuilt fixture passes 24 preparation/identity guard tests and all nine
+unchanged domain-storage oracle cases. Its PgBouncer 1.18 and structured S3 denial
+criteria remain unchanged. Other architectures, production TLS, HA and restore
+qualification remain separate.
+
 The profile compiler includes all domain pool limits plus its declared critical
 reserve in the aggregate cluster connection budget. Provisioning checks observed
 `max_connections` with migration and server-reserved headroom. `describe_storage`

@@ -218,8 +218,10 @@ def reopen_errors(state):
     ):
         errors.add("REOPEN_AUTHORITY_TRANSFER")
     budget = before["budget"]
-    if after["budget"] != budget or budget["limit"] - budget["spent"] - budget["held"] <= 0:
+    if after["budget"] != budget:
         errors.add("REOPEN_BUDGET")
+    if after["run_id"] is not None or receipt["run_id"] is not None:
+        errors.add("REOPEN_EXECUTION")
     deadline = datetime.fromisoformat(after["deadline"])
     if not (
         datetime.fromisoformat(state["admitted_at"])

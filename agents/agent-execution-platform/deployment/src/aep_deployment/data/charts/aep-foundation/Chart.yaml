@@ -1,0 +1,11 @@
+apiVersion: v2
+name: aep-foundation
+description: Offline static namespaces, quotas and default-deny policies for AEP
+type: application
+version: 0.1.0-dev.1
+appVersion: "development"
+keywords:
+  - foundation
+  - namespaces
+  - resourcequota
+  - networkpolicy

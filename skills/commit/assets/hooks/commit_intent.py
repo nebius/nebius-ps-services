@@ -368,7 +368,11 @@ def evaluate(payload: dict[str, Any]) -> dict[str, Any]:
                 f"Canonical authorization path: {path}. Canonical claim path: {claim_path}. "
                 "Retained historical workflow claims do not authorize a standalone root commit. "
                 "Preserve their ownership; archived SDLC skills are unavailable and must not be resumed. "
-                "Implement and Worktree delegated commits retain their owning workflow contracts. "
+                "For an authorized Implement plan that includes local slice commits, use the installed "
+                "commit owner's implement-begin with this receipt, finite slice IDs and exact project scope; "
+                "keep each native execution worktree and path manifest bound to its slice. "
+                "Implement continuation reuses its recorded task through implement-resume; never copy a root grant. "
+                "Worktree delegated commits retain their owning workflow contract. "
                 "Never ask for a repeated magic phrase or create authorization files manually."
             ),
         },

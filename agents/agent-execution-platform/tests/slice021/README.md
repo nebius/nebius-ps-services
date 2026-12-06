@@ -30,6 +30,12 @@ seven build tools must match their exact declared versions. Any other versionles
 record fails, including an uninstalled dependency; verification never fills in or
 rewrites lock versions.
 
+Installed-distribution inventory runs before adding the source tree to the import
+path. Generated source `egg-info` is therefore not mistaken for an installed
+local package; an actual installed local distribution is still rejected.
+The source binding includes the committed Unix-socket pytest option. That
+amendment changes neither `uv.lock` nor any of the seven build-wheel identities.
+
 Locked and installed distribution names use the same
 [PyPA name normalization](https://packaging.python.org/en/latest/specifications/name-normalization/):
 lowercase names and collapse each run of dots, underscores and hyphens to one
@@ -40,9 +46,15 @@ does not relax the exact identity and source requirements for a versionless root
 Initial locked `uv sync` and `npm ci` provisioning may fetch dependencies and
 populate caches from the existing Python and npm locks. Separately, the isolated
 build qualification uses exactly seven declared build wheels, fetched only from
-their exact public lock URLs. Preparation verifies their bytes, sizes, source
-locks and versions, qualifies that build closure, and records private environment
-bindings. Qualification retains no-index missing-wheel refusal and tamper refusal
+their exact public lock URLs. The historical `build-dependencies.json`, including
+its earlier source bindings, remains byte-exact. `common.current_build_sources`
+separately requires the reviewed current `pyproject.toml` and raw `uv.lock`
+bytes and regular-file modes. It rejects the historical pair, mixed pairs and
+drift before preparation or download; current backend verification uses the same
+check. This is one current composition, with no old-input fallback. Preparation
+verifies the seven wheels' bytes, sizes and versions, qualifies that build
+closure, and records private environment bindings. Qualification retains
+no-index missing-wheel refusal and tamper refusal
 before installation. The seven-wheel restriction applies to this build closure,
 not to all initial backend, frontend, generator or design-validator dependencies.
 Preparation refuses an existing preparation record. Verification installs nothing and
@@ -54,11 +66,24 @@ task checkouts; they do not establish the other lane's preparation.
 The acceptance entry points preserve the original native commands:
 
 ```sh
+AEP_COSIGN_EXECUTABLE=/absolute/path/to/pinned-cosign \
 python -B tests/slice021/check.py backend
 python -B tests/slice021/check.py frontend
+AEP_COSIGN_EXECUTABLE=/absolute/path/to/pinned-cosign \
 python -B tests/slice021/check.py combined
+AEP_COSIGN_EXECUTABLE=/absolute/path/to/pinned-cosign \
 python -B tests/slice021/check.py complete
 ```
+
+Backend-containing lanes require the existing local Cosign v3.1.6 binary from
+[release manifest verification](../../docs/development/release-manifest-verification.md).
+The driver accepts only an absolute regular, non-symlink executable path and
+passes it only to `backend-regression`; all other caller AEP variables remain
+excluded. Native consumers verify the fixed platform digest before execution.
+Preparation and acceptance never download this prerequisite. Frontend-only
+checks do not require it. The regression command retains its original prefix
+with a JUnit reporting suffix; acceptance rejects missing, duplicate, skipped,
+failed or errored results and requires the real native role-artifact case.
 
 The driver first verifies setup, then performs real framework collection. It
 requires exactly 272 Python and 168 frontend framework vectors, with no missing,
@@ -67,6 +92,17 @@ per lane cover generator, type and artifact boundaries. Complete coverage is
 286 unique vectors and 453 lane-specific results including documentation.
 An absent implementation is an executed test failure after usable collection;
 it is never a skip or an alternative implementation.
+
+The prerequisite transport and regression-report guards have a separate
+lightweight harness check:
+
+```sh
+python -B -m unittest discover -s tests/slice021 -p test_native_prerequisites.py
+```
+
+This stdlib suite stays outside the frozen product pytest corpus. It verifies
+environment isolation and missing/skipped proof rejection with synthetic inputs;
+it does not execute those synthetic tools or establish cryptographic acceptance.
 
 ## Proof and custody boundaries
 
@@ -95,12 +131,28 @@ it is never a skip or an alternative implementation.
   subtrees; source changes and unrelated outputs still fail before and after
   each command. The build additionally permits its declared `frontend/dist`
   output, and generator probes permit only their three declared generated files.
-- The original smoke command still builds an sdist and its extracted wheel.
+- The ordinary smoke command still builds an sdist and its extracted wheel.
   The additional consumer installs that exact wheel and runs from a separate
   owned tree outside both source roots, checking installed module origins and
-  all five resource bytes. An undeclared-resource negative supplies a mutated
-  archive at the original smoke owner's build-result boundary; that explicit
-  fixture seam is not build or installed-consumer success evidence.
+  the original five schema/catalog resource bytes. `wheel_probe.py` binds the
+  exact accepted current smoke source before loading it; it does not claim that
+  the whole module is unchanged. The historical smoke file stays byte-exact.
+  Its `VERIFY` prefix, package predicate, command runner and wheel-member checks
+  remain exact. Source-archive predicates admit only the three reviewed SDK
+  additions: `scripts/agent_runtime_proof.py`, `src/_aep_build.py` and root
+  `uv.lock`; every other original statement is compared unchanged.
+  An undeclared-resource negative still supplies a mutated archive at the
+  current smoke owner's build-result boundary; that fixture seam is not build
+  or installed-consumer success evidence.
+- The raw runtime lock is checked separately by the current smoke owner's
+  `verify_lock_archives`, against the copied root `uv.lock` bytes before install.
+  The sdist must contain that root lock and the build hook exactly once, and
+  must not contain `src/ai_support/data/agent-runtime.uv.lock`. The wheel must
+  contain exactly one generated lock with identical raw bytes and no build hook.
+  This build-derived resource is not added to the original five schema resources
+  or read from `docs/contracts`. Missing, duplicate or mismatched locks fail.
+  Focused synthetic archive controls do not replace the actual build and
+  outside-source installed-consumer stages.
 - Initial build-dependency qualification checks actual static/dynamic named
   requirements and isolated versions, missing-wheel refusal with no index, and
   tamper refusal before the installer. Those controls grant no product credit.

@@ -46,8 +46,26 @@ where = ["src"]
 include = ["aep_deployment", "aep_deployment.*"]
 
 [tool.setuptools.package-data]
-# For the systemd profile only:
-aep_deployment = ["data/*.json"]
+aep_deployment = [
+  "data/*.json",
+  "data/charts/aep-foundation/Chart.yaml",
+  "data/charts/aep-foundation/values.yaml",
+  "data/charts/aep-foundation/values.schema.json",
+  "data/charts/aep-foundation/README.md",
+  "data/charts/aep-foundation/templates/_helpers.tpl",
+  "data/charts/aep-foundation/templates/NOTES.txt",
+  "data/charts/aep-foundation/templates/namespaces.yaml",
+  "data/charts/aep-foundation/templates/quotas.yaml",
+  "data/charts/aep-foundation/templates/network-policies.yaml",
+  "data/charts/aep-workers/Chart.yaml",
+  "data/charts/aep-workers/values.yaml",
+  "data/charts/aep-workers/values.schema.json",
+  "data/charts/aep-workers/README.md",
+  "data/charts/aep-workers/templates/_helpers.tpl",
+  "data/charts/aep-workers/templates/NOTES.txt",
+  "data/charts/aep-workers/templates/deployment.yaml",
+  "data/charts/aep-workers/templates/serviceaccount.yaml",
+]
 
 [tool.setuptools_scm]
 version_scheme = "python-simplified-semver"

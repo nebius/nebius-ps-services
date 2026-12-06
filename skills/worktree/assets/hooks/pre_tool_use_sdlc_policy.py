@@ -128,6 +128,8 @@ from lib.sdlc_policy import (  # noqa: E402 — verified bootstrap precedes runt
     extract_obvious_command_paths,
     extract_mcp_paths,
     git_policy_reason,
+    local_shell_effect_projection,
+    local_shell_words,
     mcp_policy_reason,
     spec_warning_or_denial,
     validate_write_targets,
@@ -212,10 +214,9 @@ def _local_shell_reason(
     danger = dangerous_shell_reason(command)
     if danger:
         return danger
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|<>()\n")
-    lexer.whitespace = " \t\r"
     try:
-        tokens = list(lexer)
+        effects = local_shell_effect_projection(command)
+        tokens = local_shell_words(effects)
     except ValueError:
         return "Local workflow shell input must be unambiguous."
     git_reads = {"status", "diff", "log", "show", "ls-files", "ls-tree", "rev-parse", "grep", "blame", "check-ignore", "help"}
@@ -248,13 +249,15 @@ def _local_shell_reason(
         } for word in tokens[index + 1:]):
             if not primary_lead:
                 return "Local workflow context does not authorize remote publication."
+            if index != 0 or token != "gh":
+                return "Lead remote publication requires a direct gh command in the selected cwd."
             reason = git_policy_reason(command, cwd, None)
             if reason:
                 return reason
     if context.role in {"worker", "resolver"} and re.search(
         r"\b(?:workflow_intake|workflow_dispatch|workflow_local)\.py\b|"
         r"\bwrite_(?:text|bytes)\s*\(|\b(?:remove|unlink|rmdir|rename|replace|chmod|chown)\s*\(|"
-        r"\bopen\s*\([^\n]*?,\s*['\"][wax]", command
+        r"\bopen\s*\([^\n]*?,\s*['\"][wax]", effects
     ):
         return "Local workers must use scoped file tools for explicit mutations, not workflow owners or inline writers."
     targets = []
@@ -277,6 +280,8 @@ def _local_shell_reason(
         if not segment:
             continue
         executable = Path(segment[0]).name
+        if executable == "sudo":
+            return "Blocked: privileged execution is outside the hook policy."
         if executable == "cd" and context.role in {"worker", "resolver"}:
             if len([part for part in segments if part]) != 1 or targets:
                 return "Local worker compound directory changes cannot grant write scope."
@@ -438,10 +443,81 @@ def _local_review_shell_reason(context: LocalContext, command: str, cwd: Path) -
     return None
 
 
+def _commit_record_write_reason(command, cwd):
+    """Protect explicit shell targets; this is not an arbitrary-code sandbox."""
+    from agent_runtime import agent_home
+    import ast
+    try:
+        effects = local_shell_effect_projection(command)
+        words = shlex.split(effects)
+    except ValueError:
+        return None  # The ordinary shell classifier retains ambiguity handling.
+    mutation = re.search(r">|\b(?:write_text|write_bytes|unlink|remove|rmdir|rename|replace|chmod|chown)\b|\bopen\s*\([^\n]*,\s*['\"][wax]", effects)
+    mutation = mutation or any(Path(word).name in WRITE_COMMANDS | {"unlink", "rmdir", "truncate", "tee"} for word in words)
+    if not mutation:
+        return None
+    try:
+        paths = extract_obvious_command_paths(effects, cwd)
+    except ValueError:
+        paths = []
+    for index, word in enumerate(words[:-1]):
+        if word == "-c":
+            try:
+                tree = ast.parse(words[index + 1])
+            except (SyntaxError, ValueError):
+                continue
+            paths.extend(resolve_path(node.value, cwd) for node in ast.walk(tree)
+                         if isinstance(node, ast.Constant) and isinstance(node.value, str)
+                         and node.value.startswith(("/", "~", "./", "../")))
+    protected = agent_home() / "commit-transactions"
+    if any(path.is_relative_to(protected) or path.resolve().is_relative_to(protected) for path in paths):
+        return "Commit control records are writable only by their canonical transaction owner."
+    return None
+
+
+def _implement_command_reason(payload, command, cwd):
+    """Classify only the private native Implement commit facade, not arbitrary Python."""
+    if "implement-" not in command or "commit_transaction" not in command:
+        return None
+    from agent_runtime import installed_skills_dir, native_session_id
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return "Implement transaction commands must be direct and unambiguous."
+    expected = installed_skills_dir() / "commit/scripts/commit_transaction.py"
+    if (payload.get("is_subagent") or str(payload.get("agent_type") or "root").lower() not in {"root", "primary"}
+            or any(token in command for token in (";", "|", "&", "\n", "`", "$", ">", "<"))):
+        return "Only the native primary lead may invoke a direct Implement transaction."
+    if len(words) > 1 and words[1] == "-B":
+        words = [words[0], *words[2:]]
+    actions = {"implement-" + name for name in ("begin", "resume", "register", "merge", "prepare", "execute", "status", "close")}
+    if (len(words) < 3 or re.fullmatch(r"python(?:[0-9]+(?:\.[0-9]+)*)?", Path(words[0]).name) is None
+            or words[1] != str(expected) or words[2] not in actions or not expected.is_file()
+            or expected.is_symlink() or not (expected.parent / "implement_local.py").is_file()):
+        return "Use the complete canonical installed Implement commit owner directly."
+    def option(name):
+        if words.count(name) != 1 or words.index(name) + 1 >= len(words):
+            return None
+        return words[words.index(name) + 1]
+    origin = option("--origin-root")
+    session = option("--session-id")
+    if not session or session != payload.get("session_id"):
+        return "Implement transaction session must match the native hook payload."
+    # Native hook identity comes from stdin; CLI identity comes from its own
+    # execution environment. Codex hook processes need not inherit the CLI env.
+    if native_session_id() and session != native_session_id():
+        return "Implement transaction session differs from the native hook environment."
+    if (not origin or not Path(origin).is_absolute()
+            or not cwd.is_relative_to(Path(origin)) or Path(origin).resolve() != Path(origin)):
+        return "Implement transaction origin must match the native caller checkout."
+    return None
+
+
 def _evaluate_local(payload: dict[str, Any], context: LocalContext, cwd: Path,
                     tool_name: str, tool_input: Any, command: str) -> dict[str, Any]:
     """No legacy discovery, phase routing, owner subprocess or history logging."""
-    primary_lead = context.role == "root" and context.quiescent and not payload.get("is_subagent")
+    primary_lead = (context.role == "root" and context.quiescent and not payload.get("is_subagent")
+                    and str(payload.get("agent_type") or "root").lower() in {"root", "primary"})
     if context.role == "reviewer":
         if tool_name == "Bash":
             reason = _local_review_shell_reason(context, command, cwd)
@@ -479,6 +555,8 @@ def _evaluate_local(payload: dict[str, Any], context: LocalContext, cwd: Path,
             return deny("Local workers cannot start workflows or publish independently.")
         return allow()
     if tool_name == "Bash":
+        if "commit_transaction" in command and "implement-" in command and not primary_lead:
+            return deny("Implement commits belong to the quiescent native primary lead.")
         reason = _local_shell_reason(context, command, cwd, primary_lead=primary_lead)
         if reason:
             return deny(reason)
@@ -533,6 +611,25 @@ def evaluate(payload: dict[str, Any]) -> dict[str, Any]:
     tool_name = str(payload.get("tool_name") or "")
     tool_input = payload.get("tool_input") or {}
     command = _tool_text(tool_input)
+
+    if tool_name in {"apply_patch", "Edit", "Write"}:
+        from agent_runtime import agent_home
+        protected = agent_home() / "commit-transactions"
+        if tool_name == "apply_patch":
+            targets = extract_apply_patch_targets(command, cwd)
+        else:
+            target = tool_input.get("file_path")
+            targets = [resolve_path(target, cwd)] if isinstance(target, str) else []
+        if any(path.is_relative_to(protected) or path.resolve().is_relative_to(protected) for path in targets):
+            return deny("Commit control records are writable only by their canonical transaction owner.")
+
+    if tool_name == "Bash":
+        reason = _commit_record_write_reason(command, cwd)
+        if reason:
+            return deny(reason)
+        reason = _implement_command_reason(payload, command, cwd)
+        if reason:
+            return deny(reason)
 
     try:
         local = local_context(payload.get("cwd") or ".")

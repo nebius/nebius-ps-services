@@ -1,6 +1,7 @@
 # Distributed agent Runs
 
 > Active design revision 2026-11-25. Runtime qualification remains not-run.
+> ASA/AEP ownership amendment: 2026-12-04.
 
 ## Purpose and ownership
 
@@ -8,8 +9,13 @@ Agent Execution Platform hosts project-configured agents. The first-party **supp
 agent** subsystem troubleshoots customer environments and owns support cases.
 A standalone project Run never creates a synthetic case or requires Jira/Slack.
 The Run owns its objective, task graph, cancellation generation, budgets, admitted
-execution snapshot and aggregate result. A support case generation references one
-Run and retains aggregate limits across replacement Runs. See the
+execution snapshot and aggregate result. A support ticket starts without a Run
+and retains immutable history across later investigations and generations.
+Its current Run reference is nullable; at most one nonquiescent investigation,
+including an admission with an unknown Run binding, may occupy its slot.
+Case aggregate limits survive replacement Runs. The
+[ASA/AEP boundary](asa-aep-api-boundary.md) owns the separate ticket and execution
+APIs and their reliable handoff. See the
 [platform contract](platform-and-agents.md) for agent definitions, model selection
 and dedicated runtime Pod ownership.
 
@@ -27,9 +33,16 @@ form one contract. Field validity never proves authorization or graph validity.
 
 ## Admission and scheduling
 
-1. Authenticate current tenant/project membership and execution permission. Resolve
-   idempotency before admitting a new objective. Case intake creates the linked Run
-   atomically; project intake creates a Run with null case correlation.
+1. Authenticate the current browser or registered ASA workload and validate the
+   stored invocation authority. Current access precedes receipt replay; resolve
+   idempotency before new-objective preconditions. Browser project intake creates
+   a Run with null Case correlation. ASA ticket intake and reopen create only
+   their CaseWorkflow command/start intent and return `202`, even when AEP
+   execution is unavailable. A later typed `investigate` command reserves the
+   exclusive Case slot and outbox before ASA calls the AEP API outside the
+   transaction. AEP deduplicates its immutable admission command and atomically
+   creates one linked Run, snapshot, reservations and start intent. Its `201`
+   resource receipt may describe queued work, never runtime readiness.
 2. A planning agent proposes bounded assignments and dependencies. Deterministic
    code validates the DAG, repository identities, write claims, acceptance checks,
    capability closure and budgets, then freezes the graph revision. Workers cannot
@@ -76,6 +89,15 @@ Deterministic code owns RBAC, admission, leases, installation and Git promotion.
 Bounded classification and synthesis may be direct model calls. Investigation,
 dynamic decomposition and repair use agents. Model proposals never bypass admission.
 
+ASA selects approved support definitions and mandatory duty bindings from signed
+project/service configuration; model-purpose defaults alone are insufficient.
+Its backend must use the same AEP admission owner as the execution WebUI, never
+write Run/task tables or invoke the scheduler, workflows or Pod creation directly.
+Lost replies retain the same investigation identity; cancellation before binding
+fences admission and reconciles a possibly committed Run. Unknown or draining
+work retains its slot and reservations across generations. No Provision ledger
+or independent retry scheduler is introduced.
+
 ## Fleet and recovery
 
 The required qualification target is **10,000 concurrently active mixed-workload
@@ -117,6 +139,13 @@ cancel or resume; preserve the original receipt's authorization. Authorization
 resume follows [the shared human-access owner](human-access-and-federation.md#explicit-work-reauthorization).
 
 ## Repository transaction
+
+The [repository workspace amendment](repository-workspaces.md) makes this
+transaction the default for agent engineering Runs. It defines explicit Run
+repository inputs, attempt-bound checkout/results, separate verification and
+integration repositories, UI states and the schema-first implementation gate.
+Independent work uses existing dependency-ready dispatch; no queue service or
+new scheduler is introduced. Tests that can mutate files/resources are writers.
 
 Freeze each repository's identity, exact base commit, target, write claims, conflict
 domains and acceptance commands. Each writing task receives a private repository copy
@@ -160,7 +189,7 @@ implementation and all runtime qualification remain not-started/not-run.
 
 ## Human Run permissions
 
-Public Run creation requires `project.runs.create`, `project.models.use` and `project.agents.read`; steering and cancellation require `project.runs.steer` and `project.runs.cancel` respectively; reads require `project.runs.read`. All retain own/shared-object, source and audience checks. Case-linked reads additionally require `case.read`; steering/admission requires `chat.use`, `task.start` and `case.contribute`; cancellation requires `task.cancel` and the corresponding case policy. Case-owned internal Run creation uses its admitted case authority. See [IAM](identity-and-access-management.md#permission-and-role-catalog).
+Browser Run creation requires `project.runs.create`, `project.models.use` and `project.agents.read`; steering and cancellation require `project.runs.steer` and `project.runs.cancel` respectively; reads require `project.runs.read`. All retain own/shared-object, source and audience checks. Case-linked reads additionally require `case.read`; steering/admission requires `chat.use`, `task.start` and `case.contribute`; cancellation requires `task.cancel` and the corresponding case policy. ASA workload admission uses its narrowly registered service grant and stored Case investigation authority, preserving the initiating human lease and current Case/source permissions. It is not a browser origin selected by a payload field. Pure ticket creation, contribution and reopen require their ticket permissions, not execution admission. See [IAM](identity-and-access-management.md#permission-and-role-catalog).
 
 ## Native repository and build bindings
 

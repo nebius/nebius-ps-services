@@ -843,8 +843,26 @@ def pytest_report(mode):
     return 0 if valid else 1
 
 
+def native_test_environment():
+    """Transport one explicit local prerequisite; native consumers verify its pin."""
+    executable = os.environ.get("AEP_COSIGN_EXECUTABLE", "")
+    try:
+        path = Path(executable)
+        metadata = path.lstat()
+        if (
+            not path.is_absolute()
+            or not stat.S_ISREG(metadata.st_mode)
+            or not os.access(path, os.X_OK)
+        ):
+            raise ValueError
+    except (OSError, ValueError):
+        raise StageFailure("native-test-prerequisite", "cosign-executable-required") from None
+    return {"AEP_COSIGN_EXECUTABLE": str(path)}
+
+
 def inherited(root, diagnostics, work):
     """Compose the inherited validators without main() or a second Git snapshot."""
+    native_environment = native_test_environment()
     access = load_module(root / "tools/project-access-validation/check.py", "oidc_access_gate")
     foundation = access.foundation
     original_run = foundation.run
@@ -860,6 +878,9 @@ def inherited(root, diagnostics, work):
             ]
             # Asyncio's local wakeup socket is required; network denial remains.
             argv += ["--allow-unix-socket"]
+            # Capture before the enclosing environment is sanitized, and pass
+            # only to the command whose native tests require this pinned tool.
+            kwargs["extra"] = {**kwargs.get("extra", {}), **native_environment}
         kind = "pytest" if name.endswith("independent-oracle") else None
         if name == "web-independent-oracle":
             kind = "web"

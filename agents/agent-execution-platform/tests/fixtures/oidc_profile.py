@@ -1178,6 +1178,7 @@ class World:
     """One frozen case; only normal browser/IdP and shutdown actions follow setup."""
 
     def __init__(self, case):
+        self.cancel_event = threading.Event()
         self.case = case
         self.database = Database(read_json(RUNTIME_ROOT / "database.json"))
         self.directory = RUNTIME_ROOT / "cases" / case
@@ -1438,6 +1439,7 @@ class World:
             },
             oidc_http=None,
             resolve_host=None,
+            cancel_event=self.cancel_event,
         )
         self.server = uvicorn.Server(
             uvicorn.Config(
@@ -1576,6 +1578,7 @@ class World:
         assert count(self.case, "http", "undeclared") == 0
 
     def close(self):
+        self.cancel_event.set()
         try:
             self._close()
         except BaseException:

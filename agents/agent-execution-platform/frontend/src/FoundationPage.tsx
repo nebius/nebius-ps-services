@@ -3,8 +3,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { App } from "./App";
 import { areaPath } from "./ProductLanding";
+import { supportSelectionPath } from "./lib/support-tickets";
+import {
+  federationSettingsPath,
+  isFederationIdentity,
+  ordinaryFederationSignInPath,
+} from "./lib/federation";
 import type { Project, Receipt, SessionView } from "./lib/contracts";
 import { ContractMismatchError, createSessionClient } from "./lib/session";
+import { accessScope, accessSettingsPath } from "./lib/project-access";
+import { tenantScope, tenantMembersPath } from "./lib/tenant-membership";
 
 export function FoundationPage() {
   const navigate = useNavigate();
@@ -20,6 +28,12 @@ export function FoundationPage() {
   const [message, setMessage] = useState("Loading current access…");
   const [busy, setBusy] = useState(false);
   const [reloadRequired, setReloadRequired] = useState(false);
+  const [federationSignIn, setFederationSignIn] = useState<string | null>(null);
+  // React's access generation outlives the editor teardown caused by a 401/403.
+  const currentSession = useRef(session);
+  currentSession.current = session;
+  const access = accessScope(session, selected);
+  const tenantAccess = tenantScope(session);
   useEffect(() => {
     const admitted = ++version.current;
     void client
@@ -35,7 +49,7 @@ export function FoundationPage() {
             ["projects"],
             `/v1/tenants/${encodeURIComponent(value.tenant_id)}/projects`,
           );
-          if (admitted === version.current) setProjects(page.items);
+          if (admitted === version.current) setProjects(page.value.items);
         }
       })
       .catch(() => {
@@ -53,6 +67,7 @@ export function FoundationPage() {
   async function choose(project: string) {
     const admitted = ++version.current;
     setSelected(project);
+    setFederationSignIn(null);
     setReceipt(null);
     setSession(null);
     setMessage("Refreshing access…");
@@ -62,11 +77,8 @@ export function FoundationPage() {
         setSession(value);
         setMessage("");
         void navigate(
-          areaPath(
-            location.pathname.endsWith("/support") ? "support" : "execution",
-            value,
-            project,
-          ),
+          supportSelectionPath(location.pathname, value, project) ??
+            areaPath("execution", value, project),
         );
       }
     } catch {
@@ -89,6 +101,7 @@ export function FoundationPage() {
   async function reload() {
     if (busy) return;
     const admitted = ++version.current;
+    setFederationSignIn(null);
     setBusy(true);
     try {
       const value = await client.bootstrap(selected || null);
@@ -103,7 +116,7 @@ export function FoundationPage() {
           ["projects"],
           `/v1/tenants/${encodeURIComponent(value.tenant_id)}/projects`,
         );
-        if (admitted === version.current) setProjects(page.items);
+        if (admitted === version.current) setProjects(page.value.items);
       }
     } catch {
       if (admitted === version.current)
@@ -119,7 +132,7 @@ export function FoundationPage() {
     setMessage("");
     try {
       const path = `/v1/tenants/${encodeURIComponent(session.tenant_id)}/projects`;
-      const pending = await client.mutate<Receipt>(
+      const { value: pending } = await client.mutate<Receipt>(
         path,
         { display_name: name },
         crypto.randomUUID(),
@@ -127,7 +140,7 @@ export function FoundationPage() {
       if (admitted !== version.current) return;
       setReceipt(pending);
       const page = await client.query<{ items: Project[] }>(["projects"], path);
-      if (admitted === version.current) setProjects(page.items);
+      if (admitted === version.current) setProjects(page.value.items);
     } catch (error) {
       if (admitted === version.current && !requireReload(error))
         setMessage(
@@ -136,6 +149,86 @@ export function FoundationPage() {
     } finally {
       setBusy(false);
     }
+  }
+  async function refreshTenantAccess() {
+    if (busy) throw new Error("Access refresh already in progress");
+    const admitted = ++version.current;
+    setFederationSignIn(null);
+    setBusy(true);
+    setSelected("");
+    setProjects([]);
+    setReceipt(null);
+    try {
+      const value = await client.bootstrap(null);
+      if (admitted !== version.current) throw new Error("Access scope changed");
+      setSession(value);
+      setReloadRequired(false);
+      setMessage(
+        value.access_state === "active" ? "" : "Awaiting access assignment",
+      );
+      // Project discovery is separate from tenant authority. Its failure cannot
+      // make a successful tenant refresh depend on project access.
+      if (value.access_state === "active" && value.tenant_id) {
+        void client
+          .query<{ items: Project[] }>(
+            ["projects"],
+            `/v1/tenants/${encodeURIComponent(value.tenant_id)}/projects`,
+          )
+          .then((page) => {
+            if (admitted === version.current) setProjects(page.value.items);
+          })
+          .catch(() => {
+            /* The selector stays empty until a later access refresh. */
+          });
+      }
+    } catch (error) {
+      if (admitted === version.current) {
+        setReloadRequired(true);
+        setMessage(
+          "Current tenant access is unavailable. Refresh before continuing.",
+        );
+      }
+      throw error;
+    } finally {
+      setBusy(false);
+    }
+  }
+  function captureFederationHandoff(tenant: string, provider: string) {
+    const capturedSession = session;
+    const generation = version.current;
+    const href = capturedSession
+      ? ordinaryFederationSignInPath(capturedSession, tenant, provider)
+      : null;
+    if (!href) throw new Error("Current federation access required");
+    return (
+      outcome: "confirmed" | "unconfirmed" | "not-sent",
+      accessAlreadyCleared: boolean,
+    ) => {
+      if (
+        generation !== version.current ||
+        currentSession.current !== capturedSession
+      )
+        return;
+      ++version.current;
+      currentSession.current = null;
+      setSession(null);
+      setProjects([]);
+      setSelected("");
+      setReceipt(null);
+      setName("");
+      setBusy(false);
+      setReloadRequired(false);
+      setFederationSignIn(href);
+      setMessage(
+        outcome === "confirmed"
+          ? "Activation confirmed. Sign in again to check current settings."
+          : outcome === "not-sent"
+            ? "Current access is unavailable. No activation was sent. Sign in to check current settings."
+            : "Activation could not be confirmed. Sign in to check current settings.",
+      );
+      // Actual 401/403 already entered clear(); do not re-enter its callbacks.
+      if (!accessAlreadyCleared) client.clearAccess();
+    };
   }
   return (
     <App>
@@ -147,6 +240,26 @@ export function FoundationPage() {
           <NavLink to={areaPath("support", session, selected)}>
             ASA · AI Support
           </NavLink>
+          {access && (
+            <NavLink to={accessSettingsPath(access)}>
+              Settings · Groups and roles
+            </NavLink>
+          )}
+          {tenantAccess && (
+            <NavLink to={tenantMembersPath(tenantAccess)}>
+              Settings · Tenant members
+            </NavLink>
+          )}
+          {session.access_state === "active" &&
+            session.tenant_id &&
+            isFederationIdentity(session.tenant_id) &&
+            session.governance_permissions.includes(
+              "tenant.federation.manage",
+            ) && (
+              <NavLink to={federationSettingsPath(session.tenant_id)}>
+                Settings · Identity providers
+              </NavLink>
+            )}
         </nav>
       )}
       <section aria-label="Current access" className="panel">
@@ -163,6 +276,7 @@ export function FoundationPage() {
                 setReceipt(null);
                 setSelected("");
                 setName("");
+                setFederationSignIn(null);
                 setMessage(
                   "Signed out. Sign in through your configured identity provider to continue.",
                 );
@@ -180,6 +294,16 @@ export function FoundationPage() {
           </>
         )}
         {message && <p role="status">{message}</p>}
+        {federationSignIn && (
+          <div>
+            <a href={federationSignIn}>Sign in with this provider</a>
+            <p>
+              If this provider is unavailable, sign in through your configured
+              identity provider. A new sign-in does not resume the previous
+              activation request.
+            </p>
+          </div>
+        )}
         {reloadRequired && (
           <button type="button" disabled={busy} onClick={() => void reload()}>
             Reload current access
@@ -238,7 +362,17 @@ export function FoundationPage() {
           )}
         </section>
       )}
-      <Outlet context={{ session, selected, projects }} />
+      <Outlet
+        context={{
+          session,
+          selected,
+          projects,
+          client,
+          refreshAccess: reload,
+          refreshTenantAccess,
+          captureFederationHandoff,
+        }}
+      />
     </App>
   );
 }

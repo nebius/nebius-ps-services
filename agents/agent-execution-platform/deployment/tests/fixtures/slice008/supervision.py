@@ -36,10 +36,20 @@ FIXTURE_TERM_GRACE = 1.0
 _CASE = re.compile(r"[A-Z][A-Z0-9-]{0,63}\Z")
 _OUTCOMES = frozenset(
     {
-        "returned", "trust_key", "trust_identity", "byte_digest", "signature",
-        "json_shape", "verifier_unavailable", "cancelled_reaped",
-        "unexpected_exception", "missing_interface", "setup_error",
-        "setup_inconclusive", "product_cleanup_timeout", "input_mutated",
+        "returned",
+        "trust_key",
+        "trust_identity",
+        "byte_digest",
+        "signature",
+        "json_shape",
+        "verifier_unavailable",
+        "cancelled_reaped",
+        "unexpected_exception",
+        "missing_interface",
+        "setup_error",
+        "setup_inconclusive",
+        "product_cleanup_timeout",
+        "input_mutated",
         "cleanup_failed",
     }
 )
@@ -146,7 +156,8 @@ def _report(raw: bytes, case_id: str) -> Mapping[str, object]:
         value = json.loads(raw, object_pairs_hook=unique)
         if (
             type(value) is not dict
-            or set(value) != {"case_id", "product_outcome", "native_spawn_count", "cleanup_completed"}
+            or set(value)
+            != {"case_id", "product_outcome", "native_spawn_count", "cleanup_completed"}
             or value["case_id"] != case_id
             or type(value["product_outcome"]) is not str
             or value["product_outcome"] not in _OUTCOMES
@@ -166,7 +177,7 @@ def _sandbox(root: Path) -> str:
     if any(ord(c) < 32 or c in '\\"' for c in path):
         raise ProtocolError()
     return (
-        '(version 1)(allow default)(deny network*)(deny file-write*)'
+        "(version 1)(allow default)(deny network*)(deny file-write*)"
         f'(allow file-write* (subpath "{path}") (literal "/dev/null"))'
     )
 
@@ -187,7 +198,10 @@ def _spec(spec: ProbeSpec) -> tuple[Path, Path, Path]:
     python, probe = spec.python.resolve(strict=True), spec.probe.resolve(strict=True)
     if not python.is_file() or not probe.is_file():
         raise _Stop("probe_binding")
-    if probe.stat().st_size > 1_048_576 or hashlib.sha256(probe.read_bytes()).hexdigest() != spec.probe_sha256:
+    if (
+        probe.stat().st_size > 1_048_576
+        or hashlib.sha256(probe.read_bytes()).hexdigest() != spec.probe_sha256
+    ):
         raise _Stop("probe_binding")
     return python, probe, root
 
@@ -230,20 +244,43 @@ def _launch(spec: ProbeSpec) -> Lease:
         descriptors.update((report_r, report_w))
         lease = Lease(None, control_w, selectors.DefaultSelector())
         argv = [
-            "/usr/bin/sandbox-exec", "-p", _sandbox(root), str(python), "-I", "-B", "-u",
-            str(probe), "--case-id", spec.case_id, "--runtime-root", str(root),
-            "--control-fd", str(control_r), "--status-fd", str(status_w),
-            "--report-fd", str(report_w),
+            "/usr/bin/sandbox-exec",
+            "-p",
+            _sandbox(root),
+            str(python),
+            "-I",
+            "-B",
+            "-u",
+            str(probe),
+            "--case-id",
+            spec.case_id,
+            "--runtime-root",
+            str(root),
+            "--control-fd",
+            str(control_r),
+            "--status-fd",
+            str(status_w),
+            "--report-fd",
+            str(report_w),
         ]
         env = {
-            "PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C", "TZ": "UTC",
-            "TMPDIR": str(root / "tmp"), "XDG_CACHE_HOME": str(root / "cache"),
+            "PATH": "/usr/bin:/bin",
+            "LANG": "C",
+            "LC_ALL": "C",
+            "TZ": "UTC",
+            "TMPDIR": str(root / "tmp"),
+            "XDG_CACHE_HOME": str(root / "cache"),
             "OPENSSL_CONF": "/dev/null",
         }
         leader = subprocess.Popen(
-            argv, cwd=root, env=env, stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            pass_fds=(control_r, status_w, report_w), close_fds=True,
+            argv,
+            cwd=root,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            pass_fds=(control_r, status_w, report_w),
+            close_fds=True,
             start_new_session=True,
         )
         # Strong custody is established before setup can throw or G can be sent.
@@ -254,7 +291,8 @@ def _launch(spec: ProbeSpec) -> Lease:
             os.close(fd)
             descriptors.remove(fd)
         for fd, name, file_object in (
-            (status_r, "status", None), (report_r, "report", None),
+            (status_r, "status", None),
+            (report_r, "report", None),
             (leader.stdout.fileno(), "stdout", leader.stdout),
             (leader.stderr.fileno(), "stderr", leader.stderr),
         ):
@@ -325,7 +363,11 @@ def _tick(lease: Lease, case_id: str, cancel: threading.Event) -> None:
                 for byte in chunk:
                     if byte == ord("H") and lease.hello_at is None:
                         lease.hello_at = time.monotonic()
-                    elif byte == ord("C") and lease.hello_at is not None and not lease.cancellation_status_seen:
+                    elif (
+                        byte == ord("C")
+                        and lease.hello_at is not None
+                        and not lease.cancellation_status_seen
+                    ):
                         if lease.cancel_at is None:
                             lease.cancel_at = time.monotonic()
                         lease.cancellation_status_seen = True
@@ -340,7 +382,8 @@ def _tick(lease: Lease, case_id: str, cancel: threading.Event) -> None:
             if lease.query_stderr_bytes > OUTPUT_LIMIT:
                 raise _Stop("membership_unavailable")
     if (
-        not lease.fixture_recovery and lease.cancel_at is not None
+        not lease.fixture_recovery
+        and lease.cancel_at is not None
         and (lease.report is None or lease.external_cancel)
         and time.monotonic() - lease.cancel_at > PRODUCT_CANCEL_GRACE
     ):
@@ -358,7 +401,9 @@ def _start_query(lease: Lease) -> None:
     lease.query_started = time.monotonic()
     process = subprocess.Popen(
         ["/bin/ps", "-o", "pid=,pgid=,stat=", "-g", str(lease.pgid)],
-        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
         env={"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"},
         close_fds=True,
     )
@@ -381,8 +426,11 @@ def _query_result(lease: Lease) -> tuple[tuple[int, str], ...] | None:
     for line in lease.query_data.splitlines():
         fields = line.split()
         if (
-            len(fields) != 3 or not fields[0].isdigit() or not fields[1].isdigit()
-            or int(fields[0]) <= 0 or int(fields[1]) != lease.pgid
+            len(fields) != 3
+            or not fields[0].isdigit()
+            or not fields[1].isdigit()
+            or int(fields[0]) <= 0
+            or int(fields[1]) != lease.pgid
             or re.fullmatch(rb"(?:[A-Za-z+<>-]+|\?[<N]?X?E?V?L?s?\+?)", fields[2]) is None
         ):
             raise _Stop("membership_unavailable")
@@ -623,7 +671,8 @@ def _complete_result(lease: Lease, cancel_event: threading.Event) -> Result:
     cancelled_now = cancel_event.is_set()
     reason = (
         "caller_cancelled_before_completion"
-        if lease.external_cancel or cancelled_now else lease.frozen.reason
+        if lease.external_cancel or cancelled_now
+        else lease.frozen.reason
     )
     lease.frozen = Trial(reason, lease.frozen.report, lease.frozen.output_bytes)
     return Result(lease.frozen, "reconciled")
@@ -698,10 +747,18 @@ def run_probe(spec: ProbeSpec, *, cancel_event: threading.Event) -> Result:
             # _launch registers custody before the remaining setup. Lookup
             # never searches another task; this admission gate permits one.
             lease = lease or next(iter(_LIVE.values()), None)
-            reason = error.code if isinstance(error, _Stop) else (
-                "interrupted" if isinstance(error, (KeyboardInterrupt, SystemExit)) else "probe_protocol"
+            reason = (
+                error.code
+                if isinstance(error, _Stop)
+                else (
+                    "interrupted"
+                    if isinstance(error, (KeyboardInterrupt, SystemExit))
+                    else "probe_protocol"
+                )
             )
-            trial = Trial(reason, lease.report if lease else None, lease.output_bytes if lease else 0)
+            trial = Trial(
+                reason, lease.report if lease else None, lease.output_bytes if lease else 0
+            )
             if lease is None:
                 return Result(trial, "no_process")
             if isinstance(error, (KeyboardInterrupt, SystemExit)) or cancel_event.is_set():
@@ -710,7 +767,9 @@ def run_probe(spec: ProbeSpec, *, cancel_event: threading.Event) -> Result:
                     lease.cancel_at = time.monotonic()
             lease.frozen = trial  # Freeze before any TERM/KILL/fixture reaping.
             cleaned = _recover(lease, spec.case_id)
-            return Result(trial, "reconciled" if cleaned else "unreconciled", None if cleaned else lease)
+            return Result(
+                trial, "reconciled" if cleaned else "unreconciled", None if cleaned else lease
+            )
     finally:
         _ADMISSION.release()
 
@@ -720,10 +779,16 @@ def recover(lease: Lease, *, case_id: str) -> Result:
     if not _ADMISSION.acquire(blocking=False):
         raise ProtocolError()
     try:
-        if _LIVE.get(lease.pgid) is not lease or lease.frozen is None or not _CASE.fullmatch(case_id):
+        if (
+            _LIVE.get(lease.pgid) is not lease
+            or lease.frozen is None
+            or not _CASE.fullmatch(case_id)
+        ):
             raise ProtocolError()
         cleaned = _recover(lease, case_id)
-        return Result(lease.frozen, "reconciled" if cleaned else "unreconciled", None if cleaned else lease)
+        return Result(
+            lease.frozen, "reconciled" if cleaned else "unreconciled", None if cleaned else lease
+        )
     finally:
         _ADMISSION.release()
 
@@ -737,7 +802,11 @@ class ProbeChannel:
     """
 
     def __init__(self, *, control_fd: int, status_fd: int, report_fd: int, case_id: str):
-        if not _CASE.fullmatch(case_id) or os.getpid() != os.getpgrp() or os.getsid(0) != os.getpid():
+        if (
+            not _CASE.fullmatch(case_id)
+            or os.getpid() != os.getpgrp()
+            or os.getsid(0) != os.getpid()
+        ):
             raise ProtocolError()
         if signal.getsignal(signal.SIGCHLD) != signal.SIG_DFL:
             raise ProtocolError()
@@ -779,12 +848,16 @@ class ProbeChannel:
         else:
             raise ProtocolError()
 
-    def finish(self, *, product_outcome: str, native_spawn_count: int, cleanup_completed: bool) -> None:
+    def finish(
+        self, *, product_outcome: str, native_spawn_count: int, cleanup_completed: bool
+    ) -> None:
         if self.result_sent:
             raise ProtocolError()
         value = {
-            "case_id": self.case_id, "product_outcome": product_outcome,
-            "native_spawn_count": native_spawn_count, "cleanup_completed": cleanup_completed,
+            "case_id": self.case_id,
+            "product_outcome": product_outcome,
+            "native_spawn_count": native_spawn_count,
+            "cleanup_completed": cleanup_completed,
         }
         raw = (json.dumps(value, separators=(",", ":")) + "\n").encode()
         _report(raw, self.case_id)

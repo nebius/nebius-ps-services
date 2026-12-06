@@ -24,8 +24,8 @@ set -euo pipefail
 #     non-meaningful timestamp noise is ignored; reruns converge to "Unchanged".
 #   - Source safety: each installed skill writes .install-source-id; existing folders
 #     owned by another source (or unmanaged) are skipped, never overwritten.
-#     Ordinary sources match their physical scope; registered repair worktrees
-#     additionally authenticate repository, claims, owner and sealed revision.
+#     Ordinary registered Git worktrees share their primary catalog identity;
+#     registered repairs additionally authenticate claims and sealed revision.
 #   - Scoped cleanup: per-source manifests remove stale skills only when the recorded
 #     owner matches the current SOURCE_ID.
 #     A --skill selection keeps that full-catalog identity and performs no stale
@@ -154,7 +154,7 @@ source = Path(sys.argv[1])
 lead_entries = {"implement"}
 dependencies = {
     "implement", "global-context-management", "maintain-project-specs",
-    "align", "code-review", "apply-security", "linter",
+    "align", "code-review", "apply-security", "linter", "commit",
 }
 filtered = set(sys.argv[2:])
 single = (source / "SKILL.md").is_file()
@@ -194,7 +194,10 @@ required = (
     "global-context-management/scripts/host_load.py",
 )
 if "implement" in entries:
-    required += ("implement/references/implementation-loop.md",)
+    required += ("implement/references/implementation-loop.md",
+                 "implement/references/worktree-cleanup.md",
+                 "commit/scripts/commit_transaction.py",
+                 "commit/scripts/implement_local.py")
 required += tuple(name + "/SKILL.md" for name in sorted(closure))
 for name in required:
     path = source / name
@@ -460,6 +463,10 @@ source_owns_skill() {
   [[ "${recorded_source}" == local:/* && "${selected_source}" == local:/* ]] || return 1
 
   recorded_dir="${recorded_source#local:}"
+  if python3 -B "${SCRIPT_DIR}/global-context-management/scripts/installer_source_identity.py" \
+      owns-skill "${recorded_dir}" "${skill_dir}"; then
+    return 0
+  fi
   if [[ ! -f "${recorded_dir}/SKILL.md" ]]; then
     recorded_dir="${recorded_dir}/$(basename "${skill_dir}")"
   fi
@@ -2235,6 +2242,18 @@ print_combined_hook_status() {
   fi
 }
 
+preflight_shared_support_closure() {
+  local home="$1"
+  shift
+  [[ -n "${HOOK_SUPPORT_ROOT:-}" ]] || return 0
+  local args=(--support "${HOOK_SUPPORT_ROOT}" --home "${home}")
+  local bundle
+  for bundle in "$@"; do
+    args+=(--bundle "${bundle}")
+  done
+  python3 -B "${SCRIPT_DIR}/global-context-management/scripts/preflight_hook_support.py" "${args[@]}"
+}
+
 install_hooks() {
   local hook_source_arg="$1"
   local codex_home="$2"
@@ -2262,6 +2281,7 @@ install_hooks() {
   fi
 
   reject_inline_agent_nebius_auth_config_hook "${codex_home}" "${hook_src}"
+  preflight_shared_support_closure "${codex_home}" "${hook_src}"
 
   if [[ "${register_hooks}" -eq 1 ]]; then
     preflight_register_hooks_manifest "${hook_src}" "${codex_home}" "${replace_hooks_json}" "${refresh_hook_registrations}"
@@ -2400,6 +2420,7 @@ install_all_hooks() {
   fi
 
   validate_hook_dest_collisions "${hook_dirs[@]}"
+  preflight_shared_support_closure "${codex_home}" "${hook_dirs[@]}"
   reject_inline_agent_nebius_auth_config_hook "${codex_home}" "${hook_dirs[@]}"
 
   if [[ "${register_hooks}" -eq 1 ]]; then
@@ -2894,9 +2915,11 @@ else
   # A registered run repair may only produce its immutable bundle. Installing
   # it globally would change helpers underneath unrelated active sessions.
   if ! python3 -B - "${SCRIPT_DIR}/worktree/scripts" "${SRC_DIR}" <<'PY_REPAIR'
-import pathlib, subprocess, sys
+import os, pathlib, subprocess, sys
 source = pathlib.Path(sys.argv[2])
-probe = subprocess.run(["git", "-C", str(source), "rev-parse", "--show-toplevel", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True)
+environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+environment.update(GIT_OPTIONAL_LOCKS="0", GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+probe = subprocess.run(["git", "--no-optional-locks", "-C", str(source), "rev-parse", "--show-toplevel", "--path-format=absolute", "--git-common-dir"], env=environment, capture_output=True, text=True)
 if probe.returncode == 0:
     root, common = probe.stdout.splitlines()
     records = list((pathlib.Path(common) / "workflow-repairs").glob("*.json"))
@@ -2918,6 +2941,10 @@ PY_REPAIR
     log_error "Registered run repairs must use --build-runtime-bundle; global activation belongs to setup."
     exit 1
   fi
+  # Bind ordinary linked checkouts to a durable, registered primary source.
+  # The retained repair guard above runs first and is not bypassed by an alias.
+  SOURCE_ID="local:$(python3 -B "${SCRIPT_DIR}/global-context-management/scripts/installer_source_identity.py" \
+    canonical-source "${SRC_DIR}")"
 fi
 
 require_command "python3" "for installation preflight"
@@ -2945,6 +2972,8 @@ if [[ "${#combined_hook_dirs[@]}" -gt 0 ]]; then
   reject_inline_agent_nebius_auth_config_hook "${AGENT_HOME_DIR}" "${combined_hook_dirs[@]}"
   preflight_register_hooks_manifests "${AGENT_HOME_DIR}" 0 1 "${combined_hook_dirs[@]}"
 fi
+
+preflight_shared_support_closure "${AGENT_HOME_DIR}" "${combined_hook_dirs[@]}"
 
 retirement_helper="${SRC_DIR}/global-context-management/scripts/retire_workflow_capture.py"
 # A scoped installation updates only its selected closure. Capture retirement

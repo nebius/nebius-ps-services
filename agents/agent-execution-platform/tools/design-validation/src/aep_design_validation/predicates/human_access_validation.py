@@ -604,8 +604,16 @@ def validate_human_access(load, check, domain):
                 "Unknown self-only exception",
             )
         if entry["scope"] != "preauthentication" and not entry["path"].endswith("/callback"):
-            check(operation.get("security") == [{"session": []}], "Human route session boundary")
-        if "/credentials" in entry["path"]:
+            asa_operations = set(
+                api.get("x-asa-service-boundary", {}).get("allowed_operations", [])
+            )
+            expected_security = (
+                [{"session": []}, {"workload": []}]
+                if entry["operation_id"] in asa_operations
+                else [{"session": []}]
+            )
+            check(operation.get("security") == expected_security, "Human route session boundary")
+        if "/credentials" in entry["path"] and entry["method"] not in {"get", "head", "options"}:
             check(
                 operation.get("x-idempotency") == "CREDENTIAL-INGEST-METADATA-ONLY",
                 "Human secret ingestion persistence",

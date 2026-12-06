@@ -1,0 +1,5 @@
+Static foundation content only. Rendering does not qualify a cluster or authorize installation.
+The control Namespace belongs to protected installer bootstrap and must already
+exist with verified ownership. The release stays in that control namespace.
+All fourteen objects carry helm.sh/resource-policy: keep. Retained objects require
+observed ownership checks before reuse; no automatic adoption is provided.

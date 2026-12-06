@@ -50,6 +50,38 @@ Stopped primary contexts require proven quiescence before lead Git/phase routing
 SQLite is loaded only for an actual retained database read, never as a new-entry
 import prerequisite. An unreadable matched retained context still fails closed.
 
+Credential screening recognizes generated tuple assignments only in complete
+native Add-file source, with matched simple targets and runtime expressions.
+It rejects text and byte literals anywhere inside those expressions, including
+call and lookup wrappers. Partial edits and pasted patch text receive no such
+exemption. Dotted references are checked iteratively without executing source.
+
+The local shell guard parses a bounded, fully quoted Python stdin heredoc before
+shell tokenization. Literal strings, including single-line and multiline triple
+quotes, retain their exact decoded value as one token; prose apostrophes are not
+shell quotes. Original source still reaches dangerous-command, worker inline-write
+and secret checks. Literal executable arguments and commands after the delimiter
+remain subject to the existing publication and destination guards. Inline Git or
+publication cannot acquire the authority of a direct command. Unquoted or expanded
+headers, dynamic f/template strings, combined or byte literals, malformed Python,
+ambiguous shell tails and inputs over 1 MiB fail closed. This is bounded lexical
+screening, not a sandbox or general Python effect analysis. The separate retained
+path projection preserves its existing behavior.
+
+For literal file authoring, the local effect classifier also recognizes leading
+`cat > literal-path <<'DELIMITER'` blocks, including consecutive blocks and fully
+double-quoted delimiters. Their input is data, so Git and Python writer examples
+inside it do not become executed actions. Each actual destination and the shell
+tail retain their existing guards; the original complete text still reaches
+dangerous-command and secret screening. The complete command is bounded to
+1 MiB. Only the closed header with a simple unquoted literal path and exact LF
+delimiter lines is supported. Expanding, piped, compound, redirected, unclosed or
+otherwise ambiguous headers fail closed. This does not change the separate
+restrictions on executed Python or authorize running an authored file.
+
+The distinction follows [quoted heredoc semantics](https://www.gnu.org/software/bash/manual/html_node/Redirections.html)
+and Python's [limited shell lexer](https://docs.python.org/3/library/shlex.html).
+
 Install through the existing scoped installer; verify payload/registration parity
 separately from actual native activation. Child reporting events are suppressed.
 Optional `nosleep4mac` stays explicitly invoked and outside delivery ownership.

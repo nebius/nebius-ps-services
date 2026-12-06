@@ -11,6 +11,7 @@ from common import (
     assert_inventory,
     build_environment,
     command,
+    current_build_sources,
     digest,
     environment,
     evidence_root,
@@ -70,6 +71,8 @@ print(json.dumps({'python': sys.version, 'prefix': sys.prefix}, sort_keys=True))
 
 
 def inspect_environment(lane, evidence):
+    if lane in {"backend", "all"}:
+        current_build_sources(PROJECT)
     result = {"sources": source_identity(), "lane": lane}
     if lane in {"backend", "all"}:
         script = r"""
@@ -98,6 +101,7 @@ for dist in m.distributions():
  installed[name]=dist.version
 for name,version in expected.items(): assert m.version(name)==version, name
 assert importlib.util.find_spec('virtualenv') is None
+sys.path.insert(0,str(project/'src'))
 import ai_support, ai_support.contracts
 assert pathlib.Path(ai_support.contracts.__file__).resolve()==project/'src/ai_support/contracts.py'
 print(json.dumps({'python':sys.version,'prefix':sys.prefix,'dependencies':installed},sort_keys=True))
@@ -116,6 +120,7 @@ print(json.dumps({'python':sys.version,'prefix':sys.prefix,'dependencies':instal
             cwd=PROJECT,
             evidence=evidence,
             label="python-identity",
+            env=environment(source=False),
         )
         result["backend"] = json.loads(output.read_bytes())
     if lane in {"frontend", "all"}:
@@ -160,9 +165,7 @@ print(json.dumps({'python':sys.version,'prefix':sys.prefix,'dependencies':instal
 
 def prepare_wheels():
     contract = frozen_contract("build-dependencies.json", "build-dependencies-candidate-0001.json")
-    for key in ("source_lock", "source_pyproject"):
-        row = contract[key]
-        assert digest((PROJECT / row["path"]).read_bytes()) == row["sha256"]
+    current_build_sources(PROJECT)
     safe_directory(SETUP / "wheels")
     for row in contract["wheels"]:
         target = SETUP / "wheels" / row["filename"]
@@ -264,6 +267,8 @@ def main():
         assert sys.implementation.name == "cpython" and sys.version_info[:2] == (3, 12), (
             "Run preparation with an existing CPython 3.12 interpreter"
         )
+    if lane in {"backend", "all"}:
+        current_build_sources(PROJECT)
     evidence = evidence_root(f"setup-{mode}-{lane}")
     before = inventory()
     qualification = None

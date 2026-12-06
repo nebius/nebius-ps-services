@@ -1,0 +1,10 @@
+{{- include "aep-foundation.validate" . -}}
+{{- range $role := list "control" "integrations" "data" "temporal" "observability" }}
+---
+{{ dict "apiVersion" "v1" "kind" "ResourceQuota" "metadata" (dict
+  "name" "aep-foundation-quota"
+  "namespace" (index $.Values.namespaces $role).name
+  "labels" (include "aep-foundation.labels" $ | fromJson)
+  "annotations" (include "aep-foundation.annotations" $ | fromJson)
+) "spec" (dict "hard" (index $.Values.namespaces $role).hard) | toPrettyJson }}
+{{- end }}

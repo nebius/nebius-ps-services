@@ -69,6 +69,48 @@ class SecretReferenceContextTests(unittest.TestCase):
                 with self.subTest(key=key, variant=variants.index(source)):
                     self.assertIsNone(secret_finding(self.patch(source), native_patch=True))
 
+    def test_runtime_generated_tuple_assignment_in_complete_added_file(self) -> None:
+        source = "access, " + "secret" + " = secrets.token_hex(16), secrets.token_hex(32)"
+        for prefix in ("", "def fixture():\n    "):
+            with self.subTest(nested=bool(prefix)):
+                self.assertIsNone(secret_finding(self.patch(prefix + source), native_patch=True))
+
+    def test_protected_read_tuple_assignment_in_complete_added_file(self) -> None:
+        source = (
+            "ca, " + "token" + " = protected_read(runtime.ca_file, 65536), "
+            "protected_read(runtime.token_file, 16384)"
+        )
+        for prefix in ("", "def fixture():\n    "):
+            with self.subTest(nested=bool(prefix)):
+                self.assertIsNone(secret_finding(self.patch(prefix + source), native_patch=True))
+        self.assert_blocked(self.patch(source, "Update"))
+        self.assert_blocked(source.replace("protected_read(runtime.token_file, 16384)", repr("q" * 24)))
+
+    def test_tuple_assignment_exemption_requires_complete_nonliteral_source(self) -> None:
+        source = "access, " + "secret" + " = secrets.token_hex(16), secrets.token_hex(32)"
+        self.assert_blocked(self.patch(source, "Update"))
+        self.assertIsNotNone(secret_finding(source))
+        self.assert_blocked("text = '''\n" + source + "\n'''")
+        self.assert_blocked("# " + source)
+        self.assert_blocked(source.replace("secrets.token_hex(32)", repr("q" * 24)))
+        self.assert_blocked(source.replace("access, ", "*access, "))
+        self.assert_blocked(source + ", secrets.token_hex(8)")
+        self.assert_blocked(source + "; " + "token='" + "q" * 24 + "'")
+
+    def test_tuple_assignment_wrapped_literals_remain_screened(self) -> None:
+        source = "access, " + "secret" + " = secrets.token_hex(16), secrets.token_hex(32)"
+        literal = repr("q" * 24)
+        for expression in ("str(" + literal + ")", "[" + literal + "][0]", "bytes(b" + literal + ")"):
+            for prefix in ("", "def fixture():\n    "):
+                with self.subTest(expression=expression, nested=bool(prefix)):
+                    self.assert_blocked(self.patch(prefix + source.replace("secrets.token_hex(32)", expression)))
+
+    def test_deep_dotted_reference_does_not_recurse_while_spelling(self) -> None:
+        source = "access, " + "secret" + " = " + "a." * 700 + "generate(16), secrets.token_hex(32)"
+        # Parsing may fail closed on a host with a lower AST recursion bound.
+        # Reference spelling must never raise another recursive-walk error.
+        secret_finding(self.patch(source), native_patch=True)
+
     def test_partial_update_and_bare_input_never_establish_source_context(self) -> None:
         call = self.call(self.reference)
         # The existing file could enclose this exact hunk in a multiline
@@ -188,19 +230,25 @@ class NativePatchOriginTests(unittest.TestCase):
         fixture = hook_tests.LocalHookTests()
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
-        source = "result = binding(" + "secret=" + "current_location" + ")"
-        patch = "*** Begin Patch\n*** Add File: src/new.py\n+" + source + "\n*** End Patch\n"
-        actual = fixture.payload("apply_patch", values={"patch": patch})
-        self.assertEqual(hook_tests.PRE.evaluate(actual), {})
-        for tool, field in (("Write", "content"), ("Edit", "new_string"), ("Bash", "command")):
-            with self.subTest(tool=tool):
-                payload = fixture.payload(tool, values={
-                    "file_path": str(fixture.task / "src/new.py"), field: patch,
-                    "native_patch": True,
-                })
-                result = hook_tests.PRE.evaluate(payload)
-                fixture.denied(result)
-                self.assertIn("secret", result["hookSpecificOutput"]["permissionDecisionReason"].lower())
+        sources = (
+            "result = binding(" + "secret=" + "current_location" + ")",
+            "access, " + "secret" + " = secrets.token_hex(16), secrets.token_hex(32)",
+            "ca, " + "token" + " = protected_read(runtime.ca_file, 65536), "
+            "protected_read(runtime.token_file, 16384)",
+        )
+        for source in sources:
+            patch = "*** Begin Patch\n*** Add File: src/new.py\n+" + source + "\n*** End Patch\n"
+            actual = fixture.payload("apply_patch", values={"patch": patch})
+            self.assertEqual(hook_tests.PRE.evaluate(actual), {})
+            for tool, field in (("Write", "content"), ("Edit", "new_string"), ("Bash", "command")):
+                with self.subTest(tool=tool, source=sources.index(source)):
+                    payload = fixture.payload(tool, values={
+                        "file_path": str(fixture.task / "src/new.py"), field: patch,
+                        "native_patch": True,
+                    })
+                    result = hook_tests.PRE.evaluate(payload)
+                    fixture.denied(result)
+                    self.assertIn("secret", result["hookSpecificOutput"]["permissionDecisionReason"].lower())
 
 
 if __name__ == "__main__":

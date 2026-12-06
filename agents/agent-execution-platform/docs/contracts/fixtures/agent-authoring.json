@@ -748,7 +748,8 @@
           "purpose": "task_input"
         },
         "admitted_request_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "initiating_principal_id": "synthetic-example"
+        "initiating_principal_id": "synthetic-example",
+        "ready_artifact": null
       },
       "valid": true
     },
@@ -774,7 +775,141 @@
         },
         "admitted_request_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "initiating_principal_id": "synthetic-example",
-        "untrusted_authority": "admin"
+        "untrusted_authority": "admin",
+        "ready_artifact": null
+      },
+      "valid": false
+    },
+    {
+      "name": "UploadAdmission-ready-artifact-valid",
+      "definition": "UploadAdmission",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "upload_id": "synthetic-example",
+        "state": "ready",
+        "expires_at": "2026-11-23T20:00:00Z",
+        "staging_artifact_id": "synthetic-example",
+        "file_id": "file-example",
+        "blocking_codes": [],
+        "admitted_request": {
+          "display_name": "synthetic-example",
+          "media_type": "synthetic-example",
+          "bytes": 1,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "purpose": "task_input"
+        },
+        "admitted_request_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "initiating_principal_id": "synthetic-example",
+        "ready_artifact": {
+          "artifact_id": "synthetic-example",
+          "tenant_id": "synthetic-example",
+          "application_project_id": "synthetic-example",
+          "object_version": "opaque-custody-example",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 1,
+          "media_type": "synthetic-example",
+          "classification": "private",
+          "lineage_id": "lineage-example"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "UploadAdmission-ready-artifact-required",
+      "definition": "UploadAdmission",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "upload_id": "synthetic-example",
+        "state": "staged",
+        "expires_at": "2026-11-23T20:00:00Z",
+        "staging_artifact_id": "synthetic-example",
+        "file_id": null,
+        "blocking_codes": [],
+        "admitted_request": {
+          "display_name": "synthetic-example",
+          "media_type": "synthetic-example",
+          "bytes": 1,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "purpose": "task_input"
+        },
+        "admitted_request_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "initiating_principal_id": "synthetic-example"
+      },
+      "valid": false
+    },
+    {
+      "name": "UploadAdmission-ready-file-required",
+      "definition": "UploadAdmission",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "upload_id": "synthetic-example",
+        "state": "ready",
+        "expires_at": "2026-11-23T20:00:00Z",
+        "staging_artifact_id": "synthetic-example",
+        "file_id": null,
+        "blocking_codes": [],
+        "admitted_request": {
+          "display_name": "synthetic-example",
+          "media_type": "synthetic-example",
+          "bytes": 1,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "purpose": "task_input"
+        },
+        "admitted_request_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "initiating_principal_id": "synthetic-example",
+        "ready_artifact": {
+          "artifact_id": "synthetic-example",
+          "tenant_id": "synthetic-example",
+          "application_project_id": "synthetic-example",
+          "object_version": "opaque-custody-example",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 1,
+          "media_type": "synthetic-example",
+          "classification": "private",
+          "lineage_id": "lineage-example"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "UploadAdmission-unready-artifact-rejected",
+      "definition": "UploadAdmission",
+      "value": {
+        "tenant_id": "synthetic-example",
+        "application_project_id": "synthetic-example",
+        "cloud_workspace_id": "synthetic-example",
+        "upload_id": "synthetic-example",
+        "state": "staged",
+        "expires_at": "2026-11-23T20:00:00Z",
+        "staging_artifact_id": "synthetic-example",
+        "file_id": null,
+        "blocking_codes": [],
+        "admitted_request": {
+          "display_name": "synthetic-example",
+          "media_type": "synthetic-example",
+          "bytes": 1,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "purpose": "task_input"
+        },
+        "admitted_request_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "initiating_principal_id": "synthetic-example",
+        "ready_artifact": {
+          "artifact_id": "synthetic-example",
+          "tenant_id": "synthetic-example",
+          "application_project_id": "synthetic-example",
+          "object_version": "opaque-custody-example",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 1,
+          "media_type": "synthetic-example",
+          "classification": "private",
+          "lineage_id": "lineage-example"
+        }
       },
       "valid": false
     },
@@ -892,7 +1027,9 @@
       "value": {
         "expected_revision": 1,
         "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "expected_accepted_head": null
+        "expected_accepted_head": null,
+        "readiness_assessment_id": "assessment-fixture",
+        "readiness_assessment_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
       },
       "valid": true
     },
@@ -902,7 +1039,10 @@
       "value": {
         "expected_revision": 1,
         "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "untrusted_authority": "admin"
+        "untrusted_authority": "admin",
+        "readiness_assessment_id": "assessment-fixture",
+        "readiness_assessment_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "expected_accepted_head": null
       },
       "valid": false
     },
@@ -3072,7 +3212,9 @@
       "definition": "SpecificationAccept",
       "value": {
         "expected_revision": 1,
-        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "readiness_assessment_id": "assessment-fixture",
+        "readiness_assessment_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
       },
       "valid": false
     },
@@ -6163,6 +6305,1400 @@
           "return_step": "tools_and_knowledge"
         }
       }
+    }
+  ],
+  "tool_setup_receipt_cases": [
+    {
+      "name": "lost-response-replay-before-cas",
+      "base": {
+        "scope": {
+          "tenant_id": "tenant-a",
+          "principal_id": "principal-a",
+          "application_project_id": "project-a",
+          "agent_definition_id": "agent-a"
+        },
+        "agent": {
+          "agent_definition_id": "agent-a",
+          "revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "tenant_id": "tenant-a",
+          "application_project_id": "project-a"
+        },
+        "installation": null,
+        "permissions": [
+          "project.agents.manage"
+        ],
+        "request": {
+          "expected_setup_revision": 0,
+          "context": {
+            "agent_definition_id": "agent-a",
+            "expected_revision": 2,
+            "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "installation": null,
+            "return_step": "tools_and_knowledge"
+          }
+        },
+        "key": "synthetic-retry-key-a",
+        "updated_at": "2026-12-04T12:00:00Z"
+      },
+      "steps": [
+        {
+          "name": "save",
+          "mutations": [],
+          "expected": "saved",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        },
+        {
+          "name": "lost-response-retry",
+          "mutations": [
+            {
+              "path": [
+                "agent",
+                "revision"
+              ],
+              "value": 3
+            },
+            {
+              "path": [
+                "agent",
+                "candidate_digest"
+              ],
+              "value": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            },
+            {
+              "path": [
+                "updated_at"
+              ],
+              "value": "2026-12-04T13:00:00Z"
+            }
+          ],
+          "expected": "replay",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": "save"
+        },
+        {
+          "name": "changed-body",
+          "mutations": [
+            {
+              "path": [
+                "request",
+                "context",
+                "candidate_digest"
+              ],
+              "value": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          ],
+          "expected": "conflict",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        },
+        {
+          "name": "fresh-key-stale-cas",
+          "mutations": [
+            {
+              "path": [
+                "key"
+              ],
+              "value": "synthetic-retry-key-b"
+            },
+            {
+              "path": [
+                "request",
+                "context",
+                "candidate_digest"
+              ],
+              "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "expected": "conflict",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        },
+        {
+          "name": "fresh-key-stale-draft",
+          "mutations": [
+            {
+              "path": [
+                "request",
+                "expected_setup_revision"
+              ],
+              "value": 1
+            }
+          ],
+          "expected": "draft_conflict",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        },
+        {
+          "name": "new-save",
+          "mutations": [
+            {
+              "path": [
+                "request",
+                "context",
+                "expected_revision"
+              ],
+              "value": 3
+            },
+            {
+              "path": [
+                "request",
+                "context",
+                "candidate_digest"
+              ],
+              "value": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            }
+          ],
+          "expected": "saved",
+          "expected_setup_revision": 2,
+          "expected_receipts": 2,
+          "same_result_as": null
+        },
+        {
+          "name": "original-receipt-is-immutable",
+          "mutations": [
+            {
+              "path": [
+                "key"
+              ],
+              "value": "synthetic-retry-key-a"
+            },
+            {
+              "path": [
+                "request"
+              ],
+              "value": {
+                "expected_setup_revision": 0,
+                "context": {
+                  "agent_definition_id": "agent-a",
+                  "expected_revision": 2,
+                  "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "installation": null,
+                  "return_step": "tools_and_knowledge"
+                }
+              }
+            }
+          ],
+          "expected": "replay",
+          "expected_setup_revision": 2,
+          "expected_receipts": 2,
+          "same_result_as": "save"
+        }
+      ]
+    },
+    {
+      "name": "foreign-principal",
+      "steps": [
+        {
+          "name": "save",
+          "mutations": [],
+          "expected": "saved",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        },
+        {
+          "name": "denied-before-history",
+          "mutations": [
+            {
+              "path": [
+                "scope",
+                "principal_id"
+              ],
+              "value": "principal-b"
+            }
+          ],
+          "expected": "forbidden",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        }
+      ]
+    },
+    {
+      "name": "foreign-tenant",
+      "steps": [
+        {
+          "name": "save",
+          "mutations": [],
+          "expected": "saved",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        },
+        {
+          "name": "denied-before-history",
+          "mutations": [
+            {
+              "path": [
+                "scope",
+                "tenant_id"
+              ],
+              "value": "tenant-b"
+            }
+          ],
+          "expected": "forbidden",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        }
+      ]
+    },
+    {
+      "name": "foreign-project",
+      "steps": [
+        {
+          "name": "save",
+          "mutations": [],
+          "expected": "saved",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        },
+        {
+          "name": "denied-before-history",
+          "mutations": [
+            {
+              "path": [
+                "scope",
+                "application_project_id"
+              ],
+              "value": "project-b"
+            }
+          ],
+          "expected": "forbidden",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        }
+      ]
+    },
+    {
+      "name": "foreign-agent-owner",
+      "steps": [
+        {
+          "name": "save",
+          "mutations": [],
+          "expected": "saved",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        },
+        {
+          "name": "denied-before-history",
+          "mutations": [
+            {
+              "path": [
+                "agent",
+                "application_project_id"
+              ],
+              "value": "project-b"
+            }
+          ],
+          "expected": "forbidden",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        }
+      ]
+    },
+    {
+      "name": "foreign-agent-tenant",
+      "steps": [
+        {
+          "name": "save",
+          "mutations": [],
+          "expected": "saved",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        },
+        {
+          "name": "denied-before-history",
+          "mutations": [
+            {
+              "path": [
+                "agent",
+                "tenant_id"
+              ],
+              "value": "tenant-b"
+            }
+          ],
+          "expected": "forbidden",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        }
+      ]
+    },
+    {
+      "name": "wrong-agent-target",
+      "steps": [
+        {
+          "name": "save",
+          "mutations": [],
+          "expected": "saved",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        },
+        {
+          "name": "denied-before-history",
+          "mutations": [
+            {
+              "path": [
+                "agent",
+                "agent_definition_id"
+              ],
+              "value": "agent-b"
+            }
+          ],
+          "expected": "forbidden",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        }
+      ]
+    },
+    {
+      "name": "permission-revoked",
+      "steps": [
+        {
+          "name": "save",
+          "mutations": [],
+          "expected": "saved",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        },
+        {
+          "name": "denied-before-history",
+          "mutations": [
+            {
+              "path": [
+                "permissions"
+              ],
+              "value": []
+            }
+          ],
+          "expected": "forbidden",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        }
+      ]
+    },
+    {
+      "name": "installation-read-permission-before-replay",
+      "steps": [
+        {
+          "name": "save",
+          "mutations": [
+            {
+              "path": [
+                "request",
+                "context",
+                "installation"
+              ],
+              "value": {
+                "installation_id": "tool-a",
+                "revision": 3,
+                "package_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              }
+            },
+            {
+              "path": [
+                "installation"
+              ],
+              "value": {
+                "application_project_id": "project-a",
+                "installation_id": "tool-a",
+                "revision": 3,
+                "package_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              }
+            },
+            {
+              "path": [
+                "permissions"
+              ],
+              "value": [
+                "project.agents.manage",
+                "project.tools.read"
+              ]
+            }
+          ],
+          "expected": "saved",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        },
+        {
+          "name": "permission-revoked",
+          "mutations": [
+            {
+              "path": [
+                "permissions"
+              ],
+              "value": [
+                "project.agents.manage"
+              ]
+            }
+          ],
+          "expected": "forbidden",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        }
+      ]
+    },
+    {
+      "name": "installation-failure-retains-both-stores",
+      "steps": [
+        {
+          "name": "save",
+          "mutations": [],
+          "expected": "saved",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        },
+        {
+          "name": "bad-installation",
+          "mutations": [
+            {
+              "path": [
+                "key"
+              ],
+              "value": "synthetic-retry-key-b"
+            },
+            {
+              "path": [
+                "request",
+                "expected_setup_revision"
+              ],
+              "value": 1
+            },
+            {
+              "path": [
+                "request",
+                "context",
+                "installation"
+              ],
+              "value": {
+                "installation_id": "tool-a",
+                "revision": 3,
+                "package_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              }
+            },
+            {
+              "path": [
+                "installation"
+              ],
+              "value": {
+                "application_project_id": "project-a",
+                "installation_id": "tool-a",
+                "revision": 4,
+                "package_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              }
+            },
+            {
+              "path": [
+                "permissions"
+              ],
+              "value": [
+                "project.agents.manage",
+                "project.tools.read"
+              ]
+            }
+          ],
+          "expected": "installation_conflict",
+          "expected_setup_revision": 1,
+          "expected_receipts": 1,
+          "same_result_as": null
+        }
+      ]
+    }
+  ],
+  "workspace_binding_cases": [
+    {
+      "name": "two-independently-narrowed-attachments",
+      "objects": {
+        "selection": {
+          "tenant_id": "tenant-a",
+          "application_project_id": "project-a",
+          "cloud_workspace_id": "workspace-a",
+          "revision": 4,
+          "installation_ids": [
+            "tool-a",
+            "tool-b"
+          ],
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "denial_generation": 1,
+          "tool_selections": [
+            {
+              "installation_id": "tool-a",
+              "component_id": "component",
+              "operation_ids": [
+                "read-a"
+              ],
+              "target_scope_ids": [
+                "scope-a"
+              ],
+              "connection_binding": null
+            },
+            {
+              "installation_id": "tool-b",
+              "component_id": "component",
+              "operation_ids": [
+                "read-b"
+              ],
+              "target_scope_ids": [
+                "scope-a"
+              ],
+              "connection_binding": null
+            }
+          ]
+        },
+        "agent": {
+          "agent_definition_id": "agent-a",
+          "tenant_id": "tenant-a",
+          "application_project_id": "project-a",
+          "revision": 2,
+          "active_revision": 2,
+          "candidate_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "state": "active",
+          "settings": {
+            "name": "Synthetic shared agent",
+            "instructions": "Synthetic contract fixture",
+            "template_id": "managed-agent",
+            "runtime_profile_id": "managed-sdk",
+            "model_selection": null,
+            "extension_installation_ids": [
+              "tool-a",
+              "tool-b"
+            ],
+            "output_contract_id": "task-result",
+            "resource_profile_id": "synthetic-resource",
+            "budget_profile_id": "synthetic-budget",
+            "profile": null,
+            "description": null,
+            "examples": [],
+            "reference_selections": [],
+            "safeguards": {
+              "public_web": "off",
+              "private_connection_ids": [],
+              "workspace_files": "none",
+              "code_execution": "off",
+              "code_egress": "none",
+              "code_destination_ids": [],
+              "external_effects": "none",
+              "optional_helpers": false,
+              "max_helpers": 0,
+              "max_parallel_helpers": 0,
+              "max_depth": 0,
+              "max_model_calls": 20,
+              "max_cost_microunits": 1000000,
+              "max_duration_seconds": 900,
+              "memory": "off",
+              "background_eligible": false
+            },
+            "helpers": [],
+            "tool_selections": [
+              {
+                "installation_id": "tool-a",
+                "component_id": "component",
+                "operation_ids": [
+                  "read-a"
+                ],
+                "target_scope_ids": [
+                  "scope-a"
+                ],
+                "connection_binding": null
+              },
+              {
+                "installation_id": "tool-b",
+                "component_id": "component",
+                "operation_ids": [
+                  "read-b"
+                ],
+                "target_scope_ids": [
+                  "scope-a"
+                ],
+                "connection_binding": null
+              }
+            ],
+            "scorer_selection": null
+          },
+          "blocking_codes": [],
+          "created_at": "2026-12-04T12:00:00Z"
+        },
+        "principal": {
+          "tenant_id": "tenant-a",
+          "application_project_id": "project-a",
+          "cloud_workspace_id": "workspace-a",
+          "principal_id": "principal-a"
+        },
+        "bindings": [
+          {
+            "attachment": {
+              "tenant_id": "tenant-a",
+              "application_project_id": "project-a",
+              "cloud_workspace_id": "workspace-a",
+              "attachment_id": "attachment-0",
+              "revision": 1,
+              "agent_definition_id": "agent-a",
+              "agent_revision": 2,
+              "installation_ids": [
+                "tool-a"
+              ],
+              "safeguards": {
+                "public_web": "off",
+                "private_connection_ids": [],
+                "workspace_files": "none",
+                "code_execution": "off",
+                "code_egress": "none",
+                "code_destination_ids": [],
+                "external_effects": "none",
+                "optional_helpers": false,
+                "max_helpers": 0,
+                "max_parallel_helpers": 0,
+                "max_depth": 0,
+                "max_model_calls": 20,
+                "max_cost_microunits": 1000000,
+                "max_duration_seconds": 900,
+                "memory": "off",
+                "background_eligible": false
+              },
+              "is_default": false,
+              "state": "active",
+              "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "tool_selections": [
+                {
+                  "installation_id": "tool-a",
+                  "component_id": "component",
+                  "operation_ids": [
+                    "read-a"
+                  ],
+                  "target_scope_ids": [
+                    "scope-a"
+                  ],
+                  "connection_binding": null
+                }
+              ]
+            },
+            "capability": {
+              "tenant_id": "tenant-a",
+              "application_project_id": "project-a",
+              "cloud_workspace_id": "workspace-a",
+              "binding_id": "capability-0",
+              "selection_revision": 4,
+              "attachment_id": "attachment-0",
+              "attachment_revision": 1,
+              "agent_definition_id": "agent-a",
+              "agent_revision": 2,
+              "principal_id": "principal-a",
+              "effective_capabilities": [
+                {
+                  "installation_id": "tool-a",
+                  "installation_revision": 1,
+                  "component_id": "component",
+                  "configuration_revision": 1,
+                  "connection_id": null,
+                  "operation_ids": [
+                    "read-a"
+                  ],
+                  "target_scope_ids": [
+                    "scope-a"
+                  ],
+                  "origin": "selected",
+                  "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "safeguards": {
+                "public_web": "off",
+                "private_connection_ids": [],
+                "workspace_files": "none",
+                "code_execution": "off",
+                "code_egress": "none",
+                "code_destination_ids": [],
+                "external_effects": "none",
+                "optional_helpers": false,
+                "max_helpers": 0,
+                "max_parallel_helpers": 0,
+                "max_depth": 0,
+                "max_model_calls": 20,
+                "max_cost_microunits": 1000000,
+                "max_duration_seconds": 900,
+                "memory": "off",
+                "background_eligible": false
+              },
+              "policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "foundation_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "denial_generation": 1,
+              "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            "execution": {
+              "tenant_id": "tenant-a",
+              "application_project_id": "project-a",
+              "cloud_workspace_id": "workspace-a",
+              "run_id": "run-0",
+              "objective_revision": 1,
+              "input_revision_id": "synthetic-example",
+              "input_manifest_id": "synthetic-example",
+              "input_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "specification_id": null,
+              "specification_digest": null,
+              "environment_revision": null,
+              "execution_mode": "interactive",
+              "work_authorization_id": null,
+              "capability_binding_id": "capability-0",
+              "capability_binding_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "attachment": {
+              "tenant_id": "tenant-a",
+              "application_project_id": "project-a",
+              "cloud_workspace_id": "workspace-a",
+              "attachment_id": "attachment-1",
+              "revision": 2,
+              "agent_definition_id": "agent-a",
+              "agent_revision": 2,
+              "installation_ids": [
+                "tool-b"
+              ],
+              "safeguards": {
+                "public_web": "off",
+                "private_connection_ids": [],
+                "workspace_files": "none",
+                "code_execution": "off",
+                "code_egress": "none",
+                "code_destination_ids": [],
+                "external_effects": "none",
+                "optional_helpers": false,
+                "max_helpers": 0,
+                "max_parallel_helpers": 0,
+                "max_depth": 0,
+                "max_model_calls": 20,
+                "max_cost_microunits": 1000000,
+                "max_duration_seconds": 900,
+                "memory": "off",
+                "background_eligible": false
+              },
+              "is_default": false,
+              "state": "active",
+              "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "tool_selections": [
+                {
+                  "installation_id": "tool-b",
+                  "component_id": "component",
+                  "operation_ids": [
+                    "read-b"
+                  ],
+                  "target_scope_ids": [
+                    "scope-a"
+                  ],
+                  "connection_binding": null
+                }
+              ]
+            },
+            "capability": {
+              "tenant_id": "tenant-a",
+              "application_project_id": "project-a",
+              "cloud_workspace_id": "workspace-a",
+              "binding_id": "capability-1",
+              "selection_revision": 4,
+              "attachment_id": "attachment-1",
+              "attachment_revision": 2,
+              "agent_definition_id": "agent-a",
+              "agent_revision": 2,
+              "principal_id": "principal-a",
+              "effective_capabilities": [
+                {
+                  "installation_id": "tool-b",
+                  "installation_revision": 1,
+                  "component_id": "component",
+                  "configuration_revision": 1,
+                  "connection_id": null,
+                  "operation_ids": [
+                    "read-b"
+                  ],
+                  "target_scope_ids": [
+                    "scope-a"
+                  ],
+                  "origin": "selected",
+                  "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              ],
+              "safeguards": {
+                "public_web": "off",
+                "private_connection_ids": [],
+                "workspace_files": "none",
+                "code_execution": "off",
+                "code_egress": "none",
+                "code_destination_ids": [],
+                "external_effects": "none",
+                "optional_helpers": false,
+                "max_helpers": 0,
+                "max_parallel_helpers": 0,
+                "max_depth": 0,
+                "max_model_calls": 20,
+                "max_cost_microunits": 1000000,
+                "max_duration_seconds": 900,
+                "memory": "off",
+                "background_eligible": false
+              },
+              "policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "foundation_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "denial_generation": 1,
+              "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            },
+            "execution": {
+              "tenant_id": "tenant-a",
+              "application_project_id": "project-a",
+              "cloud_workspace_id": "workspace-a",
+              "run_id": "run-1",
+              "objective_revision": 1,
+              "input_revision_id": "synthetic-example",
+              "input_manifest_id": "synthetic-example",
+              "input_manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "specification_id": null,
+              "specification_digest": null,
+              "environment_revision": null,
+              "execution_mode": "interactive",
+              "work_authorization_id": null,
+              "capability_binding_id": "capability-1",
+              "capability_binding_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          }
+        ]
+      },
+      "mutations": [],
+      "errors": []
+    },
+    {
+      "name": "attachment-tenant_id",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "attachment",
+            "tenant_id"
+          ],
+          "value": "foreign"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_SCOPE"
+      ]
+    },
+    {
+      "name": "attachment-application_project_id",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "attachment",
+            "application_project_id"
+          ],
+          "value": "foreign"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_SCOPE"
+      ]
+    },
+    {
+      "name": "attachment-cloud_workspace_id",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "attachment",
+            "cloud_workspace_id"
+          ],
+          "value": "foreign"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_SCOPE"
+      ]
+    },
+    {
+      "name": "capability-tenant_id",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "capability",
+            "tenant_id"
+          ],
+          "value": "foreign"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_SCOPE"
+      ]
+    },
+    {
+      "name": "capability-application_project_id",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "capability",
+            "application_project_id"
+          ],
+          "value": "foreign"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_SCOPE"
+      ]
+    },
+    {
+      "name": "capability-cloud_workspace_id",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "capability",
+            "cloud_workspace_id"
+          ],
+          "value": "foreign"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_SCOPE"
+      ]
+    },
+    {
+      "name": "execution-tenant_id",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "execution",
+            "tenant_id"
+          ],
+          "value": "foreign"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_SCOPE"
+      ]
+    },
+    {
+      "name": "execution-application_project_id",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "execution",
+            "application_project_id"
+          ],
+          "value": "foreign"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_SCOPE"
+      ]
+    },
+    {
+      "name": "execution-cloud_workspace_id",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "execution",
+            "cloud_workspace_id"
+          ],
+          "value": "foreign"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_SCOPE"
+      ]
+    },
+    {
+      "name": "selection-tenant_id",
+      "mutations": [
+        {
+          "path": [
+            "selection",
+            "tenant_id"
+          ],
+          "value": "foreign"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_SCOPE"
+      ]
+    },
+    {
+      "name": "selection-application_project_id",
+      "mutations": [
+        {
+          "path": [
+            "selection",
+            "application_project_id"
+          ],
+          "value": "foreign"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_SCOPE"
+      ]
+    },
+    {
+      "name": "selection-cloud_workspace_id",
+      "mutations": [
+        {
+          "path": [
+            "selection",
+            "cloud_workspace_id"
+          ],
+          "value": "foreign"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_SCOPE"
+      ]
+    },
+    {
+      "name": "principal-tenant_id",
+      "mutations": [
+        {
+          "path": [
+            "principal",
+            "tenant_id"
+          ],
+          "value": "foreign"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_SCOPE"
+      ]
+    },
+    {
+      "name": "principal-application_project_id",
+      "mutations": [
+        {
+          "path": [
+            "principal",
+            "application_project_id"
+          ],
+          "value": "foreign"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_SCOPE"
+      ]
+    },
+    {
+      "name": "principal-cloud_workspace_id",
+      "mutations": [
+        {
+          "path": [
+            "principal",
+            "cloud_workspace_id"
+          ],
+          "value": "foreign"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_SCOPE"
+      ]
+    },
+    {
+      "name": "agent-tenant_id",
+      "mutations": [
+        {
+          "path": [
+            "agent",
+            "tenant_id"
+          ],
+          "value": "foreign"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_SCOPE"
+      ]
+    },
+    {
+      "name": "agent-application_project_id",
+      "mutations": [
+        {
+          "path": [
+            "agent",
+            "application_project_id"
+          ],
+          "value": "foreign"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_SCOPE"
+      ]
+    },
+    {
+      "name": "capability-selection_revision",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "capability",
+            "selection_revision"
+          ],
+          "value": 99
+        }
+      ],
+      "errors": [
+        "WORKSPACE_BINDING_JOIN"
+      ]
+    },
+    {
+      "name": "capability-attachment_id",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "capability",
+            "attachment_id"
+          ],
+          "value": "other"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_BINDING_JOIN"
+      ]
+    },
+    {
+      "name": "capability-attachment_revision",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "capability",
+            "attachment_revision"
+          ],
+          "value": 99
+        }
+      ],
+      "errors": [
+        "WORKSPACE_BINDING_JOIN"
+      ]
+    },
+    {
+      "name": "capability-agent_definition_id",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "capability",
+            "agent_definition_id"
+          ],
+          "value": "other"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_BINDING_JOIN"
+      ]
+    },
+    {
+      "name": "capability-agent_revision",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "capability",
+            "agent_revision"
+          ],
+          "value": 99
+        }
+      ],
+      "errors": [
+        "WORKSPACE_BINDING_JOIN"
+      ]
+    },
+    {
+      "name": "capability-principal_id",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "capability",
+            "principal_id"
+          ],
+          "value": "other"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_BINDING_JOIN"
+      ]
+    },
+    {
+      "name": "attachment-agent_definition_id",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "attachment",
+            "agent_definition_id"
+          ],
+          "value": "other"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_BINDING_JOIN"
+      ]
+    },
+    {
+      "name": "attachment-agent_revision",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "attachment",
+            "agent_revision"
+          ],
+          "value": 99
+        }
+      ],
+      "errors": [
+        "WORKSPACE_BINDING_JOIN"
+      ]
+    },
+    {
+      "name": "execution-capability_binding_id",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "execution",
+            "capability_binding_id"
+          ],
+          "value": "other"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_BINDING_JOIN"
+      ]
+    },
+    {
+      "name": "execution-capability_binding_digest",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "execution",
+            "capability_binding_digest"
+          ],
+          "value": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_BINDING_JOIN"
+      ]
+    },
+    {
+      "name": "attachment-inactive",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "attachment",
+            "state"
+          ],
+          "value": "blocked"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_BINDING_INACTIVE"
+      ]
+    },
+    {
+      "name": "agent-inactive",
+      "mutations": [
+        {
+          "path": [
+            "agent",
+            "state"
+          ],
+          "value": "disabled"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_BINDING_INACTIVE"
+      ]
+    },
+    {
+      "name": "other-attachment-tool-not-inherited",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "capability",
+            "effective_capabilities",
+            0,
+            "installation_id"
+          ],
+          "value": "tool-b"
+        }
+      ],
+      "errors": [
+        "WORKSPACE_TOOL_INTERSECTION"
+      ]
+    },
+    {
+      "name": "operation-not-unioned",
+      "mutations": [
+        {
+          "path": [
+            "bindings",
+            0,
+            "capability",
+            "effective_capabilities",
+            0,
+            "operation_ids"
+          ],
+          "value": [
+            "read-a",
+            "read-b"
+          ]
+        }
+      ],
+      "errors": [
+        "WORKSPACE_TOOL_INTERSECTION"
+      ]
     }
   ]
 }

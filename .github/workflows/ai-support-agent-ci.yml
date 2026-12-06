@@ -159,6 +159,11 @@ jobs:
           package-manager-cache: false
       - name: Install pinned npm
         run: npm install --global npm@11.20.0
+      - name: Install Temporal Go toolchain
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: "1.26.11"
+          cache: false
       - name: Install all locked component dependencies
         working-directory: agents/agent-execution-platform
         run: make sync

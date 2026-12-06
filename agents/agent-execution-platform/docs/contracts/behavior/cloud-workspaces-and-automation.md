@@ -1,6 +1,7 @@
 # Cloud workspaces, sustained work and automations
 
 > Active design revision 2026-11-25. Runtime qualification remains not-run.
+> ASA/AEP ownership amendment: 2026-12-04.
 
 Edition 1.37 with edition 1.38 authoring/boundary refinement · selected product design · application delivery **not-started** ·
 runtime qualification **not-run**. This topic extends the shared AEP platform;
@@ -34,6 +35,7 @@ maps this design into W-01–W-08 and identifies unmaterialized wire contracts.
 - [Operations and acceptance](#operations-and-acceptance)
 - [Workspace tools and agent-first entry — edition 1.38](#workspace-tools-and-agent-first-entry--edition-138)
 - [Minimum authoring dependency closure — edition 1.41](#minimum-authoring-dependency-closure--edition-141)
+  - [Private text upload and immutable revision contract](#private-text-upload-and-immutable-revision-contract)
 - [Current contract completion](#current-contract-completion)
 
 ## Two product areas
@@ -54,8 +56,10 @@ aggregates only currently readable work and attention items from both areas.
 
 The existing `support_agent` and `project_run` protocol identifiers retain their
 meanings; “AI Support Agent” is the human-facing name. A general task has no Case.
-A support Case has a linked Run and its existing support rules; a workspace link
-is optional and cannot bypass case/source access or verified case closure.
+A support Case starts without a Run. ASA may later request an admitted
+investigation through AEP's API; its nullable current Run binding and retained
+history follow the [ASA/AEP boundary](asa-aep-api-boundary.md). A workspace link
+is optional and cannot bypass Case/source access or verified Case closure.
 Unavailable support connectors or case permissions must leave general execution
 usable. The ASA section remains discoverable without exposing unauthorized
 content. General work does not require a support ticket, Case, Jira or Slack.
@@ -69,8 +73,9 @@ flowchart TB
   WS --> Auto[Versioned automations]
   Inputs --> Run[Bounded durable Runs]
   Auto --> Run
-  Support --> Case[Support Case and investigation]
-  Case --> Run
+  Support --> Case[ASA ticket API and CaseWorkflow]
+  Case -->|Later authorized investigation intent| AEP[AEP Run admission API]
+  AEP --> Run
   Run --> Control[Shared API, Temporal and admission owners]
   Control --> Runtime[Trusted C-21 agent runtime]
   Control --> Sandbox[Isolated C-33 working copies]
@@ -197,13 +202,39 @@ separate claim requiring provider evidence.
 
 ### Handle support
 
-Users enter AI Support Agent to open or investigate a Case. Its domain workflow
-creates the linked Run, supplies support context/skills and retains support
-review, remediation and closure policy. Sharing a workspace artifact into a Case
+Users enter AI Support Agent to open and contribute to a Case, without agent,
+team or model selectors. Intake and reopen persist the ticket and its
+CaseWorkflow command/start intent, with no Run, runtime allocation or execution
+reservation. ASA decides when an investigation is needed and selects approved
+support definitions then; missing configuration blocks investigation, not intake.
+Its backend persists a scoped investigation intent and calls AEP's API, which
+deduplicates the admitted command and returns the Run resource. ASA cannot write
+AEP tables or start its scheduler/workflows directly. Support review, remediation
+and evidence-based closure remain ASA-owned; Run completion cannot resolve a
+Case automatically. Sharing a workspace artifact into a Case
 requires both source and Case permission; no content is copied into shared
 memory merely because both areas use AEP.
 
 ## Workspace and execution model
+
+The first metadata transaction creates an active, private workspace owned by the
+current principal. Its input head and accepted specification head are null;
+lifecycle and membership revisions are zero. Capability selection starts at
+revision one with empty `installation_ids` and `tool_selections` and denial
+generation zero. Its digest is SHA-256 of canonical JSON for the complete
+`WorkspaceCapabilitySelection` object excluding `digest`. Persist the workspace,
+initial owner membership, selection, admission receipt and audit/outbox together.
+Creation starts no Run, attaches no agent and creates no file or accepted input.
+
+Current project workspace permissions and private membership are both required
+for content reads; project administration alone grants no private visibility.
+Current create authority precedes exact retry replay, and expiry or revocation
+cannot be bypassed by waiting on admission locks. Creation does not advance an
+authorization epoch. The initial metadata UI is an inline AEP project panel using
+the existing session client, independent read/create gates and scoped uncertainty
+markers. Navigation and access refresh cannot turn an unknown create outcome into
+permission to create again. Payloads remain editor-local; retries are explicit
+and bounded, with no automatic replay or browser persistence.
 
 Use `CloudWorkspace` for the durable aggregate. The existing `WorkspaceIdentity`
 continues to identify a C-33 execution sandbox and is never repurposed. Persistent
@@ -733,6 +764,45 @@ intent/mode and binds one Run even when retried with a new transport key. Change
 intent needs a new reviewed start receipt, never an implicit background upgrade.
 UploadAdmission retains the immutable admitted request and principal; content and
 completion compare size/digest/type/expiry before ready files enter the manifest.
+
+### Private text upload and immutable revision contract
+
+`UploadAdmission.ready_artifact` is required and nullable. Only `state: ready`
+exposes both a non-null `file_id` and the existing `Artifact` shape; every other
+state exposes null for both. The server binds `file_id` to its trusted file record
+and requires `ready_artifact.artifact_id == staging_artifact_id`. Tenant/project,
+digest, size, media type, classification and lineage must agree with the immutable
+admission and custody records. Shape validation is not proof of this custody
+binding. Promotion retains the original bytes and artifact identity.
+
+For workspace uploads, `Artifact.object_version` is an opaque application
+identity. Its private immutable custody record selects one real non-null storage
+VersionId. Provider version identifiers, keys, endpoints, bucket names and
+credentials never enter public records. Initial support admits only the same
+owner's original private text uploads in the same workspace; it grants no sharing,
+archive/PDF extraction, specification acceptance, execution or scanner
+qualification.
+
+`POST /workspaces/{workspace_id}/revisions` publishes a complete successor
+manifest under expected-head CAS. PostgreSQL retains the canonical manifest bytes
+once, their SHA-256, an opaque `manifest_artifact_id`, the immutable revision, file
+references, head update, quota charge, receipt and audit/outbox atomically.
+`manifest_artifact_id` identifies the database manifest; it is not a new Artifact
+kind, an Artifact reference or a storage locator. There is no second remote
+manifest write. All entries must exactly match trusted file/artifact, digest,
+size, classification and lineage records, including totals and normalized paths.
+Lost CAS creates no manifest or manifest charge; already uploaded files remain
+staged. Charge each retained file object and canonical manifest once, retaining
+historical references and charges. Quota pressure never deletes history.
+
+`GET /workspaces/{workspace_id}/revisions/{revision_id}` returns
+`WorkspaceRevision`, with no query parameters or mutation effects. It rechecks
+current project read permission, private ownership and original source entitlement
+for every manifest entry, denying the whole response if any entry is inaccessible.
+`GET /workspaces/{workspace_id}/files` retains only `limit` and `cursor` query
+parameters; file-content GET retains no query parameters. Admission expiry prevents
+new custody and first publication, but does not expire committed files or prevent
+their reuse in successor manifests.
 
 ## Current contract completion
 

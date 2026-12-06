@@ -1,0 +1,331 @@
+import { QueryClient } from "@tanstack/react-query";
+import { afterEach, expect, it } from "vitest";
+import { createSessionClient } from "./session";
+import type { ModelCredentialTarget } from "./session";
+import { federationJson, federationSession } from "../test/federation-fixtures";
+
+const clients: ReturnType<typeof createSessionClient>[] = [];
+const caches: QueryClient[] = [];
+async function setup() {
+  const queries = new QueryClient();
+  caches.push(queries);
+  let view = federationSession([
+    "tenant.credentials.manage",
+    "tenant.federation.manage",
+  ]);
+  view.project_permissions = {
+    application_project_id: "project-one",
+    authorization_revision: 1,
+    permissions: [
+      "project.credentials.manage",
+      "project.workspaces.read",
+      "project.workspaces.write",
+    ],
+  };
+  const client = createSessionClient(queries, async () => federationJson(view));
+  clients.push(client);
+  await client.bootstrap("project-one");
+  return {
+    client,
+    view,
+    replace: (next: typeof view) => {
+      view = next;
+    },
+  };
+}
+afterEach(() => {
+  clients.splice(0).forEach((c) => c.dispose());
+  caches.splice(0).forEach((c) => c.clear());
+});
+const tenant: ModelCredentialTarget = {
+  owner: "tenant",
+  connectionId: "connection-one",
+};
+const project: ModelCredentialTarget = {
+  owner: "project",
+  projectId: "project-one",
+  connectionId: "connection-one",
+};
+const key = "original-operation-key";
+
+it("permits an unpublished ready upload to expire without claiming publication", async () => {
+  const { client } = await setup();
+  const attempt = client.beginWorkspaceUpload(
+    "workspace-one",
+    key,
+    "a".repeat(64),
+  );
+  client.recordWorkspaceUpload("workspace-one", attempt.operation, {
+    uploadId: "upload-one",
+    phase: "ready",
+  });
+  client.recordWorkspaceUpload("workspace-one", attempt.operation, {
+    uploadId: "upload-one",
+    phase: "uploaded",
+  });
+  expect(client.workspaceUpload("workspace-one")?.phase).toBe("ready");
+  client.recordWorkspaceUpload("workspace-one", attempt.operation, {
+    uploadId: "upload-one",
+    phase: "expired",
+  });
+  expect(client.workspaceUpload("workspace-one")?.phase).toBe("expired");
+  expect(client.workspacePublication("workspace-one")).toBeNull();
+  client.resolveWorkspaceUpload("workspace-one", attempt.operation, "terminal");
+  expect(client.workspaceUpload("workspace-one")).toBeNull();
+});
+it("rotates a completion key only after the exact confirmed scanning receipt", async () => {
+  const { client } = await setup();
+  const attempt = client.beginWorkspaceUpload(
+    "workspace-one",
+    key,
+    "a".repeat(64),
+  );
+  const original = "original-completion-key",
+    next = "next-completion-key";
+  client.recordWorkspaceUpload("workspace-one", attempt.operation, {
+    uploadId: "upload-one",
+    phase: "completion_unknown",
+    completionKey: original,
+  });
+  client.recordWorkspaceUpload("workspace-one", attempt.operation, {
+    uploadId: "upload-one",
+    phase: "scanning",
+  });
+  client.recordWorkspaceUpload("workspace-one", attempt.operation, {
+    uploadId: "upload-one",
+    phase: "completion_unknown",
+    completionKey: next,
+  });
+  expect(client.workspaceUpload("workspace-one")).toMatchObject({
+    phase: "completion_unknown",
+    completionKey: original,
+  });
+  client.recordWorkspaceUpload("workspace-one", attempt.operation, {
+    uploadId: "upload-one",
+    phase: "scanning",
+    receiptKey: original,
+  });
+  expect(client.workspaceUpload("workspace-one")?.phase).toBe("scanning");
+  client.recordWorkspaceUpload("workspace-one", attempt.operation, {
+    uploadId: "upload-one",
+    phase: "completion_unknown",
+    completionKey: next,
+  });
+  expect(client.workspaceUpload("workspace-one")).toMatchObject({
+    phase: "completion_unknown",
+    completionKey: next,
+    previousCompletionKey: original,
+  });
+});
+
+it.each(["uploaded", "scanning"] as const)(
+  "retains the old completion key while an explicit current %s observation permits same-upload recovery",
+  async (phase) => {
+    const { client } = await setup();
+    const attempt = client.beginWorkspaceUpload(
+      "workspace-one",
+      key,
+      "a".repeat(64),
+    );
+    client.recordWorkspaceUpload("workspace-one", attempt.operation, {
+      uploadId: "upload-one",
+      phase: "completion_unknown",
+      completionKey: "lost-completion-key",
+    });
+    client.recordWorkspaceUpload("workspace-one", attempt.operation, {
+      uploadId: "upload-one",
+      phase,
+      observed: true,
+    });
+    client.recordWorkspaceUpload("workspace-one", attempt.operation, {
+      uploadId: "upload-one",
+      phase: "completion_unknown",
+      completionKey: "fresh-completion-key",
+    });
+    expect(client.workspaceUpload("workspace-one")).toMatchObject({
+      uploadId: "upload-one",
+      intentDigest: "a".repeat(64),
+      operationKey: key,
+      completionKey: "fresh-completion-key",
+      previousCompletionKey: "lost-completion-key",
+      phase: "completion_unknown",
+    });
+  },
+);
+
+it("keeps model outcomes in the current owner scope and independently requires credential permission", async () => {
+  const { client, view } = await setup();
+  const t = client.beginModelCredentialAttempt(tenant, key, 2);
+  const p = client.beginModelCredentialAttempt(project, key, 3);
+  expect(t).not.toBe(p);
+  expect(
+    client.modelCredentialAttempt({ ...project, projectId: "foreign" }),
+  ).toBeNull();
+  view.governance_permissions = [];
+  await client.bootstrap("project-one");
+  expect(client.modelCredentialAttempt(tenant)).toBeNull();
+  expect(() => client.beginModelCredentialAttempt(tenant, key, 1)).toThrow();
+  expect(client.modelCredentialAttempt(project)).toBe(p);
+  view.governance_permissions = ["tenant.credentials.manage"];
+  await client.bootstrap("project-one");
+  expect(client.modelCredentialAttempt(tenant)).toBe(t);
+});
+it("preserves exact model key and revision, fences stale callbacks, and retains terminal custody metadata", async () => {
+  const { client } = await setup();
+  const attempt = client.beginModelCredentialAttempt(project, key, 7);
+  client.recordModelCredentialOperation(project, Symbol(), {
+    operationId: "wrong",
+    state: "succeeded",
+  });
+  expect(client.modelCredentialAttempt(project)).toBe(attempt);
+  client.recordModelCredentialOperation(project, attempt.operation, {
+    operationId: "operation-one",
+    state: "accepted",
+  });
+  client.recordModelCredentialOperation(project, attempt.operation, {
+    operationId: "different",
+    state: "failed",
+  });
+  expect(client.modelCredentialAttempt(project)?.state).toBe("accepted");
+  client.recordModelCredentialOperation(project, attempt.operation, {
+    operationId: "operation-one",
+    state: "reconciliation_required",
+  });
+  client.recordModelCredentialOperation(project, attempt.operation, {
+    operationId: "operation-one",
+    state: "accepted",
+  });
+  expect(client.modelCredentialAttempt(project)?.state).toBe(
+    "reconciliation_required",
+  );
+  client.recordModelCredentialOperation(project, attempt.operation, {
+    operationId: "operation-one",
+    state: "succeeded",
+  });
+  client.recordModelCredentialOperation(project, attempt.operation, {
+    operationId: "operation-one",
+    state: "failed",
+  });
+  await client.bootstrap("project-one");
+  expect(client.modelCredentialAttempt(project)).toMatchObject({
+    operationKey: key,
+    revision: 7,
+    state: "succeeded",
+    operationId: "operation-one",
+  });
+  expect(() =>
+    client.beginModelCredentialAttempt(project, "replacement-operation-key", 8),
+  ).toThrow();
+  expect(Object.keys(client.modelCredentialAttempt(project)!)).toEqual([
+    "operation",
+    "operationKey",
+    "revision",
+    "operationId",
+    "state",
+  ]);
+  await client.logout();
+  await client.bootstrap("project-one");
+  expect(client.modelCredentialAttempt(project)).toBeNull();
+  client.beginModelCredentialAttempt(project, key, 8);
+  client.dispose();
+  await client.bootstrap("project-one");
+  expect(client.modelCredentialAttempt(project)).toBeNull();
+});
+it.each([0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, NaN])(
+  "rejects invalid credential revision %s",
+  async (revision) => {
+    const { client } = await setup();
+    expect(() =>
+      client.beginModelCredentialAttempt(project, key, revision),
+    ).toThrow();
+  },
+);
+it.each(["short", "original-operation-key\n", "original-operation/key"])(
+  "rejects invalid opaque key %s",
+  async (invalid) => {
+    const { client } = await setup();
+    expect(() =>
+      client.beginModelCredentialAttempt(project, invalid, 1),
+    ).toThrow();
+  },
+);
+it("hides all outcomes from a different principal or tenant and preserves independent federation behavior", async () => {
+  const { client, view } = await setup();
+  const model = client.beginModelCredentialAttempt(tenant, key, 1);
+  const federation = client.beginFederationUpload("provider-one", key);
+  view.principal_id = "other-person";
+  await client.bootstrap("project-one");
+  expect(client.modelCredentialAttempt(tenant)).toBeNull();
+  expect(client.federationUpload("provider-one")).toBeNull();
+  view.principal_id = "person-one";
+  view.tenant_id = "other-tenant";
+  await client.bootstrap("project-one");
+  expect(client.modelCredentialAttempt(tenant)).toBeNull();
+  view.tenant_id = "tenant-one";
+  await client.bootstrap("project-one");
+  expect(client.modelCredentialAttempt(tenant)).toBe(model);
+  client.recordFederationGeneration("provider-one", federation.operation, 2);
+  client.resolveFederationUpload("provider-one", federation.operation);
+  expect(client.federationUpload("provider-one")).toBeNull();
+  expect(client.modelCredentialAttempt(tenant)).toBe(model);
+});
+it("retains file uncertainty without bodies, ignores an older response, and separates readiness from publication", async () => {
+  const { client } = await setup();
+  const attempt = client.beginWorkspaceUpload(
+    "workspace-one",
+    key,
+    "a".repeat(64),
+  );
+  client.recordWorkspaceUpload("workspace-one", attempt.operation, {
+    uploadId: "upload-one",
+    phase: "admitted",
+  });
+  client.recordWorkspaceUpload("workspace-one", attempt.operation, {
+    uploadId: "upload-one",
+    phase: "content_unknown",
+    contentKey: "original-content-key",
+  });
+  client.recordWorkspaceUpload("workspace-one", attempt.operation, {
+    uploadId: "upload-one",
+    phase: "admitted",
+  });
+  expect(client.workspaceUpload("workspace-one")?.phase).toBe(
+    "content_unknown",
+  );
+  await client.bootstrap("project-one");
+  expect(client.workspaceUpload("workspace-one")?.phase).toBe(
+    "content_unknown",
+  );
+  expect(() =>
+    client.beginWorkspaceUpload("workspace-one", key, "a".repeat(64)),
+  ).toThrow();
+  client.recordWorkspaceUpload("workspace-one", attempt.operation, {
+    uploadId: "upload-one",
+    phase: "ready",
+  });
+  expect(client.workspacePublication("workspace-one")).toBeNull();
+  const publication = client.beginWorkspacePublication(
+    "workspace-one",
+    "original-publication-key",
+    null,
+    "b".repeat(64),
+  );
+  client.resolveWorkspacePublication("workspace-one", Symbol());
+  expect(client.workspacePublication("workspace-one")).toBe(publication);
+  client.resolveWorkspacePublication("workspace-one", publication.operation);
+  client.resolveWorkspaceUpload(
+    "workspace-one",
+    attempt.operation,
+    "published",
+  );
+  const next = client.beginWorkspaceUpload(
+    "workspace-one",
+    key,
+    "c".repeat(64),
+  );
+  client.recordWorkspaceUpload("workspace-one", attempt.operation, {
+    uploadId: "old-upload",
+    phase: "ready",
+  });
+  expect(client.workspaceUpload("workspace-one")).toBe(next);
+});

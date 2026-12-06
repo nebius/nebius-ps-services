@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "rule": "Packages are dependency ordered capability slices. conformance_obligations assigns exactly one first implementation/test owner to every acceptance ID; later packages inherit unfinished obligations. completion_checks are scoped, executable package exit criteria, not a claim that the complete referenced acceptance scenario passed. Bootstrap minimal platform/data/lifecycle dependencies when first needed. Never defer security to the end or enable an unqualified capability. Development phases 1-7 map to W-01-W-07; W-08 spans interim candidate milestone 8A and production qualification/launch 8B. Phase 0 is an operator-supplied Dev infrastructure prerequisite outside AEP design/implementation scope, not a package or installer stage. The operator supplies production infrastructure after 8A. Each phase retains scoped exit evidence and lessons, repairs affected contracts/implementation and reruns invalidated checks before the next phase starts. Early deployed slices use the declared application integration harness and real implemented components; full-baseline release/plan validators stay unchanged. Fixture setup is not product import, installation or activation evidence.",
+  "rule": "Packages are dependency ordered capability slices. conformance_obligations assigns exactly one first implementation/test owner to every acceptance ID; later packages inherit unfinished obligations. completion_checks are scoped, executable package exit criteria, not a claim that the complete referenced acceptance scenario passed. Bootstrap minimal platform/data/lifecycle dependencies when first needed. Never defer security to the end or enable an unqualified capability. Development phases 1-7 map to W-01-W-07; W-08 spans interim candidate milestone 8A and production qualification/launch 8B. Phase 0 is an operator-supplied Dev infrastructure prerequisite outside AEP design/implementation scope, not a package or installer stage. The operator supplies production infrastructure after 8A. Each phase retains scoped exit evidence and lessons, repairs affected contracts/implementation and reruns invalidated checks before the next phase starts. Early deployed slices use the declared application integration harness and real implemented components; full-baseline release/plan validators stay unchanged. Fixture setup is not product import, installation or activation evidence. The selected combined ASA/AEP chart, exclusive standard Helm/Flux delivery, finite product lifecycle operations and original installation/recovery producer remain within the current 190 slices. Only the optional cxcli wizard/catalog adapter follows completion; W-08 must qualify delivery without it. Existing component chart/catalog proof is predecessor evidence until coordinated W-01 materialization.",
   "packages": [
     {
       "id": "W-01",
@@ -193,7 +193,7 @@
             "CAP-08",
             "CAP-09"
           ],
-          "required_evidence": "Executable identity, transaction/RLS, idempotency, strict schema and role-closure foundation tests. Use real PostgreSQL transactions for isolation/concurrency. Exercise implemented authentication, admission and admin-domain boundaries; unimplemented routes fail closed. This does not pass the complete later admin/task/API journeys. From a clean-checkout harness deployment, authenticate through the actual implemented API and independently verify a durable admitted/pending request; workflow completion is not claimed. Compile TenantBudgetPolicy with finite disjoint domain allocations and exact revision/digest binding. Freeze and verify readiness inputs I-01, I-02, I-04 before their declared boundaries; use the existing qualification gates and preserve not-run status until executed. Establish the web-ui.md frontend foundation: exact toolchain/dependency pins, generated OpenAPI client and runtime event validation, session/CSRF integration, scope-bound Query lifecycle, design tokens and a local test harness. Exercise malformed-event rejection and scope/logout cache clearing against the implemented API contracts. This foundation is not complete UI-01–UI-12 or Q-WEB-UI qualification."
+          "required_evidence": "Executable identity, transaction/RLS, idempotency, strict schema and role-closure foundation tests. Use real PostgreSQL transactions for isolation/concurrency. Exercise implemented authentication, admission and admin-domain boundaries; unimplemented routes fail closed. This does not pass the complete later admin/task/API journeys. From a clean-checkout harness deployment, authenticate through the actual implemented API and independently verify a durable admitted/pending request; workflow completion is not claimed. Compile TenantBudgetPolicy with finite disjoint domain allocations and exact revision/digest binding. Freeze and verify readiness inputs I-01, I-02, I-04 before their declared boundaries; use the existing qualification gates and preserve not-run status until executed. Establish the web-ui.md frontend foundation: exact toolchain/dependency pins, generated OpenAPI client and runtime event validation, session/CSRF integration, scope-bound Query lifecycle, design tokens and a local test harness. Exercise malformed-event rejection and scope/logout cache clearing against the implemented API contracts. This foundation is not complete UI-01\u2013UI-12 or Q-WEB-UI qualification."
         },
         {
           "id": "W-01-C2",
@@ -206,7 +206,7 @@
             "P-48",
             "OBS-01"
           ],
-          "required_evidence": "Build the deterministic configuration compiler, read-only plan/ownership checks and signature verifier against complete pinned synthetic release inputs, retaining rejection of missing baseline workloads, altered bytes and foreign ownership. Separately, the declared nonproduction integration harness renders and invokes implemented foundation phase handlers with real built artifacts and complete fixture prerequisites. Observe their actual postconditions without manually pre-satisfying the transition being tested. Fixture metadata is not an incomplete product ReleaseManifest or compiled plan. Complete family/profile installation and configuration activation remain inherited release obligations."
+          "required_evidence": "Build the deterministic configuration compiler, read-only plan/ownership checks and signature verifier against complete pinned synthetic release inputs, retaining rejection of missing baseline workloads, altered bytes and foreign ownership. Separately, the declared nonproduction integration harness renders and invokes implemented foundation phase handlers with real built artifacts and complete fixture prerequisites. Observe their actual postconditions without manually pre-satisfying the transition being tested. Fixture metadata is not an incomplete product ReleaseManifest or compiled plan. Complete family/profile installation and configuration activation remain inherited release obligations. Materialize combined-chart values/profiles, artifact/workload/ownership joins, release semantics and Helm/Flux lifecycle delivery contracts with matching validators and fixtures; retain original component proof boundaries."
         },
         {
           "id": "W-01-C3",
@@ -603,7 +603,7 @@
             "OBS-02",
             "OBS-08"
           ],
-          "required_evidence": "Qualify the exact Temporal authorization/RPC boundary before worker access. Install and interrupt the slice’s actual schema/bootstrap/worker phases; test a supported retained-worker edge. Independently query one API-to-workflow-to-service-effect metric/log/trace/dashboard/alert path, including remote telemetry outage and bounded degradation. All-release and ephemeral-task tests remain open. Execute these implemented handlers through the declared integration harness; their scoped evidence does not claim complete-release installation or activation. Use the selected portable OSS/BYO exporter/backend registry. Apply distinct Nebius product/provider metric datasets only when that optional profile is selected. Preserve missing trace-retention, IAM and custody gates as not-run."
+          "required_evidence": "Qualify the exact Temporal authorization/RPC boundary before worker access. Install and interrupt the slice\u2019s actual schema/bootstrap/worker phases; test a supported retained-worker edge. Independently query one API-to-workflow-to-service-effect metric/log/trace/dashboard/alert path, including remote telemetry outage and bounded degradation. All-release and ephemeral-task tests remain open. Execute these implemented handlers through the declared integration harness; their scoped evidence does not claim complete-release installation or activation. Use the selected portable OSS/BYO exporter/backend registry. Apply distinct Nebius product/provider metric datasets only when that optional profile is selected. Preserve missing trace-retention, IAM and custody gates as not-run."
         },
         {
           "id": "W-02-C4",
@@ -683,7 +683,7 @@
             "AEP-04",
             "AEP-10"
           ],
-          "required_evidence": "Admit immutable configured-agent revisions and case-free Runs with no Jira, Slack or support bundle. Separately admit support intake with its exact linked Run/template/source bindings. Use real transactions to prove Run > agent > project selection, explicit denied/unavailable rejection, connection grants, policy digests and conserved budgets; defaults/restarts never mutate admitted selections or reset held/uncertain use. Observe scoped service-model gateway enforcement. Runtime dispatch, support outcome verification/closure and complete credential/agent lifecycle remain inherited by W-04/W-06; admission cannot pass complete AEP-01/AEP-02."
+          "required_evidence": "Admit immutable configured-agent revisions and case-free Runs with no Jira, Slack or support bundle. Persist support tickets independently with no Run, agent fields or execution reservations while AEP is unavailable. Separately admit on-demand ASA investigations through the shared AEP API with exact registered service, stored command, Run/template/source bindings and original human authority; prove no duplicate Run on lost replies or concurrent requests and preserve cancel-before-bind fences. Use real transactions to prove Run > agent > project selection, explicit denied/unavailable rejection, connection grants, policy digests and conserved budgets; defaults/restarts never mutate admitted selections or reset held/uncertain use. Observe scoped service-model gateway enforcement. Runtime dispatch, support outcome verification/closure and complete credential/agent lifecycle remain inherited by W-04/W-06; admission cannot pass complete AEP-01/AEP-02."
         },
         {
           "id": "W-02-C-CW",
@@ -1995,7 +1995,7 @@
             "IAM-25",
             "IAM-26"
           ],
-          "required_evidence": "Deliver hierarchical IAM and scoped project model administration with API/RLS/concurrency/browser/restore proof. Catalog/static fixtures alone cannot satisfy IAM-21–IAM-26."
+          "required_evidence": "Deliver hierarchical IAM and scoped project model administration with API/RLS/concurrency/browser/restore proof. Catalog/static fixtures alone cannot satisfy IAM-21\u2013IAM-26."
         },
         {
           "id": "W-06-C-GRA",
@@ -2428,7 +2428,7 @@
             "X-37",
             "X-38"
           ],
-          "required_evidence": "Build and install the complete selected release from a clean public checkout, exercise first/direct-Git activation, staged candidate isolation, upgrade/rollback eligibility, independent backup/key/denial recovery and uninstall preservation. Prove prior writers fenced/quiescent and verify exact authoritative postconditions; no manual pre-satisfaction of product steps. Freeze and verify readiness inputs I-06, I-07, I-09, I-10 before their declared boundaries; use the existing qualification gates and preserve not-run status until executed."
+          "required_evidence": "Build and install the complete selected release from a clean public checkout, exercise first/direct-Git activation, staged candidate isolation, upgrade/rollback eligibility, independent backup/key/denial recovery and uninstall preservation. Prove prior writers fenced/quiescent and verify exact authoritative postconditions; no manual pre-satisfaction of product steps. Freeze and verify readiness inputs I-06, I-07, I-09, I-10 before their declared boundaries; use the existing qualification gates and preserve not-run status until executed. Qualify standard Helm and Flux separately without cxcli, exclusive owner handoff, acyclic lifecycle startup, original inventory production/lost-response reconciliation, retained builds and actual cluster-loss reopening; preserve I-00\u2013I-10 and independent recovery evidence."
         },
         {
           "id": "W-08-C2",
@@ -2450,7 +2450,7 @@
           "acceptance_ids": [
             "X-09"
           ],
-          "required_evidence": "Apply release_gate to every acceptance record and compatibility gate for the exact candidate; inherit unfinished obligations from W-01–W-07. Record named implementation/operational owners, actual artifact/evidence references and every conditional exclusion. No unqualified baseline criterion or unresolved support requirement permits production activation."
+          "required_evidence": "Apply release_gate to every acceptance record and compatibility gate for the exact candidate; inherit unfinished obligations from W-01\u2013W-07. Record named implementation/operational owners, actual artifact/evidence references and every conditional exclusion. No unqualified baseline criterion or unresolved support requirement permits production activation."
         },
         {
           "id": "W-08-C4",
@@ -2564,7 +2564,7 @@
             "AEP-11",
             "AEP-12"
           ],
-          "required_evidence": "Close every complete applicable AEP-01–AEP-12 scenario for the exact release, including inherited general/support journeys, provider/credential lifecycle, tenant/project and runtime/workspace isolation, recovery and independently measured capacity. I-09 and AEP-12 require current dedicated-runtime/build demand and the declared supported load envelope, including the 10000-agent qualification target; historical pooled sizing and earlier scoped checks do not pass this gate. Retain failed/unrun evidence and the separate 8A/8B boundaries."
+          "required_evidence": "Close every complete applicable AEP-01\u2013AEP-12 scenario for the exact release, including inherited general/support journeys, provider/credential lifecycle, tenant/project and runtime/workspace isolation, recovery and independently measured capacity. I-09 and AEP-12 require current dedicated-runtime/build demand and the declared supported load envelope, including the 10000-agent qualification target; historical pooled sizing and earlier scoped checks do not pass this gate. Retain failed/unrun evidence and the separate 8A/8B boundaries."
         },
         {
           "id": "W-08-C-CW",
