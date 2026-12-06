@@ -17,6 +17,7 @@ protocol = cancellation.protocol
 def database(monkeypatch):
     owner = importlib.import_module("ai_support.db.migrate")
     monkeypatch.setattr(owner, "migrate_case_cancellation", lambda *_: None)
+    monkeypatch.setattr(owner, "migrate_extension_uploads", lambda *_: None)
     with cancellation.intake.connections.fixture.DatabaseFixture() as result:
         yield result
 

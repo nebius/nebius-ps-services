@@ -38,6 +38,7 @@ from ai_support.deployment_control.configuration_publication_migration import (
     migrate_configuration_publication,
 )
 from ai_support.deployment_control.migration import migrate_deployment_identity
+from ai_support.extensions.upload_migration import migrate_extension_uploads
 from ai_support.federation_drafts.activation_migration import migrate_federation_activation
 from ai_support.federation_drafts.credential_migration import migrate_federation_credentials
 from ai_support.federation_drafts.disablement_migration import migrate_federation_disablement
@@ -241,3 +242,4 @@ def migrate(database_urls, bindings):
                 migrate_model_connection_disablement(connection, ledger, runtime)
                 migrate_workspace_lifecycle(connection, ledger, runtime)
                 migrate_case_cancellation(connection, ledger, runtime)
+                migrate_extension_uploads(connection, ledger, runtime)

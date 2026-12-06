@@ -298,6 +298,7 @@ class SDKChildOwner:
     def run(self, module: str, payload: dict, end: float, fds: tuple[int, ...] = ()) -> ChildResult:
         if module not in {
             "ai_support.cloud_workspaces.custody",
+            "ai_support.extensions.upload_custody",
             "ai_support.local_operators.journal_storage",
         }:
             raise CustodyError("Invalid custody child")

@@ -6,9 +6,23 @@ import hashlib
 import os
 import stat
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
-from ai_support.cloud_workspaces.upload_types import IO_CHUNK_BYTES, VerifiedSpool
+IO_CHUNK_BYTES = 64 * 1024
+
+
+@dataclass(frozen=True, slots=True, repr=False, kw_only=True)
+class VerifiedSpool:
+    """API-owned O_RDONLY regular FD. Consumers use pread, preserving its offset.
+
+    The API seals input and owns closing/unlinking it. Adapters independently
+    validate content/descriptor identity and never close the supplied FD.
+    """
+
+    fd: int
+    sha256: str
+    bytes: int
 
 
 class Spool:

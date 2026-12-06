@@ -23,7 +23,8 @@ from botocore.exceptions import ClientError
 from tests.integration.test_workspace_custody_wire import deadline, destination
 
 from ai_support.cloud_workspaces.custody import ObjectStoreBinding, S3Custody
-from ai_support.cloud_workspaces.upload_types import VerifiedSpool, WriteIntent
+from ai_support.cloud_workspaces.upload_types import WriteIntent
+from ai_support.upload_spool import VerifiedSpool
 
 pytestmark = pytest.mark.local_network
 

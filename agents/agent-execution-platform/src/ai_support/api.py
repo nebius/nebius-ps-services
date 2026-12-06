@@ -123,6 +123,7 @@ class Settings(BaseModel):
     workspace_object_store: dict[str, object] | None = None
     workspace_scanner: dict[str, object] | None = None
     workspace_storage_quota_bytes: StrictInt | None = None
+    extension_quarantine: dict[str, object] | None = None
 
 
 def problem(status, *, contract_mismatch=False):
@@ -238,6 +239,12 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
         config.public_origin,
     )
     task_permissions = TaskPermissions(domain)
+    from ai_support.extensions.upload_runtime import configure as configure_extensions
+    from ai_support.extensions.upload_runtime import install_routes as install_extension_uploads
+
+    extension_uploads = configure_extensions(
+        config.extension_quarantine, domain, config.public_origin
+    )
     issuer = IssuerHTTP(oidc_http, resolve_host)
     authentication = Authentication(domain, issuer, credentials, config.public_origin)
     federation_testing = FederationTesting(
@@ -261,6 +268,8 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
             cancel_event.set()
             if uploads is not None:
                 await run_in_threadpool(uploads.close)
+            if extension_uploads is not None:
+                await run_in_threadpool(extension_uploads.close)
             await authentication.jwks_cache.close()
             await credentials.close()
             pending = issuer.close()
@@ -649,6 +658,9 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
         output=output,
         admitted_response=admitted_response,
         origin=config.public_origin,
+    )
+    install_extension_uploads(
+        app, domain, extension_uploads, output=output, origin=config.public_origin
     )
     install_federation_routes(
         app,

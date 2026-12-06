@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- Add inert extension ZIP quarantine at the project and tenant foundation
+  upload endpoints. Migration 46 persists a shared bounded capacity pool,
+  immutable upload identities and transfer ownership. Exact S3 version custody,
+  current authorization and body-aware retries guard receipt publication;
+  uncertain writers retain their charges. Collection verifies exact deletion
+  before releasing capacity. Share the private spool primitive with workspace
+  uploads and join blocking owners before cancellation cleanup. Extension
+  validation, installation, complete inventory and execution remain separate.
+
 - Synchronize application and deployment schema packages with the canonical
   never-enrolled disconnected-reservation contract. Align independent browser
   schema inventories, generated server types and current composition guards

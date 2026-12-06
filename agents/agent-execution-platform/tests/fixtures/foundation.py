@@ -980,12 +980,20 @@ class ProtocolFixture:
         *,
         resolved_address="93.184.216.34",
         workspace_upload_settings=None,
+        extension_upload_settings=None,
         federation_staging=False,
     ):
         if type(federation_staging) is not bool:
             raise ValueError("Invalid federation custody fixture mode")
         self.federation_staging = federation_staging
         self.workspace_upload_settings = {}
+        self.extension_upload_settings = {}
+        if extension_upload_settings is not None:
+            if type(extension_upload_settings) is not dict or set(extension_upload_settings) != {
+                "extension_quarantine"
+            }:
+                raise ValueError("Extension fixture settings require the quarantine input")
+            self.extension_upload_settings = dict(extension_upload_settings)
         if workspace_upload_settings is not None:
             allowed = {
                 "workspace_upload_profile",
@@ -1224,6 +1232,7 @@ class ProtocolFixture:
                 "session_secret": base64.b64encode(session_secret).decode(),
                 **self.custody.runtime_settings(),
                 **self.workspace_upload_settings,
+                **self.extension_upload_settings,
             },
             "profile": profile,
             "jwk": jwk,

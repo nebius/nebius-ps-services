@@ -3058,7 +3058,7 @@ selected local draft owner; it does not qualify active Git consumers or W-07.
 <!-- /FEATURE: FEAT-012 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-013 reqs=REQ-013 status=ready delivery=unassessed priority=P0 version=6 -->
+<!-- FEATURE: FEAT-013 reqs=REQ-013 status=ready delivery=unassessed priority=P0 version=8 -->
 ### FEAT-013: Hosted extensions
 
 #### Requirements Covered
@@ -3105,6 +3105,66 @@ require their exact qualification evidence before activation.
 - TDD-013: Demonstrate that violating the negative criterion is rejected at its
   authoritative boundary, then observe the successful scoped transition and
   independent postcondition.
+
+#### Quarantine upload selection — 2026-12-06
+
+The [quarantine API](development/extension-quarantine.md) implements the existing
+project `tools/uploads` and tenant `foundation/uploads` operations, which
+accept an inert raw ZIP stream of at most 50 MiB. They return only the existing
+`ExtensionUploadReceipt`; an upload confers no validation, installation or
+execution authority. Current scoped permission, session, CSRF and contract
+identity are checked before reading and again at publication and retry.
+
+One installation-wide PostgreSQL pool pins its protected physical storage
+binding and finite byte, object and transfer limits. All scopes share that pool;
+neither a configuration alias nor restart creates a new budget. Configuration
+identity excludes rotating credentials but cannot otherwise change in place.
+Migration 46 owns accounting through fixed database transitions. The runtime
+cannot update counters or configuration directly. Attempts have exact null-safe
+parent scope; deferred constraints retain the object charge while custody-bearing
+attempts remain active. Historical metadata retries still require bounded
+transfer capacity after the original object is collected.
+Admission reserves the full 50 MiB and an object slot before receiving bytes;
+the conservative charge remains until positively proven cleanup. Transfers have
+separate durable slots and a 600-second deadline. Crashes never free capacity
+merely because a deadline passed. Original expiry is fixed at 24 hours and marks
+collection eligibility, not proof of deletion. Persisted retry tombstones keep
+their original identity and expiry; bounded failed admissions cannot be resumed
+with different bytes.
+
+A private sealed spool is hashed before one conditional PUT. The durable
+dispatch fence precedes remote I/O. A success receipt requires the exact
+non-null object version and an independent bounded GET verifying metadata,
+length and SHA-256. An uncertain write is never resent; recovery may establish
+custody without settling the remote writer. Such a row stays charged and cannot
+be collected. Completed retries consume bounded transfer capacity, hash the
+supplied body and compare the immutable identity before returning the receipt.
+Concurrent active retries fail without another write. No unsupported status
+resource is invented: optional Location and Retry-After headers are omitted.
+
+An opportunistic collector operates only in the caller's currently authorized
+scope. Under row locks it fences consumption before deleting an expired,
+unreferenced, settled version. Exact version deletion plus independent absence
+proof and local worker/spool cleanup precede a single capacity release. Unknown
+writers, references, or unresolved attempts retain their charges. Automatic
+recovery of crashed spool owners and cross-scope administrative collection are
+not selected by this prerequisite; they cannot silently waive these fences.
+
+Unbounded buffering, workspace quota reuse, retrying ambiguous writes, and
+time-only reclamation were rejected because they violate custody or capacity
+boundaries. Qualification must use actual HTTP, PostgreSQL and a versioned
+object-store fixture for concurrency, revocation, retry, expiry and failure
+cases, with injected faults clearly distinguished from native provider proof.
+Complete extension inventory, dependency checks, validation/activation and the
+W-06 journeys remain separate obligations; this selection does not close S057.
+
+The current primary evidence is the [Nebius S3 compatibility contract](https://docs.nebius.com/object-storage/interfaces/s3-api-compatibility),
+[versioning contract](https://docs.nebius.com/object-storage/buckets/versioning),
+[PostgreSQL 18 row locking](https://www.postgresql.org/docs/18/explicit-locking.html)
+and [Starlette streaming requests](https://www.starlette.dev/requests/).
+Nebius documentation was retrieved through NebiusDocs. The Starlette request
+page required built-in retrieval after Tavily extraction of its old URL failed.
+These sources establish interface semantics, not qualification on Nebius.
 
 #### Embedded-secret rejection — 2026-12-04
 

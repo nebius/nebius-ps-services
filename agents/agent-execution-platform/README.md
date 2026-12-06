@@ -460,6 +460,12 @@ The expanded private runtime-authentication owner passes 62 unit and 66 local
 PostgreSQL/HTTPS cases with independent cleanup verification. Public login, tenant
 authority and recovery-safe reopening remain pending.
 
+The [extension quarantine API](docs/development/extension-quarantine.md) accepts
+inert ZIP uploads at the existing project and tenant foundation endpoints.
+Current scoped authorization, a shared bounded storage pool, exact object
+custody and immutable retries precede each receipt. Uploads confer no validation,
+installation or execution authority; those extension lifecycle paths remain open.
+
 The [private file API](docs/development/private-workspace-uploads.md) admits uploads,
 stores and scans their exact bytes, publishes immutable workspace revisions and
 downloads committed files. Publication uses a complete manifest and current-head

@@ -35,6 +35,7 @@ from ai_support.s3_io import (
 from ai_support.s3_io import (
     _bound_metadata as _bound_metadata,
 )
+from ai_support.upload_spool import VerifiedSpool
 
 from .upload_types import (
     IO_CHUNK_BYTES,
@@ -46,7 +47,6 @@ from .upload_types import (
     PutObservation,
     StorageVersion,
     VerifiedCustody,
-    VerifiedSpool,
     WriteIntent,
 )
 
