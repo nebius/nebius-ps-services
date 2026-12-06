@@ -45,6 +45,9 @@ for resource in resources:
 from ai_support.agent_profiles import install_routes
 from ai_support.project_lifecycle import suspend_project
 assert callable(suspend_project)
+from ai_support.access.user_sessions import revoke_sessions
+from ai_support.access.user_session_migration import migrate_user_sessions
+assert callable(revoke_sessions) and callable(migrate_user_sessions)
 from ai_support.agents.service import install_routes as install_agent_routes
 from ai_support.agents.migration import migrate_agents
 from ai_support.specialist_contracts import SpecialistContracts

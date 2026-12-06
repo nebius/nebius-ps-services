@@ -3042,7 +3042,7 @@ current authority, effective publication and full S015 qualification remain open
 <!-- /FEATURE: FEAT-013 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-014 reqs=REQ-014 status=ready delivery=unassessed priority=P0 version=13 -->
+<!-- FEATURE: FEAT-014 reqs=REQ-014 status=ready delivery=unassessed priority=P0 version=14 -->
 ### FEAT-014: Human access and federation
 
 #### Requirements Covered
@@ -3068,6 +3068,48 @@ identities; restored state cannot erase current revocation.
 Retain the current selected architecture and deterministic authority owner for
 human-access-and-federation; use one canonical interface path and the current
 precedence corrections.
+
+The scoped tenant-administrator session-revocation command uses the existing
+`revoke_access_user_sessions` endpoint and `AccessRevisionCommand`. Its exact
+integer expected revision binds the target principal's current
+`authorization_revision`; the receipt's `revision` is that incremented principal
+revision and its `authorization_revision` is the resulting tenant fence. No new
+counter, user status, grant or membership is introduced. Current
+`tenant.access.manage`, tenant/user ownership and all ordinary mutation guards
+precede admission and replay.
+
+The tenant authorization write guard serializes against login and access
+changes. The transaction locks target sessions before the target principal,
+preserving the existing session/provider/principal order. A new command checks
+the target revision, marks existing target sessions revoked, clears only their
+sensitive-authentication proof, advances principal and tenant revisions, and
+commits audit/outbox/denial plus the saved receipt atomically. A stale command
+conflicts without effects. Exact replay precedes target CAS and revocation SQL,
+so it cannot revoke sessions created by a later login. User suspension remains
+independent. The original self-revoke may return its committed receipt; its
+revoked cookie cannot authenticate another request. A fresh login of the same
+principal may replay the saved result without revoking the new session. This
+endpoint adds no replacement or cookie-clearing behavior.
+
+Forward application migration 37 extends the existing tenant journals. Every
+old event retains its existing validated predicate and a non-null group guard.
+One disjoint closed branch permits a null group and non-null target user only
+for `revoke_access_user_sessions`, binding tenant/user/resource identity,
+principal/tenant revision deltas and the exact metadata keys. Direct event-key
+foreign keys and null-safe exact delivery triggers retain audit/outbox/denial
+integrity when group is null. Migration checks ownership, forced RLS and all
+historical delivery matches under ordered locks; it rewrites no historical
+records and grants no runtime update/delete privileges. Old shapes and corrupt
+history remain fail-closed. The current owning migration transaction commits
+the schema and its ledger together; no legacy API path is added.
+
+Local proof requires real signed-issuer sessions, authenticated HTTP mutations,
+independent PostgreSQL observations, exact retry/new-login behavior, self-revoke,
+concurrency, current-authority rejection and rollback. Populated upgrade tests
+retain old event bytes, validate new closed shapes, parent delivery, forced RLS
+and append-only grants. These checks do not qualify upstream IdP logout,
+Slack-link identity, distributed runtime termination, production recovery or
+the full IAM-11/IAM-19/S033 obligations.
 
 #### Alternatives Considered
 
@@ -3313,6 +3355,26 @@ including existing pending/expired-session restrictions.
 This revision clarifies existing CLOSURE-02 behavior. Contract validation is
 separate from product implementation; runtime and delivered proof of this
 revision remain pending.
+
+The local tenant session-revocation owner and forward migration 37 are now
+implemented. The original real HTTP negative control returned unavailable.
+After implementation, 42 combined session/tenant-role cases passed, followed by
+the final 18 session cases covering current permission removal, foreign users,
+normal mutation prerequisites, self-revoke, replay after new login, distinct-key
+and same-key concurrency, rollback and two independent HTTPS API processes.
+The initial second-process origin and membership-revision fixture failures are
+retained; their corrected trials pass without product changes.
+
+All 17 migration/journal cases pass, including populated history preservation,
+transaction rollback, repeatability, hidden cross-tenant corruption refusal,
+closed user-event constraints, null-group parent matching and runtime append-only
+privileges. Six older-schema and combined-migration regressions also pass; their
+fixtures explicitly hold later migration 37 out until their declared upgrade.
+The actual sdist-built wheel imports both new owners and preserves its runtime
+lock; this smoke does not execute the installed HTTP/database workflow. Scoped
+lint, formatting, Markdown, diff and independent code/security review pass.
+The user-directory projection, upstream IdP logout, Slack identity and broader
+IAM/runtime/production qualification remain open.
 
 <!-- /FEATURE: FEAT-014 -->
 

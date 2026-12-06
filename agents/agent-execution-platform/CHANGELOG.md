@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Add tenant-administrator session revocation with current authority, principal
+  revision checks and replay that preserves later sessions. Extend existing
+  tenant journals through migration 37 with closed user events, exact delivery
+  matching and preserved historical rows, RLS and append-only privileges.
+
 - Add project suspension with dual revision fences, current lifecycle authority,
   atomic denial/audit/outbox and durable idempotent receipts. Align receipt
   polling with project-view or tenant-management permission; preserve held

@@ -15,11 +15,51 @@ from ai_support.access.tenant import (
     validate_identity,
     validate_membership_command,
 )
+from ai_support.access.user_sessions import revoke_sessions
 from ai_support.domain import fail
 from ai_support.pagination import Page
 
 
 def install_routes(app, domain, *, body, query, output, admitted_response, origin):
+    def revoke_user_sessions_transaction(request, tenant, user, value):
+        with domain.session(request, tenant=tenant, authorization_write=True) as (db, session, _):
+            key = domain.mutation(request, session, "tenant.access.manage", origin)
+            validate_identity(user)
+            validate_assignment_command(value, revoke=True)
+            # Ownership is checked even for a historical receipt, but target
+            # CAS and revocation only happen for a new admitted command.
+            if (
+                db.execute(
+                    "SELECT 1 FROM aep.principals WHERE tenant_id=%s AND principal_id=%s",
+                    (tenant, user),
+                ).fetchone()
+                is None
+            ):
+                fail(404)
+            result = domain.admitted(
+                db,
+                session,
+                key,
+                "revoke_access_user_sessions",
+                request.url.path,
+                value,
+                lambda _digest: revoke_sessions(
+                    db, domain, session, user, value["expected_revision"]
+                ),
+            )
+        return admitted_response(result)
+
+    @app.post(
+        "/v1/tenants/{tenant_id}/access/users/{id}/revoke-sessions",
+        operation_id="revoke_access_user_sessions",
+    )
+    async def revoke_user_sessions(request: Request, tenant_id: str, id: str):
+        query(request)
+        value = await body(request, "AccessRevisionCommand")
+        return await run_in_threadpool(
+            revoke_user_sessions_transaction, request, tenant_id, id, value
+        )
+
     def candidate_inputs(request, default_limit):
         query(request, ("query", "limit"))
         search = request.query_params.get("query", "")

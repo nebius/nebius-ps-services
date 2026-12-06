@@ -122,6 +122,56 @@ def tenant_catalog_change(db, registry, session, operation, group, revision):
     )
 
 
+def tenant_session_change(db, registry, session, user, revision):
+    """One closed user event; grants and project revisions are unchanged."""
+    tenant = session["tenant_id"]
+    authorization = db.execute(
+        "UPDATE aep.tenants SET authorization_revision=authorization_revision+1 "
+        "WHERE tenant_id=%s RETURNING authorization_revision",
+        (tenant,),
+    ).fetchone()[0]
+    event_id = token_hex(16)
+    event = {
+        "event_id": event_id,
+        "tenant_id": tenant,
+        "actor_id": session["principal_id"],
+        "operation": "revoke_access_user_sessions",
+        "outcome": "succeeded",
+        "resource_id": user,
+        "revision": revision,
+        "occurred_at": datetime.now(UTC).isoformat(),
+        "changed_permissions": [],
+    }
+    registry.validate("AccessAuditEvent", event)
+    metadata = {
+        "scope": {"kind": "tenant"},
+        "group_id": None,
+        "affected_user_id": user,
+        "authority_scope": "tenant_user_sessions",
+        "previous_tenant_authorization_revision": authorization - 1,
+        "tenant_authorization_revision": authorization,
+        "previous_principal_authorization_revision": revision - 1,
+        "principal_authorization_revision": revision,
+    }
+    db.execute(
+        "INSERT INTO aep.tenant_access_audit(tenant_id,event_id,group_id,user_id,record,metadata) "
+        "VALUES (%s,%s,NULL,%s,%s,%s)",
+        (tenant, event_id, user, Jsonb(event), Jsonb(metadata)),
+    )
+    delivery = Jsonb({**event, **metadata})
+    db.execute(
+        "INSERT INTO aep.tenant_access_outbox(tenant_id,event_id,group_id,user_id,record) "
+        "VALUES (%s,%s,NULL,%s,%s)",
+        (tenant, event_id, user, delivery),
+    )
+    db.execute(
+        "INSERT INTO aep.tenant_access_denials(tenant_id,event_id,group_id,user_id,record) "
+        "VALUES (%s,%s,NULL,%s,%s)",
+        (tenant, event_id, user, delivery),
+    )
+    return authorization
+
+
 def tenant_assignment_change(
     db, registry, session, operation, assignment, group, role, project, revision, permissions
 ):

@@ -10,6 +10,7 @@ from ai_support.access.audience_migration import migrate_case_audiences
 from ai_support.access.catalog_migration import migrate_tenant_catalog
 from ai_support.access.migration import migrate_access
 from ai_support.access.tenant_migration import migrate_tenant_access
+from ai_support.access.user_session_migration import migrate_user_sessions
 from ai_support.agents.migration import migrate_agents
 from ai_support.cases.application_migration import migrate_case_application
 from ai_support.cases.message_application_migration import migrate_case_message_application
@@ -221,3 +222,4 @@ def migrate(database_urls, bindings):
                 migrate_configuration_publication(connection, ledger, runtime)
                 migrate_model_qualifications(connection, ledger, runtime)
                 migrate_model_gateway(connection, ledger, runtime)
+                migrate_user_sessions(connection, ledger, runtime)

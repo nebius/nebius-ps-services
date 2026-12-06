@@ -55,6 +55,7 @@ def database():
             patch.setattr(migrator, "migrate_configuration_publication", lambda *_: None)
             patch.setattr(migrator, "migrate_model_qualifications", lambda *_: None)
             patch.setattr(migrator, "migrate_model_gateway", lambda *_: None)
+            patch.setattr(migrator, "migrate_user_sessions", lambda *_: None)
             result = resources.enter_context(intake.connections.ObservedDatabase())
         yield result
 

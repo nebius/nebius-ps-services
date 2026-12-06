@@ -18,6 +18,12 @@ The application design is in
 
 ## Development status
 
+The [tenant session-revocation command](docs/development/user-session-revocation.md)
+atomically invalidates stored sessions and records a tenant denial while
+preserving memberships and grants. Replay after a new login retains that new
+session. Directory administration, upstream logout and full IAM qualification
+remain open.
+
 The [project suspension API](docs/development/project-lifecycle.md) commits its
 access fence, denial/audit/outbox and durable receipt atomically. Current project
 or tenant managers can suspend; authorized metadata polling remains available.
