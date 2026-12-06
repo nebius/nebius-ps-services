@@ -41,7 +41,7 @@ its former phases or treating them as Implement prerequisites.
 ```text
 $implement
 $implement <implementation request>
-$implement continue [project-folder]
+$implement --continue [project-folder]
 $implement status [project-folder]
 $implement pause [project-folder]
 $implement cancel [project-folder]
@@ -52,8 +52,9 @@ $implement --help
 - Bare invocation uses the current unambiguous plan. Resolve a missing or
   materially ambiguous objective before dependent work.
 - An inline request supplies the scoped objective in the current project.
-- `continue` resumes remaining accepted work after checking current files,
-  available checkpoints and owned processes. Preserve any explicit limits.
+- `--continue` resumes the full remaining accepted objective after checking
+  current files, available checkpoints and owned processes. Preserve explicit
+  limits and start the next ready authorized work in this session.
 - `status` reports observed progress and blockers without starting work or
   changing state.
 - `pause` stops new launches and safely checkpoints owned work. `cancel` stops
@@ -76,19 +77,54 @@ The lead uses `maintain-project-specs` when accepted intent or proven delivery
 changes an existing canonical pair. Do not create a new specification pair just
 to implement a small change. Workers return gaps to the lead.
 
+When task-related linked worktrees exist or cleanup is requested, read
+[safe worktree cleanup](references/worktree-cleanup.md). Check cleanup after
+verified integration, on resumption and before overall completion. Retain active,
+unintegrated, dirty or uncertain candidates; cleanup never narrows the accepted
+objective or prevents independent ready work from continuing.
+
 ## Delivery
 
 Work directly in the current authorized checkout using existing project tools.
 Inspect the relevant code, make focused changes, run appropriate checks, review
 the diff and align affected documentation and interfaces. Continue until the
-accepted request is complete or a concrete blocker needs user input. No separate
-integration branch, registered engine, database or worktree is required.
+accepted request is complete or the completion check below establishes a real
+stop boundary. No separate integration branch, registered engine, database or
+worktree is required.
 
 Native workers are optional. Reuse existing delegation authority; do not ask
 again when it covers the assignment. Use a default soft ceiling of eight
 active workers, subject to stricter host, scope and resource limits. The lead
 owns shared decisions and serial integration. Skills supply on-demand
 engineering guidance; they are not scheduling services.
+
+## Continuation and completion
+
+Recover the full accepted objective before choosing a bounded work unit. A
+project handoff saying "select one bounded feature" describes how to divide work;
+it does not narrow the user's scope. Only an explicit user limit makes that unit
+the whole request.
+
+After each unit's implementation, checks, review and alignment, reassess the
+remaining accepted scope and execute the next ready authorized unit in the same
+active session. A passing test, completed feature or checkpoint is not a reason
+to send a final response or require another `--continue` prompt. If one item is
+blocked, continue independent authorized work that can proceed.
+
+Before ending, establish one of these boundaries:
+
+- The full accepted objective and its required verification are complete.
+- The user explicitly stops, pauses, cancels or limits the work.
+- A binding host control, safety boundary or explicit task limit requires a stop.
+- Concrete blockers leave no remaining authorized work able to proceed.
+
+Otherwise return to the implementation procedure. Keep the broader objective,
+completed work, remaining work and actual blockers in the durable checkpoint.
+Use the host's continuation or compaction mechanism when needed; do not invent
+a one-feature, one-turn or context-size budget. An actual interruption preserves
+unfinished status and never implies completion or unattended background work.
+At a real stop, report its exact reason and remaining work; do not claim success
+for a partial objective.
 
 ## Boundaries
 
@@ -101,7 +137,9 @@ engineering guidance; they are not scheduling services.
   resume old schedulers or treat imported work as accepted. Transition only at
   an authorized, verified quiescent boundary.
 - Manual `$worktree` actions remain explicit-only; ordinary implementation does
-  not invoke their public add/integrate/remove API implicitly.
+  not invoke their public add/integrate/remove API implicitly. The conditional
+  cleanup procedure preserves lifecycle ownership and existing authorization;
+  it never grants blanket removal or branch/evidence deletion authority.
 - Local integration does not authorize commits, push, PRs, merge, release,
   deployment or cloud changes beyond existing task authority.
 - Required development checks remain mandatory. Optional unrequested UAT is

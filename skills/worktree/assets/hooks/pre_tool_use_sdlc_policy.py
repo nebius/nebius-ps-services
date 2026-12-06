@@ -120,6 +120,7 @@ def _load_skill_support(group, anchor_file, declared_path, *, source_only=False)
 _load_skill_support('sdlc-hook-state', __file__, 'worktree/assets/hooks/pre_tool_use_sdlc_policy.py')
 
 from lib.sdlc_policy import (  # noqa: E402 — verified bootstrap precedes runtime imports
+    _python_heredoc_path_projection,
     allow,
     secret_finding,
     dangerous_shell_reason,
@@ -212,10 +213,15 @@ def _local_shell_reason(
     danger = dangerous_shell_reason(command)
     if danger:
         return danger
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|<>()\n")
-    lexer.whitespace = " \t\r"
     try:
-        tokens = list(lexer)
+        projected, literals = _python_heredoc_path_projection(command)
+        # Do not turn projected literal command payloads into a Git/publication
+        # bypass. Their execution context cannot be established by shell lexing.
+        if any(re.search(r"\b(?:git|gh)\b", value) for value in literals.values()):
+            return "Inline Git/publication payload cannot be classified; use a direct literal command."
+        lexer = shlex.shlex(projected, posix=True, punctuation_chars=";&|<>()\n")
+        lexer.whitespace = " \t\r"
+        tokens = [literals.get(token, token) for token in lexer]
     except ValueError:
         return "Local workflow shell input must be unambiguous."
     git_reads = {"status", "diff", "log", "show", "ls-files", "ls-tree", "rev-parse", "grep", "blame", "check-ignore", "help"}
@@ -277,6 +283,8 @@ def _local_shell_reason(
         if not segment:
             continue
         executable = Path(segment[0]).name
+        if executable == "sudo":
+            return "Blocked: sudo is outside the SDLC hook policy."
         if executable == "cd" and context.role in {"worker", "resolver"}:
             if len([part for part in segments if part]) != 1 or targets:
                 return "Local worker compound directory changes cannot grant write scope."

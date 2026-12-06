@@ -163,9 +163,12 @@ export function createSessionClient(
   const invalidations = new Set<(reason: "contract" | "invalidate") => void>();
   // Outcome metadata only: draft contents and retry payloads stay in the editor.
   // Access refresh/teardown must not turn an unknown create into a fresh create.
-  const modelCreates = new Map<string, symbol>();
-  const modelCreateListeners = new Set<() => void>();
-  function modelCreateScope(owner: "tenant" | "project"): string | null {
+  const draftCreates = new Map<string, symbol>();
+  const draftCreateListeners = new Set<() => void>();
+  function draftCreateScope(
+    kind: "agent" | "model",
+    owner: "tenant" | "project",
+  ): string | null {
     const project = current?.project_permissions?.application_project_id;
     if (
       !current?.principal_id ||
@@ -176,12 +179,13 @@ export function createSessionClient(
     return JSON.stringify([
       current.principal_id,
       current.tenant_id,
+      kind,
       owner,
       owner === "project" ? project : null,
     ]);
   }
-  function notifyModelCreates(): void {
-    for (const listener of modelCreateListeners) listener();
+  function notifyDraftCreates(): void {
+    for (const listener of draftCreateListeners) listener();
   }
 
   function clear(
@@ -299,30 +303,36 @@ export function createSessionClient(
       )
         throw new Error("Wrong project bootstrap");
       current = value;
-      notifyModelCreates();
+      notifyDraftCreates();
       return value;
     },
-    hasUnconfirmedModelCreate(owner: "tenant" | "project"): boolean {
-      const scope = modelCreateScope(owner);
-      return scope !== null && modelCreates.has(scope);
+    hasUnconfirmedCreate(
+      kind: "agent" | "model",
+      owner: "tenant" | "project",
+    ): boolean {
+      const scope = draftCreateScope(kind, owner);
+      return scope !== null && draftCreates.has(scope);
     },
-    beginModelCreate(owner: "tenant" | "project"): () => void {
-      const scope = modelCreateScope(owner);
-      if (scope === null || modelCreates.has(scope))
-        throw new Error("Model create outcome must be resolved first");
+    beginCreate(
+      kind: "agent" | "model",
+      owner: "tenant" | "project",
+    ): () => void {
+      const scope = draftCreateScope(kind, owner);
+      if (scope === null || draftCreates.has(scope))
+        throw new Error("Create outcome must be resolved first");
       const operation = Symbol();
-      modelCreates.set(scope, operation);
-      notifyModelCreates();
+      draftCreates.set(scope, operation);
+      notifyDraftCreates();
       return () => {
-        if (modelCreates.get(scope) !== operation) return;
-        modelCreates.delete(scope);
-        notifyModelCreates();
+        if (draftCreates.get(scope) !== operation) return;
+        draftCreates.delete(scope);
+        notifyDraftCreates();
       };
     },
-    subscribeModelCreates(listener: () => void): () => void {
-      modelCreateListeners.add(listener);
+    subscribeCreates(listener: () => void): () => void {
+      draftCreateListeners.add(listener);
       return () => {
-        modelCreateListeners.delete(listener);
+        draftCreateListeners.delete(listener);
       };
     },
     async query<T = unknown>(
@@ -373,8 +383,8 @@ export function createSessionClient(
     async logout(): Promise<void> {
       const session = current;
       clear();
-      modelCreates.clear();
-      notifyModelCreates();
+      draftCreates.clear();
+      notifyDraftCreates();
       if (!session) return;
       await request(
         "/auth/logout",
@@ -408,8 +418,8 @@ export function createSessionClient(
     dispose(): void {
       clear();
       invalidations.clear();
-      modelCreates.clear();
-      notifyModelCreates();
+      draftCreates.clear();
+      notifyDraftCreates();
     },
   };
 }

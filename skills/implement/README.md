@@ -8,7 +8,7 @@ formal SDLC loop, increment contract, engine, database or worktree.
 ```text
 $implement
 $implement Add pagination and test it.
-$implement continue [project-folder]
+$implement --continue [project-folder]
 $implement status [project-folder]
 $implement pause [project-folder]
 $implement cancel [project-folder]
@@ -22,7 +22,22 @@ These actions are instructions, not a runtime CLI. Status is read-only; help
 stops before project inspection. Pause and cancel preserve changes and evidence
 while using only exact owned controls.
 
+`--continue` resumes the full remaining accepted objective. After each bounded
+feature and its checks, reassess scope and execute the next ready authorized work
+in the active session. A handoff, passing test or completed feature is not the
+end of a broader request. A local blocker leaves independent work eligible.
+End only at completion, an explicit user stop or scope limit, a binding host/task
+boundary, or concrete blockers that leave no authorized work able to proceed.
+Preserve unfinished scope across interruption or compaction; do not require a
+new continuation prompt merely because one unit is finished.
+
 Follow the [implementation procedure](references/implementation-loop.md).
+When task-related worktrees remain, apply the
+[safe cleanup procedure](references/worktree-cleanup.md) after verified integration,
+on resumption and before completion. Inspect tracked, untracked and ignored content,
+prove current ownership and quiescence, and retain uncertain candidates. Remove
+only exact eligible authorized checkouts through their owner, without force;
+keep branches and recovery evidence. This adds no new public command or scheduler.
 The lead may use authorized independent workers when useful, with a default soft
 ceiling of eight and stricter actual host/task limits. Workers are optional;
 the lead inspects their changes and check results before integration.

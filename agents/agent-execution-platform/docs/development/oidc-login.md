@@ -69,8 +69,16 @@ verified login is required to establish current metadata.
 From the repository root, the original implementation check is:
 
 ```bash
+AEP_COSIGN_EXECUTABLE=/absolute/path/to/pinned/cosign \
 python3.12 -B agents/agent-execution-platform/tests/fixtures/oidc_login/check.py implementation
 ```
+
+Full implementation and `all` checks require the exact local Cosign executable
+from [manifest verification](release-manifest-verification.md) and the frontend's
+pinned npm version. The inherited driver validates the executable's immutable
+digest and copies it into private trial storage before providing that owned copy
+to backend tests. Other caller AEP configuration remains excluded. Missing native
+signing proof fails acceptance; skipped tests never become a passing gate.
 
 It runs the four component groups, every inherited foundation/profile gate and
 the local runtime oracle in an immutable source snapshot, with owned resource
@@ -103,4 +111,30 @@ These checks preserve provider-kind no-effects assertions while allowing normal
 coroutine scheduling. They do not substitute for the complete runtime lane,
 whose latest frozen candidate includes the newer authentication and federation
 source and passes all four components and both inherited profile/cache groups.
-Complete login runtime acceptance remains pending.
+The complete local runtime result is recorded below; these focused checks remain
+separate from deployment qualification.
+
+A resumed inherited backend check passed 3,208 tests and correctly rejected nine
+skipped native signing cases. The driver now supplies a verified private Cosign
+copy through the same canonical snapshot path used by prompt-cache acceptance.
+Caller environment isolation and every original case identity remain intact.
+Focused driver checks pass 16 cases and 104 subtests; the compatibility suite
+passes all 43 cases with the pinned native tool. These prerequisite repairs do
+not replace the complete frozen login check.
+
+The next frozen candidate passed 3,220 backend tests with no native skips, the
+22 frontend foundation tests, 66 deployment tests, all 33 inherited OIDC network
+cases and all 51 login runtime cases, including both real transaction-expiry
+boundaries. Runtime image cleanup passed. Its final documentation gate rejected
+a stale Node executable binding and a package inventory recorded in a different
+order from the verifier's canonical path sort. The binding now records the
+installed Node 26.14.0 executable and canonical ordering of the same 1,403 package
+entries; every package file, checksum and documentation criterion is unchanged.
+The final frozen `all` rerun passes all 85 stages: component/profile/cache checks,
+3,220 backend tests with no native skips, 22 frontend foundation tests, 66
+deployment tests, all 33 inherited network cases, all 51 login cases, Markdown
+lint, documentation links/topics, source stability and exact owned cleanup.
+Both five-minute expiry cases use real elapsed time. The successful source
+snapshot was removed through its owner; earlier failed snapshots and diagnostics
+remain retained. This is local fixture acceptance, not federation activation,
+browser login or production qualification.

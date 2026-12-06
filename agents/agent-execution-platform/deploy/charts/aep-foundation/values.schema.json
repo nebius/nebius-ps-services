@@ -1,0 +1,182 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "deployment_id": {
+      "$ref": "#/definitions/identity"
+    },
+    "owner_id": {
+      "$ref": "#/definitions/identity"
+    },
+    "instance_id": {
+      "$ref": "#/definitions/identity"
+    },
+    "cluster_binding": {
+      "$ref": "#/definitions/identity"
+    },
+    "release_manifest_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "configuration_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "release_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 53,
+      "pattern": "^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$"
+    },
+    "bootstrap_namespace": {
+      "$ref": "#/definitions/namespace"
+    },
+    "operator_namespaces": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/definitions/namespace"
+      }
+    },
+    "project_namespace_prefix": {
+      "$ref": "#/definitions/namespace"
+    },
+    "namespace_bindings": {
+      "type": "object",
+      "properties": {
+        "control": {
+          "$ref": "#/definitions/namespace"
+        },
+        "data": {
+          "$ref": "#/definitions/namespace"
+        },
+        "integrations": {
+          "$ref": "#/definitions/namespace"
+        },
+        "observability": {
+          "$ref": "#/definitions/namespace"
+        },
+        "temporal": {
+          "$ref": "#/definitions/namespace"
+        }
+      },
+      "required": [
+        "control",
+        "data",
+        "integrations",
+        "observability",
+        "temporal"
+      ],
+      "additionalProperties": false
+    },
+    "quotas": {
+      "type": "object",
+      "properties": {
+        "control": {
+          "$ref": "#/definitions/quota"
+        },
+        "data": {
+          "$ref": "#/definitions/quota"
+        },
+        "integrations": {
+          "$ref": "#/definitions/quota"
+        },
+        "observability": {
+          "$ref": "#/definitions/quota"
+        },
+        "temporal": {
+          "$ref": "#/definitions/quota"
+        }
+      },
+      "required": [
+        "control",
+        "data",
+        "integrations",
+        "observability",
+        "temporal"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "deployment_id",
+    "owner_id",
+    "instance_id",
+    "cluster_binding",
+    "release_manifest_digest",
+    "configuration_digest",
+    "release_name",
+    "bootstrap_namespace",
+    "operator_namespaces",
+    "project_namespace_prefix",
+    "namespace_bindings",
+    "quotas"
+  ],
+  "definitions": {
+    "identity": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+    },
+    "namespace": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 63,
+      "pattern": "^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$"
+    },
+    "quota": {
+      "type": "object",
+      "properties": {
+        "requests_cpu_millis": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "limits_cpu_millis": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "requests_memory_mib": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "limits_memory_mib": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "storage_gib": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "pods": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "persistent_volume_claims": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "requests_cpu_millis",
+        "limits_cpu_millis",
+        "requests_memory_mib",
+        "limits_memory_mib",
+        "storage_gib",
+        "pods",
+        "persistent_volume_claims"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

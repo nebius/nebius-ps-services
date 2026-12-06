@@ -5,7 +5,10 @@ checkout. It does not use the shared SDLC loop or require an increment contract,
 phase ledger, workflow engine, database, worktree or background scheduler.
 
 1. Understand the accepted request, applicable instructions and relevant existing
-   behavior. Inspect the scoped code, tests and documentation. Clarify only a
+   behavior. Recover the full objective and remaining scope from user intent,
+   current files and available checkpoints before selecting a bounded work unit.
+   Preserve the difference between that unit and the accepted objective.
+   Inspect the scoped code, tests and documentation. Clarify only a
    material ambiguity; a small change does not need a formal plan or spec pair.
 2. Make focused changes with the existing project tools. Preserve unrelated edits,
    branch history and staging. Use a short working plan when it helps; no new
@@ -19,12 +22,23 @@ phase ledger, workflow engine, database, worktree or background scheduler.
    and use `align` for code, wiring, tests and affected documentation. Repair
    confirmed findings and rerun affected checks. Do not replace required tests
    with a worker's report or claim product proof from skill checks.
-5. Continue remaining accepted work. Keep a concise checkpoint when useful for
-   interruption or complexity. Preserve failed evidence and any explicit retry,
-   time or resource limits; never invent a default retry budget. If blocked,
-   state the concrete blocker and what remains.
+5. After verified integration, assess task-related worktrees through
+   [safe cleanup](worktree-cleanup.md); remove only eligible authorized candidates
+   through their owner and retain others with exact reasons. Recheck unfinished
+   cleanup on resumption and before completion. Keep refs and recovery evidence;
+   an unresolved cleanup candidate leaves independent work eligible.
+6. Reassess the full accepted objective after each completed unit. Update completed
+   and remaining work, dependencies and actual blockers; execute the next ready
+   authorized unit by returning to step 2. A blocked unit leaves independent
+   work eligible. Apply the entry skill's **Continuation and completion** check
+   before sending a final response. Passing checks, review or alignment do not
+   finish an objective with ready work remaining. Keep a concise checkpoint for
+   interruption or compaction without asking the user to repeat `--continue`.
+   Preserve failed evidence and explicit retry, time or resource limits; never
+   invent a default retry budget. At a genuine stop, state the reason and remaining
+   work without claiming the partial objective is complete.
 
-The public continue/status/pause/cancel actions are current-session instructions.
+The public --continue/status/pause/cancel actions are current-session instructions.
 Status is read-only; help stops before project inspection. Pause stops new work
 and checkpoints owned work; cancel uses exact owned cleanup controls and preserves
 changes and evidence. Neither implies rollback, deletion or authority over other

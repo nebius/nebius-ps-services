@@ -1109,6 +1109,30 @@ class LocalHookTests(unittest.TestCase):
             )
         )
 
+    def test_root_quoted_python_prose_keeps_local_shell_guards(self):
+        command = (
+            "python3 - <<'PY'\n"
+            "text = '''A fixture's note\nwithout shell effects.'''\n"
+            "print(text)\nPY\n"
+        )
+        self.assertEqual(
+            PRE.evaluate(self.payload("Bash", cwd=self.project, values={"command": command})),
+            {},
+        )
+        for suffix in ("git push origin HEAD", "sudo touch src/x", "gh pr create"):
+            with self.subTest(suffix=suffix):
+                self.denied(PRE.evaluate(self.payload(
+                    "Bash", cwd=self.project, values={"command": command + suffix},
+                )))
+        self.denied(PRE.evaluate(self.payload(
+            "Bash", values={"command": command + "printf hi > unclaimed.py"},
+        )))
+        for literal in ("git\\npush origin HEAD", "gh\\npr create"):
+            embedded = "python3 - <<'PY'\nimport os\nos.system('''" + literal.replace("\\n", "\n") + "''')\nPY\n"
+            self.denied(PRE.evaluate(self.payload(
+                "Bash", cwd=self.project, values={"command": embedded},
+            )))
+
     def test_root_inline_git_is_unclassifiable_but_private_evidence_write_is_permitted(
         self,
     ):

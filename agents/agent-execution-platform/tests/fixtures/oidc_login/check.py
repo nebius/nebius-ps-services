@@ -51,7 +51,7 @@ BOOTSTRAP_DRIVERS = {
         "mode": 420,
     },
     "tools/oidc-profile-validation/check.py": {
-        "sha256": "a921fa6aecc8930ac8bc486b616ea2473f471809d356d1f0d641688927df8e4e",
+        "sha256": "eff22929294a6c667c8f82f436f7e3c4bc2471ffc00e682761bc30470e221dbe",
         "mode": 420,
     },
 }

@@ -134,16 +134,16 @@ it("does not invent retry metadata for transport failure", async () => {
 
 it("preserves create uncertainty across access refresh and prevents an old completion from clearing a newer operation", async () => {
   const client = await setup(async () => response("{}"));
-  const first = client.beginModelCreate("tenant");
+  const first = client.beginCreate("model", "tenant");
   await client.bootstrap();
-  expect(client.hasUnconfirmedModelCreate("tenant")).toBe(true);
-  expect(() => client.beginModelCreate("tenant")).toThrow();
+  expect(client.hasUnconfirmedCreate("model", "tenant")).toBe(true);
+  expect(() => client.beginCreate("model", "tenant")).toThrow();
   first();
-  const second = client.beginModelCreate("tenant");
+  const second = client.beginCreate("model", "tenant");
   first();
-  expect(client.hasUnconfirmedModelCreate("tenant")).toBe(true);
+  expect(client.hasUnconfirmedCreate("model", "tenant")).toBe(true);
   second();
-  expect(client.hasUnconfirmedModelCreate("tenant")).toBe(false);
+  expect(client.hasUnconfirmedCreate("model", "tenant")).toBe(false);
 });
 
 it("isolates unresolved creates by principal and tenant without exposing another identity's pause", async () => {
@@ -152,30 +152,30 @@ it("isolates unresolved creates by principal and tenant without exposing another
     async () => response("{}"),
     () => identity,
   );
-  const first = client.beginModelCreate("tenant");
+  const first = client.beginCreate("model", "tenant");
   identity = { ...session, principal_id: "other-person" };
   await client.bootstrap();
-  expect(client.hasUnconfirmedModelCreate("tenant")).toBe(false);
-  const otherPerson = client.beginModelCreate("tenant");
+  expect(client.hasUnconfirmedCreate("model", "tenant")).toBe(false);
+  const otherPerson = client.beginCreate("model", "tenant");
   identity = { ...session, tenant_id: "other-tenant" };
   await client.bootstrap();
-  expect(client.hasUnconfirmedModelCreate("tenant")).toBe(false);
+  expect(client.hasUnconfirmedCreate("model", "tenant")).toBe(false);
   identity = { ...session, authorization_revision: 2 };
   await client.bootstrap();
-  expect(client.hasUnconfirmedModelCreate("tenant")).toBe(true);
+  expect(client.hasUnconfirmedCreate("model", "tenant")).toBe(true);
   first();
   identity = { ...session, principal_id: "other-person" };
   await client.bootstrap();
-  expect(client.hasUnconfirmedModelCreate("tenant")).toBe(true);
+  expect(client.hasUnconfirmedCreate("model", "tenant")).toBe(true);
   otherPerson();
 });
 
 it("ends in-memory create protection at explicit signout", async () => {
   const client = await setup(async () => new Response(null, { status: 204 }));
-  client.beginModelCreate("tenant");
+  client.beginCreate("model", "tenant");
   await client.logout();
   await client.bootstrap();
-  expect(client.hasUnconfirmedModelCreate("tenant")).toBe(false);
+  expect(client.hasUnconfirmedCreate("model", "tenant")).toBe(false);
 });
 
 it("discards retry metadata and late data when session scope changes after headers", async () => {

@@ -94,12 +94,20 @@ async function setup(
       body: SpecialistContracts["AgentDefinitionRevision"],
       call: number,
     ) => Promise<Response>;
+    disable?: (
+      body: SpecialistContracts["AgentDefinitionCommand"],
+      call: number,
+    ) => Promise<Response>;
   } = {},
 ) {
   const initial = draft();
   const writes: {
     key: string | null;
     body: SpecialistContracts["AgentDefinitionRevision"];
+  }[] = [];
+  const disableWrites: {
+    key: string | null;
+    body: SpecialistContracts["AgentDefinitionCommand"];
   }[] = [];
   const calls: string[] = [];
   const fetcher: typeof fetch = async (input, init) => {
@@ -114,6 +122,18 @@ async function setup(
         ),
       );
     if (init?.method === "POST") {
+      if (url.pathname === `${base}/agent-one/disable`) {
+        const body = JSON.parse(
+          String(init.body),
+        ) as SpecialistContracts["AgentDefinitionCommand"];
+        disableWrites.push({
+          key: new Headers(init.headers).get("Idempotency-Key"),
+          body,
+        });
+        return options.disable
+          ? options.disable(body, disableWrites.length)
+          : json(disabled(initial), 200, expiry);
+      }
       const body = JSON.parse(
         String(init.body),
       ) as SpecialistContracts["AgentDefinitionRevision"];
@@ -137,6 +157,8 @@ async function setup(
       return options.page
         ? options.page(url)
         : json({ items: [initial], next_cursor: null });
+    if (url.pathname.endsWith("/agent-profiles"))
+      return json({ items: [], next_cursor: null });
     if (url.pathname === `${base}/agent-one`)
       return options.get ? options.get() : json(initial);
     throw new Error("Unexpected fixture request");
@@ -161,6 +183,7 @@ async function setup(
     client,
     session,
     writes,
+    disableWrites,
     calls,
     refreshAccess,
     ...rendered,
@@ -187,6 +210,186 @@ afterEach(() => {
   clients.splice(0).forEach((client) => client.dispose());
   caches.splice(0).forEach((cache) => cache.clear());
   vi.restoreAllMocks();
+});
+
+function disabled(agent: Agent): Agent {
+  return {
+    ...agent,
+    state: "disabled",
+    active_revision: null,
+    blocking_codes: ["agent_disabled"],
+  };
+}
+
+it("disables the exact saved revision without rewriting settings", async () => {
+  const { initial, disableWrites, writes, calls } = await setup();
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Disable agent" }));
+  expect(
+    await screen.findByText("Agent disabled. Saved revisions are retained."),
+  ).toBeVisible();
+  expect(disableWrites).toHaveLength(1);
+  expect(disableWrites[0].body).toEqual({
+    expected_revision: 1,
+    candidate_digest: initial.candidate_digest,
+  });
+  expect(disableWrites[0].key).toBeTruthy();
+  expect(writes).toHaveLength(0);
+  expect(calls).toContain(`${base}/agent-one/disable`);
+  expect(screen.getByRole("button", { name: "Disable agent" })).toBeDisabled();
+  expect(screen.getByRole("textbox", { name: "Instructions" })).toHaveValue(
+    initial.settings.instructions,
+  );
+});
+
+it("requires unsaved purpose or capability edits to be resolved before disable", async () => {
+  const { disableWrites } = await setup();
+  await open();
+  fireEvent.change(screen.getByRole("textbox", { name: "Agent name" }), {
+    target: { value: "Unsaved" },
+  });
+  expect(screen.getByRole("button", { name: "Disable agent" })).toBeDisabled();
+  expect(
+    screen.getByText("Save or discard your edits before disabling this agent."),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Discard edits" }));
+  expect(screen.getByRole("textbox", { name: "Agent name" })).toHaveValue(
+    "Saved helper",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Review capabilities" }));
+  fireEvent.change(screen.getByLabelText("Maximum model calls"), {
+    target: { value: "25" },
+  });
+  expect(screen.getByRole("button", { name: "Disable agent" })).toBeDisabled();
+  expect(disableWrites).toHaveLength(0);
+});
+
+it("retries an uncertain disable with only the original payload and key", async () => {
+  const { disableWrites } = await setup({
+    disable: async (_body, call) =>
+      call === 1 ? json({}, 503, expiry) : json(disabled(draft()), 200, expiry),
+  });
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Disable agent" }));
+  expect(
+    await screen.findByText(
+      "This disable could not be confirmed. Check the latest revision before editing or submitting again.",
+    ),
+  ).toBeVisible();
+  expect(screen.getByRole("textbox", { name: "Agent name" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Retry this disable" }));
+  expect(
+    await screen.findByText("Agent disabled. Saved revisions are retained."),
+  ).toBeVisible();
+  expect(disableWrites).toHaveLength(2);
+  expect(disableWrites[0]).toEqual(disableWrites[1]);
+});
+
+it.each([
+  { revision: 2 },
+  { state: "active", active_revision: 1 },
+  { active_revision: 1 },
+  { candidate_digest: "b".repeat(64) },
+  { created_at: "2026-01-02T00:00:00Z" },
+  { blocking_codes: ["configuration_not_checked"] },
+  { settings: { ...draft().settings, name: "Changed without a revision" } },
+  { agent_definition_id: "another-agent" },
+  { application_project_id: "another-project" },
+])(
+  "rejects a disable response that changes the saved contract: %j",
+  async (change) => {
+    await setup({
+      disable: async () =>
+        json({ ...disabled(draft()), ...change }, 200, expiry),
+    });
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Disable agent" }));
+    expect(
+      await screen.findByText(
+        "This disable could not be confirmed. Check the latest revision before editing or submitting again.",
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByText("Agent disabled. Saved revisions are retained."),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Agent name" })).toBeDisabled();
+  },
+);
+
+it("reconciles an uncertain disable from current saved state without attributing a receipt", async () => {
+  let latest = draft();
+  const { disableWrites } = await setup({
+    get: async () => json(latest),
+    disable: async () => {
+      throw new Error("Connection lost");
+    },
+  });
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Disable agent" }));
+  await screen.findByText(
+    "This disable could not be confirmed. Check the latest revision before editing or submitting again.",
+  );
+  expect(
+    screen.queryByRole("button", { name: "Retry this disable" }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Check latest revision" }),
+  );
+  await screen.findByText(
+    "The latest revision does not yet confirm this disable. Keep this page open and check again before editing.",
+  );
+  expect(screen.getByRole("textbox", { name: "Agent name" })).toBeDisabled();
+  latest = disabled(draft());
+  fireEvent.click(
+    screen.getByRole("button", { name: "Check latest revision" }),
+  );
+  await screen.findByText(
+    "The current saved agent is disabled. Review it before making further changes.",
+  );
+  expect(screen.getByRole("textbox", { name: "Agent name" })).toBeEnabled();
+  expect(disableWrites).toHaveLength(1);
+});
+
+it("does not offer disable to a reader without management authority", async () => {
+  const { disableWrites } = await setup({ manage: false });
+  await open();
+  expect(
+    screen.queryByRole("button", { name: "Disable agent" }),
+  ).not.toBeInTheDocument();
+  expect(disableWrites).toHaveLength(0);
+});
+
+it("discards a late disable response after changing projects", async () => {
+  let finish: (value: Response) => void = () => undefined;
+  const { client, rerender, refreshAccess, disableWrites } = await setup({
+    disable: () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  });
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Disable agent" }));
+  await waitFor(() => expect(disableWrites).toHaveLength(1));
+  const next = await client.bootstrap("project-two");
+  rerender(
+    <AgentDrafts
+      client={client}
+      session={next}
+      refreshAccess={refreshAccess}
+    />,
+  );
+  finish(json(disabled(draft()), 200, expiry));
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("textbox", { name: "Instructions" }),
+    ).not.toBeInTheDocument(),
+  );
+  expect(
+    screen.queryByText("Agent disabled. Saved revisions are retained."),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Retry this disable" }),
+  ).not.toBeInTheDocument();
 });
 
 it("saves purpose edits with exact capability settings and revision authority", async () => {
@@ -217,6 +420,174 @@ it("saves purpose edits with exact capability settings and revision authority", 
   expect(screen.getByText("configuration not checked")).toBeVisible();
   expect(localStorage.length).toBe(0);
   expect(sessionStorage.length).toBe(0);
+});
+
+it("saves requested Safeguards through the same inert revision and CAS path", async () => {
+  const { initial, writes, calls } = await setup();
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Review capabilities" }));
+  fireEvent.change(screen.getByLabelText("Public-web research request"), {
+    target: { value: "governed" },
+  });
+  fireEvent.change(screen.getByLabelText("External changes request"), {
+    target: { value: "propose" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Review draft" }));
+  expect(screen.getByText(/Effective access is not checked/)).toBeVisible();
+  expect(writes).toHaveLength(0);
+  save();
+  await screen.findByText("Draft revision 2 saved. No work started.");
+  expect(writes[0]?.body).toEqual({
+    expected_revision: 1,
+    settings: {
+      ...initial.settings,
+      safeguards: {
+        ...initial.settings.safeguards,
+        public_web: "governed",
+        external_effects: "propose",
+      },
+    },
+  });
+  expect(
+    calls.some((path) => /validate|activate|runs|schedules/.test(path)),
+  ).toBe(false);
+});
+
+it("revises saved limits and references without changing other capability requests", async () => {
+  const stored = draft();
+  stored.settings.model_selection = {
+    configuration_id: "chosen-model",
+    caching: null,
+    settings: {
+      reasoning_effort: null,
+      temperature: null,
+      max_output_tokens: 1000,
+    },
+    settings_capability_digest: null,
+  };
+  stored.settings.profile = {
+    profile_id: "general",
+    revision: 1,
+    digest: "b".repeat(64),
+  };
+  stored.settings.extension_installation_ids = ["extension-one"];
+  stored.settings.reference_selections = [
+    {
+      source_id: "reference-one",
+      source_revision: "1",
+      classification: "project",
+      purpose: "reference",
+      entitlement_required: true,
+    },
+  ];
+  stored.settings.tool_selections = [
+    {
+      installation_id: "tool-one",
+      component_id: "read",
+      operation_ids: ["inspect"],
+      target_scope_ids: ["scope-one"],
+      connection_binding: null,
+    },
+  ];
+  stored.settings.safeguards = {
+    ...stored.settings.safeguards,
+    public_web: "governed",
+    private_connection_ids: ["connection-one"],
+    workspace_files: "read_selected",
+    code_execution: "isolated",
+    code_egress: "allowlisted",
+    code_destination_ids: ["destination-one"],
+    external_effects: "propose",
+    memory: "project_scoped",
+    background_eligible: true,
+  };
+  const original = structuredClone(stored);
+  const { writes } = await setup({ get: async () => json(stored) });
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Review capabilities" }));
+  expect(screen.getByText("A model is selected")).toBeVisible();
+  expect(screen.queryByText(/No model selected/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/No tools, references/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/background work are off/)).not.toBeInTheDocument();
+  for (const [label, value] of [
+    ["Resource profile reference", "larger-runtime"],
+    ["Budget profile reference", "review-budget"],
+    ["Maximum model calls", "42"],
+    ["Maximum cost (microunits)", "2000000"],
+    ["Maximum duration (seconds)", "1200"],
+  ]) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Review draft" }));
+  expect(screen.getByText("larger-runtime / review-budget")).toBeVisible();
+  expect(writes).toHaveLength(0);
+  save();
+  await screen.findByText("Draft revision 2 saved. No work started.");
+  expect(writes[0].body).toEqual({
+    expected_revision: 1,
+    settings: {
+      ...original.settings,
+      resource_profile_id: "larger-runtime",
+      budget_profile_id: "review-budget",
+      safeguards: {
+        ...original.settings.safeguards,
+        max_model_calls: 42,
+        max_cost_microunits: 2000000,
+        max_duration_seconds: 1200,
+      },
+    },
+  });
+  expect(stored).toEqual(original);
+});
+
+it.each([
+  ["Resource profile reference", "   "],
+  ["Budget profile reference", ""],
+  ["Maximum model calls", "0"],
+  ["Maximum model calls", "1.5"],
+  ["Maximum model calls", "10001"],
+  ["Maximum cost (microunits)", "1000000001"],
+  ["Maximum duration (seconds)", "604801"],
+])(
+  "blocks invalid saved-draft configuration %s=%s before a write",
+  async (label, value) => {
+    const { writes } = await setup();
+    await open();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Review capabilities" }),
+    );
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    fireEvent.click(screen.getByRole("button", { name: "Review draft" }));
+    expect(
+      screen.getByText(/Enter valid resource and budget references/),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Save draft revision" }),
+    ).not.toBeInTheDocument();
+    expect(writes).toHaveLength(0);
+  },
+);
+
+it("allows returning from purpose to correct an invalid saved usage limit", async () => {
+  const { writes } = await setup();
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Review capabilities" }));
+  fireEvent.change(screen.getByLabelText("Maximum model calls"), {
+    target: { value: "0" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Back to purpose" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Agent name" }), {
+    target: { value: "Corrected helper" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Review capabilities" }));
+  fireEvent.change(screen.getByLabelText("Maximum model calls"), {
+    target: { value: "25" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Review draft" }));
+  save();
+  await screen.findByText("Draft revision 2 saved. No work started.");
+  expect(writes[0].body.settings.name).toBe("Corrected helper");
+  expect(writes[0].body.settings.safeguards.max_model_calls).toBe(25);
 });
 
 it.each([false, true])(
@@ -314,7 +685,14 @@ it("preserves one payload and key for an explicit retry after malformed success"
           ),
   });
   await open();
-  review();
+  fireEvent.click(screen.getByRole("button", { name: "Review capabilities" }));
+  fireEvent.change(screen.getByLabelText("Budget profile reference"), {
+    target: { value: "revised-budget" },
+  });
+  fireEvent.change(screen.getByLabelText("Maximum model calls"), {
+    target: { value: "21" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Review draft" }));
   save();
   fireEvent.click(
     await screen.findByRole("button", { name: "Retry this save" }),
@@ -322,6 +700,8 @@ it("preserves one payload and key for an explicit retry after malformed success"
   await screen.findByText("Draft revision 2 saved. No work started.");
   expect(writes).toHaveLength(2);
   expect(writes[1]).toEqual(writes[0]);
+  expect(writes[0].body.settings.budget_profile_id).toBe("revised-budget");
+  expect(writes[0].body.settings.safeguards.max_model_calls).toBe(21);
 });
 
 it.each([undefined, "bad", "2000-01-01T00:00:00Z"])(

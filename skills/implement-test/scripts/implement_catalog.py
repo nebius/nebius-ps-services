@@ -28,6 +28,7 @@ SOURCE_FILES = (
     "implement/README.md",
     "implement/agents/openai.yaml",
     "implement/references/implementation-loop.md",
+    "implement/references/worktree-cleanup.md",
     "implement/evals/evals.json",
     "implement/evals/trigger-prompts.csv",
     "implement/evals/workflow-cases.md",

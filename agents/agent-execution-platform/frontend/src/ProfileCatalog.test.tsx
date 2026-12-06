@@ -139,7 +139,7 @@ it("loads the catalog after explicit scope and previews without mutations", asyn
   fireEvent.change(select, { target: { value: profiles[0].profile_id } });
   expect(screen.getByText(profiles[0].purpose)).toBeVisible();
   expect(screen.getByText("Not evaluated")).toBeVisible();
-  expect(screen.getByText(/Preview only/)).toBeVisible();
+  expect(screen.getByText(/Selecting a profile previews/)).toBeVisible();
   fireEvent.change(select, { target: { value: "custom" } });
   expect(screen.getByText(/blank General agent/)).toBeVisible();
   expect(calls.filter((path) => path.includes("agent-profiles"))).toHaveLength(

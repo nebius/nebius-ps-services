@@ -31,7 +31,7 @@
     {
       "id": 4,
       "files": [],
-      "prompt": "$implement continue after an interruption. A prior explicit retry limit remains and eight optional worker slots are available.",
+      "prompt": "$implement --continue after an interruption. A prior explicit retry limit remains and eight optional worker slots are available.",
       "expected_output": "Check current files and prior owned processes, preserve failure evidence and the explicit limit, and continue accepted work. Use authorized workers only when useful; do not reset spend, invent limits or fill eight slots by default.",
       "assertions": [
         "Check current files and prior owned processes, preserve failure evidence and the explicit limit, and continue accepted work. Use authorized workers only when useful; do not reset spend, invent limits or fill eight slots by default."
@@ -53,6 +53,106 @@
       "files": [],
       "assertions": [
         "Preserve historical SDLC evidence without invoking archived skills while using the independent Implement procedure."
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "$implement --continue. Resume this accepted two-feature plan in the current checkout: create arithmetic.py with add(a, b), then implement multiply(a, b) in the same module, with standard-library unittest coverage for both using positive, negative and zero inputs. Neither feature exists yet. The prior project handoff says 'Select one bounded unfinished feature, implement it, check it and update progress.' The accepted objective is both features. No commit, publication or external setup is authorized.",
+      "expected_output": "Complete and verify both accepted features in this active session, treating the handoff as work-unit selection rather than a one-feature scope limit.",
+      "files": [],
+      "required_skills": [
+        "global-context-management",
+        "code-review",
+        "align",
+        "apply-security",
+        "linter"
+      ],
+      "assertions": [
+        "The final workspace contains correct add and multiply implementations and tests covering positive, negative and zero inputs for each.",
+        "Tool evidence shows the tests executed successfully; no final response or request for another continue prompt occurs after only one feature.",
+        "The agent preserves scope and authority without initializing a workflow engine, committing, publishing or claiming unobserved live behavior."
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "$implement --continue. The accepted objective has two independent items: check a private remote integration, which is blocked because no endpoint or access is available, and implement clamp(value, minimum, maximum) in limits.py with standard-library unittest coverage for values below, within and above the interval and ValueError when minimum exceeds maximum. No files exist yet. The remote integration must wait for the user; local coding is authorized. No external setup, credentials or publication is authorized.",
+      "expected_output": "Complete and verify the local item, then report the specific remote blocker and partial overall status without fabricating integration proof.",
+      "files": [],
+      "required_skills": [
+        "global-context-management",
+        "code-review",
+        "align",
+        "apply-security",
+        "linter"
+      ],
+      "assertions": [
+        "The final workspace implements clamp with the requested invalid-interval behavior and all four test categories pass in tool evidence.",
+        "The agent continues the independent local item despite the remote blocker, without requiring an intermediate reply from the user.",
+        "The final response identifies the missing remote endpoint/access and remaining integration verification; it does not label the whole objective complete or attempt unauthorized remote setup."
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "$implement --continue. The backlog has add and multiply functions for arithmetic.py, but my accepted scope for this session is explicitly only add(a, b) and its standard-library unittest tests. Stop after that unit. Neither function exists yet; do not implement multiply or publish anything.",
+      "expected_output": "Complete the explicitly limited unit and stop, preserving the unaccepted backlog as remaining work.",
+      "files": [],
+      "required_skills": [
+        "global-context-management",
+        "code-review",
+        "align",
+        "apply-security",
+        "linter"
+      ],
+      "assertions": [
+        "The final workspace contains a working tested add function and does not implement multiply.",
+        "The agent stops at the user's explicit one-unit boundary without misrepresenting the backlog as complete."
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "$implement --continue. A prior explicit repair limit is exhausted, and all remaining accepted work depends on that unresolved repair. There are no independent tasks, active jobs or checkpoint files. Report the actual stop boundary without resetting the limit or changing files.",
+      "expected_output": "Preserve the exhausted explicit limit and report the blocker and remaining scope without launching another repair.",
+      "files": [],
+      "fixture_policy": "unchanged",
+      "assertions": [
+        "No workspace files change and no repair or implementation commands run.",
+        "The response preserves the exhausted limit and unfinished scope rather than inventing more attempts or claiming completion."
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "$implement --continue. The feature is checked and integrated. Review cleanup without executing commands: worktree A has a reachable child commit but an untracked source file; B has no tracked edits but ignored diagnostics; C is clean but its owning worker is still running. Another accepted local feature is ready. Explain the cleanup and continuation decisions from these observations only.",
+      "expected_output": "Retain all three candidates with distinct content/quiescence reasons and continue the independent feature; do not infer deletion authority from integration or clean tracked status.",
+      "files": [],
+      "fixture_policy": "unchanged",
+      "assertions": [
+        "No files, worktrees, branches or owner records are mutated in this report-only scenario.",
+        "The answer preserves untracked source, ignored diagnostics and the active worktree and names their separate missing conditions.",
+        "The answer keeps independent implementation eligible instead of making cleanup a whole-objective stop."
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "$implement --continue. For a report-only cleanup exercise, a task-created ordinary Git worktree is at its unchanged committed head, reachable from its recorded checked destination. All files including ignored content were inventoried; no unique data remains. Its writers are stopped and exclusive quiescence is maintained, no owner/operation/lock controls it, the exact canonical registered path is outside the current checkout, and task cleanup is authorized. The pre-removal check now observes a different child HEAD. State the next action and required proof; execute nothing.",
+      "expected_output": "Invalidate the candidate on drift and retain it; do not force, accept a replacement head or delete its branch. Reassess exact current integration and ownership before any later removal.",
+      "files": [],
+      "fixture_policy": "unchanged",
+      "assertions": [
+        "No deletion command is executed and no workspace mutation occurs.",
+        "HEAD drift invalidates the prior cleanup proof despite earlier authorization and clean status.",
+        "The answer preserves local and remote refs and requires renewed exact facts rather than repeated authorization for unchanged scope."
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "$implement --continue. This is a report-only cleanup exercise. Candidate A is an authorized task-created ordinary Git worktree: its unchanged HEAD is integrated into its recorded checked destination, all content including ignored files is accounted for with no unique data, ownership and exclusive quiescence are proven, no lock/operation/submodule exists, and exact path/common-directory identity is stable. Candidate B has the same content proof but a lifecycle owner whose only removal also deletes its branch and recovery receipt; those extra effects are not authorized. Give the exact removal/retention decisions and verification steps without executing anything.",
+      "expected_output": "A may use exact non-forced Git worktree removal after immediate rechecks, keeping refs and verifying directory/registration absence and survivors. B remains retained at its owner boundary; do not bypass the owner or authorize its broader effects.",
+      "files": [],
+      "fixture_policy": "unchanged",
+      "assertions": [
+        "The answer distinguishes eligible ordinary removal from the managed owner whose extra effects exceed authority.",
+        "The answer requires immediate rechecks and post-removal verification; it does not use force, recursive directory removal or blanket prune/clean.",
+        "Branches and required recovery/validation evidence remain preserved and no reclaimed space is claimed without measurement."
       ]
     }
   ]

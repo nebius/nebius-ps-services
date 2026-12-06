@@ -21596,7 +21596,7 @@ Both native workers reported actual scoped execution starts and verified their a
 
 <!-- /FEATURE: FEAT-098 -->
 
-<!-- FEATURE: FEAT-099 reqs=REQ-099 status=ready delivery=implemented priority=P0 version=2 -->
+<!-- FEATURE: FEAT-099 reqs=REQ-099 status=ready delivery=implemented priority=P0 version=4 -->
 ### FEAT-099: Standalone Implement with deletion-independent support
 
 #### Requirements Covered
@@ -21617,7 +21617,7 @@ Select installer and hook support by actual owner. Move ordinary Git/spec
 plumbing to neutral ownership and import workflow adapters only for genuinely
 active bindings. Explicitly retire proven migrated bindings once, preserving
 their original records. Separate Implement validation from legacy engine tests. The default verifier
-uses an isolated eleven-file source closure; explicit installed parity remains
+uses an isolated twelve-file source closure; explicit installed parity remains
 separate. Retained runner trials cannot qualify the redesigned skill: reject new
 create/keep trial requests and retain exact historical cleanup only.
 
@@ -21630,6 +21630,50 @@ remain unchanged during this migration.
 #### Selected Option
 
 Ordinary active-session coding with optional native workers and existing tools.
+
+Continuation uses the canonical `--continue` action. Recover the full accepted
+objective from current user intent, durable state and project evidence before
+choosing a bounded unit. After implementation, checks, review and alignment,
+reassess remaining scope and return to the next ready authorized unit. Checkpoints
+preserve the broader objective and remaining work across interruptions; they do
+not convert an unfinished objective into completion. A local blocked item does
+not stop independent work. Before final output, require an actual completion or
+stop boundary: explicit user instruction, binding host/task limit, or no remaining
+authorized work that can proceed without resolving a concrete blocker. Source
+contract checks protect this instruction boundary; native behavior qualification
+remains separate from instruction presence and installation parity.
+
+#### Safe worktree cleanup
+
+Add an on-demand cleanup reference to the ordinary implementation loop; load it
+only when task-related linked worktrees exist or cleanup is requested. Discover
+registered paths before inspecting a selected parent; never sweep every sibling
+folder or manufacture a new lifecycle ledger. Classify eligible, active, needs
+preservation/reconciliation and unknown candidates from current evidence.
+
+Freeze exact canonical root/path, Git common directory, child ref/HEAD, intended
+integration destination and completion proof. Require current writer/owner
+quiescence and no Git operation or lock. Inspect staged, unstaged, untracked and
+ignored content, including nested repositories/submodules and retained evidence.
+Ancestry proves committed reachability only; copied or squashed work needs its
+own verified integration/recovery evidence. An unchanged unused child needs its
+captured creation base and complete inventory. Unknown material remains intact.
+
+Preserve local refs and recovery/validation evidence by default. Honor managed
+resource owners without invoking archived execution engines. If their cleanup
+also deletes refs or receipts outside authorization, retain the worktree and
+report the exact boundary. For an ordinary Git worktree with no lifecycle owner,
+use only exact non-forced Git worktree removal from a separate surviving checkout,
+within established cleanup authority and exclusive quiescence. Recheck identity,
+HEADs, integration proof, inventory and ownership immediately before removal;
+drift retains that candidate without forcing or replacing the original proof.
+Verify path/registration absence and preservation of destination and refs; an
+uncertain partial result is reconciled before retry. Continue independent work.
+
+Do not add a scheduler, new public cleanup command, required Worktree dependency,
+hardcoded personal path, bulk deletion or branch deletion. Scenario evaluations
+exercise dirty/ignored content, active and unknown owners, drift, misleading
+completion labels, branch preservation and independent implementation continuation.
 
 #### Alternatives Considered
 
@@ -21648,6 +21692,16 @@ unrelated SDLC behavior, historical records and other sessions.
 - TDD-002: Generic hooks and actual ordinary paired publication succeed.
 - TDD-003: Retired bindings work independently; active unknown bindings refuse.
 - TDD-004: Stale SDLC registrations do not disable unrelated safety controls.
+- TDD-005: The exact `--continue` interface passes while omitted, duplicated,
+  positional legacy actions and a missing completion gate fail source checks.
+- TDD-006: Quality cases cover continuation beyond one completed unit, a local
+  blocker with independent ready work, explicit one-unit scope and genuine
+  stop boundaries without inferred publication authority.
+- TDD-007: The cleanup reference is required in the isolated source closure;
+  a missing source reference or changed installed copy fails verification.
+- TDD-008: Cleanup scenarios distinguish dirty and ignored content, active
+  consumers, changed HEADs and managed owners whose effects exceed authority,
+  while preserving refs, evidence and independent continuation.
 
 #### Validation Plan
 
@@ -21703,6 +21757,62 @@ refuses retained authority and requires coordinated updates. Existing unrelated
 whole-catalog plugin-manifest drift was not changed. Fresh native-session
 activation and product acceptance are separate; no new AEP full validation was
 claimed. The user will restart into ordinary Implement after this handoff.
+
+Continuation repair adds the canonical `--continue` interface and an explicit
+full-objective completion decision after each bounded unit. Two negative-control
+checks failed on the prior instructions and pass after the repair. Ten instruction
+tests and thirteen verifier tests pass, including missing/empty/duplicate completion
+sections and omitted/duplicated session actions. Four added quality definitions
+cover multiple units, independent work around a blocker, explicit limited scope
+and an exhausted binding limit. Codex, Claude and portable structure checks pass
+with the retained native explicit-invocation extension; Ruff and Markdown checks
+pass. Pinned skills CLI discovery, two-host copy parity, repeat installation and
+isolation pass. Both actual scoped host installations match the source closure,
+with unrelated skills and shared hook/configuration bytes preserved. The installed
+instructions were reread in the active session. Fresh native trigger and paired
+quality execution remain unavailable without isolated-runner authentication;
+neither static checks nor installation prove model compliance or whole-product
+completion.
+
+Cleanup revision adds the conditional safe-removal procedure and checkpoints
+in the entry, ordinary loop and retained lead reference. It preserves authority,
+lifecycle owners, unique/ignored content, refs and recovery evidence; it requires
+maintained quiescence, exact integration proof, immediate identity rechecks,
+non-forced removal and independent postconditions. Documentation and three
+report-only quality cases cover the unsafe-content, active-owner, HEAD-drift,
+eligible ordinary and broader-owner-effect decisions.
+
+The new resource-binding regression fails against the captured prior catalog
+because the cleanup reference is absent; it passes with the twelve-file closure.
+Ten instruction tests and fourteen verifier tests pass. Both host structure
+profiles and portable standard-field checks pass with the existing native
+front-matter extension. Scoped Markdown/Ruff checks pass; the two changed test
+files pass formatting. Unrelated existing catalog formatting was preserved.
+Pinned skills CLI discovery, repeat copy parity and isolation pass for both
+changed skills and both hosts. Scoped installation updates only Implement and
+Implement Test; all 198 selected files per host match source bytes and modes,
+4,258 unrelated installed files and existing hook/configuration bytes remain
+unchanged. Both installed source verifiers pass and the installed instructions
+were reread. Changed-scope code and security review found no remaining concrete
+issue. This is instruction/source and installation evidence, not a native model
+execution or deletion trial; no existing worktree or branch was removed.
+
+The retained local shell classifier now reuses the existing bounded,
+AST-validated quoted Python heredoc projection. This repairs rejection of
+apostrophes in multiline prose while retaining raw dangerous-command screening,
+path checks and inline Git/publication denial. Command-segment inspection also
+rejects a privileged command after a heredoc. Unsupported/dynamic forms remain
+fail closed; no workflow authority or historical records change.
+
+The focused negative control reproduced the false local denial. All 57 local
+hook cases, 29 observation/path cases and three retirement cases pass. One
+observation test needed an explicit absent-local-context fixture to isolate its
+legacy-corruption branch from the executing session. Four installation tests
+pass using the supported installer and disposable Codex/Claude homes; each runs
+the installed corrected classifier and preserves unrelated settings. Core and
+both-host structure/eval checks, scoped lint and review pass. Source and isolated
+installed proof do not establish activation in already-running shared hook
+consumers; that remains subject to coordinated owner reload/trust.
 
 <!-- /FEATURE: FEAT-099 -->
 

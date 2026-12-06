@@ -158,6 +158,7 @@ From the Git checkout root, using the [development prerequisites](../../README.m
 python3 -B agents/agent-execution-platform/tools/oidc-profile-validation/check.py profile
 python3 -B agents/agent-execution-platform/tools/oidc-profile-validation/check.py cache
 python3 -B agents/agent-execution-platform/tools/oidc-profile-validation/check.py components
+AEP_COSIGN_EXECUTABLE=/absolute/path/to/pinned/cosign \
 python3 -B agents/agent-execution-platform/tools/oidc-profile-validation/check.py all
 ```
 

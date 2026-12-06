@@ -4,6 +4,22 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Reuse validated Python heredoc projection in the retained local shell guard,
+  avoiding false rejection of apostrophes in multiline prose. Preserve path and
+  publication checks, reject trailing privileged commands, and verify the actual
+  installed classifier in disposable homes for both hosts.
+
+- Add a safe Implement worktree cleanup checkpoint after verified integration,
+  on resumption and before completion. Require exact ownership, quiescence,
+  integration and tracked/untracked/ignored-content proof; retain uncertain work,
+  local refs and recovery evidence. Bind the procedure in source/install checks
+  and cover unsafe cleanup scenarios without adding a scheduler or bulk deletion.
+
+- Make `--continue` the canonical Implement continuation action and reassess the
+  full accepted objective after each bounded unit. Continue independent ready
+  work around local blockers; finish only at a real completion or stop boundary.
+  Add source-contract regressions and multi-unit continuation evaluation cases.
+
 - Accept wrapped Learning Loop wording in skill validation without weakening
   required guardrail checks.
 

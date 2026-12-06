@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := all
 
-.PHONY: all sync check check-offline check-backend check-deployment check-frontend check-design prepare-domain-fixture
+.PHONY: all sync check check-offline check-backend check-deployment check-charts check-frontend check-design prepare-domain-fixture
 
 all: check
 
@@ -11,7 +11,7 @@ sync:
 	npm --prefix frontend ci
 	npm --prefix frontend/tools/openapi ci
 
-check: check-backend check-deployment check-frontend check-design
+check: check-backend check-deployment check-charts check-frontend check-design
 
 # Explicit networked preparation; ordinary tests never build or pull this image.
 prepare-domain-fixture:
@@ -25,7 +25,7 @@ check-offline:
 	uv run --project deployment --locked ruff check deployment/src deployment/tests deployment/scripts
 	uv run --project deployment --locked pytest deployment/tests -m 'not slow and not e2e and not external and not local_network'
 	uv run --project deployment --locked python deployment/scripts/smoke-wheel.py
-	$(MAKE) check-frontend check-design
+	$(MAKE) check-charts check-frontend check-design
 
 check-backend:
 	uv run --locked ruff check src tests scripts
@@ -34,6 +34,11 @@ check-backend:
 
 check-deployment:
 	$(MAKE) -C deployment check smoke-wheel
+
+check-charts:
+	uv run --locked ruff check deploy/charts
+	uv run --locked ruff format --check deploy/charts
+	uv run --locked pytest deploy/charts/aep-foundation/tests
 
 check-frontend:
 	npm --prefix frontend run lint

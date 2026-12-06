@@ -1,0 +1,24 @@
+{{- include "aep-foundation.validate" . -}}
+{{- range $role := list "control" "data" "integrations" "observability" "temporal" }}
+{{- $quota := index $.Values.quotas $role }}
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: aep-foundation
+  namespace: {{ index $.Values.namespace_bindings $role | quote }}
+  labels:
+    {{- include "aep-foundation.labels" $ | nindent 4 }}
+    aep/namespace-role: {{ $role | quote }}
+  annotations:
+    {{- include "aep-foundation.ownership" $ | nindent 4 }}
+spec:
+  hard:
+    requests.cpu: {{ printf "%dm" (int $quota.requests_cpu_millis) | quote }}
+    limits.cpu: {{ printf "%dm" (int $quota.limits_cpu_millis) | quote }}
+    requests.memory: {{ printf "%dMi" (int $quota.requests_memory_mib) | quote }}
+    limits.memory: {{ printf "%dMi" (int $quota.limits_memory_mib) | quote }}
+    requests.storage: {{ printf "%dGi" (int $quota.storage_gib) | quote }}
+    pods: {{ printf "%d" (int $quota.pods) | quote }}
+    persistentvolumeclaims: {{ printf "%d" (int $quota.persistent_volume_claims) | quote }}
+{{- end }}

@@ -1,5 +1,4 @@
 import { useOutletContext, useParams } from "react-router";
-import { ProfileCatalog } from "./ProfileCatalog";
 import { AgentDrafts } from "./AgentDrafts";
 import { ModelConnectionDrafts } from "./ModelConnectionDrafts";
 import type { Project, SessionView } from "./lib/contracts";
@@ -70,8 +69,9 @@ export function ProductLanding({ area }: { area?: "execution" | "support" }) {
               agent and selected helpers.
             </p>
             <p className="availability">
-              Browse starting profiles and revise saved drafts after selecting a
-              project. Coming next: agent creation, workspaces and Runs.
+              Browse starting profiles, create agent drafts and revise saved
+              drafts after selecting a project. Coming next: workspaces and
+              Runs.
             </p>
           </article>
         )}
@@ -132,11 +132,6 @@ export function ProductLanding({ area }: { area?: "execution" | "support" }) {
               session.project_permissions.authorization_revision,
             ])}
           >
-            <ProfileCatalog
-              client={client}
-              session={session}
-              refreshAccess={refreshAccess}
-            />
             <AgentDrafts
               client={client}
               session={session}

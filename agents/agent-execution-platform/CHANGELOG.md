@@ -2,6 +2,70 @@
 
 ## [Unreleased]
 
+- Add the current-authority agent-disable API and editor control. Clear the active
+  head atomically with the exact retry receipt, retain immutable settings history,
+  reject stale revision/digest commands, and keep later draft edits inactive.
+  Require unsaved edits to be resolved and validate disable results before success.
+  Runtime dispatch fencing and admitted-effect reconciliation remain pending.
+
+- Add the resource-only foundation chart with explicit static namespaces, bounded
+  quotas, closed values and protected-name checks. Verify native Helm rendering,
+  packaging and ownership composition in developer/CI gates with a pinned renderer.
+  Correct the ownership normalizer to allow foundation output across its approved
+  static namespaces while preserving foreign/project namespace rejection.
+
+- Compose explicit candidate deployment graphs through the shared instance binder.
+  Enforce recipe/site coverage, prerequisite expansion, finite values inventory,
+  phase order, cycles and release collisions. Preserve separate target expansion,
+  retained-worker, release authentication and deployment qualification gates.
+
+- Bind explicit deployment candidate instances to selected recipes, exact artifact
+  versions, dependency closure, profile targets and bounded values bytes. Reject
+  substitutions and preserve separate authentication, whole-plan and runtime
+  qualification boundaries; exercise the installed binder and packaged schema.
+
+- Edit requested draft Safeguards for web research, work files, isolated code,
+  external changes, project memory and background eligibility. Show requested
+  ceilings separately from unchecked effective access; preserve inert draft
+  saving, off defaults, revision CAS and exact retry payloads.
+
+- Add a pure deployment selection compiler with exact input identities, complete
+  workload selection, operator/site checks and deterministic closed recipes.
+  Package canonical catalog schemas and exercise the installed consumer; keep
+  authentication, instance expansion, rendering and apply qualification separate.
+
+- Inspect authenticated OCI and HTTPS chart archives in memory with bounded
+  gzip/tar and YAML parsing. Match signed chart identity, reject incomplete or
+  unsafe structure, and rehash the exact bytes used for inspection. Report chart
+  structure separately from dependency, evidence and runtime qualification.
+
+- Let authors revise saved agent drafts' resource/budget references and model-call,
+  cost and duration limits through the existing editor. Preserve other capability
+  settings, profile provenance, revision CAS and exact retry payloads; validate
+  input before review without granting access or activating the draft.
+
+- Clarify development continuation: reassess the full accepted objective after
+  each bounded feature and continue ready authorized work without another prompt.
+  Preserve explicit limits and distinguish local blockers from overall stops.
+- Restore release compatibility formatting and type-check readiness with explicit
+  result-field construction, preserving catalog and evidence binding behavior.
+- Supply the pinned, verified private Cosign copy to inherited OIDC backend
+  acceptance. Retain caller-environment isolation and reject missing native proof.
+- Reconcile the login documentation tool binding with the installed Node runtime
+  and the verifier's canonical package-file ordering. Preserve all linter package
+  bytes, checksums and documentation criteria.
+- Complete the frozen local login acceptance lane, including all 51 login and
+  33 inherited OIDC network cases, documentation and owned cleanup. Qualify draft
+  creation/revision from the real browser through HTTPS/PostgreSQL with independent
+  storage checks; keep fixture authentication, deployment and activation separate.
+  Correct the landing page's stale agent-creation availability text.
+
+- Create agent drafts from release profiles or Custom through Purpose →
+  Capabilities → Review with explicit references and usage limits. Preserve exact
+  profile provenance and keep optional access off. Fence uncertain creates across
+  navigation and access refresh, with separate agent/model operation markers and
+  exact, time-bounded retries. Saving starts no work or activation.
+
 - Resolve OIDC fixture paths from declared case constants, retaining host and
   token rejection boundaries and rendering code filenames from bounded integers.
   Refresh reviewed fixture source pins without
@@ -66,7 +130,7 @@
 - Add durable project agent draft APIs with immutable revisions, atomic CAS and
   retry receipts, forced tenant/project isolation and current permission checks.
   Bound list retrieval and responses; reject unsupported text before persistence.
-  Configuration checks, activation and new-draft creation in the UI remain pending.
+  Configuration checks and activation remain pending.
 - Reconcile acceptance fixture environment bindings to the committed test setup,
   distinguish source-build metadata from installed packages, and permit appended
   installed-consumer checks while preserving original archive/consumer assertions.

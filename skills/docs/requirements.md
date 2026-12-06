@@ -7442,11 +7442,38 @@ brownfield development in the current checkout with Codex or Claude.
   separate from the ordinary Implement verification profile.
 - AC-008: Scoped installations preserve unrelated skills and hooks. Distinguish
   source checks, installation parity and actual fresh-session evidence.
+- AC-009: `$implement --continue [project-folder]` resumes the full remaining
+  accepted objective in the active session. A bounded feature, passing check,
+  review, alignment or checkpoint is an internal work unit, not a completion
+  boundary unless the user explicitly limited the request to that unit.
+- AC-010: After each unit, reassess accepted scope and execute the next ready
+  authorized work without requiring another prompt. Stop only for completion,
+  explicit user stop/pause/cancel, a binding host or task limit, or a concrete
+  blocker that leaves no authorized work able to proceed. Preserve partial
+  progress and distinguish a local blocker from a whole-objective blocker.
+- AC-011: Implement checks task-related worktree cleanup after verified integration
+  and before completion, including continuation after interruption. Cleanup never
+  ends an unfinished implementation objective or blocks independent ready work.
+- AC-012: Remove only an exactly identified, authorized linked worktree whose
+  integration or unused-task proof, current ownership, writer quiescence and full
+  tracked/untracked/ignored inventory establish that no unique work is lost.
+  Unknown, active, dirty, drifted or unregistered paths remain retained.
+- AC-013: Preserve branches and recovery/validation evidence by default. Honor
+  existing lifecycle ownership; do not bypass unavailable owners, broaden their
+  removal effects or resume archived workflows. Ordinary Git worktrees without a
+  lifecycle owner use exact non-forced Git removal after repeated preflight.
+- AC-014: Report removed/retained candidates and reasons, separate directory size
+  estimates from measured reclaimed space, and keep reusable guidance generic.
 
 #### Negative Criteria
 
 - NC-001: No hidden SDLC adapter fallback, copied execution engine or scheduler.
 - NC-002: No weakened security controls or fabricated product acceptance.
+- NC-003: Do not silently narrow accepted scope from handoff wording, invent
+  a one-feature or one-turn limit, or promise background continuation.
+- NC-004: No bulk directory deletion, forced removal, blanket prune/clean, inferred
+  branch deletion, or treating a done label, clean tracked diff, directory name,
+  age, disk pressure or shared base commit as sufficient cleanup proof.
 
 #### Validation Method
 

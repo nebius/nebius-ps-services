@@ -45,6 +45,13 @@ catalog = SpecialistContracts()
 profiles = catalog.profiles()
 assert callable(install_routes) and len(profiles) == 9
 assert callable(install_agent_routes) and callable(migrate_agents)
+from fastapi import FastAPI
+agent_app = FastAPI()
+install_agent_routes(agent_app, None, body=None, query=None, output=None,
+                     admitted_response=None, origin='https://example.invalid')
+assert sum(route.path.endswith('/agents/{id}/disable') and
+           route.methods == {'POST'} and route.operation_id == 'disable_project_agent'
+           for route in agent_app.routes) == 1
 assert len({profile['template_id'] for profile in profiles}) == 5
 profiles[0]['examples'].clear()
 assert catalog.profiles()[0]['examples'], 'catalog listing leaked mutable storage'

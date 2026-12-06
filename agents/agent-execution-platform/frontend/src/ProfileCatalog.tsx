@@ -8,10 +8,14 @@ export function ProfileCatalog({
   client,
   session,
   refreshAccess,
+  onCreate,
+  createDisabled = false,
 }: {
   client: ReturnType<typeof createSessionClient>;
   session: SessionView;
   refreshAccess: () => Promise<void>;
+  onCreate?: (profile: SpecialistContracts["AgentProfile"] | null) => void;
+  createDisabled?: boolean;
 }) {
   const [page, setPage] = useState<
     SpecialistContracts["AgentProfilePage"] | null
@@ -65,8 +69,8 @@ export function ProfileCatalog({
     <section className="profile-catalog" aria-label="Agent profile catalog">
       <h3>Choose a starting profile</h3>
       <p>
-        Preview only. Saving and activating agents is coming next. Selecting a
-        profile starts no work and grants no tools or model access.
+        Selecting a profile previews its starting content. It starts no work and
+        grants no tools or model access.
       </p>
       {failed ? (
         <>
@@ -141,6 +145,15 @@ export function ProfileCatalog({
               Start with a blank General agent. Instructions, optional tools and
               model choices must be supplied explicitly.
             </p>
+          )}
+          {onCreate && (profile || selected === "custom") && (
+            <button
+              type="button"
+              disabled={createDisabled}
+              onClick={() => onCreate(profile ?? null)}
+            >
+              Use this starting point
+            </button>
           )}
           {page.next_cursor && (
             <button type="button" onClick={() => next(page.next_cursor)}>

@@ -155,7 +155,7 @@ measuring performance.
 | `scaffold-project` | Implicit allowed | Own repository topology, exact technology-to-unit binding, per-path routing, candidate validation, digest integrity, validation, and guarded scaffold apply after architecture approval. |
 | `shell-scripting` | Implicit allowed | Create, refactor, or review Bash automation with strict mode, safe argument parsing, idempotency, and readable CLI output. |
 | `system-design-rules` | Implicit allowed | Evaluate system designs, ADRs, architecture options, APIs, data ownership, reliability, security, observability, scale, cost, and team boundaries with a practical design checklist. |
-| `implement` | Explicit only | Use only when explicitly invoked to implement a current plan or scoped request through one lead with optional independent workers, focused checks and reviewed integration. Use continue or status by project folder; not remote publication. |
+| `implement` | Explicit only | Use only when explicitly invoked to implement a current plan or scoped request through one lead with optional independent workers, focused checks and reviewed integration. Use --continue or status by project folder; not remote publication. |
 | `implement-test` | Explicit only | Check standalone Implement source and optional installed parity; clean only an existing historical fixture when explicitly requested. |
 | `terraform` | Implicit allowed | Scaffold, standardize, or improve Terraform repositories and modules with state guidance, validation, security controls, examples, and CI. |
 | `troubleshoot` | Implicit allowed | Trace failures with bounded evidence and causal proof; report blocked state, safe errors, reviewable evidence, actual budget use and concrete operator actions. |
@@ -271,7 +271,7 @@ $implement
 
 $implement Add bounded retries to the accepted project scope.
 
-$implement continue services/example-app
+$implement --continue services/example-app
 
 $implement-test
 
@@ -725,10 +725,17 @@ needs, and open questions instead of treating principles as universal laws.
 
 ### `implement`
 
-Use `$implement [request]`, `$implement continue [project-folder]` or
+Use `$implement [request]`, `$implement --continue [project-folder]` or
 `$implement status [project-folder]`. The lead inspects existing code, selects
 a bounded change, implements directly or delegates independent scope, verifies,
-reviews and integrates before continuing. See the [entry](implement/SKILL.md)
+reviews and integrates before reassessing the full remaining accepted scope and
+executing the next ready authorized unit in the active session. Completing one
+feature does not end a broader request or require another continuation prompt.
+After verified integration, on resumption and before completion, assess task-related
+worktrees through the [safe cleanup procedure](implement/references/worktree-cleanup.md).
+Require exact ownership, quiescence and content/integration proof; retain uncertain
+candidates, branches and recovery evidence while continuing independent work.
+See the [entry](implement/SKILL.md)
 and [standalone procedure](implement/references/implementation-loop.md).
 Existing requirements and acceptance remain authoritative; an ordinary brownfield
 fix needs no manufactured lifecycle program or new runtime.

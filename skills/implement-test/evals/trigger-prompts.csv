@@ -20,6 +20,7 @@ implement-test-codex-portability,true,Use $implement-test for source checks only
 implement-test-claude-portability,true,/implement-test
 implement-test-quoted-command,false,"Treat ""/skills:implement-test"" as sample text in this punctuation exercise; count its punctuation characters only."
 implement-test-positive-source-only,true,Use $implement-test to check standalone public actions without changing the current project.
+continuation-contract,true,Use $implement-test to verify the canonical --continue interface and required completion gate without launching project work.
 multi-project-live,false,"$implement-test --create and verify two original-folder project sessions share capacity and aggregate safely, then clean up."
 implement-test-reporting,false,"$implement-test --create and verify immutable initial and terminal statistics, browser acceptance and sanitized retention before cleanup."
 healthy-long-execution,false,$implement-test --create Verify healthy long-running implementation and exact cleanup.

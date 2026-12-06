@@ -17,11 +17,16 @@ share one login, project context and persistent WebUI navigation. The applicatio
 The shared AEP/ASA WebUI foundation includes persistent area navigation and
 explicit project-scoped routes. Authorized project users can browse the nine
 release profiles and preview their starting content, or choose Custom in AEP.
-The API supports durable agent draft creation, listing and revision with current
-authority and retry checks. The WebUI lists saved drafts and revises their purpose
-through Purpose → Capabilities → Review, preserving existing capability settings.
-Profile previews remain read-only. New draft creation in the UI, configuration
-checks, activation, execution, case intake and ticket resolution are pending. See the
+The API supports durable agent draft creation, listing, revision and disable with current
+authority and retry checks. The WebUI creates drafts from profiles or Custom
+through Purpose → Capabilities → Review, requiring explicit resource/budget
+references and usage limits. Saved drafts can revise purpose, those references
+and the model-call, cost and duration limits while preserving other capability
+settings and profile provenance. Profile selection remains read-only until Save draft.
+Authors can disable an unchanged saved definition from the WebUI; this clears
+its active head and retains every saved revision. Saving later edits leaves it inactive.
+Capability selection, configuration checks, activation, execution, case intake
+and ticket resolution are pending. See the
 [profile catalog guide](docs/development/agent-profile-catalog.md) and
 [agent draft guide](docs/development/agent-drafts.md).
 
@@ -32,6 +37,25 @@ grants, model readiness and activation still require their authoritative owners.
 Existing package boundaries remain: `src/ai_support`, `deployment`, `frontend`, and independent
 design-validation tooling.
 
+The [deployment selection compiler](docs/development/deployment-selection.md)
+resolves enabled workloads and a closed ordered recipe graph with exact input
+digests and operator/site consistency checks. Its candidate instance binder checks
+explicit targets, artifact versions and exact values bytes. Candidate graph
+composition checks recipe/site coverage, expanded dependencies and release
+collisions. These structural components do not authenticate releases, establish
+complete target/build expansion, render
+charts or authorize apply.
+
+The first [foundation chart](deploy/charts/aep-foundation/README.md) renders only
+the five explicit application namespaces and their quotas. Closed values and
+semantic checks exclude installer/operator/project namespaces and reject invalid
+quota or release bindings. Native offline rendering and ownership composition are
+separate from cluster installation and runtime qualification.
+
+The draft editor also accepts explicit Safeguards requests for web, files,
+isolated code, external changes, project memory and background eligibility.
+Saving retains unchecked intent and grants no effective access or schedule.
+
 The [release manifest verifier](docs/development/release-manifest-verification.md)
 authenticates exact supplied bytes using independently trusted keys and a pinned
 local Cosign executable. Artifact evidence, desired-state import and deployment
@@ -40,7 +64,8 @@ The composed [inventory verifier](docs/development/release-inventory.md) binds
 catalog/schema bytes and declared dependencies. The
 [local payload verifier](docs/development/release-artifacts.md) additionally
 hashes blobs and retained OCI descriptor contents, including chart archive
-identity. It does not unpack artifacts or qualify their evidence or execution.
+identity. It also checks bounded gzip/tar structure and signed chart metadata
+without extracting files, rendering charts or qualifying evidence or execution.
 The [evidence byte binder](docs/development/release-evidence.md) checks declared
 subjects, required report kinds and exact files, keeping issuer authenticity and
 qualification conclusions separate.
@@ -61,8 +86,10 @@ It performs no cluster actions; complete release planning and deployment remain
 later work.
 
 `make sync` installs all three locked Python environments and both frontend npm
-lockfiles. `make check-offline` checks portable components, both installed Python
-artifacts, frontend and design tooling. It excludes local-network/Docker trials;
+lockfiles. Chart checks additionally require [Helm 4.3.2](https://github.com/helm/helm/releases/tag/v4.3.2)
+on PATH or through `AEP_HELM_EXECUTABLE`; setup never changes a global installation.
+`make check-offline` checks portable components, both installed Python artifacts,
+native charts, frontend and design tooling. It excludes local-network/Docker trials;
 `make check` retains those integration checks and needs qualified local fixture
 images. Dependency setup and artifact build isolation may use package indexes.
 Run `make prepare-domain-fixture` explicitly to build the pinned local Linux/arm64
@@ -71,7 +98,10 @@ do not build or pull it implicitly. See the
 [domain storage guide](docs/development/domain-storage.md).
 
 Continue from the current checkout using the
-[development handoff](docs/development/current-status.md). Ordinary implementation
+[development handoff](docs/development/current-status.md). `$implement --continue`
+resumes the full remaining accepted objective; after each verified feature,
+reassess scope and execute the next ready authorized work in the active session.
+Ordinary implementation
 has no inherited three-attempt cap on validation runs; preserve failed evidence
 and apply the current issue-specific troubleshooting budget. See the
 [development retry policy](docs/development/current-status.md#development-retry-policy).
@@ -123,8 +153,9 @@ The OIDC-01 integration now connects sanitized tenant connection selection,
 protected Secret resolution and sensitive reauthentication through the existing
 API and session owners. The [login guide](docs/development/oidc-login.md) describes
 the runtime settings, session migration and local validation boundaries. Its
-complete integration/runtime check remains pending; source and component checks
-do not establish external-provider or production readiness.
+complete local integration/runtime lane passes, including the inherited profile
+checks and session expiry trials. This does not establish external-provider or
+production readiness.
 
 The specialist contract foundation now includes a packaged template catalog,
 strict backend binding evaluation and generated frontend validators. The complete

@@ -179,9 +179,8 @@ function ConnectionScope({
   const canCreate = permissions.includes(`${owner}.models.manage`);
   const canRevise =
     canCreate && permissions.includes(`${owner}.credentials.manage`);
-  const unconfirmedCreate = useSyncExternalStore(
-    client.subscribeModelCreates,
-    () => client.hasUnconfirmedModelCreate(owner),
+  const unconfirmedCreate = useSyncExternalStore(client.subscribeCreates, () =>
+    client.hasUnconfirmedCreate("model", owner),
   );
   const base = `/v1/tenants/${encodeURIComponent(session.tenant_id ?? "")}${project ? `/projects/${encodeURIComponent(project)}` : ""}/model-connections`;
   const version = useRef(0);
@@ -379,7 +378,7 @@ function ConnectionScope({
       unavailable ||
       working.current ||
       pending ||
-      client.hasUnconfirmedModelCreate(owner)
+      client.hasUnconfirmedCreate("model", owner)
     )
       return;
     setConnection(null);
@@ -415,7 +414,10 @@ function ConnectionScope({
       return;
     if (request.identity === null && !retry) {
       try {
-        request = { ...request, resolveCreate: client.beginModelCreate(owner) };
+        request = {
+          ...request,
+          resolveCreate: client.beginCreate("model", owner),
+        };
       } catch {
         setMessage(
           "An earlier create is still unconfirmed. Resolve its outcome before creating another connection.",

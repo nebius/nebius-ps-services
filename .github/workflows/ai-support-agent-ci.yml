@@ -159,6 +159,23 @@ jobs:
           package-manager-cache: false
       - name: Install pinned npm
         run: npm install --global npm@11.20.0
+      - name: Install checksum-pinned native chart renderer
+        shell: bash
+        run: |
+          set -euo pipefail
+          helm_dir="$(mktemp -d "$RUNNER_TEMP/aep-helm.XXXXXX")"
+          mkdir "$helm_dir/bin"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
+            --connect-timeout 10 --max-time 120 --max-filesize 100000000 \
+            https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz \
+            --output "$helm_dir/helm.tar.gz"
+          # https://github.com/helm/helm/releases/tag/v4.3.2
+          printf '%s  %s\n' \
+            d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983 \
+            "$helm_dir/helm.tar.gz" | sha256sum --check --strict
+          tar -xzf "$helm_dir/helm.tar.gz" -C "$helm_dir/bin" --strip-components=1 linux-amd64/helm
+          chmod 0500 "$helm_dir/bin/helm"
+          printf '%s\n' "$helm_dir/bin" >> "$GITHUB_PATH"
       - name: Install all locked component dependencies
         working-directory: agents/agent-execution-platform
         run: make sync

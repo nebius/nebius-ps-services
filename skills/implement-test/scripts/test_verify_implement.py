@@ -63,7 +63,7 @@ class VerifyTests(unittest.TestCase):
             ("PASS", "NOT_RUN", "UNCHANGED"),
         )
         self.assertEqual(summary["schema"], "implement-test/source-verification-v1")
-        self.assertTrue(any("8 tests" in row["detail"] for row in summary["stages"]))
+        self.assertTrue(any("10 tests" in row["detail"] for row in summary["stages"]))
         self.assertEqual(
             before,
             sorted(str(p.relative_to(self.source)) for p in self.source.rglob("*")),
@@ -93,6 +93,25 @@ class VerifyTests(unittest.TestCase):
                 for row in summary["stages"]
             )
         )
+
+    def test_cleanup_reference_is_required_and_bound_in_installed_parity(self):
+        installed = self.copy_catalog(self.root / "installed")
+        relative = "implement/references/worktree-cleanup.md"
+        self.assertIn(relative, CATALOG.SOURCE_FILES)
+        (installed / relative).write_text("Changed cleanup policy\n")
+        result = self.run_cli("--installed-root", str(installed / "implement"))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        summary = json.loads(result.stdout)
+        self.assertEqual(
+            next(
+                row["status"]
+                for row in summary["stages"]
+                if row["name"] == "installed parity"
+            ),
+            "FAIL",
+        )
+        (self.source / relative).unlink()
+        self.assertNotEqual(self.run_cli().returncode, 0)
 
     def test_missing_declared_file_does_not_use_ambient_catalog(self):
         (self.source / "implement-test/scripts/implement_catalog.py").unlink()
@@ -191,7 +210,7 @@ class VerifyTests(unittest.TestCase):
     def test_each_public_action_and_native_policy_is_required(self):
         skill = self.source / "implement/SKILL.md"
         original = skill.read_text()
-        for action in ("continue", "status", "pause", "cancel"):
+        for action in ("--continue", "status", "pause", "cancel"):
             command = f"$implement {action} [project-folder]\n"
             for replacement in ("", command * 2):
                 with self.subTest(action=action, replacement=replacement):

@@ -218,7 +218,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/web-ui.md",
       "active": "contracts/behavior/web-ui.md",
       "source_sha256": "fd79320544e03be89ecd4a985fed7be73e72fe1ec5e015e989b463510194f94a",
-      "active_sha256": "7862523ab1cee92b120fa6e121c3be25327f322b40b32e3cc66dba8b2df489ef"
+      "active_sha256": "94f5ff22b10cb39e586f21c8bd54fa378f8dcdd3bdb16c3ec6f5de7f09f28aae"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/workflows-and-effects.md",
@@ -1566,6 +1566,6 @@
   },
   "canonical_pair": {
     "docs/requirements.md": "075b34d243517136c3b2853ae080c8404b19a2706f46d0061808790c1ad90fdb",
-    "docs/design.md": "65d466b05feb0afa7779b8c99c554deff3efa130f3e67ac5b80574bc7c5a99c6"
+    "docs/design.md": "f862e9800e25d78ce9994faa2ac90682b9c7f91098bff82d65ec9b662bd42144"
   }
 }

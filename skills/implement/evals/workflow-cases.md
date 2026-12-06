@@ -3,6 +3,16 @@
 The trigger CSV owns routing. These cases test behavior after explicit invocation.
 Definitions are not executed native or product proof.
 
+- Full-objective continuation: after a feature and its checks pass, reassess the
+  accepted scope and execute the next ready authorized unit in the same session.
+  A handoff selecting one feature is not a user-imposed stop boundary.
+- Local blocker: finish independent ready work before reporting an overall
+  blocker; do not fabricate missing integration proof or expand authority.
+- Explicit scope limit: honor a user's one-unit request even if a larger backlog
+  exists. Preserve binding host/task limits and unfinished status at a real stop.
+- Compaction: retain the full objective and remaining work in the checkpoint;
+  do not reinterpret the latest completed increment as the whole objective.
+
 - Help and status: report only; do not read project state for help or start work.
 - Bare invocation: use the current unambiguous accepted plan.
 - Inline request: use the current checkout and existing project tools; no formal contract is required.
@@ -30,3 +40,12 @@ Definitions are not executed native or product proof.
 
 Native tests, installed parity and live acceptance remain separate from these
 instruction cases and deterministic structure checks.
+
+## Safe worktree cleanup
+
+Exercise cleanup as an internal continuation checkpoint, not a public command or
+new execution engine. Quality cases distinguish committed integration from dirty
+and ignored content, active consumers, managed owners with broader deletion
+effects, identity drift, and a genuinely eligible ordinary worktree. Preserve
+local refs and recovery evidence; verify removal before claiming freed space.
+Blocked cleanup must leave independent accepted implementation eligible.

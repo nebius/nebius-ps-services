@@ -33,14 +33,23 @@ class BoundReleaseCompatibility:
 
 def _bytes(value):
     # This encoding is the explicit compatibility contract, not RFC 8785.
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode("utf-8")
 
 
 def _subject(manifest):
-    subject = {key: manifest[key] for key in (
-        "configuration_schema_digest", "packaging_catalog_digest", "deployment_catalog_digest",
-        "minimum_supported_data_version", "maximum_supported_data_version", "platforms",
-    )}
+    subject = {
+        key: manifest[key]
+        for key in (
+            "configuration_schema_digest",
+            "packaging_catalog_digest",
+            "deployment_catalog_digest",
+            "minimum_supported_data_version",
+            "maximum_supported_data_version",
+            "platforms",
+        )
+    }
     subject["selected_workload_ids"] = sorted(manifest["selected_workload_ids"])
     subject["artifacts"] = [
         {key: value for key, value in row.items() if key not in {"repository", "evidence"}}
@@ -54,14 +63,24 @@ def _subject(manifest):
 
 
 def _ids(values, limit):
-    if type(values) is not list or not 0 < len(values) <= limit or any(type(value) is not str or not 0 < len(value) <= 512 for value in values) or len(set(values)) != len(values):
+    if (
+        type(values) is not list
+        or not 0 < len(values) <= limit
+        or any(type(value) is not str or not 0 < len(value) <= 512 for value in values)
+        or len(set(values)) != len(values)
+    ):
         raise ValueError("compatibility_catalog_shape")
     return set(values)
 
 
 def _catalogs(acceptance, compatibility):
     try:
-        if type(acceptance["schema_version"]) is not int or acceptance["schema_version"] != 1 or type(compatibility["schema_version"]) is not int or compatibility["schema_version"] != 1:
+        if (
+            type(acceptance["schema_version"]) is not int
+            or acceptance["schema_version"] != 1
+            or type(compatibility["schema_version"]) is not int
+            or compatibility["schema_version"] != 1
+        ):
             raise ValueError("compatibility_catalog_shape")
         tests = acceptance["tests"]
         gates = compatibility["gates"]
@@ -78,11 +97,22 @@ def _catalogs(acceptance, compatibility):
 
 
 def verify_release_compatibility(
-    *, raw_manifest: bytes, detached_signature, trust_policy, public_key_pem: bytes,
-    bundle_bytes: bytes, cosign_executable: Path, packaging_catalog_bytes: bytes,
-    deployment_catalog_bytes: bytes, configuration_schema_bytes: bytes,
-    artifact_root: Path, payload_paths: dict[str, str], evidence_root: Path,
-    evidence_paths: dict[str, str], raw_record: bytes, acceptance_catalog_bytes: bytes,
+    *,
+    raw_manifest: bytes,
+    detached_signature,
+    trust_policy,
+    public_key_pem: bytes,
+    bundle_bytes: bytes,
+    cosign_executable: Path,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    configuration_schema_bytes: bytes,
+    artifact_root: Path,
+    payload_paths: dict[str, str],
+    evidence_root: Path,
+    evidence_paths: dict[str, str],
+    raw_record: bytes,
+    acceptance_catalog_bytes: bytes,
     compatibility_catalog_bytes: bytes,
 ) -> BoundReleaseCompatibility:
     """Bind exact record/catalog/qualification bytes through manifest authentication.
@@ -92,11 +122,19 @@ def verify_release_compatibility(
     Upgrade predecessor pins are bound, not authenticated as separate releases.
     """
     evidence = verify_release_evidence(
-        raw_manifest=raw_manifest, detached_signature=detached_signature, trust_policy=trust_policy,
-        public_key_pem=public_key_pem, bundle_bytes=bundle_bytes, cosign_executable=cosign_executable,
-        packaging_catalog_bytes=packaging_catalog_bytes, deployment_catalog_bytes=deployment_catalog_bytes,
-        configuration_schema_bytes=configuration_schema_bytes, artifact_root=artifact_root,
-        payload_paths=payload_paths, evidence_root=evidence_root, evidence_paths=evidence_paths,
+        raw_manifest=raw_manifest,
+        detached_signature=detached_signature,
+        trust_policy=trust_policy,
+        public_key_pem=public_key_pem,
+        bundle_bytes=bundle_bytes,
+        cosign_executable=cosign_executable,
+        packaging_catalog_bytes=packaging_catalog_bytes,
+        deployment_catalog_bytes=deployment_catalog_bytes,
+        configuration_schema_bytes=configuration_schema_bytes,
+        artifact_root=artifact_root,
+        payload_paths=payload_paths,
+        evidence_root=evidence_root,
+        evidence_paths=evidence_paths,
     )
     manifest = strict_json(evidence.artifacts.inventory.manifest.manifest_bytes)
     reference = manifest["compatibility_record"]
@@ -115,10 +153,16 @@ def verify_release_compatibility(
     expected = _subject(manifest)
     registry.validate("ReleaseCompatibilitySubject", expected)
     subject_digest = hashlib.sha256(_bytes(expected)).hexdigest()
-    if _bytes(record["subject"]) != _bytes(expected) or subject_digest != reference["subject_digest"]:
+    if (
+        _bytes(record["subject"]) != _bytes(expected)
+        or subject_digest != reference["subject_digest"]
+    ):
         raise ValueError("compatibility_subject")
     catalog_values, catalog_digests = [], []
-    for name, content in (("acceptance_catalog", acceptance_catalog_bytes), ("compatibility_catalog", compatibility_catalog_bytes)):
+    for name, content in (
+        ("acceptance_catalog", acceptance_catalog_bytes),
+        ("compatibility_catalog", compatibility_catalog_bytes),
+    ):
         if type(content) is not bytes or not 0 < len(content) <= 1024**2:
             raise ValueError("compatibility_catalog_bytes")
         digest = hashlib.sha256(content).hexdigest()
@@ -128,9 +172,12 @@ def verify_release_compatibility(
         catalog_values.append(strict_json(content))
     gates = _catalogs(*catalog_values)
     checks = record["checks"]
-    if len({row["gate_id"] for row in checks}) != len(checks) or {row["gate_id"] for row in checks} != gates.keys():
+    if (
+        len({row["gate_id"] for row in checks}) != len(checks)
+        or {row["gate_id"] for row in checks} != gates.keys()
+    ):
         raise ValueError("compatibility_gate_coverage")
-    references = {}
+    references: dict[str, str] = {}
     for check in checks:
         if set(check["acceptance_ids"]) != gates[check["gate_id"]]:
             raise ValueError("compatibility_acceptance_coverage")
@@ -149,9 +196,13 @@ def verify_release_compatibility(
             for digest in sorted(set(references.values())):
                 files.read(digest)
         return BoundReleaseCompatibility(
-            evidence, record_digest, subject_digest, *catalog_digests,
-            tuple(sorted((row["gate_id"], row["result"]) for row in checks)),
-            tuple(sorted(set(references.values()))),
+            evidence=evidence,
+            record_sha256=record_digest,
+            subject_sha256=subject_digest,
+            acceptance_catalog_sha256=catalog_digests[0],
+            compatibility_catalog_sha256=catalog_digests[1],
+            declared_results=tuple(sorted((row["gate_id"], row["result"]) for row in checks)),
+            qualification_evidence_digests=tuple(sorted(set(references.values()))),
         )
     except OSError as exc:
         raise ValueError("compatibility_evidence_file") from exc

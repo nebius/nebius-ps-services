@@ -8,17 +8,23 @@ import copy
 import hashlib
 import importlib.util
 import time
+import uuid
 from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
+from queue import Queue
+from threading import Event
 
 import pytest
+from fastapi import HTTPException
 from psycopg import ServerCursor
 from psycopg.errors import InsufficientPrivilege
 from psycopg.types.json import Jsonb
 from starlette.requests import Request
 
 from ai_support.agents.service import AgentDrafts, wire_size
-from ai_support.contracts import canonical_json
+from ai_support.contracts import ContractRegistry, canonical_json
+from ai_support.db.transaction import tenant_transaction
+from ai_support.domain import Domain
 from ai_support.pagination import Page
 
 pytestmark = pytest.mark.local_network
@@ -192,7 +198,8 @@ def test_concurrent_creates_and_revision_cas(protocol):
     ) == [(2,)]
 
 
-def test_revision_lock_wait_does_not_block_session_bootstrap(protocol):
+@pytest.mark.parametrize("operation", ["revisions", "disable"])
+def test_agent_lock_wait_does_not_block_session_bootstrap(protocol, operation):
     saved = post(protocol, protocol.base, {"settings": settings()})
     assert saved.status_code == 201
     location = saved.headers["location"]
@@ -209,8 +216,10 @@ def test_revision_lock_wait_does_not_block_session_bootstrap(protocol):
             pending = executor.submit(
                 post,
                 protocol,
-                location + "/revisions",
-                {"expected_revision": 1, "settings": settings("Replacement")},
+                location + "/" + operation,
+                {"expected_revision": 1, "settings": settings("Replacement")}
+                if operation == "revisions"
+                else {"expected_revision": 1, "candidate_digest": saved.json()["candidate_digest"]},
             )
             try:
                 deadline = time.monotonic() + 5
@@ -226,14 +235,20 @@ def test_revision_lock_wait_does_not_block_session_bootstrap(protocol):
             finally:
                 blocker.rollback()
         revised = pending.result(timeout=5)
-        assert revised.status_code == 200 and revised.json()["revision"] == 2
+        assert revised.status_code == 200
+        assert revised.json()["revision"] == (2 if operation == "revisions" else 1)
+        if operation == "disable":
+            assert revised.json()["state"] == "disabled"
         assert bootstrap.result(timeout=5).status_code == 200
     assert completed, "Session bootstrap stalled until the unrelated draft head lock was released"
-    assert protocol.database.observe(
+    rows = protocol.database.observe(
         "SELECT revision,settings->>'name' FROM aep.agent_definitions "
         "WHERE tenant_id=%s ORDER BY revision",
         (protocol.tenant,),
-    ) == [(1, "Draft"), (2, "Replacement")]
+    )
+    assert rows == (
+        [(1, "Draft"), (2, "Replacement")] if operation == "revisions" else [(1, "Draft")]
+    )
 
 
 def test_pages_scope_binding_and_wire_size(protocol):
@@ -401,6 +416,265 @@ def test_migration_replay_and_preserved_active_revision(protocol):
         "SELECT settings FROM aep.agent_definitions WHERE tenant_id=%s AND revision=1",
         (protocol.tenant,),
     ) == [(before["settings"],)]
+
+
+def test_disable_preserves_history_and_cannot_be_undone_by_draft_save(protocol):
+    saved = post(protocol, protocol.base, {"settings": settings()})
+    assert saved.status_code == 201
+    location, initial = saved.headers["location"], saved.json()
+    # Synthetic active head is fixture setup, not activation or execution proof.
+    with protocol.database.connect() as db:
+        db.execute("SELECT set_config('aep.tenant_id',%s,true)", (protocol.tenant,))
+        db.execute("SELECT set_config('aep.project_id',%s,true)", (protocol.project,))
+        db.execute(
+            "UPDATE aep.agent_definition_heads SET state='active',active_revision=1,"
+            "blocking_codes='[]' WHERE tenant_id=%s AND application_project_id=%s",
+            (protocol.tenant, protocol.project),
+        )
+    request = {"expected_revision": 1, "candidate_digest": initial["candidate_digest"]}
+    headers = protocol.headers(protocol.session)
+    history_before = protocol.database.observe(
+        "SELECT revision,settings,candidate_digest,created_at FROM aep.agent_definitions "
+        "WHERE tenant_id=%s ORDER BY revision",
+        (protocol.tenant,),
+    )
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(
+            executor.map(
+                lambda _: post(protocol, location + "/disable", request, headers), range(2)
+            )
+        )
+    assert [response.status_code for response in results] == [200, 200]
+    disabled = {**initial, "state": "disabled", "blocking_codes": ["agent_disabled"]}
+    assert results[0].json() == results[1].json() == disabled
+    assert results[0].headers["location"] == location
+    assert results[0].headers["cache-control"] == "no-store"
+    assert protocol.client.get(location).json() == disabled
+    assert (
+        protocol.database.observe(
+            "SELECT revision,settings,candidate_digest,created_at FROM aep.agent_definitions "
+            "WHERE tenant_id=%s ORDER BY revision",
+            (protocol.tenant,),
+        )
+        == history_before
+    )
+    assert protocol.database.observe(
+        "SELECT state,active_revision,revision FROM aep.agent_definition_heads WHERE tenant_id=%s",
+        (protocol.tenant,),
+    ) == [("disabled", None, 1)]
+    revised = post(
+        protocol,
+        location + "/revisions",
+        {
+            "expected_revision": 1,
+            "settings": settings("After disable"),
+        },
+    )
+    assert revised.status_code == 200
+    assert revised.json()["active_revision"] is None
+    assert revised.json()["state"] == "draft"
+    # A receipt returns its exact earlier result without disabling a newer draft.
+    assert post(protocol, location + "/disable", request, headers).json() == disabled
+    assert post(protocol, location + "/disable", request).status_code == 409
+    assert protocol.client.get(location).json() == revised.json()
+    assert protocol.database.observe(
+        "SELECT revision,settings,candidate_digest,created_at FROM aep.agent_definitions "
+        "WHERE tenant_id=%s ORDER BY revision",
+        (protocol.tenant,),
+    )[0][:3] == (1, initial["settings"], initial["candidate_digest"])
+    assert protocol.database.observe(
+        "SELECT count(*) FROM aep.commands WHERE tenant_id=%s",
+        (protocol.tenant,),
+    ) == [(0,)]
+
+
+def test_disable_guards_and_scope_leave_no_effect_or_receipt(protocol):
+    saved = post(protocol, protocol.base, {"settings": settings()})
+    location, initial = saved.headers["location"], saved.json()
+    command = {"expected_revision": 1, "candidate_digest": initial["candidate_digest"]}
+    before = protocol.database.observe(
+        "SELECT count(*) FROM aep.idempotency_requests WHERE tenant_id=%s",
+        (protocol.tenant,),
+    )
+    for changes, status in (
+        ({"candidate_digest": "0" * 64}, 409),
+        ({"expected_revision": 2}, 409),
+        ({"expected_revision": 0}, 422),
+        ({"candidate_digest": "invalid"}, 422),
+        ({"settings": settings()}, 422),
+    ):
+        assert post(protocol, location + "/disable", {**command, **changes}).status_code == status
+    for field, value, status in (
+        ("Origin", "https://foreign.invalid", 403),
+        ("X-CSRF-Token", "wrong", 403),
+        ("X-AEP-Contract-Identity", "0" * 64, 409),
+        ("Idempotency-Key", "short", 400),
+    ):
+        headers = protocol.headers(protocol.session)
+        headers[field] = value
+        assert post(protocol, location + "/disable", command, headers).status_code == status
+    for path in (
+        location.replace(protocol.project, "foreign"),
+        location.replace(protocol.tenant, protocol.other_tenant),
+        protocol.base + "/missing",
+    ):
+        assert post(protocol, path + "/disable", command).status_code == 404
+    assert post(protocol, location + "/disable?unknown=x", command).status_code == 400
+    assert protocol.client.get(location).json() == initial
+    assert (
+        protocol.database.observe(
+            "SELECT count(*) FROM aep.idempotency_requests WHERE tenant_id=%s",
+            (protocol.tenant,),
+        )
+        == before
+    )
+
+
+def test_disable_replay_rechecks_current_authority_and_project(protocol):
+    saved = post(protocol, protocol.base, {"settings": settings()})
+    location = saved.headers["location"]
+    command = {"expected_revision": 1, "candidate_digest": saved.json()["candidate_digest"]}
+    headers = protocol.headers(protocol.session)
+    assert post(protocol, location + "/disable", command, headers).status_code == 200
+    assert (
+        post(
+            protocol, location + "/disable", {**command, "expected_revision": 2}, headers
+        ).status_code
+        == 409
+    )
+    with protocol.database.connect() as db:
+        db.execute("SELECT set_config('aep.tenant_id',%s,true)", (protocol.tenant,))
+        db.execute(
+            "DELETE FROM aep.role_assignments WHERE tenant_id=%s AND assignment_id='draft-author'",
+            (protocol.tenant,),
+        )
+    assert post(protocol, location + "/disable", command, headers).status_code == 403
+    assert post(protocol, location + "/disable", command).status_code == 403
+    with protocol.database.connect() as db:
+        db.execute("SELECT set_config('aep.tenant_id',%s,true)", (protocol.tenant,))
+        db.execute(
+            "UPDATE aep.access_projects SET record=jsonb_set(record,'{status}',%s) WHERE tenant_id=%s AND application_project_id=%s",
+            (Jsonb("suspended"), protocol.tenant, protocol.project),
+        )
+    assert post(protocol, location + "/disable", command, headers).status_code == 403
+
+
+def test_disable_receipt_failure_rolls_back_head(protocol):
+    saved = post(protocol, protocol.base, {"settings": settings()})
+    location, initial = saved.headers["location"], saved.json()
+    command = {"expected_revision": 1, "candidate_digest": initial["candidate_digest"]}
+    headers = protocol.headers(protocol.session)
+    with protocol.database.connect() as db:
+        db.execute("SELECT set_config('aep.tenant_id',%s,true)", (protocol.tenant,))
+        db.execute("SELECT set_config('aep.project_id',%s,true)", (protocol.project,))
+        db.execute(
+            "UPDATE aep.agent_definition_heads SET state='active',active_revision=1,"
+            "blocking_codes='[]' WHERE tenant_id=%s AND application_project_id=%s",
+            (protocol.tenant, protocol.project),
+        )
+    initial = protocol.client.get(location).json()
+    # Fail after the product head update, at its receipt insertion.
+    with protocol.database.connect() as db:
+        db.execute(
+            "CREATE FUNCTION aep.reject_disable_receipt() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fixture receipt failure'; END $$"
+        )
+        db.execute(
+            "CREATE TRIGGER reject_disable_receipt BEFORE INSERT ON aep.idempotency_requests FOR EACH ROW WHEN (NEW.operation='disable_project_agent') EXECUTE FUNCTION aep.reject_disable_receipt()"
+        )
+    try:
+        assert post(protocol, location + "/disable", command, headers).status_code == 500
+        assert protocol.client.get(location).json() == initial
+        assert protocol.database.observe(
+            "SELECT count(*) FROM aep.idempotency_requests WHERE tenant_id=%s AND retry_key=%s",
+            (protocol.tenant, headers["Idempotency-Key"]),
+        ) == [(0,)]
+    finally:
+        with protocol.database.connect() as db:
+            db.execute("DROP TRIGGER reject_disable_receipt ON aep.idempotency_requests")
+            db.execute("DROP FUNCTION aep.reject_disable_receipt()")
+    assert post(protocol, location + "/disable", command, headers).status_code == 200
+
+
+@pytest.mark.parametrize("expected_revision", [1, 2])
+def test_waiting_disable_uses_committed_head(protocol, expected_revision):
+    saved = post(protocol, protocol.base, {"settings": settings()})
+    identity, location = saved.json()["agent_definition_id"], saved.headers["location"]
+    saved_revision, release = Event(), Event()
+    writer_pid, waiter_pid = Queue(), Queue()
+    domain = Domain(None, ContractRegistry(), b"d" * 32, {}, "fixture")
+    replacement = settings("Replacement")
+
+    def write(disabling):
+        value = (
+            {
+                "expected_revision": expected_revision,
+                "candidate_digest": hashlib.sha256(
+                    canonical_json(replacement if expected_revision == 2 else settings())
+                ).hexdigest(),
+            }
+            if disabling
+            else {"expected_revision": 1, "settings": replacement}
+        )
+        try:
+            with (
+                protocol.database.connect(runtime=True) as db,
+                tenant_transaction(
+                    db, tenant_id=protocol.tenant, principal_id=protocol.session["principal_id"]
+                ),
+            ):
+                db.execute("SELECT set_config('aep.project_id',%s,true)", (protocol.project,))
+                (waiter_pid if disabling else writer_pid).put(db.info.backend_pid)
+                service = AgentDrafts(db, domain, protocol.session, protocol.project)
+                result = domain.admitted(
+                    db,
+                    protocol.session,
+                    uuid.uuid4().hex,
+                    "disable_project_agent" if disabling else "revise_project_agent",
+                    location + ("/disable" if disabling else "/revisions"),
+                    value,
+                    lambda _: (
+                        service.disable(value, identity)
+                        if disabling
+                        else service.save(value, identity)
+                    ),
+                )
+                if not disabling:
+                    # Only delay commit after product writes; never synthesize the revision.
+                    saved_revision.set()
+                    assert release.wait(10), "Fixture commit gate was not released"
+                return result[0], result[1]
+        except HTTPException as exc:
+            return exc.status_code, None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(write, False)
+        try:
+            assert saved_revision.wait(10), "Product revision did not reach commit gate"
+            blocker = writer_pid.get(timeout=1)
+            second = pool.submit(write, True)
+            waiter = waiter_pid.get(timeout=1)
+            deadline = time.monotonic() + 5
+            while not protocol.database.observe(
+                "SELECT %s=ANY(pg_blocking_pids(%s))", (blocker, waiter)
+            )[0][0]:
+                assert time.monotonic() < deadline, "Disable did not wait on the writer"
+                time.sleep(0.01)
+            assert protocol.database.observe(
+                "SELECT revision FROM aep.agent_definition_heads WHERE tenant_id=%s",
+                (protocol.tenant,),
+            ) == [(1,)]
+        finally:
+            release.set()
+        assert first.result(timeout=5)[0] == 200
+        status, record = second.result(timeout=5)
+    assert status == (409 if expected_revision == 1 else 200)
+    if record is not None:
+        assert record["revision"] == 2 and record["settings"] == replacement
+        assert record["state"] == "disabled" and record["active_revision"] is None
+    assert protocol.database.observe(
+        "SELECT revision,state FROM aep.agent_definition_heads WHERE tenant_id=%s",
+        (protocol.tenant,),
+    ) == [(2, "draft" if expected_revision == 1 else "disabled")]
 
 
 def test_catalog_provenance_and_current_read_authority(protocol):

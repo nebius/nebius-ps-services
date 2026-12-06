@@ -845,6 +845,27 @@ def pytest_report(mode):
 
 def inherited(root, diagnostics, work):
     """Compose the inherited validators without main() or a second Git snapshot."""
+    executable = os.environ.get("AEP_COSIGN_EXECUTABLE")
+    if not executable or not Path(executable).is_absolute():
+        raise StageFailure("native-crypto-verifier", "pinned-local-tool-required")
+    # Use the existing canonical digest/stability check to freeze this one
+    # explicit fixture input. Arbitrary caller AEP configuration stays excluded.
+    command(
+        root,
+        "native-crypto-verifier",
+        [
+            str(root / ".venv/bin/python"),
+            "-B",
+            "-c",
+            "from pathlib import Path; import sys; "
+            "from ai_support.release_manifest import _snapshot_tool; "
+            "_snapshot_tool(Path(sys.argv[1]), Path(sys.argv[2]))",
+            executable,
+            str(work / "cosign"),
+        ],
+        diagnostics,
+        work,
+    )
     access = load_module(root / "tools/project-access-validation/check.py", "oidc_access_gate")
     foundation = access.foundation
     original_run = foundation.run
@@ -860,6 +881,7 @@ def inherited(root, diagnostics, work):
             ]
             # Asyncio's local wakeup socket is required; network denial remains.
             argv += ["--allow-unix-socket"]
+            kwargs["extra"] = {"AEP_COSIGN_EXECUTABLE": str(work / "cosign")}
         kind = "pytest" if name.endswith("independent-oracle") else None
         if name == "web-independent-oracle":
             kind = "web"

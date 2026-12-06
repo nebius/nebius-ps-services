@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -16,10 +17,15 @@ from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
 PACKAGE = "aep_deployment"
-RESOURCES: tuple[str, ...] = ("data/domain.schema.json",)
+RESOURCES: tuple[str, ...] = (
+    "data/domain.schema.json",
+    "data/deployment.schema.json",
+    "data/packaging.schema.json",
+    "data/deployment-plan.schema.json",
+)
 
 VERIFY = """
-import importlib, importlib.metadata, importlib.resources, json, pathlib, sys
+import hashlib, importlib, importlib.metadata, importlib.resources, json, pathlib, sys
 package, name, version, resources = json.loads(sys.argv[1])
 module = importlib.import_module(package)
 locations = list(getattr(module, '__path__', ()))
@@ -64,6 +70,57 @@ except TypeError:
     pass
 else:
     raise AssertionError('normalized ownership is mutable')
+from aep_deployment.selection import compile_selection
+selection_inputs = json.loads(pathlib.Path(sys.argv[2]).read_text())
+for key in ('raw_manifest', 'packaging_catalog_bytes', 'deployment_catalog_bytes'):
+    selection_inputs[key] = selection_inputs[key].encode()
+selected = compile_selection(**selection_inputs)
+assert {'runner', 'sandbox', 'frontend'} <= set(selected.enabled_workload_ids)
+assert 'grafana' not in selected.enabled_workload_ids
+assert {r['id'] for r in selected.recipes} >= {'credentials', 'runtime-content', 'activation'}
+assert not selected.authenticated and not selected.qualified_for_apply
+assert not selected.qualified_for_runtime
+from aep_deployment.instance_bindings import bind_candidate_instance
+profile = selection_inputs['profile']
+recipe = next(r for r in selected.recipes if r['id'] == 'foundation')
+values = b'replicaCount: 2\\n'
+instance = dict(instance_id='foundation', unit_id='foundation', mode='install',
+    cluster_binding=profile['spec']['cluster_binding'],
+    namespace=profile['spec']['namespace_bindings']['control'], release_name='foundation',
+    owner_id=profile['metadata']['owner'], ownership_evidence_ref=None,
+    release_manifest_digest=selected.release_manifest_sha256,
+    configuration_digest=selected.configuration_digest,
+    artifact_bindings={'chart:aep-foundation': 'chart:aep-foundation'},
+    values_digest=hashlib.sha256(values).hexdigest(), needs=[],
+    postcondition_ids=list(recipe['postconditions']), site_binding_id=None, build_id=None)
+bound = bind_candidate_instance(**selection_inputs, instance=instance, values_bytes=values)
+assert bound.artifact_closure_ids == ('chart:aep-foundation',)
+assert not bound.authenticated and not bound.instance_dependencies_verified
+assert not bound.qualified_for_apply and not bound.qualified_for_runtime
+from aep_deployment.instance_graph import compile_candidate_graph
+graph_inputs = json.loads(pathlib.Path(sys.argv[3]).read_text())
+graph_inputs['values_by_instance'] = {
+    key: bytes.fromhex(value) if value is not None else None
+    for key, value in graph_inputs['values_by_instance'].items()}
+graph = compile_candidate_graph(**selection_inputs, **graph_inputs)
+assert graph.instance_dependencies_verified and not graph.target_expansion_verified
+assert not graph.authenticated and not graph.qualified_for_apply
+assert not graph.qualified_for_runtime
+assert len(graph.bindings) == len(selected.recipes)
+spec = profile['spec']
+names = tuple(spec['namespace_bindings'].values())
+ownership_profile = dict(metadata=profile['metadata'], spec=dict(
+    cluster_binding=spec['cluster_binding'], namespace_bindings=spec['namespace_bindings'],
+    project_execution=spec['project_execution'], installation=dict(operators=(), kubernetes_sites=())))
+objects = tuple(dict(owner_instance_id='foundation', object=obj) for name in names for obj in (
+    dict(apiVersion='v1', kind='Namespace', metadata=dict(name=name)),
+    dict(apiVersion='v1', kind='ResourceQuota', metadata=dict(name='aep-foundation', namespace=name))))
+grants = {(spec['cluster_binding'], '', 'Namespace', '', name): 'foundation' for name in names}
+normalized = normalize_owned_resources(profile=ownership_profile, deployment_id=profile['metadata']['name'],
+    instances=(bound.instance,), cluster_owners=grants, observations=None,
+    rendered=dict(kind_scopes={('', 'v1', 'Namespace'): 'Cluster',
+                              ('', 'v1', 'ResourceQuota'): 'Namespaced'}, objects=objects))
+assert len(normalized) == 10
 """
 
 
@@ -113,6 +170,105 @@ def verify_source_archive(path: Path, distribution: str) -> None:
             )
             if not allowed:
                 raise RuntimeError(f"Unexpected source archive member: {name}")
+
+
+def selection_fixture(project: Path) -> dict:
+    """Supply public structural fixtures; the installed consumer performs compilation."""
+    contracts = project.parent / "docs/contracts"
+    values = {
+        item["name"]: item["value"]
+        for item in json.loads((contracts / "fixtures/domain.json").read_text())["fixtures"]
+    }
+    profile = values["DeploymentProfile-valid"]
+    profile["spec"]["namespace_bindings"] = {
+        key: "smoke-" + key for key in profile["spec"]["namespace_bindings"]
+    }
+    manifest = json.loads(
+        (project / "tests/fixtures/slice008/crypto/original-manifest.json").read_bytes()
+    )
+    packaging = (contracts / "packaging.json").read_text()
+    deployment = (contracts / "deployment.json").read_text()
+    manifest["selected_workload_ids"] = [
+        row["id"] for row in json.loads(packaging)["workloads"] if row["condition"] == "baseline"
+    ]
+    manifest["packaging_catalog_digest"] = hashlib.sha256(packaging.encode()).hexdigest()
+    manifest["deployment_catalog_digest"] = hashlib.sha256(deployment.encode()).hexdigest()
+    manifest["configuration_schema_digest"] = hashlib.sha256(
+        (contracts / "schemas/domain.schema.json").read_bytes()
+    ).hexdigest()
+    raw_manifest = json.dumps(manifest)
+    profile["spec"]["release_manifest_digest"] = hashlib.sha256(raw_manifest.encode()).hexdigest()
+    return dict(
+        profile=profile,
+        raw_manifest=raw_manifest,
+        packaging_catalog_bytes=packaging,
+        deployment_catalog_bytes=deployment,
+    )
+
+
+def graph_fixture(inputs: dict) -> dict:
+    """Create unsigned explicit baseline inputs; the installed code checks them."""
+    profile = inputs["profile"]
+    spec = profile["spec"]
+    packaging = json.loads(inputs["packaging_catalog_bytes"])
+    manifest = json.loads(inputs["raw_manifest"])
+    enabled = set(manifest["selected_workload_ids"])
+    units = {
+        row["id"]: row
+        for row in json.loads(inputs["deployment_catalog_bytes"])["units"]
+        if not row["workload_ids"] or enabled.intersection(row["workload_ids"])
+    }
+    instances, values = [], {}
+    for key, unit in units.items():
+        families = {
+            family
+            for workload in packaging["workloads"]
+            if workload["id"] in enabled.intersection(unit["workload_ids"])
+            for family in workload["artifact_ids"]
+        }
+        bindings = {}
+        for family in families:
+            candidates = [
+                row["artifact_id"] for row in manifest["artifacts"] if row["catalog_id"] == family
+            ]
+            if len(candidates) != 1:
+                raise RuntimeError("Smoke fixture requires explicit artifact choice")
+            bindings[family] = candidates[0]
+        helm = unit["kind"] in {"release", "job"}
+        content = b"replicaCount: 2\n" if helm else None
+        instance = dict(
+            instance_id=key,
+            unit_id=key,
+            mode="install" if helm or unit["kind"] == "credential" else "reference",
+            cluster_binding=spec["cluster_binding"],
+            namespace=spec["namespace_bindings"].get(unit["namespace_role"], ""),
+            release_name=key if helm else "",
+            owner_id=profile["metadata"]["owner"],
+            ownership_evidence_ref=None,
+            release_manifest_digest=spec["release_manifest_digest"],
+            configuration_digest=spec["configuration_digest"],
+            artifact_bindings=bindings,
+            values_digest=hashlib.sha256(content).hexdigest() if content else None,
+            needs=sorted(set(unit["needs"]) | (set(unit["optional_needs"]) & units.keys())),
+            postcondition_ids=unit["postconditions"],
+            site_binding_id=None,
+            build_id="candidate-build" if key == "workers" else None,
+        )
+        if unit["owner"] == "platform":
+            operator = next(
+                row for row in spec["installation"]["operators"] if row["unit_id"] == key
+            )
+            instance.update(
+                {
+                    field: operator[field]
+                    for field in ("mode", "namespace", "release_name", "owner_id")
+                }
+            )
+            if instance["mode"] == "reuse":
+                instance["ownership_evidence_ref"] = "smoke-owner-reference"
+        instances.append(instance)
+        values[key] = content.hex() if content else None
+    return dict(instances=instances, values_by_instance=values)
 
 
 def main() -> None:
@@ -182,7 +338,16 @@ def main() -> None:
         payload = json.dumps(
             [PACKAGE, metadata["project"]["name"], wheel_metadata["Version"], RESOURCES]
         )
-        run([str(python), "-I", "-c", VERIFY, payload], cwd=temporary, env=env)
+        selection_inputs = temporary / "selection-inputs.json"
+        inputs = selection_fixture(project)
+        selection_inputs.write_text(json.dumps(inputs))
+        graph_inputs = temporary / "graph-inputs.json"
+        graph_inputs.write_text(json.dumps(graph_fixture(inputs)))
+        run(
+            [str(python), "-I", "-c", VERIFY, payload, str(selection_inputs), str(graph_inputs)],
+            cwd=temporary,
+            env=env,
+        )
         for script in metadata["project"].get("scripts", {}):
             command = binaries / (script + ".exe" if os.name == "nt" else script)
             run([str(command), "--help"], cwd=temporary, env=env)

@@ -4,6 +4,9 @@ include pyproject.toml MANIFEST.in README.md
 include LICENSE LICENSE.* COPYING COPYING.* NOTICE NOTICE.*
 recursive-include src/aep_deployment *.py *.pyi py.typed
 include src/aep_deployment/data/domain.schema.json
+include src/aep_deployment/data/deployment.schema.json
+include src/aep_deployment/data/packaging.schema.json
+include src/aep_deployment/data/deployment-plan.schema.json
 recursive-include tests *.py
 include scripts/smoke-wheel.py
 global-exclude *.py[cod] .DS_Store

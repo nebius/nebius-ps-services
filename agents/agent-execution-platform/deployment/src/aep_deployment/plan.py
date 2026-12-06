@@ -268,7 +268,14 @@ def _normalize(profile, deployment_id, instances, rendered, cluster_owners, obse
         )
         scope = scopes.get((group, version, kind))
         if scope == "Namespaced":
-            if not key[3] or key[3] != owner["namespace"]:
+            allowed = (
+                static_namespaces if owner["unit_id"] == "foundation" else {owner["namespace"]}
+            )
+            if not key[3] or key[3] not in allowed:
+                raise ValueError("resource_scope")
+            if owner["cluster_binding"] == cluster and (
+                key[3] == dynamic_prefix or key[3].startswith(dynamic_prefix + "-")
+            ):
                 raise ValueError("resource_scope")
         elif scope == "Cluster":
             if key[3]:

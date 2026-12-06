@@ -1310,7 +1310,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-013 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-014 reqs=REQ-014 status=ready delivery=unassessed priority=P0 version=7 -->
+<!-- FEATURE: FEAT-014 reqs=REQ-014 status=ready delivery=unassessed priority=P0 version=8 -->
 ### FEAT-014: Human access and federation
 
 #### Requirements Covered
@@ -1465,9 +1465,16 @@ identical; the sparse producer was invalid under its own contract. A separately
 bound historical wrapper declares complete synthetic records before unchanged
 retained migration/seeding; all original test assertions remain intact. The sparse
 producer remains unchanged and proves atomic rejection without partial migration.
-No product history is invented. A new frozen full lane includes these repairs;
-earlier full runtime results qualify their older source only. Full login,
-federation lifecycle and production acceptance remain pending under the
+No product history is invented. A later frozen `all` lane passes all 85 stages,
+including 3,220 backend tests without native signing skips, 22 frontend foundation
+tests, 66 deployment tests, all 33 inherited OIDC network cases and all 51 login
+cases. Both transaction-expiry boundaries use real elapsed time. Documentation
+lint, links/topics, source stability and exact image/snapshot cleanup pass.
+The inherited native-tool input uses the canonical verified private Cosign copy;
+the linter binding records the current Node binary and canonical ordering of
+unchanged package entries. All 669 case identities and earlier failed evidence
+remain preserved. This qualifies local login fixtures; federation lifecycle,
+browser login, production and full W-01 acceptance remain pending under the
 [development retry policy](development/current-status.md#development-retry-policy).
 
 #### Design closure — 2026-11-25
@@ -2559,7 +2566,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=7 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=13 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -2644,6 +2651,212 @@ regressions. The full compiler and live ownership rechecks remain separate gates
 Kubernetes documents [version-independent object identity and UID](https://kubernetes.io/docs/concepts/overview/working-with-objects/names/)
 and [namespace scope](https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/).
 
+#### Deterministic deployment selection and recipe closure
+
+Implement `aep_deployment.selection.compile_selection` as a pure, internal
+compiler component. Validate the complete DeploymentProfile through the existing
+foundation compiler, then inspect explicitly supplied manifest and catalog bytes
+against packaged canonical schemas. Bind the raw manifest and catalog digests to
+the profile and manifest respectively; preserve the canonical profile digest and
+configuration reference separately. These are structural identity checks only:
+this component does not authenticate releases, configurations or qualifications.
+The authenticated release owner remains mandatory before any complete plan/apply.
+
+Derive all baseline workloads, only explicitly selected optional workloads, and
+the whole self-hosted bundle when selected. Require inventory coverage, optional
+partners, distinct valid static namespaces, exact operator sets and watch scopes,
+CNPG/Barman namespace agreement and unique site identities/release coordinates.
+Reject unknown/excluded workloads and malformed catalog coverage, ownership,
+references, cycles or backward phase dependencies. Select recipes with enabled
+workloads plus unconditional recipes; include mandatory dependencies and only
+active optional edges. Missing mandatory prerequisites fail instead of silently
+turning on a workload. Return deterministic detached immutable recipes in
+phase-respecting topological order with selected workload IDs and input digests.
+
+Bound JSON inputs, reject duplicate keys and non-finite numbers, and emit fixed
+error codes without input excerpts. Package the two catalog schemas alongside
+the domain schema and verify source parity and the installed consumer. Cover
+external/self-hosted selection, pairs, site/operator constraints, mutated input
+identities, incomplete inventory, graph errors and immutable output. A recipe is
+not a concrete instance, generated values, a CompiledPlan or a Helmfile: target,
+worker and site expansion, artifact version choice, rendering, authentication,
+locking, observation and runtime qualification remain separate compiler stages.
+
+#### Candidate instance artifact and values binding
+
+Implement `aep_deployment.instance_bindings.bind_candidate_instance` as the next
+pure compiler component. It takes the same explicit profile/manifest/catalog
+inputs as selection, one canonical Instance record and exact values bytes (or
+null for a non-Helm recipe). It recomputes selection rather than accepting a
+caller-created verified result. Package the canonical deployment-plan schema and
+validate Instance shape. Bind candidate release/configuration identity, selected
+recipe, exact required artifact-family keys and explicitly chosen artifact IDs.
+Several versions of a family remain legal; never pick the first matching one.
+Reject duplicate artifact IDs, missing/cyclic selected dependency closure and
+missing required dependency families.
+
+Bind non-site cluster/static namespace coordinates to the profile, operator
+coordinates/mode/owner to installation bindings, and site coordinates to the
+exact site binding. Deployment-owned instances retain the deployment owner;
+external binding identities remain explicit references requiring later owner
+verification. Require worker-only explicit build identity and mandatory recipe
+postconditions. Install/reuse/reference modes follow the recipe owner/kind, with
+nonempty ownership evidence references for reused platform operators. Helm
+release/job values require exact nonempty bytes up to 8 MiB and a matching digest;
+non-Helm recipes require null values and no release name. Hashing values does not
+prove that they were generated correctly or satisfy a chart schema.
+
+Return a detached immutable instance, selected artifact closure and input
+identities with authentication/apply/runtime flags false. This component covers
+one candidate instance only: it neither expands dependency-instance edges nor
+checks complete-set coverage, release collisions, retained workers, rendered
+objects or live ownership. Preserve those later composition gates. Test explicit
+version choice, artifact/value identity and closure, namespace/site/operator
+substitution, mode/build/postcondition failures, bounded input and immutability;
+exercise the installed consumer separately from source tests.
+
+#### Candidate instance-set graph composition
+
+Implement a pure `aep_deployment.instance_graph.compile_candidate_graph` stage
+from the same explicit profile/manifest/catalog inputs, a finite list of canonical
+candidate Instance records and an exact instance-ID-to-values mapping. Reuse one
+validated, detached input context with the single-instance binder; no public
+verified-record input or duplicate verification implementation. Bound the set to
+500 instances and total supplied values to 64 MiB while retaining each 8 MiB
+instance limit. The mapping includes every instance explicitly, with null values
+for non-Helm recipes. Do not choose artifact versions, values, build identities,
+targets or names implicitly.
+
+Require unique instance IDs and exactly the selected recipe inventory. Enforce
+single-instance recipe multiplicity and one-to-one configured site coverage.
+Require every instance of every selected prerequisite recipe in each dependent
+instance needs set, including active optional recipe edges. Extra explicit edges
+must also resolve, respect recipe phases and remain acyclic. Reject Helm release
+coordinate collisions across the entire candidate set. Return detached immutable
+bindings in deterministic phase-respecting topological order.
+
+This stage proves structural instance graph closure for the supplied candidate
+set. It does not establish complete worker-role or diagnostic-target expansion,
+retained-worker or predecessor compatibility, rendered object ownership, values
+generation, release signatures, current grants or live readiness. Keep
+`target_expansion_verified`, authentication, apply and runtime qualification
+false; report structural instance dependencies separately. Reject historical
+release substitutions through the candidate-only binder rather than silently
+migrating retained workers. Complete authenticated compiler composition remains
+required before a CompiledPlan or deployment operation.
+
+Test complete baseline and optional site graphs, order independence, multiple
+explicit builds, every missing/duplicate unit and site case, incomplete expanded
+prerequisites, dangling/backward/cyclic edges, release collisions, values mapping
+and finite bounds. Every negative mutation starts from an accepted fixture;
+exercise the installed graph consumer separately from source tests.
+
+#### Foundation namespace and quota chart
+
+Deliver the first resource-only chart at `deploy/charts/aep-foundation`. It owns
+exactly the five approved static application namespaces and one explicit
+ResourceQuota per namespace. It creates no Pod, Secret, service account, RBAC,
+operator namespace, coordination namespace, Lease or receipt. The installer owns
+coordination bootstrap; platform owners retain shared operator namespaces and
+C-02 retains dynamic project namespaces. This chart requires no image runtime
+handoff because it deploys no process.
+
+Use Chart v2 with an independent initial chart version 0.1.0 and informational
+appVersion `unreleased`; no image is selected by that label. Provide documented
+values, a closed local JSON Schema, stable helpers, NOTES, README and native render
+fixtures. Require explicit deployment/owner/instance/cluster identity, candidate
+release/configuration digests, release name, five namespace bindings, bootstrap
+namespace, operator namespace exclusions and project namespace prefix. Require
+per-role quotas with bounded integer CPU millicores, memory MiB, storage GiB,
+pod and PVC counts. Zero is an explicit denial ceiling, never an inferred default.
+No endpoint, credential, arbitrary object, arbitrary template or capacity fallback
+is accepted. Namespace names must be distinct and outside protected namespaces
+and the reserved project prefix. Request CPU/memory quotas cannot exceed their
+limit quotas. Require the render release name and control namespace to match the
+explicit bindings.
+
+Emit stable standard Helm labels and bounded `aep/` ownership/identity annotations
+on both resource kinds. Annotations describe declared ownership only; they never
+prove UID, adoption permission or current authority. Keep annotations on both
+kinds add defense in depth for retention; the installer uninstall policy remains
+the authoritative preservation mechanism and must be independently qualified.
+Render no lifecycle hooks or chart dependencies. Adding a dependency later
+requires a reviewed committed lock and byte verification; no automatic update.
+
+Use the existing pytest/PyYAML tooling with native Helm 4.3.2 for strict lint,
+closed-schema failures, deterministic ten-object rendering, protected-name and
+quota invariants, packaging and ownership-normalizer composition with separately
+supplied cluster grants. Pin CI acquisition to the official Linux amd64 archive
+checksum and expose a dedicated local chart check in the normal developer gate.
+Keep default values incomplete so unconfigured rendering fails; synthetic fixture
+quotas are test data, not capacity recommendations. Do not contact Kubernetes,
+install the chart, claim a measured capacity profile or qualify live uninstall,
+network policy, signed artifacts or runtime readiness in these offline tests.
+
+#### Bounded image-layer digest verification
+
+Extend the same authenticated local artifact verifier to require image-config
+`rootfs.type=layers` and an ordered SHA-256 `diff_ids` list matching the manifest
+layer count. Check every retained image leaf, including nonselected platforms.
+Stream exact raw or gzip OCI/Docker layer bytes through the existing no-follow,
+stable-file reader; recompute the compressed descriptor digest and uncompressed
+DiffID in the same read. Never reopen a previously hashed path without rehashing
+the bytes consumed by decompression. Repeated immutable digest/codec observations
+may reuse only their actual computed DiffID, checked against every reference.
+
+Support the declared raw/gzip layer media types, including their nondistributable
+forms, without URL retrieval. Reject unknown codecs, including zstd, explicitly
+until a separately bounded decoder is qualified; do not guess compression from
+file names or magic bytes. This initial supported subset is not a complete OCI
+runtime or compatibility claim. Accept complete concatenated gzip members while
+checking every trailer; reject truncation, corrupt checksums and trailing junk.
+
+Use at most 1 MiB input/output chunks, 4 GiB expanded per layer, 16 GiB cumulative
+unique digest/codec expansion and 1,024 gzip members per layer, under the existing
+shared monotonic deadline. Stream hashes without retaining expanded layers or
+extracting any tar entries. Report immutable manifest/layer-index/compressed-digest/
+DiffID observations and expanded byte count separately. Global archive-content,
+evidence and runtime qualification stay false: tar structure, whiteouts, filesystem
+application, image execution and signing evidence are independent obligations.
+
+Tests must bind malformed or reordered layers/configuration to otherwise valid
+descriptor digests, exercise repeated references and both supported codecs,
+bounded expansion, changed-file rereads, multi-member and truncated streams, and
+native signature composition. Existing artifact/evidence consumers must use the
+stronger canonical verification path without a legacy opt-out.
+
+#### Bounded chart archive inspection
+
+Extend authenticated local payload verification with a separate chart-structure
+observation for both OCI and HTTPS archives. Rehash and retain the exact compressed
+bytes used by inspection; a cached digest observation cannot authorize reopening
+a changed file. Parse one complete gzip stream in bounded chunks and inspect tar
+headers/content in memory, without extracting, retrieving dependencies or running
+Helm. Require a single chart-name root, safe unique paths, regular files or empty
+directories, complete file records and two zero end blocks with only zero padding.
+Reject link, special, sparse and extension-header forms in this initial supported
+subset rather than normalizing or repackaging unqualified upstream bytes.
+
+Require exactly one root Chart.yaml with signed name/version and an accepted
+chart API version (v2 for first-party charts; v1 or v2 for upstream charts).
+Use the locked PyYAML SafeLoader parser to inspect nodes without constructing
+objects. Reject duplicate/non-string mapping keys, aliases/anchors, merge keys,
+custom tags, multiple documents and excessive nesting or event counts. This
+checks structural identity, not template correctness, closed values schemas,
+dependency archives, signatures/evidence or runtime qualification. Preserve the
+global archive-content/evidence/runtime flags as false and report exact checked
+chart artifact IDs/digests separately.
+
+Local implementation limits are 64 MiB compressed and 256 MiB expanded per chart,
+512 MiB cumulative expanded chart bytes per verification, 10,000 tar members,
+4,096 characters per member path, 256 KiB Chart.yaml, 20,000 YAML events and
+64 nesting levels. The existing monotonic verification deadline remains shared.
+These are new supported-parser bounds, not inherited deployment acceptance.
+Negative controls bind malformed archives to otherwise valid digests and exercise
+both transports, path/type/duplicate/truncation/tail rejection, metadata identity,
+complexity/expansion limits and reread mutation. Native signature composition and
+installed-package consumers remain separately verified boundaries.
+
 #### Test Plan
 
 Cover normal, denied, stale, duplicate, concurrent, canceled, unknown-outcome
@@ -2683,7 +2896,11 @@ deployment-catalog and configuration-schema bytes and checks declared workload,
 artifact and transitive build closure. The composed local payload verifier also
 hashes supplied blobs and every retained OCI index/manifest/configuration/layer
 reference, checks descriptor sizes, records declared Linux/amd64 image leaves and
-binds chart content-layer digests. It performs no retrieval or extraction. Results
+binds chart content-layer digests. Both chart transports additionally rehash and
+retain exact compressed bytes for bounded in-memory gzip/tar structure and signed
+Chart.yaml identity inspection. The chart-specific observation does not promote
+global archive-content, evidence or runtime flags. It performs no retrieval or
+extraction. Results
 are immutable byte observations, not leases on mutable paths or runtime platform
 selection. Archive contents, artifact evidence, signed desired import, full compiler
 composition, rendering, installation and release qualification remain pending. Component topology is
@@ -2721,10 +2938,104 @@ Setup follows [uv locked synchronization](https://docs.astral.sh/uv/concepts/pro
 [npm ci](https://docs.npmjs.com/cli/v11/commands/npm-ci) and
 [setuptools source-distribution inclusion](https://setuptools.pypa.io/en/latest/userguide/miscellaneous.html).
 
+The chart-structure increment adds a locked PyYAML dependency and rejects unsafe
+paths/types, collisions, incomplete streams/records, hidden tails, ambiguous YAML,
+identity mismatches and finite-resource excess. The OCI/HTTPS opaque-chart negative
+controls failed before implementation. Review found partial tar-block padding;
+its negative control failed and passes after the fix. The scoped aggregate then
+passed 174 cases with no skips, including actual Cosign composition for both
+chart transports and the evidence/compatibility consumers. The first HTTPS native
+trial had an obsolete OCI-only consumed-blob count oracle; that fixture assertion
+was corrected before the successful replay. An isolated sdist-to-wheel import
+check passed with the added parser dependency.
+
+A later security review found chained YAML exceptions could quote archive input.
+The traceback-redaction negative control failed, and the bounded-code correction
+passes its focused regression and all 56 chart-parser cases. On continuation,
+the final exact source passes all 175 scoped cases with no skips, including both
+OCI/HTTPS native signature composition and the evidence/compatibility consumers.
+The isolated sdist-to-wheel consumer also passes with the locked parser dependency.
+This is partial local structural delivery, not complete first-party chart,
+dependency-archive, release-evidence or deployment qualification.
+
+The deployment selection component now validates complete profiles and explicit
+manifest/catalog bytes, derives workload selection and returns detached immutable
+closed recipes with exact digests. Source parity covers the packaged catalog
+schemas. Both external/self-hosted positive controls failed before the component
+existed. The initial generic schema fixture reused namespace placeholders;
+correcting those to distinct fixture namespaces exercised the compiler checks.
+Every mutation case now starts from an accepted candidate. The full deployment
+suite passes 114 tests, and the isolated sdist-to-wheel consumer invokes the new
+compiler successfully. These unsigned structural fixtures prove no release
+authentication, concrete instance expansion, rendering, apply or runtime
+qualification.
+
+The candidate instance binder now recomputes selection and validates explicit
+artifact family/version choices, selected transitive closure, exact profile and
+operator/site coordinates, deployment ownership, reserved project namespaces,
+worker build identity, required postconditions and execution mode. It binds
+nonempty Helm values bytes up to 8 MiB; non-Helm instances reject values and
+release names. The canonical Instance schema ships in both distributions.
+Immutable results keep authentication, instance-dependency verification, apply
+and runtime qualification false. Whole-set expansion, retained workers, values
+generation, rendering and live ownership remain separate stages.
+
+The initial positive control failed for the missing module. Fifty-two source
+cases now cover supported instance kinds, explicit second versions, operator/site
+substitution, artifact/value identity, transitive/shared closure and cycles,
+finite input bounds and output detachment. Full deployment regression passes
+166 tests. The installed sdist-to-wheel consumer invokes the actual binder with
+public structural fixtures, and scoped Ruff/format and changed-scope review pass.
+No release signatures, live resources or complete-plan authority are inferred.
+
+The candidate graph component now composes the explicit set through the shared
+single-instance binder and one detached validated input context. It enforces
+finite instance/value inventory, exact selected recipes, single multiplicity,
+one-to-one site coverage, expanded prerequisites, deterministic phase order,
+cycle/dangling-edge rejection and Helm release-coordinate uniqueness. Its result
+verifies structural instance dependencies only; target expansion, authentication,
+apply and runtime flags remain false.
+
+The initial graph control failed for the missing component. Twenty-two focused
+cases now cover baseline/two-site and self-hosted/all-optional graphs, multiple
+explicit workers, immutable output and rejected substitutions or incomplete sets.
+The full deployment regression passes 188 cases; the 52 single-instance cases
+also pass after sharing the private input context. The isolated sdist-to-wheel
+consumer invokes the installed graph with 27 explicit baseline instances and
+passes. Scoped Ruff/format, Markdown, diff and changed-scope code/security review
+pass. These are unsigned structural fixtures, not complete target expansion,
+retained-worker compatibility, rendered ownership or deployment qualification.
+
+The first resource-only foundation chart is delivered under
+`deploy/charts/aep-foundation`, with explicit five-namespace/quota inputs, closed
+local schema, protected-namespace and release-binding checks, stable ownership
+annotations, retention annotations, helpers, NOTES and documentation. It deploys
+no process or credential and claims no adoption authority. Zero quotas remain
+explicit denial ceilings. The chart has no hooks or dependencies.
+
+The initial native render control failed for the missing chart. Twenty native
+Helm 4.3.2 checks now pass locally: strict lint, deterministic ten-object rendering,
+closed-schema/semantic rejection, identity quoting, packaging without test caches,
+chart-structure inspection and actual ownership-normalizer composition. The
+composition first reproduced resource_scope for valid foundation quotas outside
+control. The causal normalizer correction admits foundation output only within
+the five static namespaces and retains foreign/dynamic rejection; 46 planner
+checks and the full 197-case deployment regression pass. The updated isolated
+sdist-to-wheel consumer also normalizes all ten synthetic foundation identities.
+
+The regular developer gates now include native chart verification. CI downloads
+the pinned Helm 4.3.2 Linux amd64 archive and verifies its vendor-published SHA-256
+before execution; the checksum was independently retrieved and workflow lint
+passes. Source/native checks run locally; hosted CI and Linux execution were not
+run in this task. Local render/package/normalization results do not establish
+cluster installation, current UID/ownership, uninstall retention, network policy,
+measured capacity, signed release publication or runtime readiness. No cluster
+was contacted or modified.
+
 <!-- /FEATURE: FEAT-026 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-027 reqs=REQ-027 status=ready delivery=unassessed priority=P0 version=4 -->
+<!-- FEATURE: FEAT-027 reqs=REQ-027 status=ready delivery=unassessed priority=P0 version=5 -->
 ### FEAT-027: Agent Execution Platform
 
 #### Requirements Covered
@@ -2752,6 +3063,51 @@ The release catalog's nine versioned profiles plus Custom supply starting conten
 for independently revisioned definitions. A team uses one selected root plus explicit
 helpers through existing bindings, task graphs, admission and conserved budgets;
 reusable team entities and arbitrary peer orchestration remain separate scope.
+
+#### Agent disable command amendment — 2026-12-05
+
+Implement the existing project-scoped disable command through the same current
+authority, bounded body, Origin/CSRF, metadata receipt and transaction owners as
+draft writes. Require the exact current revision and candidate digest under the
+agent head lock. Set the head to `disabled`, clear `active_revision`, and report
+`agent_disabled`; preserve immutable revisions, settings, digests, timestamps and
+admitted snapshots. The mutation and receipt commit atomically. Exact retries
+return their admitted result only after current access checks; stale new commands
+fail without effects. Saving another draft after disable leaves no active head.
+
+Expose Disable agent for an existing, unchanged saved definition with current
+management access. Require unsaved edits to be saved or discarded first. Reuse
+the editor's exact-payload retry and scope fences; verify identity, revision,
+digest, unchanged settings and disabled/no-active-head response before success.
+No automatic retry, replacement key or activation follows disable.
+
+Native HTTP/PostgreSQL trials must prove current authority, CAS, rollback,
+immutable history, exact replay and the later-edit invariant. Component trials
+must cover unsaved edits, response validation, uncertain retry and scope teardown.
+This delivers the definition-head transition only. Runtime dispatch fencing and
+reconciliation of admitted effects remain owned by the pending execution path;
+fixture active heads do not qualify activation or live execution.
+
+#### Local disable delivery evidence — 2026-12-05
+
+The existing disable route and editor control now implement the definition-head
+transition above. The initial native request returned the unimplemented-route
+response and the UI control was absent. After implementation, eighteen actual
+HTTPS/PostgreSQL draft tests pass, followed by two additional native commit-wait
+trials: a stale waiting disable rejects the committed newer head, while its exact
+revision/digest succeeds. Independent SQL checks preserve immutable history and
+prove no work command, no active-head revival after editing, and atomic rollback
+when receipt insertion fails. Synthetic active heads and timing gates are declared
+fixtures; the product performs the observed save/disable transitions.
+
+Fifty-one saved-draft component cases pass, including fifteen added disable cases
+for exact responses, unsaved edits, uncertain retry, current-state reconciliation
+and late scope results. The full frontend gate passes 562 tests, lint, formatting,
+types and build. The installed sdist-to-wheel consumer confirms the disable route
+registration outside the checkout. Scoped code/security review, Ruff, Markdown
+and diff checks pass. No new browser, activation, provider, runtime-stop or
+admitted-effect reconciliation qualification is claimed. FEAT-027 remains partial
+and unassessed for complete delivery.
 
 #### Selected Option
 
@@ -3623,8 +3979,27 @@ separately in the report.
 <!-- /FEATURE: FEAT-035 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=7 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=9 -->
 ### FEAT-036: Web UI and agent workspace
+
+#### Draft Safeguards editing
+
+Expose explicitly requested public-web, work-file, isolated-code, external-change,
+project-memory and background-eligibility ceilings in the shared draft editor.
+Keep new-draft defaults off and preserve profile provenance, usage limits and
+unrelated model/tool/helper/private-connection selections. Enabling a requested
+ceiling supplies no connection, qualified tool, grant, schedule or effective
+access. Eligible model/tool/connection/destination selection remains unavailable
+until its current authoritative owners are implemented. Review must show the
+actual requested ceilings and distinguish them from unchecked effective access.
+
+Turning isolated code off explicitly clears code-egress and destination requests,
+with that effect disclosed beside the control. Other scalar changes remain
+independent; public-web selection never enables code networking. Preserve existing
+retry/CAS/session fencing, validate the complete settings before Review, and save
+through the existing inert draft endpoint. Cover defaults, field independence,
+code-off normalization, saved/new draft request payloads and denied-author edits.
+No validation/activation/runtime qualification is claimed by these controls.
 
 #### Requirements Covered
 
@@ -3723,8 +4098,10 @@ clear on scope changes or session invalidation. Section changes retain foundatio
 form and pending-receipt state. Foreign
 deep links do not change scope; logout clears both areas. Unimplemented
 capabilities are visible without unsupported API calls. Saved agent drafts can
-be opened and their purpose revised through Purpose → Capabilities → Review,
-preserving exact capability settings and revision CAS. Responses are validated
+be opened and their purpose, resource/budget references and finite model-call,
+cost and duration limits, plus requested scalar Safeguards, revised through
+Purpose → Capabilities → Review. Unedited capability settings and profile
+provenance remain exact, with revision CAS. Responses are validated
 for schema, scope, identity, settings and freshness. One shared mutation result
 exposes server retry timing; explicit retries retain the payload/key and require
 both monotonic and wall-clock windows, with page lifecycle invalidation. Model
@@ -3735,24 +4112,49 @@ validated late success resolves only its own marker without exposing old-scope
 content; later retry denials cannot erase the original uncertainty. Payloads and
 retry keys stay editor-local. Sign-out, disposal and full reload end this memory
 state; matching list rows do not establish receipt admission. There is no new
-browser persistence or service. New-agent creation, configuration checks and
-activation remain pending. W-01 and W-06 whole-feature delivery and qualification
-remain incomplete.
+browser persistence or service. Agent creation now uses this same session owner
+with separate resource-kind markers. Profile/Custom drafts require explicit
+resource/budget references and limits; optional capabilities start off. Authors
+can explicitly edit requested scalar Safeguards without granting effective access.
+Eligible capability selection, configuration checks and activation remain pending. W-01
+and W-06 whole-feature delivery and qualification remain incomplete.
 
 #### Verification Evidence
 
-The final frontend suite passes all 495 cases across 11 files. Production build,
+The current frontend suite passes all 542 cases across 13 files. Production build,
 typing, lint, formatting and independent review pass; the existing main-bundle
-warning remains at approximately 621 kB. The shared client/UI scope passes 124
+warning remains at approximately 630 kB. The shared client/UI scope passes 124
 cases, including 13 new uncertainty regressions. The owner-roundtrip regression
 failed before repair and passes afterward. Declared synthetic API Playwright trials
 observe agent CAS save, tenant model create/revise/reload, project model creation,
 required headers, narrow layout, keyboard order, area navigation and logout.
 Later uncertainty guards have component coverage. These trials do not establish
-browser-to-database or complete accessibility qualification. The navigation trial in FEAT-027 remains separate. The existing full
-specialist foundation gate now passes its complete local lane; login acceptance
-remains pending. Ordinary component checks do not replace those separate gates. Nested
+browser-to-database or complete accessibility qualification. The navigation trial
+in FEAT-027 remains separate. The full specialist foundation and login gates now
+pass their declared local lanes. Ordinary component checks do not replace those
+separate gates. Nested
 routing follows [React Router Data routing](https://reactrouter.com/start/data/routing).
+
+A later local Playwright trial verifies Custom and General-profile draft creation,
+revision, navigation, explicit project selection after reload, saved revision
+reopening, a 390px layout without horizontal overflow and sign-out against actual
+HTTPS/PostgreSQL. Independent SQL observes two inactive heads and three immutable
+revisions, unchanged predecessor settings, canonical digests, profile provenance,
+optional access off and no new work commands. Post-logout session access returns
+401; browser and fixture cleanup pass. Authentication and author grants precede
+the trial as fixture setup; Playwright serves exact compiled static files only,
+without mocking API responses. This qualifies local browser-to-database draft
+persistence, not browser login, deployment/static serving, full accessibility,
+configuration checks or activation.
+
+Saved-configuration editing adds nine regressions for settings/provenance
+preservation, invalid references/limits and correcting invalid input after
+returning through Purpose. The retry regression now retains edited references
+and limits exactly. The new-control negative check failed before implementation;
+65 focused saved/new draft cases and the full 542-case frontend gate pass with
+lint, formatting, type checks and production build. Independent review found
+no confirmed issue. These controls have component coverage; earlier browser
+trials remain bounded to their original declared behavior.
 
 #### Design closure — 2026-11-25
 
@@ -3780,6 +4182,19 @@ a compatibility path, background mutation retry or new browser persistence.
 This revision clarifies existing CLOSURE-02 behavior. Contract validation is
 separate from product implementation; runtime and delivered proof of this
 revision remain pending.
+
+The shared draft editor now accepts explicit public-web, work-file, isolated-code,
+external-change, project-memory and background-eligibility ceilings. New-draft
+defaults remain off. Review displays requested ceilings separately from unchecked
+effective access. Turning code off clears only its code-egress/destination
+requests with an adjacent disclosure; other selections and provenance remain
+unchanged. Three component controls failed before implementation for missing
+controls and pass afterward; the initial 68-case saved/new/component aggregate
+passed. The final saved/new integration cases preserve inert request paths and
+revision CAS. The full frontend gate passes 547 cases across 14 files, lint,
+formatting, type checks and production build. The existing approximately 632 kB
+bundle-size warning remains. Changed-scope code/security review found no further
+issue. No updated browser or runtime qualification is claimed.
 
 <!-- /FEATURE: FEAT-036 -->
 
@@ -3903,8 +4318,20 @@ content. The AEP area fetches only after explicit matching project selection
 and `project.agents.read`, validates the response and offers profile previews
 and Custom. Scope changes, denial and logout remove stale results; malformed
 responses fail closed. Preview supplies no grant, persistence, activation or
-runtime qualification. Durable save is now implemented; configuration checks
-and activation remain subsequent work.
+runtime qualification. Durable save is now implemented. The next bounded UI
+increment creates a draft from the selected exact profile or blank General.
+Reuse Purpose → Capabilities → Review and the current draft API. Require explicit
+resource/budget references and finite model-call, cost and duration limits;
+start with no model, tools, references, helpers, extensions or optional access.
+Show those unconfigured capabilities and disabled Safeguards before saving.
+Only current project readers with agent-management permission may submit.
+Keep one session-owned uncertain-create marker per principal/project and resource
+kind across navigation and access refresh. Retry only the same immutable request
+and key within the observed server retry window. Matching list rows never prove
+a create outcome; only its validated response or a definitive initial rejection
+can clear its marker. A late response may resolve its own marker but cannot
+restore protected content in another scope. Configuration checks, capability
+selection and activation remain subsequent work.
 
 #### Selected Option
 
@@ -3972,9 +4399,13 @@ immutable project-owned settings with current authority, atomic retry receipts,
 revision CAS and forced tenant/project isolation. Application migration 6 adds
 revision rows and scoped heads; revision writes preserve an active predecessor.
 New settings remain draft with configuration_not_checked. Saving grants no
-capability and starts no work. The saved-draft UI can revise purpose while
-preserving capabilities, exact current revision and the shared session boundary.
-New-draft creation in the UI, configuration checks, activation and other
+capability and starts no work. The saved-draft UI can revise purpose,
+resource/budget references and finite model-call, cost and duration limits while
+preserving other settings, profile provenance, exact current revision and the
+shared session boundary.
+The same editor now creates new drafts from profiles or Custom, preserving
+profile provenance and requiring explicit configuration references and limits.
+Model/tool/helper selection, configuration checks, activation and other
 workspace/tool services remain pending; see the
 [agent draft guide](development/agent-drafts.md).
 The pure agent configuration compiler additionally resolves exact release and
@@ -4004,10 +4435,30 @@ gates remain open. Forty-five new compiler tests and 36 existing foundation
 compiler regressions pass, along with scoped lint, formatting and type checks.
 Independent review found no confirmed issue in this pure dependency. The
 saved-draft UI and shared mutation client have 78 focused passing cases and
-participate in the final 495-test frontend pass described in FEAT-036, including
+participated in the earlier 533-test frontend pass, including
 path-identity and model-create uncertainty guards. Its declared
 synthetic API browser trial verifies draft revision behavior without implying
 backend integration, activation or execution.
+The new-draft increment adds 30 component cases covering every release profile,
+Custom, explicit limits, read/manage gates, exact retries, initial versus retry
+rejections, response identity/scope/settings, uncertain navigation and late results.
+An expired-create guidance regression failed before repair and passes afterward: expiry retains uncertainty without
+pointing to a nonexistent revision.
+That new-draft frontend gate passes 533 tests across 13 files, lint, formatting,
+type checks and production build. Independent changed-scope code/security review
+found no confirmed issue. A declared synthetic API Playwright trial exercises
+Custom creation, one CSRF/idempotency-bound POST, keyboard save, a 390px viewport
+without overflow, area navigation, saved-draft reopening and sign-out teardown.
+Fixture fixes (an unavailable URL constructor and a premature navigation assertion)
+preceded the clean passing trial; no product intervention or backend acceptance
+is inferred. The existing main-chunk size warning remains. Full login, browser to
+database authoring, accessibility and runtime qualification remain separate.
+
+The later saved-configuration increment passes nine new regressions, 65 focused
+saved/new draft cases and the full 542-case frontend gate documented in FEAT-036.
+It preserves exact other settings/profile provenance, CAS and immutable retries.
+References and limits remain unchecked intent; effective policy, grants,
+configuration validation and activation still require their authoritative owners.
 
 #### Design closure — 2026-11-25
 
@@ -4017,6 +4468,13 @@ Apply WSL-01–WSL-08, NBUILD-01–NBUILD-08 in addition to the inherited
 acceptance, with exact first owners in
 [implementation.json](contracts/implementation.json). Design readiness does not
 satisfy runtime qualification.
+
+The shared editor additionally supports requested scalar Safeguards on new and
+saved drafts, with code-off network-request clearing, preserved unedited
+selections and explicit requested/effective-access distinction. The 547-case
+frontend gate and scoped proof limits are recorded in FEAT-036. Eligible model,
+tool, helper, connection and destination selection still needs its authoritative
+qualification and grant owners; these draft requests grant no access.
 
 <!-- /FEATURE: FEAT-038 -->
 

@@ -1,4 +1,4 @@
-"""Durable draft revisions over the application's transaction and authority owners."""
+"""Durable agent revisions and disable over the transaction and authority owners."""
 
 from __future__ import annotations
 
@@ -203,6 +203,37 @@ class AgentDrafts:
             )
         return (201 if revision == 1 else 200), record, self.location(identity)
 
+    def disable(self, body, identity):
+        row = self.db.execute(
+            "SELECT revision FROM aep.agent_definition_heads "
+            "WHERE tenant_id=%s AND application_project_id=%s AND agent_definition_id=%s "
+            "FOR UPDATE",
+            (self.tenant, self.project, identity),
+        ).fetchone()
+        if row is None:
+            fail(404)
+        if row[0] != body["expected_revision"]:
+            fail(409)
+        # Read the immutable revision after acquiring the same head lock as save.
+        # A joined pre-lock snapshot could otherwise observe a superseded head.
+        record = self.record(
+            self.db.execute(
+                self.select() + "AND h.agent_definition_id=%s",
+                (self.tenant, self.project, identity),
+            ).fetchone()
+        )
+        if record["candidate_digest"] != body["candidate_digest"]:
+            fail(409)
+        record.update(state="disabled", active_revision=None, blocking_codes=["agent_disabled"])
+        self.domain.registry.validate("AgentDefinition", record)
+        self.db.execute(
+            "UPDATE aep.agent_definition_heads SET state='disabled',active_revision=NULL,"
+            "blocking_codes=%s WHERE tenant_id=%s AND application_project_id=%s "
+            "AND agent_definition_id=%s",
+            (Jsonb(record["blocking_codes"]), self.tenant, self.project, identity),
+        )
+        return 200, record, self.location(identity)
+
 
 def install_routes(app, domain, *, body, query, output, admitted_response, origin):
     catalog = SpecialistContracts()
@@ -271,3 +302,27 @@ def install_routes(app, domain, *, body, query, output, admitted_response, origi
     @app.post(base + "/{id}/revisions", operation_id="revise_project_agent")
     async def revise(request: Request, tenant_id: str, application_project_id: str, id: str):
         return await save(request, tenant_id, application_project_id, id)
+
+    def disable_transaction(request, tenant, project, value, identity):
+        with domain.session(request, project, tenant, content=True) as (db, session, _):
+            key = domain.mutation(request, session, "project.agents.manage", origin)
+            validate_identity(identity)
+            service = AgentDrafts(db, domain, session, project)
+            result = domain.admitted(
+                db,
+                session,
+                key,
+                "disable_project_agent",
+                request.url.path,
+                value,
+                lambda _: service.disable(value, identity),
+            )
+        return admitted_response(result)
+
+    @app.post(base + "/{id}/disable", operation_id="disable_project_agent")
+    async def disable(request: Request, tenant_id: str, application_project_id: str, id: str):
+        query(request)
+        value = await body(request, "AgentDefinitionCommand")
+        return await run_in_threadpool(
+            disable_transaction, request, tenant_id, application_project_id, value, id
+        )

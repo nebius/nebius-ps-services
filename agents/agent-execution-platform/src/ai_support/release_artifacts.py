@@ -1,4 +1,4 @@
-"""Exact local release payload closure; no unpacking or evidence qualification."""
+"""Exact local payload closure and chart structure; no extraction or qualification."""
 
 from __future__ import annotations
 
@@ -10,8 +10,10 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from ai_support.chart_archives import MAX_COMPRESSED, ChartInspector
 from ai_support.configuration import safe_path
 from ai_support.contracts import strict_json
+from ai_support.image_layer_digests import LayerDigests
 from ai_support.release_inventory import VerifiedReleaseInventory, verify_release_inventory
 
 _INDEX = {
@@ -43,7 +45,11 @@ class VerifiedReleaseArtifacts:
     payload_digests: tuple[str, ...]
     selected_image_manifests: tuple[tuple[str, str], ...]
     payload_bytes: int
-    scope: str = "local-payload-descriptor-closure"
+    verified_chart_structures: tuple[tuple[str, str], ...]
+    verified_image_layers: tuple[tuple[str, int, str, str], ...]
+    image_layer_bytes: int
+    scope: str = "local-payload-descriptor-chart-structure-and-image-digests"
+    layer_diff_ids_verified: bool = True
     evidence_verified: bool = False
     archive_contents_verified: bool = False
     qualified_for_runtime: bool = False
@@ -85,10 +91,15 @@ class _Payloads:
         self.visits = 0
         self.deadline = time.monotonic() + 120
 
-    def read(self, digest, size=None, *, metadata=False):
+    def read(self, digest, size=None, *, metadata=False, archive=False, consume=None):
         if time.monotonic() > self.deadline:
             raise ValueError("payload_deadline")
-        if digest in self.sizes and (not metadata or digest in self.metadata):
+        if (
+            digest in self.sizes
+            and (not metadata or digest in self.metadata)
+            and not archive
+            and consume is None
+        ):
             if size is not None and self.sizes[digest] != size:
                 raise ValueError("payload_size")
             return self.metadata.get(digest)
@@ -108,7 +119,7 @@ class _Payloads:
             )
             with os.fdopen(leaf, "rb") as stream:
                 before = os.fstat(stream.fileno())
-                limit = _MAX_JSON if metadata else _MAX_BLOB
+                limit = _MAX_JSON if metadata else MAX_COMPRESSED if archive else _MAX_BLOB
                 if (
                     not stat.S_ISREG(before.st_mode)
                     or before.st_mode & 0o111
@@ -127,7 +138,9 @@ class _Payloads:
                     if count > limit or time.monotonic() > self.deadline:
                         raise ValueError("payload_limit")
                     hasher.update(chunk)
-                    if metadata:
+                    if consume is not None:
+                        consume(chunk)
+                    if metadata or archive:
                         chunks.append(chunk)
                 after = os.fstat(stream.fileno())
                 if (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
@@ -144,6 +157,8 @@ class _Payloads:
                 if metadata:
                     self.metadata[digest] = strict_json(b"".join(chunks))
                     self.metadata_total += count
+                if archive:
+                    return b"".join(chunks)
                 return self.metadata.get(digest)
         finally:
             os.close(descriptor)
@@ -153,7 +168,7 @@ class _Payloads:
         return self.read(digest, size, metadata=metadata)
 
 
-def _oci(payloads, digest, *, expected=None, size=None, depth=0):
+def _oci(payloads, digest, layer_digests, observations, *, expected=None, size=None, depth=0):
     """Verify every retained descriptor; return image leaves in index order."""
     payloads.visits += 1
     if depth > 16 or payloads.visits > 8192:
@@ -191,7 +206,15 @@ def _oci(payloads, digest, *, expected=None, size=None, depth=0):
             child, length, child_media = _descriptor(row)
             if child_media not in _INDEX | _MANIFEST:
                 raise ValueError("payload_media_type")
-            children = _oci(payloads, child, expected=child_media, size=length, depth=depth + 1)
+            children = _oci(
+                payloads,
+                child,
+                layer_digests,
+                observations,
+                expected=child_media,
+                size=length,
+                depth=depth + 1,
+            )
             platform = row.get("platform")
             if platform is not None:
                 if type(platform) is not dict or any(
@@ -215,14 +238,33 @@ def _oci(payloads, digest, *, expected=None, size=None, depth=0):
     layers = body.get("layers")
     if type(layers) is not list or len(layers) > 500:
         raise ValueError("payload_layers")
-    for layer in layers:
-        payloads.descriptor(layer)
     if config_media in _IMAGE_CONFIG:
         if type(configuration) is not dict or any(
             type(configuration.get(key)) is not str for key in ("os", "architecture")
         ):
             raise ValueError("payload_platform")
+        rootfs = configuration.get("rootfs")
+        if (
+            type(rootfs) is not dict
+            or rootfs.get("type") != "layers"
+            or type(rootfs.get("diff_ids")) is not list
+            or len(rootfs["diff_ids"]) != len(layers)
+        ):
+            raise ValueError("payload_rootfs")
+        for index, (layer, diff_id) in enumerate(zip(layers, rootfs["diff_ids"], strict=True)):
+            layer_digest, length, media_type = _descriptor(layer)
+
+            # Bind each callback now; it never escapes the synchronous verifier.
+            def read(*, consume, layer_digest=layer_digest, length=length):
+                return payloads.read(layer_digest, length, consume=consume)
+
+            layer_digests.verify(layer_digest, media_type, diff_id, read)
+            # Even a cached DiffID must agree with each descriptor's declared size.
+            payloads.descriptor(layer)
+            observations.add((digest, index, layer_digest, diff_id))
         return [(digest, configuration["os"], configuration["architecture"])]
+    for layer in layers:
+        payloads.descriptor(layer)
     return []
 
 
@@ -259,15 +301,20 @@ def verify_release_artifacts(
     )
     manifest = strict_json(inventory.manifest.manifest_bytes)
     payloads = None
-    selected = []
+    selected, charts, image_layers = [], [], set()
     try:
         payloads = _Payloads(artifact_root, payload_paths)
+        inspector = ChartInspector(payloads.deadline)
+        layer_digests = LayerDigests(payloads.deadline)
         for artifact in manifest["artifacts"]:
             digest = artifact["digest"]
             if artifact["digest_kind"] == "blob":
                 payloads.read(digest)
+                if artifact["kind"] == "chart":
+                    inspector.inspect(payloads.read(digest, archive=True), artifact)
+                    charts.append((artifact["artifact_id"], artifact["archive_digest"]))
                 continue
-            leaves = _oci(payloads, digest)
+            leaves = _oci(payloads, digest, layer_digests, image_layers)
             if artifact["kind"] == "image":
                 matches = [
                     child
@@ -293,8 +340,16 @@ def verify_release_artifacts(
                     or archives[0]["digest"] != "sha256:" + artifact["archive_digest"]
                 ):
                     raise ValueError("payload_chart_archive")
+                inspector.inspect(payloads.read(artifact["archive_digest"], archive=True), artifact)
+                charts.append((artifact["artifact_id"], artifact["archive_digest"]))
         return VerifiedReleaseArtifacts(
-            inventory, tuple(sorted(payloads.sizes)), tuple(sorted(selected)), payloads.total
+            inventory,
+            tuple(sorted(payloads.sizes)),
+            tuple(sorted(selected)),
+            payloads.total,
+            tuple(sorted(charts)),
+            tuple(sorted(image_layers)),
+            layer_digests.expanded,
         )
     except OSError as exc:
         raise ValueError("payload_file") from exc

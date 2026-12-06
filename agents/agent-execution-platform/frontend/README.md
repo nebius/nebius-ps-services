@@ -7,7 +7,7 @@ foundation owns session and project state for persistent AEP and ASA navigation.
 Project-selection overviews are `/execution` and `/support`; scoped destinations
 are `/t/:tenantId/p/:projectId/execution` and `/t/:tenantId/p/:projectId/support`.
 Foreign deep links do not select a project. Logout clears both areas. Agent
-creation/execution and support workflows are explicitly pending, with no fake data
+activation/execution and support workflows are explicitly pending, with no fake data
 or unsupported API commands.
 
 The scoped Agent Execution area loads the release-owned profile catalog only with
@@ -18,10 +18,30 @@ results. Profile selection grants nothing and does not save or activate an agent
 See the [profile catalog guide](../docs/development/agent-profile-catalog.md).
 
 Saved drafts can be listed, opened and revised through Purpose → Capabilities →
-Review. The editor preserves existing capability settings and submits the exact
-expected revision. It validates returned scope, settings and revision, rejects
+Review. Authors can edit purpose, resource/budget references and model-call, cost
+and duration limits, plus explicitly requested scalar Safeguards. The editor preserves other capability settings and profile
+provenance and submits the exact expected revision. It validates returned scope, settings and revision, rejects
 older projections, and clears protected content when scope or access changes.
-New draft creation in the UI, configuration checks and activation remain pending.
+Authors can also start a new draft from a profile or Custom, supply explicit
+resource/budget references and finite usage limits, and save after review. No model
+or optional capabilities are selected automatically. Review distinguishes requested
+ceilings from unchecked effective access; saving grants nothing. Code-off clears
+its code-egress/destination requests with a visible disclosure. Eligible capability selection,
+configuration checks and activation remain pending.
+
+Current authors can disable a saved agent after saving or explicitly discarding
+unsaved edits. Disable clears the active head and preserves revision history.
+The editor validates the exact command result and retains an uncertain command's
+payload/key for an eligible explicit retry. Scope changes discard protected
+content and reject late responses. This control does not qualify runtime stopping
+or reconciliation of admitted effects.
+
+A local Playwright trial now verifies Custom/profile draft creation, revision,
+navigation, explicit project selection after reload, narrow layout and sign-out
+against the actual HTTPS API and PostgreSQL. Independent storage observations
+confirm immutable revisions, profile provenance and no execution effects.
+Authentication and static-file delivery are fixture setup; see the
+[draft verification boundary](../docs/development/agent-drafts.md#verification).
 
 Model connections have their own tenant/project owner selector and permission
 checks. Users can create metadata drafts, inspect them, and save immutable
@@ -31,8 +51,8 @@ self-hosted provider metadata remain unverified draft intent. These forms do not
 stage credentials, contact providers, or activate connections. See the
 [model draft guide](../docs/development/model-connection-drafts.md).
 
-Uncertain model creation also leaves an opaque operation marker in the existing
-session client, preventing a fresh create after owner navigation or access
+Uncertain agent and model creation leave separate opaque operation markers in the
+existing session client, preventing a fresh create after owner navigation or access
 refresh. Validated late success clears only its own marker; a denial on a later
 retry does not prove that the original request had no effect. The guard is
 in-memory and ends at sign-out, client disposal or full page reload.

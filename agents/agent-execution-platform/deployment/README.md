@@ -10,13 +10,39 @@ interface. The packaged schema is an exact copy of the canonical domain schema.
 
 `make smoke-wheel` builds an sdist, builds its wheel and installs it outside the
 checkout. It verifies the packaged schema through its actual consumer and checks
-the installed ownership normalizer. Both artifacts include `data/domain.schema.json`.
+the installed ownership normalizer, selection compiler, candidate instance
+binder and candidate graph composer. Both artifacts include the canonical domain, packaging, deployment and
+deployment-plan schemas.
+
+`aep_deployment.selection.compile_selection` derives baseline/optional/self-hosted
+workloads and a closed ordered recipe graph from explicit profile, manifest and
+catalog inputs. It validates exact byte identities, inventory, operator/site
+bindings and dependencies, returning detached immutable recipes. This structural
+component does not authenticate inputs or qualify apply/runtime. Concrete instance
+expansion and full compiler composition remain pending. See the
+[selection guide](../docs/development/deployment-selection.md).
+
+`aep_deployment.instance_bindings.bind_candidate_instance` recomputes selection
+and validates one explicit candidate against its recipe, profile coordinates,
+artifact family/version choices, transitive dependency closure and exact values
+bytes. Results are detached and immutable. This verifies candidate structure and
+identity; whole-plan dependencies, retained builds, authentication, values
+generation, rendering and live ownership remain separate.
+
+`aep_deployment.instance_graph.compile_candidate_graph` composes an explicit set
+through the same binder and one validated input context. It checks recipe/site
+coverage, expanded prerequisites, single-instance multiplicity, phase order,
+cycles and release collisions. It returns a deterministic immutable graph with
+structural dependencies verified; target/build expansion, release authentication,
+retained workers, rendering and apply/runtime qualification remain separate.
 
 `aep_deployment.plan.normalize_owned_resources` is a pure ownership planning
 function for resolved inputs. It preserves explicit namespace, operator and site
 bindings; requires separate cluster-owner grants; rejects identity collisions and
 foreign observed owners; and returns sorted immutable resource identities.
 Central project namespaces remain reserved for the project lifecycle controller.
+Foundation output may target any of the five explicit static application
+namespaces; ordinary releases remain restricted to their own bound namespace.
 It does not render charts, verify releases, query clusters or apply changes.
 Full compiler integration and live ownership rechecks remain pending.
 

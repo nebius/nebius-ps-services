@@ -1,0 +1,10 @@
+Foundation declares five application namespaces and their explicit quotas.
+It creates no process, credentials, operator or coordination resources.
+
+Before apply, the installer must independently verify exact release/configuration
+identity, current ownership and cluster-scoped grants. Annotations are declared
+identity, not adoption authority. The renderer must inventory all ten objects.
+
+Preserve these namespaces and quotas through the installer uninstall policy.
+Keep annotations provide defense in depth; they are not a data-retention proof.
+This chart does not establish network policy, runtime readiness or measured capacity.

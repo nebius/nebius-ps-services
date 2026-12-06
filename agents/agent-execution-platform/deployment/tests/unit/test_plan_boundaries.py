@@ -35,6 +35,56 @@ def freeze(value):
     return value
 
 
+def foundation_quota(namespace_role="data"):
+    value = inputs()
+    value["cluster_owners"] = {}
+    value["observations"] = None
+    value["rendered"] = {
+        "kind_scopes": {("", "v1", "ResourceQuota"): "Namespaced"},
+        "objects": [
+            {
+                "owner_instance_id": "foundation",
+                "object": {
+                    "apiVersion": "v1",
+                    "kind": "ResourceQuota",
+                    "metadata": {
+                        "name": "aep-foundation",
+                        "namespace": value["profile"]["spec"]["namespace_bindings"][namespace_role],
+                    },
+                    "spec": {"hard": {"pods": "10"}},
+                },
+            }
+        ],
+    }
+    return value
+
+
+@pytest.mark.parametrize("role", ["control", "data", "integrations", "observability", "temporal"])
+def test_foundation_owns_explicit_quotas_in_every_static_namespace(role):
+    value = foundation_quota(role)
+    result = normalize_owned_resources(**freeze(value))
+    assert len(result) == 1
+    assert result[0]["owner_instance_id"] == "foundation"
+    assert result[0]["namespace"] == value["profile"]["spec"]["namespace_bindings"][role]
+
+
+@pytest.mark.parametrize("case", ["foreign", "project", "project_suffix", "ordinary_owner"])
+def test_foundation_namespace_exception_does_not_admit_foreign_or_dynamic_resources(case):
+    value = foundation_quota()
+    item = value["rendered"]["objects"][0]
+    if case == "ordinary_owner":
+        item["owner_instance_id"] = "core"
+    elif case == "foreign":
+        item["object"]["metadata"]["namespace"] = "foreign"
+    else:
+        namespace = value["profile"]["spec"]["project_execution"]["namespace_prefix"]
+        if case == "project_suffix":
+            namespace += "-one"
+        value["profile"]["spec"]["namespace_bindings"]["data"] = namespace
+        item["object"]["metadata"]["namespace"] = namespace
+    rejected(value, "resource_scope")
+
+
 def rejected(value, code):
     with pytest.raises(ValueError) as error:
         normalize_owned_resources(**freeze(value))

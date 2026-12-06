@@ -1,0 +1,10 @@
+apiVersion: v2
+name: aep-foundation
+description: Explicit application namespaces and quotas for Agent Execution Platform
+type: application
+version: 0.1.0
+appVersion: "unreleased"
+keywords:
+  - agent-execution-platform
+  - namespace
+  - resource-quota

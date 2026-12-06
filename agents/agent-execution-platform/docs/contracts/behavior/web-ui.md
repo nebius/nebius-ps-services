@@ -93,8 +93,26 @@ project selection and `project.agents.read`. The shared session client owns
 requests; schema validation and teardown fencing prevent stale profiles after
 scope changes, denial or logout. Selection retains the profile revision/digest
 in memory only. Custom is blank General authoring, not a tenth release profile.
-Durable draft create/read/revise APIs and saved-draft editing are implemented.
-New-agent UI creation, configuration checks and activation remain pending.
+Durable draft create/read/revise/disable APIs and saved-draft editing are implemented.
+Current authors can disable an unchanged saved definition after resolving unsaved
+edits. The command clears its active head while retaining immutable revisions;
+later draft edits do not reactivate it. The editor checks the exact command result
+and preserves payload/key, current scope and conservative retry timing when its
+outcome is uncertain. Current-state reads can reconcile a disabled head without
+claiming the original command's receipt. Runtime dispatch fencing and admitted
+effect reconciliation remain pending with the execution owner.
+Saved drafts can edit purpose, resource/budget references and finite model-call,
+cost and duration limits, plus explicit scalar Safeguards requests, while preserving
+unedited settings and profile provenance.
+These values remain unchecked draft intent; selection controls for the other
+capabilities are pending.
+The same UI now creates inert drafts from release profiles or Custom, requiring
+explicit resource/budget references and usage limits before review and save.
+It preserves exact profile provenance and starts with all optional access off.
+Explicit Safeguards requests remain unchecked intent and grant no effective access.
+Uncertain creates retain session-owned principal/project/resource markers across
+navigation and access refresh; only their own validated outcome resolves them.
+Capability selection, configuration checks and activation remain pending.
 
 Frontend routes use `/t/:tenantId/p/:projectId/...`; these are browser routes,
 not API aliases. A deep link always checks the session and stored object scope.
@@ -554,6 +572,15 @@ The existing interactive preview now demonstrates these paths; the workspace
 visual study shows the same layout. All other preview areas retain their declared
 historical scope. Backend durability, security and accessibility conformance need
 production evidence under ACR-12 and UI-01–UI-12.
+
+The current draft editor exposes requested scalar Safeguards for public-web,
+work-file, isolated-code, external-change, project-memory and background-eligibility
+ceilings. Defaults remain off; saving retains unchecked intent. Review distinguishes
+requested ceilings from effective access. Turning code execution off clears its
+code-egress and destination requests with an explicit disclosure. Other settings,
+provenance and retry/CAS boundaries remain unchanged. Eligible model, tool, helper,
+connection and destination selection, validation and activation remain pending;
+no requested ceiling grants access or creates work or a schedule.
 
 ## Current contract completion
 
