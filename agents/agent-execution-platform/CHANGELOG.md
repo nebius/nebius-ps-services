@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Authenticate workload-identity declaration closure through RegistryBundle v3,
+  independent service-route allowlists and exact configuration/schema/evidence
+  artifacts. Bound offline schema evaluation across all bindings and preserve
+  the separate runtime, containment, import and activation gates.
+
 - Separate local-operator runtime scope from enrollment-only bootstrap inputs.
   Runtime and journal profile parsing accepts a null bootstrap reference while
   preserving complete profile digests, generation checks and enrollment custody.

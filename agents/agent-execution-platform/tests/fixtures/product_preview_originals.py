@@ -319,6 +319,7 @@ print(json.dumps(dict(profile=r['profile'], manifest=json.loads(r['raw_manifest'
         **arguments,
         raw_registry=registry_raw,
         artifact_bytes_by_id=tuple(sorted(model_contents.items())),
+        workload_identity_artifact_bytes_by_id=(),
         raw_permission_catalog=permission,
         raw_tenant_budget_policy=budget_raw,
         raw_manifest=raw_manifest,

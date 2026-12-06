@@ -35,6 +35,7 @@ class InstallationOriginalInputs:
 
     raw_registry: bytes
     artifact_bytes_by_id: tuple[tuple[str, bytes], ...]
+    workload_identity_artifact_bytes_by_id: tuple[tuple[str, bytes], ...]
     raw_permission_catalog: bytes
     raw_tenant_budget_policy: bytes
     raw_revision: bytes
@@ -98,12 +99,16 @@ def _capture(original: InstallationOriginalInputs) -> InstallationOriginalInputs
             raise ValueError("installation_original_path")
     if total > 16 * MAX_BYTES:
         raise ValueError("installation_original_bytes")
-    artifacts = _pairs(original.artifact_bytes_by_id, bytes)
-    if (
-        any(len(value) > MAX_BYTES for value in artifacts.values())
-        or sum(map(len, artifacts.values())) > 16 * MAX_BYTES
+    for collection in (
+        original.artifact_bytes_by_id,
+        original.workload_identity_artifact_bytes_by_id,
     ):
-        raise ValueError("installation_original_bytes")
+        artifacts = _pairs(collection, bytes, 120)
+        if (
+            any(not 0 < len(value) <= MAX_BYTES for value in artifacts.values())
+            or sum(map(len, artifacts.values())) > 16 * MAX_BYTES
+        ):
+            raise ValueError("installation_original_bytes")
     _pairs(original.payload_paths, str)
     _pairs(original.evidence_paths, str)
     histories = _pairs(original.historical_manifest_inputs, InstallationHistoryInput, 32)

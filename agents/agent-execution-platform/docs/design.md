@@ -6214,7 +6214,7 @@ adapter.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=86 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=88 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -7987,9 +7987,11 @@ reject dangling selectors and any simultaneous SecretRef selection. Keep the
 existing closed schema and metadata bounds. These are declaration checks only:
 consumer names, purpose strings, issuer URIs and evidence IDs establish no grant.
 
-The current release/configuration contracts do not yet identify an authenticated
-adapter catalog, exact adapter configuration carrier/schema closure, qualification
-evidence resolver or consumer-purpose authority mapping. Therefore reject every
+At the bounded declaration-guard checkpoint, the release/configuration contracts
+did not yet identify an authenticated adapter catalog, exact adapter configuration
+carrier/schema closure, qualification evidence resolver or consumer-purpose
+authority mapping. The selected continuation below resolves the declaration joins;
+the guard remains effective until that continuation is implemented and verified. Therefore reject every
 nonempty workload-identity inventory, including an unused declaration, as unresolved
 adapter authority. An empty inventory with no selectors records only exclusion of
 this unsupported boundary. Do not invent registry fields, adapter defaults,
@@ -8019,6 +8021,155 @@ Lint, formatting, typing and Markdown pass; source and read-only dependency guar
 remain exact. Every nonempty unresolved workload-identity inventory now rejects,
 while empty exclusion grants no positive identity or import authority. Positive
 SLICE013 qualification and complete reference closure remain open.
+
+#### Authenticated workload-identity declaration closure
+
+Replace the unresolved declaration refusal only after materializing the following
+four joins through the existing original-byte release/configuration verifier.
+This selection implements the generic configuration prerequisite for WI-01;
+it does not satisfy actual workload qualification, WI-05 containment, import,
+activation or the complete SLICE013 acceptance.
+
+Use RegistryBundle version 3 as the single authenticated registry. Its existing
+first-party HTTPS/blob policy carrier and policy-bundle content digest retain
+their signature owners. Require `workload_identity_adapters` and
+`workload_identity_consumers` arrays, each bounded to 100 records and explicitly
+empty when unused. Version 2 is not accepted by this current verifier; immutable
+historical evidence remains unchanged. No compatibility default, provider lookup,
+new signer, approval store or independent attestation service is introduced.
+
+Each closed WorkloadIdentityAdapterProfile has `profile_id`, `revision`, `digest`,
+`consumer_id`, `destination_kind`, `purpose`, `configuration_schema_artifact_id`,
+`configuration_schema_digest`, `qualification_evidence_ids` and `release_status`.
+IDs use existing bounded identity conventions; revision is positive. The digest
+hashes the canonical complete row excluding only `digest`. `release_status` is
+`qualified`, `disabled` or `revoked`; only qualified rows can support a declared
+binding. This is the release publisher's recorded status, not current runtime
+revocation or environment qualification. Profile IDs are unique across all rows.
+Evidence IDs are a duplicate-free nonempty array of at most eight artifact IDs.
+
+Each closed WorkloadIdentityConsumer has exactly `consumer_id`,
+`destination_kind`, `scope_profile_id`, `capability_profile_id` and `purpose`.
+IDs and the (destination_kind, scope_profile_id, capability_profile_id) route
+tuples are unique across all rows; destination kind
+uses the existing ServiceBinding kind vocabulary. The signed consumer row is the
+declaration allowlist: it must match the adapter and each binding's exact consumer
+and purpose. Resolve the service's route tuple independently of its selected
+identity binding, then require the resolved consumer to equal that binding's
+consumer. A site/nebius-iam-v1 route must have purpose=read. Different privilege
+purposes require different consumer identities and registered route tuples.
+It does not authenticate an executing process or a user's project entitlement.
+Actual consumer identity, current project/task permission, lease and revocation
+remain mandatory runtime checks at their existing owners.
+
+Every declared WorkloadIdentityBinding, including one unused by a ServiceBinding,
+must resolve its exact qualified profile ID, revision and digest; its environment
+must equal the independently verified configuration environment. The selected
+schema digest must match the adapter. Its evidence-ID set must exactly equal
+the adapter's set. Every ServiceBinding selector resolves exactly one binding,
+has the adapter's destination kind and has no SecretRefs. Preserve complete
+inventory uniqueness, closed schemas and content-free errors. Issuer, subject,
+audience and provider project/trust values remain signed configuration
+declarations; string equality is not current issuer or scope authority.
+
+Resolve each binding's configuration artifact by exact signed manifest ID as a
+first-party HTTPS/blob policy artifact and match its configuration digest against
+the exact canonical JSON bytes. Resolve the adapter's exact schema artifact ID
+as a first-party HTTPS/blob schema artifact and match both schema digest
+declarations against its exact canonical bytes. The configuration root is an
+object. Neither role can select the registry carrier or an evidence artifact.
+Reuse within the same role is allowed when all consuming digest constraints agree;
+cross-role reuse rejects. Locations are never fetched.
+
+Use a closed finite subset of JSON Schema Draft 2020-12 for adapter configuration
+validation. Allow a single explicit type per schema node; finite closed objects
+with properties, required and additionalProperties=false; homogeneous arrays with
+items and maxItems; strings with maxLength; number/integer bounds; boolean/null;
+and scalar enum/const constraints. Require object roots, at most 16 nested schema
+levels, at most 100 properties per object, at most 1,000 elements per array and
+at most 4,096 characters per string. Enums contain at most 64 scalar values and
+enum/const strings contain at most 512 characters. Permit root-only standard $schema and inert
+title/description annotations. Reject every other keyword, including references,
+IDs/anchors, regexes, formats, combinators, conditional schemas and dynamic
+evaluation. Validate the schema against the pinned dialect before applying it.
+Before applying each schema, account for its actual paired schema/configuration
+walk under one aggregate budget shared by every binding in the operation. Charge
+node/property/required-item visits and the bounded scalar comparison work,
+including string lengths and every enum candidate. Refuse before evaluation
+exceeds 2,000,000 work units. Check cancellation at each bounded walk step and
+between schema applications. No per-binding budget reset or unbounded native
+validation call may evade the aggregate limit.
+This finite profile avoids external retrieval and combinatorial/regex work;
+unsupported schemas fail rather than silently treating keywords as annotations.
+The release publisher owns review of schemas as nonsecret adapter metadata.
+No heuristic can prove an arbitrary string contains no credential; the verifier
+never logs, returns in repr or persists configuration payload values.
+
+Qualification evidence IDs resolve exact first-party HTTPS/blob policy artifacts.
+Each contains a canonical closed WorkloadIdentityAdapterQualification record:
+schema_version=1, kind=workload-identity-adapter-qualification, the exact
+QualifiedProfileReference, configuration_schema_digest, consumer_id,
+destination_kind, purpose, scope=adapter_contract and result=passed. The original
+release signature authenticates each complete payload digest. Compare every
+scope field with the selected adapter and consumer; changing a payload, revision,
+digest or scope fails. These records authenticate the publisher's release-time
+adapter-contract statements only. They do not prove the tests ran, a deployed
+configuration is qualified, the provider currently grants access or a credential
+generation is current. Original ArtifactEvidence URLs and opaque strings are not
+substituted for these typed payloads. Current qualification and generation/denial
+owners must independently admit actual use.
+
+The existing facade gains one required concrete
+`workload_identity_artifact_bytes_by_id` dictionary, explicitly empty for no
+bindings. Snapshot it before authentication with at most 120 artifacts, 1 MiB per
+artifact and 16 MiB total; require actual str keys and bytes values. Consume
+exactly the required configuration/schema/evidence artifact IDs, with no missing
+or additional payloads. Reject duplicate JSON members, noncanonical bytes,
+nonfinite numbers, malformed Unicode, depth above 32 and more than 100,000 total
+parsed nodes. This collection is bounded separately from the existing selected
+model collection. Check cancellation before and after bounded semantic work.
+Both original signature chains and one schema capture remain prerequisites.
+
+Return private frozen declaration observations binding original profile,
+manifest, registry and captured-schema digests, each adapter/consumer selection,
+each service selection and each exact artifact byte digest. Representations hide
+content. Keep qualified_for_runtime=false and do not let these records satisfy
+dependency_closure_verified, current qualification, import or activation. The
+empty case proves only exclusion. There is no provider call, credential read,
+token request, process launch or resource mutation in this validator.
+
+Verify genuine positive declaration closure plus tampered originals, both failed
+signature chains, one-schema capture, duplicate/unselected inventory identities,
+foreign environments, wrong kind/purpose/consumer, profile state/revision/digest,
+mixed or dangling selectors, missing/extra/cross-role payloads, changed evidence
+scope, a read service selecting a provisioning identity, invalid configuration,
+unsafe/unbounded schemas and aggregate worst-case evaluation exhaustion. Native signature tests
+use actual independently signed originals, and remain controlled declaration
+proof rather than provider or workload qualification. Preserve existing model,
+MCP, artifact-access, human-catalog and budget behavior and their proof boundaries.
+
+Technical basis: JSON Schema Draft 2020-12 treats unknown keywords as annotations,
+and python-jsonschema does not assert formats by default. The explicit closed
+subset therefore rejects unsupported semantics before validation. Official
+references: [JSON Schema core](https://json-schema.org/draft/2020-12/json-schema-core)
+and [python-jsonschema validation](https://python-jsonschema.readthedocs.io/en/stable/validate/).
+
+The implementation materializes RegistryBundle v3, exact authenticated declaration
+and payload joins, independent service-route resolution and the finite validation
+budget. All 51 new controls pass, including seven real independently signed
+original-input cases. Re-signed wrong-scope evidence and invalid configuration
+reject after authentication; changed bytes and both failed signature chains reject.
+One and two individually valid bindings pass the shared budget; a third exhausts
+it without a per-binding reset. The initial duplicate-coordinate fixture failure
+was repaired in the fixture; product inventory checks remain unchanged.
+
+The application facade and installation preview require explicit identity
+artifact collections. The existing fixed anonymous-model publication/loader
+profile explicitly supplies an empty collection and retains its narrower scope.
+These are source and local cryptographic declaration checks. Executing consumer
+identity, current qualification/revocation, provider grants, WI-05 containment,
+import, activation and complete SLICE013 acceptance remain unverified; broader
+FEAT-026 delivery stays unassessed.
 
 #### Selected model artifact bytes — authenticated content increment
 

@@ -588,7 +588,7 @@ def test_emitted_source_bytes_feed_actual_native_signatures_and_assembly(native_
     assert result.qualified_for_runtime is compiled.qualified_for_runtime is False
 
 
-def reference_candidate(arguments, case="success"):
+def reference_candidate(arguments, case="success", *, workload_identity=False):
     """Compile the actual source bytes and independently sign both trust chains."""
     import yaml
     from tests.unit.test_configuration_model_artifacts import install_contents
@@ -601,6 +601,7 @@ def reference_candidate(arguments, case="success"):
     carrier = fixture_manifest["artifacts"][-1]
     manifest["artifacts"].append(carrier)
     arguments["artifact_bytes_by_id"] = install_contents(registry, manifest)
+    arguments["workload_identity_artifact_bytes_by_id"] = {}
     catalog = (DATA / "human-access.json").read_bytes()
     profile["spec"]["human_access"]["permission_catalog_digest"] = sha(catalog)
     permission_artifact = copy.deepcopy(carrier)
@@ -623,6 +624,12 @@ def reference_candidate(arguments, case="success"):
         evidence["subject_digest"] = budget_artifact["digest"]
     manifest["artifacts"].append(budget_artifact)
     arguments["raw_tenant_budget_policy"] = budget_raw
+    if workload_identity:
+        from tests.fixtures.workload_identity_declarations import install_identity
+
+        arguments["workload_identity_artifact_bytes_by_id"] = install_identity(
+            profile, registry, manifest
+        )
     if case == "wire_missing":
         profile["spec"]["model_profiles"][0]["wire_contract_id"] = "not-present"
     elif case in {"protocol", "provider_revision"}:
@@ -904,6 +911,7 @@ def test_reference_facade_has_no_schema_or_verification_override(inputs, field):
     inputs.update(
         raw_registry=b"{}",
         artifact_bytes_by_id={},
+        workload_identity_artifact_bytes_by_id={},
         raw_permission_catalog=b"{}",
         raw_tenant_budget_policy=b"{}",
         **{field: object()},
@@ -919,6 +927,7 @@ def test_reference_byte_limit_precedes_existing_verification(inputs, monkeypatch
         owner.verify_configuration_references(
             raw_registry=value,
             artifact_bytes_by_id={},
+            workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=b"{}",
             raw_tenant_budget_policy=b"{}",
             **inputs,
@@ -1128,6 +1137,7 @@ def test_artifact_access_invalid_reference_schema_before_verification(
         owner.verify_configuration_references(
             raw_registry=b"{}",
             artifact_bytes_by_id={},
+            workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=b"{}",
             raw_tenant_budget_policy=b"{}",
             **inputs,

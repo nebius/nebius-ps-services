@@ -164,6 +164,9 @@ def _prepare_product_preview(original, selection, cosign, *, cancel_event):
         release_trust_policy=strict_json(original.release_trust_policy),
         release_signature=strict_json(original.release_signature),
         artifact_bytes_by_id=_pairs(original.artifact_bytes_by_id, bytes),
+        workload_identity_artifact_bytes_by_id=_pairs(
+            original.workload_identity_artifact_bytes_by_id, bytes
+        ),
         cosign_executable=cosign,
     )
     verified, snapshot = configuration_artifacts._verify_configuration_references(

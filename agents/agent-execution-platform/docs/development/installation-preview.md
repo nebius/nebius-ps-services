@@ -16,6 +16,11 @@ Selection contains the exact values inventory, worker-build sets and expected
 release-owner intent. These inputs are declarations; asserted verification records
 or flags cannot replace the original verifiers.
 
+The required `workload_identity_artifact_bytes_by_id` tuple supplies the exact
+configuration, schema and publisher-statement bytes consumed by the configuration
+verifier; use an empty tuple for an empty identity inventory. These bounded
+declaration checks add no runtime qualification to the preview.
+
 The operator supplies trusted local executable paths and SHA-256 pins, plus an
 explicit Kubernetes version for rendering. This private local API is not mounted
 as a remote command endpoint. Cosign retains its own independent platform/version

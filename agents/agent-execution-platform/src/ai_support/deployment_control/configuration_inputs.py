@@ -162,6 +162,7 @@ class PublicationLoaderInputs:
             "artifact_bytes_by_id": {
                 identity(key): decode(raw) for key, raw in value["artifacts"].items()
             },
+            "workload_identity_artifact_bytes_by_id": {},
             "cosign_executable": cosign_executable,
         }
 
@@ -314,6 +315,7 @@ def verify_originals(original, capture, observed_review, *, model_profile_id, ca
         cancel_event=cancel_event,
         raw_registry=original.raw_registry,
         artifact_bytes_by_id=artifacts,
+        workload_identity_artifact_bytes_by_id={},
         raw_permission_catalog=original.raw_permission_catalog,
         raw_tenant_budget_policy=original.raw_tenant_budget_policy,
     )

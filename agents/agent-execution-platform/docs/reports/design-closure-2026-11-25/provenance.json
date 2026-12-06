@@ -608,7 +608,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/domain.schema.json",
       "active": "contracts/schemas/domain.schema.json",
       "source_sha256": "6f191d54137dbf830847f32504e93b8f5f7899993c35f270c4508cb1d1e15c81",
-      "active_sha256": "32061a00db7817c60750339f3b7df94b2e558267b3fcdba6020c1f4f526822cb"
+      "active_sha256": "2fd4e511680b37ff388ca882c87b5896ea02335a169e1ae367242592244ee907"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/observability.schema.json",
@@ -656,7 +656,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/domain.json",
       "active": "contracts/fixtures/domain.json",
       "source_sha256": "0f73515cdff4177354546af9fb1f65d22dbc9836da5570571e13ffb90ebe04b2",
-      "active_sha256": "df421fd1ecf4e23a23d43633d7c9d2cd9fdc6988cb0dafaf9b2397f5aa04967d"
+      "active_sha256": "07ce0848327eafb7ec5d0db389be9f958ac6a028d038b500410d7d9c9d4dea86"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/iam.json",
@@ -1472,7 +1472,7 @@
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/fixture-registry.json",
-        "sha256": "ec961c097602ce0a3ef3e6bb12d393180df8011b8210a18d4182895055f58f67"
+        "sha256": "3f014998a1772103c426eb5178950939f3b444d83fa4dbeb1363e7d3dc4b1a2d"
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/predicates/__init__.py",
@@ -1630,6 +1630,6 @@
   },
   "canonical_pair": {
     "docs/requirements.md": "005fb8be49aa518bc9dacb0ffab324392630d7dc9a81beb2d5a6e4369701c9b2",
-    "docs/design.md": "ee0784cb15e93d6966019d26aa6d3d6cbdf977a757b4b02cb2395ff5b2b46f39"
+    "docs/design.md": "153a959e7909e9b47fc741163dacae5b9d74b916f77bf575d1c779e0165a2639"
   }
 }

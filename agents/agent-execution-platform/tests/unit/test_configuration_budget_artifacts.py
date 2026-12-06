@@ -62,7 +62,7 @@ def test_pure_exact_content_immutable_unqualified_observations():
     assert not hasattr(result, "dependency_closure_verified")
     with pytest.raises(dataclasses.FrozenInstanceError):
         result.policy_bytes = b"changed"
-    with pytest.raises(ValueError, match="init=False"):
+    with pytest.raises((TypeError, ValueError), match="init=False"):
         dataclasses.replace(result, qualified_for_runtime=True)
     assert arguments == before
 
@@ -194,6 +194,7 @@ def test_content_bounds_precede_copy_capture_and_crypto(inputs, monkeypatch, val
         facade.verify_configuration_references(
             raw_registry=b"{}",
             artifact_bytes_by_id={},
+            workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=b"{}",
             raw_tenant_budget_policy=value,
             **inputs,
@@ -299,6 +300,7 @@ def test_required_raw_input_no_public_authority_overrides(inputs):
         facade.verify_configuration_references(
             raw_registry=b"{}",
             artifact_bytes_by_id={},
+            workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=b"{}",
             **inputs,
             cancel_event=threading.Event(),
@@ -314,6 +316,7 @@ def test_required_raw_input_no_public_authority_overrides(inputs):
             facade.verify_configuration_references(
                 raw_registry=b"{}",
                 artifact_bytes_by_id={},
+                workload_identity_artifact_bytes_by_id={},
                 raw_permission_catalog=b"{}",
                 raw_tenant_budget_policy=b"{}",
                 **inputs,

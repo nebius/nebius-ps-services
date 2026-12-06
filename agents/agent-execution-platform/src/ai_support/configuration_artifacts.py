@@ -36,6 +36,11 @@ from ai_support.configuration_references import (
     ConfigurationReferences,
     _check_configuration_references,
 )
+from ai_support.configuration_workload_identity import (
+    WorkloadIdentityDeclarations,
+    _check_workload_identity_artifacts,
+    _snapshot_workload_artifacts,
+)
 from ai_support.contracts import DATA, canonical_json, strict_json
 from ai_support.release_inventory import VerifiedReleaseInventory, verify_release_inventory
 
@@ -87,6 +92,7 @@ class VerifiedConfigurationReferences:
     model_artifacts: ConfigurationModelArtifacts
     human_permission_catalog: _HumanPermissionCatalog
     tenant_budget_policy: _TenantBudgetPolicyContent
+    workload_identity: WorkloadIdentityDeclarations
     qualified_for_runtime: bool = False
 
 
@@ -396,6 +402,7 @@ def verify_configuration_references(
     *,
     raw_registry: bytes,
     artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
     raw_permission_catalog: bytes,
     raw_tenant_budget_policy: bytes,
     raw_revision: bytes,
@@ -429,6 +436,7 @@ def _verify_configuration_references(
     *,
     raw_registry: bytes,
     artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
     raw_permission_catalog: bytes,
     raw_tenant_budget_policy: bytes,
     raw_revision: bytes,
@@ -467,6 +475,7 @@ def _verify_configuration_references(
             "cancel_event",
             "raw_registry",
             "artifact_bytes_by_id",
+            "workload_identity_artifact_bytes_by_id",
             "raw_permission_catalog",
             "raw_tenant_budget_policy",
         }
@@ -484,6 +493,7 @@ def _verify_configuration_references(
     ):
         raise ValueError("configuration_tenant_budget_bytes")
     artifacts = _snapshot_model_artifacts(artifact_bytes_by_id)
+    workload_artifacts = _snapshot_workload_artifacts(workload_identity_artifact_bytes_by_id)
     try:
         with (DATA / "human-access.json").open("rb") as stream:
             packaged_permission_catalog = stream.read(_JSON_BYTES + 1)
@@ -510,6 +520,16 @@ def _verify_configuration_references(
         schema_snapshot=snapshot,
         runtime_lock_bytes=runtime_lock_bytes,
     )
+    workload_identity = _check_workload_identity_artifacts(
+        profile_bytes=assembly.profile_bytes,
+        raw_manifest=assembly.release.manifest.manifest_bytes,
+        raw_registry=raw_registry,
+        schema_snapshot=snapshot,
+        expected_environment_id=assembly.configuration.environment_id,
+        registry_artifact_id=references.registry_artifact_id,
+        artifacts=workload_artifacts,
+        cancel_event=cancel_event,
+    )
     human_permission_catalog = _check_human_permission_catalog(
         profile_bytes=assembly.profile_bytes,
         raw_manifest=assembly.release.manifest.manifest_bytes,
@@ -528,7 +548,12 @@ def _verify_configuration_references(
     _protected_key.check_cancelled(cancel_event)
     return (
         VerifiedConfigurationReferences(
-            assembly, references, model_artifacts, human_permission_catalog, tenant_budget_policy
+            assembly,
+            references,
+            model_artifacts,
+            human_permission_catalog,
+            tenant_budget_policy,
+            workload_identity,
         ),
         snapshot,
     )

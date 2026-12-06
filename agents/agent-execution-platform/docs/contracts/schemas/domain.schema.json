@@ -7735,7 +7735,7 @@
       "type": "object",
       "properties": {
         "schema_version": {
-          "const": 2
+          "const": 3
         },
         "policies": {
           "type": "array",
@@ -7846,6 +7846,20 @@
           "minItems": 0,
           "maxItems": 100,
           "uniqueItems": true
+        },
+        "workload_identity_adapters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkloadIdentityAdapterProfile"
+          },
+          "maxItems": 100
+        },
+        "workload_identity_consumers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkloadIdentityConsumer"
+          },
+          "maxItems": 100
         }
       },
       "required": [
@@ -7864,7 +7878,9 @@
         "mcp_servers",
         "tools",
         "tool_profiles",
-        "authentication_profiles"
+        "authentication_profiles",
+        "workload_identity_adapters",
+        "workload_identity_consumers"
       ],
       "additionalProperties": false
     },
@@ -26938,7 +26954,7 @@
         "patch"
       ],
       "additionalProperties": false,
-      "description": "JSON function fa\u00e7ade only; decoded string UTF-8 bytes reach the pinned SDK patch callback unchanged. No newline normalization, dedent, interpolation or alternate parser. Aggregate argument byte limit also applies."
+      "description": "JSON function façade only; decoded string UTF-8 bytes reach the pinned SDK patch callback unchanged. No newline normalization, dedent, interpolation or alternate parser. Aggregate argument byte limit also applies."
     },
     "SandboxReadOperation": {
       "type": "object",
@@ -32364,7 +32380,7 @@
         "secret_value"
       ],
       "additionalProperties": false,
-      "description": "Write-only model API-key ingress for approved staging only. Preserve 1\u201365,536 characters exactly, without trimming or normalization; enforce at most 262,144 UTF-8 bytes and 1 MiB JSON ingress. Before consuming material, recheck owner credential authority, contract identity, Origin/CSRF, operation key, retained custody and approval. Never replay secret bodies; recover metadata by the original key or operation ID."
+      "description": "Write-only model API-key ingress for approved staging only. Preserve 1–65,536 characters exactly, without trimming or normalization; enforce at most 262,144 UTF-8 bytes and 1 MiB JSON ingress. Before consuming material, recheck owner credential authority, contract identity, Origin/CSRF, operation key, retained custody and approval. Never replay secret bodies; recover metadata by the original key or operation ID."
     },
     "ProjectModelConfiguration": {
       "type": "object",
@@ -50734,6 +50750,205 @@
         "repository_binding_id",
         "commit",
         "chart_path"
+      ],
+      "additionalProperties": false
+    },
+    "WorkloadIdentityAdapterProfile": {
+      "type": "object",
+      "properties": {
+        "profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "consumer_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "destination_kind": {
+          "type": "string",
+          "enum": [
+            "object_storage",
+            "model",
+            "embedding",
+            "extraction",
+            "slack",
+            "jira",
+            "confluence",
+            "github",
+            "telemetry",
+            "site",
+            "mcp",
+            "gitlab"
+          ]
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "configuration_schema_artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "configuration_schema_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "qualification_evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "release_status": {
+          "enum": [
+            "qualified",
+            "disabled",
+            "revoked"
+          ]
+        }
+      },
+      "required": [
+        "profile_id",
+        "revision",
+        "digest",
+        "consumer_id",
+        "destination_kind",
+        "purpose",
+        "configuration_schema_artifact_id",
+        "configuration_schema_digest",
+        "qualification_evidence_ids",
+        "release_status"
+      ],
+      "additionalProperties": false
+    },
+    "WorkloadIdentityConsumer": {
+      "type": "object",
+      "properties": {
+        "consumer_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "destination_kind": {
+          "type": "string",
+          "enum": [
+            "object_storage",
+            "model",
+            "embedding",
+            "extraction",
+            "slack",
+            "jira",
+            "confluence",
+            "github",
+            "telemetry",
+            "site",
+            "mcp",
+            "gitlab"
+          ]
+        },
+        "scope_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "capability_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "consumer_id",
+        "destination_kind",
+        "scope_profile_id",
+        "capability_profile_id",
+        "purpose"
+      ],
+      "additionalProperties": false
+    },
+    "WorkloadIdentityAdapterQualification": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "kind": {
+          "const": "workload-identity-adapter-qualification"
+        },
+        "adapter_profile": {
+          "$ref": "#/$defs/QualifiedProfileReference"
+        },
+        "configuration_schema_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "consumer_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "destination_kind": {
+          "type": "string",
+          "enum": [
+            "object_storage",
+            "model",
+            "embedding",
+            "extraction",
+            "slack",
+            "jira",
+            "confluence",
+            "github",
+            "telemetry",
+            "site",
+            "mcp",
+            "gitlab"
+          ]
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "scope": {
+          "const": "adapter_contract"
+        },
+        "result": {
+          "const": "passed"
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "adapter_profile",
+        "configuration_schema_digest",
+        "consumer_id",
+        "destination_kind",
+        "purpose",
+        "scope",
+        "result"
       ],
       "additionalProperties": false
     }

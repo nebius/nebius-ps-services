@@ -480,11 +480,14 @@ model-wire and MCP integration, server, authentication-profile, tool and artifac
 references. Optional artifact mirrors resolve exact signed artifact IDs and
 explicit pull-credential declarations, returning immutable metadata digests.
 The checker reuses the compiler's tool identity checks and reports REST/SMTP
-profiles as unchecked. It also rejects unresolved workload-identity declarations,
-including unused records, using the independently verified environment. Empty
-identity inventory grants no positive qualification. All 300 focused reference and
-assembly cases pass, including actual signature checks. It retrieves no artifact
-or secret; full configuration closure and current authority remain separate.
+profiles as unchecked. RegistryBundle v3 additionally resolves workload-identity
+adapter and independent service-route declarations, exact configuration/schema
+bytes and release-publisher qualification statements. Unknown, disabled, revoked,
+cross-purpose and unresolved declarations reject, including unused bindings.
+The required workload-identity artifact input is explicitly empty when unused.
+Empty inventory proves exclusion; signed statements do not establish current
+runtime qualification. It retrieves no artifact or secret; full configuration
+closure, provider grants, containment and current authority remain separate.
 The [private Git review reader](docs/development/configuration-review.md) obtains
 bounded GitLab/GitHub policy observations through explicit TLS trust and composes
 source-bound intent. Local TLS and installed-package checks pass. Observations do

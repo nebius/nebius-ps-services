@@ -12,6 +12,7 @@ from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 
 from ai_support.configuration import _tool_definition_identities
 from ai_support.configuration_project_models import _check_project_model_references
+from ai_support.configuration_workload_identity import _select_workload_identities
 from ai_support.contracts import canonical_json, strict_json
 
 _LIMIT = 1024 * 1024
@@ -111,6 +112,7 @@ def _check_configuration_references(
         raise ValueError("configuration_references_digest")
 
     _workload_identity_declarations(profile["spec"], expected_environment_id)
+    _select_workload_identities(profile["spec"], registry, expected_environment_id)
     models = _index(profile["spec"]["model_profiles"], "profile_id")
     wires = _index(registry["model_wire_contracts"], "wire_contract_id")
     artifacts = _index(manifest["artifacts"], "artifact_id")
@@ -171,7 +173,7 @@ def _check_configuration_references(
 
 
 def _workload_identity_declarations(spec, expected_environment_id: str) -> None:
-    """Reject unsupported identity selection; empty inventory is exclusion only."""
+    """Check inventory shape before authenticated adapter and route resolution."""
     bindings = _index(spec["workload_identity_bindings"], "binding_id")
     services = _index(spec["services"], "binding_id")
     if any(row["environment_id"] != expected_environment_id for row in bindings.values()):
@@ -184,10 +186,6 @@ def _workload_identity_declarations(spec, expected_environment_id: str) -> None:
             raise ValueError("configuration_references_workload_identity_binding")
         if service["secret_refs"]:
             raise ValueError("configuration_references_workload_identity_mixed_auth")
-    # The current contracts define no authenticated adapter/configuration/evidence
-    # authority. Neither unused records nor plausible profile metadata qualify it.
-    if bindings:
-        raise ValueError("configuration_references_workload_identity_unresolved")
 
 
 def _artifact_access_references(profile, artifacts):

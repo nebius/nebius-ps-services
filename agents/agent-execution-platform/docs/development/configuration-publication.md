@@ -24,6 +24,11 @@ inferred from provider names. Unrelated unchecked integration profiles remain
 explicitly recorded. This profile grants no tool, integration, workload
 identity, ordinary-intake, or complete release authority.
 
+This fixed model-only profile explicitly supplies an empty workload-identity
+artifact collection to the required reference-verifier input. Its loader transport
+does the same. It does not admit workload-identity configuration merely because
+the generic declaration verifier now supports authenticated adapter statements.
+
 The current importer deliberately refuses when original installation
 provenance is unavailable. A supplied protected locator or a secondary SQL
 association does not establish that provenance. Current policy/recovery

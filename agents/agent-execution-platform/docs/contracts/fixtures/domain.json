@@ -5904,7 +5904,7 @@
       "definition": "RegistryBundle",
       "expected_valid": true,
       "value": {
-        "schema_version": 2,
+        "schema_version": 3,
         "policies": [],
         "sources": [],
         "embeddings": [],
@@ -5919,7 +5919,9 @@
         "mcp_servers": [],
         "tools": [],
         "tool_profiles": [],
-        "authentication_profiles": []
+        "authentication_profiles": [],
+        "workload_identity_adapters": [],
+        "workload_identity_consumers": []
       }
     },
     {
@@ -5927,7 +5929,7 @@
       "definition": "RegistryBundle",
       "expected_valid": false,
       "value": {
-        "schema_version": 2,
+        "schema_version": 3,
         "policies": [],
         "sources": [],
         "embeddings": [],
@@ -5943,7 +5945,9 @@
         "mcp_servers": [],
         "tools": [],
         "tool_profiles": [],
-        "authentication_profiles": []
+        "authentication_profiles": [],
+        "workload_identity_adapters": [],
+        "workload_identity_consumers": []
       }
     },
     {
@@ -27872,6 +27876,111 @@
         "asa_service_registration_id": "asa-registration"
       },
       "expected_valid": false
+    },
+    {
+      "name": "WorkloadIdentityAdapterProfile-valid",
+      "definition": "WorkloadIdentityAdapterProfile",
+      "expected_valid": true,
+      "value": {
+        "profile_id": "fixture-adapter",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "consumer_id": "fixture-reader",
+        "destination_kind": "site",
+        "purpose": "read",
+        "configuration_schema_artifact_id": "fixture-adapter-schema",
+        "configuration_schema_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "qualification_evidence_ids": [
+          "fixture-adapter-evidence"
+        ],
+        "release_status": "qualified"
+      }
+    },
+    {
+      "name": "WorkloadIdentityAdapterProfile-extra-field-invalid",
+      "definition": "WorkloadIdentityAdapterProfile",
+      "expected_valid": false,
+      "value": {
+        "profile_id": "fixture-adapter",
+        "revision": 1,
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "consumer_id": "fixture-reader",
+        "destination_kind": "site",
+        "purpose": "read",
+        "configuration_schema_artifact_id": "fixture-adapter-schema",
+        "configuration_schema_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "qualification_evidence_ids": [
+          "fixture-adapter-evidence"
+        ],
+        "release_status": "qualified",
+        "unexpected": true
+      }
+    },
+    {
+      "name": "WorkloadIdentityConsumer-valid",
+      "definition": "WorkloadIdentityConsumer",
+      "expected_valid": true,
+      "value": {
+        "consumer_id": "fixture-reader",
+        "destination_kind": "site",
+        "scope_profile_id": "fixture-read-scope",
+        "capability_profile_id": "fixture-read-capability",
+        "purpose": "read"
+      }
+    },
+    {
+      "name": "WorkloadIdentityConsumer-extra-field-invalid",
+      "definition": "WorkloadIdentityConsumer",
+      "expected_valid": false,
+      "value": {
+        "consumer_id": "fixture-reader",
+        "destination_kind": "site",
+        "scope_profile_id": "fixture-read-scope",
+        "capability_profile_id": "fixture-read-capability",
+        "purpose": "read",
+        "unexpected": true
+      }
+    },
+    {
+      "name": "WorkloadIdentityAdapterQualification-valid",
+      "definition": "WorkloadIdentityAdapterQualification",
+      "expected_valid": true,
+      "value": {
+        "schema_version": 1,
+        "kind": "workload-identity-adapter-qualification",
+        "adapter_profile": {
+          "profile_id": "fixture-adapter",
+          "revision": 1,
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "configuration_schema_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "consumer_id": "fixture-reader",
+        "destination_kind": "site",
+        "purpose": "read",
+        "scope": "adapter_contract",
+        "result": "passed"
+      }
+    },
+    {
+      "name": "WorkloadIdentityAdapterQualification-extra-field-invalid",
+      "definition": "WorkloadIdentityAdapterQualification",
+      "expected_valid": false,
+      "value": {
+        "schema_version": 1,
+        "kind": "workload-identity-adapter-qualification",
+        "adapter_profile": {
+          "profile_id": "fixture-adapter",
+          "revision": 1,
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "configuration_schema_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "consumer_id": "fixture-reader",
+        "destination_kind": "site",
+        "purpose": "read",
+        "scope": "adapter_contract",
+        "result": "passed",
+        "unexpected": true
+      }
     }
   ],
   "http_fixtures": [

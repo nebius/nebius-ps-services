@@ -8,7 +8,7 @@ assembly owner, then the private pure `configuration_references` checker. Regist
 validation and assembly use one captured canonical schema. Callers cannot supply a
 schema override, preconstructed verified record or verification flag.
 
-The registry must be canonical `RegistryBundle` version 2 JSON, at most 1 MiB.
+The registry must be canonical `RegistryBundle` version 3 JSON, at most 1 MiB.
 Duplicate members, noncanonical encodings and invalid schema records reject with
 content-free errors. Exactly one manifest artifact must have catalog family
 `policy:aep-policy` and a digest matching the complete registry bytes. That carrier
@@ -87,15 +87,47 @@ binding and service IDs across the complete inventories, matching environments,
 exact service selectors and no mixed workload-identity/SecretRef selection. The
 existing closed schema rejects malformed records before semantic checking.
 
-Every nonempty workload-identity inventory rejects as unresolved adapter authority,
-including an unused schema-valid declaration. The current contracts supply no
-authenticated adapter catalog, configuration carrier/schema closure, evidence
-resolver or consumer-purpose authority mapping. Plausible names, issuer URIs,
-profile digests and evidence IDs cannot substitute for those owners. Empty inventory
-without selectors records exclusion only. The guard returns no authority object,
-reads no credentials or adapter payloads and performs no provider or token operation.
-Positive workload-identity qualification, WI-01/WI-05 and SLICE013 remain open;
-provider-specific WI-08 evidence applies only to a selected Nebius profile.
+RegistryBundle v3 requires explicit `workload_identity_adapters` and
+`workload_identity_consumers` arrays. Each adapter profile has a canonical digest
+over its complete row excluding `digest`, exact revision, schema artifact/digest,
+consumer, destination kind, purpose, evidence IDs and release status. Only
+`qualified` release statements support bindings; disabled/revoked/unknown profiles
+reject. All binding declarations close, including those unused by a service.
+
+The consumer catalog independently maps each unique service route tuple
+(`kind`, `scope_profile_id`, `capability_profile_id`) to a consumer and purpose.
+The route is resolved before comparing the selected identity binding. A site
+`nebius-iam-v1` route requires `read`; it cannot select a provisioning identity
+merely because the identity's own fields agree. These signed route declarations
+do not authenticate an executing workload or application-project entitlement.
+
+The facade requires `workload_identity_artifact_bytes_by_id`, a concrete dictionary
+of immutable bytes. Supply exactly the selected configuration, schema and evidence
+artifact IDs, or an empty dictionary when there are no bindings. Limits are 120
+artifacts, 1 MiB per artifact, 16 MiB total, JSON depth 32 and 100,000 parsed nodes.
+Configuration/evidence use the first-party HTTPS/blob `policy:aep-policy` family;
+schemas use first-party HTTPS/blob `schema:aep-schema`. Actual canonical bytes and
+signed manifest digests must agree. Registry self-reference and cross-role reuse
+reject. The model content collection retains its separate limits.
+
+Configuration schemas use a finite Draft 2020-12 subset: explicit types, closed
+objects, bounded arrays/strings, scalar enum/const and numeric bounds. References,
+regexes, formats, combinators and unknown keywords reject. Maximum schema depth
+is 16; objects have at most 100 properties, arrays at most 1,000 elements, strings
+at most 4,096 characters, and enums at most 64 scalar values. Enum/const strings
+are at most 512 characters. Schema and configuration evaluation share a 2,000,000
+work-unit budget across every binding, with cancellation checks. Payload values
+are never logged or exposed in representations.
+
+Evidence IDs resolve exact closed `WorkloadIdentityAdapterQualification` payloads
+with matching profile ID/revision/digest, schema digest, consumer, destination and
+purpose, plus `scope=adapter_contract` and `result=passed`. These authenticate the
+release publisher's statements; they do not independently prove test execution,
+current environment qualification, current generations/denials or provider access.
+The frozen `workload_identity` result records digests and consuming edges with
+`qualified_for_runtime=false`. Empty inventory records exclusion only. There is
+no credential read, provider/token operation, grant, import or activation.
+WI-01 runtime qualification, WI-05 containment and complete SLICE013 remain open.
 
 The result contains the assembly and immutable, sorted reference observations
 under scope `model-wire-mcp-artifact-access-and-workload-identity-declaration-guard`, with

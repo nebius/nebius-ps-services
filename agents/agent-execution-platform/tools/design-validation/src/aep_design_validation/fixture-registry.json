@@ -1886,7 +1886,13 @@
           "Command-investigate-registration-required",
           "Command-service-control-origin",
           "Command-service-approval-forbidden",
-          "Command-investigate-real-case-required"
+          "Command-investigate-real-case-required",
+          "WorkloadIdentityAdapterProfile-valid",
+          "WorkloadIdentityAdapterProfile-extra-field-invalid",
+          "WorkloadIdentityConsumer-valid",
+          "WorkloadIdentityConsumer-extra-field-invalid",
+          "WorkloadIdentityAdapterQualification-valid",
+          "WorkloadIdentityAdapterQualification-extra-field-invalid"
         ]
       },
       "/http_fixtures": {

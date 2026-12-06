@@ -78,9 +78,9 @@ const CORPUS_PATH = join(PROJECT, "tests/fixtures/prompt_cache_contracts.json");
 const FROZEN_CORPUS_SHA256 =
   "80650873639d44d187c31746c89fe64a052443337c45b70a738f8b35545bfa8e";
 const FROZEN_OPENAPI_SHA256 =
-  "173492c3239c7960e4bd4f5fc65e9a493bd9eb3aa12bb01cfb9922bf34d721b6";
+  "cf7fc641a0d4e0649dbf43618a535ebe491acf189a432058bb12e6535ef11bcd";
 const FROZEN_DOMAIN_SHA256 =
-  "82fd5dbcea7115a1a70fb6fe623a90c3b772d35b6ede4dbd1cb1c4e4572e8e00";
+  "2fd4e511680b37ff388ca882c87b5896ea02335a169e1ae367242592244ee907";
 const GENERATED = [
   "frontend/src/lib/generated/api.ts",
   "frontend/src/lib/generated/runtime.schema.json",
@@ -687,6 +687,21 @@ describe("PC20 deterministic client generation", () => {
       ...DEFINITIONS,
       ...specialistRoots,
     ]);
+    // The accepted repository contract extends RunCreate independently of
+    // the generator's explicit repository roots below.
+    const inheritedRepository = referenceClosure(definitions, [
+      "RunRepositorySelection",
+    ]);
+    expect(inheritedRepository).toEqual([
+      "RepositorySourceRef",
+      "RepositoryTargetRef",
+      "RunRepositorySelection",
+    ]);
+    expect(
+      referenceClosure(definitions, ["RunCreate"]).filter((name) =>
+        inheritedRepository.includes(name),
+      ),
+    ).toEqual(inheritedRepository);
     const modelDraftRoots = [
       "ModelConnectionPage",
       "ModelConnectionCreate",
@@ -843,7 +858,7 @@ describe("PC20 deterministic client generation", () => {
         (name) => !specificationClosure.includes(name),
       ),
     ).toEqual(["FederationTestStart"]);
-    expect(federationTestClosure).toHaveLength(132);
+    expect(federationTestClosure).toHaveLength(135);
     const readinessRoots = [
       "SpecificationReadinessPreview",
       "SpecificationReadinessAssessmentCreate",
@@ -857,7 +872,7 @@ describe("PC20 deterministic client generation", () => {
     expect(
       readinessClosure.filter((name) => !federationTestClosure.includes(name)),
     ).toEqual([...readinessRoots].sort());
-    expect(readinessClosure).toHaveLength(136);
+    expect(readinessClosure).toHaveLength(139);
     const activationClosure = referenceClosure(definitions, [
       ...readinessClosure,
       "FederationActivate",
@@ -865,7 +880,7 @@ describe("PC20 deterministic client generation", () => {
     expect(
       activationClosure.filter((name) => !readinessClosure.includes(name)),
     ).toEqual(["FederationActivate"]);
-    expect(activationClosure).toHaveLength(137);
+    expect(activationClosure).toHaveLength(140);
     const nativeProfileRoots = [
       "NativeIntegrationProfile",
       "NativeIntegrationProfileCreate",
@@ -881,7 +896,7 @@ describe("PC20 deterministic client generation", () => {
     ).toEqual(
       [...nativeProfileRoots, "NativeEndpointPolicy", "ServiceTarget"].sort(),
     );
-    expect(nativeClosure).toHaveLength(143);
+    expect(nativeClosure).toHaveLength(146);
     const expected = referenceClosure(definitions, [
       ...nativeClosure,
       "CaseCreate",
@@ -898,7 +913,7 @@ describe("PC20 deterministic client generation", () => {
         "WorkSteeringState",
       ].sort(),
     );
-    expect(expected).toHaveLength(149);
+    expect(expected).toHaveLength(152);
     const connectionRoots = [
       "IntegrationIdentityRequest",
       "IntegrationIdentity",
@@ -919,7 +934,7 @@ describe("PC20 deterministic client generation", () => {
         "SmtpSubmissionProfile",
       ].sort(),
     );
-    expect(current).toHaveLength(158);
+    expect(current).toHaveLength(161);
     const workspaceAccessRoots = [
       "WorkspaceMembership",
       "WorkspaceCapabilitySelection",
@@ -931,7 +946,7 @@ describe("PC20 deterministic client generation", () => {
     expect(
       workspaceAccessClosure.filter((name) => !current.includes(name)),
     ).toEqual([...workspaceAccessRoots].sort());
-    expect(workspaceAccessClosure).toHaveLength(160);
+    expect(workspaceAccessClosure).toHaveLength(163);
     expect(referenceClosure(definitions, ["CaseMessage"])).toEqual([
       "CaseMessage",
     ]);
@@ -942,7 +957,7 @@ describe("PC20 deterministic client generation", () => {
     expect(
       messageClosure.filter((name) => !workspaceAccessClosure.includes(name)),
     ).toEqual(["CaseMessage"]);
-    expect(messageClosure).toHaveLength(161);
+    expect(messageClosure).toHaveLength(164);
     const platformActivationClosure = referenceClosure(definitions, [
       ...messageClosure,
       "PlatformFederationActivate",
@@ -952,11 +967,39 @@ describe("PC20 deterministic client generation", () => {
         (name) => !messageClosure.includes(name),
       ),
     ).toEqual(["PlatformFederationActivate"]);
-    expect(platformActivationClosure).toHaveLength(162);
+    expect(platformActivationClosure).toHaveLength(165);
+    const repositoryRoots = [
+      "RepositoryResolveRequest",
+      "RepositoryResolveResponse",
+      "RunRepositorySelection",
+      "RepositoryManifest",
+      "RepositoryCheckout",
+      "TaskAssignment",
+      "RepositoryTaskResult",
+      "RepositoryIntegration",
+    ];
+    const repositoryClosure = referenceClosure(definitions, [
+      ...platformActivationClosure,
+      ...repositoryRoots,
+    ]);
+    expect(
+      repositoryClosure.filter(
+        (name) => !platformActivationClosure.includes(name),
+      ),
+    ).toEqual([
+      "RepositoryCheckout",
+      "RepositoryIntegration",
+      "RepositoryManifest",
+      "RepositoryManifestEntry",
+      "RepositoryResolveRequest",
+      "RepositoryResolveResponse",
+      "TaskAssignment",
+    ]);
+    expect(repositoryClosure).toHaveLength(172);
     const generated = object(runtimeSchema.$defs);
-    expect(Object.keys(generated).sort()).toEqual(platformActivationClosure);
+    expect(Object.keys(generated).sort()).toEqual(repositoryClosure);
     expect(runtimeSchema.$schema).toBe(canonical.$schema);
-    for (const name of platformActivationClosure)
+    for (const name of repositoryClosure)
       expect(generated[name]).toStrictEqual(definitions[name]);
   });
 
