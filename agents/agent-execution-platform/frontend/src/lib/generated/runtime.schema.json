@@ -866,6 +866,161 @@
       "required": ["items", "next_cursor"],
       "additionalProperties": false
     },
+    "AccessRoleCreate": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "approval.decide",
+              "case.contribute",
+              "case.read",
+              "chat.use",
+              "project.agents.manage",
+              "project.agents.read",
+              "project.artifacts.publish",
+              "project.artifacts.read",
+              "project.audit.read",
+              "project.builds.execute",
+              "project.credentials.manage",
+              "project.integrations.manage",
+              "project.integrations.read",
+              "project.models.manage",
+              "project.models.read",
+              "project.models.use",
+              "project.releases.publish",
+              "project.repositories.merge",
+              "project.repositories.read",
+              "project.repositories.write",
+              "project.runs.cancel",
+              "project.runs.create",
+              "project.runs.read",
+              "project.runs.steer",
+              "project.tools.install",
+              "project.tools.manage",
+              "project.tools.read",
+              "project.view",
+              "project.workspaces.agents.configure",
+              "project.workspaces.authorize",
+              "project.workspaces.create",
+              "project.workspaces.read",
+              "project.workspaces.tools.configure",
+              "project.workspaces.write",
+              "task.cancel",
+              "task.start",
+              "tenant.agent.manage",
+              "tenant.audit.read",
+              "tenant.credentials.manage",
+              "tenant.models.manage",
+              "tenant.tools.manage",
+              "project.specifications.read",
+              "project.specifications.write",
+              "project.specifications.accept",
+              "project.workspaces.share",
+              "project.workspaces.manage",
+              "project.workspaces.export",
+              "project.automations.read",
+              "project.automations.manage",
+              "project.runs.pause",
+              "project.runs.resume"
+            ]
+          },
+          "maxItems": 44,
+          "uniqueItems": true
+        },
+        "scope": { "enum": ["tenant", "project"] }
+      },
+      "required": ["name", "permissions", "scope"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": { "scope": { "const": "tenant" } },
+            "required": ["scope"]
+          },
+          "then": {
+            "properties": {
+              "permissions": {
+                "items": {
+                  "enum": [
+                    "tenant.agent.manage",
+                    "tenant.audit.read",
+                    "tenant.tools.manage",
+                    "tenant.models.manage",
+                    "tenant.credentials.manage"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "scope": { "const": "project" } },
+            "required": ["scope"]
+          },
+          "then": {
+            "properties": {
+              "permissions": {
+                "items": {
+                  "enum": [
+                    "chat.use",
+                    "task.start",
+                    "case.read",
+                    "case.contribute",
+                    "task.cancel",
+                    "approval.decide",
+                    "project.agents.read",
+                    "project.agents.manage",
+                    "project.models.read",
+                    "project.models.manage",
+                    "project.integrations.read",
+                    "project.integrations.manage",
+                    "project.credentials.manage",
+                    "project.audit.read",
+                    "project.view",
+                    "project.tools.install",
+                    "project.tools.manage",
+                    "project.runs.read",
+                    "project.runs.create",
+                    "project.runs.steer",
+                    "project.runs.cancel",
+                    "project.tools.read",
+                    "project.models.use",
+                    "project.repositories.read",
+                    "project.repositories.write",
+                    "project.repositories.merge",
+                    "project.builds.execute",
+                    "project.artifacts.read",
+                    "project.artifacts.publish",
+                    "project.releases.publish",
+                    "project.workspaces.read",
+                    "project.workspaces.create",
+                    "project.workspaces.write",
+                    "project.workspaces.tools.configure",
+                    "project.workspaces.agents.configure",
+                    "project.workspaces.authorize",
+                    "project.specifications.read",
+                    "project.specifications.write",
+                    "project.specifications.accept",
+                    "project.workspaces.share",
+                    "project.workspaces.manage",
+                    "project.workspaces.export",
+                    "project.automations.read",
+                    "project.automations.manage",
+                    "project.runs.pause",
+                    "project.runs.resume"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
     "AccessRolePage": {
       "type": "object",
       "properties": {
@@ -884,6 +1039,162 @@
       },
       "required": ["items", "next_cursor"],
       "additionalProperties": false
+    },
+    "AccessRoleUpdate": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "tenant.agent.manage",
+              "tenant.audit.read",
+              "chat.use",
+              "task.start",
+              "case.read",
+              "case.contribute",
+              "task.cancel",
+              "approval.decide",
+              "project.agents.read",
+              "project.agents.manage",
+              "project.models.read",
+              "project.models.manage",
+              "project.integrations.read",
+              "project.integrations.manage",
+              "project.credentials.manage",
+              "project.audit.read",
+              "project.view",
+              "project.tools.install",
+              "project.tools.manage",
+              "tenant.tools.manage",
+              "project.runs.read",
+              "project.runs.create",
+              "project.runs.steer",
+              "project.runs.cancel",
+              "project.tools.read",
+              "project.models.use",
+              "tenant.models.manage",
+              "tenant.credentials.manage",
+              "project.repositories.read",
+              "project.repositories.write",
+              "project.repositories.merge",
+              "project.builds.execute",
+              "project.artifacts.read",
+              "project.artifacts.publish",
+              "project.releases.publish",
+              "project.workspaces.read",
+              "project.workspaces.create",
+              "project.workspaces.write",
+              "project.workspaces.tools.configure",
+              "project.workspaces.agents.configure",
+              "project.workspaces.authorize",
+              "project.specifications.read",
+              "project.specifications.write",
+              "project.specifications.accept",
+              "project.workspaces.share",
+              "project.workspaces.manage",
+              "project.workspaces.export",
+              "project.automations.read",
+              "project.automations.manage",
+              "project.runs.pause",
+              "project.runs.resume"
+            ]
+          },
+          "maxItems": 44,
+          "uniqueItems": true
+        },
+        "expected_revision": { "type": "integer", "minimum": 0 },
+        "scope": { "enum": ["tenant", "project"] }
+      },
+      "required": ["name", "permissions", "expected_revision", "scope"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": { "scope": { "const": "tenant" } },
+            "required": ["scope"]
+          },
+          "then": {
+            "properties": {
+              "permissions": {
+                "items": {
+                  "enum": [
+                    "tenant.agent.manage",
+                    "tenant.audit.read",
+                    "tenant.tools.manage",
+                    "tenant.models.manage",
+                    "tenant.credentials.manage"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "scope": { "const": "project" } },
+            "required": ["scope"]
+          },
+          "then": {
+            "properties": {
+              "permissions": {
+                "items": {
+                  "enum": [
+                    "chat.use",
+                    "task.start",
+                    "case.read",
+                    "case.contribute",
+                    "task.cancel",
+                    "approval.decide",
+                    "project.agents.read",
+                    "project.agents.manage",
+                    "project.models.read",
+                    "project.models.manage",
+                    "project.integrations.read",
+                    "project.integrations.manage",
+                    "project.credentials.manage",
+                    "project.audit.read",
+                    "project.view",
+                    "project.tools.install",
+                    "project.tools.manage",
+                    "project.runs.read",
+                    "project.runs.create",
+                    "project.runs.steer",
+                    "project.runs.cancel",
+                    "project.tools.read",
+                    "project.models.use",
+                    "project.repositories.read",
+                    "project.repositories.write",
+                    "project.repositories.merge",
+                    "project.builds.execute",
+                    "project.artifacts.read",
+                    "project.artifacts.publish",
+                    "project.releases.publish",
+                    "project.workspaces.read",
+                    "project.workspaces.create",
+                    "project.workspaces.write",
+                    "project.workspaces.tools.configure",
+                    "project.workspaces.agents.configure",
+                    "project.workspaces.authorize",
+                    "project.specifications.read",
+                    "project.specifications.write",
+                    "project.specifications.accept",
+                    "project.workspaces.share",
+                    "project.workspaces.manage",
+                    "project.workspaces.export",
+                    "project.automations.read",
+                    "project.automations.manage",
+                    "project.runs.pause",
+                    "project.runs.resume"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "AccessScope": {
       "type": "object",

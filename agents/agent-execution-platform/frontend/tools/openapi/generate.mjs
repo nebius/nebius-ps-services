@@ -71,6 +71,10 @@ const schema = new URL(
 const destination = new URL("../../src/lib/generated/", import.meta.url);
 const bytes = await readFile(source);
 const domain = await readFile(schema);
+const permissionBytes = await readFile(
+  new URL("../../../docs/contracts/human-access.json", import.meta.url),
+);
+const permissions = JSON.parse(permissionBytes.toString()).permissions;
 const formatting = JSON.parse(
   await readFile(new URL("../../.prettierrc.json", import.meta.url), "utf8"),
 );
@@ -95,6 +99,8 @@ const names = new Set([
   "FederationActivate",
   "PlatformFederationActivate",
   "AccessRevisionCommand",
+  "AccessRoleCreate",
+  "AccessRoleUpdate",
   "AccessGroup",
   "AccessGroupCreate",
   "AccessGroupUpdate",
@@ -194,6 +200,17 @@ const sha = (value) => createHash("sha256").update(value).digest("hex");
 const json = (value) =>
   format(JSON.stringify(value), { ...formatting, parser: "json" });
 const outputs = {
+  "custom-role-permissions.json": await json({
+    source_sha256: sha(permissionBytes),
+    tenant: permissions
+      .filter((p) => p.custom_assignable && p.scope === "tenant")
+      .map((p) => p.key)
+      .sort(),
+    project: permissions
+      .filter((p) => p.custom_assignable && p.scope === "project")
+      .map((p) => p.key)
+      .sort(),
+  }),
   "api.ts": await format(astToString(ast), {
     ...formatting,
     parser: "typescript",

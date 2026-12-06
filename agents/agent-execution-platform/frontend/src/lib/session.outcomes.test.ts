@@ -384,3 +384,46 @@ it("retains file uncertainty without bodies, ignores an older response, and sepa
   });
   expect(client.workspaceUpload("workspace-one")).toBe(next);
 });
+
+it("shares the tenant-access barrier with role outcomes without retaining bodies", async () => {
+  const { client, view } = await setup();
+  view.governance_permissions.push("tenant.access.manage");
+  await client.bootstrap("project-one");
+  const input = {
+    kind: "update" as const,
+    roleId: "role-one",
+    expectedRevision: 2,
+    requestDigest: "a".repeat(64),
+    operationKey: key,
+  };
+  const settle = client.beginCreate("tenant-access");
+  expect(() => client.beginTenantRole(input)).toThrow();
+  settle();
+  const attempt = client.beginTenantRole(input);
+  expect(Object.keys(attempt).sort()).toEqual([
+    "expectedRevision",
+    "kind",
+    "operation",
+    "operationKey",
+    "requestDigest",
+    "roleId",
+  ]);
+  expect(client.hasUnconfirmedCreate("tenant-access")).toBe(true);
+  expect(() => client.beginCreate("tenant-access")).toThrow();
+  expect(() => client.beginTenantRole(input)).toThrow();
+  client.resolveTenantRole(Symbol());
+  expect(client.tenantRole()).toBe(attempt);
+  await client.bootstrap("project-one");
+  expect(client.tenantRole()).toBe(attempt);
+  view.governance_permissions = [];
+  await client.bootstrap("project-one");
+  expect(client.tenantRole()).toBeNull();
+  view.governance_permissions.push("tenant.access.manage");
+  await client.bootstrap("project-one");
+  expect(client.tenantRole()).toBe(attempt);
+  client.clearAccess();
+  client.resolveTenantRole(attempt.operation);
+  await client.bootstrap("project-one");
+  expect(client.tenantRole()).toBeNull();
+  expect(client.hasUnconfirmedCreate("tenant-access")).toBe(false);
+});

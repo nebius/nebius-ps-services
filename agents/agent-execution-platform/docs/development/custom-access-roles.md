@@ -49,8 +49,32 @@ assignment and session-revocation history, retaining exact audit/outbox/denial
 parent checks. Definitions, assignment effects, epochs, events and retry receipts
 commit or roll back together, including session expiry before commit.
 
-The existing project and tenant Settings assignment selectors accept current
-tenant-owned custom roles. A role-definition editor is outside this unit.
+The project and tenant Settings assignment selectors accept current tenant-owned
+custom roles. **Settings · Tenant roles** opens `/t/:tenantId/settings/roles`
+when the current tenant session has `tenant.access.manage`. It does not depend on
+a selected project. Builtin roles are visible but immutable.
+
+The editor pages the current catalog, selects a custom role or creates one, and
+requires explicit review of the name, scope, permissions and expected revision.
+Its permission choices are generated from the canonical scope-specific
+`custom_assignable` catalog; choosing a write permission does not add a read
+permission. An empty role grants nothing. Scope changes clear the prior permission
+selection and require explicit choices for the new scope. Assigned roles must be
+unassigned through the existing membership Settings before scope changes or
+deletion. A 409 refusal requires fresh access and another review.
+
+Successful commands require a matching record or deletion receipt and canonical
+relative Location. The shell then clears old authority, aborts outstanding reads
+and refreshes tenant access, including when an unrelated project command is in
+flight. A failed refresh leaves authority unavailable across navigation.
+
+An unconfirmed command pauses new tenant role, membership and assignment changes
+within that principal/tenant session. Only operation metadata lives in the session
+registry; the request body stays in the mounted editor, never Web Storage. Explicit
+retry resends that exact body and key only inside a server-provided live window.
+A denied retry cannot prove the original command failed. Page lifecycle changes
+invalidate retry permission, including a late response. Navigating away loses the
+body but retains uncertainty; reloading the list cannot confirm the command.
 
 Focused local verification uses actual HTTPS and PostgreSQL:
 

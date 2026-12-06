@@ -609,7 +609,9 @@ bounded tenant-owned roles, enforces revision checks and applies current
 permissions to both group-assignment paths. Empty roles grant no access;
 permission removal fences affected principals and projects atomically. Assigned
 roles must be unassigned before deletion or a scope change. Existing Settings
-selectors accept custom roles; a role-definition editor remains pending.
+selectors accept custom roles. Tenant roles Settings now provides reviewed
+creation, edits and deletion, with generated permission choices, exact response
+validation and a shared pause while an earlier tenant access change is unknown.
 
 The [tenant membership API](docs/development/tenant-group-membership.md) discovers
 tenant-owned groups and eligible named people, then lists and changes membership

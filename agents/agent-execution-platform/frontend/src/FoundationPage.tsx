@@ -1,3 +1,4 @@
+import { tenantRolesPath } from "./lib/tenant-roles";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -400,7 +401,8 @@ export function FoundationPage() {
         ]),
       ),
     );
-    if (busy) throw new Error("Access refresh already in progress");
+    // A completed access mutation must fence stale authority even while an
+    // unrelated shell command is outstanding. bootstrap aborts its old reads.
     const admitted = ++version.current;
     federationHandoff.current = false;
     setFederationSignIn(null);
@@ -438,7 +440,7 @@ export function FoundationPage() {
       }
       throw error;
     } finally {
-      setBusy(false);
+      if (admitted === version.current) setBusy(false);
     }
   }
   function captureFederationHandoff(tenant: string, provider: string) {
@@ -502,6 +504,11 @@ export function FoundationPage() {
           {tenantAccess && (
             <NavLink to={tenantMembersPath(tenantAccess)}>
               Settings · Tenant members
+            </NavLink>
+          )}
+          {tenantAccess && (
+            <NavLink to={tenantRolesPath(tenantAccess)}>
+              Settings · Tenant roles
             </NavLink>
           )}
           {lifecycle && (

@@ -8,6 +8,7 @@ import {
   opaqueIdentity,
   opaqueKey,
 } from "./session-outcomes";
+import type { TenantRoleAttempt } from "./session-outcomes";
 export type {
   FederationUpload,
   ModelCredentialTarget,
@@ -15,6 +16,7 @@ export type {
   WorkspaceUploadAttempt,
   WorkspacePublication,
   ProjectLifecycleAttempt,
+  TenantRoleAttempt,
 } from "./session-outcomes";
 
 export class ContractMismatchError extends Error {
@@ -496,11 +498,19 @@ export function createSessionClient(
     },
     hasUnconfirmedCreate(kind: CreationKind): boolean {
       const scope = creationScope(kind);
-      return scope !== null && creates.has(scope);
+      return (
+        scope !== null &&
+        (creates.has(scope) ||
+          (kind === "tenant-access" && outcomes.tenantRole() !== null))
+      );
     },
     beginCreate(kind: CreationKind): () => void {
       const scope = creationScope(kind);
-      if (scope === null || creates.has(scope))
+      if (
+        scope === null ||
+        creates.has(scope) ||
+        (kind === "tenant-access" && outcomes.tenantRole() !== null)
+      )
         throw new Error("Create outcome must be resolved first");
       const operation = Symbol();
       creates.set(scope, operation);
@@ -521,6 +531,18 @@ export function createSessionClient(
       const { notify: _notify, clear: _clear, ...api } = outcomes;
       return api;
     })(),
+    beginTenantRole(input: Omit<TenantRoleAttempt, "operation">) {
+      const scope = creationScope("tenant-access");
+      if (scope === null || creates.has(scope))
+        throw new Error("Resolve the previous tenant access command first");
+      const attempt = outcomes.beginTenantRole(input);
+      notifyCreates();
+      return attempt;
+    },
+    resolveTenantRole(operation: symbol) {
+      outcomes.resolveTenantRole(operation);
+      notifyCreates();
+    },
     async query<T = unknown>(
       key: readonly unknown[],
       path: string,

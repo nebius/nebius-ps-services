@@ -53,7 +53,16 @@ export type ProjectLifecycleAttempt = Readonly<{
   requestDigest: string;
   receiptId: string | null;
 }>;
+export type TenantRoleAttempt = Readonly<{
+  operation: symbol;
+  operationKey: string;
+  kind: "create" | "update" | "delete";
+  roleId: string | null;
+  expectedRevision: number | null;
+  requestDigest: string;
+}>;
 type OutcomeValues = {
+  "tenant-role": TenantRoleAttempt;
   federation: FederationUpload;
   model: ModelCredentialAttempt;
   "workspace-upload": WorkspaceUploadAttempt;
@@ -201,11 +210,67 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
       return null;
     return JSON.stringify(["project-lifecycle", active[1], active[2], project]);
   }
+  function tenantRoleScope(): string | null {
+    const active = base();
+    return active &&
+      active[0].governance_permissions.includes("tenant.access.manage")
+      ? JSON.stringify(["tenant-role", active[1], active[2]])
+      : null;
+  }
   return {
     notify,
     clear() {
       records.clear();
       notify();
+    },
+    subscribeTenantRoles: subscribe,
+    tenantRole() {
+      return get(tenantRoleScope(), "tenant-role");
+    },
+    beginTenantRole(
+      input: Omit<TenantRoleAttempt, "operation">,
+    ): TenantRoleAttempt {
+      const scope = tenantRoleScope();
+      if (
+        scope === null ||
+        records.has(scope) ||
+        !opaqueKey(input.operationKey) ||
+        !digest(input.requestDigest) ||
+        !["create", "update", "delete"].includes(input.kind) ||
+        (input.kind === "create"
+          ? input.roleId !== null || input.expectedRevision !== null
+          : input.roleId === null ||
+            !opaqueIdentity(input.roleId) ||
+            input.expectedRevision === null ||
+            !Number.isSafeInteger(input.expectedRevision) ||
+            input.expectedRevision < 1 ||
+            input.expectedRevision >= Number.MAX_SAFE_INTEGER)
+      )
+        throw new Error("Resolve the previous tenant access command first");
+      const value = Object.freeze({
+        operation: Symbol(),
+        operationKey: input.operationKey,
+        kind: input.kind,
+        roleId: input.roleId,
+        expectedRevision: input.expectedRevision,
+        requestDigest: input.requestDigest,
+      });
+      records.set(scope, { kind: "tenant-role", value });
+      notify();
+      return value;
+    },
+    resolveTenantRole(operation: symbol) {
+      // The operation capability may settle a definite rejection after session teardown.
+      for (const [scope, record] of records) {
+        if (
+          record.kind === "tenant-role" &&
+          record.value.operation === operation
+        ) {
+          records.delete(scope);
+          notify();
+          return;
+        }
+      }
     },
     subscribeFederationUploads: subscribe,
     subscribeProjectLifecycle: subscribe,

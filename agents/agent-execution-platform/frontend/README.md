@@ -92,3 +92,13 @@ reload cases are in `src/lib/contract-identity.test.tsx`. These supplement the
 unchanged full foundation oracle after it passes. This is local foundation
 coverage; full browser journeys, accessibility qualification and production
 release gates remain open.
+
+## Tenant role definitions
+
+**Settings · Tenant roles** provides current tenant administrators with reviewed
+custom-role creation, edits and deletion, independent of the selected project.
+Builtin roles are immutable. Permission choices are generated from the canonical
+scope-specific catalog. Unknown commands share a session barrier with tenant
+membership and assignments; their request bodies never enter Web Storage.
+Confirmed changes refresh authority before further editing, including during
+concurrent shell work. See the [custom-role guide](../docs/development/custom-access-roles.md).

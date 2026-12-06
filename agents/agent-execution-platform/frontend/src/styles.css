@@ -176,3 +176,20 @@ button:disabled {
 .federation-settings dt {
   font-weight: 600;
 }
+
+.tenant-roles p,
+.tenant-roles details {
+  overflow-wrap: anywhere;
+}
+.permission-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.permission-choice input[type="checkbox"] {
+  width: auto;
+  flex: none;
+  margin: 0;
+}

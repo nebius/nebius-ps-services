@@ -3379,7 +3379,7 @@ IAM/runtime/production qualification remain open.
 <!-- /FEATURE: FEAT-014 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-015 reqs=REQ-015 status=ready delivery=unassessed priority=P0 version=52 -->
+<!-- FEATURE: FEAT-015 reqs=REQ-015 status=ready delivery=unassessed priority=P0 version=54 -->
 ### FEAT-015: Identity and access management
 
 #### Requirements Covered
@@ -5370,6 +5370,63 @@ project.view or tenant.projects.manage is required for project metadata listing
 and detail even when a custom role grants other project permissions; an empty
 role never creates project visibility. Full slice and deployment qualification
 remain open as described above.
+
+#### Tenant role-definition Settings
+
+Add tenant Settings for current role discovery and custom-role create/update/delete
+through the existing S146 APIs. Require current tenant.access.manage and the exact
+route tenant, independently of the selected project. Builtins are visible and
+immutable. Generate scope-specific permission choices from the canonical human
+access catalog; include only custom_assignable keys, retain the 44-permission
+limit, and never infer read grants. Explain empty-role behavior and the requirement
+to unassign before deletion or changing scope. Review name, declared scope,
+permissions, expected revision and deletion impact before each explicit command.
+
+Use bounded paged discovery with tenant/cursor/identity/revision validation.
+Validate successful role records or deletion receipts against exact target,
+revision, body and canonical same-origin relative Location. A successful command
+clears old views and refreshes tenant authority before further editing. Stale
+revision or assigned-role 409 is a first-request rejection requiring a new review;
+a rejected retry cannot erase uncertainty about an earlier attempt.
+
+Retain token-free original command metadata in the existing session outcome owner
+across navigation and access refresh, scoped to tenant and principal. Retain the
+exact body only inside the mounted editor. Share the existing tenant-access
+mutation barrier with membership/assignment Settings. An unresolved role command
+blocks fresh tenant-access mutations. Lists and role metadata never prove that
+an earlier command succeeded. Retry only the original body/key after explicit
+user action and within a server-provided live retry window; invalidate that window
+on page lifecycle changes. No automatic retry, regenerated body, Web Storage or
+cross-tenant recovery is allowed. Remount without the body retains uncertainty.
+
+Verify focused validators, shared-barrier/session transitions, malformed and
+foreign results, 409 and unknown-response behavior, expiry and stale asynchronous
+responses. Run a frozen local browser/API/PostgreSQL trial of role creation,
+assignment, permission edit, assigned scope/delete refusal, explicit unassignment
+and deletion, plus builtin immutability, keyboard/mobile layout and independent
+journal/fence observations. This is a scoped SLICE-099 contribution; IAM-21–26,
+its W05/SLICE098 prerequisites and full production/restore qualification remain
+open. No user-directory or role-inheritance mechanism is added.
+
+The local editor now implements this boundary. The complete frontend suite passes
+2,450 checks; type checks, production build, formatting and deterministic generated
+contract checks pass. Shared authority refresh now fences and aborts stale work
+even during an unrelated shell command. Regression tests cover blocked refresh,
+success and failure across navigation, plus metadata-only uncertainty and exact
+explicit retries. Final changed-scope review reports no remaining findings.
+
+A frozen 1,485-file local browser/API/PostgreSQL trial performs ordinary login,
+project creation and seven role/assignment commands. Two assigned-role commands
+return 409 without changing any observed role, assignment, principal/project/tenant
+fence or journal. Explicit unassignment then allows deletion with a revision-three
+tombstone. Eight independent SQL snapshots verify tenant epoch two to seven,
+project epoch one to four, reader epoch zero to three, five audit/outbox pairs and
+three denial records. Builtin immutability, keyboard review, 390-pixel layout,
+empty Web Storage and zero page errors pass. Owned API, database, volumes and
+runtime directories are independently absent after cleanup. Pre-trial fixture
+failures and a corrected locator assertion remain retained separately. These
+results qualify this local workflow only; full slice and deployment claims remain
+open. Existing bundle-size and control-regex warnings are unchanged.
 
 <!-- /FEATURE: FEAT-015 -->
 
@@ -10628,7 +10685,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-035 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=29 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=unassessed priority=P0 version=31 -->
 ### FEAT-036: Web UI and agent workspace
 
 #### Requirements Covered
@@ -11132,6 +11189,19 @@ other definitions, 162 runtime definitions and historical corpora are preserved;
 only the selected generated ConversationMessage member changes. Focused lint,
 generation, type and source-preservation checks pass. This proves contract
 behavior only; it adds no runtime root, message application or authorized reader.
+
+Tenant Settings additionally expose the role-definition workflow selected in
+FEAT-015, with generated permission choices, explicit review and the existing
+session-owned tenant-access barrier. Current tenant authority owns route access;
+project selection does not change role ownership. Preserve keyboard labels,
+responsive layout and honest unknown-command state through navigation.
+
+The role-definition editor and its shared tenant-access outcome barrier are now
+implemented and locally verified as recorded in FEAT-015. Confirmed changes
+refresh authority despite concurrent shell work; failed refresh cannot restore
+editing through navigation. Full frontend, generated-contract and frozen browser
+checks pass within that evidence boundary. Broader web and IAM delivery remains
+unassessed.
 
 <!-- /FEATURE: FEAT-036 -->
 

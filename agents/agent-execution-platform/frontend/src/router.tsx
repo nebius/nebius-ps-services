@@ -6,6 +6,7 @@ import { ProjectAccess } from "./ProjectAccess";
 import { ProjectLifecycle } from "./ProjectLifecycle";
 import { SupportTickets } from "./SupportTickets";
 import { TenantMembership } from "./TenantMembership";
+import { TenantRoles } from "./TenantRoles";
 
 export const routes = [
   {
@@ -13,6 +14,7 @@ export const routes = [
     element: <FoundationPage />,
     children: [
       { path: "t/:tenantId/settings/members", element: <TenantMembership /> },
+      { path: "t/:tenantId/settings/roles", element: <TenantRoles /> },
       {
         path: "t/:tenantId/p/:projectId/settings/access",
         element: <ProjectAccess />,

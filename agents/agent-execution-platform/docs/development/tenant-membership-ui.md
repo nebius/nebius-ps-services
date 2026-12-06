@@ -160,3 +160,8 @@ intervention. The existing build-size warning and earlier trial evidence remain.
 This is local single-project proof with a broad administrator, not minimum-role,
 second-project isolation, last-administrator, suspension, corporate SSO,
 deployment or complete IAM qualification.
+
+Role definitions are managed separately in [Tenant roles Settings](custom-access-roles.md).
+An unresolved role-definition command shares this panel's tenant-access barrier:
+membership and assignment changes remain paused until its outcome is confirmed.
+A list refresh does not resolve an earlier command.

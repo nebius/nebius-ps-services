@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Add Tenant roles Settings with explicit scope and permission review, immutable
+  builtin roles, exact revision/response checks, and same-command retry only
+  inside the server-provided window. Share unknown-command barriers with tenant
+  membership and assignments. Fence stale authority on confirmed changes even
+  while unrelated shell work is outstanding.
+
 - Add tenant-owned custom-role CRUD with current permission resolution, strict
   revision checks, retained deletion tombstones and atomic grant reconciliation.
   Preserve suspension and empty-role denial; support both assignment owners and

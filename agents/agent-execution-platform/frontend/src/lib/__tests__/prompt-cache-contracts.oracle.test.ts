@@ -80,11 +80,12 @@ const FROZEN_CORPUS_SHA256 =
 const FROZEN_OPENAPI_SHA256 =
   "cf7fc641a0d4e0649dbf43618a535ebe491acf189a432058bb12e6535ef11bcd";
 const FROZEN_DOMAIN_SHA256 =
-  "2fd4e511680b37ff388ca882c87b5896ea02335a169e1ae367242592244ee907";
+  "11b2ddfaaa667479ef0dee08d4292d8cda0aef73ae28ab2ae1ac3c0c62950ad7";
 const GENERATED = [
   "frontend/src/lib/generated/api.ts",
   "frontend/src/lib/generated/runtime.schema.json",
   "frontend/src/lib/generated/identity.json",
+  "frontend/src/lib/generated/custom-role-permissions.json",
 ] as const;
 const GENERATOR_INPUTS = [
   "frontend/tools/openapi/generate.mjs",
@@ -95,6 +96,7 @@ const GENERATOR_INPUTS = [
   "frontend/.prettierrc.json",
   "docs/contracts/openapi.json",
   "docs/contracts/schemas/domain.schema.json",
+  "docs/contracts/human-access.json",
   ...GENERATED,
 ] as const;
 const FOUNDATION_ROOTS = [
@@ -811,6 +813,8 @@ describe("PC20 deterministic client generation", () => {
       "AccessGroupPage",
       "AccessRole",
       "AccessRolePage",
+      "AccessRoleCreate",
+      "AccessRoleUpdate",
       "AccessRoleAssignment",
       "AccessRoleAssignmentCreate",
       "AccessRoleAssignmentPage",
@@ -858,7 +862,7 @@ describe("PC20 deterministic client generation", () => {
         (name) => !specificationClosure.includes(name),
       ),
     ).toEqual(["FederationTestStart"]);
-    expect(federationTestClosure).toHaveLength(135);
+    expect(federationTestClosure).toHaveLength(137);
     const readinessRoots = [
       "SpecificationReadinessPreview",
       "SpecificationReadinessAssessmentCreate",
@@ -872,7 +876,7 @@ describe("PC20 deterministic client generation", () => {
     expect(
       readinessClosure.filter((name) => !federationTestClosure.includes(name)),
     ).toEqual([...readinessRoots].sort());
-    expect(readinessClosure).toHaveLength(139);
+    expect(readinessClosure).toHaveLength(141);
     const activationClosure = referenceClosure(definitions, [
       ...readinessClosure,
       "FederationActivate",
@@ -880,7 +884,7 @@ describe("PC20 deterministic client generation", () => {
     expect(
       activationClosure.filter((name) => !readinessClosure.includes(name)),
     ).toEqual(["FederationActivate"]);
-    expect(activationClosure).toHaveLength(140);
+    expect(activationClosure).toHaveLength(142);
     const nativeProfileRoots = [
       "NativeIntegrationProfile",
       "NativeIntegrationProfileCreate",
@@ -896,7 +900,7 @@ describe("PC20 deterministic client generation", () => {
     ).toEqual(
       [...nativeProfileRoots, "NativeEndpointPolicy", "ServiceTarget"].sort(),
     );
-    expect(nativeClosure).toHaveLength(146);
+    expect(nativeClosure).toHaveLength(148);
     const expected = referenceClosure(definitions, [
       ...nativeClosure,
       "CaseCreate",
@@ -913,7 +917,7 @@ describe("PC20 deterministic client generation", () => {
         "WorkSteeringState",
       ].sort(),
     );
-    expect(expected).toHaveLength(152);
+    expect(expected).toHaveLength(154);
     const connectionRoots = [
       "IntegrationIdentityRequest",
       "IntegrationIdentity",
@@ -934,7 +938,7 @@ describe("PC20 deterministic client generation", () => {
         "SmtpSubmissionProfile",
       ].sort(),
     );
-    expect(current).toHaveLength(161);
+    expect(current).toHaveLength(163);
     const workspaceAccessRoots = [
       "WorkspaceMembership",
       "WorkspaceCapabilitySelection",
@@ -946,7 +950,7 @@ describe("PC20 deterministic client generation", () => {
     expect(
       workspaceAccessClosure.filter((name) => !current.includes(name)),
     ).toEqual([...workspaceAccessRoots].sort());
-    expect(workspaceAccessClosure).toHaveLength(163);
+    expect(workspaceAccessClosure).toHaveLength(165);
     expect(referenceClosure(definitions, ["CaseMessage"])).toEqual([
       "CaseMessage",
     ]);
@@ -957,7 +961,7 @@ describe("PC20 deterministic client generation", () => {
     expect(
       messageClosure.filter((name) => !workspaceAccessClosure.includes(name)),
     ).toEqual(["CaseMessage"]);
-    expect(messageClosure).toHaveLength(164);
+    expect(messageClosure).toHaveLength(166);
     const platformActivationClosure = referenceClosure(definitions, [
       ...messageClosure,
       "PlatformFederationActivate",
@@ -967,7 +971,7 @@ describe("PC20 deterministic client generation", () => {
         (name) => !messageClosure.includes(name),
       ),
     ).toEqual(["PlatformFederationActivate"]);
-    expect(platformActivationClosure).toHaveLength(165);
+    expect(platformActivationClosure).toHaveLength(167);
     const repositoryRoots = [
       "RepositoryResolveRequest",
       "RepositoryResolveResponse",
@@ -995,7 +999,7 @@ describe("PC20 deterministic client generation", () => {
       "RepositoryResolveResponse",
       "TaskAssignment",
     ]);
-    expect(repositoryClosure).toHaveLength(172);
+    expect(repositoryClosure).toHaveLength(174);
     const lifecycleClosure = referenceClosure(definitions, [
       ...repositoryClosure,
       "AccessProjectLifecycleCommand",
@@ -1003,7 +1007,7 @@ describe("PC20 deterministic client generation", () => {
     expect(
       lifecycleClosure.filter((name) => !repositoryClosure.includes(name)),
     ).toEqual(["AccessProjectLifecycleCommand"]);
-    expect(lifecycleClosure).toHaveLength(173);
+    expect(lifecycleClosure).toHaveLength(175);
     const generated = object(runtimeSchema.$defs);
     expect(Object.keys(generated).sort()).toEqual(lifecycleClosure);
     expect(runtimeSchema.$schema).toBe(canonical.$schema);
@@ -1068,6 +1072,7 @@ describe("PC20 deterministic client generation", () => {
   for (const file of [
     "docs/contracts/openapi.json",
     "docs/contracts/schemas/domain.schema.json",
+    "docs/contracts/human-access.json",
   ]) {
     it(`PC20-CLIENT-GEN-SOURCE ${file}`, { timeout: 15_000 }, () => {
       withGeneratorFixture((root) => {
@@ -1076,7 +1081,11 @@ describe("PC20 deterministic client generation", () => {
         const target = join(root, file);
         writeFileSync(target, readFileSync(target, "utf8") + "\n");
         const before = fixtureSnapshot(root);
-        generatorCheck(root, ["identity.json"]);
+        generatorCheck(root, [
+          file.endsWith("human-access.json")
+            ? "custom-role-permissions.json"
+            : "identity.json",
+        ]);
         expect(fixtureSnapshot(root)).toStrictEqual(before);
       });
     });
