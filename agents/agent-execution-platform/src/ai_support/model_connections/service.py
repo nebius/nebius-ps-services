@@ -230,6 +230,8 @@ def install_routes(app, domain, *, body, query, output, admitted_response, origi
             if identity is not None:
                 domain.mutation(request, session, owner + ".credentials.manage", origin)
                 validate_identity(identity)
+                if type(value["expected_revision"]) is not int:
+                    fail(422)
             validate_text(value["settings"])
             if not value["settings"]["name"].strip():
                 fail(422)

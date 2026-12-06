@@ -226,6 +226,63 @@ def test_revision_requires_both_permissions_before_replay(protocol, owner):
     assert post(protocol, path, value, headers).status_code == 403
 
 
+@pytest.mark.parametrize("owner", ["tenant", "project"])
+@pytest.mark.parametrize("replay", [False, True])
+def test_integral_float_revision_rejects_before_write_or_receipt(protocol, owner, replay):
+    if owner == "project":
+        created_project = post(
+            protocol, f"/v1/tenants/{protocol.tenant}/projects", {"display_name": "Revision types"}
+        )
+        assert created_project.status_code == 202
+        project = created_project.json()["application_project_id"]
+        grant(protocol, "model-administrator", project)
+        grant(protocol, "credential-administrator", project)
+        protocol.session = protocol.client.get(
+            "/v1/session", params={"application_project_id": project}
+        ).json()
+        base = f"/v1/tenants/{protocol.tenant}/projects/{project}/model-connections"
+        model_role = "model-administrator"
+    else:
+        base, model_role = protocol.base, "tenant-model-administrator"
+    created = post(protocol, base, {"settings": settings()})
+    assert created.status_code == 201
+    location = created.headers["location"]
+    value = {"expected_revision": 1, "settings": settings("Second")}
+    headers = protocol.headers(protocol.session)
+    if replay:
+        saved = post(protocol, location + "/revisions", value, headers)
+        assert saved.status_code == 200 and saved.json()["revision"] == 2
+
+    def observed():
+        return (
+            protocol.client.get(location).json(),
+            *(
+                protocol.database.observe(
+                    "SELECT count(*) FROM aep." + table + " WHERE tenant_id=%s",
+                    (protocol.tenant,),
+                )
+                for table in ("model_connection_revisions", "idempotency_requests")
+            ),
+        )
+
+    before = observed()
+    invalid = {**value, "expected_revision": 1.0}
+    rejected = post(protocol, location + "/revisions", invalid, headers)
+    assert rejected.status_code == 422
+    assert observed() == before
+    # Rejected input never consumes a key; valid integer writes and exact retries
+    # retain their established behavior at the same HTTP/database boundary.
+    valid = post(protocol, location + "/revisions", value, headers)
+    assert valid.status_code == 200 and valid.json()["revision"] == 2
+    if replay:
+        assert valid.json() == saved.json()
+    repeated = post(protocol, location + "/revisions", value, headers)
+    assert repeated.status_code == 200 and repeated.json() == valid.json()
+    revoke(protocol, model_role)
+    denied = post(protocol, location + "/revisions", invalid, headers)
+    assert denied.status_code == 403
+
+
 def test_concurrent_revision_cas_retains_immutable_active_predecessor(protocol):
     created = post(protocol, protocol.base, {"settings": settings()})
     assert created.status_code == 201

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Reject floating-point model-connection revisions before writes or idempotent
+  receipt replay in tenant and project scopes, preserving permission checks and
+  valid integer retries.
+
 - Isolate native upload trials with fresh object namespaces, preserving earlier
   retained originals while making publication and retention checks independent
   of test order.

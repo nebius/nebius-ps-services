@@ -24,8 +24,11 @@ idempotency checks. Current authority is checked before retry receipt replay;
 project suspension continues to deny project content operations.
 
 `POST` to the base accepts `ModelConnectionCreate`; `POST /{id}/revisions`
-accepts `ModelConnectionRevision` with the exact `expected_revision`. Conflicting
-revisions return `409`. Exact same-key retries return the original result even
+accepts `ModelConnectionRevision` with a positive integer `expected_revision`.
+Integral floating-point values such as `1.0` return `422` before receipt lookup
+or writes, including when a valid integer request already used the same key.
+Current model and credential permissions are checked before that type check.
+Conflicting revisions return `409`. Exact same-key retries return the original result even
 after a later revision; changed payloads cannot reuse that key. The same request
 and key are reusable only during the published retry window.
 
@@ -110,6 +113,7 @@ PYTHONPATH=src uv run --locked --no-sync pytest \
 ```
 
 Checks cover independent tenant administration, both revision permissions,
+exact integer admission before fresh writes or receipt replay in both scopes,
 current-authority retries, concurrent CAS, immutable history, active predecessor
 preservation, scope isolation, bounded pages, rollback without partial receipts
 and migration replay/failure. A controlled database lock waiter proves both the

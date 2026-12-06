@@ -516,7 +516,8 @@ activation, Kubernetes Job/Lease ownership and database fencing remain pending.
 The [model draft workflow](docs/development/model-connection-drafts.md) supports
 tenant and project metadata in the WebUI and API with immutable revisions,
 current permissions and atomic CAS/retries. Revision requires both model and
-credential management authority.
+credential management authority. Expected revisions reject floating-point values
+before writes or receipt replay in either scope.
 Saving creates no credentials, grants, provider requests or active configuration.
 
 The [model credential staging API](docs/development/model-credential-staging.md)
