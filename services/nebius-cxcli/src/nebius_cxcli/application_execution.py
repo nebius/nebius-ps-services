@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 from contextlib import ExitStack, nullcontext
+from dataclasses import replace
 from typing import Any
 
 from .compatibility_adapters import helm_constraint
 from .compatibility_matrix import assess, digest, require_admitted
 from .compatibility_schema import kubernetes_minor
+from .deploy_targets import flux_target_dir
 from .deployment_recovery import deployment_preview
 from .helm_readiness import SubprocessHelmCommandRunner, list_helm_releases
 from .ordinary_apps import validate_ordinary_app_scope
@@ -35,6 +37,10 @@ def observe_application_targets(
                 if baseline is not None:
                     resolved["cluster_id"] = baseline["identities"][ref]["cluster_id"]
                 elif resolved.get("cluster_id_output_name"):
+                    # Reading remote state needs the project's existing backend
+                    # credentials. Preview mode never creates or rotates them.
+                    cli._ensure_runtime_auth_material(config, need_terraform=True)
+                    cli._ensure_backend_s3_env_aliases()
                     resolved["cluster_id"] = cli.terraform_output_raw(
                         paths.infra_dir,
                         resolved["cluster_id_output_name"],
@@ -186,8 +192,15 @@ def execute_admitted_flux_apply(
     job_wait_timeout,
     job_refresh_interval,
     kube_envs,
+    display_paths=None,
 ):
-    """Effects for a private generation whose complete selected scope was admitted."""
+    """Effects for a private generation whose complete selected scope was admitted.
+
+    ``paths`` is the private staged copy that is applied. ``display_paths`` is the
+    operator's own bundle: messages and follow-up commands must name it, because
+    the staged copy is removed when the command ends.
+    """
+    shown_paths = display_paths or paths
     paths.reports_dir.mkdir(parents=True, exist_ok=True)
     cli.write_inventory(config, paths, validations=cli._manifest_deploy_validations(manifest))
     manifest_targets = cli._manifest_deploy_targets(manifest)
@@ -212,6 +225,11 @@ def execute_admitted_flux_apply(
         for target in selected_targets:
             target_ref_value = str(target["target_ref"])
             target_paths = cli._paths_for_target_flux_dir(paths, target)
+            # The captured manifest records the staged location, so derive the
+            # operator-facing target directory from the bundle layout instead.
+            shown_target_paths = replace(
+                shown_paths, flux_dir=flux_target_dir(shown_paths, target_ref_value)
+            )
             if len(selected_targets) > 1:
                 cli.console.print(f"[bold]Target {target_ref_value}[/bold]")
             with cli.ExitStack():
@@ -264,11 +282,11 @@ def execute_admitted_flux_apply(
                 )
                 cli._warn_if_flux_gitops_not_bootstrapped(
                     config,
-                    target_paths,
+                    shown_target_paths,
                     extra_env=kube_env,
                     target_ref=target_ref_value,
                 )
-            cli.console.print(f"Flux applied from {target_paths.flux_dir}")
+            cli.console.print(f"Flux applied from {shown_target_paths.flux_dir}")
     else:
         cli._report_cluster_nodes_status(
             extra_env=kube_envs.get(""), emit=lambda message: cli.console.print(message)
@@ -301,10 +319,10 @@ def execute_admitted_flux_apply(
         )
         cli._warn_if_flux_gitops_not_bootstrapped(
             config,
-            paths,
+            shown_paths,
             extra_env=kube_envs.get(""),
         )
-        cli.console.print(f"Flux applied from {paths.flux_dir}")
+        cli.console.print(f"Flux applied from {shown_paths.flux_dir}")
     if grafana_statuses:
         cli.write_grafana_status(
             paths,

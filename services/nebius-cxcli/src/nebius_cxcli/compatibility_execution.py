@@ -61,6 +61,16 @@ def freeze_compatibility(
         if not subject["enabled"] or subject["kind"] != "helm":
             continue
         if subject["component_id"] == "soperator":
+            from .flux_render import _registered_source_release_is_handoff
+
+            # An onboarded target renders only its cluster handoff; the upgrade
+            # planner freezes the first release graph and its evidence.
+            if _registered_source_release_is_handoff(
+                payload,
+                target_ref=str(subject.get("instance_id") or ""),
+                release=str(subject.get("release") or ""),
+            ):
+                continue
             selected, proofs = soperator_evidence(subject, paths)
             children.extend(selected)
             evidence.extend(proofs)

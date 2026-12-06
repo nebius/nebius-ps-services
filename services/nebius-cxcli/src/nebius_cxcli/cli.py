@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections import deque
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager, nullcontext, suppress
 from contextvars import ContextVar
@@ -90,7 +90,12 @@ from .compatibility_execution import (
     freeze_compatibility,
     frozen_manifest_inputs,
 )
-from .compatibility_runtime import assess_config, materialize_selection
+from .compatibility_runtime import (
+    assess_config,
+    materialize_selection,
+    require_mk8s_cluster_names,
+    require_node_group_admission_inputs,
+)
 from .component_addition import (
     ComponentAdditionServices,
     ComponentAdditionWorkflow,
@@ -278,6 +283,7 @@ from .iam_bootstrap import (
     auth_public_key_exists,
     bootstrap_service_account_auth_key,
     create_service_account_auth_public_key,
+    delete_service_account_auth_public_key,
     ensure_ci_service_account_identity,
     generate_service_account_auth_key_pair,
     issue_service_account_object_storage_access_key,
@@ -826,6 +832,7 @@ from .soperator_registration import (
     SOPERATOR_REGISTRATION_SCHEMA,
     SOPERATOR_REGISTRATION_STATE_SUPPORTED,
     collect_kubectl_soperator_snapshot,
+    recorded_soperator_deployment_profile,
     soperator_protected_storage_evidence,
     soperator_registration_fingerprint,
     soperator_registration_target,
@@ -3731,7 +3738,10 @@ def _command_status(message: str, *, enabled: bool = True) -> Iterator[None]:
         yield
         return
     if install_progress_active():
-        with install_phase("configuration", message):
+        # Install progress prints descriptions literally, so drop console markup.
+        from rich.text import Text
+
+        with install_phase("configuration", Text.from_markup(message).plain):
             yield
         return
     if getattr(console, "is_terminal", False) and hasattr(console, "status"):
@@ -4354,6 +4364,8 @@ def _node_group_migration_quota_report(
         ),
         context="node-group migration replacement group",
     )
+    # The replacement group joins the existing cluster; only node resources are new.
+    requirements = tuple(item for item in requirements if item.quota_name != "mk8s.cluster.count")
     if not requirements and not gaps:
         return None
     return assess_live_quota_requirements(
@@ -9639,7 +9651,9 @@ def _apply_node_group_migration_terraform_stage(
     runtime_env = _terraform_runtime_env(generated_config)
     if mysterybox_env:
         runtime_env.update(mysterybox_env)
-    private_dir = paths.project_dir / ".nebius-cxcli" / "terraform-plans"
+    # Saved plans must live inside the rendered infra directory (terraform_ops
+    # enforces it); use the same private runtime location as deploy.
+    private_dir = paths.infra_dir / ".terraform" / "cxcli-plans"
     private_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(private_dir, 0o700)
     descriptor, temporary_name = tempfile.mkstemp(
@@ -9912,7 +9926,9 @@ def _verify_node_group_migration_terraform_noop(
 ) -> str:
     generated_config, paths, _manifest = _load_deploy_context_readonly(config_path)
     runtime_env = _terraform_runtime_env(generated_config)
-    private_dir = paths.project_dir / ".nebius-cxcli" / "terraform-plans"
+    # Saved plans must live inside the rendered infra directory (terraform_ops
+    # enforces it); use the same private runtime location as deploy.
+    private_dir = paths.infra_dir / ".terraform" / "cxcli-plans"
     private_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     os.chmod(private_dir, 0o700)
     descriptor, temporary_name = tempfile.mkstemp(
@@ -10004,10 +10020,14 @@ def _node_group_migration_replacement_payload(
         replacement.pop("gpu_cluster_key", None)
     replacement.pop("autoscaling", None)
     replacement["node_count"] = desired_node_count
-    replacement["reservation"] = {
-        "policy": plan.reservation_policy,
-        **({"reservation_ids": list(plan.reservation_ids)} if plan.reservation_ids else {}),
-    }
+    # The MK8s module accepts a reservation only on GPU node groups.
+    if bool(replacement.get("gpu")):
+        replacement["reservation"] = {
+            "policy": plan.reservation_policy,
+            **({"reservation_ids": list(plan.reservation_ids)} if plan.reservation_ids else {}),
+        }
+    else:
+        replacement.pop("reservation", None)
     groups[plan.replacement_node_group] = replacement
     controls = inputs.get("soperator")
     control_map = controls if isinstance(controls, dict) else None
@@ -11522,6 +11542,7 @@ def _register_existing_soperator_target(
         normalize_release_selector=normalize_soperator_release_selector,
         verify_release_provenance=verify_live_soperator_release_provenance,
         protected_storage_evidence=soperator_protected_storage_evidence,
+        recorded_deployment_profile=recorded_soperator_deployment_profile,
     )
     snapshot = observation.snapshot
     generated_context = "" if explicit_context else observation.collection_context
@@ -11648,6 +11669,9 @@ def _register_existing_soperator_target(
             paths=resolve_project_paths(config_path),
             target_ref=target_ref,
             operation_id="onboard:" + normalized_cluster_id,
+            # Adoption records local state only, and the scaffold mapping is
+            # not a loaded config the backend bootstrap could authenticate.
+            bootstrap_backend=False,
         ) as deployment_lease,
         SoperatorOperationLocalLock(config_lock_path),
     ):
@@ -13251,6 +13275,7 @@ def soperator_upgrade_command(
             target_ref=intent.target_ref,
             snapshot_sha256=intent.checks_release_snapshot_sha256,
         )
+        _bind_chart_to_release_repository(chart, frozen)
         with SoperatorOperationLocalLock(config_path.parent / ".nebius-cxcli" / "config.lock"):
             _write_runtime_payload_config(
                 config_path, source_payload, expected_bytes=source_preimage
@@ -19296,6 +19321,7 @@ def _run_runtime_validation(
             [
                 _ValidationPhase("strict-readiness", "Validate strict deployment readiness"),
                 _ValidationPhase("vpc-preflight", "Validate VPC networking preflight"),
+                _ValidationPhase("mk8s-gpu-stack", "Validate MK8s GPU stack compatibility"),
                 _ValidationPhase("quota-readiness", "Validate live Nebius quota/capacity"),
             ]
         )
@@ -19340,7 +19366,13 @@ def _run_runtime_validation(
             "module-schema",
             lambda: rendered_module_sources(config, source_profile=resolved_source_profile),
         )
-        progress.run("compatibility", lambda: assess_config(config))
+
+        def _assess_selected_compatibility() -> None:
+            require_mk8s_cluster_names(config)
+            require_node_group_admission_inputs(config)
+            assess_config(config)
+
+        progress.run("compatibility", _assess_selected_compatibility)
 
         if not strict:
             progress.run("vpc-preflight", lambda: validate_vpc_networking_preflight(config))
@@ -19358,6 +19390,15 @@ def _run_runtime_validation(
                 ),
             )
             progress.run("vpc-preflight", lambda: validate_vpc_networking_preflight(config))
+            # Deploy preflight enforces this; validate must report it before render.
+            progress.run(
+                "mk8s-gpu-stack",
+                lambda: (
+                    validate_mk8s_gpu_stack_compatibility_preflight(config)
+                    if has_mk8s_gpu_stack_compatibility_preflight_targets(config)
+                    else None
+                ),
+            )
             quota_report = progress.run(
                 "quota-readiness",
                 lambda: _raise_on_config_live_quota_issues(
@@ -19820,6 +19861,27 @@ def _split_multi_value_tokens(raw_values: list[str] | None) -> list[str]:
             if token:
                 tokens.append(token)
     return tokens
+
+
+def _warn_regenerated_soperator_node_group_fields(config_path: Path) -> None:
+    """Tell the operator which authored node-group fields the Soperator profile replaces."""
+    from .soperator_config_materialization import soperator_regenerated_node_group_notices
+
+    try:
+        payload = _read_config_payload(config_path)
+    except (OSError, RuntimeError, ValueError, yaml.YAMLError):
+        return  # The command's own config load reports an unreadable source.
+    for notice in soperator_regenerated_node_group_notices(payload):
+        console.print(f"{warning_markup('Warning:')} {escape(notice)}")
+
+
+def _bind_chart_to_release_repository(chart: dict[str, Any], frozen: Any) -> None:
+    """Point the Soperator chart row at the target release's own official repository.
+
+    The repository belongs to the release and can move between releases; source
+    validation rejects a row that still names the previous release's repository.
+    """
+    chart["repo"] = frozen.snapshot.chart_oci_url("umbrella")
 
 
 def _read_config_payload(config_path: Path) -> dict[str, Any]:
@@ -33988,6 +34050,10 @@ def _validate_enabled_chart_sources(
     payload = to_plain_data(config)
     if not isinstance(payload, dict):
         return ["Runtime config payload must be a mapping"]
+    # An onboarded target stores worker topology only; render fills in the
+    # release defaults, so validate the values render will produce.
+    if _SOPERATOR_TARGET_MODE_REGISTERED in _soperator_target_mode_by_target(payload).values():
+        _materialize_soperator_render_only_values(payload)
     app_entry_by_id = {entry.id: entry for entry in component_entries("apps")}
 
     for chart_row in _dynamic_enabled_app_chart_rows(payload):
@@ -36842,6 +36908,27 @@ def _create_or_recreate_runtime_auth_profile(
             s3_access_key_id=(existing.s3_access_key_id if existing is not None else None),
             s3_secret_access_key=(existing.s3_secret_access_key if existing is not None else None),
         )
+        superseded = existing.auth_public_key_id if existing is not None else ""
+        if superseded and superseded != material.auth_public_key_id:
+            # Rotation is the documented response to an exposed key, so the
+            # replaced key must stop authenticating once its successor is cached.
+            with _operator_auth_env_without_runtime_auth(
+                project_id=project_id,
+                client_name=client_name,
+            ):
+                try:
+                    delete_service_account_auth_public_key(
+                        auth_public_key_id=superseded,
+                        profile=profile,
+                        endpoint=endpoint,
+                        config_file=sdk_config_file,
+                    )
+                except Exception as exc:
+                    raise RuntimeError(
+                        "Runtime auth was rotated, but the previous authorized key "
+                        f"{superseded} could not be revoked and may still authenticate. "
+                        "Delete it in Nebius IAM."
+                    ) from exc
         return material, True
 
 
@@ -39440,10 +39527,16 @@ def _manifest_target_flux_dir(
             actual = (paths.repo_root / flux_dir_path).resolve()
         else:
             actual = flux_dir_path.resolve()
-        if actual != expected:
+        # A staged or observed-source render is a copy that will be published at the
+        # project's canonical generated/ path, which is what its manifest records.
+        published = flux_target_dir(
+            replace(paths, flux_dir=paths.project_dir / "generated" / "flux"), target_ref
+        ).resolve()
+        if actual not in {expected, published}:
             raise RuntimeError(
                 "Generated deploy target Flux directory does not match its canonical target "
-                f"ownership path for {target_ref!r}"
+                f"ownership path for {target_ref!r}: manifest records {actual}, expected "
+                f"{expected}"
             )
     return expected
 
@@ -43305,6 +43398,7 @@ def _apply_rendered_flux(
     bind_checks_lifecycle: Callable[[ChecksLifecycle], None] | None = None,
     release_checks_reservation: Callable[[Mapping[str, Any]], None] | None = None,
     verify_checks_reservation_released: Callable[[Mapping[str, Any]], None] | None = None,
+    release_operation_maintenance: Callable[[], object] | None = None,
     before_reconcile_mutations: Callable[[], object] | None = None,
     read_native_transition: Callable[[], Mapping[str, Any] | None] | None = None,
     write_native_transition: Callable[[Mapping[str, Any]], None] | None = None,
@@ -46316,7 +46410,7 @@ def _apply_rendered_flux(
                 )
 
             def _fast_admission() -> dict[str, Any]:
-                from .soperator_fast_readiness import smoke_groups
+                from .soperator_fast_readiness import settled_smoke_groups
 
                 if operation_authority is None:
                     raise RuntimeError("Fast readiness requires operation authority")
@@ -46331,10 +46425,12 @@ def _apply_rendered_flux(
                         "owner": "parent-campaign",
                         "generation": scheduling_evidence["campaignIntentSha256"],
                     }
-                groups = smoke_groups(
-                    _fast_workers(),
-                    _fast_run("scontrol show nodes -o"),
-                    _fast_run("scontrol show partition -o"),
+                groups = settled_smoke_groups(
+                    lambda: (
+                        _fast_workers(),
+                        _fast_run("scontrol show nodes -o"),
+                        _fast_run("scontrol show partition -o"),
+                    ),
                     values=soperator_values,
                 )
                 return {
@@ -46457,6 +46553,9 @@ def _apply_rendered_flux(
                 return _wait_flux()
 
             def _wait_pre_restore_product() -> object:
+                if source_checks is not None and not parent_owns_checks:
+                    # Helm leaves an unchanged target release alone, quiescence included.
+                    source_checks.converge_surviving_checks()
                 _set_phase(
                     "[cyan]Waiting for Soperator readiness before restoring scheduling...[/cyan]"
                 )
@@ -46724,6 +46823,11 @@ def _apply_rendered_flux(
                         assert_authority=operation_authority,
                         freeze_main_workload_authority=operation_anchor.freeze_main_workload_authority,
                     )
+                    # A rerun of an interrupted install gates the Slurm it already
+                    # started; that reservation must go before workers can be
+                    # proven schedulable.
+                    if release_operation_maintenance is not None:
+                        release_operation_maintenance()
                     return _fast_admission()
                 if checks_policy is None:
                     raise RuntimeError("Soperator checks policy authority is unavailable")
@@ -49662,15 +49766,19 @@ def _apply_rendered_flux_with_soperator_job_policy(
             )
             return _record_stage("infrastructure-restored", "infrastructureRestoreReceipt", receipt)
 
+        def _release_operation_maintenance() -> None:
+            if diagnostic_lifecycle is not None:
+                return
+            reservations = _soperator_flux_apply_owned_scheduling_state(journal["actions"])[4]
+            for namespace, names in reservations.items():
+                for name in names:
+                    assert_authority()
+                    _soperator_upgrade_delete_maintenance_reservation(
+                        namespace=namespace, reservation_name=name, extra_env=extra_env
+                    )
+
         def _release_requeued() -> object:
-            if diagnostic_lifecycle is None:
-                reservations = _soperator_flux_apply_owned_scheduling_state(journal["actions"])[4]
-                for namespace, names in reservations.items():
-                    for name in names:
-                        assert_authority()
-                        _soperator_upgrade_delete_maintenance_reservation(
-                            namespace=namespace, reservation_name=name, extra_env=extra_env
-                        )
+            _release_operation_maintenance()
             if _stage_completed("requeued-running-released"):
                 return journal.get("requeuedReleaseReceipt", {"status": "already-complete"})
             actions = journal["actions"]
@@ -49810,6 +49918,7 @@ def _apply_rendered_flux_with_soperator_job_policy(
             bind_checks_lifecycle=_bind_checks_lifecycle,
             release_checks_reservation=_release_checks,
             verify_checks_reservation_released=_verify_checks_release,
+            release_operation_maintenance=_release_operation_maintenance,
             before_reconcile_mutations=_ensure_slurm_gated,
             read_native_transition=_read_native_transition,
             write_native_transition=_write_native_transition,
@@ -49938,7 +50047,13 @@ def _deploy_generated_artifacts(
     mysterybox_payload_env = (
         dict(preflight_runtime_env)
         if preflight_runtime_env is not None
-        else _run_deploy_preflight(config, paths, manifest=manifest)
+        else _run_deploy_preflight(
+            config,
+            paths,
+            manifest=manifest,
+            skip_validations=skip_validations,
+            skip_kinds=skip_validation_kinds,
+        )
     )
     status_watchers = _manifest_status_watchers(manifest) or _enabled_status_watcher_specs(config)
     has_enabled_app_charts = _active_chart_count(config) > 0
@@ -50295,6 +50410,8 @@ def _run_deploy_preflight(
     paths: ProjectPaths,
     *,
     manifest: Mapping[str, Any] | None = None,
+    skip_validations: bool = False,
+    skip_kinds: Collection[str] = (),
 ) -> dict[str, str]:
     from .observability_e2e import preflight
 
@@ -50304,7 +50421,17 @@ def _run_deploy_preflight(
         else observability_validation_specs(config)
     )
     clear_deploy_validation_artifacts(validations, reports_dir=paths.reports_dir)
-    preflight(validations, reports_dir=paths.reports_dir)
+    # A check skipped for this run must not have its access preflight demanded either.
+    # Only the operator's skip selection removes entries; everything else stays.
+    selectable = _filter_deploy_validations(validations, skip_validations=False, skip_kinds=set())
+    kept = _filter_deploy_validations(
+        validations, skip_validations=skip_validations, skip_kinds=set(skip_kinds)
+    )
+    skipped = [item for item in selectable if item not in kept]
+    preflight(
+        [item for item in validations if item not in skipped],
+        reports_dir=paths.reports_dir,
+    )
     return _run_generated_bundle_validation(
         config,
         paths,
@@ -50748,7 +50875,9 @@ def _run_terraform_destroy_with_status(
     from . import cli as cli_module
     from .nat_gateway_deploy import guard_direct_mutation
 
-    guard_direct_mutation(cli_module, config, paths, runtime_env, initialize=initialize)
+    guard_direct_mutation(
+        cli_module, config, paths, runtime_env, initialize=initialize, wireguard_retirement=True
+    )
     reporting_kwargs: dict[str, Any] = {
         "emit": _print_deployment_status_message,
         "operation": "destroy",
@@ -50880,10 +51009,47 @@ def _current_lock_owner_identity() -> str:
     return f"{user}@{host}"
 
 
+_LOCAL_TERRAFORM_PROCESS_PATTERN = re.compile(
+    r"\b(terraform (apply|plan|force-unlock)|nebius-cxcli (deploy|terraform apply|terraform plan|terraform unlock))\b"
+)
+
+
+def _local_terraform_processes_from_ps(ps_output: str, *, current_pid: int) -> tuple[str, ...]:
+    """Select competing Terraform/deploy commands from ``ps -axo pid=,ppid=,command=``.
+
+    The current process and its ancestors are excluded: a wrapper shell, task
+    runner or CI step that launched this command carries the same command text
+    in its arguments but is waiting on this process, not writing state.
+    """
+    rows: list[tuple[int, int, str]] = []
+    for raw_line in ps_output.splitlines():
+        fields = raw_line.split(None, 2)
+        if len(fields) < 3:
+            continue
+        try:
+            pid, parent_pid = int(fields[0]), int(fields[1])
+        except ValueError:
+            continue
+        command = fields[2].strip()
+        if command:
+            rows.append((pid, parent_pid, command))
+    parent_by_pid = {pid: parent_pid for pid, parent_pid, _command in rows}
+    own_chain = {current_pid}
+    cursor = parent_by_pid.get(current_pid)
+    while cursor is not None and cursor > 0 and cursor not in own_chain:
+        own_chain.add(cursor)
+        cursor = parent_by_pid.get(cursor)
+    return tuple(
+        command
+        for pid, _parent_pid, command in rows
+        if pid not in own_chain and _LOCAL_TERRAFORM_PROCESS_PATTERN.search(command)
+    )
+
+
 def _active_local_terraform_processes() -> tuple[str, ...]:
     try:
         completed = kubernetes_process.run(
-            ["ps", "-axo", "pid=,command="],
+            ["ps", "-axo", "pid=,ppid=,command="],
             check=True,
             capture_output=True,
             text=True,
@@ -50891,29 +51057,7 @@ def _active_local_terraform_processes() -> tuple[str, ...]:
         )
     except Exception:
         return ()
-
-    current_pid = os.getpid()
-    process_pattern = re.compile(
-        r"\b(terraform (apply|plan|force-unlock)|nebius-cxcli (deploy|terraform apply|terraform plan|terraform unlock))\b"
-    )
-    active: list[str] = []
-    for raw_line in (completed.stdout or "").splitlines():
-        line = raw_line.strip()
-        if not line:
-            continue
-        pid_text, _, command = line.partition(" ")
-        try:
-            pid = int(pid_text.strip())
-        except ValueError:
-            continue
-        if pid == current_pid:
-            continue
-        normalized_command = command.strip()
-        if not normalized_command:
-            continue
-        if process_pattern.search(normalized_command):
-            active.append(normalized_command)
-    return tuple(active)
+    return _local_terraform_processes_from_ps(completed.stdout or "", current_pid=os.getpid())
 
 
 def _unlock_terraform_state_lock(
@@ -53814,6 +53958,7 @@ def validate_command(
 ) -> None:
     """Validate one project source config.yaml as the source config, deployment readiness, and live quota/capacity gate, including provider/chart wiring and VPC networking preflight."""
     try:
+        _warn_regenerated_soperator_node_group_fields(config_path)
         _run_runtime_validation(
             config_path=config_path,
             strict=True,
@@ -55520,6 +55665,7 @@ def render_command(
     progress_context = ExitStack()
     try:
         _read_config_payload(config_path)
+        _warn_regenerated_soperator_node_group_fields(config_path)
         config, paths = _load_generic_soperator_lifecycle_context(
             _load_runtime_context,
             config_path,
@@ -55615,9 +55761,17 @@ def render_command(
             raise
         manifest_path = manifest_path_for_generated_dir(paths.generated_dir)
         console.print(f"Rendered {len(sorted(written))} file(s) under {paths.generated_dir}")
-        for row in soperator_rows(to_plain_data(config)):
+        profile_payload = to_plain_data(config)
+        profile_modes = _soperator_target_mode_by_target(profile_payload)
+        for row in soperator_rows(profile_payload):
             profile_target = app_chart_target_ref(row) or component_instance_id(row)
             profile_flux_dir = flux_target_dir(paths, profile_target)
+            # An onboarded target renders only its cluster handoff, not a release.
+            if (
+                profile_modes.get(profile_target) == _SOPERATOR_TARGET_MODE_REGISTERED
+                and not (profile_flux_dir / "configmap-terraform-fluxcd-values.yaml").is_file()
+            ):
+                continue
             for line in deployment_profile_summary(
                 _rendered_soperator_upstream_values(profile_flux_dir),
                 target=profile_target,
@@ -56621,6 +56775,9 @@ def flux_bootstrap_command(
         ):
             if _manifest_requires_flux_terraform_state(manifest):
                 _ensure_terraform_backend_ready(config)
+                # Target resolution reads Terraform outputs; the rendered working
+                # directory is not initialized after a completed deploy.
+                terraform_init(paths.infra_dir, extra_env=_terraform_runtime_env(config))
             else:
                 _ensure_runtime_auth_material(
                     config,
@@ -56923,6 +57080,7 @@ def flux_apply_command(
                     job_wait_timeout=job_wait_timeout,
                     job_refresh_interval=job_refresh_interval,
                     kube_envs=kube_envs,
+                    display_paths=paths,
                 )
     except Exception as exc:  # pragma: no cover - CLI surface
         _exit_with_error(exc)

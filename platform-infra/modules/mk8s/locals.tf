@@ -105,10 +105,15 @@ locals {
     )
   }
 
-  node_group_network_interfaces = {
-    for key, group in local.node_groups : key => coalesce(
-      try(group.network_interfaces, null),
-      [
+  # Explicit interfaces and the derived default have different object types, so they
+  # are selected per group instead of through coalesce(), which requires one type.
+  node_group_network_interfaces = merge(
+    {
+      for key, group in local.node_groups : key => group.network_interfaces
+      if try(group.network_interfaces, null) != null
+    },
+    {
+      for key, group in local.node_groups : key => [
         merge(
           {
             subnet_id = coalesce(
@@ -121,8 +126,9 @@ locals {
           } : {}
         )
       ]
-    )
-  }
+      if try(group.network_interfaces, null) == null
+    },
+  )
 
   node_group_network_interface_subnet_refs = flatten([
     for key, interfaces in local.node_group_network_interfaces : [

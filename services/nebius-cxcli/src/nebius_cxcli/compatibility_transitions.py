@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import dataclasses
 from collections.abc import Mapping
 from datetime import date
 from typing import Any
@@ -156,11 +157,18 @@ def assess_upgrade_states(
         "matrix_sha256": digest(matrix),
         "source_sha256": snapshots["source"]["sha256"],
         "target_sha256": snapshots["target"]["sha256"],
-        "provider_rows_sha256": digest([vars(row) for row in intent.compatibility_rows]),
+        "provider_rows_sha256": digest([_plain_row(row) for row in intent.compatibility_rows]),
         "states": states,
         "transitions": transitions,
     }
     return {**payload, "sha256": digest(payload)}
+
+
+def _plain_row(row: Any) -> dict:
+    """JSON-ready provider compatibility row, including nested dataclass members."""
+    if dataclasses.is_dataclass(row) and not isinstance(row, type):
+        return dataclasses.asdict(row)
+    return dict(vars(row))
 
 
 def assess_node_template_plan(manifest: Mapping, plan) -> dict:

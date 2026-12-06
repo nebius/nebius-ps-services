@@ -251,10 +251,12 @@ def unlock(
         if not confirm_writers_stopped:
             raise ValueError("Stop all prior writers and confirm with --confirm-writers-stopped")
         with context(config_path) as (cli, _config, _paths, _env, state):
-            state.unlock(owner)
-            cli.console.print(
-                "Matching NAT lock released. Pending operation records remain intact."
-            )
+            if state.unlock(owner):
+                cli.console.print(
+                    "Matching NAT lock released. Pending operation records remain intact."
+                )
+            else:
+                cli.console.print("No NAT lock is present; nothing was released.")
     except Exception as exc:
         from . import cli
 

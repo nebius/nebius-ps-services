@@ -177,3 +177,58 @@ def test_same_desired_config_with_live_owned_infra_drift_enters_maintenance():
         )
         == noop
     )
+
+
+def test_provider_filled_defaults_on_observed_groups_are_not_replacements():
+    desired = config()
+    cluster = desired["infra"]["components"][0]["inputs"]["cluster"]
+    cluster["subnet_id"] = "subnet"
+    groups = desired["infra"]["components"][0]["inputs"]["node_groups"]
+    for group in groups.values():
+        group.update(boot_disk={"size_gibibytes": 93}, reservation={"policy": "AUTO"})
+    observed = copy.deepcopy(desired)
+    for key, group in observed["infra"]["components"][0]["inputs"]["node_groups"].items():
+        group.update(
+            name=f"cluster-{key}",
+            subnet_id="subnet",
+            boot_disk={"size_gibibytes": 93, "block_size_bytes": 0},
+            reservation={"policy": "AUTO", "reservation_ids": []},
+        )
+    desired["apps"]["charts"][0]["version"] = "1.23.0"
+
+    plan = plan_deployment(
+        desired, accepted=observed, live_release="1.22.3", infrastructure_absent=False
+    )
+
+    assert [stage.name.value for stage in plan.stages] == ["transition", "reconcile"]
+    assert not any(stage.retired_groups or stage.added_groups for stage in plan.stages)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"name": "renamed"},
+        {"subnet_id": "other-subnet"},
+        {"boot_disk": {"size_gibibytes": 200}},
+        {"preset": "bigger"},
+    ],
+)
+def test_an_authored_shape_change_still_replaces_the_group(change):
+    observed = config()
+    observed["infra"]["components"][0]["inputs"]["cluster"]["subnet_id"] = "subnet"
+    for key, group in observed["infra"]["components"][0]["inputs"]["node_groups"].items():
+        group.update(
+            name=f"cluster-{key}",
+            subnet_id="subnet",
+            boot_disk={"size_gibibytes": 93, "block_size_bytes": 0},
+            preset="small",
+        )
+    desired = copy.deepcopy(observed)
+    desired["infra"]["components"][0]["inputs"]["node_groups"]["worker-a"].update(change)
+
+    plan = plan_deployment(
+        desired, accepted=observed, live_release="1.22.3", infrastructure_absent=False
+    )
+
+    assert plan.stages[0].name.value == "retire"
+    assert plan.stages[0].retired_groups == ("worker-a",)

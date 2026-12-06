@@ -1000,9 +1000,20 @@ def run_upgrade_campaign(
                                 paths.reports_dir, intent.target_ref
                             )
                         )
-                        if snapshot.snapshot_sha256 != frozen.snapshot.snapshot_sha256:
+                        # The final deployment reconcile re-admits the same release for
+                        # the accepted generation, so its snapshot carries another
+                        # admission request. The release artifacts must be the frozen ones.
+                        if any(
+                            getattr(snapshot, field) != getattr(frozen.snapshot, field)
+                            for field in (
+                                "release",
+                                "commit",
+                                "archive_sha256",
+                                "capability_sha256",
+                            )
+                        ):
                             raise RuntimeError("campaign checks target release identity changed")
-                        source = cli.ensure_soperator_release_source(snapshot)
+                        source = cli.ensure_soperator_release_source(frozen.snapshot)
                         values = cli._rendered_soperator_upstream_values(target_paths.flux_dir)
                         policy = cli.compile_checks_policy(cli.Path(source.source_dir), values)
                         workers = cli._soperator_upgrade_expected_static_slurm_nodes(values)
@@ -2224,7 +2235,7 @@ def run_upgrade_campaign(
                     from .soperator_deployment_profile import auxiliary_checks_suspended
                     from .soperator_fast_readiness import (
                         active_workers,
-                        smoke_groups,
+                        settled_smoke_groups,
                         verify_fast_readiness,
                     )
 
@@ -2244,7 +2255,7 @@ def run_upgrade_campaign(
                             timeout_seconds=timeout,
                         ).stdout
 
-                    def _groups() -> list[dict[str, cli.Any]]:
+                    def _observe() -> tuple[cli.Any, str, str]:
                         result = cli._run_soperator_upgrade_process(
                             [
                                 "kubectl",
@@ -2267,12 +2278,14 @@ def run_upgrade_campaign(
                             [item for item in items if item.get("kind") == "NodeSet"],
                             [item for item in items if item.get("kind") == "NodeSetPowerState"],
                         )
-                        return smoke_groups(
+                        return (
                             workers,
                             _run("scontrol show nodes -o", 120),
                             _run("scontrol show partition -o", 120),
-                            values=values,
                         )
+
+                    def _groups() -> list[dict[str, cli.Any]]:
+                        return settled_smoke_groups(_observe, values=values)
 
                     return verify_fast_readiness(
                         generation=intent.digest,

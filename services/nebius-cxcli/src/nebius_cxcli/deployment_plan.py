@@ -74,6 +74,60 @@ def node_groups(config: Mapping[str, Any], target: str) -> dict[str, Any]:
     )
 
 
+_REPLACEMENT_FIELDS = (
+    "name",
+    "node_group_name",
+    "platform",
+    "platform_id",
+    "preset",
+    "resources",
+    "gpu",
+    "gpu_cluster_id",
+    "gpu_cluster",
+    "gpu_cluster_key",
+    "reservation",
+    "reservation_id",
+    "allocation_policy",
+    "subnet_id",
+    "boot_disk",
+    "boot_disk_type",
+    "boot_disk_size_gib",
+)
+
+
+def _without_provider_defaults(value: Any) -> Any:
+    """Drop the empty members a provider read-back adds to an authored mapping."""
+    if isinstance(value, Mapping):
+        return {
+            key: _without_provider_defaults(item)
+            for key, item in value.items()
+            if item not in (None, "", 0, [], {})
+        }
+    return value
+
+
+def _group_shape_changed(
+    key: str, observed: Mapping[str, Any], desired: Mapping[str, Any], *, cluster: Mapping[str, Any]
+) -> bool:
+    """Report whether a desired node group needs different hardware or placement.
+
+    ``observed`` is read back from the provider, which fills in what the authored
+    group leaves to defaults: the ``<cluster>-<key>`` name, the cluster subnet, and
+    empty or zero members of nested settings. Those are not requested changes.
+    """
+    defaults = {
+        "name": f"{cluster.get('cluster_name') or ''}-{key}",
+        "subnet_id": cluster.get("subnet_id"),
+    }
+    for field in _REPLACEMENT_FIELDS:
+        wanted, found = desired.get(field), observed.get(field)
+        if wanted in (None, "") and found is not None and found == defaults.get(field):
+            continue
+        if _without_provider_defaults(found) != _without_provider_defaults(wanted):
+            return True
+    return False
+
+
 def _count(group: Mapping[str, Any]) -> int:
     scaling = group.get("autoscaling", {})
     if isinstance(scaling, Mapping) and scaling and scaling.get("enabled") is not False:
@@ -231,31 +285,11 @@ def plan_deployment(
         raise ValueError("Replacing the registered cluster is not supported")
     changes = changed_paths(owned_config(accepted, target), owned_config(desired, target))
     old_groups, new_groups = node_groups(accepted, target), node_groups(desired, target)
+    desired_cluster = new_cluster.get("inputs", {}).get("cluster", {})
     replacement_keys = {
         key
         for key in old_groups.keys() & new_groups.keys()
-        if any(
-            old_groups[key].get(field) != new_groups[key].get(field)
-            for field in (
-                "name",
-                "node_group_name",
-                "platform",
-                "platform_id",
-                "preset",
-                "resources",
-                "gpu",
-                "gpu_cluster_id",
-                "gpu_cluster",
-                "gpu_cluster_key",
-                "reservation",
-                "reservation_id",
-                "allocation_policy",
-                "subnet_id",
-                "boot_disk",
-                "boot_disk_type",
-                "boot_disk_size_gib",
-            )
-        )
+        if _group_shape_changed(key, old_groups[key], new_groups[key], cluster=desired_cluster)
     }
     retired = tuple(
         sorted(

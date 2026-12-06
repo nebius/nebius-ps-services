@@ -109,12 +109,15 @@ def latest_provider_compatibility_value(values: Sequence[str], *, field: str) ->
     parsed: list[tuple[tuple[int, int], str]] = []
     for value in unique:
         match = pattern.fullmatch(value) if pattern is not None else None
-        if match is None:
-            raise RuntimeError(
-                f"The provider compatibility API returned {field} identifiers whose "
-                f"version order is ambiguous: {', '.join(unique)}. Select an exact value."
-            )
-        parsed.append(((int(match.group("major")), int(match.group("minor"))), value))
+        if match is not None:
+            parsed.append(((int(match.group("major")), int(match.group("minor"))), value))
+    # A floating alias such as ``nvidia-latest`` names no version, so it is never an
+    # automatic choice while the provider also offers an exact versioned value.
+    if not parsed:
+        raise RuntimeError(
+            f"The provider compatibility API returned {field} identifiers whose "
+            f"version order is ambiguous: {', '.join(unique)}. Select an exact value."
+        )
     return max(parsed)[1]
 
 

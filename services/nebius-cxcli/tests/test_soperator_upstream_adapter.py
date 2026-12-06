@@ -792,6 +792,7 @@ def test_adapter_uses_post_flux_dashboards_only_for_the_known_broken_digest(brok
         ("4.1.8", "sha256:b2cea9e81578e50e779a86b6426129175fafc1d3e8d96259b6fb9ffbd6612100"),
         ("4.1.9", "sha256:3bd979e84f4c7e5356cc6b6546f51e0719f0b531c9f1eb1376851a8d1c34b93f"),
         ("4.1.11", "sha256:71a2c115845e403e8c6a24ade3a4d29c5aa2cbfc5a1cdd1728af91b1ca1dc1cd"),
+        ("4.1.18", "sha256:79182ec1652b4ee8faf533cc0ab1209fa80f4d1a4d09811016424cef7e3b7185"),
     ],
 )
 def test_reviewed_dashboards_use_verified_json_adapter(tmp_path: Path, version, digest) -> None:
@@ -1257,3 +1258,52 @@ def test_storage_intent_compiles_across_adoption_and_consecutive_switches(layout
             assert slurm["slurmNodes"][role]["volumes"]["jail"] == {"volumeSourceName": "jail"}
         if layout == "external" and index:
             assert values["jailRootfs"]["adoption"]["rollbackSource"] == "legacy-rootfs"
+
+
+_GLUED_TEMPLATE = (
+    '{{- range $path, $file := .Files.Glob "dashboards/*.json" }}\n'
+    "apiVersion: v1\nkind: ConfigMap\n---\n{{- end }}\n"
+)
+_SOUND_TEMPLATE = (
+    '{{- range $path, $file := .Files.Glob "dashboards/*.json" }}\n'
+    "---\napiVersion: v1\nkind: ConfigMap\n{{- end }}\n"
+)
+
+
+def _dashboard_template(tmp_path: Path, text: str) -> None:
+    templates = tmp_path / "helm" / "soperator-monitoring-dashboards" / "templates"
+    templates.mkdir(parents=True)
+    (templates / "configmaps.yaml").write_text(text, encoding="utf-8")
+
+
+def test_unreviewed_dashboard_chart_with_glued_separator_fails_at_render(tmp_path: Path) -> None:
+    from nebius_cxcli.soperator_adapter import require_reviewed_soperator_monitoring_dashboards
+
+    release = _release_with_monitoring_chart("sha256:" + "d" * 64)
+    _dashboard_template(tmp_path, _GLUED_TEMPLATE)
+
+    with pytest.raises(ValueError, match="not in the reviewed post-Flux dashboard set"):
+        require_reviewed_soperator_monitoring_dashboards(
+            {"observability": {"enabled": True}}, release=release, source_root=tmp_path
+        )
+    # Disabled observability never installs the child, so nothing is refused.
+    require_reviewed_soperator_monitoring_dashboards(
+        {"observability": {"enabled": False}}, release=release, source_root=tmp_path
+    )
+
+
+def test_sound_or_reviewed_dashboard_chart_passes_the_render_check(tmp_path: Path) -> None:
+    from nebius_cxcli.soperator_adapter import require_reviewed_soperator_monitoring_dashboards
+
+    values = {"observability": {"enabled": True}}
+    reviewed = _release_with_monitoring_chart(
+        "sha256:79182ec1652b4ee8faf533cc0ab1209fa80f4d1a4d09811016424cef7e3b7185"
+    )
+    _dashboard_template(tmp_path, _GLUED_TEMPLATE)
+    require_reviewed_soperator_monitoring_dashboards(values, release=reviewed, source_root=tmp_path)
+
+    sound = tmp_path / "sound"
+    _dashboard_template(sound, _SOUND_TEMPLATE)
+    require_reviewed_soperator_monitoring_dashboards(
+        values, release=_release_with_monitoring_chart("sha256:" + "d" * 64), source_root=sound
+    )

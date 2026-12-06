@@ -307,6 +307,30 @@ class DeploymentState:
             raise RuntimeError("Authoritative deployment generation is missing")
         return DeploymentGeneration.from_payload(record.value, expected_id=identity)
 
+    def store_generation(self, generation: DeploymentGeneration) -> None:
+        """Publish one content-addressed generation; an existing copy must be identical."""
+        key = self.prefix + "/generations/" + generation.identity.removeprefix("sha256:")
+        existing = self.store.read(key)
+        if existing:
+            DeploymentGeneration.from_payload(existing.value, expected_id=generation.identity)
+        else:
+            self.assert_held()
+            self.store.write(key, generation.as_payload(), etag=None)
+
+    def sealed_source_generation(self, active: Mapping[str, Any]) -> DeploymentGeneration | None:
+        """Return the accepted source a coordinated campaign was admitted against, if saved."""
+        admissions = active.get("plan", {}).get("admissions") or []
+        identity = (
+            admissions[0].get("application", {}).get("sourceGenerationId") if admissions else None
+        )
+        if not isinstance(identity, str) or not identity:
+            return None
+        key = self.prefix + "/generations/" + identity.removeprefix("sha256:")
+        record = self.store.read(key)
+        if record is None:
+            return None
+        return DeploymentGeneration.from_payload(record.value, expected_id=identity)
+
     def assert_publishable(self, identity: str) -> None:
         record = self.read()
         active = record.value.get("active") if record else None
@@ -328,13 +352,7 @@ class DeploymentState:
         self.assert_publishable(generation.identity)
         if record and record.value.get("active"):
             return record
-        key = self.prefix + "/generations/" + generation.identity.removeprefix("sha256:")
-        existing = self.store.read(key)
-        if existing:
-            DeploymentGeneration.from_payload(existing.value, expected_id=generation.identity)
-        else:
-            self.assert_held()
-            self.store.write(key, generation.as_payload(), etag=None)
+        self.store_generation(generation)
         value = {
             "schema": SCHEMA,
             "accepted": record.value.get("accepted") if record else None,
@@ -346,6 +364,29 @@ class DeploymentState:
             },
         }
         return self._write(value, record)
+
+    def unfinished_sibling(self, generation: str) -> Mapping[str, Any] | None:
+        """Return another attempt's unfinished plan for this exact generation, if any.
+
+        Attempts are addressed by generation and execution controls, so a rerun with
+        different options would otherwise start beside the attempt that still owns
+        live maintenance state instead of resuming it.
+        """
+        completed = self.latest_completed()
+        if isinstance(completed, Mapping) and completed.get("generation") == generation:
+            return None
+        attempt_keys = getattr(self.store, "attempt_keys", None)
+        for key in attempt_keys(self.prefix) if attempt_keys is not None else ():
+            if key == self.record_key:
+                continue
+            record = self.store.read(key)
+            if record is None:
+                continue
+            self._validate_record(record)
+            active = record.value["active"]
+            if active is not None and active["generation"] == generation:
+                return active
+        return None
 
     def latest_completed(self) -> Any:
         """Optional local evidence; never consult a shared backend or active attempt."""
@@ -374,22 +415,55 @@ class DeploymentState:
     def clear_accepted(self, *, target_ref: str) -> None:
         """Forget a deleted cluster baseline only after its destroy owner proved completion."""
         record = self.read()
+        if record is not None and record.value.get("active"):
+            raise RuntimeError("An active deployment must finish before cluster destruction")
+        self._retire_attempts(target_ref)
         if record is None:
             return
-        if record.value.get("active"):
-            raise RuntimeError("An active deployment must finish before cluster destruction")
         accepted = record.value.get("accepted")
         if accepted and target_ref not in accepted.get("evidence", {}).get("identities", {}):
             return  # An unrelated completion report is not destroy authority.
-        if accepted:
-            evidence = json.loads(canonical_json(accepted["evidence"]))
-            evidence.get("identities", {}).pop(target_ref, None)
-            evidence.get("targets", {}).pop(target_ref, None)
-            evidence["selectedTargets"] = [
-                ref for ref in evidence.get("selectedTargets", []) if ref != target_ref
-            ]
-            accepted = {**accepted, "evidence": evidence} if evidence.get("identities") else None
+        accepted = self._without_target(accepted, target_ref)
         self._write({"schema": SCHEMA, "active": None, "accepted": accepted}, record)
+
+    @staticmethod
+    def _without_target(accepted: Any, target_ref: str) -> Any:
+        if not accepted or target_ref not in accepted.get("evidence", {}).get("identities", {}):
+            return accepted
+        evidence = json.loads(canonical_json(accepted["evidence"]))
+        evidence["identities"].pop(target_ref, None)
+        evidence.get("targets", {}).pop(target_ref, None)
+        evidence["selectedTargets"] = [
+            ref for ref in evidence.get("selectedTargets", []) if ref != target_ref
+        ]
+        return {**accepted, "evidence": evidence} if evidence["identities"] else None
+
+    def _retire_attempts(self, target_ref: str) -> None:
+        """Attempt journals of a destroyed cluster own nothing a new cluster may inherit.
+
+        Attempts are addressed by generation and options, so reinstalling the same
+        configuration reopens the same journal; its evidence and recovery would
+        otherwise describe the cluster that no longer exists.
+        """
+        attempt_keys = getattr(self.store, "attempt_keys", None)
+        for key in attempt_keys(self.prefix) if attempt_keys is not None else ():
+            record = self.store.read(key)
+            if record is None:
+                continue
+            self._validate_record(record)
+            active = record.value["active"]
+            plan = active["plan"].get("semanticPlan", {}) if active else {}
+            if active and target_ref in plan.get("selectedTargets", ()):
+                active = None
+            accepted = self._without_target(record.value["accepted"], target_ref)
+            if active == record.value["active"] and accepted == record.value["accepted"]:
+                continue
+            self.assert_held()
+            self.store.write(
+                key,
+                {"schema": SCHEMA, "active": active, "accepted": accepted},
+                etag=record.etag or None,
+            )
 
     def register(
         self, generation: DeploymentGeneration, *, evidence: Mapping[str, Any]
@@ -416,13 +490,7 @@ class DeploymentState:
             for ref, identity in incoming.items()
         }
         evidence = self._merge_evidence(accepted, {**evidence, "targets": targets})
-        key = self.prefix + "/generations/" + generation.identity.removeprefix("sha256:")
-        existing = self.store.read(key)
-        if existing:
-            DeploymentGeneration.from_payload(existing.value, expected_id=generation.identity)
-        else:
-            self.assert_held()
-            self.store.write(key, generation.as_payload(), etag=None)
+        self.store_generation(generation)
         return self._write(
             {
                 "schema": SCHEMA,

@@ -89,12 +89,8 @@ Response = tuple[int, Mapping[str, str], bytes]
 Requester = Callable[[urllib.request.Request], Response]
 
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
-_SENSITIVE_REDIRECT_HEADERS = frozenset(
-    {"authorization", "cookie", "proxy-authorization"}
-)
-_REQUEST_TARGET_HEADERS = frozenset(
-    {"connection", "content-length", "host", "transfer-encoding"}
-)
+_SENSITIVE_REDIRECT_HEADERS = frozenset({"authorization", "cookie", "proxy-authorization"})
+_REQUEST_TARGET_HEADERS = frozenset({"connection", "content-length", "host", "transfer-encoding"})
 
 
 class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -159,10 +155,7 @@ def _redirect_request(
         key: value
         for key, value in request.header_items()
         if key.lower() not in _REQUEST_TARGET_HEADERS
-        and (
-            source_origin == target_origin
-            or key.lower() not in _SENSITIVE_REDIRECT_HEADERS
-        )
+        and (source_origin == target_origin or key.lower() not in _SENSITIVE_REDIRECT_HEADERS)
     }
     return urllib.request.Request(target, headers=headers, method="GET")
 
@@ -229,9 +222,7 @@ def _bearer_parameters(challenge: str) -> dict[str, str]:
         raise RuntimeError("OCI registry did not offer anonymous Bearer authentication.")
     parameters: dict[str, str] = {}
     for match in re.finditer(r'(\w+)="([^"\\]*(?:\\.[^"\\]*)*)"', raw_parameters):
-        parameters[match.group(1).lower()] = bytes(
-            match.group(2), "utf-8"
-        ).decode("unicode_escape")
+        parameters[match.group(1).lower()] = bytes(match.group(2), "utf-8").decode("unicode_escape")
     realm = parameters.get("realm", "")
     parsed = urllib.parse.urlparse(realm)
     if parsed.scheme != "https" or not parsed.netloc:
@@ -301,8 +292,7 @@ def resolve_oci_image(
         urllib.parse.quote(part, safe="") for part in repository_path.split("/")
     )
     manifest_url = (
-        f"https://{registry}/v2/{encoded_repository}/manifests/"
-        f"{urllib.parse.quote(tag, safe='')}"
+        f"https://{registry}/v2/{encoded_repository}/manifests/{urllib.parse.quote(tag, safe='')}"
     )
     bearer_token = ""
     status, headers, body = _manifest_request(url=manifest_url, requester=active_requester)
@@ -382,9 +372,7 @@ def resolve_oci_image(
             )
         child_digest = _header(child_headers, "Docker-Content-Digest")
         if child_digest != platform_digest:
-            raise RuntimeError(
-                "OCI selected platform manifest response changed its locked digest."
-            )
+            raise RuntimeError("OCI selected platform manifest response changed its locked digest.")
         _require_digest_body(
             platform_body,
             platform_digest,
@@ -393,9 +381,7 @@ def resolve_oci_image(
         descriptor_size = descriptor.get("size")
         if type(descriptor_size) is int and descriptor_size != len(platform_body):
             raise RuntimeError("OCI selected platform manifest size does not match its index.")
-        platform_media_type = (
-            _header(child_headers, "Content-Type").split(";", 1)[0].strip()
-        )
+        platform_media_type = _header(child_headers, "Content-Type").split(";", 1)[0].strip()
 
     if platform_media_type not in _MANIFEST_MEDIA_TYPES:
         raise RuntimeError("OCI selected platform payload is not an image manifest.")

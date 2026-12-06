@@ -22602,5 +22602,110 @@ source files. Four added evaluation scenarios were schema-checked; live model-
 driven publication evaluation was not run.
 
 <!-- /FEATURE: FEAT-102 -->
+<!-- FEATURE: FEAT-103 reqs=REQ-103 status=ready delivery=implemented priority=P0 version=2 -->
+### FEAT-103: Explicit diskspace-freeup workflow
+
+#### Requirements Covered
+
+- REQ-103: Manually invoked safe disk cleanup.
+
+#### Context Evidence
+
+The catalog uses flat skills, per-host invocation metadata, canonical evals and
+scoped installer selections. Context hooks retain small rolling summaries;
+cleanup of supporting artifacts belongs to a separate explicitly invoked skill.
+
+#### Design Details
+
+Use a bounded inspect/protect/classify/execute/verify workflow. Classes are
+AUTO_ELIGIBLE, NEEDS_DISPOSITION_DECISION and PROTECTED_OR_UNKNOWN.
+The agent owns semantic provenance and maintained quiescence; a standard-library
+helper checks exact filesystem identity, containment, mounts and unchanged trees.
+Native tools own package and Docker storage. Inspect their complete affected sets,
+configured but stopped MCP dependencies and immutable local Docker identities.
+Keep every task summary and place native session-history review last.
+
+#### Selected Option
+
+A concise skill with conditional policy, platform, storage and artifact references,
+small tested helpers, no daemon and no new persistent cleanup database.
+
+#### Alternatives Considered
+
+A generic age-based deletion script cannot establish project dependencies.
+Adding retention to context hooks would couple continuity to destructive cleanup.
+A report-only workflow would omit the requested already-authorized safe cleanup.
+
+#### Implementation Boundaries
+
+Own diskspace-freeup, catalog metadata, README, changelog and focused CI coverage.
+Use selected installs for Codex and Claude; preserve all GCM and existing hooks.
+
+#### Test-First Success Criteria
+
+- TDD-001: Changed targets, symlinks, nested mounts and missing safety evidence
+  refuse removal while preserving unrelated sentinels.
+- TDD-002: Help/report-only do not mutate; safe cleanup is eligible above and
+  below the free-space warning threshold.
+- TDD-003: MCP runtime dependencies, paused work and incomplete Docker history
+  remain protected or require a verified-inactive disposition decision.
+
+#### Validation Plan
+
+Run target structure, eval-definition, lint, catalog and disposable-install checks.
+
+#### Test Plan
+
+Run bounded stdlib tests on macOS and Linux with synthetic process/tool evidence.
+Do not delete real user data during implementation or validation.
+
+#### Evaluation Plan
+
+Use explicit invocation and near-miss cases plus realistic preservation scenarios.
+Report fresh trigger and comparative quality results only when actually observed.
+
+#### Rollout And Rollback
+
+Install only diskspace-freeup through the existing selected installer for each
+host; verify unrelated runtime bytes are unchanged. Remove only the owned new
+installation if rollback is needed. No current cleanup is triggered by installation.
+
+#### Done Definition
+
+Source, docs, catalogs, tested safety behavior and installed payloads agree;
+remaining runtime evidence limitations are explicit.
+
+#### Implementation Evidence
+
+Implemented the manual workflow, native explicit-only controls, four conditional
+references, guarded metadata/removal helper, synthetic safety fixtures and
+canonical trigger/quality definitions. Catalogs, README, changelog and the
+existing macOS/Linux CI matrix include the skill. The scoped installer installed
+only this skill for both supported agents; source and installed bytes/modes match.
+No real user-data cleanup was used for authoring or validation.
+
+#### Verification Evidence
+
+- All 34 deterministic tests passed on native macOS and in an isolated non-root
+  Linux container using disposable fixtures. Tests cover protected/custom agent
+  homes, changed snapshots, path/mount escapes, evidence refusal and cancellation
+  with accurately reported partial or uncertain effects.
+- Ruff, new-skill Markdown, eval definitions, stateful-workflow structure,
+  Codex/Claude validators, catalog checks and disposable npx installation checks
+  passed. The Claude invocation field is an intentional portable-schema extension.
+- Both installed payloads match source; 7,946 pre-existing settings, hooks and
+  skill entries were unchanged. CI wiring is validated locally; hosted CI has
+  not run. A pre-existing duplicate changelog heading remains unchanged.
+- Nested code/security review cleared the two corrected safety findings. A fresh
+  read-only scenario exercise verified preservation decisions and led to clearer
+  treatment of missing historical image-use evidence versus missing current safety.
+- Fresh native trigger evidence remains unavailable: an initial isolated Codex
+  attempt timed out, and subsequent Codex/Claude attempts reported unavailable
+  authentication. Credentials were not copied. No native RUNTIME_PASS or
+  comparative QUALITY_PASS is claimed; delivery remains implemented rather than
+  verified, and REQ-103 remains active.
+
+<!-- /FEATURE: FEAT-103 -->
+
 <!-- maintain-project-specs:design:end -->
 <!-- markdownlint-enable MD001 MD024 -->

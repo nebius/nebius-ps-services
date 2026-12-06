@@ -195,3 +195,11 @@ def offline_shared_lease(monkeypatch):
         yield SimpleNamespace(assert_held=lambda: None)
 
     monkeypatch.setattr(cli, "_deployment_execution", lease)
+
+
+@pytest.fixture(autouse=True)
+def _no_live_authorized_key_revocation(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Runtime auth rotation revokes the replaced key; unit tests never call IAM for it."""
+    import nebius_cxcli.cli as cli
+
+    monkeypatch.setattr(cli, "delete_service_account_auth_public_key", lambda **_kwargs: None)

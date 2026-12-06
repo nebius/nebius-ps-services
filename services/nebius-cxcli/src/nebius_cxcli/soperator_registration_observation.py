@@ -49,6 +49,7 @@ def observe_existing_soperator_for_registration(
     normalize_release_selector: Any,
     verify_release_provenance: Any,
     protected_storage_evidence: Any,
+    recorded_deployment_profile: Any = None,
 ) -> SoperatorRegistrationObservation:
     """Keep one generated Kubernetes authority live through provenance proof."""
 
@@ -154,6 +155,13 @@ def observe_existing_soperator_for_registration(
                 source_dir=Path(source.source_dir),
                 oci_digest=live_oci_digest,
             )
+        # One-GPU workers are only supported by the Fast Dev/Test profile, so
+        # an install that recorded it must be adopted with it.
+        if (
+            recorded_deployment_profile is not None
+            and recorded_deployment_profile(collection_context) == "fast-dev-test"
+        ):
+            adoption_values = {**adoption_values, "deploymentProfile": "fast-dev-test"}
         protected_storage_sha256, protected_storage_bindings = protected_storage_evidence(snapshot)
         return SoperatorRegistrationObservation(
             snapshot=snapshot,

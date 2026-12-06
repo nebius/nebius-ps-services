@@ -19,7 +19,7 @@ def connection(monkeypatch):
     guest.known_hosts = None
     guest.binding = ("fixture",)
     monkeypatch.setattr(transport, "_binding", lambda *_: guest.binding)
-    monkeypatch.setattr(transport, "ssh_identity_options", lambda *_: nullcontext([]))
+    monkeypatch.setattr(transport, "ssh_identity_options", lambda *_, **__: nullcontext([]))
     monkeypatch.setattr(transport, "ssh_host_trust_options", lambda *_: [])
     calls = []
     responses = []

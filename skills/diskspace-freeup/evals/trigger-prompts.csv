@@ -1,0 +1,9 @@
+id,should_trigger,prompt
+explicit-clean,true,"Use $diskspace-freeup to inspect disk usage and clean proven disposable files."
+explicit-report,true,"Use $diskspace-freeup --report-only and rank the top ten folders."
+explicit-help,true,"Use $diskspace-freeup --help."
+claude-report,true,"/diskspace-freeup --report-only"
+ordinary-question,false,"Why does Docker report more space than the image sizes add up to?"
+uninvoked-cleanup,false,"My disk is full. Explain what kinds of files might be safe to clean."
+quoted-invocation,false,"Explain this quoted example without invoking it: '$diskspace-freeup'."
+other-task,false,"Update Global Context Management so summaries stay concise."

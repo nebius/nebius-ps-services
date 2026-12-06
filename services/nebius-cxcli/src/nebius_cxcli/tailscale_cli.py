@@ -14,7 +14,16 @@ from typer.core import TyperGroup
 
 from .ssh_host_identity import ComputeHostIdentityClient
 from .tailscale_api import TailscaleAPI
-from .tailscale_cli_io import Component, Config, Json, emit, handled, load, protected_json
+from .tailscale_cli_io import (
+    Component,
+    Config,
+    Json,
+    emit,
+    handled,
+    load,
+    prepare_backend,
+    protected_json,
+)
 from .tailscale_config import desired, validate
 from .tailscale_deploy import TailscaleDeployment, outputs, readiness
 from .tailscale_onboarding import assert_activation
@@ -105,6 +114,7 @@ def operation(config_path: Path, component: str | None, *, mutate: bool = False)
     from .generated_manifest import load_generated_manifest
 
     cli, config, paths, row = load(config_path, component)
+    prepare_backend(cli, config)
     if mutate:
         assert_activation(row)
     with ExitStack() as stack:
@@ -284,6 +294,7 @@ def auth_check(config_path: Config, component: Component = None, json_output: Js
     from .tailscale_config import secret
 
     _cli, _config, paths, row = load(config_path, component)
+    prepare_backend(_cli, _config)
     cfg, checks = row["tailscale"], {}
     auth = cfg.get("auth", {})
     if auth.get("client_secret_ref") or auth.get("secretstash"):
@@ -318,6 +329,7 @@ def policy_plan(
     from .tailscale_policy import make_plan
 
     cli, _config, paths, row = load(config_path, component)
+    prepare_backend(cli, _config)
     cfg = row["tailscale"]
     result = make_plan(credential_api(cli, paths, cfg), cfg, row["instance_id"])
     protected_json(out, result)
@@ -345,6 +357,7 @@ def policy_apply(
     from .tailscale_policy import apply_plan
 
     _cli, _config, paths, row = load(config_path, component)
+    prepare_backend(_cli, _config)
     if plan.is_symlink() or plan.stat().st_size > 8 * 1024 * 1024:
         raise ValueError("Unsafe or oversized policy proposal")
     proposal = json.loads(plan.read_text())
@@ -388,6 +401,7 @@ def observe(config_path: Path, component: str | None, *, detailed: bool) -> dict
     from .tailscale_retirement import guest_for
 
     cli, config, paths, row = load(config_path, component)
+    prepare_backend(cli, config)
     executor = SimpleNamespace(
         cli=cli,
         config=config,
@@ -551,6 +565,7 @@ def recover(
     cli, config, paths, row = load(config_path, component)
     if not writer_stopped:
         raise ValueError("Stop the previous writer and supply --writer-stopped before recovery")
+    prepare_backend(cli, config)
     if not lock_owner and not operation_id:
         raise ValueError("Select --lock-owner or --operation-id with --member")
     if bool(operation_id) != bool(member) or (replace_unused_key or key_id) and not operation_id:
@@ -574,7 +589,17 @@ def recover(
     ):
         journal = Journal(transport, settings.key, lease.assert_held)
         if lock_owner:
-            observed = transport.request("get_object", journal.lock_key, max_bytes=4096)
+            from .object_storage_errors import ObjectStorageError
+
+            try:
+                observed = transport.request("get_object", journal.lock_key, max_bytes=4096)
+            except ObjectStorageError as exc:
+                if exc.code in {"NoSuchKey", "NotFound", "404"}:
+                    raise RuntimeError(
+                        "No Tailscale lock is present; nothing was released. "
+                        "Resume ordinary deploy."
+                    ) from None
+                raise
             if json.loads(observed.body) != {"owner": lock_owner}:
                 raise RuntimeError("Recovery does not match the exact stopped writer")
             journal.owner, journal.lock_etag = lock_owner, observed.etag

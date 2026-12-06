@@ -45,6 +45,61 @@ def _unknown(value: Any) -> bool:
     return value is True
 
 
+_COMPUTED_BLOCK_CONTROLS = frozenset({"state", "max_mask_length"})
+
+
+def _only_new_block_controls_unknown(
+    resource: Mapping[str, Any], unknown_cidrs: Any, planned_cidrs: Any
+) -> bool:
+    """Whether a created resource's only unknown CIDR members are provider-computed controls.
+
+    A new pool or subnet that does not author ``state`` or ``max_mask_length``
+    receives the API defaults (AVAILABLE, /32); Terraform reports them as unknown
+    until apply. Updates and replacements stay unresolved because their unknown
+    controls may differ from the defaults.
+    """
+    if resource.get("change", {}).get("actions") != ["create"]:
+        return False
+    if not isinstance(unknown_cidrs, list) or not isinstance(planned_cidrs, list):
+        return False
+    if len(unknown_cidrs) > len(planned_cidrs):
+        return False
+    for marker, entry in zip(unknown_cidrs, planned_cidrs, strict=False):
+        if not isinstance(marker, dict) or not isinstance(entry, Mapping):
+            return False
+        for key, value in marker.items():
+            if not _unknown(value):
+                continue
+            if key not in _COMPUTED_BLOCK_CONTROLS or entry.get(key) is not None:
+                return False
+    return True
+
+
+def _only_new_subnet_block_controls_unknown(resource: Mapping[str, Any]) -> bool:
+    """Apply the new-resource block-control rule to every private pool of a created subnet."""
+    unknown = (resource.get("change", {}).get("after_unknown") or {}).get("ipv4_private_pools")
+    planned = _values(resource).get("ipv4_private_pools")
+    if not isinstance(unknown, dict) or not isinstance(planned, Mapping):
+        return False
+    if any(_unknown(value) for key, value in unknown.items() if key != "pools"):
+        return False
+    unknown_pools, planned_pools = unknown.get("pools"), planned.get("pools")
+    if not isinstance(unknown_pools, list) or not isinstance(planned_pools, list):
+        return False
+    if len(unknown_pools) > len(planned_pools):
+        return False
+    for marker, pool in zip(unknown_pools, planned_pools, strict=False):
+        if not isinstance(marker, dict) or not isinstance(pool, Mapping):
+            return False
+        if any(_unknown(value) for key, value in marker.items() if key != "cidrs"):
+            return False
+        if _unknown(marker.get("cidrs")) and not _only_new_block_controls_unknown(
+            resource, marker.get("cidrs"), pool.get("cidrs")
+        ):
+            return False
+    return True
+
+
 def _changed(resource: Mapping[str, Any]) -> bool:
     if resource.get("mode") == "data" or resource.get("type") not in _FIELDS:
         return False
@@ -159,7 +214,7 @@ def _new_ranges(current: list[str], previous: list[str]) -> list[str]:
 def _dedicated_subnet(resource: Mapping[str, Any]) -> bool:
     spec = _values(resource).get("ipv4_private_pools") or {}
     unknown = (resource.get("change", {}).get("after_unknown") or {}).get("ipv4_private_pools")
-    if _unknown(unknown):
+    if _unknown(unknown) and not _only_new_subnet_block_controls_unknown(resource):
         raise AddressSpaceUnresolved("Subnet private pool isolation is unresolved")
     if spec.get("use_network_pools") is not False:
         return False
@@ -399,7 +454,13 @@ class _Inventory:
 
 def _planned_blocks(resource: Mapping[str, Any]) -> tuple[AddressBlock, ...]:
     values = _values(resource)
-    if _unknown(resource.get("change", {}).get("after_unknown", {}).get("cidrs")):
+    if _unknown(
+        resource.get("change", {}).get("after_unknown", {}).get("cidrs")
+    ) and not _only_new_block_controls_unknown(
+        resource,
+        resource.get("change", {}).get("after_unknown", {}).get("cidrs"),
+        values.get("cidrs"),
+    ):
         raise AddressSpaceUnresolved("Planned pool CIDRs or block controls are unknown")
     if values.get("visibility") != "PRIVATE" or values.get("version") != "IPV4":
         raise AddressSpaceUnresolved("Planned pool is not a resolved private IPv4 pool")

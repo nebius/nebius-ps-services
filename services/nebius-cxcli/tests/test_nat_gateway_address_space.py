@@ -460,6 +460,76 @@ def test_unknown_planned_pool_controls_never_become_permissive_defaults(field):
     assert assessment([resource, subnet_change()]).status == "unresolved"
 
 
+def _new_pool(unknown, *, actions=None, cidrs=None):
+    values = {
+        "visibility": "PRIVATE",
+        "version": "IPV4",
+        "cidrs": cidrs or [{"cidr": "10.56.0.0/16"}],
+    }
+    return change("module.vpc.pool", "pool", values, actions=actions, unknown={"cidrs": unknown})
+
+
+def test_new_pool_with_provider_computed_block_controls_is_resolved():
+    from nebius_cxcli import nat_gateway_address_plan as plan
+
+    blocks = plan._planned_blocks(_new_pool([{"max_mask_length": True, "state": True}]))
+
+    assert [(str(block.cidr), block.max_prefix) for block in blocks] == [("10.56.0.0/16", 32)]
+
+
+@pytest.mark.parametrize(
+    ("unknown", "actions", "cidrs"),
+    [
+        ([{"cidr": True}], None, None),
+        (True, None, None),
+        ([{"state": True}], ["update"], None),
+        ([{"state": True}], ["delete", "create"], None),
+        ([{"state": True}, {"state": True}], None, None),
+        ([{"state": True}], None, [{"cidr": "10.56.0.0/16", "state": "DISABLED"}]),
+    ],
+)
+def test_other_unknown_planned_pool_blocks_stay_unresolved(unknown, actions, cidrs):
+    from nebius_cxcli import nat_gateway_address_plan as plan
+
+    with pytest.raises(plan.AddressSpaceUnresolved, match="block controls are unknown"):
+        plan._planned_blocks(_new_pool(unknown, actions=actions, cidrs=cidrs))
+
+
+def _created_subnet(unknown_pools, *, actions=None):
+    return subnet_change(
+        cidr="10.56.1.0/24",
+        actions=actions,
+        unknown={"ipv4_private_pools": unknown_pools},
+    )
+
+
+def test_new_subnet_with_provider_computed_block_controls_is_dedicated():
+    from nebius_cxcli import nat_gateway_address_plan as plan
+
+    resource = _created_subnet({"pools": [{"cidrs": [{"max_mask_length": True, "state": True}]}]})
+
+    assert plan._dedicated_subnet(resource) is True
+
+
+@pytest.mark.parametrize(
+    ("unknown_pools", "actions"),
+    [
+        (True, None),
+        ({"use_network_pools": True}, None),
+        ({"pools": True}, None),
+        ({"pools": [{"id": True}]}, None),
+        ({"pools": [{"cidrs": [{"cidr": True}]}]}, None),
+        ({"pools": [{"cidrs": [{"state": True}]}]}, ["update"]),
+        ({"pools": [{"cidrs": [{"state": True}]}, {"cidrs": [{"state": True}]}]}, None),
+    ],
+)
+def test_other_unknown_subnet_pool_members_stay_unresolved(unknown_pools, actions):
+    from nebius_cxcli import nat_gateway_address_plan as plan
+
+    with pytest.raises(plan.AddressSpaceUnresolved, match="isolation is unresolved"):
+        plan._dedicated_subnet(_created_subnet(unknown_pools, actions=actions))
+
+
 def test_unrelated_public_or_private_changes_do_not_read_nat_capacity(monkeypatch):
     public = change(
         "module.other.public", "allocation", {"ipv4_public": {"subnet_id": "elsewhere"}}

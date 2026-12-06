@@ -6,7 +6,9 @@ import copy
 import ipaddress
 import json
 import re
+import socket
 import subprocess
+import time
 import uuid
 from contextlib import ExitStack
 from contextvars import ContextVar
@@ -31,11 +33,23 @@ CURRENT_NAT: ContextVar[Any] = ContextVar("cxcli_nat_deployment", default=None)
 
 
 def guard_direct_mutation(
-    cli: Any, config: Any, paths: Any, runtime_env: Any, *, initialize: bool = False
+    cli: Any,
+    config: Any,
+    paths: Any,
+    runtime_env: Any,
+    *,
+    initialize: bool = False,
+    wireguard_retirement: bool = False,
 ) -> None:
     from .wireguard_host_identity import CURRENT_WIREGUARD_IDENTITIES, wireguard_rows
 
-    if wireguard_rows(config) and CURRENT_WIREGUARD_IDENTITIES.get() is None:
+    # Explicit destroy is protected by WireGuard retirement, which owns the journal,
+    # the bootstrap binding and the post-destroy absence proof, not by host identities.
+    if (
+        not wireguard_retirement
+        and wireguard_rows(config)
+        and CURRENT_WIREGUARD_IDENTITIES.get() is None
+    ):
         raise RuntimeError(
             "WireGuard infrastructure must use render/deploy with protected host identities; "
             "direct Terraform mutation is disabled"
@@ -69,17 +83,44 @@ def module_outputs(outputs: dict[str, Any], instance: str) -> dict[str, Any]:
     }
 
 
+SSH_STARTUP_WAIT_SECONDS = 300
+
+
+def wait_for_ssh_port(address: str, *, seconds: int) -> None:
+    """Wait until the gateway accepts TCP connections on port 22.
+
+    A freshly created VM needs time to boot before sshd listens. This probe
+    sends no credentials, so it cannot consume the guest's failed-login limit.
+    """
+    deadline = time.monotonic() + seconds
+    while True:
+        remaining = deadline - time.monotonic()
+        try:
+            with socket.create_connection((address, 22), timeout=max(1.0, min(5.0, remaining))):
+                return
+        except OSError:
+            if deadline - time.monotonic() <= 0:
+                raise RuntimeError(
+                    f"NAT gateway SSH port did not open within {seconds} seconds; check the VM "
+                    "boot state and the network path to its public address, then resume deploy"
+                ) from None
+            time.sleep(min(3.0, max(0.0, deadline - time.monotonic())))
+
+
 def verify_guest(
     outputs: dict[str, Any],
     inputs: dict[str, Any],
     *,
     known_hosts: Path,
     private_key: Path | None = None,
+    startup_wait_seconds: int = 0,
 ) -> dict[str, Any]:
     user = inputs["ssh_user_name"]
     if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", user):
         raise ValueError("Invalid NAT SSH user")
     address = str(ipaddress.IPv4Interface(outputs["public_ip"]).ip)
+    if startup_wait_seconds > 0:
+        wait_for_ssh_port(address, seconds=startup_wait_seconds)
     command = [
         "ssh",
         "-o",
@@ -469,7 +510,9 @@ class NatDeployment:
                         if pending and target["subnet_id"]:
                             current = sdk.subnet(target["subnet_id"], network).spec.route_table_id
                             if current == pending["desired"]:
-                                original = current
+                                # An unset attachment reads back as "". Terraform needs
+                                # null there: the VPC module rejects an empty table ID.
+                                original = current or None
                             elif current != pending["expected"]:
                                 raise RuntimeError(
                                     "Unfinished NAT Terraform attachment has drifted"
@@ -832,6 +875,7 @@ class NatDeployment:
                         inputs,
                         known_hosts=known_hosts,
                         private_key=self.executor.options.ssh_private_key,
+                        startup_wait_seconds=SSH_STARTUP_WAIT_SECONDS,
                     )
                 for key, target in record["targets"].items():
                     if target["owner"] == "terraform":

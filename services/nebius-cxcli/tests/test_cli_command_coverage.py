@@ -3712,6 +3712,13 @@ def test_validate_command_runs_strict_checks_by_default(
 
     monkeypatch.setattr(cli, "_validate_strict_config", _fake_strict)
     monkeypatch.setattr(cli, "validate_vpc_networking_preflight", lambda _cfg: None)
+    gpu_stack_checked: list[object] = []
+    monkeypatch.setattr(
+        cli, "has_mk8s_gpu_stack_compatibility_preflight_targets", lambda _cfg: True
+    )
+    monkeypatch.setattr(
+        cli, "validate_mk8s_gpu_stack_compatibility_preflight", gpu_stack_checked.append
+    )
     monkeypatch.setattr(
         cli,
         "_raise_on_config_live_quota_issues",
@@ -3743,6 +3750,9 @@ def test_validate_command_runs_strict_checks_by_default(
     assert "Validate Terraform module inputs" in output
     assert "Validate strict deployment readiness" in output
     assert "Validate VPC networking preflight" in output
+    # Deploy preflight enforces GPU stack compatibility, so validate reports it first.
+    assert "Validate MK8s GPU stack compatibility" in output
+    assert gpu_stack_checked == ["cfg"]
     assert "Validate live Nebius quota/capacity" in output
     assert "Validated scope:" in output
     assert "infra:" in output
@@ -8874,6 +8884,50 @@ def test_mysterybox_runtime_payload_values_preflight_skips_recorded_versions() -
     cli._validate_mysterybox_runtime_payload_values(config, environ={})
 
 
+@pytest.mark.parametrize(
+    ("skip_validations", "skip_kinds", "expected"),
+    [
+        (False, (), ["ingestion", "required", "other"]),
+        (False, ("mk8s_observability_ingestion",), ["required", "other"]),
+        (True, (), ["required", "other"]),
+    ],
+)
+def test_run_deploy_preflight_omits_access_preflight_for_skipped_checks(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    skip_validations: bool,
+    skip_kinds: tuple[str, ...],
+    expected: list[str],
+) -> None:
+    from nebius_cxcli import observability_e2e
+
+    fake_paths = _fake_paths(tmp_path)
+    validations = [
+        {"name": "ingestion", "kind": "mk8s_observability_ingestion", "required": False},
+        {"name": "required", "kind": "mk8s_observability_ingestion", "required": True},
+        {"name": "other", "kind": "some_other_check", "required": True},
+    ]
+    seen: list[list[str]] = []
+    monkeypatch.setattr(cli, "_manifest_deploy_validations", lambda _manifest: validations)
+    monkeypatch.setattr(cli, "clear_deploy_validation_artifacts", lambda *_a, **_k: None)
+    monkeypatch.setattr(
+        observability_e2e,
+        "preflight",
+        lambda items, *, reports_dir=None: seen.append([item["name"] for item in items]),
+    )
+    monkeypatch.setattr(cli, "_run_generated_bundle_validation", lambda *_a, **_k: {})
+
+    cli._run_deploy_preflight(
+        _empty_runtime_config(),
+        fake_paths,
+        manifest={},
+        skip_validations=skip_validations,
+        skip_kinds=skip_kinds,
+    )
+
+    assert seen == [expected]
+
+
 def test_run_deploy_preflight_validates_mysterybox_payloads_before_live_checks(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -9408,7 +9462,7 @@ def test_deploy_generated_artifacts_validates_before_apply_and_prepares_kube_env
     monkeypatch.setattr(
         cli,
         "_run_deploy_preflight",
-        lambda config, paths, *, manifest=None: calls.append(
+        lambda config, paths, *, manifest=None, **_kwargs: calls.append(
             ("preflight", config, paths, manifest)
         ),
     )
@@ -9544,7 +9598,7 @@ def test_deploy_generated_artifacts_external_target_skips_terraform_apply(
     monkeypatch.setattr(
         cli,
         "_run_deploy_preflight",
-        lambda config, paths, *, manifest=None: calls.append(
+        lambda config, paths, *, manifest=None, **_kwargs: calls.append(
             ("preflight", config, paths, manifest)
         ),
     )
@@ -9657,7 +9711,9 @@ def test_deploy_generated_artifacts_recovers_mysterybox_versions_after_apply_fai
     monkeypatch.setattr(
         cli,
         "_run_deploy_preflight",
-        lambda config, paths, *, manifest=None: calls.append(("preflight", manifest)) or {},
+        lambda config, paths, *, manifest=None, **_kwargs: (
+            calls.append(("preflight", manifest)) or {}
+        ),
     )
 
     def _fake_apply(config, paths, **kwargs):
@@ -9792,7 +9848,7 @@ def test_deploy_generated_artifacts_without_apps_still_prepares_kube_env(
     monkeypatch.setattr(
         cli,
         "_run_deploy_preflight",
-        lambda config, paths, *, manifest=None: calls.append(
+        lambda config, paths, *, manifest=None, **_kwargs: calls.append(
             ("preflight", config, paths, manifest)
         ),
     )
@@ -9897,7 +9953,7 @@ def test_deploy_generated_artifacts_with_multiple_handoffs_and_no_apps_uses_temp
     monkeypatch.setattr(
         cli,
         "_run_deploy_preflight",
-        lambda config, paths, *, manifest=None: calls.append(
+        lambda config, paths, *, manifest=None, **_kwargs: calls.append(
             ("preflight", config, paths, manifest)
         ),
     )
@@ -10010,7 +10066,7 @@ def test_deploy_generated_artifacts_defaults_multi_target_apps_to_all_targets(
     monkeypatch.setattr(
         cli,
         "_run_deploy_preflight",
-        lambda config, paths, *, manifest=None: calls.append(
+        lambda config, paths, *, manifest=None, **_kwargs: calls.append(
             ("preflight", config, paths, manifest)
         ),
     )
@@ -10124,7 +10180,7 @@ def test_deploy_generated_artifacts_prints_mk8s_gpu_warning_once(
         lambda _config: ("deploy warning only once",),
     )
 
-    def _fake_preflight(config, paths, *, manifest=None):
+    def _fake_preflight(config, paths, *, manifest=None, **_kwargs):
         cli._print_mk8s_gpu_validation_warnings(config)
         return {}
 
@@ -14783,6 +14839,30 @@ def test_terraform_unlock_non_force_rejects_blank_lock_owner(
         )
 
 
+def test_unlock_process_check_ignores_own_ancestors_but_keeps_other_writers() -> None:
+    ps_output = "\n".join(
+        [
+            "    1     0 /sbin/launchd",
+            "  100     1 zsh -c bash -c 'nebius-cxcli terraform unlock ./generated'",
+            "  101   100 bash -c nebius-cxcli terraform unlock ./generated",
+            "  102   101 python nebius-cxcli terraform unlock ./generated",
+            "  200     1 bash -c nebius-cxcli terraform apply ./generated",
+            "  201   200 /usr/bin/terraform apply -input=false",
+            "  300   101 /usr/bin/terraform plan -input=false",
+            "  400     1 vim notes-about-terraform.txt",
+            "garbage line",
+        ]
+    )
+
+    active = cli._local_terraform_processes_from_ps(ps_output, current_pid=102)
+
+    assert active == (
+        "bash -c nebius-cxcli terraform apply ./generated",
+        "/usr/bin/terraform apply -input=false",
+        "/usr/bin/terraform plan -input=false",
+    )
+
+
 def test_terraform_destroy_failure_never_starts_alternate_cloud_deletion(tmp_path, monkeypatch):
     calls = []
 
@@ -16912,6 +16992,14 @@ def test_flux_bootstrap_command_uses_cluster_handoff_when_config_declares_it(
         "_ensure_terraform_backend_ready",
         lambda config: captured.update({"backend": config}),
     )
+    monkeypatch.setattr(cli, "_terraform_runtime_env", lambda _config: {})
+    monkeypatch.setattr(
+        cli,
+        "terraform_init",
+        lambda infra_dir, **_kwargs: captured.update(
+            {"terraform_init": (infra_dir, "backend" in captured, "handoff" in captured)}
+        ),
+    )
     monkeypatch.setattr(
         cli,
         "_prepare_cluster_handoff_kube_env",
@@ -16982,6 +17070,9 @@ def test_flux_bootstrap_command_uses_cluster_handoff_when_config_declares_it(
     )
 
     assert result.exit_code == 0, result.output
+    # Terraform outputs are read during target handoff, so init runs after the
+    # backend is admitted and before the handoff.
+    assert captured["terraform_init"] == (fake_paths.infra_dir, True, False)
     assert captured["backend"] == fake_config
     assert captured["inventory"] == (fake_config, fake_paths)
     assert captured["handoff"] == (
@@ -17035,6 +17126,15 @@ def test_flux_apply_command_applies_rendered_flux_with_cluster_handoff(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _stub_application_admission_for_effects_test(monkeypatch)
+    backend_preparation: list[str] = []
+    monkeypatch.setattr(
+        cli,
+        "_ensure_runtime_auth_material",
+        lambda _config, *, need_terraform: backend_preparation.append(f"auth:{need_terraform}"),
+    )
+    monkeypatch.setattr(
+        cli, "_ensure_backend_s3_env_aliases", lambda: backend_preparation.append("aliases")
+    )
     fake_paths = _fake_paths(tmp_path)
     fake_config = {
         "version": "v2",
@@ -17160,6 +17260,8 @@ def test_flux_apply_command_applies_rendered_flux_with_cluster_handoff(
 
     assert result.exit_code == 0, result.output
     assert "Flux applied from" in _plain_output(result.output)
+    # Messages must name the operator bundle, never the removed private staging copy.
+    assert ".generated-staging-" not in _plain_output(result.output)
     assert "backend" not in captured
     assert captured["inventory"] == (fake_config, fake_paths)
     assert captured["handoff"] == (
@@ -17189,6 +17291,15 @@ def test_flux_apply_command_all_targets_reuses_preflight_contexts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _stub_application_admission_for_effects_test(monkeypatch)
+    backend_preparation: list[str] = []
+    monkeypatch.setattr(
+        cli,
+        "_ensure_runtime_auth_material",
+        lambda _config, *, need_terraform: backend_preparation.append(f"auth:{need_terraform}"),
+    )
+    monkeypatch.setattr(
+        cli, "_ensure_backend_s3_env_aliases", lambda: backend_preparation.append("aliases")
+    )
     fake_paths = _fake_paths(tmp_path)
     fake_config = {
         "version": "v2",
@@ -18983,6 +19094,18 @@ def test_runtime_auth_recreate_uses_operator_credentials_not_stale_cached_key(
         "service_account_auth_public_key_ids_by_description",
         lambda **_kwargs: ("publickey-fresh",),
     )
+    revoked: list[tuple[object, str | None, str | None]] = []
+    monkeypatch.setattr(
+        cli,
+        "delete_service_account_auth_public_key",
+        lambda **kwargs: revoked.append(
+            (
+                kwargs["auth_public_key_id"],
+                os.environ.get("NEBIUS_AUTH_PUBLIC_KEY_ID"),
+                os.environ.get("NEBIUS_IAM_TOKEN"),
+            )
+        ),
+    )
 
     material, created = cli._create_or_recreate_runtime_auth_profile(
         project_id="project-123",
@@ -18999,6 +19122,8 @@ def test_runtime_auth_recreate_uses_operator_credentials_not_stale_cached_key(
         "private_key_file": None,
         "iam_token": "operator-token",
     }
+    # The replaced key is revoked with operator credentials, after the new one is cached.
+    assert revoked == [("publickey-stale", None, "operator-token")]
     assert created is True
     assert material.auth_public_key_id == "publickey-fresh"
     assert material.s3_access_key_id == "s3-access"
@@ -20541,3 +20666,240 @@ def test_managed_node_template_batch_rejects_ambiguous_alias() -> None:
 
     with pytest.raises(RuntimeError, match="alias is ambiguous: gpu"):
         cli._managed_node_template_batch_selection(groups, ("gpu",))  # noqa: SLF001
+
+
+def test_node_group_migration_quota_ignores_cluster_count_requirement(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from nebius_cxcli.quota_checks import QuotaRequirement
+
+    def requirement(quota_name: str) -> QuotaRequirement:
+        return QuotaRequirement(
+            component_id="mk8s",
+            instance_id="mk8s-node-group-migration",
+            component_label="mk8s@mk8s-node-group-migration",
+            quota_name=quota_name,
+            region="eu-north1",
+            required=1,
+            reason="test",
+        )
+
+    assessed: dict[str, Any] = {}
+    monkeypatch.setattr(
+        cli,
+        "_quota_identity_from_payload",
+        lambda *_args: ("tenant-123", "project-456", "eu-north1"),
+    )
+    monkeypatch.setattr(
+        cli,
+        "estimate_mk8s_quota_requirements",
+        lambda **_kwargs: (
+            (requirement("mk8s.cluster.count"), requirement("compute.instance.count")),
+            (),
+        ),
+    )
+    monkeypatch.setattr(
+        cli,
+        "assess_live_quota_requirements",
+        lambda **kwargs: assessed.update(kwargs) or "report",
+    )
+
+    report = cli._node_group_migration_quota_report(
+        source_payload={},
+        generated_config={},
+        instance_id="mk8s",
+        group={"platform": "cpu-d3", "preset": "4vcpu-16gb", "node_count": 2},
+        target_platform="",
+        target_preset="8vcpu-32gb",
+        target_os="",
+        target_gpu_stack_preset="",
+        gpu_cluster_key="",
+        effective_target_fabric="",
+    )
+
+    assert report == "report"
+    # The replacement group joins the existing cluster; no new cluster quota is needed.
+    assert [item.quota_name for item in assessed["requirements"]] == ["compute.instance.count"]
+
+
+def test_node_group_migration_saved_plans_satisfy_the_terraform_plan_location_rule(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nebius_cxcli import terraform_ops
+
+    fake_paths = _fake_paths(tmp_path)
+    fake_paths.infra_dir.mkdir(parents=True)
+    seen: list[Path] = []
+
+    def plan(infra_dir: Path, *, plan_file: Path, **_kwargs: Any) -> None:
+        # The real helper rejects any saved plan outside the rendered infra directory.
+        terraform_ops._saved_plan_identity(infra_dir, plan_file, create=True)
+        seen.append(plan_file)
+
+    monkeypatch.setattr(
+        cli,
+        "_load_deploy_context_readonly",
+        lambda _path: (_empty_runtime_config(), fake_paths, {}),
+    )
+    monkeypatch.setattr(cli, "_terraform_runtime_env", lambda _config: {})
+    monkeypatch.setattr(cli, "terraform_plan", plan)
+    monkeypatch.setattr(cli, "terraform_show_json", lambda *_a, **_k: {"resource_changes": []})
+
+    digest_value = cli._verify_node_group_migration_terraform_noop(
+        config_path=tmp_path / "config.yaml"
+    )
+
+    assert digest_value
+    assert seen and seen[0].is_relative_to(fake_paths.infra_dir)
+    assert not seen[0].exists()
+
+
+@pytest.mark.parametrize(
+    ("gpu", "expected"),
+    [(False, None), (True, {"policy": "AUTO"})],
+)
+def test_node_group_migration_writes_reservation_only_for_gpu_replacements(
+    gpu: bool, expected: dict[str, str] | None
+) -> None:
+    source_group: dict[str, Any] = {
+        "node_count": 2,
+        "platform": "gpu-h100-sxm" if gpu else "cpu-d3",
+        "preset": "1gpu-16vcpu-200gb" if gpu else "4vcpu-16gb",
+        "os": "ubuntu24.04",
+    }
+    if gpu:
+        source_group["gpu"] = True
+    payload = {
+        "infra": {
+            "components": [
+                {
+                    "id": "mk8s",
+                    "instance_id": "mk8s",
+                    "enabled": True,
+                    "inputs": {"node_groups": {"old": dict(source_group)}},
+                }
+            ]
+        }
+    }
+    plan = SimpleNamespace(
+        instance_id="mk8s",
+        node_group="old",
+        replacement_node_group="new",
+        replacement_name="mk8s-new",
+        target_platform=source_group["platform"],
+        target_preset="8vcpu-32gb",
+        target_os="",
+        target_gpu_stack_preset="",
+        target_gpu_cluster_key="",
+        source_group=source_group,
+        reservation_policy="AUTO",
+        reservation_ids=(),
+    )
+
+    cli._node_group_migration_replacement_payload(payload, plan=plan, desired_node_count=2)
+
+    replacement = payload["infra"]["components"][0]["inputs"]["node_groups"]["new"]
+    # The MK8s module rejects a reservation on a non-GPU node group.
+    assert replacement.get("reservation") == expected
+    assert replacement["preset"] == "8vcpu-32gb"
+
+
+def test_validation_runtime_reports_do_not_change_the_project_generation_snapshot(
+    tmp_path: Path,
+) -> None:
+    from nebius_cxcli.render import (
+        project_generation_snapshot_sha256,
+        render_replaceable_generated_files,
+    )
+
+    fake_paths = _fake_paths(tmp_path)
+    fake_paths.reports_dir.mkdir(parents=True)
+    fake_paths.flux_dir.mkdir(parents=True)
+    fake_paths.config_path.write_text("version: v2\n")
+    (fake_paths.flux_dir / "kustomization.yaml").write_text("kind: Kustomization\n")
+    before = project_generation_snapshot_sha256(fake_paths)
+
+    # A deployment validation run writes these while a protected lifecycle is in progress.
+    for name in (
+        "observability-ingestion-report-mk8s.json",
+        "observability-ingestion-report-mk8s-f98953a912b2.json",
+        "cluster-inventory-report-mk8s.json",
+        # Written by the upgrade between two of its own authority checks.
+        "soperator-operation-completion-mk8s.json",
+    ):
+        (fake_paths.reports_dir / name).write_text("{}")
+
+    assert project_generation_snapshot_sha256(fake_paths) == before
+    assert [path.name for path in render_replaceable_generated_files(fake_paths)] == [
+        "kustomization.yaml"
+    ]
+
+
+def test_staged_render_accepts_the_published_target_flux_dir_its_manifest_records(
+    tmp_path: Path,
+) -> None:
+    paths = _fake_paths(tmp_path)
+    published = paths.project_dir / "generated" / "flux" / "targets" / "mk8s"
+    staged = replace(
+        paths,
+        generated_dir=paths.project_dir / ".generated-staging-x",
+        flux_dir=paths.project_dir / ".generated-staging-x" / "flux",
+    )
+    target = {"target_ref": "mk8s", "flux_dir": str(published)}
+
+    resolved = cli._paths_for_target_flux_dir(staged, target)
+
+    assert resolved.flux_dir == (staged.flux_dir / "targets" / "mk8s").resolve()
+    with pytest.raises(RuntimeError, match="does not match its canonical target ownership"):
+        cli._paths_for_target_flux_dir(
+            staged, {"target_ref": "mk8s", "flux_dir": str(tmp_path / "elsewhere" / "mk8s")}
+        )
+
+
+def test_runtime_auth_rotation_reports_a_previous_key_it_could_not_revoke(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _clear_runtime_auth_env()
+    monkeypatch.setenv(cli._RUNTIME_AUTH_CACHE_ENV, str(tmp_path))
+    cli._runtime_auth_cache_write(
+        project_id="project-123",
+        client_name="client-a",
+        service_account_id="serviceaccount-123",
+        auth_public_key_id="publickey-stale",
+        private_key_pem="STALE-PRIVATE-KEY",
+        s3_access_key_id=None,
+        s3_secret_access_key=None,
+    )
+    monkeypatch.setenv("NEBIUS_IAM_TOKEN", "operator-token")
+    monkeypatch.setattr(
+        cli,
+        "ensure_ci_service_account_identity",
+        lambda **_kwargs: SimpleNamespace(service_account_id="serviceaccount-123"),
+    )
+    monkeypatch.setattr(
+        cli, "generate_service_account_auth_key_pair", lambda: ("FRESH-PRIVATE", "FRESH-PUBLIC")
+    )
+    monkeypatch.setattr(
+        cli,
+        "service_account_auth_public_key_ids_by_description",
+        lambda **_kwargs: ("publickey-fresh",),
+    )
+
+    def _refuse(**_kwargs: object) -> None:
+        raise RuntimeError("provider refused")
+
+    monkeypatch.setattr(cli, "delete_service_account_auth_public_key", _refuse)
+
+    with pytest.raises(RuntimeError, match="publickey-stale could not be revoked"):
+        cli._create_or_recreate_runtime_auth_profile(
+            project_id="project-123",
+            client_name="client-a",
+            recreate=True,
+            profile=None,
+            endpoint=None,
+            sdk_config_file=None,
+        )
+
+    # The new key is already cached, so a rerun does not rotate again.
+    cached = cli._runtime_auth_cache_material(project_id="project-123", client_name="client-a")
+    assert cached is not None and cached.auth_public_key_id == "publickey-fresh"

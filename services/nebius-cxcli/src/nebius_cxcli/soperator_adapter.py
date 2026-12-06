@@ -48,8 +48,12 @@ SOPERATOR_MONITORING_DASHBOARDS_POST_FLUX_DIGESTS = frozenset(
         "sha256:b2cea9e81578e50e779a86b6426129175fafc1d3e8d96259b6fb9ffbd6612100",
         "sha256:3bd979e84f4c7e5356cc6b6546f51e0719f0b531c9f1eb1376851a8d1c34b93f",
         "sha256:71a2c115845e403e8c6a24ade3a4d29c5aa2cbfc5a1cdd1728af91b1ca1dc1cd",
+        "sha256:79182ec1652b4ee8faf533cc0ab1209fa80f4d1a4d09811016424cef7e3b7185",
     }
 )
+# A document separator whose following newline is consumed by a left-trimming
+# template action is rendered glued to the next document (``---apiVersion``).
+_GLUED_SEPARATOR_RE = re.compile(r"^---[ \t]*\n[ \t]*\{\{-", re.MULTILINE)
 SOPERATOR_VM_STACK_CLEANUP_HOOK_DISABLED_PACKAGES = frozenset(
     {
         (
@@ -434,6 +438,34 @@ def soperator_monitoring_dashboards_require_post_flux(
     )
 
 
+def require_reviewed_soperator_monitoring_dashboards(
+    values: Mapping[str, Any], *, release: SoperatorReleaseSnapshot, source_root: Path
+) -> None:
+    """Fail at render when an unreviewed dashboard chart carries the known template defect.
+
+    Without this, Helm rejects the official child only after the cluster campaign started.
+    """
+
+    if not _soperator_monitoring_dashboards_requested(values):
+        return
+    chart = release.charts.get("monitoringDashboards")
+    if chart is None or chart.digest in SOPERATOR_MONITORING_DASHBOARDS_POST_FLUX_DIGESTS:
+        return
+    template = source_root / chart.source_path / "templates" / "configmaps.yaml"
+    try:
+        text = template.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return
+    if _GLUED_SEPARATOR_RE.search(text):
+        raise ValueError(
+            f"Soperator {release.release} monitoring-dashboard chart {chart.digest} renders a "
+            "document separator joined to the next manifest, which Flux Helm rejects during "
+            "install. This chart digest is not in the reviewed post-Flux dashboard set; review "
+            "the chart and add its digest to SOPERATOR_MONITORING_DASHBOARDS_POST_FLUX_DIGESTS, "
+            "or set observability.enabled to false."
+        )
+
+
 def soperator_vm_stack_cleanup_exception(
     release: SoperatorReleaseSnapshot,
 ) -> dict[str, Any] | None:
@@ -695,6 +727,26 @@ def _service_storage_contract(
         "filesystem_id": filesystem_id or f"{volume_type}:{device_tag}",
         "affinity": affinity if isinstance(affinity, list) else [],
         "tolerations": tolerations if isinstance(tolerations, list) else [],
+    }
+
+
+JAIL_MOUNT_DAEMONSET_NAME = "nebius-cxcli-soperator-jail-mount"
+
+
+def active_jail_storage_names(values: Mapping[str, Any]) -> dict[str, str] | None:
+    """Name the live objects backing the active Jail rootfs slot, when slots own it."""
+
+    if not isinstance(values.get("jailRootfs"), Mapping):
+        return None
+    contract = _jail_contract(values)
+    if contract["active_source"] != "slot":
+        return None
+    slot = contract["slots"][contract["active_slot"]]
+    return {
+        "pvc_name": slot["pvc_name"],
+        "pv_name": slot["pv_name"],
+        "mount_daemonset_name": JAIL_MOUNT_DAEMONSET_NAME,
+        "local_path": slot["local_path"],
     }
 
 
@@ -2040,7 +2092,7 @@ def render_soperator_adapter_documents(
     )
     docs.append(
         _mount_daemonset(
-            name="nebius-cxcli-soperator-jail-mount",
+            name=JAIL_MOUNT_DAEMONSET_NAME,
             volume_type=volume_type,
             device_tag=device,
             mount_path=str(contract["mount_path"]),
@@ -2110,6 +2162,7 @@ __all__ = [
     "rendered_soperator_jail_image_authority",
     "render_soperator_adapter_documents",
     "render_soperator_monitoring_dashboard_documents",
+    "require_reviewed_soperator_monitoring_dashboards",
     "resolve_soperator_jail_image_authority",
     "soperator_monitoring_dashboards_require_post_flux",
     "soperator_persistent_mount_bindings",

@@ -1012,6 +1012,13 @@ def test_registration_rejects_ambiguous_live_slurmclusters() -> None:
         cli._soperator_registration_adoption_values_from_snapshot(snapshot)
 
 
+def test_onboard_does_not_bootstrap_the_backend_from_its_scaffold_mapping() -> None:
+    source = function_source(cli._register_existing_soperator_target)
+    lease = source[source.index("_deployment_execution(") :]
+
+    assert "bootstrap_backend=False" in lease[: lease.index(") as deployment_lease")]
+
+
 def test_onboard_persists_registration_before_rendering_upgrade_handoff() -> None:
     source = function_source(cli._register_existing_soperator_target)
 

@@ -542,3 +542,23 @@ def test_final_desired_proof_runs_after_checks_restore_and_before_job_restore(
             run()
         assert "restore-jobs" not in events
         assert load_campaign_receipt(receipt_path).status != "complete"
+
+
+def test_native_checkpoint_is_readable_but_not_writable_while_maintenance_restores(tmp_path):
+    from dataclasses import replace
+
+    from nebius_cxcli.soperator_full_stack_upgrade import CampaignNativeTransitionStore
+    from nebius_cxcli.soperator_operation import soperator_sha256
+
+    intent, path = _intent(), tmp_path / "campaign.json"
+    receipt = _new_receipt(intent)
+    done = tuple(
+        replace(segment, status="complete", evidence={}, evidence_sha256=soperator_sha256({}))
+        for segment in receipt.segments
+    )
+    _write_receipt(path, replace(receipt, maintenance="restoring", segments=done))
+    store = CampaignNativeTransitionStore(path, intent)
+
+    assert store.read() is None
+    with pytest.raises(RuntimeError, match="requires active campaign maintenance"):
+        store.write({"admission": {}})

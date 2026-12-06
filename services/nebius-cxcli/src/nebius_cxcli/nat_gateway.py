@@ -7,7 +7,7 @@ import hashlib
 import ipaddress
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 COMPONENT = "nat-gateway"
@@ -318,3 +318,30 @@ def routing_preview(row: Mapping[str, Any]) -> str:
         "Gateway readiness requires trusted SSH. Quota headroom is not a capacity reservation."
     )
     return "\n".join(lines)
+
+
+def reject_noninteractive_nat_addition(
+    payload: Mapping[str, Any], added_instances: Iterable[str] | None = None
+) -> None:
+    """Refuse a non-interactive NAT row that only the guided wizard can complete.
+
+    NAT routing needs reviewed live route snapshots. A row without them is
+    rejected whenever config.yaml is loaded, which would block every later
+    component command, including removal of that row. ``added_instances``
+    limits the check to rows added by the current command.
+    """
+    rows = nat_rows(payload)
+    if added_instances is not None:
+        added = set(added_instances)
+        rows = [row for row in rows if row.get("instance_id") in added]
+    if not rows:
+        return
+    try:
+        validate_nat_config(payload)
+    except ValueError as exc:
+        raise RuntimeError(
+            "infra:nat-gateway cannot be added with --no-interactive: its gateway subnet, "
+            "workload subnets and reviewed route snapshots come from the guided wizard. "
+            "Add it afterwards with `nebius-cxcli component add infra:nat-gateway "
+            f"--config <config.yaml>` without --no-interactive. Nothing was written. ({exc})"
+        ) from None

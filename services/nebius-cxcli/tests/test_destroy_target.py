@@ -182,10 +182,13 @@ def test_cleanup_removes_only_selected_target_and_apps_without_soperator(tmp_pat
         {"id": "gateway-helm", "instance_id": ref, "enabled": False, "values": {}}
         for ref in ("retired", "retained")
     ]
+    # `soperator upgrade` records the cluster's version-set selection in the source.
+    source["compatibility"] = {"targets": {"retired": {"version_set": "selected-set"}}}
     original = copy.deepcopy(source)
     cleaned = cleanup_payload(
         source_payload=source, target_ref="retired", ownership=ownership, base_dir=tmp_path
     )
+    assert "compatibility" not in cleaned
     validate_config(copy.deepcopy(cleaned), base_dir=tmp_path)
     assert source == original
     assert [row["instance_id"] for row in cleaned["infra"]["components"]] == ["archive"]

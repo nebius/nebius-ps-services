@@ -114,13 +114,15 @@ class NatState:
         self.transport.request("delete_object", self.lock_key, etag=self.lock_etag)
         self.lock_etag = ""
 
-    def unlock(self, expected_owner: str) -> None:
+    def unlock(self, expected_owner: str) -> bool:
+        """Release the lock held by ``expected_owner``; return False when no lock exists."""
         record = self.read(self.lock_key)
         if record is None:
-            return
+            return False
         if record[1] != {"owner": expected_owner}:
             raise RuntimeError("NAT lock owner changed; refusing release")
         self.transport.request("delete_object", self.lock_key, etag=record[0])
+        return True
 
 
 def assert_quota_resolved(report: Any) -> None:

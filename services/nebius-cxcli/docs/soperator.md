@@ -34,6 +34,13 @@ coverage; it is not production qualification. The interactive wizard always asks
 for a deployment mode. Headless creation honors the explicit flag, then values
 file, then standard. Hardware alone does not select reduced checks.
 
+Soperator node groups are derived from the profile on every load. To resize a
+headless project, set the profile inputs under the MK8s row's
+`inputs.soperator`, such as `worker_gpu_total_nodes`, `worker_cpu_total_nodes`,
+`login_node_count` or `accounting_node_count`. Scale and shape fields edited
+directly under `inputs.node_groups` are regenerated; `validate` and `render`
+warn about each one.
+
 Creation writes configuration; deploy through the shared workflow:
 
 ```bash
@@ -177,7 +184,9 @@ policies require matching job IDs and reject incompatible combinations.
 `--job-refresh-interval` to `30s`. Zero wait timeout means no wait deadline.
 The campaign restores exact partition state and only its owned holds,
 reservations, and drains after final readiness. Failure can leave maintenance
-in place for recovery.
+in place for recovery. Resume through `deploy` with the job options the upgrade
+used (`--job-wait-timeout 0s` unless another value was chosen); a rerun with
+different options is refused and names the original ones.
 
 Node rollout uses `--node-group-strategy`; per-group software selectors include
 `--node-group-os` and `--node-group-gpu-stack-preset`. Safe surge requires spare

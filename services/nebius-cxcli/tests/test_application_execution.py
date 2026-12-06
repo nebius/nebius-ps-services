@@ -598,6 +598,37 @@ def test_upgrade_dry_run_assesses_candidate_without_publication(
     assert "Operator transition:" not in output.out + output.err
 
 
+@pytest.mark.parametrize(
+    ("live", "accepted"),
+    [("1.0.0+fdc01017304b", True), ("v1.0.0+fdc01017304b", True), ("1.0.1+fdc01017304b", False)],
+)
+def test_upgrade_compares_live_chart_version_without_oci_build_metadata(
+    application_project, monkeypatch, capsys, live, accepted
+):
+    _, _, paths, _ = application_project()
+
+    def flux_oci(*args, **kwargs):
+        result = observed(*args, **kwargs)
+        # Flux records an OCI chart as <version>+<digest prefix>.
+        result["cluster0"]["release"]["chart_version"] = live
+        return result
+
+    monkeypatch.setattr("nebius_cxcli.application_upgrade.observe_application_targets", flux_oci)
+    forbid_effects(monkeypatch)
+
+    if accepted:
+        cli.upgrade_helm_chart_command(
+            paths.config_path, "apps:cert-manager@cluster0", to_version="1.1.0", dry_run=True
+        )
+        assert "Chart upgrade assessment complete" in capsys.readouterr().out
+    else:
+        with pytest.raises(cli.typer.Exit):
+            cli.upgrade_helm_chart_command(
+                paths.config_path, "apps:cert-manager@cluster0", to_version="1.1.0", dry_run=True
+            )
+        assert "Live chart version differs" in capsys.readouterr().out
+
+
 def test_upgrade_rejects_live_patch_constraint_before_publication(application_project, monkeypatch):
     application_project.constraints["1.1.0"] = ">=1.35.5"
     _, _, paths, _ = application_project()
@@ -1258,3 +1289,34 @@ def test_public_soperator_app_apply_has_no_infrastructure_or_maintenance_path(
         assert events.count("ordinary-apply") == 1
         assert "project-lease" in events
     assert {p: p.read_bytes() for p in before} == before
+
+
+def test_target_observation_prepares_backend_credentials_before_reading_terraform_outputs(
+    tmp_path,
+):
+    from types import SimpleNamespace
+
+    from nebius_cxcli.application_execution import observe_application_targets
+
+    calls = []
+
+    def output(_infra_dir, name, **_kwargs):
+        calls.append(("output", name))
+        return "mk8scluster-test"
+
+    fake_cli = SimpleNamespace(
+        _payload_has_soperator_lifecycle=lambda _config: False,
+        _ensure_runtime_auth_material=lambda _config, *, need_terraform: calls.append(
+            ("auth", need_terraform)
+        ),
+        _ensure_backend_s3_env_aliases=lambda: calls.append(("aliases",)),
+        _terraform_runtime_env=lambda _config: {},
+        terraform_output_raw=output,
+        _prepare_cluster_handoff_kube_env=lambda *_args, **_kwargs: None,
+    )
+    target = {"target_ref": "mk8s", "cluster_id_output_name": "mk8s_cluster_id"}
+
+    with pytest.raises(ValueError, match="explicit cluster handoff"):
+        observe_application_targets(fake_cli, {}, SimpleNamespace(infra_dir=tmp_path), {}, [target])
+
+    assert calls == [("auth", True), ("aliases",), ("output", "mk8s_cluster_id")]

@@ -298,7 +298,11 @@ def _mk8s_gpu_cluster_enabled(inputs: dict[str, Any], *, field_scope: str) -> bo
     groups = _mk8s_node_groups_for_scope(inputs, field_scope=field_scope)
     if groups:
         return any(group.gpu_cluster_key or group.gpu_cluster_id for group in groups)
-    return bool(_as_text(_mk8s_node_group_defaults(inputs, field_scope=field_scope).get("infiniband_fabric")))
+    return bool(
+        _as_text(
+            _mk8s_node_group_defaults(inputs, field_scope=field_scope).get("infiniband_fabric")
+        )
+    )
 
 
 def _component_field_scopes(component_id: str) -> tuple[str, ...]:
@@ -689,8 +693,7 @@ def _refresh_mk8s_node_group_boot_disk_defaults(
             current_type and (not previous_type or current_type != previous_type)
         )
         size_override_explicit = bool(
-            current_size is not None
-            and (previous_size is None or current_size != previous_size)
+            current_size is not None and (previous_size is None or current_size != previous_size)
         )
 
         field_scope, recommendation_inputs = _mk8s_recommendation_inputs_for_group(inputs, group)

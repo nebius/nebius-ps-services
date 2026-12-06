@@ -82,12 +82,18 @@ _LIFECYCLE_REPORT_GLOBS = (
     "deploy-smoke-report*.json",
     "deploy-gpu-stack-readiness-report*.json",
     "deploy-gpu-visibility-report*.json",
+    # Written by every deployment validation run; it is runtime evidence, not
+    # render output, and must not change the project generation snapshot.
+    "observability-ingestion-report*.json",
     "soperator-campaign-checks-*.json",
     "soperator-checks-*.json",
     "soperator-fast-readiness-*.json",
     "destroy-*.json",
     # Unsupported predecessor receipts require explicit operator retirement.
     "soperator-destroy-*.json",
+    # Frozen by the operation itself just before it seals; counting it would make
+    # the operation's own final authority check see project drift.
+    "soperator-operation-completion-*.json",
     "soperator-install-render-repair-*.json",
     "soperator-install-checks-repair-*.json",
     "soperator-install-rest-repair-*.json",

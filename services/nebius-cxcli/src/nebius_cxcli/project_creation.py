@@ -24,6 +24,7 @@ from .mk8s_gpu import (
     resolve_mk8s_gpu_app_selection,
 )
 from .mysterybox_eso import normalize_mysterybox_eso_project_settings
+from .nat_gateway import reject_noninteractive_nat_addition
 from .observability import (
     materialize_observability_infra_values,
     resolve_observability_app_selection,
@@ -40,6 +41,31 @@ from .soperator_release import SoperatorArtifactRequest, VerifiedSoperatorSource
 from .soperator_upgrade_progress import sanitized_bounded_command_output
 from .terminal_styles import warning_markup
 from .wireguard_dependencies import materialize_wireguard_dependencies
+
+
+def soperator_row_target(row: Mapping[str, Any]) -> str:
+    """Cluster target of a Soperator app row.
+
+    Source rows identify their target by ``instance_id``; only rendered rows also
+    carry ``target_ref``. Creation works on source rows.
+    """
+    return app_chart_target_ref(row) or component_instance_id(row)
+
+
+def seed_headless_cluster_names(payload: dict[str, Any]) -> None:
+    """Give each unnamed MK8s row its instance ID as the cluster name.
+
+    The guided Soperator wizard asks for the cluster name. Headless creation has
+    no such answer, and the MK8s module requires one, so the deterministic
+    instance ID is the only available default. An authored name is kept.
+    """
+    components = payload.get("infra", {}).get("components", [])
+    for row in components if isinstance(components, list) else []:
+        if not isinstance(row, dict) or row.get("id") != "mk8s" or not row.get("enabled"):
+            continue
+        cluster = row.setdefault("inputs", {}).setdefault("cluster", {})
+        if isinstance(cluster, dict) and not str(cluster.get("cluster_name") or "").strip():
+            cluster["cluster_name"] = component_instance_id(row)
 
 
 class ScaffoldResult(Protocol):
@@ -596,6 +622,7 @@ class ProjectCreationWorkflow:
             seed_soperator_values(final_payload, soperator_values)
         if soperator_release is not None and not interactive_mode:
             select_headless_root_keys(final_payload)
+            seed_headless_cluster_names(final_payload)
         services.materialize_soperator_component_defaults(final_payload)
         if soperator_release is not None:
             from .soperator_jail_mounts import apply_jail_persistent_mount_values
@@ -603,7 +630,7 @@ class ProjectCreationWorkflow:
             for row in soperator_rows(final_payload):
                 row["values"] = apply_jail_persistent_mount_values(
                     row["values"],
-                    target_ref=app_chart_target_ref(row),
+                    target_ref=soperator_row_target(row),
                     layout="managed",
                     legacy_active_source=False,
                 )
@@ -695,6 +722,7 @@ class ProjectCreationWorkflow:
                 infra_entries=infra_entries,
                 provider_lookup=provider_lookup,
             )
+            reject_noninteractive_nat_addition(final_payload)
         if soperator_release is not None:
             # These rows are derived from the profile. Reconcile them after the full
             # field wizard changes topology, before selecting its final dependencies.
@@ -856,7 +884,7 @@ class ProjectCreationWorkflow:
                 validate_feature_values(row.get("values", {}))
             _validate_soperator_install_configuration(final_payload, soperator_release)
             for row in soperator_rows(final_payload):
-                target = app_chart_target_ref(row)
+                target = soperator_row_target(row)
                 try:
                     freeze_soperator_release(
                         soperator_release.release,

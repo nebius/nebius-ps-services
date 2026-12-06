@@ -154,6 +154,7 @@ def cli_context(tmp_path, monkeypatch, api_transport):
     )
     cli = NS(_terraform_runtime_env=lambda _: {})
     monkeypatch.setattr(tailscale_cli, "load", lambda *_: (cli, {}, project, config_row))
+    monkeypatch.setattr(tailscale_cli, "prepare_backend", lambda *_: None)
     monkeypatch.setattr(tailscale_cli, "credential_api", lambda *_: api)
     monkeypatch.setattr(
         tailscale_cli,
@@ -191,6 +192,35 @@ def test_cli_observes_fresh_status_and_doctor(cli_context, command, unavailable)
     ]
     assert ("guest" in value["members"][0]) == (command == "doctor")
     assert "PRIVATE-SENTINEL" not in result.output
+
+
+@pytest.mark.parametrize("arguments", [["status"], ["doctor"], ["auth", "check"]])
+def test_live_commands_prepare_project_backend_credentials(cli_context, monkeypatch, arguments):
+    prepared = []
+    monkeypatch.setattr(
+        tailscale_cli, "prepare_backend", lambda cli, config: prepared.append((cli, config))
+    )
+
+    result = CliRunner().invoke(app, ["tailscale", *arguments, "config.yaml", "--json"])
+
+    assert result.exit_code == 0, result.output
+    assert len(prepared) == 1
+
+
+def test_prepare_backend_ensures_canonical_auth_then_storage_aliases():
+    from nebius_cxcli.tailscale_cli_io import prepare_backend
+
+    calls = []
+    cli = NS(
+        _ensure_runtime_auth_material=lambda config, *, need_terraform: calls.append(
+            ("auth", config, need_terraform)
+        ),
+        _ensure_backend_s3_env_aliases=lambda: calls.append(("aliases",)),
+    )
+
+    prepare_backend(cli, {"project": "p"})
+
+    assert calls == [("auth", {"project": "p"}, False), ("aliases",)]
 
 
 @pytest.mark.parametrize("denied", [False, True])

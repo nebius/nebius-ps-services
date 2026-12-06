@@ -4,6 +4,11 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Add explicit-only `diskspace-freeup` for macOS and Linux: ranked disk review,
+  scoped cleanup of proven disposable storage, current-project/MCP protection,
+  preserved task summaries, and exact approval for unique inactive history.
+  Include guarded filesystem helpers, safety fixtures and both-host metadata.
+
 - Restore the explicit full-objective continuation gate: passing a slice's tests
   or saving a checkpoint does not end an accepted task. Carry only explicit
   limits, bind cleanup guidance into installed parity, and validate the current

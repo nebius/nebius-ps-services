@@ -595,3 +595,31 @@ def test_foundation_readback_denial_prevents_payload_creation(setup, monkeypatch
                 owner.prepare()
         assert not owner.prepared
     assert denied == [True] and not api.data
+
+
+def test_retained_gateway_env_reads_the_frozen_binding_without_locking_or_changing_it(
+    setup, monkeypatch
+):
+    from nebius_cxcli import object_storage_transport, terraform_backend
+    from nebius_cxcli import wireguard_commands as commands
+    from nebius_cxcli.wireguard_journal import WireGuardJournal
+
+    executor, settings, store, api = setup
+    with wg.WireGuardHostIdentities(executor, settings=settings) as owner:
+        owner.prepare()
+        frozen = json.loads(executor.runtime_env["TF_VAR_vpn_access_bootstrap"])
+    monkeypatch.setattr(terraform_backend, "backend_settings_from_config", lambda *a: settings)
+    monkeypatch.setattr(
+        object_storage_transport, "object_storage_transport", lambda *a, **k: nullcontext(store)
+    )
+    before = WireGuardJournal(store, "project", "vpn").value
+
+    runtime = commands.retained_gateway_env(executor.config, executor.manifest, {"KEEP": "1"})
+
+    assert runtime["KEEP"] == "1"
+    assert json.loads(runtime["TF_VAR_vpn_access_bootstrap"]) == frozen
+    # A cluster-only destroy must leave the gateway record untouched and unlocked.
+    journal = WireGuardJournal(store, "project", "vpn")
+    assert journal.value == before
+    journal.acquire()
+    journal.release()

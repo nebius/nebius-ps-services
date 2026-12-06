@@ -12,6 +12,51 @@ import yaml
 from .config_model import to_dynamic_payload
 from .deployment_plan import soperator_target
 
+_FENCED_PARTITIONS_MESSAGE = (
+    "The installed Soperator release still has every Slurm partition fenced (State=DOWN) by an "
+    "unfinished install or maintenance operation, so its live settings cannot be admitted as the "
+    "source for a release or node-group change. Finish that operation first: restore the "
+    "configuration it was started with, rerun the same deploy until it completes, then apply the "
+    "release or node-group change."
+)
+
+
+def live_partitions_fenced(upstream: Mapping[str, Any]) -> bool:
+    """Report whether every structured live partition is held down by an operation fence."""
+    cluster = upstream.get("slurmCluster")
+    overrides = cluster.get("overrideValues") if isinstance(cluster, Mapping) else None
+    configuration = (
+        overrides.get("partitionConfiguration") if isinstance(overrides, Mapping) else None
+    )
+    partitions = configuration.get("partitions") if isinstance(configuration, Mapping) else None
+    if not isinstance(partitions, list) or not partitions:
+        return False
+    return all(
+        isinstance(row, Mapping) and "State=DOWN" in str(row.get("config") or "").split()
+        for row in partitions
+    )
+
+
+def _selector_sets_canonical(value: Any) -> Any:
+    """Order the value set of every label-selector requirement.
+
+    Kubernetes treats ``values`` of a ``key``/``operator`` requirement as a set, so two
+    renders that list the same node groups in a different order describe the same source.
+    """
+    if isinstance(value, Mapping):
+        result = {key: _selector_sets_canonical(item) for key, item in value.items()}
+        values = result.get("values")
+        if (
+            {"key", "operator", "values"} <= set(result)
+            and isinstance(values, list)
+            and all(isinstance(item, str) for item in values)
+        ):
+            result["values"] = sorted(values)
+        return result
+    if isinstance(value, list):
+        return [_selector_sets_canonical(item) for item in value]
+    return value
+
 
 def _present(value: Any) -> Any:
     if isinstance(value, Mapping):
@@ -124,6 +169,54 @@ def observed_node_group(values: Mapping[str, Any], resources: Sequence[Mapping])
     return group
 
 
+def installed_release_defaults(release: str) -> dict[str, Any]:
+    """Read the verified upstream default values of one installed Soperator release."""
+    from pathlib import Path
+
+    from .soperator_release_resolver import resolve_soperator_observability_defaults
+
+    source = resolve_soperator_observability_defaults(release).source
+    defaults = yaml.safe_load(
+        (Path(source.source_dir) / "helm/soperator-fluxcd/values.yaml").read_text(encoding="utf-8")
+    )
+    if not isinstance(defaults, dict):
+        raise ValueError("The verified upstream Soperator default values are not a mapping")
+    return defaults
+
+
+def bind_observed_release_repository(source: dict[str, Any], *, target_ref: str) -> None:
+    """Point the observed Soperator row at the repository of the release it now names.
+
+    The official chart repository belongs to a release and can differ between the
+    installed and the desired one, so a projected source cannot keep the desired row's.
+    """
+    from .soperator_release import SoperatorArtifactRequest
+    from .soperator_release_resolver import (
+        current_frozen_soperator_release,
+        freeze_soperator_release,
+    )
+
+    selected = soperator_target(source)
+    if selected is None or selected[0] != target_ref:
+        raise RuntimeError("Observed Soperator target does not match current deployment")
+    row = selected[1]
+    version = str(row.get("version") or "")
+    frozen = current_frozen_soperator_release(
+        version, target_ref=target_ref
+    ) or freeze_soperator_release(
+        version,
+        request=SoperatorArtifactRequest.deployment(
+            target_ref,
+            row.get("values") or {},
+            payload=source,
+            post_render_patches=tuple(row.get("post_render_patches") or ()),
+        ),
+    )
+    if not isinstance(row, dict):
+        raise RuntimeError("Observed Soperator chart row is not editable")
+    row["repo"] = frozen.snapshot.chart_oci_url("umbrella")
+
+
 def project_observed_source(
     desired: Mapping[str, Any],
     *,
@@ -196,7 +289,16 @@ def project_observed_source(
         if not isinstance(key, str) or not key or key in groups:
             raise RuntimeError("Observed Terraform node-group key is missing or ambiguous")
         groups[key] = observed_node_group(row["values"], owned)
-    inputs["node_groups"] = groups
+    # Rendered values list node groups in source order (for example in node-affinity
+    # ``In`` lists), so keep the authored order and append only groups it no longer has.
+    authored = inputs.get("node_groups")
+    authored_order = (
+        [key for key in authored if key in groups] if isinstance(authored, Mapping) else []
+    )
+    inputs["node_groups"] = {
+        key: groups[key]
+        for key in (*authored_order, *(k for k in groups if k not in authored_order))
+    }
     inputs["gpu_clusters"] = {
         row["index"]: {
             key: value
@@ -432,17 +534,26 @@ def verify_source_projection(
             soperator_release_snapshot_path(baseline.staged_paths.reports_dir, target_ref)
         )
         selected[1]["values"] = authored_values(
-            selected[1]["values"], upstream, adapter, release=release
+            selected[1]["values"],
+            upstream,
+            adapter,
+            release=release,
+            release_defaults=installed_release_defaults(str(release.release)),
         )
     finally:
         baseline.cleanup()
-    rendered = cli._render_soperator_upgrade_admission(
-        source_payload=source,
-        config_path=paths.config_path,
-        paths=paths,
-        require_soperator_flux=False,
-        preserve_ordinary=False,
-    )
+    try:
+        rendered = cli._render_soperator_upgrade_admission(
+            source_payload=source,
+            config_path=paths.config_path,
+            paths=paths,
+            require_soperator_flux=False,
+            preserve_ordinary=False,
+        )
+    except ValueError as exc:
+        if live_partitions_fenced(upstream):
+            raise RuntimeError(_FENCED_PARTITIONS_MESSAGE) from exc
+        raise
     try:
         manifest = cli.load_generated_manifest(rendered.staged_paths.generated_dir)
         target = cli._resolve_selected_deploy_targets(
@@ -450,7 +561,8 @@ def verify_source_projection(
         )[0]
         target_paths = cli._paths_for_target_flux_dir(rendered.staged_paths, target)
         if (
-            cli._rendered_soperator_upstream_values(target_paths.flux_dir) != upstream
+            _selector_sets_canonical(cli._rendered_soperator_upstream_values(target_paths.flux_dir))
+            != _selector_sets_canonical(upstream)
             or cli._rendered_soperator_adapter_state(target_paths.flux_dir) != adapter
         ):
             raise RuntimeError(

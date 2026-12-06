@@ -220,6 +220,7 @@ def test_upgrade_planner_binds_the_configuration_it_read(
             release="4.1.7",
             jail_cuda_version="12.8",
             snapshot_sha256="sha256:" + "a" * 64,
+            chart_oci_url=lambda _key: "oci://cr.example/soperator/helm-soperator-fluxcd",
         )
     )
     monkeypatch.setattr(cli, "resolve_soperator_source", lambda *a, **kw: object())

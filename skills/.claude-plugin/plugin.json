@@ -25,6 +25,7 @@
     "./create-learning-course",
     "./create-pr",
     "./design",
+    "./diskspace-freeup",
     "./frontend-project",
     "./github-issues",
     "./github-report",

@@ -140,6 +140,41 @@ def active_workers(
     return result
 
 
+class FastReadinessNotSettled(RuntimeError):
+    """A live Slurm observation that a restarting slurmd or controller reconfigure can cause."""
+
+
+_SETTLE_SECONDS = 180.0
+_SETTLE_POLL_SECONDS = 5.0
+
+
+def settled_smoke_groups(
+    observe: Callable[[], tuple[Mapping[str, bool], str, str]],
+    *,
+    values: Mapping[str, Any],
+    timeout_seconds: float = _SETTLE_SECONDS,
+    poll_seconds: float = _SETTLE_POLL_SECONDS,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> list[dict[str, Any]]:
+    """Derive smoke groups once live registration and partition membership agree.
+
+    Admission opens right after scheduling is restored, when slurmd may still be
+    re-registering. Only that transient view is re-read, for a bounded window; every
+    other rejection, and the last transient one at the deadline, is raised unchanged.
+    """
+
+    deadline = clock() + timeout_seconds
+    while True:
+        workers, nodes, partitions = observe()
+        try:
+            return smoke_groups(workers, nodes, partitions, values=values)
+        except FastReadinessNotSettled:
+            if clock() >= deadline:
+                raise
+        sleep(poll_seconds)
+
+
 def verify_registered_workers(workers: Mapping[str, bool], nodes: str) -> dict[str, dict[str, str]]:
     """Prove active registration while maintenance still owns scheduling.
 
@@ -174,7 +209,9 @@ def verify_registered_workers(workers: Mapping[str, bool], nodes: str) -> dict[s
             }
             or row.get("SlurmdStartTime", "Unknown") in {"Unknown", "None", "N/A"}
         ):
-            raise RuntimeError(f"Fast readiness worker {name} is not registered and responsive")
+            raise FastReadinessNotSettled(
+                f"Fast readiness worker {name} is not registered and responsive"
+            )
     return {name: live_nodes[name] for name in workers}
 
 
@@ -218,7 +255,9 @@ def smoke_groups(
             )
         )
         if not available:
-            raise RuntimeError(f"Fast readiness worker {name} has no enabled ordinary partition")
+            raise FastReadinessNotSettled(
+                f"Fast readiness worker {name} has no enabled ordinary partition"
+            )
         groups[(available[0], gpu)].append(_name(name))
     return [
         {"partition": partition, "gpu": gpu, "workers": members}

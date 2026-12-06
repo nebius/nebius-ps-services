@@ -80,6 +80,7 @@ def _project_cache_file(relative: Path) -> bool:
             return relative.suffix == ".json" and relative.name.startswith(
                 (
                     "soperator-release-",
+                    "soperator-operation-completion-",
                     "soperator-recovery-",
                     "soperator-upgrade-",
                     "soperator-slurm-",

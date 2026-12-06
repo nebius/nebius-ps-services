@@ -240,6 +240,9 @@ jobs:
           python -B global-context-management/scripts/test-trusted-runtime.py
           python -B config-codex/scripts/test-check-local-idempotency.py CheckLocalIdempotencyTest.test_modified_installed_audit_code_never_executes
 
+      - name: Verify disk cleanup safety
+        run: python -B -m unittest discover -s diskspace-freeup/scripts -p 'test_*.py' -v
+
   verify:
     needs: [merge-inputs]
     name: Skills project specs

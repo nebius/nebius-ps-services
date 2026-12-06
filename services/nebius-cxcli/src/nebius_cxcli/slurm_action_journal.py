@@ -18,9 +18,7 @@ SLURM_ACTION_REJECTED = "Rejected"
 SLURM_ACTION_INDETERMINATE = "Indeterminate"
 SLURM_ACTION_ADMISSION_CLOSED = "admission-closed"
 SLURM_LOGIN_EXIT_CONFIRMED_VOLUNTARY = "confirmed-voluntary-exit"
-SLURM_LOGIN_EXIT_TIMEOUT_CONTINUATION = (
-    "operator-authorized-continuation-after-involuntary-timeout"
-)
+SLURM_LOGIN_EXIT_TIMEOUT_CONTINUATION = "operator-authorized-continuation-after-involuntary-timeout"
 SLURM_LOGIN_EXIT_DISPOSITIONS = frozenset(
     {
         SLURM_LOGIN_EXIT_CONFIRMED_VOLUNTARY,
@@ -420,9 +418,7 @@ def validate_slurm_action_journal(journal: Mapping[str, Any]) -> None:
             acknowledgement.get("disposition") or SLURM_LOGIN_EXIT_CONFIRMED_VOLUNTARY
         )
         if disposition not in SLURM_LOGIN_EXIT_DISPOSITIONS:
-            raise ValueError(
-                f"Slurm login exit acknowledgement {index} disposition is invalid."
-            )
+            raise ValueError(f"Slurm login exit acknowledgement {index} disposition is invalid.")
         key = (fingerprint, absent_at)
         if key in acknowledgement_keys:
             raise ValueError("Slurm login exit acknowledgements must be unique.")

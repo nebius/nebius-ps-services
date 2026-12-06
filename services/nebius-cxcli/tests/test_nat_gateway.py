@@ -10,6 +10,7 @@ from nebius_cxcli import nat_gateway_deploy as deployment
 from nebius_cxcli.nat_gateway import (
     canonical_routes,
     policy_snapshot,
+    reject_noninteractive_nat_addition,
     terraform_policies,
     validate_nat_config,
 )
@@ -94,6 +95,22 @@ def config(*, owner="external", enabled=True):
         "apps": {"charts": []},
         "version": "v2",
     }
+
+
+def test_noninteractive_nat_addition_is_refused_until_the_wizard_completes_routing():
+    complete = config()
+    reject_noninteractive_nat_addition(complete)
+    reject_noninteractive_nat_addition(complete, ["nat"])
+
+    draft = config()
+    del draft["infra"]["components"][0]["routing"]
+    with pytest.raises(RuntimeError, match="without --no-interactive"):
+        reject_noninteractive_nat_addition(draft)
+    with pytest.raises(RuntimeError, match="Nothing was written"):
+        reject_noninteractive_nat_addition(draft, ["nat"])
+    # A pre-existing row that this command did not add is not this command's refusal.
+    reject_noninteractive_nat_addition(draft, ["other-vm"])
+    reject_noninteractive_nat_addition({"infra": {"components": []}})
 
 
 def test_preserves_custom_routes_and_does_not_mutate_original():
@@ -288,6 +305,20 @@ def test_cross_host_lock_and_conditional_journal_lost_ack():
     second.acquire()
     assert second.value["gateways"]["nat"]["phase"] == "prepared"
     second.release()
+
+
+def test_unlock_reports_whether_a_lock_existed_and_checks_its_owner():
+    transport = MemoryTransport()
+    holder = NatState(transport, "terraform.tfstate")
+    operator = NatState(transport, "terraform.tfstate")
+
+    assert operator.unlock("nobody") is False
+
+    holder.acquire()
+    with pytest.raises(RuntimeError, match="owner changed"):
+        operator.unlock("nobody")
+    assert operator.unlock(holder.owner) is True
+    assert operator.unlock(holder.owner) is False
 
 
 def test_dry_run_never_writes_or_unlocks():
@@ -712,6 +743,34 @@ def test_terraform_detach_uses_historical_route_despite_changed_vpc_input(monkey
     assert target["pending"]["desired"] == "table-original"
 
 
+def test_reactivation_after_detach_to_unset_table_passes_null_override(monkeypatch):
+    from nebius_cxcli.nat_gateway import target_key
+
+    manager, _sdk, record, target, _live, _effects = manager_fixture(
+        monkeypatch, current="", enabled=True, owner="terraform"
+    )
+    intent = copy.deepcopy(manager.rows[0])
+    intent["routing"].pop("enabled")
+    intent["routing"].pop("verification", None)
+    record["intent"] = deployment.fingerprint(intent)
+    # The subnet never had an explicit route table; the completed detach restored that.
+    target["original"] = ""
+    target["installed"] = ""
+    target["pending"] = {"desired": "", "expected": "table-nat", "operation_id": "terraform"}
+    record["targets"] = {target_key(target): target}
+    monkeypatch.setattr(
+        deployment.NatGatewaySDK, "network_cidrs", lambda *a: ["10.0.0.0/8", "172.16.0.0/12"]
+    )
+    monkeypatch.setattr(manager, "_validate_provisioning", lambda *a, **k: None)
+    monkeypatch.setattr(manager, "_prepare_host_identities", lambda *a, **k: None)
+    monkeypatch.setattr(manager, "apply_runtime_inputs", lambda *a, **k: None)
+
+    manager.prepare()
+
+    # Terraform must receive null: the VPC module rejects an empty route table ID.
+    assert manager.overrides == {"network:work": None}
+
+
 def test_last_component_retirement_survives_config_removal(monkeypatch):
     manager, _sdk, record, _target, _live, _effects = manager_fixture(monkeypatch)
     record["phase"] = "detached"
@@ -835,3 +894,21 @@ def test_same_gateway_and_workload_subnet_is_rejected():
     inputs.pop("gateway_subnet_cidr")
     with pytest.raises(ValueError, match="gateway subnet"):
         validate_nat_config(payload)
+
+
+def test_wireguard_guard_refuses_direct_apply_but_admits_explicit_destroy():
+    payload = {
+        "infra": {
+            "components": [
+                {"id": "wireguard-gw", "instance_id": "wireguard-gw", "enabled": True, "access": {}}
+            ]
+        }
+    }
+    cli = NS(terraform_show_json=lambda *a, **kw: {}, _terraform_state_resources=lambda raw: [])
+    paths = NS(infra_dir="fixture")
+    with pytest.raises(RuntimeError, match="WireGuard infrastructure must use render/deploy"):
+        deployment.guard_direct_mutation(cli, payload, paths, {}, initialize=True)
+    # Explicit destroy runs under WireGuard retirement, which owns the journal and absence proof.
+    deployment.guard_direct_mutation(
+        cli, payload, paths, {}, initialize=True, wireguard_retirement=True
+    )

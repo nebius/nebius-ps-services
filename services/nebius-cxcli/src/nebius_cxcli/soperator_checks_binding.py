@@ -26,7 +26,12 @@ def bind_checks_gpu_allocation(
     for node in nodesets:
         if node.get("gpu", {}).get("enabled") is not True:
             continue
-        count = node.get("slurmd", {}).get("resources", {}).get("gpu")
+        resources = node.get("slurmd", {}).get("resources", {})
+        count = resources.get("gpu")
+        # An adopted cluster carries the installed chart's Kubernetes resource name.
+        adopted = resources.get("nvidia.com/gpu")
+        if count is None and isinstance(adopted, str) and re.fullmatch(r"[1-9][0-9]*", adopted):
+            count = int(adopted)
         if type(count) is not int or count <= 0:
             raise ValueError("ActiveChecks require a positive integral GPU count per GPU NodeSet")
         counts.add(count)

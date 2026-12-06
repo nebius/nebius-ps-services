@@ -176,6 +176,7 @@ def finish_installation(cli, paths, generation, *, target_ref, identity, statuse
 
 def prepare_generation(cli, paths, base, *, target_ref, settings):
     from .application_compatibility import refresh_application_manifest
+    from .config_loader import ordered_like
     from .config_model import to_dynamic_payload
     from .deploy_targets import flux_target_dir
     from .generated_manifest import manifest_path_for_generated_dir
@@ -217,7 +218,13 @@ def prepare_generation(cli, paths, base, *, target_ref, settings):
                 raise RuntimeError(
                     "Profiling render would change another App; reconcile it separately first"
                 )
-        source = cli.render_updated_source_payload(to_dynamic_payload(candidate))
+        # The manifest copy went through sorted JSON; keep the operator's key order,
+        # which rendered values such as node-affinity lists follow.
+        source = cli.render_updated_source_payload(
+            ordered_like(
+                to_dynamic_payload(candidate), yaml.safe_load(paths.config_path.read_text())
+            )
+        )
         manifest["render"]["source_config_sha256"] = digest(yaml.safe_load(source))
         manifest["render"]["app_scope"] = "ordinary"
         manifest["render"]["ordinary_files"] = {

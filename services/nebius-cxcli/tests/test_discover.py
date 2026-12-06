@@ -75,6 +75,22 @@ def test_discover_include_all(tmp_path: Path, monkeypatch) -> None:
     }
 
 
+def test_discover_ignores_retained_bundle_generation_configs(tmp_path: Path, monkeypatch) -> None:
+    project_dir = tmp_path / "nebius-deployments" / _TENANT_FOLDER / _PROJECT_FOLDER
+    project_dir.mkdir(parents=True)
+    (project_dir / "config.yaml").write_text(_discover_config_payload(), encoding="utf-8")
+    retained = project_dir / ".nebius-cxcli" / "project-bundle-generations" / "abc123"
+    (retained / "generated").mkdir(parents=True)
+    (retained / "config.yaml").write_text(_discover_config_payload(), encoding="utf-8")
+
+    monkeypatch.chdir(tmp_path)
+    payload = discover_configs(deployments_dir="nebius-deployments", include_all=True)
+
+    assert [row["config"] for row in payload["include"]] == [
+        "nebius-deployments/tenant-name-example/project-name-example/config.yaml"
+    ]
+
+
 def test_discover_without_git_falls_back_to_scan_all(tmp_path: Path, monkeypatch) -> None:
     config_path = tmp_path / "deployments" / _TENANT_FOLDER / _PROJECT_FOLDER / "config.yaml"
     config_path.parent.mkdir(parents=True, exist_ok=True)

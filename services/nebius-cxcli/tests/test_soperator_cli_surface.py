@@ -7609,3 +7609,24 @@ def test_provider_failure_detail_retains_cause_before_long_temporary_path():
     assert "connection reset by peer" in detail
     assert "long-path" not in detail
     assert "\x1b" not in detail
+
+
+def test_upgrade_binds_the_chart_row_to_the_target_release_repository():
+    from types import SimpleNamespace
+
+    from nebius_cxcli import cli
+
+    chart = {"repo": "oci://cr.eu-north1.nebius.cloud/soperator/helm-soperator-fluxcd"}
+    requested = []
+    frozen = SimpleNamespace(
+        snapshot=SimpleNamespace(
+            chart_oci_url=lambda name: (
+                requested.append(name) or "oci://cr.nebius.cloud/soperator/helm-soperator-fluxcd"
+            )
+        )
+    )
+
+    cli._bind_chart_to_release_repository(chart, frozen)
+
+    assert requested == ["umbrella"]
+    assert chart["repo"] == "oci://cr.nebius.cloud/soperator/helm-soperator-fluxcd"

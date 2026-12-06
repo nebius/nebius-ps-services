@@ -1212,18 +1212,23 @@ class CampaignNativeTransitionStore:
     path: Path
     intent: SoperatorUpgradeCampaignIntent
 
-    def _active_receipt(self) -> SoperatorUpgradeCampaignReceipt:
+    def _active_receipt(self, *, restoring: bool = False) -> SoperatorUpgradeCampaignReceipt:
         receipt = load_campaign_receipt(self.path)
         if receipt is None or receipt.intent_sha256 != self.intent.digest:
             raise RuntimeError("Native graph retirement lost its campaign identity")
-        if receipt.status != "active" or receipt.maintenance != "active":
+        allowed = {"active", "restoring"} if restoring else {"active"}
+        if receipt.status != "active" or receipt.maintenance not in allowed:
             raise RuntimeError("Native graph retirement requires active campaign maintenance")
         return receipt
 
     def read(self) -> Mapping[str, object] | None:
         from .soperator_graph_transition import campaign_transition_checkpoint
 
-        payload = campaign_transition_checkpoint(self._active_receipt().maintenance_evidence)
+        # Restoring maintenance republishes the check policy, which rereads the
+        # checkpoint; only writing a retirement needs maintenance still active.
+        payload = campaign_transition_checkpoint(
+            self._active_receipt(restoring=True).maintenance_evidence
+        )
         return dict(payload) if payload is not None else None
 
     def write(self, payload: Mapping[str, object]) -> None:

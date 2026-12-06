@@ -7721,5 +7721,52 @@ checkpoints; enrollment rejection; existing release and reconciliation suites.
 Separate source, installed runtime and live publication evidence.
 
 <!-- /REQUIREMENT: REQ-102 -->
+<!-- REQUIREMENT: REQ-103 status=active priority=P0 type=feature -->
+### REQ-103: Manually invoked safe disk cleanup
+
+#### User Story
+
+Developers on macOS and Linux need an explicit disk cleanup skill that frees
+verified disposable storage without disturbing current projects, agent sessions,
+configured MCP tools or required recovery evidence.
+
+#### Acceptance Criteria
+
+- AC-001: Explicit invocation always reviews candidates and cleans proven safe
+  classes; 50 GB available is a warning, not an invocation or cleanup gate.
+- AC-002: Help is tool-free and report-only performs no cleanup. Native Codex
+  and Claude metadata disable implicit invocation.
+- AC-003: Cleanup ranks caches, unused Docker data and finished-work artifacts
+  before agent histories. Preserve task-state summaries and active or paused work.
+- AC-004: Unknown safety remains protected. Verified-inactive unique history
+  and unfamiliar cleanup classes require an exact disposition decision.
+- AC-005: Revalidate identities, dependencies, ownership, quiescence and full
+  native-operation effects; reject unsafe links, mounts and stale evidence.
+- AC-006: Report observed free-space changes separately from allocation estimates.
+  Install only the new skill without changing existing hooks or skills.
+
+#### Negative Criteria
+
+- NC-001: No scheduler, blanket cache/Docker deletion, automatic process stops,
+  forced lock removal, system-storage deletion or automatic session deletion.
+- NC-002: Age, names, missing open files or a user approval alone do not prove safety.
+- NC-003: Do not embed personal paths, historical IDs or secret config contents.
+
+#### Validation Method
+
+Validate native invocation controls, catalog integration and source/install parity.
+
+#### Test Method
+
+Use disposable filesystem fixtures and mocked native responses on macOS and Linux;
+exercise stale targets, mount boundaries, dependency holds and partial failure.
+
+#### Evaluation Method
+
+Keep static, installation, native trigger and comparative quality evidence separate;
+unavailable native evidence is not a pass. Never test deletion on real user data.
+
+<!-- /REQUIREMENT: REQ-103 -->
+
 <!-- maintain-project-specs:requirements:end -->
 <!-- markdownlint-enable MD001 MD024 -->

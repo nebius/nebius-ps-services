@@ -69,6 +69,7 @@ from .soperator_adapter import (
     compile_upstream_soperator_values,
     render_soperator_adapter_documents,
     render_soperator_monitoring_dashboard_documents,
+    require_reviewed_soperator_monitoring_dashboards,
     soperator_monitoring_dashboards_require_post_flux,
 )
 from .soperator_checks_login import bind_checks_login
@@ -1075,6 +1076,11 @@ def _configured_app_release_specs(
                             source_root=Path(source_dir),
                         )
                     else:
+                        require_reviewed_soperator_monitoring_dashboards(
+                            values_node,
+                            release=release_snapshot,
+                            source_root=Path(frozen.source.source_dir),
+                        )
                         soperator_post_flux_docs = []
                     from .soperator_release_graph import render_soperator_release_graph
 

@@ -902,6 +902,35 @@ def create_service_account_auth_public_key(
         _close_sdk(sdk)
 
 
+def delete_service_account_auth_public_key(
+    *,
+    auth_public_key_id: str,
+    profile: str | None,
+    endpoint: str | None,
+    config_file: Path | None,
+) -> None:
+    """Revoke one superseded authorized key; an already absent key is success."""
+
+    sdk = _init_sdk(
+        profile=profile,
+        endpoint=endpoint,
+        config_file=config_file,
+        prefer_operator_auth=True,
+    )
+    try:
+        from nebius.api.nebius.iam.v1 import AuthPublicKeyServiceClient
+
+        _delete_operation_credential(
+            kind="auth-public-key",
+            resource_id=auth_public_key_id,
+            auth_keys=AuthPublicKeyServiceClient(sdk),
+            access_keys=None,
+            static_keys=None,
+        )
+    finally:
+        _close_sdk(sdk)
+
+
 def service_account_auth_public_key_ids_by_description(
     *,
     project_id: str,

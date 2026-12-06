@@ -131,6 +131,7 @@ def test_install_readiness_callback_waits_before_strict_restoration_guard(tmp_pa
         "checks_execution": runner,
         "parent_owns_checks": False,
         "fast_deploy": False,
+        "source_checks": None,
         "_worker_registration": lambda: calls.append("slurm") or {},
     }
     exec(

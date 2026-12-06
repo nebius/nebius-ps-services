@@ -24,6 +24,7 @@ from .mk8s_gpu import (
     resolve_mk8s_gpu_app_selection,
 )
 from .mysterybox_eso import EXTERNAL_SECRETS_APP_ID, normalize_mysterybox_eso_project_settings
+from .nat_gateway import reject_noninteractive_nat_addition
 from .observability import (
     materialize_observability_infra_values,
     resolve_observability_app_selection,
@@ -743,6 +744,7 @@ class ComponentAdditionWorkflow:
                     infra_entries=infra_entries,
                     provider_lookup=provider_lookup,
                 )
+                reject_noninteractive_nat_addition(next_payload, added_infra_instances)
             gpu_app_selection = resolve_mk8s_gpu_app_selection(
                 next_payload,
                 selected_app_ids=selected_apps,

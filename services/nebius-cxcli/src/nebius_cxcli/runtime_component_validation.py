@@ -967,7 +967,11 @@ def _validate_grafana_replicas(
         if not isinstance(values, Mapping):
             continue
         replicas = _coerce_int(values.get("replicas"), default=1)
-        if replicas <= 1 or _grafana_uses_shared_database(values):
+        if (
+            replicas <= 1
+            or _grafana_uses_shared_database(values)
+            or _grafana_uses_managed_database(payload, row)
+        ):
             continue
         instance_id = component_instance_id(row)
         label = component_id
@@ -979,6 +983,38 @@ def _validate_grafana_replicas(
             "mysql, postgres, or postgresql. The bundled managed installation "
             "uses the PostgreSQL component; SQLite cannot be shared by replicas."
         )
+
+
+def _grafana_uses_managed_database(payload: Mapping[str, Any], row: Mapping[str, Any]) -> bool:
+    """Whether render will bind this Grafana row to the bundled PostgreSQL component.
+
+    The managed installation injects the database settings at render time and
+    rejects explicit overrides, so the authored values never name a database.
+    Source rows identify their cluster target by ``instance_id``; rendered rows
+    also carry ``target_ref``.
+    """
+    from .deploy_targets import app_chart_target_ref
+    from .grafana_database import database_component_id
+
+    database_id = database_component_id()
+    apps = payload.get("apps")
+    charts = apps.get("charts") if isinstance(apps, Mapping) else None
+    if not database_id or not isinstance(charts, list):
+        return False
+
+    def target(chart: Mapping[str, Any]) -> str:
+        return app_chart_target_ref(chart) or component_instance_id(chart)
+
+    wanted = target(row)
+    matches = [
+        chart
+        for chart in charts
+        if isinstance(chart, Mapping)
+        and bool(chart.get("enabled", False))
+        and component_type_id(chart) == database_id
+        and target(chart) == wanted
+    ]
+    return bool(wanted) and len(matches) == 1
 
 
 def _grafana_uses_shared_database(values: Mapping[str, Any]) -> bool:

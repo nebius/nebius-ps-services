@@ -136,6 +136,7 @@ def test_auth_check_distinguishes_readable_keys_from_administrator_capabilities(
     monkeypatch.setattr(
         tailscale_cli, "load", lambda *_: (None, None, NS(project_dir=tmp_path), value)
     )
+    monkeypatch.setattr(tailscale_cli, "prepare_backend", lambda *_: None)
     monkeypatch.setattr(tailscale_config, "secret", lambda *_args, **_kwargs: "tskey-auth-test")
     emitted = []
     monkeypatch.setattr(tailscale_cli, "emit", lambda result, _json: emitted.append(result))

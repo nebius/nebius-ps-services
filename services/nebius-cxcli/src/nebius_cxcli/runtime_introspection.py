@@ -225,7 +225,7 @@ def _module_dir_from_probe_manifest(tmp_root: Path, module_source: str = "") -> 
                 if not candidate.is_absolute():
                     candidate = (tmp_root / candidate).resolve()
                 if candidate.exists() and candidate.is_dir():
-                        return candidate
+                    return candidate
 
     fallback = tmp_root / ".terraform" / "modules" / "probe"
     module_subdir = _git_module_source_subdir(module_source)
@@ -240,9 +240,7 @@ def _module_dir_from_probe_manifest(tmp_root: Path, module_source: str = "") -> 
 
 def _terraform_init_failed_only_for_missing_required_probe_args(output: str) -> bool:
     error_titles = [
-        line.strip()
-        for line in output.splitlines()
-        if line.strip().startswith("Error:")
+        line.strip() for line in output.splitlines() if line.strip().startswith("Error:")
     ]
     return bool(error_titles) and all(
         title == "Error: Missing required argument" for title in error_titles

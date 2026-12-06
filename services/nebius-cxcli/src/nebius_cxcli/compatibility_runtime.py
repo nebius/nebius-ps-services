@@ -13,6 +13,18 @@ from .component_sources import TFModuleSource, load_component_sources
 from .runtime_config import to_plain_data
 
 
+def _observed_kubernetes_minor(target: Mapping[str, Any]) -> str:
+    """An adopted cluster has no desired platform before its first upgrade."""
+    inventory = target.get("inventory")
+    groups = inventory.get("node_groups") if isinstance(inventory, Mapping) else None
+    minors = {
+        kubernetes_minor(str(group.get("labels", {}).get("nebius.com/node-version") or ""))
+        for group in (groups.values() if isinstance(groups, Mapping) else ())
+        if isinstance(group, Mapping) and isinstance(group.get("labels"), Mapping)
+    } - {""}
+    return minors.pop() if len(minors) == 1 else ""
+
+
 def selected_inventory(config: Any, *, matrix: Mapping | None = None) -> list[dict[str, Any]]:
     payload = to_plain_data(config)
     if not isinstance(payload, Mapping):
@@ -31,7 +43,9 @@ def selected_inventory(config: Any, *, matrix: Mapping | None = None) -> list[di
         if row.get("enabled") and row.get("id") == "mk8s"
     }
     for target in cluster_rows(payload):
-        version = target.get("desired_platform", {}).get("kubernetes_version")
+        version = target.get("desired_platform", {}).get(
+            "kubernetes_version"
+        ) or _observed_kubernetes_minor(target)
         if version:
             kubernetes[str(target.get("instance_id") or target.get("id"))] = str(version)
     inventory: list[dict[str, Any]] = []
@@ -178,6 +192,52 @@ def assess_config(
     )
     require_admitted(report)
     return report
+
+
+def require_node_group_admission_inputs(config: Any) -> None:
+    """Reject MK8s node groups that render-time and deploy-time admission cannot evaluate.
+
+    Admission needs an explicit OS and platform per node group. Checking here lets
+    ``validate`` report it before a render whose bundle would then be refused.
+    """
+    from .mk8s_node_groups import iter_node_groups
+
+    payload = to_plain_data(config)
+    infra = payload.get("infra") if isinstance(payload, Mapping) else None
+    components = infra.get("components") if isinstance(infra, Mapping) else None
+    for row in components if isinstance(components, list) else []:
+        if not isinstance(row, Mapping) or row.get("id") != "mk8s" or not row.get("enabled"):
+            continue
+        for group in iter_node_groups(row.get("inputs", {})):
+            missing = [name for name in ("os", "platform") if not getattr(group, name)]
+            if missing:
+                raise ValueError(
+                    f"MK8s {component_instance_id(row)} node group {group.key} requires an "
+                    f"explicit {' and '.join(missing)} for compatibility admission; set "
+                    f"inputs.node_groups.{group.key}.{missing[0]}"
+                )
+
+
+def require_mk8s_cluster_names(config: Any) -> None:
+    """Reject an enabled MK8s row whose cluster has no name.
+
+    The MK8s module requires ``cluster.cluster_name``; without this check the project
+    validates and renders, and the omission only surfaces at the Terraform plan.
+    """
+    payload = to_plain_data(config)
+    infra = payload.get("infra") if isinstance(payload, Mapping) else None
+    components = infra.get("components") if isinstance(infra, Mapping) else None
+    for row in components if isinstance(components, list) else []:
+        if not isinstance(row, Mapping) or row.get("id") != "mk8s" or not row.get("enabled"):
+            continue
+        inputs = row.get("inputs")
+        cluster = inputs.get("cluster") if isinstance(inputs, Mapping) else None
+        name = cluster.get("cluster_name") if isinstance(cluster, Mapping) else None
+        if not str(name or "").strip():
+            raise ValueError(
+                f"MK8s {component_instance_id(row)} requires a cluster name; set "
+                "inputs.cluster.cluster_name"
+            )
 
 
 def materialize_selection(payload: dict[str, Any]) -> None:

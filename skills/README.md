@@ -68,7 +68,7 @@ See [Implement](implement/README.md) and
 
 ## Skill Catalog
 
-The catalog contains 59 flat skill folders with shared execution instructions,
+The catalog contains 60 flat skill folders with shared execution instructions,
 native invocation controls, and separate standard, host and distribution checks.
 Stateful workflows use the selected host's private home, identity and hook
 adapters. Read the [executing-agent contract](global-context-management/references/agent-hosts.md)
@@ -120,6 +120,7 @@ Plugin invocation uses `/skills:skill-name`; local Claude skills use
 | `config-claude` | Explicit only | Reconcile native Claude instructions, settings, roles, shared hooks and private task state; preserve personal configuration and offer selected MCP integrations, including Nebius Docs, and recovery. |
 | `config-codex` | Explicit only | Configure a public-safe local Codex home setup, including global policy, selected MCP integrations such as Nebius Docs, hooks, task-state layout, custom read-only agents, owner-correct repo-guard recovery, and validation. |
 | `install-grafana-mcp-for-nebius` | Explicit only | Install Nebius Grafana MCP with a pinned human CLI profile, private identity binding, protected token cache, and enforced read-only tools. |
+| `diskspace-freeup` | Explicit only | Inspect and reclaim proven disposable local storage on macOS and Linux; protect projects, MCP tools and agent history. |
 | `nosleep4mac` | Explicit only | Converge one per-user macOS LaunchAgent that keeps the logged-in Mac awake on AC power, including while its screen is locked. |
 
 ### Git, Pull Requests, and Publishing
@@ -1115,6 +1116,20 @@ External Grafana
 service-account/static-key setup remains separate. Routine observability
 questions are handed to `nebius-grafana-query`; the installer retains no second
 query path.
+
+### `diskspace-freeup`
+
+Use `$diskspace-freeup` for an on-demand ranked review and safe cleanup on macOS
+or Linux. It always reviews candidates; 50 GB free is a warning rather than a
+cleanup gate. Proven unused caches and disposable finished-work artifacts can
+be cleaned automatically. Unique inactive backups need a disposition decision;
+unknown safety, active projects, MCP dependencies and task summaries stay protected.
+Chat histories are last-resort, explicitly approved native operations.
+
+Use `$diskspace-freeup --report-only` for inspection without mutations, or
+`$diskspace-freeup --help` for tool-free usage. No background cleanup or changes
+to Global Context Management are installed. See the
+[skill contract](diskspace-freeup/SKILL.md) and its conditional references.
 
 ### `nosleep4mac`
 

@@ -217,6 +217,23 @@ def _ssh_allowed_cidr_command(request: SshJumphostAllowedCidrRequest) -> list[st
     )
 
 
+_LOCKOUT_REFUSAL_MARKERS = (
+    "refusing to remove every SSH source CIDR",
+    "refusing to apply an empty SSH source CIDR list",
+)
+
+
+def _lockout_refusal_detail(error: subprocess.CalledProcessError) -> str | None:
+    """Recognize the VM helper's fixed lockout refusal without reflecting remote output."""
+    stderr = error.stderr if isinstance(error.stderr, str) else ""
+    if any(marker in stderr for marker in _LOCKOUT_REFUSAL_MARKERS):
+        return (
+            "the jump host refused to remove its last allowed SSH source CIDR to avoid lockout. "
+            "Add a replacement CIDR first; the allowlist was not changed."
+        )
+    return None
+
+
 def update_ssh_jumphost_allowed_cidrs(
     request: SshJumphostAllowedCidrRequest,
     *,
@@ -238,7 +255,7 @@ def update_ssh_jumphost_allowed_cidrs(
             timeout=120,
         )
     except subprocess.CalledProcessError as exc:
-        detail = ssh_failure_detail(exc)
+        detail = _lockout_refusal_detail(exc) or ssh_failure_detail(exc)
         message = (
             f"SSH jump-host allowed CIDR operation failed for {request.component.label} "
             f"at {request.public_ip}"

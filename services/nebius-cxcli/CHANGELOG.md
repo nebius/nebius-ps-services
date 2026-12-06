@@ -6,6 +6,266 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Let `destroy --target` remove a cluster whose shared filesystems are kept.
+  The provider reports which nodes mount each filesystem
+  (`status.read_write_attachments`); that list changes as nodes come and go,
+  and destroy treated it as "Unrelated or identity-changing Terraform drift"
+  on the retained filesystems. Attachment lists are now ignored like other
+  provider bookkeeping, in the preview and in the final state check; any
+  other change to a retained resource still stops the destroy.
+
+- Let `destroy --target` remove a cluster that has a compatibility version-set
+  selection. `soperator upgrade` records the selection under
+  `compatibility.targets.<cluster>`; destroy removed the cluster row but kept
+  the selection, so its own cleaned configuration failed validation with
+  "Unknown compatibility target" and nothing could be destroyed. The
+  selection is now removed together with the cluster.
+
+- Make an interrupted coordinated Soperator deployment resumable. The campaign
+  is admitted against the configuration observed on the cluster before any
+  change, but that snapshot lived only in the running process. After a
+  failure partway through, every rerun stopped with "Recovery has no
+  authoritative source generation", leaving the cluster in Slurm maintenance.
+  The snapshot is now saved with the active plan and restored on recovery.
+
+- Deliver the Soperator 4.1.18 monitoring dashboards through the reviewed
+  post-Flux path, and refuse an unreviewed dashboard chart at render. The
+  official dashboard chart joins a document separator to the next manifest
+  (`---apiVersion`), which Flux Helm rejects; the reviewed digest set ended at
+  4.1.11, so a 4.1.18 upgrade failed with `InstallFailed` only after the
+  cluster campaign had started. Render now checks the frozen template and
+  stops with the chart digest when a release with this defect is not reviewed.
+
+- Carry only authored overrides, not the installed release's defaults, into a
+  Soperator upgrade. Deploy rebuilds the installed configuration from live
+  values, which are the release defaults merged with the overrides; it copied
+  the whole observability and kruise blocks back as authored intent. Rendering
+  that against a newer release pinned the old release's chart versions, image
+  tags and registries, and the release freeze stopped with "upstream
+  HelmRelease ... has no unambiguous frozen artifact". The rebuilt
+  configuration now subtracts the installed release's verified defaults.
+
+- Stop the deploy planner from scheduling every node group for replacement
+  during a Soperator upgrade. It compared the groups read back from the
+  provider with the authored ones field by field, so provider-filled defaults
+  (the `<cluster>-<key>` name, the cluster subnet, empty or zero members of
+  `boot_disk` and `reservation`) looked like hardware changes. The resulting
+  "retire" stage had no node groups left and was refused by strict
+  validation. Only an authored change of shape or placement now replaces a
+  group.
+
+- Move the Soperator chart row to the target release's repository during
+  `soperator upgrade`. Upstream moved the umbrella chart from the regional
+  registry (4.1.5) to `cr.nebius.cloud` (4.1.18); the upgrade wrote only the
+  new version, so its own pre-render validation rejected the row with "must
+  use the official upstream OCI repository" before any cluster change. The
+  deploy-time comparison against the installed release likewise now uses the
+  installed release's repository.
+- Let a deploy that changes the Soperator release or node groups compare
+  against the installed release. That comparison renders into a staging
+  directory and then applied the published-path ownership check to it, so it
+  always stopped with "Generated deploy target Flux directory does not match
+  its canonical target ownership path".
+- Stop a reordered node-group list from blocking a Soperator release or
+  node-group change. `soperator profiling install` rewrote `config.yaml` from
+  a key-sorted copy, which reordered the node groups and, with them, a
+  node-affinity list in the rendered values; the next upgrade then stopped
+  with "Current Soperator source cannot be reproduced from observed values and
+  storage". Profiling now keeps the authored key order, deploy rebuilds the
+  installed configuration in that order, and the comparison treats a label
+  selector's `values` as the unordered set Kubernetes defines.
+- Resolve `soperator upgrade --to-gpu-stack-preset auto` when Nebius offers a
+  floating preset. The provider now returns `nvidia-latest` beside `cuda13.0`;
+  automatic selection called that order ambiguous and stopped the documented
+  command. It now picks the newest versioned preset and never a floating
+  alias; it still refuses when no offered value carries a version.
+
+- Check the real Jail storage objects in Soperator acceptance. The storage
+  snapshot always looked for `jail-pvc`, `jail-pv` and DaemonSet `jail-mount`;
+  an install whose rootfs lives in active/passive slots has none of them, so
+  `acceptance-test smoke --suite slurm` and `benchmark --suite slurm-nccl`
+  waited out the readiness timeout and failed although every Slurm check
+  passed. It now inspects the active slot's PVC and PV and the adapter mount
+  DaemonSet.
+
+- Correlate nodes of cxcli-created Soperator clusters in `soperator discover`.
+  Their `nebius.com/node-group` label holds the node-group key (`system`),
+  not the provider group name (`<cluster>-system`), so every node matched by
+  group ID was then rejected as contradictory and the report ended `partial`
+  with exit 1. The key form is now accepted when the group ID matches.
+
+- Let a Soperator install finish its Flux readiness wait. cxcli keeps the
+  Soperator namespace HelmRelease suspended on purpose; helm-controller
+  acknowledges that patch but publishes no new conditions for a suspended
+  release, so the wait read its `Ready` condition as stale, stayed at 50/51
+  Ready, and timed out. The wait and the release-graph check now share one
+  rule: a release the graph declares suspended keeps its last `Ready`
+  condition once the controller has observed the suspension.
+- Give fast-profile ordinary-user admission a bounded settle window. The
+  check ran once, right after scheduling was restored, and failed a healthy
+  install or upgrade when slurmd was still re-registering. It now re-reads
+  that transient view for up to three minutes; every other rejection still
+  fails immediately.
+- Require an MK8s cluster name in `validate`. A project without
+  `inputs.cluster.cluster_name` validated and rendered, then failed at the
+  Terraform plan.
+- Warn in `validate` and `render` when a Soperator project has hand-edited
+  node-group scale or shape fields that the profile regenerates, and name the
+  profile inputs to change instead. The edits were dropped without notice.
+- Explain a deploy that changes the Soperator release or node groups while an
+  earlier install or maintenance operation is unfinished. The live partitions
+  are still fenced `State=DOWN`, and deploy stopped at "Observe Soperator
+  cluster state" with an unrelated fast-readiness partition error. It now says
+  to finish the earlier operation with its original configuration first.
+
+- Name the MK8s cluster in non-interactive `soperator create`. The guided
+  wizard asks for it, but headless creation left `cluster_name` unset; the
+  project validated and rendered, then failed at the Terraform plan. Headless
+  creation now defaults it to the cluster instance ID.
+
+- Fix non-interactive `soperator create`, which failed with "Soperator
+  admission requires a target and desired stage" because the new source row has
+  no rendered target reference yet. Its progress lines also no longer print raw
+  console markup such as `[cyan]...[/cyan]`.
+
+- Check MK8s GPU stack compatibility during `validate`. An incompatible
+  `gpu_stack_preset` for the selected platform, OS and Kubernetes version
+  previously passed validation and rendering and was only reported by the
+  deploy preflight.
+
+- Accept the configuration written by `grafana install` in `validate`. Managed
+  Grafana runs replicas on the bundled PostgreSQL component, bound at render
+  time; the replica rule only recognized an explicit database setting, which
+  managed mode forbids, and rejected the project.
+
+- Let `destroy --target` complete for a cluster inside a Terraform-managed VPC.
+  Creating or deleting the cluster makes the provider bump the network's
+  `resource_version` and `updated_at`; the preview drift check and the final
+  remaining-resource comparison now ignore exactly those bookkeeping fields when
+  the identity is unchanged. Any authored, identity, unknown or deletion drift
+  outside the reviewed inventory still stops the destroy.
+
+- Stop `flux destroy` from leaving a namespace terminating forever. It now
+  deletes releases before namespaces and releases VictoriaMetrics operator
+  finalizers on resources orphaned by that uninstall, instead of deleting
+  everything at once and timing out after 15 minutes.
+
+- Keep observability ingestion reports out of the project generation snapshot,
+  like other validation runtime reports. A protected lifecycle such as
+  `migrate node-group` otherwise invalidated its own authority check as soon as
+  its validation step wrote that report.
+
+- Stop `migrate node-group` from writing a reservation onto CPU replacement
+  node groups. The MK8s module accepts reservations only on GPU groups, so CPU
+  migrations failed Terraform validation after the config had been rewritten.
+
+- Fix `migrate node-group --execute` failing at its first Terraform stage with
+  "Terraform saved plan must be inside the rendered infra directory". Migration
+  plans now use the same private location under the rendered infra directory as
+  deployment plans.
+
+- Record a target's rendered and imported Grafana dashboards when deployment
+  accepts its app baseline. After `grafana import`, later protected lifecycle
+  renders such as `migrate node-group` failed permanently with "Ordinary app
+  artifacts changed before lifecycle render" because no deploy could refresh it.
+
+- Stop `migrate node-group` from requiring quota for an additional Managed
+  Kubernetes cluster. The replacement node group joins the existing cluster, so
+  an unset or exhausted cluster-count limit no longer blocks the migration.
+
+- Fix `upgrade node-template`, including `--dry-run`, failing after printing
+  its plan with "CompatibilityMatrixOsSummary is not JSON serializable". Nested
+  provider compatibility rows are now serialized fully before hashing.
+
+- Let `upgrade helm-chart` proceed for OCI charts installed through Flux. The
+  live release version carries a `+<digest>` build suffix that was compared
+  literally and rejected as differing from the frozen upgrade source.
+
+- Name the project's own `generated/` bundle in `flux apply` output. The
+  applied-from line and the suggested `flux bootstrap` command pointed at a
+  private staging copy that is removed when the command ends.
+
+- Prepare existing canonical backend credentials before `flux apply` and
+  `upgrade helm-chart` observe their targets. Observation read Terraform outputs
+  first and failed with "No valid credential sources found" unless the
+  credentials were already exported. Preview mode still never creates them.
+
+- Fix the observability collector handover for bundles with more than one Helm
+  repository. It parsed the multi-document `helm-repositories.yaml` as a single
+  document and failed the deployment with a YAML stream error.
+
+- Honor `--skip-validation` and `--skip-validations` in the deployment access
+  preflight for optional checks. A skipped optional observability check no
+  longer still demands the managed Grafana operator profile. Required delivery
+  checks on ordinary MK8s targets remain unskippable.
+
+- Report MK8s node groups without an explicit OS or platform during `validate`.
+  They previously passed validation and rendering, then failed compatibility
+  admission in `validate-generated` and `deploy`.
+
+- Suggest a Kubernetes service CIDR that fits the selected subnet pool when the
+  MK8s networking preflight rejects one. The fixed `/20` example could equal
+  the rejected value.
+
+- Destroy and retire Tailscale gateways attached to a planned VPC component.
+  Retirement required literal network and subnet IDs in the configuration and
+  failed with `'subnet_id'`; it now uses the IDs recorded at deployment and
+  explains when they cannot be resolved.
+
+- Report an absent lock plainly in `tailscale recover --lock-owner` instead of a
+  raw Object Storage `NoSuchKey` error.
+
+- Make `tailscale status`, `doctor`, `auth check`, `policy`, `routes approve`,
+  `verify` and `recover` prepare canonical project credentials before reading
+  Terraform outputs or Object Storage journals. They previously failed with
+  Object Storage credential errors unless another command had exported them.
+
+- Name Tailscale, and its own `tailscale auth configure --ssh-private-key-file`
+  setting, when a gateway's management SSH key cannot be selected. The shared
+  check previously reported a NAT problem and suggested `--ssh-private-key`,
+  which Tailscale deployment does not use.
+
+- Report `nat-gateway unlock` truthfully when no lock exists. It previously
+  printed that a matching lock was released even with nothing to release.
+
+- Reactivate NAT routing after a detach on subnets that never had an explicit
+  route table. The staged override now passes an unset value instead of an
+  empty table ID, which the VPC module rejected during planning.
+
+- Fix NAT gateway first-boot security bootstrap on images where sshd is already
+  running. Stopping `ssh.service` for the IPv4-only socket removed `/run/sshd`,
+  so the effective-policy check failed until the next login, cloud-init ended in
+  error and deployment reported failed SSH/bootstrap readiness. The module's
+  guest script now restores the directory before verifying policy.
+
+- Wait for a newly created NAT gateway to accept SSH before its readiness
+  check. The first deployment no longer fails while the VM is still booting; the
+  bounded port probe sends no credentials, so it cannot consume the guest's
+  failed-login limit. `nat-gateway status` keeps its immediate single check.
+
+- Allow a first deployment that creates the VPC and its NAT gateway together.
+  The NAT address-space check now accepts provider-computed block controls on a
+  private pool that the plan creates without authoring them, and uses the API
+  defaults. Unknown CIDRs, pool updates and replacements remain unresolved.
+
+- Refuse `--no-interactive` NAT gateway additions in `create` and
+  `component add` before writing anything. NAT routing needs the guided wizard's
+  reviewed route snapshots; the previous draft row made `config.yaml` unloadable,
+  which blocked later component commands, including removing that row.
+
+- Explain the SSH jump-host lockout guard. Removing the last allowed source CIDR
+  now reports that the host refused the change and asks for a replacement CIDR
+  first, instead of a generic SSH exit status. Remote output is still withheld.
+
+- Keep `discover` limited to real project configurations. Retained bundle
+  generations under a project's private `.nebius-cxcli/` state no longer appear
+  as extra deployment matrix entries.
+
+- Let `terraform unlock` clear a stale lock when it is launched through a wrapper
+  shell, task runner or CI step. The local active-writer check now ignores the
+  command's own ancestor processes and still refuses for any other local
+  Terraform or deploy process.
+
 - Normalize terminal styling in create-help assertions while preserving their
   directory and canonical-config contract checks.
 
@@ -223,6 +483,68 @@ All notable changes to this project are tracked here. This changelog follows
 
 ### Fixed
 
+- `destroy --target CLUSTER_ID` now works in a project that also has a WireGuard
+  gateway. The preview plan failed because the retained gateway's journaled
+  bootstrap binding was not supplied to Terraform, and provider-reported
+  assignment status on the retained gateway address, pool and boot disk was
+  treated as unrelated drift. Other state changes on retained resources still
+  stop the destroy.
+
+- `flux bootstrap` no longer fails with Terraform's `Backend initialization
+  required` when run after a completed `deploy`. It now initializes the rendered
+  Terraform directory before reading the cluster ID output, as `flux apply` does.
+
+- `destroy` no longer refuses every project that has an enabled WireGuard gateway
+  with `WireGuard infrastructure must use render/deploy with protected host
+  identities`. Explicit destroy now reaches WireGuard retirement, which retires
+  the connection record, verifies the VM is gone and marks the gateway retained.
+  Direct Terraform apply on a WireGuard project is still refused.
+
+- `auth --recreate` (and automatic runtime-auth rotation) now revokes the
+  replaced service-account authorized key after the new key is cached. The old
+  key previously stayed active, so rotating an exposed key did not invalidate it.
+  A failed revocation is reported with the key ID to delete manually.
+
+- A coordinated Soperator upgrade no longer stops with `config.yaml or generated project state
+  differs from the last durable operation generation` after every stage has reconciled: the
+  completion receipt the upgrade writes just before sealing is lifecycle evidence, so it no longer
+  counts as project drift, and it is kept with the recovery checkpoint.
+- Rerunning an unfinished deployment with different execution options (for example `deploy`
+  with its `1h` job wait timeout after `soperator upgrade`, which defaults to `0s`) now stops and
+  names the original options instead of starting a second attempt beside the one that still owns
+  the maintenance reservation.
+- Rerunning a fast Dev/Test Soperator install that was interrupted after Slurm came up (for
+  example by a network failure in the closing Terraform plan) no longer fails with
+  `Fast readiness worker worker-0 is not schedulable`: the rerun's own maintenance reservation is
+  now released before workers are proven schedulable.
+- A coordinated Soperator upgrade no longer stops before its final readiness segment with
+  `campaign checks target release identity changed`: the final deployment reconcile re-admits the
+  same release under the accepted generation's own request, so the campaign now compares the
+  release artifacts it froze instead of the admission identity.
+- A Soperator upgrade across releases that move a third-party chart to another registry (for
+  example `security-profiles-operator` between 4.1.5 and 4.1.18) no longer fails final
+  verification with `Removed owned resource remains live: ... HelmRepository/...`: after the new
+  release sources are ready, graph-owned chart repositories that no chart references any more are
+  deleted.
+- A coordinated Soperator upgrade with fresh checks no longer stops while releasing maintenance
+  with `Native graph retirement requires active campaign maintenance`: restoring the upstream check
+  schedules may read the retirement checkpoint; only writing a retirement still needs active
+  maintenance.
+- `soperator onboard` completes against a live cluster again. It no longer fails with
+  `'dict' object has no attribute 'client_info'` (adoption no longer bootstraps the Terraform
+  backend from its scaffold), validates the adopted worker topology with the release defaults render
+  adds (including GPU counts stored under the installed `nvidia.com/gpu` resource name), adopts a
+  recorded Fast Dev/Test profile so one-GPU workers stay valid, and renders the cluster handoff
+  without requiring release compatibility evidence, a desired Kubernetes version, or a rendered
+  release values file.
+- Reinstalling the same configuration after `destroy` no longer fails final acceptance with
+  `Accepted protected PV/PVC identity changed before acceptance`, and a later upgrade no longer
+  resumes a checkpoint of the destroyed cluster: `destroy` now retires the local attempt journals
+  of the cluster it removed, not only the latest completion report.
+- Soperator recovery over an already-installed target release no longer waits forever on
+  `required Soperator ActiveChecks are not Available`: Helm leaves an unchanged release alone, so
+  cxcli now converges the checks it quiesced back to the schedule flags the owning HelmRelease
+  declares before the pre-restore readiness wait.
 - Document the minimum Tailscale administrator handoff and the lifecycle steps
   automated through scoped OAuth, keeping company-specific setup outside cxcli.
 - Bind administrator Tailscale key IDs before delivery, preserve started enrollment
