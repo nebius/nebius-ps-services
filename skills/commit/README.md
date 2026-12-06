@@ -68,7 +68,12 @@ and observe a real prompt produce fresh receipt context before publication.
 
 The parent task's authorization can cover a call to this shared skill; users
 need not repeat a standalone commit phrase. Worktree integration delegation
-stays exact; Implement workers use their coordinator's `task-finish` owner.
+stays exact; Implement workers return uncommitted deltas and its primary lead
+uses [native scoped local commits](references/implement-local.md). The same
+installed transaction owner binds a genuine root receipt, finite accepted slice
+IDs, exact native worktree/HEAD and file manifests. Scoped acceptance preserves
+unrelated files and index entries, supports exact-parent candidate merges and
+reconciles interrupted attempts. It adds no public command or execution engine.
 Retained historical SDLC records keep their admission, branch preparation and
 commit ownership constraints. Archived skills are unavailable in this catalog;
 their absence never authorizes ordinary commits over retained claims. The
@@ -177,10 +182,9 @@ Final status report
   ownership or coordination records fail closed
   before staging. Retained historical SDLC claims keep their original commit
   ownership even though their skills are archived.
-- Implement workers and retained historical SDLC worker contracts leave changes
-  uncommitted. The shared
-  coordinator-owned `task-finish` validates assignment identity, scoped changes
-  and evidence before committing. Root commit transactions reject obsolete
+- Implement workers leave changes uncommitted. The primary lead binds and
+  accepts the combined slice through the native Implement route of this owner.
+  Historical SDLC records remain inactive evidence. Root commit transactions reject obsolete
   worker authorization and claim formats without modifying their history.
 
 ## Files
@@ -192,6 +196,8 @@ Final status report
 - `scripts/commit_transaction.py`: Temporary-index preview, one-shot claim,
   locked staging, normal-hook commit, exact recovery verification, and private
   acknowledgement of a reviewed hook-modified direct child.
+- `scripts/implement_local.py`: Finite native Implement slice registrations,
+  exact scoped commits/merges, preservation checks and resumable ownership.
 
 See [private task lifecycle](references/task-lifecycle.md) for the shared protocol.
 
@@ -224,8 +230,6 @@ the owner may establish that baseline only from a live remote head equal to
 the immutable local intake head, before any publication attempt. A different
 remote head remains a reconciliation blocker; non-force and advertised-head
 checks still apply.
-This recovery applies only to ordinary existing branches. Isolated new-PR
-preparation retains its explicit requirement that the remote branch stay absent.
 
 ## Historical transaction administration
 

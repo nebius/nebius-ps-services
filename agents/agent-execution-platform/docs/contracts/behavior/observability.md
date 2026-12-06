@@ -55,7 +55,7 @@ Collection, provisioning, authorization and query enforcement are deterministic 
 
 ## Collection ownership and transport
 
-Use pinned upstream OpenTelemetry SDKs and the Collector Contrib distribution with only reviewed configured receivers/processors/exporters. Use the existing Helmfile release model; an OTel Operator is not required for the baseline. OTLP/HTTP binary Protobuf over verified TLS is the default. OTLP/gRPC is a qualified alternate, without HTTP signal paths. Prometheus remote-write is metrics-only. Existing Prometheus exposition, CRI/JSON logs and required native exporter formats are collection inputs; additional protocols require an explicit reviewed compatibility profile, not arbitrary collector YAML.
+Use pinned upstream OpenTelemetry SDKs and the Collector Contrib distribution with only reviewed configured receivers/processors/exporters. Use independently owned upstream releases delivered through the selected native Helm or Flux owner; an OTel Operator is not required for the baseline. OTLP/HTTP binary Protobuf over verified TLS is the default. OTLP/gRPC is a qualified alternate, without HTTP signal paths. Prometheus remote-write is metrics-only. Existing Prometheus exposition, CRI/JSON logs and required native exporter formats are collection inputs; additional protocols require an explicit reviewed compatibility profile, not arbitrary collector YAML.
 
 For HTTP ingestion, `ServiceBinding.endpoint` is the complete signal-specific URL including the backend's required path; the exporter profile must preserve that path exactly once. Do not append `/v1/metrics`, `/v1/logs` or `/v1/traces` to an already complete URL. A gRPC binding contains the TLS authority without an HTTP signal path. Prometheus remote-write uses its explicit metrics endpoint. Query URLs are separate bindings even when they share a host.
 
@@ -151,7 +151,7 @@ Return the existing `DiagnosticObservation`/evidence objects with source/profile
 
 ## Optional self-hosted HA bundle
 
-The bundle is a separately owned Helmfile composition on a declared existing Kubernetes target; it may be colocated or independently operated. It never provisions a new cluster. Use supplied HA object storage and separate buckets/prefixes/credentials for logs, traces and backups; no single-node object store is implied. The baseline promise is qualified pod/node failure in one cluster; zone or region survival requires independent topology and explicit qualification.
+The bundle is a composition of independently owned upstream releases delivered through the selected native Helm or Flux owner on a declared existing Kubernetes target; it may be colocated or independently operated. It never provisions a new cluster. Use supplied HA object storage and separate buckets/prefixes/credentials for logs, traces and backups; no single-node object store is implied. The baseline promise is qualified pod/node failure in one cluster; zone or region survival requires independent topology and explicit qualification.
 
 | Unit | Starting production profile and contract |
 | --- | --- |

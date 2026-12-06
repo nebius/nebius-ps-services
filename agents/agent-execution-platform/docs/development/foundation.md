@@ -86,13 +86,6 @@ fresh session bootstrap. Safe form text remains in component memory. Reload
 never repeats the rejected mutation, invents a retry key or bypasses current
 authorization. Existing body cancellation and stale-scope fencing remain active.
 
-The project picker exposes each authorized page while keeping the selected
-project available. Shared 401/403 responses clear identity and project displays.
-An unconfirmed project creation retains its original request identity and blocks
-a new submission. An explicit retry uses the same key and body only while the
-server-advertised retry window remains valid; access and page-lifecycle changes
-revoke that retry window.
-
 Project and model-connection lists accept one `limit` from 1 through 100
 (default 50) and one opaque `cursor` of at most 512 characters. Current
 authorization filters the SQL query before bounded retrieval.
@@ -113,10 +106,6 @@ does not claim indexed large-catalog performance qualification.
 
 ## Development and proof
 
-Session resolution evaluates expiry against the database's current clock after
-tenant lock waits and before projecting current access. Transaction-start time
-does not extend session authority while a request waits for a lock.
-
 Use the root and deployment `uv.lock` files and the frontend npm lock. The
 frontend generator owns a separate TypeScript-compatible tool environment;
 application TypeScript remains unchanged. The generated runtime subset retains
@@ -124,10 +113,6 @@ canonical schema definitions and records exact source digests.
 
 The independent `tools/foundation-validation/check.py all` driver copies the
 exact candidate into a private clean checkout and runs the frozen acceptance.
-Each Python component uses its own snapshot-local `.venv`; caller environment
-and pytest selection overrides do not control its dependency sync or proof.
-Deselected required tests fail acceptance. The declared `slow`, `e2e` and
-`external` lanes remain excluded from the default lane.
 Its PostgreSQL fixture creates only labelled, bounded loopback resources and
 protected runtime credential files; it verifies cleanup. The deployment seed
 adapter uses a scoped migration login and writes only declared identity
@@ -186,3 +171,92 @@ records actual outcomes; this document is not a passing receipt.
 - [TanStack Query cancellation](https://tanstack.com/query/latest/docs/framework/react/guides/query-cancellation)
 - [OpenAPI TypeScript generation](https://openapi-ts.dev/node)
 - [Ajv JSON Schema support](https://ajv.js.org/json-schema.html)
+
+## Installed foundation component trial
+
+`python tools/foundation-validation/check.py installed-foundation` captures the
+current scoped candidate once and builds its application and deployment wheels
+before starting any fixture service. It then creates a private consumer outside
+the checkout, uses the frozen application lock for dependencies and test tooling,
+and installs both wheels without dependency resolution or index lookup. Setup
+uses an empty private HOME, explicit public package indexes, disabled UV user
+configuration/keyring lookup and disabled pip configuration. Ambient credential
+environment variables are excluded. The original HOME is restored only after
+installation for existing Docker context and preprepared-image receipts. Deployment
+requirements, markers and requested dependency extras must match the actual
+installed versions. This action does not select the agent-runtime extra.
+
+The consumer tree contains the original foundation and domain-storage oracle files,
+their fixtures, configuration and contract data, including the exact
+`docs/contracts/behavior/web-ui.md` input used for the API's UI contract identity.
+Neither product source tree is copied. Complete package payloads and resources
+must match the retained wheels;
+imports, including already-loaded product modules, must resolve to those installed
+packages. Checks run before allocation and after the trial. Each API child uses
+the same interpreter with isolated mode and independently checks its installed
+origins before serving. Missing bindings never fall back to checkout imports.
+Ordinary source-mode tests and the existing driver actions retain their behavior.
+
+The original case multiset, assertions and independent SQL, pool and S3 checks
+remain the acceptance oracle for this component trial; skipped or missing cases
+fail. Product code provisions roles/grants, migrates schemas, constructs pool and
+object policies, and performs API admission. Fixture identity prerequisites do
+not substitute for these transitions. The issuer remains the existing synthetic
+fixture; this is not external identity-provider qualification.
+
+Prepare the pinned PostgreSQL and domain-service images separately. The trial
+neither builds nor pulls service images. It reuses the existing exact-resource
+cleanup owners. Run native trials with cooperative supervision that allows those
+owners to finish cleanup; a short process force-stop wrapper is unsuitable for
+these external resources. Keep task-specific supervisors outside repository code.
+`ProtocolFixture.close()` independently attempts client and listener cleanup, but
+closes Secret custody only after the API child has stopped and its exact process
+group is absent. A stop, wait or absence-check failure retains both the child and
+custody handles for the existing owner's retry and reports the collected failures.
+An elapsed shutdown timeout does not authorize tearing down a live dependency.
+
+The driver prints a private evidence directory retaining wheel hashes, package
+inventories, safe stage outcomes, original case identities and API origins.
+Temporary build environments, caches, consumer and test tree are removed through
+their owner after success or setup-only failure. Native-stage failure retains the
+private runtime until independent resource reconciliation; do not delete its
+protected files while an owner may still be live. Cancellation forwards to and
+joins the test process before returning. UV/PIP/build caches are private; shared
+environments are not modified.
+Independently verify the recorded service identities are absent after cleanup.
+A successful trial proves these installed local component handlers only. It does
+not qualify Kubernetes phase handlers, charts, deployment/activation, SDK execution
+or the whole W-01-C2/SLICE008 criterion.
+
+The final frozen local trial passes all 50 original cases without skips in
+358.119 seconds. Both product wheels build successfully; 30 API-child observations
+confirm installed package origins, and preflight/postflight checks agree. The
+missing UI contract input was first reproduced, then corrected by copying the
+one required Markdown file into the test tree. Earlier failed trials remain
+recorded; their suppressed errors are not all attributed to that missing file.
+
+Independent verification confirms absence of the recorded nine containers, two
+networks, two volumes, 50 processes, 38 fixture directories and successful runtime
+tree. Both memory monitors joined normally. The source temporary directory has
+owner-unwind evidence only; four inherited mypy findings remain outside this
+repair. The current combined source passes 86 focused harness/driver cases.
+The 50-case native result belongs to its frozen candidate, before subsequent
+ASA/AEP contract changes, and does not certify that newer combined source.
+
+## Selected bootstrap ownership successor
+
+The foundation chart now renders four Namespaces and all five quotas/policies;
+the existing profile control Namespace is reserved for installer ownership.
+Its release namespace remains control. The ownership normalizer refuses even
+unused explicit foundation grants for that control Namespace, while retaining
+its namespaced quota/policy permissions. There is one fourteen-object path.
+
+All 149 focused cases pass, including three retained causal failures against the
+predecessor. The ordinary source/sdist/wheel/fresh-consumer smoke verifies twenty
+packaged resources and actual fourteen-object Helm rendering. Worker chart,
+compilers, dependency locks and quota/policy templates remain unchanged. Preserve
+the earlier fifteen-object proof as historical evidence.
+
+The chart does not create the installer lock/ledger. Fixed private coordination
+is selected separately; actual bootstrap, foundation application, quota/CNI
+enforcement and the rest of W-01-C2 cluster composition remain unqualified.

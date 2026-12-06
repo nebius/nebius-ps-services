@@ -1,6 +1,7 @@
 # Workflows and effects
 
 > Active design revision 2026-11-25. Runtime qualification remains not-run.
+> ASA/AEP ownership amendment: 2026-12-04.
 
 Normative behavioral contract. Field definitions are owned by [domain schemas](../schemas/domain.schema.json); API operations by [OpenAPI](../openapi.json). Architectural context is in the [main design](../system-design.md). Conflicting definitions are validation defects, not an invitation to choose one.
 
@@ -34,9 +35,25 @@ Normative behavioral contract. Field definitions are owned by [domain schemas](.
 
 See the [system diagram](../system-design.md#diagram-2).
 
+The [ASA/AEP boundary](asa-aep-api-boundary.md) separates the deterministic
+CaseWorkflow from agent execution. Intake commits a ticket, command/receipt and
+workflow-start intent with no AEP Run, runtime allocation or execution
+reservation. The closed intake accepts message, project and optional source,
+never agent, team or model selection. AEP execution unavailability cannot block
+valid ticket persistence. `Case.run_id` remains null until a later investigation
+is admitted; `execution_health` reports CaseWorkflow health, not agent health.
+Execution authorization and steering are null before admitted work, and
+`delivery_status=not_requested` precedes any notification intent.
+
 Temporal owns these transitions; PostgreSQL exposes their idempotent read projection. Investigation has finer phases such as scoping, discovery, baseline, hypothesis testing and validated cause. Code work uses bounded child phases ([Workflow catalog and lifetime boundaries](workflows-and-effects.md#workflow-catalog-and-lifetime-boundaries)): prepare/patch/test/review, then—after any parent-owned approval wait—integrate/deploy/verify. A child never owns an indefinite approval wait.
 
 Track Jira synchronization, notification delivery and agent-task state separately from case outcome. A verified case can be resolved while its Slack message is pending or Jira transition needs retry. Display those distinctions. Do not repeat a completed remediation because a notification failed.
+
+ASA owns resolution from independently verified, currently authorized evidence;
+Run completion alone cannot resolve a ticket. An ordinary message adds information
+without starting execution, changing an objective or enlarging authority. With
+no admitted Run, ticket controls do not invent task effects or execution grants;
+reauthorization without admitted work rejects.
 
 Cancellation is available from every active state, including execution and verification. The diagram abbreviates these edges: every active state can enter `CANCELING`, which becomes `CANCELED` only after cleanup and effect reconciliation, or `BLOCKED` with `reconciliation_required` when that cannot be established within the cleanup budget. Cancellation fences new effect admission immediately at its database commit ([Approvals, steering and cancellation](workflows-and-effects.md#approvals-steering-and-cancellation)). Already admitted effects may finish. It does not undo a merge or external change; compensation is a separate authorized action. Business state, technical execution health and delivery state are separate fields.
 
@@ -77,13 +94,36 @@ Temporal acknowledges a Signal before the workflow necessarily processes it. Upd
 2. Relays claim bounded batches with expiring claims and compare-and-set completion by claim token. Network calls occur outside database transactions. A lost reply can repeat a handoff; claim expiry does not change the command identity.
 3. Start only from the registered start intent, using explicit Workflow ID conflict `FAIL` and reuse `REJECT_DUPLICATE`. On AlreadyStarted, verify the binding and initial input identity before recording success. A follow-up uses Signal against the existing Workflow ID without pinning an obsolete Run ID; a transient rollover race retries the same wakeup. Never use Signal-with-Start for follow-ups.
 4. Signal handlers are synchronous and nonblocking: validate shape/binding and raise an in-memory high watermark. No I/O, business transition or effect is performed in a handler. The main event loop serializes commands and timer/task outcomes and fetches bounded ordered batches with `load_commands_after(last_applied_sequence)` Activities.
-5. For each command, the workflow validates the expected objective/state, computes a deterministic decision and invokes an idempotent `commit_transition` Activity. That transaction writes its receipt, versioned projection/event, any effect intent and notification/outbox intents together. The workflow advances its cursor only after the Activity result. A repeat returns the identical saved receipt; a different digest for that identity fails closed.
+5. For each command, the workflow validates the expected objective/state, computes a deterministic decision and invokes an idempotent `commit_transition` Activity. That transaction writes its final receipt and contiguous processed-command cursor together, plus the versioned projection/event and required effect/notification/outbox intents when there is a Case business transition. A final rejected or expired decision with no business transition records no projection or Event. The workflow advances its cursor only after the Activity result. A repeat returns the identical saved receipt; a different digest for that identity fails closed.
 6. While waiting for a human, child, agent task or dependency, the main loop must still service commands and deadlines. It selects among wakeups, task/child completion and durable timers; it does not block command processing on an entire investigation. Initial repair polling is every 60 seconds with deterministic per-binding staggering. Fetch at most 100 commands per batch and bound admitted command backlog. Both are qualification values.
 7. `notified` means only Temporal accepted the wakeup. A reconciler checks durable commands without final receipts and registered workflow lifecycle. It resends wakeups for running chains; it never starts a new generation on NotFound. A missing start is retried only within the valid original start-intent window. Failed, timed-out, terminated or unexpectedly absent executions enter operational recovery ([Technical failure, Reset and multi-store recovery](operations-ha-and-recovery.md#technical-failure-reset-and-multi-store-recovery)).
+
+The retained name last_applied_sequence denotes the highest contiguous durably
+resolved command sequence: applied, rejected or expired. It does not mean only
+receipts whose status is applied. A received or ambiguous command cannot advance
+this cursor or be skipped to process a later command. This cursor is separate
+from the Case Event cursor, which advances only with committed Events. Preserve
+one Case projection-version increment per appended Case Event in this protocol;
+a receipt-only negative decision advances neither. Replay returns the exact saved
+receipt and never invents another event or alters its projection_version.
 
 The start-intent registry outlives Temporal retention. Temporal Workflow ID uniqueness alone cannot protect against reuse after histories expire. On first execution, a registration Activity checks that the generation is open and the immutable start identity is still authorized before any task/effect is allocated. Retired, sealed or indeterminate old starts are quarantined. An unresolved start acknowledgment approaching retention is an operator incident, not permission to recreate a case.
 
 `Command` and `CommandReceipt` both retain `workflow_binding_id`. The registered tenant/binding identifies one stream; uniqueness is `(tenant_id, workflow_binding_id, sequence)`, with an independent immutable command ID/digest. A child retains its case generation fence but owns its stream cursor. Acquire the case fence before the binding row, using stable binding order when more than one is needed; no child operation reverses that lock order. A case seal also verifies every registered child is settled/sealed, while a child seal cannot seal the case. Load/commit/repair operations always receive the binding explicitly. Resolve it from admitted ownership, never a model-provided destination. `delegation` is the parent-stream admission command; `task_result_available` is the exact result-wakeup kind in the owning stream. The obsolete `task_result` kind is rejected. X-26 covers parent/child sequence independence and wrong-binding delivery.
+
+A null `run_id` is valid only for a real Case-bound command/receipt with its
+generation and workflow binding; ownerless combinations reject. The typed
+`investigate` command uses this same journal to persist the immutable execution
+intent, receipt, exclusive Case slot and outbox before an ASA-to-AEP API call.
+`SupportCaseReference.admission_command_id` identifies that stored authority.
+The relay calls outside database transactions with the original semantic identity.
+AEP authenticates the scoped ASA workload and current invocation authority,
+deduplicates the command and atomically admits one Run/snapshot/reservation/start
+intent. ASA records the returned binding against the expected generation and
+intent. A lost reply or cancel-before-bind retains the slot until the possible
+Run is reconciled; unknown, canceling and draining work cannot be replaced by a
+fresh-key request. No second Provision ledger, direct AEP-table write, scheduler
+bypass or workflow engine is introduced.
 
 ### HTTP admission versus domain command identity
 
@@ -106,6 +146,10 @@ is an immutable explanation, not a replacement objective or permission grant.
 Preserve the case/Jira identity and latest objective/revision; a changed objective
 still requires explicit steering after admission. A rejected intake requires a
 new corrected case, not a reopen that bypasses its original validation.
+Require the original Case-create command to have an applied receipt. A
+rejected or expired initialization cannot become reopenable merely because
+its later sealed business phase is unresolved. A later login cannot replace
+the original initialization authority.
 
 After current authentication, case/source access and the permission required by `reopen_case`,
 resolve `API-IDEMPOTENCY` first. An exact committed retry returns its original
@@ -146,20 +190,22 @@ cannot allocate another generation or replay the old workflow. `202` means
 durable admission, not successful startup or investigation.
 
 The currently authorized reopener becomes this generation's initiating human.
-Resolve fresh authorization from that person's current identity lease and scope;
-copy no predecessor approval, task capability, task epoch or executable context.
+Check that person's current identity lease and ticket/source permissions;
+reopening creates no Run or execution authority. Copy no predecessor approval,
+task capability, task epoch or executable context.
 Retain historical denials and monotonic security/recovery fences. The current
-projection clears predecessor `steering` and `cancellation` and records fresh
-`authorization`; predecessor history remains available under current rights.
+projection clears predecessor `steering` and `cancellation` and leaves execution
+`authorization` null; predecessor history remains available under current rights.
 Historical evidence is usable only after current entitlement and complete lineage
 checks. Late old commands/results remain bound to their original generation and
 cannot advance the successor.
 
 Preserve the **case aggregate budget ledger**, settled spend and held reservations.
-New root/task allocations draw from its remaining admitted balance and current
+Later root/task allocations draw from its remaining admitted balance and current
 tenant quotas; reopening grants no refill, refund or quota bypass. Pending billing
 may remain conservatively reserved after execution is proven quiescent. Exhausted
-or indeterminate available authority denies new admission. A fresh finite
+or indeterminate execution allowance blocks investigation admission, not ticket
+reopening alone. Ticket limits and predecessor cleanup still apply. A fresh finite
 generation deadline comes from current policy, clipped by any case/tenant hard
 deadline; predecessor deadlines never change. Reopening is distinct from replay,
 Continue-As-New, steering and authorization resume, which cannot renew budgets or
@@ -248,7 +294,7 @@ Current self-hosted defaults warn at 10,240 events / 10 MiB and terminate at 51,
 
 ## Temporal–agent lifecycle protocol
 
-**Selected pattern:** short lifecycle Activities plus authenticated durable completion ingress. An entire investigation is not one Activity, and asynchronous Activity-completion tokens are not issued to agent Pods.
+**Selected pattern:** short lifecycle Activities plus authenticated durable completion ingress. An entire investigation is not one Activity, and asynchronous Activity-completion tokens are not issued to agent Pods. These are AEP Run-owner operations after API admission, never a direct allocation path for ASA ticket intake. ASA requests execution through its stored investigation command and the AEP API; sharing Temporal does not merge the domain owners.
 
 1. `ensure_agent_task(task_id, input_digest, objective_revision, release, deadlines, budgets)` inserts or returns the same immutable allocation. Temporal chooses the task ID before dispatch. Repeating an Activity cannot allocate another task, reset spend or advance the execution epoch.
 2. The trusted controller grants one coordinator lease and, only when required, a separate workspace allocation. Capabilities require current ownership. Reconcile lost allocation responses against the existing lease/workspace records; do not create another owner or workspace. Controller resource supervision cannot select investigation steps or recovery epochs.
@@ -378,7 +424,7 @@ Apply [tenant/project ownership](tenancy-and-projects.md) at this subsystem's en
 
 ## Distributed Run and extension alignment
 
-Run is the durable execution root for cases and standalone project work. Case generations reference Runs and retain case aggregates. Run command/control and effects use the same idempotency, fencing and reconciliation owners; null case correlation never creates a synthetic case.
+Run is the durable execution root for admitted investigations and standalone project work, not a prerequisite for a Case. Case generations retain nullable current Run bindings, immutable investigation history and cumulative Case aggregates. Run command/control and effects use the same idempotency, fencing and reconciliation owners; null Case correlation never creates a synthetic Case. CaseWorkflow remains ASA's deterministic ticket owner and invokes AEP only through the admitted API handoff above.
 
 See [distributed Runs](distributed-agent-runs.md) and [hosted extensions](hosted-extensions.md) for the complete guarded transitions and acceptance obligations.
 

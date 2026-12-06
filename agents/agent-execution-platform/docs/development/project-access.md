@@ -75,6 +75,15 @@ conflicts with HTTP `409`. Adding a currently absent membership uses revision
 `0`; retained removal fences prevent remove/re-add cycles from reusing an old
 membership revision.
 
+Mutation `Location` headers quote each tenant, project and resource identifier as
+a separate URI component. The frontend uses that same canonical representation
+for requests and exact receipt checks, including Unicode and reserved punctuation;
+structural `/members` separators remain unchanged. This prevents a valid command
+from committing and then failing while producing its response header. The focused
+repair retains two Python and one frontend pre-fix failures; 11 Python and 147
+affected frontend checks pass. These checks do not establish database or browser
+qualification for unusual identifiers.
+
 The group, member, assignment and role collections use the foundation's bounded
 `limit`/`cursor` pagination: default 50, maximum 100. Continuations bind the
 principal, tenant, project, collection and current authorization. Membership
@@ -108,12 +117,36 @@ its journals. The local checks establish durable insertion and current-request
 revocation behavior, not distributed outbox delivery or asynchronous-worker
 revocation enforcement.
 
+## Existing member display
+
+Both project-owned and tenant-owned group membership lists return the current
+`display_name` with `tenant_id`, `group_id`, `user_id` and `revision`. The closed
+response requires a name of 1 through 512 Unicode characters. Readers join the
+principal using both tenant and principal identity. Names are presentation
+metadata: duplicate names stay distinct by `user_id`, and a name change does not
+change membership revisions or the identity-based pagination order. Membership
+commands continue to use the opaque user identity and expected revision.
+
+Suspended members and members with disabled identity providers remain listed and
+removable under current access-administration authority. They remain ineligible
+for candidate search and addition. Listing neither grants access nor advances
+authorization revisions or writes access journals. Invalid stored names are
+rejected at response validation; they are never truncated. This projection adds
+no email, provider metadata, account state, directory endpoint or membership UI.
+
+The focused `tests/integration/test_membership_display.py` checks use actual
+loopback HTTPS and PostgreSQL. They retain the pre-fix 121/512-character candidate
+failure, then check exact long-name output, duplicate-name pagination, tenant
+collisions, display renames without CAS changes, ineligible-member removal and
+read-only authority/journal snapshots. Declared setup grants, disabled states and
+invalid-storage inputs are fixture prerequisites, not lifecycle API proof.
+
 ## Member candidates and suspended state
 
 `/member-candidates` requires a literal, case-insensitive display-name substring
 of 3 through 120 characters. `limit` defaults to 10 and accepts 1 through 20.
 The route accepts only these query parameters and returns only `user_id` and
-`display_name` for eligible users in the caller's tenant. SQL wildcard characters
+`display_name` (1 through 512 Unicode characters) for eligible users in the caller's tenant. SQL wildcard characters
 remain literal characters. The bounded projection is not unrestricted directory
 access and exposes no email, provider subject or other identity details.
 

@@ -4,11 +4,9 @@
 engine. Invoke `$implement-test` (or the native Claude form) for source checks;
 use `$implement-test --destroy` only to clean an existing historical fixture.
 
-The default verifier uses an exact local twelve-file closure and Python's
-standard library. It checks explicit-only metadata, the exact `--continue`
-session interface, presence of the completion gate and instruction tests.
-These static checks do not prove that an agent follows the continuation loop.
-It neither discovers a host installation nor imports
+The default verifier uses an exact local eleven-file closure and Python's
+standard library. It checks explicit-only metadata, the public session actions
+and instruction tests. It neither discovers a host installation nor imports
 SDLC, Worktree, SQLite or a runner. Missing local inputs fail even when an
 ambient installation exists.
 
@@ -35,3 +33,7 @@ See [SKILL.md](SKILL.md) and the
 [verification checklist](references/verification-checklist.md). Existing
 [live trial documentation](references/live-app-test.md) describes historical
 fixtures, not the current Implement execution model.
+
+The ordinary source closure includes Implement checkpoint/continue instructions
+and the atomic handoff helper. Its focused tests use disposable Git repositories
+and private homes; they never stop jobs or resume an implementation.

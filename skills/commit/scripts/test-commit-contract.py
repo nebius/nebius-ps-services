@@ -1,9 +1,11 @@
+#!/usr/bin/env python3
 """Static contract checks for local and worktree-delegated commits."""
 
 from __future__ import annotations
 
-import unittest
 from pathlib import Path
+import unittest
+
 
 SKILLS_ROOT = Path(__file__).resolve().parents[2]
 
@@ -29,8 +31,8 @@ class CommitContractTest(unittest.TestCase):
             "Project lifecycle state is advisory",
             "attestations are not required",
             "REVIEW_REQUIRED",
-            "coordinator-owned `task-finish`",
-            "Workers do not invoke this root commit transaction",
+            "references/implement-local.md",
+            "Workers never invoke the commit owner themselves",
             "repository-shaping Git environment",
             "Reject obsolete worker commit authorizations",
         ):
@@ -63,30 +65,25 @@ class CommitContractTest(unittest.TestCase):
             "STALE",
             "REVIEW_REQUIRED",
             "commit_transaction.py",
-            "coordinator-owned `task-finish`",
+            "references/implement-local.md",
             "Repository-shaping Git environment",
             "reject obsolete",
         ):
             self.assertIn(required, readme)
 
-    def test_implement_preserves_unrelated_work_and_explicit_commit_ownership(self) -> None:
+    def test_implement_preserves_dirty_source_and_coordinator_commit_ownership(self) -> None:
         task_skill = " ".join(self.text("implement/SKILL.md").split())
         for required in (
-            "Implement is ordinary coding in the current checkout",
-            "Preserve unrelated files, Git history, staging, failed evidence and explicit limits",
-            "Do not reset, stash, switch or absorb unrelated work",
-            "Manual `$worktree` actions remain explicit-only",
-            "Local integration does not authorize commits, push, PRs, merge, release,",
-            "deployment or cloud changes beyond existing task authority",
+            "all repository writes in owned isolated Git worktrees",
+            "one clean owned baseline worktree",
+            "finite task/slice allowances and exact scope",
+            "never a fabricated root grant",
         ):
             self.assertIn(required, task_skill)
-        self.assertNotIn("invokes `$commit` exactly once", task_skill)
-        loop = " ".join(self.text("implement/references/implementation-loop.md").split())
-        self.assertIn("Preserve unrelated edits, branch history and staging.", loop)
-        self.assertIn(
-            "Commits, publication, deployment and remote changes use their existing authority and owning workflow.",
-            loop,
-        )
+        owner = self.text("commit/references/implement-local.md")
+        self.assertIn("temporary candidate index starts from", owner)
+        self.assertIn("unselected source/index remainder", owner)
+        self.assertNotIn("task-finish --receipt", task_skill)
 
     def test_worktree_delegation_is_fresh_bounded_and_exact(self) -> None:
         commit_skill = self.text("commit/SKILL.md")

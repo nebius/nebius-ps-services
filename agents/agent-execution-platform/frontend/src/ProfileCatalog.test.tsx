@@ -24,6 +24,7 @@ function session(project: string | null, permission = true) {
   return {
     principal_display_name: "Catalog user",
     tenant_display_name: "Catalog tenant",
+    tenant_slug: "example-tenant",
     csrf_token: "fixture-csrf",
     expires_at: "2099-01-01T01:00:00Z",
     principal_id: "person-one",
@@ -139,7 +140,7 @@ it("loads the catalog after explicit scope and previews without mutations", asyn
   fireEvent.change(select, { target: { value: profiles[0].profile_id } });
   expect(screen.getByText(profiles[0].purpose)).toBeVisible();
   expect(screen.getByText("Not evaluated")).toBeVisible();
-  expect(screen.getByText(/Selecting a profile previews/)).toBeVisible();
+  expect(screen.getByText(/Preview only/)).toBeVisible();
   fireEvent.change(select, { target: { value: "custom" } });
   expect(screen.getByText(/blank General agent/)).toBeVisible();
   expect(calls.filter((path) => path.includes("agent-profiles"))).toHaveLength(
@@ -175,10 +176,7 @@ it("clears a resolved preview when another shared request invalidates access", a
     target: { value: "Denied project" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Create project" }));
-  await screen.findByRole("button", { name: "Reload current access" });
-  expect(
-    screen.queryByRole("combobox", { name: "Project" }),
-  ).not.toBeInTheDocument();
+  await screen.findByText(/Current access is unavailable/);
   expect(screen.queryByText(profiles[0].purpose)).not.toBeInTheDocument();
   expect(
     screen.queryByRole("combobox", { name: "Agent profile" }),
@@ -194,16 +192,13 @@ it.each(["malformed", "denied"])("rejects %s catalogs", async (failure) => {
             next_cursor: null,
           }),
   });
-  if (failure === "denied") {
-    expect(
-      await screen.findByRole("button", { name: "Reload current access" }),
-    ).toBeVisible();
-    expect(
-      screen.queryByRole("combobox", { name: "Project" }),
-    ).not.toBeInTheDocument();
-  } else {
-    expect(await screen.findByText(/Profiles are unavailable/)).toBeVisible();
-  }
+  expect(
+    await screen.findByText(
+      failure === "denied"
+        ? /Current access is unavailable/
+        : /Profiles are unavailable/,
+    ),
+  ).toBeVisible();
   expect(
     screen.queryByRole("combobox", { name: "Agent profile" }),
   ).not.toBeInTheDocument();

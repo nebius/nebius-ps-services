@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Public Implement instruction checks, independent of SDLC and worktree."""
+"""Public Implement instruction checks, independent of SDLC and managed-worktree engines."""
 
 import importlib.util
 import json
@@ -20,43 +20,11 @@ class ImplementContractTests(unittest.TestCase):
     def test_public_interface_and_explicit_policy(self):
         self.assertEqual(contract(ROOT)[0], "PASS")
 
-    def test_requested_continue_spelling_is_canonical(self):
-        content = (ROOT / "SKILL.md").read_text()
-        self.assertIn("$implement --continue [project-folder]\n", content)
-        self.assertNotIn("$implement continue", content)
-
-    def test_missing_completion_gate_fails_instruction_contract(self):
-        # This protects required instructions, not native model behavior.
-        with tempfile.TemporaryDirectory() as temporary:
-            candidate = Path(temporary) / "implement"
-            (candidate / "agents").mkdir(parents=True)
-            (candidate / "agents/openai.yaml").write_text(
-                (ROOT / "agents/openai.yaml").read_text()
-            )
-            original = (ROOT / "SKILL.md").read_text()
-            without_gate = re.sub(
-                r"(?ms)^## Continuation and completion\n.*?(?=^## |\Z)",
-                "",
-                original,
-            )
-            for content in (
-                without_gate,
-                without_gate + "\n## Continuation and completion\n\n",
-                original + "\n## Continuation and completion\nDuplicate gate.\n",
-            ):
-                with self.subTest(content_length=len(content)):
-                    (candidate / "SKILL.md").write_text(content)
-                    self.assertEqual(contract(candidate)[0], "FAIL")
-
     def test_help_is_report_only(self):
         content = (ROOT / "SKILL.md").read_text()
-        help_body = " ".join(
-            content.split("## Help\n", 1)[1].split("\n## ", 1)[0].split()
-        )
+        help_body = " ".join(content.split("## Help\n", 1)[1].split("\n## ", 1)[0].split())
         self.assertIn("return concise help and stop before", help_body)
-        self.assertIn(
-            "help is report-only: do not call any additional tools", help_body
-        )
+        self.assertIn("help is report-only: do not call any additional tools", help_body)
         self.assertIn("inspect project state, or modify files", help_body)
         self.assertIn("No additional public flags", help_body)
 
@@ -71,8 +39,8 @@ class ImplementContractTests(unittest.TestCase):
             self.assertNotIn("objective-contract.md", text)
             self.assertNotIn("workflow_local.py", text)
             self.assertNotIn("local-workflow/plan-v1", text)
-        self.assertIn("no new\n   procedure artifact is an admission requirement", loop)
-        self.assertIn("never invent a default retry budget", " ".join(loop.split()))
+        self.assertIn("no new procedure artifact as an admission requirement", loop)
+        self.assertIn("never invent a default retry budget", loop)
 
     def test_workers_and_existing_authority_remain_bounded(self):
         skill = (ROOT / "SKILL.md").read_text()
@@ -81,7 +49,7 @@ class ImplementContractTests(unittest.TestCase):
             "soft ceiling of eight",
             "stricter host, scope and resource limits",
             "explicit limits",
-            "Manual `$worktree` actions remain explicit-only",
+            "Native Git worktree creation for isolation is part of Implement",
             "code-review",
             "align",
         ):
@@ -106,7 +74,7 @@ class ImplementContractTests(unittest.TestCase):
                 (ROOT / "agents/openai.yaml").read_text()
             )
             original = (ROOT / "SKILL.md").read_text()
-            for action in ("workspace", "run", "integrate", "remove", "continue"):
+            for action in ("workspace", "run", "integrate", "remove", "--resume"):
                 with self.subTest(action=action):
                     (candidate / "SKILL.md").write_text(
                         original + f"\nUse `$implement {action}`.\n"
@@ -122,17 +90,12 @@ class ImplementContractTests(unittest.TestCase):
         self.assertEqual(len({case["id"] for case in cases}), len(cases))
         self.assertTrue(all(case["prompt"] and case["assertions"] for case in cases))
         combined = json.dumps(cases)
-        self.assertIn("current checkout", combined)
+        self.assertIn("human checkout", combined)
         self.assertIn("invent", combined)
         self.assertIn("status", combined)
 
     def test_local_markdown_links_resolve(self):
-        for relative in (
-            "SKILL.md",
-            "README.md",
-            "references/implementation-loop.md",
-            "references/worktree-cleanup.md",
-        ):
+        for relative in ("SKILL.md", "README.md", "references/implementation-loop.md"):
             path = ROOT / relative
             for target in re.findall(r"\[[^\]]+\]\(([^)]+)\)", path.read_text()):
                 if "://" not in target and not target.startswith("#"):

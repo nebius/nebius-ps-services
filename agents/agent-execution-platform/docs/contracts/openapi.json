@@ -181,12 +181,13 @@
         ],
         "x-status-operation": "get_command_receipt",
         "x-access-permissions": [
-          "chat.use",
-          "task.start"
+          "chat.use"
         ],
         "x-access-match": "all",
         "x-access-scope": "project",
-        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority."
+        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority.",
+        "x-product-owner": "asa",
+        "description": "Ticket-only intake: persist Case, command, receipt and deterministic CaseWorkflow start intent, with no Run, agents or execution reservation. AEP execution availability is not an intake prerequisite."
       }
     },
     "/v1/cases/{id}": {
@@ -290,7 +291,8 @@
         ],
         "x-access-match": "all",
         "x-access-scope": "project",
-        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority."
+        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority.",
+        "x-product-owner": "asa"
       }
     },
     "/v1/cases/{id}/messages": {
@@ -470,12 +472,13 @@
         "x-status-operation": "get_command_receipt",
         "x-access-permissions": [
           "chat.use",
-          "case.contribute",
-          "task.start"
+          "case.contribute"
         ],
         "x-access-match": "all",
         "x-access-scope": "project",
-        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority."
+        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority.",
+        "x-product-owner": "asa",
+        "description": "Append information only; no objective change, execution authority or agent provisioning."
       },
       "get": {
         "operationId": "list_case_messages",
@@ -595,7 +598,8 @@
         ],
         "x-access-match": "all",
         "x-access-scope": "project",
-        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority."
+        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority.",
+        "x-product-owner": "asa"
       }
     },
     "/v1/cases/{id}/cancel": {
@@ -778,7 +782,8 @@
         ],
         "x-access-match": "all",
         "x-access-scope": "project",
-        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority."
+        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority.",
+        "x-product-owner": "asa"
       }
     },
     "/v1/cases/{id}/reopen": {
@@ -957,13 +962,13 @@
         ],
         "x-status-operation": "get_command_receipt",
         "x-access-permissions": [
-          "case.contribute",
-          "task.start"
+          "case.contribute"
         ],
         "x-access-match": "all",
         "x-access-scope": "project",
-        "description": "Explicit successor admission from a safely sealed current generation. CaseControl names the predecessor; 202 CommandReceipt names successor generation g+1 and its new binding/sequence 1. Atomically commit new generation/start/command/receipt/projection/event/outbox; preserve case aggregate accounting and objective. Current authorization precedes same-key replay; stale different-key predecessor or unresolved cleanup/effects returns 409. See behavior/workflows-and-effects.md#explicit-reopening-across-generations.",
-        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority."
+        "description": "Reopen identifies the sealed predecessor; its receipt identifies the new ticket generation without a Run or renewed execution allowance. Cancel targets the current ticket and any exact admitted investigation, retaining unknown/draining work.",
+        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority.",
+        "x-product-owner": "asa"
       }
     },
     "/v1/commands/{id}": {
@@ -973,6 +978,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "workload": []
           }
         ],
         "parameters": [
@@ -1051,20 +1059,27 @@
             "$ref": "#/components/responses/Problem503"
           }
         },
-        "x-authorization": "Resolve the immutable stored Command principal, tenant, kind and admitted source operation; never take an operation name from the request. Require the original initiating user, same tenant, enabled status, fresh identity and the current permissions/object/source policy required by that originating operation. Return only its sanitized receipt. Approver-only and cancel-only users may follow their own commands without case.read; this does not reveal the case or other commands. Unknown/service-only origin, revoked authority or another actor fails non-disclosing. No permission snapshot in the receipt grants authority.",
+        "x-authorization": "Authenticate current caller before lookup. Resolve the original human actor and originating operation from immutable stored Command; require its CURRENT permission/policy and object/source rights, not an unexpired historical work lease or general case.read. ASA additionally requires current registered service and the stored originating registration binding. Return only sanitized exact receipt; unknown origin or foreign actor denied. No receipt grants authority.",
         "x-surface": "public",
         "x-owner": "api",
         "x-allowed-callers": [
-          "browser"
+          "browser",
+          "asa-service"
         ],
         "servers": [
           {
             "url": "https://aep.example.com"
+          },
+          {
+            "url": "https://deployment-control.example.com",
+            "description": "Private CERT_REQUIRED listener only; scoped ASA service route allowlist invokes the same AEP handlers. Never mounted on or forwarded through public ingress."
           }
         ],
         "x-access-permissions": [],
         "x-access-match": "originating_operation",
-        "x-access-scope": "tenant"
+        "x-access-scope": "tenant",
+        "x-asa-service-authorization": "Current registered certificate/audience/tenant/environment/project/operation authority and exact originating registration are mandatory before lookup/replay; expired or revoked current registration denies every operation. Current caller identity and Case ownership/sharing/source policy remain required. Browser authorization is unchanged. Resolve immutable originating command, original human actor and originating ASA registration; require current originating-operation permission/policy. Do not require an unexpired historical execution lease or case.read for a cancel-only receipt. No receipt admits or resumes work.",
+        "x-asa-service-authority-mode": "receipt"
       }
     },
     "/v1/cases/{id}/evidence": {
@@ -1185,7 +1200,8 @@
         ],
         "x-access-match": "all",
         "x-access-scope": "project",
-        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority."
+        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority.",
+        "x-product-owner": "asa"
       }
     },
     "/v1/cases/{id}/hypotheses": {
@@ -1306,7 +1322,8 @@
         ],
         "x-access-match": "all",
         "x-access-scope": "project",
-        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority."
+        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority.",
+        "x-product-owner": "asa"
       }
     },
     "/v1/cases/{id}/related": {
@@ -1427,7 +1444,8 @@
         ],
         "x-access-match": "all",
         "x-access-scope": "project",
-        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority."
+        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority.",
+        "x-product-owner": "asa"
       }
     },
     "/v1/cases/{id}/artifacts": {
@@ -1548,7 +1566,8 @@
         ],
         "x-access-match": "all",
         "x-access-scope": "project",
-        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority."
+        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority.",
+        "x-product-owner": "asa"
       }
     },
     "/v1/cases/{id}/actions": {
@@ -1669,7 +1688,8 @@
         ],
         "x-access-match": "all",
         "x-access-scope": "project",
-        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority."
+        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority.",
+        "x-product-owner": "asa"
       }
     },
     "/v1/approvals/{id}/approve": {
@@ -2966,7 +2986,8 @@
         ],
         "x-access-match": "all",
         "x-access-scope": "project",
-        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority."
+        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority.",
+        "x-product-owner": "asa"
       }
     },
     "/slack/events": {
@@ -8088,14 +8109,23 @@
           }
         ],
         "x-status-operation": "get_command_receipt",
-        "description": "Commit the steer command, immutable replacement objective and old-revision admission fence atomically. Same-key retry returns its receipt. Temporal reconciles old work before admitting a replacement revision; ordinary messages do not steer.",
+        "description": "Explicit guarded ticket objective edit. With admitted investigation, additionally require current execution authority and target exact immutable binding. Without admitted work, modify only ticket objective; no new investigation or execution effects.",
         "x-access-permissions": [
-          "case.contribute",
-          "task.start"
+          "case.contribute"
         ],
         "x-access-match": "all",
         "x-access-scope": "project",
-        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority."
+        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority.",
+        "x-product-owner": "asa",
+        "x-conditional-access": {
+          "when": "Case.run_id is non-null or investigation_command_id references nonquiescent admitted work",
+          "permissions": [
+            "chat.use",
+            "task.start"
+          ],
+          "permission_match": "all",
+          "policy": "Current Case/source and original execution authority; exact binding/revision and canonical fences. No-Run edit cannot enqueue investigation, reserve execution or resume work."
+        }
       }
     },
     "/internal/v1/service-effects/ensure": {
@@ -15414,6 +15444,13 @@
                   "type": "string",
                   "format": "date-time"
                 }
+              },
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "Canonical tenant group URL with percent-encoded tenant and group path components; this identifies the admitted group, not a group-detail GET endpoint."
               }
             }
           },
@@ -15980,6 +16017,13 @@
                   "type": "string",
                   "format": "date-time"
                 }
+              },
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "Canonical tenant group URL with percent-encoded tenant and group path components; this identifies the admitted group, not a group-detail GET endpoint."
               }
             }
           },
@@ -17524,6 +17568,12 @@
                   "maxLength": 128
                 },
                 "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              },
+              "Location": {
+                "description": "Relative metadata-only reconciliation action for the unresolved reserved generation. Action hint, not a redirect; GET remains a database-only projection. Authorize again and submit current candidate expected_revision. May refer to an older candidate; never reattach it.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -17859,7 +17909,55 @@
             "$ref": "#/components/responses/Problem406"
           },
           "409": {
-            "$ref": "#/components/responses/Problem409"
+            "description": "conflict; stale_version; closed_generation; reconciliation_required; contract_mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/domain.schema.json#/$defs/Error"
+                    },
+                    {
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": [
+                            "conflict",
+                            "stale_version",
+                            "closed_generation",
+                            "reconciliation_required",
+                            "contract_mismatch"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              },
+              "Location": {
+                "description": "Relative metadata-only reconciliation action for the reserved operation generation, including a known staged or failed upload key. Action hint, not a redirect; authorize again and submit current candidate expected_revision. Never reattach an older generation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "410": {
             "$ref": "#/components/responses/Problem410"
@@ -17906,7 +18004,7 @@
           }
         ],
         "x-access-scope": "tenant",
-        "description": "Write-only method-discriminated ingress with 64 KiB total body limit. Certificate: one PEM X.509 leaf plus matching PKCS#8 key; validate format, key match, algorithm and current certificate validity; derive expires_at and SHA-256 certificate fingerprint. Secret: client_secret plus future declared_expires_at, labeled administrator-supplied. Method must match approved profile/environment. Reject legacy secret_value, mixed variants and caller-assigned credential generations. Stage only in dedicated Secret custody; persist/audit/retry metadata only. Unknown completion requires generation reconciliation, never blind resubmission.",
+        "description": "Write-only method-discriminated ingress with 64 KiB total body limit. Certificate: one PEM X.509 leaf plus matching PKCS#8 key; validate format, key match, algorithm and current certificate validity; derive expires_at and SHA-256 certificate fingerprint. Secret: client_secret plus future declared_expires_at, labeled administrator-supplied. Method must match approved profile/environment. Reject legacy secret_value, mixed variants and caller-assigned credential generations. Stage only in dedicated Secret custody; persist/audit/retry metadata only. Unknown completion requires generation reconciliation, never blind resubmission. Authenticate and check the principal-scoped key and any outstanding generation before reading the body. A known key or outstanding operation returns 409 with Location, never consumes another secret body. Preflight is read-only; allocate a journal/generation only after bounded body validation and locked fence rechecks. The qualified generic OIDC client-secret increment accepts at most 4096 decoded secret bytes and requires a completed client ID; certificate/provider qualification is separate. Commit accepted-to-uncertain CAS before the single Secret POST; an ambiguous commit cannot authorize dispatch. Recover only through metadata reconciliation.",
         "x-access-permissions": [
           "tenant.federation.manage"
         ],
@@ -18005,6 +18103,14 @@
                 "schema": {
                   "type": "string",
                   "format": "date-time"
+                }
+              },
+              "Location": {
+                "description": "Canonical relative federation-test resource URI, with tenant and provider components percent-encoded. An exact replay preserves the original Location.",
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference",
+                  "maxLength": 8192
                 }
               }
             }
@@ -18174,6 +18280,14 @@
                 "schema": {
                   "type": "string",
                   "format": "date-time"
+                }
+              },
+              "Location": {
+                "description": "Canonical relative identity-provider resource URI, with tenant and provider components percent-encoded. An exact replay preserves the original Location.",
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference",
+                  "maxLength": 8192
                 }
               }
             }
@@ -19390,7 +19504,8 @@
         ],
         "x-access-match": "all",
         "x-access-scope": "project",
-        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority."
+        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority.",
+        "x-product-owner": "asa"
       }
     },
     "/v1/tenants/{tenant_id}/agent-administration/capabilities": {
@@ -25593,7 +25708,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "schemas/domain.schema.json#/$defs/FederationActivate"
+                "$ref": "schemas/domain.schema.json#/$defs/PlatformFederationActivate"
               }
             }
           }
@@ -28667,8 +28782,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 512,
-              "pattern": "^[A-Za-z0-9_-]+$"
+              "maxLength": 512
             }
           },
           {
@@ -28809,8 +28923,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 512,
-              "pattern": "^[A-Za-z0-9_-]+$"
+              "maxLength": 512
             }
           },
           {
@@ -28853,6 +28966,13 @@
                 "schema": {
                   "type": "string",
                   "format": "date-time"
+                }
+              },
+              "Location": {
+                "description": "Canonical assignment resource URI with tenant and assignment IDs individually percent-encoded. Identifies the admitted assignment; no detail GET is defined.",
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
                 }
               }
             }
@@ -28968,8 +29088,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 512,
-              "pattern": "^[A-Za-z0-9_-]+$"
+              "maxLength": 512
             }
           },
           {
@@ -28979,8 +29098,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 512,
-              "pattern": "^[A-Za-z0-9_-]+$"
+              "maxLength": 512
             }
           },
           {
@@ -29023,6 +29141,13 @@
                 "schema": {
                   "type": "string",
                   "format": "date-time"
+                }
+              },
+              "Location": {
+                "description": "Canonical assignment resource URI with tenant and assignment IDs individually percent-encoded. Identifies the admitted assignment; no detail GET is defined.",
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
                 }
               }
             }
@@ -31550,7 +31675,8 @@
         "x-access-permissions": [
           "project.runs.read"
         ],
-        "x-access-match": "all"
+        "x-access-match": "all",
+        "x-product-owner": "aep"
       },
       "post": {
         "operationId": "create_project_run",
@@ -31558,6 +31684,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "workload": []
           }
         ],
         "parameters": [
@@ -31576,12 +31705,16 @@
           {
             "name": "X-CSRF-Token",
             "in": "header",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string",
               "minLength": 1,
               "maxLength": 512
-            }
+            },
+            "x-required-for-callers": [
+              "browser"
+            ],
+            "description": "Required for browser session mutations. The separately authenticated private ASA mTLS caller neither supplies nor synthesizes a browser CSRF token."
           },
           {
             "name": "tenant_id",
@@ -31721,11 +31854,16 @@
         "x-surface": "public",
         "x-owner": "api",
         "x-allowed-callers": [
-          "browser"
+          "browser",
+          "asa-service"
         ],
         "servers": [
           {
             "url": "https://aep.example.com"
+          },
+          {
+            "url": "https://deployment-control.example.com",
+            "description": "Private CERT_REQUIRED listener only; scoped ASA service route allowlist invokes the same AEP handlers. Never mounted on or forwarded through public ingress."
           }
         ],
         "x-access-scope": "project",
@@ -31735,7 +31873,10 @@
           "project.agents.read"
         ],
         "x-access-match": "all",
-        "description": "PROMPT-CACHE: resolve model and nullable caching choice together, reject stale or unsupported choices, and pin the effective option in the immutable Run snapshot. Null means inherit, not disable."
+        "description": "PROMPT-CACHE: resolve model and nullable caching choice together, reject stale or unsupported choices, and pin the effective option in the immutable Run snapshot. Null means inherit, not disable. Browser accepts only project_run with null support_case; registered ASA accepts only support_agent with stored admission_command_id. The same command is deduplicated independently of transport retries. Atomically create queued Run, snapshot, reservations and start intent; 201 does not prove runtime readiness.",
+        "x-product-owner": "aep",
+        "x-asa-service-authorization": "Current registered certificate/audience/tenant/environment/project/operation authority and exact originating registration are mandatory before lookup/replay; expired or revoked current registration denies every operation. Current caller identity and Case ownership/sharing/source policy remain required. Browser authorization is unchanged. New Run/input/steer requires original initiating human lease and current execution grants/revisions (or separately qualified finite WorkAuthorization), current Case generation/slot and cancellation fences. New Run additionally matches the current authenticated configuration selection, complete RunCreate and existing budget/policy derivations.",
+        "x-asa-service-authority-mode": "execution"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}": {
@@ -31745,6 +31886,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "workload": []
           }
         ],
         "parameters": [
@@ -31849,18 +31993,26 @@
         "x-surface": "public",
         "x-owner": "api",
         "x-allowed-callers": [
-          "browser"
+          "browser",
+          "asa-service"
         ],
         "servers": [
           {
             "url": "https://aep.example.com"
+          },
+          {
+            "url": "https://deployment-control.example.com",
+            "description": "Private CERT_REQUIRED listener only; scoped ASA service route allowlist invokes the same AEP handlers. Never mounted on or forwarded through public ingress."
           }
         ],
         "x-access-scope": "project",
         "x-access-permissions": [
           "project.runs.read"
         ],
-        "x-access-match": "all"
+        "x-access-match": "all",
+        "x-product-owner": "aep",
+        "x-asa-service-authorization": "Current registered certificate/audience/tenant/environment/project/operation authority and exact originating registration are mandatory before lookup/replay; expired or revoked current registration denies every operation. Current caller identity and Case ownership/sharing/source policy remain required. Browser authorization is unchanged. Exact admitted support Run reads require current reader case.read and object/source authority. Original execution lease expiry, changed default selection or a later Case generation does not itself deny historical status. No read admits or resumes work.",
+        "x-asa-service-authority-mode": "read"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/groups": {
@@ -31870,6 +32022,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "workload": []
           }
         ],
         "parameters": [
@@ -31993,18 +32148,26 @@
         "x-surface": "public",
         "x-owner": "api",
         "x-allowed-callers": [
-          "browser"
+          "browser",
+          "asa-service"
         ],
         "servers": [
           {
             "url": "https://aep.example.com"
+          },
+          {
+            "url": "https://deployment-control.example.com",
+            "description": "Private CERT_REQUIRED listener only; scoped ASA service route allowlist invokes the same AEP handlers. Never mounted on or forwarded through public ingress."
           }
         ],
         "x-access-scope": "project",
         "x-access-permissions": [
           "project.runs.read"
         ],
-        "x-access-match": "all"
+        "x-access-match": "all",
+        "x-product-owner": "aep",
+        "x-asa-service-authorization": "Current registered certificate/audience/tenant/environment/project/operation authority and exact originating registration are mandatory before lookup/replay; expired or revoked current registration denies every operation. Current caller identity and Case ownership/sharing/source policy remain required. Browser authorization is unchanged. Exact admitted support Run reads require current reader case.read and object/source authority. Original execution lease expiry, changed default selection or a later Case generation does not itself deny historical status. No read admits or resumes work.",
+        "x-asa-service-authority-mode": "read"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/steer": {
@@ -32014,6 +32177,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "workload": []
           }
         ],
         "parameters": [
@@ -32032,12 +32198,16 @@
           {
             "name": "X-CSRF-Token",
             "in": "header",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string",
               "minLength": 1,
               "maxLength": 512
-            }
+            },
+            "x-required-for-callers": [
+              "browser"
+            ],
+            "description": "Required for browser session mutations. The separately authenticated private ASA mTLS caller neither supplies nor synthesizes a browser CSRF token."
           },
           {
             "name": "tenant_id",
@@ -32188,11 +32358,16 @@
         "x-surface": "public",
         "x-owner": "api",
         "x-allowed-callers": [
-          "browser"
+          "browser",
+          "asa-service"
         ],
         "servers": [
           {
             "url": "https://aep.example.com"
+          },
+          {
+            "url": "https://deployment-control.example.com",
+            "description": "Private CERT_REQUIRED listener only; scoped ASA service route allowlist invokes the same AEP handlers. Never mounted on or forwarded through public ingress."
           }
         ],
         "x-access-scope": "project",
@@ -32200,7 +32375,10 @@
           "project.runs.steer"
         ],
         "x-access-match": "all",
-        "description": " For a case-linked Run, resolve its immutable generation and require the current Case-to-Run binding; lock Case before Run and invoke the same canonical control transaction as the Case route. Steering commits a pending fence immediately, then advances the shared objective revision only after old work is controlled. Cancellation fences both views before acknowledgment and dominates steering. Cross-route retries cannot repeat the semantic transition or rewrite receipt origin."
+        "description": " For a case-linked Run, resolve its immutable generation and require the current Case-to-Run binding; lock Case before Run and invoke the same canonical control transaction as the Case route. Steering commits a pending fence immediately, then advances the shared objective revision only after old work is controlled. Cancellation fences both views before acknowledgment and dominates steering. Cross-route retries cannot repeat the semantic transition or rewrite receipt origin.",
+        "x-product-owner": "aep",
+        "x-asa-service-authorization": "Current registered certificate/audience/tenant/environment/project/operation authority and exact originating registration are mandatory before lookup/replay; expired or revoked current registration denies every operation. Current caller identity and Case ownership/sharing/source policy remain required. Browser authorization is unchanged. New Run/input/steer requires original initiating human lease and current execution grants/revisions (or separately qualified finite WorkAuthorization), current Case generation/slot and cancellation fences. New Run additionally matches the current authenticated configuration selection, complete RunCreate and existing budget/policy derivations.",
+        "x-asa-service-authority-mode": "execution"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/cancel": {
@@ -32210,6 +32388,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "workload": []
           }
         ],
         "parameters": [
@@ -32228,12 +32409,16 @@
           {
             "name": "X-CSRF-Token",
             "in": "header",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string",
               "minLength": 1,
               "maxLength": 512
-            }
+            },
+            "x-required-for-callers": [
+              "browser"
+            ],
+            "description": "Required for browser session mutations. The separately authenticated private ASA mTLS caller neither supplies nor synthesizes a browser CSRF token."
           },
           {
             "name": "tenant_id",
@@ -32384,11 +32569,16 @@
         "x-surface": "public",
         "x-owner": "api",
         "x-allowed-callers": [
-          "browser"
+          "browser",
+          "asa-service"
         ],
         "servers": [
           {
             "url": "https://aep.example.com"
+          },
+          {
+            "url": "https://deployment-control.example.com",
+            "description": "Private CERT_REQUIRED listener only; scoped ASA service route allowlist invokes the same AEP handlers. Never mounted on or forwarded through public ingress."
           }
         ],
         "x-access-scope": "project",
@@ -32396,7 +32586,10 @@
           "project.runs.cancel"
         ],
         "x-access-match": "all",
-        "description": " For a case-linked Run, resolve its immutable generation and require the current Case-to-Run binding; lock Case before Run and invoke the same canonical control transaction as the Case route. Steering commits a pending fence immediately, then advances the shared objective revision only after old work is controlled. Cancellation fences both views before acknowledgment and dominates steering. Cross-route retries cannot repeat the semantic transition or rewrite receipt origin."
+        "description": " For a case-linked Run, resolve its immutable generation and require the current Case-to-Run binding; lock Case before Run and invoke the same canonical control transaction as the Case route. Steering commits a pending fence immediately, then advances the shared objective revision only after old work is controlled. Cancellation fences both views before acknowledgment and dominates steering. Cross-route retries cannot repeat the semantic transition or rewrite receipt origin.",
+        "x-product-owner": "aep",
+        "x-asa-service-authorization": "Current registered certificate/audience/tenant/environment/project/operation authority and exact originating registration are mandatory before lookup/replay; expired or revoked current registration denies every operation. Current caller identity and Case ownership/sharing/source policy remain required. Browser authorization is unchanged. Exact admitted support Run cancellation/reconciliation requires current task.cancel, Case/object/source authority and scoped originating service; historical execution lease expiry is not a denial. Preserve immutable target joins and actual caller audit. No new work, resume or registration succession.",
+        "x-asa-service-authority-mode": "cancel"
       }
     },
     "/v1/tenants/{tenant_id}/foundation": {
@@ -36908,6 +37101,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "workload": []
           }
         ],
         "parameters": [
@@ -37041,18 +37237,26 @@
         "x-surface": "public",
         "x-owner": "api",
         "x-allowed-callers": [
-          "browser"
+          "browser",
+          "asa-service"
         ],
         "servers": [
           {
             "url": "https://aep.example.com"
+          },
+          {
+            "url": "https://deployment-control.example.com",
+            "description": "Private CERT_REQUIRED listener only; scoped ASA service route allowlist invokes the same AEP handlers. Never mounted on or forwarded through public ingress."
           }
         ],
         "x-access-scope": "project",
         "x-access-permissions": [
           "project.runs.read"
         ],
-        "x-access-match": "all"
+        "x-access-match": "all",
+        "x-product-owner": "aep",
+        "x-asa-service-authorization": "Current registered certificate/audience/tenant/environment/project/operation authority and exact originating registration are mandatory before lookup/replay; expired or revoked current registration denies every operation. Current caller identity and Case ownership/sharing/source policy remain required. Browser authorization is unchanged. Exact admitted support Run reads require current reader case.read and object/source authority. Original execution lease expiry, changed default selection or a later Case generation does not itself deny historical status. No read admits or resumes work.",
+        "x-asa-service-authority-mode": "read"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-configurations": {
@@ -39350,7 +39554,8 @@
         "x-access-permissions": [
           "project.agents.read"
         ],
-        "x-access-match": "all"
+        "x-access-match": "all",
+        "x-product-owner": "aep"
       },
       "post": {
         "operationId": "create_project_agent",
@@ -39531,7 +39736,8 @@
           "project.agents.manage"
         ],
         "x-access-match": "all",
-        "description": "PROMPT-CACHE: resolve model and nullable caching choice together, reject stale or unsupported choices, and pin the effective option in the immutable Run snapshot. Null means inherit, not disable."
+        "description": "PROMPT-CACHE: resolve model and nullable caching choice together, reject stale or unsupported choices, and pin the effective option in the immutable Run snapshot. Null means inherit, not disable.",
+        "x-product-owner": "aep"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{id}": {
@@ -39541,6 +39747,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "workload": []
           }
         ],
         "parameters": [
@@ -39642,18 +39851,26 @@
         "x-surface": "public",
         "x-owner": "api",
         "x-allowed-callers": [
-          "browser"
+          "browser",
+          "asa-service"
         ],
         "servers": [
           {
             "url": "https://aep.example.com"
+          },
+          {
+            "url": "https://deployment-control.example.com",
+            "description": "Private CERT_REQUIRED listener only; scoped ASA service route allowlist invokes the same AEP handlers. Never mounted on or forwarded through public ingress."
           }
         ],
         "x-access-scope": "project",
         "x-access-permissions": [
           "project.agents.read"
         ],
-        "x-access-match": "all"
+        "x-access-match": "all",
+        "x-product-owner": "aep",
+        "x-asa-service-authorization": "Current registered certificate/audience/tenant/environment/project/operation authority and exact originating registration are mandatory before lookup/replay; expired or revoked current registration denies every operation. Current caller identity and Case ownership/sharing/source policy remain required. Browser authorization is unchanged. Read only exact definition/revision members of the current authenticated signed selection (root/helper/reviewer/verifier closure), with current Case reader/source authority. A historically valid selection signature is insufficient; no general agent metadata or authoring authority.",
+        "x-asa-service-authority-mode": "current-selection"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{id}/revisions": {
@@ -39845,7 +40062,8 @@
         "x-access-permissions": [
           "project.agents.manage"
         ],
-        "x-access-match": "all"
+        "x-access-match": "all",
+        "x-product-owner": "aep"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{id}/validate": {
@@ -40037,7 +40255,8 @@
         "x-access-permissions": [
           "project.agents.manage"
         ],
-        "x-access-match": "all"
+        "x-access-match": "all",
+        "x-product-owner": "aep"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{id}/activate": {
@@ -40229,7 +40448,8 @@
         "x-access-permissions": [
           "project.agents.manage"
         ],
-        "x-access-match": "all"
+        "x-access-match": "all",
+        "x-product-owner": "aep"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents/{id}/disable": {
@@ -40421,7 +40641,8 @@
         "x-access-permissions": [
           "project.agents.manage"
         ],
-        "x-access-match": "all"
+        "x-access-match": "all",
+        "x-product-owner": "aep"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/agent-defaults": {
@@ -42179,7 +42400,56 @@
             "$ref": "#/components/responses/Problem406"
           },
           "409": {
-            "$ref": "#/components/responses/Problem409"
+            "description": "conflict; stale_version; closed_generation; reconciliation_required; contract_mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/domain.schema.json#/$defs/Error"
+                    },
+                    {
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": [
+                            "conflict",
+                            "stale_version",
+                            "closed_generation",
+                            "reconciliation_required",
+                            "contract_mismatch"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              },
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "When a known key or retained custody blocks ingress before body consumption, the canonical relative operation metadata URL is provided. Other conflicts may omit Location. It does not authorize replay or identify a new credential."
+              }
+            }
           },
           "410": {
             "$ref": "#/components/responses/Problem410"
@@ -42203,7 +42473,7 @@
             "$ref": "#/components/responses/Problem503"
           },
           "202": {
-            "description": "Authorized metadata or durable operation receipt; no credential values.",
+            "description": "Accepted model credential staging metadata. Success means exact material staged, not provider validity, qualification, activation or promoted generation.",
             "content": {
               "application/json": {
                 "schema": {
@@ -42237,7 +42507,7 @@
                   "type": "string",
                   "format": "uri-reference"
                 },
-                "description": "Same-surface status URL for x-status-operation; resolve only against configured origin, never a caller-supplied host."
+                "description": "Canonical relative same-owner model-connection operation URL, bound to this exact operation ID. Safe metadata action, never a redirect or permission to replay a secret. Validate tenant/project scope before navigation."
               },
               "Retry-After": {
                 "schema": {
@@ -42284,7 +42554,8 @@
           "project.credentials.manage"
         ],
         "x-access-match": "all",
-        "x-status-operation": "get_project_model_connection_operation"
+        "x-status-operation": "get_project_model_connection_operation",
+        "description": "Stage one immutable model API key under current originating project.credentials.manage, exact owner/scope and approved startup binding; model-management permission is independent. Check authority, contract identity, Origin/CSRF, exact retry-key syntax, known-key recovery, retained custody and approval before body consumption. Known key or retained custody returns 409 with safe canonical operation Location without consuming another secret. Compare exact bounded expected_revision, candidate_digest and nullable promoted expected_credential_generation; proposed journal generations are separate. Preserve secret characters without normalization within the 65,536-character/262,144-UTF-8-byte/1-MiB-ingress bounds. A definite accepted-to-uncertain commit permits one Secret POST outside transactions; ambiguous commit permits none. Return staging-only operation metadata, never secret values or provider readiness. Recover lost outcomes by original-key GET or explicit metadata reconciliation, never automatic secret replay. Retain the custody slot after success, eligibility expiry or ambiguity; failed status alone does not release it."
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/disable": {
@@ -42806,7 +43077,8 @@
         ],
         "x-access-scope": "project",
         "x-access-permissions": [],
-        "x-access-match": "originating_operation"
+        "x-access-match": "originating_operation",
+        "description": "Read operation metadata from the database only. Require the initiating principal and current permissions of the originating operation. For kind=credentials require current project.credentials.manage and exact stored owner/scope; do not read Secret material, reconcile state, call the provider or replay ingress. Missing metadata never proves absence or original-writer quiescence."
       }
     },
     "/v1/tenants/{tenant_id}/model-connections": {
@@ -44163,7 +44435,56 @@
             "$ref": "#/components/responses/Problem406"
           },
           "409": {
-            "$ref": "#/components/responses/Problem409"
+            "description": "conflict; stale_version; closed_generation; reconciliation_required; contract_mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/domain.schema.json#/$defs/Error"
+                    },
+                    {
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": [
+                            "conflict",
+                            "stale_version",
+                            "closed_generation",
+                            "reconciliation_required",
+                            "contract_mismatch"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              },
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "When a known key or retained custody blocks ingress before body consumption, the canonical relative operation metadata URL is provided. Other conflicts may omit Location. It does not authorize replay or identify a new credential."
+              }
+            }
           },
           "410": {
             "$ref": "#/components/responses/Problem410"
@@ -44187,7 +44508,7 @@
             "$ref": "#/components/responses/Problem503"
           },
           "202": {
-            "description": "Authorized metadata or durable operation receipt; no credential values.",
+            "description": "Accepted model credential staging metadata. Success means exact material staged, not provider validity, qualification, activation or promoted generation.",
             "content": {
               "application/json": {
                 "schema": {
@@ -44221,7 +44542,7 @@
                   "type": "string",
                   "format": "uri-reference"
                 },
-                "description": "Same-surface status URL for x-status-operation; resolve only against configured origin, never a caller-supplied host."
+                "description": "Canonical relative same-owner model-connection operation URL, bound to this exact operation ID. Safe metadata action, never a redirect or permission to replay a secret. Validate tenant/project scope before navigation."
               },
               "Retry-After": {
                 "schema": {
@@ -44268,7 +44589,8 @@
           "tenant.credentials.manage"
         ],
         "x-access-match": "all",
-        "x-status-operation": "get_tenant_model_connection_operation"
+        "x-status-operation": "get_tenant_model_connection_operation",
+        "description": "Stage one immutable model API key under current originating tenant.credentials.manage, exact owner/scope and approved startup binding; model-management permission is independent. Check authority, contract identity, Origin/CSRF, exact retry-key syntax, known-key recovery, retained custody and approval before body consumption. Known key or retained custody returns 409 with safe canonical operation Location without consuming another secret. Compare exact bounded expected_revision, candidate_digest and nullable promoted expected_credential_generation; proposed journal generations are separate. Preserve secret characters without normalization within the 65,536-character/262,144-UTF-8-byte/1-MiB-ingress bounds. A definite accepted-to-uncertain commit permits one Secret POST outside transactions; ambiguous commit permits none. Return staging-only operation metadata, never secret values or provider readiness. Recover lost outcomes by original-key GET or explicit metadata reconciliation, never automatic secret replay. Retain the custody slot after success, eligibility expiry or ambiguity; failed status alone does not release it."
       }
     },
     "/v1/tenants/{tenant_id}/model-connections/{id}/disable": {
@@ -44760,7 +45082,8 @@
         ],
         "x-access-scope": "tenant",
         "x-access-permissions": [],
-        "x-access-match": "originating_operation"
+        "x-access-match": "originating_operation",
+        "description": "Read operation metadata from the database only. Require the initiating principal and current permissions of the originating operation. For kind=credentials require current tenant.credentials.manage and exact stored owner/scope; do not read Secret material, reconcile state, call the provider or replay ingress. Missing metadata never proves absence or original-writer quiescence."
       }
     },
     "/v1/tenants/{tenant_id}/model-connections/{connection_id}/grants": {
@@ -45385,6 +45708,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "workload": []
           }
         ],
         "parameters": [
@@ -45486,11 +45812,16 @@
         "x-surface": "public",
         "x-owner": "api",
         "x-allowed-callers": [
-          "browser"
+          "browser",
+          "asa-service"
         ],
         "servers": [
           {
             "url": "https://aep.example.com"
+          },
+          {
+            "url": "https://deployment-control.example.com",
+            "description": "Private CERT_REQUIRED listener only; scoped ASA service route allowlist invokes the same AEP handlers. Never mounted on or forwarded through public ingress."
           }
         ],
         "x-access-scope": "project",
@@ -45498,7 +45829,10 @@
           "project.runs.read"
         ],
         "x-access-match": "all",
-        "description": "PROMPT-CACHE: resolve model and nullable caching choice together, reject stale or unsupported choices, and pin the effective option in the immutable Run snapshot. Null means inherit, not disable."
+        "description": "PROMPT-CACHE: resolve model and nullable caching choice together, reject stale or unsupported choices, and pin the effective option in the immutable Run snapshot. Null means inherit, not disable.",
+        "x-product-owner": "aep",
+        "x-asa-service-authorization": "Current registered certificate/audience/tenant/environment/project/operation authority and exact originating registration are mandatory before lookup/replay; expired or revoked current registration denies every operation. Current caller identity and Case ownership/sharing/source policy remain required. Browser authorization is unchanged. Exact admitted support Run reads require current reader case.read and object/source authority. Original execution lease expiry, changed default selection or a later Case generation does not itself deny historical status. No read admits or resumes work.",
+        "x-asa-service-authority-mode": "read"
       }
     },
     "/internal/v1/resource-observations": {
@@ -51155,6 +51489,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "workload": []
           }
         ],
         "parameters": [
@@ -51276,11 +51613,16 @@
         "x-surface": "public",
         "x-owner": "api",
         "x-allowed-callers": [
-          "browser"
+          "browser",
+          "asa-service"
         ],
         "servers": [
           {
             "url": "https://aep.example.com"
+          },
+          {
+            "url": "https://deployment-control.example.com",
+            "description": "Private CERT_REQUIRED listener only; scoped ASA service route allowlist invokes the same AEP handlers. Never mounted on or forwarded through public ingress."
           }
         ],
         "x-access-scope": "project",
@@ -51288,7 +51630,10 @@
           "project.runs.read"
         ],
         "x-access-match": "all",
-        "description": "Read current-authorized Run messages with snapshot keyset pagination; no fabricated case or native runtime transcript."
+        "description": "Read current-authorized Run messages with snapshot keyset pagination; no fabricated case or native runtime transcript.",
+        "x-product-owner": "aep",
+        "x-asa-service-authorization": "Current registered certificate/audience/tenant/environment/project/operation authority and exact originating registration are mandatory before lookup/replay; expired or revoked current registration denies every operation. Current caller identity and Case ownership/sharing/source policy remain required. Browser authorization is unchanged. Exact admitted support Run reads require current reader case.read and object/source authority. Original execution lease expiry, changed default selection or a later Case generation does not itself deny historical status. No read admits or resumes work.",
+        "x-asa-service-authority-mode": "read"
       },
       "post": {
         "operationId": "submit_run_input",
@@ -51296,6 +51641,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "workload": []
           }
         ],
         "parameters": [
@@ -51347,12 +51695,16 @@
           {
             "name": "X-CSRF-Token",
             "in": "header",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string",
               "minLength": 1,
               "maxLength": 512
-            }
+            },
+            "x-required-for-callers": [
+              "browser"
+            ],
+            "description": "Required for browser session mutations. The separately authenticated private ASA mTLS caller neither supplies nor synthesizes a browser CSRF token."
           },
           {
             "name": "X-AEP-Contract-Identity",
@@ -51481,11 +51833,16 @@
         "x-surface": "public",
         "x-owner": "api",
         "x-allowed-callers": [
-          "browser"
+          "browser",
+          "asa-service"
         ],
         "servers": [
           {
             "url": "https://aep.example.com"
+          },
+          {
+            "url": "https://deployment-control.example.com",
+            "description": "Private CERT_REQUIRED listener only; scoped ASA service route allowlist invokes the same AEP handlers. Never mounted on or forwarded through public ingress."
           }
         ],
         "x-status-operation": "get_run_input",
@@ -51495,7 +51852,10 @@
         ],
         "x-access-match": "all",
         "x-access-scope": "project",
-        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority."
+        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority.",
+        "x-product-owner": "aep",
+        "x-asa-service-authorization": "Current registered certificate/audience/tenant/environment/project/operation authority and exact originating registration are mandatory before lookup/replay; expired or revoked current registration denies every operation. Current caller identity and Case ownership/sharing/source policy remain required. Browser authorization is unchanged. New Run/input/steer requires original initiating human lease and current execution grants/revisions (or separately qualified finite WorkAuthorization), current Case generation/slot and cancellation fences. New Run additionally matches the current authenticated configuration selection, complete RunCreate and existing budget/policy derivations.",
+        "x-asa-service-authority-mode": "execution"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/actions": {
@@ -51505,6 +51865,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "workload": []
           }
         ],
         "parameters": [
@@ -51626,11 +51989,16 @@
         "x-surface": "public",
         "x-owner": "api",
         "x-allowed-callers": [
-          "browser"
+          "browser",
+          "asa-service"
         ],
         "servers": [
           {
             "url": "https://aep.example.com"
+          },
+          {
+            "url": "https://deployment-control.example.com",
+            "description": "Private CERT_REQUIRED listener only; scoped ASA service route allowlist invokes the same AEP handlers. Never mounted on or forwarded through public ingress."
           }
         ],
         "x-access-scope": "project",
@@ -51638,7 +52006,10 @@
           "project.runs.read"
         ],
         "x-access-match": "all",
-        "description": "Read current-authorized Run actions with snapshot keyset pagination; no fabricated case or native runtime transcript."
+        "description": "Read current-authorized Run actions with snapshot keyset pagination; no fabricated case or native runtime transcript.",
+        "x-product-owner": "aep",
+        "x-asa-service-authorization": "Current registered certificate/audience/tenant/environment/project/operation authority and exact originating registration are mandatory before lookup/replay; expired or revoked current registration denies every operation. Current caller identity and Case ownership/sharing/source policy remain required. Browser authorization is unchanged. Exact admitted support Run reads require current reader case.read and object/source authority. Original execution lease expiry, changed default selection or a later Case generation does not itself deny historical status. No read admits or resumes work.",
+        "x-asa-service-authority-mode": "read"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/resources": {
@@ -51648,6 +52019,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "workload": []
           }
         ],
         "parameters": [
@@ -51769,11 +52143,16 @@
         "x-surface": "public",
         "x-owner": "api",
         "x-allowed-callers": [
-          "browser"
+          "browser",
+          "asa-service"
         ],
         "servers": [
           {
             "url": "https://aep.example.com"
+          },
+          {
+            "url": "https://deployment-control.example.com",
+            "description": "Private CERT_REQUIRED listener only; scoped ASA service route allowlist invokes the same AEP handlers. Never mounted on or forwarded through public ingress."
           }
         ],
         "x-access-scope": "project",
@@ -51781,7 +52160,10 @@
           "project.runs.read"
         ],
         "x-access-match": "all",
-        "description": "Read current-authorized Run resources with snapshot keyset pagination; no fabricated case or native runtime transcript."
+        "description": "Read current-authorized Run resources with snapshot keyset pagination; no fabricated case or native runtime transcript.",
+        "x-product-owner": "aep",
+        "x-asa-service-authorization": "Current registered certificate/audience/tenant/environment/project/operation authority and exact originating registration are mandatory before lookup/replay; expired or revoked current registration denies every operation. Current caller identity and Case ownership/sharing/source policy remain required. Browser authorization is unchanged. Exact admitted support Run reads require current reader case.read and object/source authority. Original execution lease expiry, changed default selection or a later Case generation does not itself deny historical status. No read admits or resumes work.",
+        "x-asa-service-authority-mode": "read"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/events": {
@@ -51791,6 +52173,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "workload": []
           }
         ],
         "parameters": [
@@ -51926,11 +52311,16 @@
         "x-surface": "public",
         "x-owner": "api",
         "x-allowed-callers": [
-          "browser"
+          "browser",
+          "asa-service"
         ],
         "servers": [
           {
             "url": "https://aep.example.com"
+          },
+          {
+            "url": "https://deployment-control.example.com",
+            "description": "Private CERT_REQUIRED listener only; scoped ASA service route allowlist invokes the same AEP handlers. Never mounted on or forwarded through public ingress."
           }
         ],
         "x-access-permissions": [
@@ -51938,7 +52328,10 @@
         ],
         "x-access-match": "all",
         "x-access-scope": "project",
-        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority."
+        "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority.",
+        "x-product-owner": "aep",
+        "x-asa-service-authorization": "Current registered certificate/audience/tenant/environment/project/operation authority and exact originating registration are mandatory before lookup/replay; expired or revoked current registration denies every operation. Current caller identity and Case ownership/sharing/source policy remain required. Browser authorization is unchanged. Exact admitted support Run reads require current reader case.read and object/source authority. Original execution lease expiry, changed default selection or a later Case generation does not itself deny historical status. No read admits or resumes work.",
+        "x-asa-service-authority-mode": "read"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/inputs/{input_id}": {
@@ -51948,6 +52341,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "workload": []
           }
         ],
         "parameters": [
@@ -52063,11 +52459,16 @@
         "x-surface": "public",
         "x-owner": "api",
         "x-allowed-callers": [
-          "browser"
+          "browser",
+          "asa-service"
         ],
         "servers": [
           {
             "url": "https://aep.example.com"
+          },
+          {
+            "url": "https://deployment-control.example.com",
+            "description": "Private CERT_REQUIRED listener only; scoped ASA service route allowlist invokes the same AEP handlers. Never mounted on or forwarded through public ingress."
           }
         ],
         "x-access-scope": "project",
@@ -52075,7 +52476,10 @@
           "project.runs.read"
         ],
         "x-access-match": "all",
-        "description": "Read durable additional-input disposition; original admission identity, path Run and current receipt visibility must match."
+        "description": "Read durable additional-input disposition; original admission identity, path Run and current receipt visibility must match.",
+        "x-product-owner": "aep",
+        "x-asa-service-authorization": "Current registered certificate/audience/tenant/environment/project/operation authority and exact originating registration are mandatory before lookup/replay; expired or revoked current registration denies every operation. Current caller identity and Case ownership/sharing/source policy remain required. Browser authorization is unchanged. Exact admitted support Run reads require current reader case.read and object/source authority. Original execution lease expiry, changed default selection or a later Case generation does not itself deny historical status. No read admits or resumes work.",
+        "x-asa-service-authority-mode": "read"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/attention": {
@@ -52218,6 +52622,9 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "workload": []
           }
         ],
         "parameters": [
@@ -52339,11 +52746,16 @@
         "x-surface": "public",
         "x-owner": "api",
         "x-allowed-callers": [
-          "browser"
+          "browser",
+          "asa-service"
         ],
         "servers": [
           {
             "url": "https://aep.example.com"
+          },
+          {
+            "url": "https://deployment-control.example.com",
+            "description": "Private CERT_REQUIRED listener only; scoped ASA service route allowlist invokes the same AEP handlers. Never mounted on or forwarded through public ingress."
           }
         ],
         "x-access-scope": "project",
@@ -52351,7 +52763,10 @@
           "project.runs.read"
         ],
         "x-access-match": "all",
-        "description": "Snapshot keyset list of input receipts ordered by their immutable message sequence; match message_id to retained conversation. Current object/receipt and lineage rights on every page. This status read never submits input."
+        "description": "Snapshot keyset list of input receipts ordered by their immutable message sequence; match message_id to retained conversation. Current object/receipt and lineage rights on every page. This status read never submits input.",
+        "x-product-owner": "aep",
+        "x-asa-service-authorization": "Current registered certificate/audience/tenant/environment/project/operation authority and exact originating registration are mandatory before lookup/replay; expired or revoked current registration denies every operation. Current caller identity and Case ownership/sharing/source policy remain required. Browser authorization is unchanged. Exact admitted support Run reads require current reader case.read and object/source authority. Original execution lease expiry, changed default selection or a later Case generation does not itself deny historical status. No read admits or resumes work.",
+        "x-asa-service-authority-mode": "read"
       }
     },
     "/v1/actions/{id}/review-artifacts/{artifact_id}/content": {
@@ -52706,7 +53121,8 @@
         ],
         "x-access-match": "all",
         "x-access-scope": "project",
-        "x-project-binding": "Path tenant/project and stored Run ownership must agree. Resolve the current case generation server-side when linked."
+        "x-project-binding": "Path tenant/project and stored Run ownership must agree. Resolve the current case generation server-side when linked.",
+        "x-product-owner": "aep"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/agent-profiles": {
@@ -52963,7 +53379,8 @@
         ],
         "x-access-match": "all",
         "description": "Edition 1.41: current object authority, immutable revisions, exact scope and denial fences apply. Saving configuration starts no work. No credential values.",
-        "x-authorization-protocol": "AGENT-AUTHORING"
+        "x-authorization-protocol": "AGENT-AUTHORING",
+        "x-product-owner": "aep"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/agent-starts": {
@@ -54053,7 +54470,7 @@
           "project.workspaces.write"
         ],
         "x-access-match": "all",
-        "description": "Complete normalized WorkspaceManifest; verify staged immutable objects outside transactions, then expected-head CAS and artifact reference/outbox commit together. Exact sum of bytes and file/digest/path consistency; reject path/size/inode limits, duplicate/case-fold paths or unauthorized lineage. Lost CAS retains unreachable blobs for bounded garbage collection; never mutates old revision.",
+        "description": "Complete normalized WorkspaceManifest; verify version-pinned file custody outside transactions, then atomically retain canonical manifest bytes, digest, opaque database manifest_artifact_id, immutable revision, file references, expected-head CAS, quota accounting, receipt and audit/outbox. Recheck original source entitlement for every entry and exact trusted file/artifact, digest, size, classification, lineage and total-byte consistency; reject path/size/inode limits and duplicate/case-fold paths. Lost CAS creates no manifest or manifest charge; already uploaded files remain staged. Historical references retain their files and charges; no remote manifest write or history deletion.",
         "x-authorization-protocol": "AGENT-AUTHORING"
       }
     },
@@ -54990,6 +55407,12 @@
                   "format": "date-time"
                 },
                 "description": "Last instant for automatic same-key retries; retain original admission deadline and receipt beyond this per retention policy."
+              },
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Canonical relative workspace specifications collection URI: /v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/specifications. Percent-encode each complete path component, including reserved characters; this is the collection, not a specification detail route."
               }
             }
           }
@@ -55211,7 +55634,7 @@
           "project.specifications.accept"
         ],
         "x-access-match": "all",
-        "description": "Atomically compare expected_accepted_head with the current workspace head, verify exact ready candidate revision/digest and current acceptance authority, then publish the accepted head and audit/outbox record. Null expects no accepted head; mismatch is 409, without overwrite. Underlying private-workspace and source rights remain mandatory; file write permission alone cannot accept a baseline.",
+        "description": "Require the exact unique clear immutable readiness assessment and candidate revision/digest, then atomically compare the nullable accepted head and append acceptance. A previously accepted candidate cannot be accepted again under a fresh key or rewind the head. Original-key replay is historical. Acceptance grants no execution authority.",
         "x-authorization-protocol": "AGENT-AUTHORING"
       }
     },
@@ -56168,7 +56591,8 @@
         ],
         "x-access-match": "all",
         "description": "Edition 1.41: current object authority, immutable revisions, exact scope and denial fences apply. Saving configuration starts no work. No credential values.",
-        "x-authorization-protocol": "AGENT-AUTHORING"
+        "x-authorization-protocol": "AGENT-AUTHORING",
+        "x-product-owner": "aep"
       },
       "post": {
         "operationId": "attach_workspace_agent",
@@ -56346,7 +56770,8 @@
         ],
         "x-access-match": "all",
         "description": "Edition 1.41: current object authority, immutable revisions, exact scope and denial fences apply. Saving configuration starts no work. No credential values.",
-        "x-authorization-protocol": "AGENT-AUTHORING"
+        "x-authorization-protocol": "AGENT-AUTHORING",
+        "x-product-owner": "aep"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/agents/{id}": {
@@ -56536,7 +56961,8 @@
         ],
         "x-access-match": "all",
         "description": "Edition 1.41: current object authority, immutable revisions, exact scope and denial fences apply. Saving configuration starts no work. No credential values.",
-        "x-authorization-protocol": "AGENT-AUTHORING"
+        "x-authorization-protocol": "AGENT-AUTHORING",
+        "x-product-owner": "aep"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/agents/{id}/detach": {
@@ -56726,7 +57152,8 @@
         ],
         "x-access-match": "all",
         "description": "Edition 1.41: current object authority, immutable revisions, exact scope and denial fences apply. Saving configuration starts no work. No credential values.",
-        "x-authorization-protocol": "AGENT-AUTHORING"
+        "x-authorization-protocol": "AGENT-AUTHORING",
+        "x-product-owner": "aep"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/effective-tools": {
@@ -57326,7 +57753,8 @@
           "installation_reference": [
             "project.tools.read"
           ]
-        }
+        },
+        "x-product-owner": "aep"
       },
       "put": {
         "operationId": "save_agent_tool_setup",
@@ -57509,7 +57937,8 @@
           "installation_reference": [
             "project.tools.read"
           ]
-        }
+        },
+        "x-product-owner": "aep"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/work-operations/{id}": {
@@ -58974,7 +59403,8 @@
         ],
         "x-access-match": "all",
         "x-access-scope": "project",
-        "x-project-binding": "Resolve authenticated tenant/project from stored target ownership; path values, if present, must match. Workspace/automation membership never grants source or effect authority."
+        "x-project-binding": "Resolve authenticated tenant/project from stored target ownership; path values, if present, must match. Workspace/automation membership never grants source or effect authority.",
+        "x-product-owner": "aep"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/resume": {
@@ -59182,7 +59612,8 @@
         ],
         "x-access-match": "all",
         "x-access-scope": "project",
-        "x-project-binding": "Resolve authenticated tenant/project from stored target ownership; path values, if present, must match. Workspace/automation membership never grants source or effect authority."
+        "x-project-binding": "Resolve authenticated tenant/project from stored target ownership; path values, if present, must match. Workspace/automation membership never grants source or effect authority.",
+        "x-product-owner": "aep"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/runs/{id}/workspace-adoptions": {
@@ -59391,7 +59822,8 @@
         ],
         "x-access-match": "all",
         "x-access-scope": "project",
-        "x-project-binding": "Resolve authenticated tenant/project from stored target ownership; path values, if present, must match. Workspace/automation membership never grants source or effect authority."
+        "x-project-binding": "Resolve authenticated tenant/project from stored target ownership; path values, if present, must match. Workspace/automation membership never grants source or effect authority.",
+        "x-product-owner": "aep"
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/automations": {
@@ -61750,6 +62182,1950 @@
         "description": "Only authenticated workers may request projection of an existing occurrence event. C-13 resolves the exact committed RunEvent.sequence, validates its event_type/current Run state and original principal, parent/subordinate authorization and source/disclosure rights. Match immutable automation revision, connection/credential/profile, reviewed template/envelope/classification and expiry. Atomically deduplicate occurrence/event kind/event sequence, freeze rendered sanitized MIME and EmailProposal, and persist EmailNotificationIntent plus outbox. Preparation creates no ServiceEffectIntent, reservation or SMTP effect. ServiceEffectRequest(notification, notification_id, notification_send) then asks the existing effects owner to recheck current authority and atomically create its single ServiceEffectIntent and count/byte/rate reservation before dispatch. Caller supplies no payload, recipients, principal or authority. Notification failure never rewrites Run result.",
         "x-project-binding": "Required authenticated application_project_id and current project authorization revision; object routes resolve stored ownership, never accept an arbitrary project as authority."
       }
+    },
+    "/v1/tenants/{tenant_id}/access/identity-providers/{id}/credentials/{credential_generation}/reconcile": {
+      "post": {
+        "operationId": "reconcile_federation_credential",
+        "summary": "reconcile federation credential generation",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "description": "Sole transport retry identity, scoped to authenticated tenant/principal, operationId and canonical target path. Preserve for retry; body client_request_id is not accepted."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "X-AEP-Contract-Identity",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization."
+          },
+          {
+            "name": "credential_generation",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/FederationCredentialMetadata"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "description": "conflict; stale_version; closed_generation; reconciliation_required; contract_mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/domain.schema.json#/$defs/Error"
+                    },
+                    {
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": [
+                            "conflict",
+                            "stale_version",
+                            "closed_generation",
+                            "reconciliation_required",
+                            "contract_mismatch"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              },
+              "Location": {
+                "description": "Relative metadata-only reconciliation action for the reserved operation generation, including a known staged or failed upload key. Action hint, not a redirect; authorize again and submit current candidate expected_revision. Never reattach an older generation.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Problem415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        },
+        "x-authorization": "HUMAN-ACCESS: current tenant authority and tenant.federation.manage; tenant path/session/resource match; object/source policy, revocations and freshness checked. No trust in browser permission projection.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schemas/domain.schema.json#/$defs/AccessRevisionCommand"
+              }
+            }
+          }
+        },
+        "x-idempotency": "CREDENTIAL-INGEST-METADATA-ONLY",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "tenant",
+        "description": "Metadata-only reconciliation of one reserved credential generation under current tenant.federation.manage authority. expected_revision always CASes the current candidate revision; the original ingestion revision remains a separate immutable fence. Never reattach an older generation to a newer candidate. Safe metadata receipts are permitted. A definitely accepted operation may be fenced to failed before dispatch; an uncertain operation may only read its immutable Secret and verify the operation-bound HMAC over recovered bytes. A missing Secret after dispatch does not prove writer quiescence: retain uncertain without resend, recreation, takeover or deletion. Recheck original authority/fences and future expiry before staging; stale confirmed custody stays inactive. Already staged old generations return 409 without rewriting history.",
+        "x-access-permissions": [
+          "tenant.federation.manage"
+        ],
+        "x-access-match": "all"
+      }
+    },
+    "/v1/tenants/{tenant_id}/access/identity-providers/{id}/credentials/operations/{operation_key}": {
+      "get": {
+        "operationId": "get_federation_credential_operation",
+        "summary": "get federation credential operation",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "operation_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "description": "Original upload Idempotency-Key; safe opaque correlation metadata, scoped to the authenticated submitting principal, tenant and provider. Never a credential."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/FederationCredentialMetadata"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              },
+              "Location": {
+                "description": "Required relative reconciliation action for this exact operation generation, including staged or failed and older-candidate operations. The generation matches response metadata. Action hint, never a redirect or a candidate binding.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        },
+        "x-authorization": "HUMAN-ACCESS: current tenant authority and tenant.federation.manage; tenant path/session/resource match; object/source policy, revocations and freshness checked. No trust in browser permission projection.",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "tenant",
+        "x-access-permissions": [
+          "tenant.federation.manage"
+        ],
+        "x-access-match": "all",
+        "description": "Read only the exact retained credential journal record for the authenticated current tenant/principal, provider and original upload key. Require current tenant.federation.manage and fresh session expiry; never use caller-supplied principal identity. Return safe operation metadata and its generation reconciliation Location, even for terminal or older-candidate operations. No Secret access, state transition, generic replay receipt or mutation headers. HTTP 404 means not observed, not proven absence or writer quiescence, and never authorizes secret resubmission. Do not substitute another outstanding operation or current candidate credential. Cache-Control is no-store."
+      }
+    },
+    "/v1/tenants/{tenant_id}/projects/{application_project_id}/agent-authoring-options": {
+      "get": {
+        "operationId": "get_agent_authoring_options",
+        "summary": "Get startup agent authoring choices",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "application_project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "200": {
+            "description": "Authorized metadata or durable operation receipt; no credential values.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/AgentAuthoringOptions"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              }
+            }
+          }
+        },
+        "x-authorization": "Current tenant/project permissions plus stored object ownership and private-workspace/source rights. Tenant/project administration alone grants no workspace content access. Start/upload receipts bind initiating principal and canonical target; final admission rechecks agent/model/tool/source authority. Per-step installation/connection/effect permissions remain independent.",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "project",
+        "x-access-permissions": [
+          "project.agents.read"
+        ],
+        "x-access-match": "all",
+        "description": "Return only allowlisted runtime resource and budget choices from immutable explicit startup configuration after current project authorization. Missing configuration is 503; malformed startup configuration rejects startup. No credentials, target access, active configuration proof or runtime authority.",
+        "x-authorization-protocol": "AGENT-AUTHORING"
+      }
+    },
+    "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/revisions/{revision_id}": {
+      "get": {
+        "operationId": "get_workspace_revision",
+        "summary": "Get an immutable workspace revision",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "application_project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "revision_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "200": {
+            "description": "Authorized metadata or durable operation receipt; no credential values.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/WorkspaceRevision"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              }
+            }
+          }
+        },
+        "x-authorization": "Current tenant/project permissions plus stored object ownership and private-workspace/source rights. Tenant/project administration alone grants no workspace content access. Start/upload receipts bind initiating principal and canonical target; final admission rechecks agent/model/tool/source authority. Per-step installation/connection/effect permissions remain independent.",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "project",
+        "x-access-permissions": [
+          "project.workspaces.read"
+        ],
+        "x-access-match": "all",
+        "description": "Observe an immutable revision without mutation. Require current project.workspaces.read, private workspace ownership and current source entitlement for every manifest entry; deny the whole response if any entry is inaccessible. manifest_artifact_id is an opaque database manifest identity, not an Artifact reference or storage locator. No query parameters.",
+        "x-authorization-protocol": "AGENT-AUTHORING"
+      }
+    },
+    "/v1/tenants/{tenant_id}/model-connections/{id}/credentials/operations/{operation_key}": {
+      "get": {
+        "operationId": "get_tenant_model_credential_operation",
+        "summary": "Find tenant model credential staging operation by original key",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "operation_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "description": "Original secret-ingress Idempotency-Key, scoped to the authenticated initiating principal and exact owner/connection. Safe opaque correlation, never credential material."
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "200": {
+            "description": "Authorized metadata or durable operation receipt; no credential values.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/ModelConnectionOperation"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              },
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "Canonical relative same-owner model-connection operation URL, bound to this exact operation ID. Safe metadata action, never a redirect or permission to replay a secret. Validate tenant/project scope before navigation."
+              }
+            }
+          }
+        },
+        "x-authorization": "Current initiating principal, tenant.credentials.manage, exact tenant/project and stored connection ownership; original key lookup never widens authority.",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "tenant",
+        "x-access-permissions": [
+          "tenant.credentials.manage"
+        ],
+        "x-access-match": "all",
+        "description": "Read only the exact model credential journal operation for the original submitting principal, owner/connection and ingress key, including terminal or older-candidate operations. Return ModelConnectionOperation and its canonical operation Location; do not substitute another retained attempt. Current tenant.credentials.manage and stored ownership remain required. No Secret I/O, mutation, provider call or body. HTTP 404 means unobserved, not proven absence or writer quiescence, and never permits secret replay. Cache-Control:no-store."
+      }
+    },
+    "/v1/tenants/{tenant_id}/model-connections/operations/{id}/reconcile": {
+      "post": {
+        "operationId": "reconcile_tenant_model_connection_operation",
+        "summary": "Reconcile tenant model credential staging metadata",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "description": "Sole transport retry identity, scoped to authenticated tenant/principal, operationId and canonical target path. Preserve for retry; body client_request_id is not accepted."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "X-AEP-Contract-Identity",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization."
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "description": "conflict; stale_version; closed_generation; reconciliation_required; contract_mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/domain.schema.json#/$defs/Error"
+                    },
+                    {
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": [
+                            "conflict",
+                            "stale_version",
+                            "closed_generation",
+                            "reconciliation_required",
+                            "contract_mismatch"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              },
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "When a known key or retained custody blocks ingress before body consumption, the canonical relative operation metadata URL is provided. Other conflicts may omit Location. It does not authorize replay or identify a new credential."
+              }
+            }
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Problem415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "200": {
+            "description": "Current safe credential staging operation metadata after explicit reconciliation; not provider qualification or activation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/ModelConnectionOperation"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              },
+              "Idempotency-Key-Expires-At": {
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "description": "Last instant for automatic same-key retries; retain original admission deadline and receipt beyond this per retention policy."
+              },
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "Canonical relative same-owner model-connection operation URL, bound to this exact operation ID. Safe metadata action, never a redirect or permission to replay a secret. Validate tenant/project scope before navigation."
+              }
+            }
+          }
+        },
+        "x-authorization": "Current initiating principal, tenant.credentials.manage, exact tenant/project and originating connection ownership; current candidate CAS plus independent original operation authorization fences.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schemas/domain.schema.json#/$defs/ModelConnectionCommand"
+              }
+            }
+          }
+        },
+        "x-idempotency": "API-IDEMPOTENCY",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "tenant",
+        "x-access-permissions": [
+          "tenant.credentials.manage"
+        ],
+        "x-access-match": "all",
+        "description": "Explicit metadata-only recovery for kind=credentials, never a generic model job or a secret-bearing retry. ModelConnectionCommand CASes the current candidate revision/digest while the original admission revision/digest, actor/session/authority and approved custody binding remain independent immutable fences. Fence accepted undispatched attempts without a POST; uncertain dispatch permits only exact immutable Secret recovery and operation-bound HMAC verification. Recheck current authorization and original fences after waits and custody I/O. Secret 404, expired sessions, changed candidates, missing lookup and failed status cannot prove no custody, writer quiescence or permit resend, object rebinding, promotion or deletion. Preserve terminal history and retained custody slot except proven pre-dispatch no-send or definitive no-create rejection. Initial staging eligibility is 24 hours; expiry grants no cleanup authority."
+      }
+    },
+    "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/credentials/operations/{operation_key}": {
+      "get": {
+        "operationId": "get_project_model_credential_operation",
+        "summary": "Find project model credential staging operation by original key",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "application_project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "operation_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "description": "Original secret-ingress Idempotency-Key, scoped to the authenticated initiating principal and exact owner/connection. Safe opaque correlation, never credential material."
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "200": {
+            "description": "Authorized metadata or durable operation receipt; no credential values.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/ModelConnectionOperation"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              },
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "Canonical relative same-owner model-connection operation URL, bound to this exact operation ID. Safe metadata action, never a redirect or permission to replay a secret. Validate tenant/project scope before navigation."
+              }
+            }
+          }
+        },
+        "x-authorization": "Current initiating principal, project.credentials.manage, exact tenant/project and stored connection ownership; original key lookup never widens authority.",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "project",
+        "x-access-permissions": [
+          "project.credentials.manage"
+        ],
+        "x-access-match": "all",
+        "description": "Read only the exact model credential journal operation for the original submitting principal, owner/connection and ingress key, including terminal or older-candidate operations. Return ModelConnectionOperation and its canonical operation Location; do not substitute another retained attempt. Current project.credentials.manage and stored ownership remain required. No Secret I/O, mutation, provider call or body. HTTP 404 means unobserved, not proven absence or writer quiescence, and never permits secret replay. Cache-Control:no-store."
+      }
+    },
+    "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/operations/{id}/reconcile": {
+      "post": {
+        "operationId": "reconcile_project_model_connection_operation",
+        "summary": "Reconcile project model credential staging metadata",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "description": "Sole transport retry identity, scoped to authenticated tenant/principal, operationId and canonical target path. Preserve for retry; body client_request_id is not accepted."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "application_project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "X-AEP-Contract-Identity",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization."
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "description": "conflict; stale_version; closed_generation; reconciliation_required; contract_mismatch",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "schemas/domain.schema.json#/$defs/Error"
+                    },
+                    {
+                      "properties": {
+                        "status": {
+                          "const": 409
+                        },
+                        "code": {
+                          "enum": [
+                            "conflict",
+                            "stale_version",
+                            "closed_generation",
+                            "reconciliation_required",
+                            "contract_mismatch"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              },
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "When a known key or retained custody blocks ingress before body consumption, the canonical relative operation metadata URL is provided. Other conflicts may omit Location. It does not authorize replay or identify a new credential."
+              }
+            }
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Problem415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "200": {
+            "description": "Current safe credential staging operation metadata after explicit reconciliation; not provider qualification or activation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/ModelConnectionOperation"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              },
+              "Idempotency-Key-Expires-At": {
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "description": "Last instant for automatic same-key retries; retain original admission deadline and receipt beyond this per retention policy."
+              },
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "Canonical relative same-owner model-connection operation URL, bound to this exact operation ID. Safe metadata action, never a redirect or permission to replay a secret. Validate tenant/project scope before navigation."
+              }
+            }
+          }
+        },
+        "x-authorization": "Current initiating principal, project.credentials.manage, exact tenant/project and originating connection ownership; current candidate CAS plus independent original operation authorization fences.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schemas/domain.schema.json#/$defs/ModelConnectionCommand"
+              }
+            }
+          }
+        },
+        "x-idempotency": "API-IDEMPOTENCY",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "project",
+        "x-access-permissions": [
+          "project.credentials.manage"
+        ],
+        "x-access-match": "all",
+        "description": "Explicit metadata-only recovery for kind=credentials, never a generic model job or a secret-bearing retry. ModelConnectionCommand CASes the current candidate revision/digest while the original admission revision/digest, actor/session/authority and approved custody binding remain independent immutable fences. Fence accepted undispatched attempts without a POST; uncertain dispatch permits only exact immutable Secret recovery and operation-bound HMAC verification. Recheck current authorization and original fences after waits and custody I/O. Secret 404, expired sessions, changed candidates, missing lookup and failed status cannot prove no custody, writer quiescence or permit resend, object rebinding, promotion or deletion. Preserve terminal history and retained custody slot except proven pre-dispatch no-send or definitive no-create rejection. Initial staging eligibility is 24 hours; expiry grants no cleanup authority."
+      }
+    },
+    "/v1/tenants/{tenant_id}/access/member-candidates": {
+      "get": {
+        "operationId": "list_tenant_member_candidates",
+        "summary": "Find eligible same-tenant users for tenant group membership through bounded literal name search; no email, provider or grant metadata.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/ProjectMemberCandidatePage"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        },
+        "x-authorization": "HUMAN-ACCESS: current tenant authority and tenant.access.manage; tenant path/session/resource match; object/source policy, revocations and freshness checked. No trust in browser permission projection.",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "tenant",
+        "x-access-permissions": [
+          "tenant.access.manage"
+        ],
+        "x-access-match": "all"
+      }
+    },
+    "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/specifications/{id}/readiness-preview": {
+      "get": {
+        "operationId": "get_specification_readiness_preview",
+        "summary": "get specification readiness preview",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "application_project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "expected_revision",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "digest",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "200": {
+            "description": "Authorized metadata or durable operation receipt; no credential values.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/SpecificationReadinessPreview"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413"
+          }
+        },
+        "x-authorization": "Current tenant/project permissions plus stored object ownership and private-workspace/source rights. Tenant/project administration alone grants no workspace content access. Start/upload receipts bind initiating principal and canonical target; final admission rechecks agent/model/tool/source authority. Per-step installation/connection/effect permissions remain independent.",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "project",
+        "x-access-permissions": [
+          "project.workspaces.read",
+          "project.specifications.read"
+        ],
+        "x-access-match": "all",
+        "description": "Read-only exact-byte bounded Markdown preview. Require both current read permissions and private workspace/source rights before and after verified document transfer. Exactly expected_revision and digest query parameters; no duplicates. Full response at most 1 MiB. No assessment or accepted-head mutation.",
+        "x-authorization-protocol": "AGENT-AUTHORING"
+      }
+    },
+    "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/specifications/{id}/readiness-assessment": {
+      "post": {
+        "operationId": "create_specification_readiness_assessment",
+        "summary": "create specification readiness assessment",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "description": "Sole transport retry identity, scoped to authenticated tenant/principal, operationId and canonical target path. Preserve for retry; body client_request_id is not accepted."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "application_project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "X-AEP-Contract-Identity",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of canonical ContractIdentity returned by session bootstrap. Preserve current authentication, authorization and required Origin/CSRF checks. Missing or malformed required identity returns HTTP 422 invalid_input; a well-formed but mismatched release/API/event/UI identity returns HTTP 409 contract_mismatch before mutation effects. Offer reload and fresh session bootstrap without automatic mutation replay. Idempotent receipt lookup still requires current authorization."
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Problem415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "201": {
+            "description": "Authorized metadata or durable operation receipt; no credential values.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/SpecificationReadinessAssessment"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              },
+              "Idempotency-Key-Expires-At": {
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "description": "Last instant for automatic same-key retries; retain original admission deadline and receipt beyond this per retention policy."
+              },
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Canonical relative assessment-detail URI; percent-encode every complete path component."
+              }
+            }
+          }
+        },
+        "x-authorization": "Current tenant/project permissions plus stored object ownership and private-workspace/source rights. Tenant/project administration alone grants no workspace content access. Start/upload receipts bind initiating principal and canonical target; final admission rechecks agent/model/tool/source authority. Per-step installation/connection/effect permissions remain independent.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schemas/domain.schema.json#/$defs/SpecificationReadinessAssessmentCreate"
+              }
+            }
+          }
+        },
+        "x-idempotency": "API-IDEMPOTENCY",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "project",
+        "x-access-permissions": [
+          "project.workspaces.read",
+          "project.specifications.read",
+          "project.specifications.write"
+        ],
+        "x-access-match": "all",
+        "description": "Explicit immutable final review, one per proposal. Command at most 64 KiB, response at most 128 KiB. Recompute preview and current source/authority around verified reads; all transfer I/O is outside database locks. Current-authorized original-key replay returns its immutable historical receipt without any object-store read. Blocked review correction requires a new proposal.",
+        "x-authorization-protocol": "AGENT-AUTHORING"
+      },
+      "get": {
+        "operationId": "get_specification_readiness_assessment",
+        "summary": "get specification readiness assessment",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "application_project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "workspace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "200": {
+            "description": "Authorized metadata or durable operation receipt; no credential values.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/SpecificationReadinessAssessment"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413"
+          }
+        },
+        "x-authorization": "Current tenant/project permissions plus stored object ownership and private-workspace/source rights. Tenant/project administration alone grants no workspace content access. Start/upload receipts bind initiating principal and canonical target; final admission rechecks agent/model/tool/source authority. Per-step installation/connection/effect permissions remain independent.",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "project",
+        "x-access-permissions": [
+          "project.specifications.read"
+        ],
+        "x-access-match": "all",
+        "description": "Read the compact immutable assessment with current specification read and private workspace/source rights; database-only and at most 128 KiB. Absence does not prove an uncertain final POST failed.",
+        "x-authorization-protocol": "AGENT-AUTHORING"
+      }
     }
   },
   "components": {
@@ -62467,5 +64843,34 @@
       "code": "invalid_input",
       "pointer": "/model/caching"
     }
+  },
+  "x-asa-service-boundary": {
+    "contract": "behavior/asa-aep-api-boundary.md",
+    "registration_schema": "AsaServiceRegistration",
+    "selection_schema": "AsaExecutionSelection",
+    "private_listener": "https://deployment-control.example.com",
+    "client_certificates": "required",
+    "allowed_operations": [
+      "create_project_run",
+      "get_project_run",
+      "get_run_execution_snapshot",
+      "list_run_task_groups",
+      "list_run_group_tasks",
+      "list_run_messages",
+      "submit_run_input",
+      "list_run_actions",
+      "list_run_resources",
+      "stream_run_events",
+      "get_run_input",
+      "list_run_inputs",
+      "steer_project_run",
+      "cancel_project_run",
+      "get_command_receipt",
+      "get_project_agent"
+    ],
+    "browser_entry_point": "project_run",
+    "service_entry_point": "support_agent",
+    "semantic_identity": "SupportCaseReference.admission_command_id",
+    "definition_authoring": false
   }
 }

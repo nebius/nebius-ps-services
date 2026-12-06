@@ -9,11 +9,15 @@ classifiers = [
   "Programming Language :: Python :: 3 :: Only",
 ]
 dependencies = [
+  "aep-deployment",
   "jsonschema==4.25.1",
   "openapi-spec-validator==0.7.2",
   "pyyaml==6.0.4",
   "referencing==0.36.2",
 ]
+
+[tool.uv.sources]
+aep-deployment = { path = "../../deployment", editable = false }
 
 [project.optional-dependencies]
 # Add only consumer-selectable extras. Required application dependencies belong

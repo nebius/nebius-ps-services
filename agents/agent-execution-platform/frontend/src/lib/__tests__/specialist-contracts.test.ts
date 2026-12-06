@@ -15,6 +15,58 @@ type Call = {
 };
 type Case = { id: string; consumer: string; calls: Call[] };
 
+// Keep the historical corpus immutable. Only these complete calls receive the
+// current correlation field, as synthetic shape data without command authority.
+const currentSupportCalls = new Map([
+  [
+    "S21-JOINS-04-support-link--support_with_case",
+    "eb900a54101adf0a02d8b6eebbadb282c054dd34e322339fbc6108c8da6907a5",
+  ],
+  [
+    "S21-JOINS-04-support-link--general_with_case",
+    "2c5557f237369e04ae683942ff6d78cc0dd68fa3335b9d9187cf36ca95eaf213",
+  ],
+]);
+
+function currentSupportValue(identifier: string, call: Call): ObjectValue {
+  const expected = currentSupportCalls.get(identifier);
+  const actual = createHash("sha256")
+    .update(JSON.stringify(call))
+    .digest("hex");
+  if (expected === undefined || actual !== expected)
+    throw new Error("Unrecognized historical support call");
+  const value = object(structuredClone(call.value));
+  object(value.support_case).admission_command_id =
+    "s21-synthetic-investigate-command";
+  return value;
+}
+
+function supportCompositionControls(identifier: string, call: Call): void {
+  const before = structuredClone(call);
+  expect(() => currentSupportValue("unrecognized-vector", call)).toThrow(
+    "Unrecognized historical support call",
+  );
+  for (const other of currentSupportCalls.keys()) {
+    if (other !== identifier)
+      expect(() => currentSupportValue(other, call)).toThrow(
+        "Unrecognized historical support call",
+      );
+  }
+  for (const [field, replacement] of [
+    ["admission_command_id", "caller-supplied-command"],
+    ["case_generation", true],
+    ["case_id", "another-case"],
+    ["unexpected", "not-permitted"],
+  ] as const) {
+    const changed = structuredClone(call);
+    object(object(changed.value).support_case)[field] = replacement;
+    expect(() => currentSupportValue(identifier, changed)).toThrow(
+      "Unrecognized historical support call",
+    );
+  }
+  expect(call).toStrictEqual(before);
+}
+
 function object(value: unknown): ObjectValue {
   if (value === null || typeof value !== "object" || Array.isArray(value))
     throw new Error("Malformed independent oracle object");
@@ -88,7 +140,29 @@ for (const row of cases) {
       /* @vite-ignore */ modulePath
     );
     for (const call of row.calls) {
-      const value: unknown = structuredClone(call.value);
+      let value: unknown = structuredClone(call.value);
+      if (currentSupportCalls.has(row.id)) {
+        supportCompositionControls(row.id, call);
+        const missingId = structuredClone(value);
+        expect(() =>
+          owner.validateSpecialistContract("RunCreate", value),
+        ).toThrow();
+        expect(value).toStrictEqual(missingId);
+        value = currentSupportValue(row.id, call);
+        const withValidReference = object(structuredClone(value));
+        withValidReference.entry_point = "support_agent";
+        withValidReference.workspace = null;
+        expect(
+          owner.validateSpecialistContract("RunCreate", withValidReference),
+        ).toBe(withValidReference);
+        if (object(value).entry_point === "project_run") {
+          const withoutCase = object(structuredClone(value));
+          withoutCase.support_case = null;
+          expect(
+            owner.validateSpecialistContract("RunCreate", withoutCase),
+          ).toBe(withoutCase);
+        }
+      }
       const before: unknown = structuredClone(value);
       const validator =
         call.boundary === "contract"

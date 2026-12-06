@@ -6,10 +6,13 @@ from dataclasses import dataclass
 
 from aep_deployment.instance_bindings import (
     CandidateInstanceBinding,
+    DeploymentSelection,
     _bind_instance,
+    _bounded_json,
+    _order,
     _prepare_inputs,
+    _validate,
 )
-from aep_deployment.selection import DeploymentSelection, _bounded_json, _order, _validate
 
 MAX_INSTANCES = 500
 MAX_TOTAL_VALUES_BYTES = 64 * 1024 * 1024

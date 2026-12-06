@@ -1,4 +1,4 @@
-# Inert federation connection drafts
+# Federation drafts and credential staging
 
 Tenant federation administrators can reserve a callback and revise connection
 metadata through the canonical API. A reservation with `client_id: null` remains
@@ -77,5 +77,79 @@ immutability, active-snapshot preservation, scoped isolation, journal rollback a
 fresh/populated migration. A combined 221-case run also passes the existing
 connection predicates and foundation oracle. Initial approved profiles, active
 snapshots and identity grants are declared fixture setup, not proof of their
-administration or activation. Full login runtime acceptance, credential staging,
-connection testing and activation remain separate obligations.
+administration or activation. The separately frozen full login lane passes all
+82 stages, including 51 login runtime cases; it predates the credential increment
+below and does not qualify that increment or an external provider.
+
+## Credential staging and reconciliation
+
+Migration 9 adds a tenant-scoped metadata-only credential journal and a candidate
+attempt pointer. For the approved generic OIDC profile with a non-null client ID,
+`POST /{id}/credentials` accepts a bounded `client_secret` submission and explicit
+future expiry. It does not test or activate the connection. Raw secret material
+is transient and never stored in database receipts, audit, outbox or logs.
+
+Authorization and known-key/outstanding-operation checks precede body admission.
+A known key or outstanding attempt returns `409` with a metadata reconciliation
+`Location`; it never requests a secret replay. Admission pins the original actor,
+session, authorization revisions, candidate revision, provider profile and custody
+configuration. One committed dispatch transition authorizes one immutable Secret
+POST. Ambiguous outcomes never authorize another POST. Network IO occurs outside
+database locks; short transactions recheck authority and expiry after lock waits.
+
+`POST /{id}/credentials/{credential_generation}/reconcile` accepts only an
+`AccessRevisionCommand` with the current candidate revision. The original ingestion
+revision remains a separate fence. Reconciliation observes the exact Secret and
+checks recovered bytes against an operation-bound HMAC before binding custody.
+A post-dispatch `404` does not prove the writer quiescent and remains uncertain.
+Reconciliation of an admitted but undispatched attempt fences its delayed writer.
+There is no retry, takeover, automatic recreation or deletion of Secret material.
+
+Current administrators can reconcile an older operation, but cannot replace its
+original authority context. Confirmed custody whose original context is stale is
+retained as an inactive orphan. Staged credentials remain valid after the original
+browser session ends. Candidate edits clear the candidate pointer; metadata reads
+never substitute unrelated active credentials. List/detail reads use database
+metadata only; detail supplies an unresolved generation's reconciliation location.
+Audit/outbox transitions and safe receipts commit atomically with journal state.
+
+```sh
+PYTHONPATH=src uv run --locked --no-sync pytest \
+  tests/integration/backend/test_federation_credentials.py \
+  tests/integration/backend/test_federation_drafts.py \
+  tests/unit/test_federation_credential_custody.py
+```
+
+Fifty focused HTTPS/PostgreSQL cases and 612 adjacent unit/auth cases pass.
+They cover body admission, concurrent dispatch/reconciliation, ambiguous commits,
+lost responses, recovered-byte integrity, delayed writers, revocation, expiry,
+database isolation and rollback after audit/outbox/receipt failures. Secret custody
+uses a local HTTP transport double. Live cluster/provider qualification,
+certificates, platform recovery, connection testing and activation remain pending.
+
+## Lost-response recovery and Settings
+
+`GET /{id}/credentials/operations/{operation_key}` looks up the original upload
+key for the current tenant, principal and provider under current federation
+authority. It returns safe `FederationCredentialMetadata` and the matching
+generation's reconciliation `Location`, including terminal or older operations.
+The decoded key contains 16–128 ASCII letters, digits, underscores or hyphens.
+The lookup performs no Secret IO or writes. `404` means not observed by this
+caller; it never proves absence, quiescence or permission to submit again.
+
+Tenant Settings lists and edits existing candidates. It clears secret inputs
+before sending and retains only an opaque operation marker if completion is
+unknown. Navigating away and back cannot permit another submission. A validated
+response or exact original-key lookup correlates that marker; generic detail
+metadata cannot. Terminal correlated metadata resolves the marker, then refreshed
+detail supplies the current candidate. Older-generation reconciliation results
+never replace a newer candidate projection. JSON mutations refuse redirects;
+the separate logout request retains its contracted `303` behavior.
+
+Fourteen focused HTTPS/PostgreSQL cases pass for lookup and adjacent recovery,
+including committed staging with a lost response and expiry after a lock wait.
+The frontend/client scope passes 191 cases and both independent generated closure
+checks; type/build/lint checks and review pass. A synthetic API Playwright trial
+verifies save, one interrupted upload, navigation, exact-key recovery, cleared
+input, keyboard order, a 390px layout and sign-out. This browser trial is distinct
+from actual database/custody proof and full accessibility qualification.

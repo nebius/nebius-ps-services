@@ -1,110 +1,126 @@
-# Safe worktree cleanup
+# Slice closure and safe worktree cleanup
 
-Use this procedure after a task's verified integration, when resuming unfinished
-cleanup, and before overall completion if task-related linked worktrees remain.
-It is a checkpoint inside Implement, not a new public command or background job.
-An ineligible cleanup candidate does not stop independent implementation.
+Cleanup is part of accepted Implement work, not an age-based disk sweep.
+The lead owns decisions and native Git operations. Use the existing private
+checkpoint for identities, receipts and pending operations; add no scheduler,
+database, daemon or second task ledger.
 
-## Scope and authority
+## Two baselines and the slice barrier
 
-Cleanup of temporary worktrees created for the current authorized task is part
-of finishing that task, subject to the checks below and any retention instruction.
-Pre-existing, adopted or other-session worktrees need scoped cleanup authority;
-an implementation request or a directory's name is not blanket deletion authority.
-Reuse already established authorization without asking for it again. A request
-to inspect, brainstorm or add this procedure does not itself authorize deleting
-an existing backlog of worktrees.
+The human checkout is the eventual delivery destination. It may contain unrelated
+staged and unstaged work and remains available to its owner. The task owns one
+separate persistent baseline branch/worktree. That baseline is clean, committed
+and points to the last accepted slice; never edit it in place.
 
-Retain local branches, remote refs, recovery material and validation evidence by
-default. If another lifecycle owner controls a candidate, use its supported
-cleanup path within existing authority. Do not delete its files, manifests,
-leases or receipts directly, resume an archived engine, or bypass an unavailable
-owner with raw Git. If its removal inseparably deletes refs or evidence outside
-the authorized scope, retain the candidate and report that boundary. Ordinary
-Git worktrees with no lifecycle owner can use the exact Git removal path below;
-no Worktree skill or historical runtime becomes a required Implement dependency.
+For each slice:
 
-## Inspect and classify
+1. Record its predecessor baseline commit and exact current acceptance criteria.
+   Create an ephemeral integration candidate from that commit. Authorized
+   workers use separate ephemeral worktrees with frozen assignment inputs.
+2. Run independent tasks in parallel within this slice. Reconcile worker deltas
+   serially into the candidate against their assignment preimages. Do not replay
+   seeded dirt or treat the newest file as the automatically correct version.
+3. Resolve overlaps, review and align the combined candidate. Bind the required
+   checks to its exact tree. Changes after validation require affected checks
+   again; individual worker passes do not validate the combined result.
+4. Use the installed commit owner's native Implement transaction for one
+   normal-hook local acceptance commit, with the exact scope and predecessor.
+   See [the commit owner](../../commit/references/implement-local.md). Existing
+   committed branch history uses an explicitly recorded parent and a normal
+   merge in the candidate; do not default to cherry-picking or squash copying.
+5. With no baseline writer, verify its branch, HEAD, registration and clean
+   index/worktree, then fast-forward to the exact accepted commit using native
+   Git with autostash disabled and ignored-file overwrite forbidden. Reject
+   divergence; reconcile in a new candidate. Verify baseline commit/tree and
+   cleanliness after promotion. A commit on another branch is not promotion.
+6. Quiesce and retire the slice's candidate and worker lanes using the checks
+   below. Persist the receipts and verify no ephemeral lane/ref remains.
+   Only now mark the slice closed and start the next slice from this baseline.
 
-1. Resolve the enclosing repository, Git common directory and intended surviving
-   integration checkout. Read `git worktree list --porcelain -z`; match exact
-   registered paths before inspecting a selected parent. A parent may also hold
-   lifecycle metadata, ordinary folders or symlinks. Those are not cleanup
-   candidates. Never select targets by wildcard, age, task-like name or disk size.
-2. For each in-scope candidate, record its canonical path and directory identity,
-   registration, branch/HEAD, captured creation base if known, intended destination
-   ref/HEAD and actual owner. Reject symlinked/redirected paths, the main worktree,
-   the current checkout or its ancestors, foreign repositories and ambiguous
-   ownership. Keep only bounded nonsecret selectors in the existing private task
-   checkpoint; do not introduce a parallel lifecycle ledger.
-3. Establish that every owning agent, editor, test/build process, watcher and
-   external job using the checkout has stopped or released it through its owner.
-   Inspect owner leases/reservations and active Git operations/locks. A completed
-   worker message, old heartbeat, empty process search or absent lock alone does
-   not establish quiescence. If exclusive quiescence cannot be maintained through
-   removal, retain the worktree. Never stop unrelated work to make it eligible.
-4. Inspect staged and unstaged changes, untracked **and ignored** content, nested
-   repositories/submodules and validation/recovery material. For example,
-   `git --no-optional-locks status --porcelain=v1 -z --untracked-files=all --ignored=matching`
-   identifies content categories; reported directories require scoped inventory.
-   A clean tracked diff is insufficient. Never print file contents or secrets.
-5. Prove completion against the actual integration destination. The unchanged
-   child HEAD must be reachable from the recorded, checked destination HEAD, or
-   an owning workflow must provide exact verified integration proof for a squash
-   or other recorded transformation. Shared base commits and matching names do
-   not prove integration. A clean, unused task-created child can instead be
-   released at its captured creation base with no unique content. Working-tree
-   copies, uncommitted destination edits and a backup alone do not prove durable
-   integration; preserve them for reconciliation. Do not commit or copy commits
-   just to manufacture cleanup eligibility.
+The state summary distinguishes candidate, validated, committed, promoted,
+cleanup-pending and closed. These are facts in the existing checkpoint, not
+an execution engine. Resume reconciles the first incomplete transition. A
+committed/promoted slice with unfinished cleanup must finish cleanup before
+next-slice dispatch. Missing proof holds closure instead of manufacturing a
+successful empty-worktree count. Independent lightweight diagnosis may continue.
 
-Classify each candidate using observed evidence:
+## Eligibility before removing a tree
 
-| Classification | Action |
-| --- | --- |
-| Eligible | Exact authority, ownership, quiescence, completion and content checks pass; queue exact removal. |
-| Active | Retain while a writer, consumer, operation, lease or reservation remains. |
-| Needs preservation/reconciliation | Retain unique changes, untracked/ignored data, missing integration proof or required evidence. |
-| Unknown | Retain on inspection failure, path drift, unavailable owner or ambiguous facts. |
+Create a concrete deletion plan with exact absolute paths, Git common directory,
+worktree registration, branch, HEAD, captured source/index identity, contribution
+disposition and destination evidence. Inspect every entry, including:
 
-Ignored files are not automatically disposable. Classify each scoped subtree as
-task-created and reproducible, required evidence, secrets/runtime state or unknown.
-Remove only exactly owned reproducible artifacts through their normal cleanup
-path when already authorized. Preserve unique work and required evidence outside
-the candidate with verified contents and recoverability before reconsidering it.
-Secrets stay in their intended protected store, never in a generic backup, log
-or checkpoint. Do not use blanket `git clean`, reset, stash or forced removal to
-obtain a clean result. Unresolved content keeps the candidate retained.
+- All tracked, staged, unstaged, untracked and ignored content, links, file modes,
+  nested repositories and submodules. A clean status without ignored/untracked
+  inspection is insufficient. Do not classify a whole directory as disposable
+  merely because its name is `.venv`, `node_modules`, `tmp`, `build` or `dist`.
+- Unique source and evidence. Record whether it was accepted and delivered,
+  already integrated, explicitly superseded by an identified descendant, or
+  deliberately retained outside the retiring tree. Unresolved contributions
+  block removal. Backups alone prove recoverability, not delivery or acceptance.
+- Active agents and owned subprocesses, containers, browsers, mounts, editors
+  and task references. Require current quiescence evidence from the relevant
+  owners and observations. Idle handles, old checkpoints, missing processes or
+  a single open-file scan alone do not establish that all consumers released it.
+- Source preservation before reconciliation. Retain actual nonsecret dirty
+  bytes, index intent, modes, link targets, necessary evidence and Git history
+  outside retiring paths. Verify hashes and representative restoration. Keep
+  secrets only in their intended protected location; never sweep them into a
+  general source archive. Unknown or unsafe content remains in place.
 
-## Remove and verify
+Generated artifacts may be removed only after proving their disposition and
+that no live consumer or required evidence depends on them. Prefer the tool's
+scoped cleanup path. Recheck exact descendant identities immediately before
+removal; never follow an untrusted link outside the owned root. Preserve failures
+and budgets independently of disposable logs or environments.
 
-- Report the concrete eligible set and retained reasons before deletion. Ask only
-  when the exact action exceeds existing authority; an earlier cleanup approval
-  remains valid while its scope and all eligibility facts remain unchanged.
-- Work from a separate surviving checkout. Immediately recheck path/directory and
-  registration identity, Git common directory, child/destination heads, completion
-  proof, ownership/quiescence, full content inventory and Git operations. Drift
-  invalidates that candidate; do not silently replace its approved facts.
-- For an ordinary Git-owned candidate, run only `git worktree remove` with its
-  verified literal absolute path, without force. For a managed candidate, use the
-  supported owner with its corresponding exact checks. Process one at a time.
-  Never delete the parent directory, use recursive shell deletion, unlock another
-  owner, or follow a refusal with `--force`.
-- Verify that the exact directory and its Git registration are absent and that
-  the integration destination, retained refs, recovery/evidence and other
-  worktrees are unchanged. Do not delete local branches or remote refs as part of
-  disk cleanup. Preserve owner records unless their separately authorized
-  lifecycle explicitly retires them.
-- If removal is interrupted or only partly completed, reobserve the path,
-  registration, refs and owner state before retry. Absence is an idempotent result
-  only for the same recorded candidate; a newly present path is not the old one.
-  Do not use broad `git worktree prune` to hide an uncertain partial result.
-- Record removed/retained counts and exact reasons, then continue the remaining
-  accepted objective. Directory sizes are estimates of potential savings; report
-  reclaimed space only when measured, without attributing unrelated disk changes.
+## Native removal and ref retirement
 
-Git's non-forced removal protects ordinary dirty worktrees; it does not establish
-integration, inactive consumers, ownership or the value of ignored content.
-`git worktree prune` removes stale administrative entries for missing worktrees,
-not existing checkout data. Neither is a substitute for this preflight.
-See the [official Git worktree documentation](https://git-scm.com/docs/git-worktree).
+Recheck the complete entry immediately before each effect. Refuse changes in
+registration, branch, HEAD, content, ownership, locks, mounts or consumers. Never
+remove the human checkout, persistent task baseline, another project, unrelated
+branches, unknown paths or remote refs under a worker cleanup allowance.
+
+First leave the retiring working tree/index clean using only reviewed task-owned
+operations after its changes have their verified destination. For historical
+uncommitted workers, retain their accepted/superseded delta and exact restoration
+preimage before reverting that scoped delta to their registered HEAD. Do not
+use blanket reset, stash, clean, recursive forced deletion or forced worktree
+removal. Unknown ignored content remains a blocker. A refusal from ordinary
+`git worktree remove <exact-path>` is a reason to inspect, not add `--force`.
+
+After native removal, verify both directory absence and registration absence.
+Then recheck the exact branch object and all remaining registrations/references.
+Use ordinary `git branch -d <exact-branch>` for a merged, related branch. Never
+delete a ref based only on its name or age. A branch whose history is still
+unmerged needs history-preserving reconciliation or an explicit exact-ref
+retirement decision; do not silently replace `-d` with `-D`. No remote deletion
+or broad prune is implied. Stale administrative records require separate exact
+diagnosis; `git worktree prune` is not source cleanup.
+
+Journal each completed effect in the existing checkpoint. If interrupted after
+removal, compare the recorded identity with current absence before retrying;
+absence is a no-op only for that recorded target. Preserve mismatches and report
+them. Finally re-enumerate registrations, owned directories and related refs.
+
+## Final delivery and accumulated-work recovery
+
+At task completion, reconcile the accepted owned baseline with the human
+destination's current state in an isolated candidate. Reuse existing delivery
+authority, preserve unrelated files and staged/unstaged distinctions, validate
+the combination, then perform the controlled exact delivery. Verify the
+destination before retiring the persistent baseline and task branch. Never
+declare the whole repository clean if unrelated human changes remain.
+
+For an explicitly authorized recovery of older parallel and serial worktrees:
+inventory first, preserve source and Git history, reconstruct dependency and
+assignment order, account for every contribution, resolve conflicts in isolation,
+validate, deliver, then retire each eligible tree/ref. Do not restart from scratch
+or replay every full-tree diff. Preserve other-project work and unknown owners.
+The honest target is zero **extra task-owned** trees/branches; the human checkout,
+its branch and unrelated local/remote refs survive. Report any concrete hold
+with its exact preservation or ownership reason, never force the count to zero.
+
+Sources: [Git worktree](https://git-scm.com/docs/git-worktree),
+[Git merge](https://git-scm.com/docs/git-merge),
+[Git branch](https://git-scm.com/docs/git-branch).

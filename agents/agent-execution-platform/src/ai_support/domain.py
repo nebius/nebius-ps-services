@@ -8,13 +8,16 @@ import json
 import re
 import secrets
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 from fastapi import HTTPException
-from psycopg import sql
+from psycopg import Connection, sql
 from psycopg.types.json import Jsonb
 
 from ai_support.access.journal import access_change
+from ai_support.access.principals import resolve_permissions
 from ai_support.contracts import DATA, canonical_json
 from ai_support.db.transaction import tenant_transaction
 from ai_support.login_freshness import CurrentSession
@@ -29,6 +32,39 @@ def identifier():
 
 def fail(status):
     raise HTTPException(status_code=status)
+
+
+class CurrentAuthorityError(Exception):
+    """Private causal classification; the HTTP adapter retains its public status."""
+
+    def __init__(self, outcome: Literal["expired", "denied", "unavailable"], status=401):
+        super().__init__("Current authority unavailable")
+        self.outcome, self.status = outcome, status
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class CurrentProjectAuthority:
+    """Token-free current grants; session revision is the principal revision."""
+
+    current_session: CurrentSession
+    tenant_authorization_revision: int
+    project_authorization_revision: int
+    application_project_id: str | None
+    access_state: str
+    governance_permissions: frozenset[str]
+    project_permissions: frozenset[str]
+    visible_projects: frozenset[str]
+    principal_display_name: str
+    tenant_display_name: str
+    tenant_slug: str
+    identity_validated_at: datetime
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class SessionContext:
+    db: Connection
+    authority: CurrentProjectAuthority
+    view: dict
 
 
 class Domain:
@@ -47,41 +83,108 @@ class Domain:
         return hmac.new(self.secret, ("csrf:" + token).encode(), hashlib.sha256).hexdigest()
 
     def current_session(self, db, tenant, session_id, *, lock=False):
-        """Resolve private session authority in the caller's tenant transaction.
+        """Ordinary HTTP projection of the private session resolver."""
+        try:
+            return self.resolve_current_session(db, tenant, session_id, lock=lock)
+        except CurrentAuthorityError as error:
+            fail(error.status)
 
-        The caller locks the tenant guard first. Final reauthentication also
-        locks the predecessor so logout and competing rotations serialize.
-        Missing creation metadata never acquires authority from current rows.
+    def resolve_current_session(self, db, tenant, session_id, *, lock=False):
+        """Resolve and classify private authority under the caller's tenant guard.
+
+        Keep session, provider, principal lock order. Missing or malformed
+        evidence is unavailable, never evidence of a known revocation.
         """
-        row = db.execute(
-            "SELECT s.principal_id,s.identity_provider_id,s.provider_revision,"
-            "p.authorization_revision,p.issuer,p.subject,s.expires_at,s.authentication_metadata "
-            "FROM aep.sessions s JOIN aep.principals p USING (tenant_id,principal_id) "
-            "JOIN aep.identity_providers i ON i.tenant_id=s.tenant_id "
-            "AND i.identity_provider_id=s.identity_provider_id "
-            "WHERE s.tenant_id=%s AND s.session_hash=%s AND NOT s.revoked "
-            "AND s.expires_at>clock_timestamp() AND i.state='active' AND i.revision=s.provider_revision "
-            "AND p.identity_provider_id=s.identity_provider_id "
-            "AND p.issuer=i.connection->>'issuer' "
-            "AND p.access_state IN ('active','awaiting_assignment')"
-            + (" FOR UPDATE OF s FOR SHARE OF p,i" if lock else ""),
+        guarded = db.execute(
+            "SELECT principal_id,identity_provider_id,expires_at,revoked FROM aep.sessions "
+            "WHERE tenant_id=%s AND session_hash=%s" + (" FOR UPDATE" if lock else " FOR SHARE"),
             (tenant, session_id),
         ).fetchone()
+        now = db.execute("SELECT clock_timestamp()").fetchone()[0]
+        if guarded is None:
+            raise CurrentAuthorityError("unavailable")
+        if guarded[2] <= now:
+            raise CurrentAuthorityError("expired")
+        if guarded[3]:
+            raise CurrentAuthorityError("denied")
+        if lock:
+            db.execute(
+                "SELECT identity_provider_id FROM aep.identity_providers "
+                "WHERE tenant_id=%s AND identity_provider_id=%s FOR SHARE",
+                (tenant, guarded[1]),
+            ).fetchone()
+            db.execute(
+                "SELECT principal_id FROM aep.principals "
+                "WHERE tenant_id=%s AND principal_id=%s FOR SHARE",
+                (tenant, guarded[0]),
+            ).fetchone()
+        row = db.execute(
+            "SELECT s.principal_id,s.identity_provider_id,s.provider_revision,"
+            "p.authorization_revision,p.issuer,p.subject,s.expires_at,s.authentication_metadata,"
+            "s.revoked,i.state,i.revision,p.identity_provider_id,i.connection->>'issuer',"
+            "p.access_state "
+            "FROM aep.sessions s LEFT JOIN aep.principals p USING (tenant_id,principal_id) "
+            "LEFT JOIN aep.identity_providers i ON i.tenant_id=s.tenant_id "
+            "AND i.identity_provider_id=s.identity_provider_id "
+            "WHERE s.tenant_id=%s AND s.session_hash=%s",
+            (tenant, session_id),
+        ).fetchone()
+        now = db.execute("SELECT clock_timestamp()").fetchone()[0]
         if row is None:
-            fail(401)
-        person, provider, revision, authorization, issuer, subject, expires, metadata = row
+            raise CurrentAuthorityError("unavailable")
+        (
+            person,
+            provider,
+            revision,
+            authorization,
+            issuer,
+            subject,
+            expires,
+            metadata,
+            revoked,
+            provider_state,
+            provider_revision,
+            principal_provider,
+            provider_issuer,
+            access,
+        ) = row
+        if expires <= now:
+            raise CurrentAuthorityError("expired")
+        if revoked:
+            raise CurrentAuthorityError("denied")
+        if any(
+            item is None
+            for item in (
+                authorization,
+                issuer,
+                subject,
+                provider_state,
+                provider_revision,
+                principal_provider,
+                provider_issuer,
+                access,
+            )
+        ):
+            raise CurrentAuthorityError("unavailable")
+        if (
+            provider_state != "active"
+            or provider_revision != revision
+            or principal_provider != provider
+            or issuer != provider_issuer
+            or access not in {"active", "awaiting_assignment"}
+        ):
+            raise CurrentAuthorityError("denied")
         if (
             not isinstance(metadata, dict)
             or set(metadata)
             != {"authorization_revision", "recovery_generation", "sensitive_authentication_proof"}
             or type(metadata["authorization_revision"]) is not int
             or not 0 <= metadata["authorization_revision"] <= authorization
-            or metadata["recovery_generation"] != self.recovery.recovery_generation
         ):
-            fail(401)
-        # Creation metadata is immutable. Ordinary access uses current grants;
-        # sensitive transactions and proofs separately require an exact current
-        # authorization revision before they can confer fresh-auth authority.
+            raise CurrentAuthorityError("unavailable")
+        if metadata["recovery_generation"] != self.recovery.recovery_generation:
+            raise CurrentAuthorityError("denied")
+        # Creation metadata is immutable; ordinary access uses current grants.
         return CurrentSession(
             tenant,
             person,
@@ -95,8 +198,114 @@ class Domain:
             expires,
         )
 
+    def current_project_authority(
+        self,
+        connection,
+        tenant,
+        session_hash,
+        project=None,
+        *,
+        resource=None,
+        authorization_write=False,
+        session_write=False,
+        content=False,
+    ) -> CurrentProjectAuthority:
+        """Single token-free resolver within an already scoped tenant transaction."""
+        guard = "FOR UPDATE" if authorization_write else "FOR SHARE"
+        connection.execute(
+            "SELECT tenant_id FROM aep.tenants WHERE tenant_id=%s " + guard, (tenant,)
+        ).fetchone()
+        current = self.resolve_current_session(connection, tenant, session_hash, lock=session_write)
+        row = connection.execute(
+            "SELECT s.principal_id, s.identity_provider_id, s.expires_at, s.validated_at, "
+            "p.display_name, p.access_state, t.display_name, t.authorization_revision, t.slug "
+            "FROM aep.sessions s JOIN aep.principals p USING (tenant_id, principal_id) "
+            "JOIN aep.tenants t ON t.tenant_id=s.tenant_id "
+            "WHERE s.tenant_id=%s AND s.session_hash=%s",
+            (tenant, session_hash),
+        ).fetchone()
+        if row is None:
+            raise CurrentAuthorityError("unavailable")
+        person, _, _, validated, name, access, tenant_name, revision, tenant_slug = row
+        connection.execute("SELECT set_config('aep.principal_id', %s, true)", (person,))
+        grants = connection.execute(
+            "SELECT a.role_id, a.application_project_id FROM aep.role_assignments a JOIN aep.group_memberships m USING (tenant_id, group_id) JOIN aep.groups g USING (tenant_id, group_id) WHERE m.user_id=%s AND (g.application_project_id IS NULL OR g.application_project_id=a.application_project_id)",
+            (person,),
+        ).fetchall()
+        governance, project_permissions = resolve_permissions(
+            self.roles, grants, active=access == "active"
+        )
+        visible = frozenset(project_permissions)
+        if resource is not None:
+            try:
+                project = self.resource_project(connection, resource, visible)
+            except HTTPException as error:
+                if error.status_code != 404:
+                    raise
+                raise CurrentAuthorityError("denied", 404) from None
+        permissions = project_permissions.get(project, set())
+        project_revision = revision
+        if project:
+            record = connection.execute(
+                "SELECT record FROM aep.access_projects WHERE application_project_id=%s", (project,)
+            ).fetchone()
+            if record is None:
+                raise CurrentAuthorityError("unavailable", 404)
+            if project not in visible and "tenant.projects.manage" not in governance:
+                raise CurrentAuthorityError("denied", 404)
+            if content and record[0]["status"] == "suspended":
+                raise CurrentAuthorityError("denied", 403)
+            project_revision = record[0]["authorization_revision"]
+        if current.expires_at <= connection.execute("SELECT clock_timestamp()").fetchone()[0]:
+            raise CurrentAuthorityError("expired")
+        return CurrentProjectAuthority(
+            current,
+            revision,
+            project_revision,
+            project,
+            access,
+            frozenset(governance),
+            frozenset(permissions),
+            visible,
+            name,
+            tenant_name,
+            tenant_slug,
+            validated,
+        )
+
+    def session_view(self, authority: CurrentProjectAuthority, token):
+        """Format the existing public contract separately from private authority."""
+        current = authority.current_session
+        view = {
+            "principal_display_name": authority.principal_display_name,
+            "tenant_display_name": authority.tenant_display_name,
+            "tenant_slug": authority.tenant_slug,
+            "csrf_token": self.csrf(token),
+            "expires_at": current.expires_at.isoformat(),
+            "principal_id": current.principal_id,
+            "tenant_id": current.tenant_id,
+            "principal_type": "tenant_user",
+            "authentication_method": "oidc",
+            "authorization_revision": authority.tenant_authorization_revision,
+            "identity_validated_at": authority.identity_validated_at.isoformat(),
+            "reauthentication_due_at": current.expires_at.isoformat(),
+            "access_state": authority.access_state,
+            "identity_provider_id": current.provider_id,
+            "governance_permissions": sorted(authority.governance_permissions),
+            "project_permissions": {
+                "application_project_id": authority.application_project_id,
+                "authorization_revision": authority.project_authorization_revision,
+                "permissions": sorted(authority.project_permissions),
+            }
+            if authority.application_project_id
+            else None,
+            "contract_identity": self.identity,
+        }
+        self.registry.validate("SessionView", view)
+        return view
+
     @contextmanager
-    def session(
+    def session_context(
         self,
         request,
         project=None,
@@ -104,6 +313,7 @@ class Domain:
         *,
         resource=None,
         authorization_write=False,
+        session_write=False,
         content=False,
     ):
         token = request.cookies.get(COOKIE, "")
@@ -125,89 +335,50 @@ class Domain:
                 application_project_id=project,
             ),
         ):
-            # Acquire the strongest guard first, then resolve current grants
-            # in a fresh statement after any wait. Avoid shared-lock upgrades.
-            guard = "FOR UPDATE" if authorization_write else "FOR SHARE"
-            connection.execute(
-                "SELECT tenant_id FROM aep.tenants WHERE tenant_id=%s " + guard,
-                (own_tenant,),
-            ).fetchone()
-            self.current_session(connection, own_tenant, digest(token))
-            row = connection.execute(
-                "SELECT s.principal_id, s.identity_provider_id, s.expires_at, s.validated_at, p.display_name, p.access_state, t.display_name, t.authorization_revision FROM aep.sessions s JOIN aep.principals p USING (tenant_id, principal_id) JOIN aep.identity_providers i ON i.tenant_id=s.tenant_id AND i.identity_provider_id=s.identity_provider_id JOIN aep.tenants t ON t.tenant_id=s.tenant_id WHERE s.session_hash=%s AND NOT s.revoked AND s.expires_at>clock_timestamp() AND i.state='active' AND i.revision=s.provider_revision AND p.access_state IN ('active','awaiting_assignment')",
-                (digest(token),),
-            ).fetchone()
-            if row is None:
+            try:
+                authority = self.current_project_authority(
+                    connection,
+                    own_tenant,
+                    digest(token),
+                    project,
+                    resource=resource,
+                    authorization_write=authorization_write,
+                    session_write=session_write,
+                    content=content,
+                )
+            except CurrentAuthorityError as error:
+                fail(error.status)
+            yield SessionContext(connection, authority, self.session_view(authority, token))
+            # Admission/resource locks may outlast the session; roll back before publication.
+            if (
+                authority.current_session.expires_at
+                <= connection.execute("SELECT clock_timestamp()").fetchone()[0]
+            ):
                 fail(401)
-            person, provider, expires, validated, name, access, tenant_name, revision = row
-            connection.execute("SELECT set_config('aep.principal_id', %s, true)", (person,))
-            grants = connection.execute(
-                "SELECT a.role_id, a.application_project_id FROM aep.role_assignments a JOIN aep.group_memberships m USING (tenant_id, group_id) JOIN aep.groups g USING (tenant_id, group_id) WHERE m.user_id=%s AND (g.application_project_id IS NULL OR g.application_project_id=a.application_project_id)",
-                (person,),
-            ).fetchall()
-            governance = set()
-            permissions = set()
-            visible = set()
-            if access == "active":
-                for role_id, scope in grants:
-                    role = self.roles.get(role_id)
-                    if role is None:
-                        continue
-                    if role["scope"] == "tenant" and scope is None:
-                        governance.update(role["permissions"])
-                    elif role["scope"] == "project" and scope is not None:
-                        visible.add(scope)
-                        if scope == project:
-                            permissions.update(role["permissions"])
-            if resource is not None:
-                project = self.resource_project(connection, resource, visible)
-                permissions = {
-                    permission
-                    for role_id, scope in grants
-                    if scope == project
-                    and role_id in self.roles
-                    and self.roles[role_id]["scope"] == "project"
-                    for permission in self.roles[role_id]["permissions"]
-                }
-            project_revision = revision
-            if project:
-                record = connection.execute(
-                    "SELECT record FROM aep.access_projects WHERE application_project_id=%s",
-                    (project,),
-                ).fetchone()
-                if record is None or (
-                    project not in visible and "tenant.projects.manage" not in governance
-                ):
-                    fail(404)
-                if content and record[0]["status"] == "suspended":
-                    fail(403)
-                project_revision = record[0]["authorization_revision"]
-            view = {
-                "principal_display_name": name,
-                "tenant_display_name": tenant_name,
-                "csrf_token": self.csrf(token),
-                "expires_at": expires.isoformat(),
-                "principal_id": person,
-                "tenant_id": own_tenant,
-                "principal_type": "tenant_user",
-                "authentication_method": "oidc",
-                "authorization_revision": revision,
-                "identity_validated_at": validated.isoformat(),
-                "reauthentication_due_at": expires.isoformat(),
-                "access_state": access,
-                "identity_provider_id": provider,
-                "governance_permissions": sorted(governance),
-                "project_permissions": {
-                    "application_project_id": project,
-                    "authorization_revision": project_revision,
-                    "permissions": sorted(permissions),
-                }
-                if project
-                else None,
-                "contract_identity": self.identity,
-            }
-            self.registry.validate("SessionView", view)
-            yield connection, view, visible
+
+    @contextmanager
+    def session(
+        self,
+        request,
+        project=None,
+        tenant=None,
+        *,
+        resource=None,
+        authorization_write=False,
+        session_write=False,
+        content=False,
+    ):
+        """Unchanged three-item public HTTP adapter over the typed context."""
+        with self.session_context(
+            request,
+            project,
+            tenant,
+            resource=resource,
+            authorization_write=authorization_write,
+            session_write=session_write,
+            content=content,
+        ) as context:
+            yield context.db, context.view, set(context.authority.visible_projects)
 
     def resource_project(self, connection, resource, visible):
         """Resolve stored ownership only through currently granted project scopes."""
@@ -215,6 +386,9 @@ class Domain:
             "task": ("task_permission_heads", "task_id"),
             "approval": ("approvals", "approval_id"),
             "command": ("commands", "command_id"),
+            "case": ("cases", "case_id"),
+            "integration_identity": ("integration_identities", "identity_id"),
+            "credential_connection": ("credential_connections", "connection_id"),
         }
         kind, identity = resource
         if kind not in tables or re.fullmatch(r"[A-Za-z0-9_-]{1,512}", identity) is None:
@@ -255,12 +429,23 @@ class Domain:
         if permission not in permissions:
             fail(403)
         self.contract_identity(request)
-        key = request.headers.get("idempotency-key", "")
-        if re.fullmatch(r"[A-Za-z0-9_.~-]{16,128}", key) is None:
+        keys = request.headers.getlist("idempotency-key")
+        if len(keys) != 1 or re.fullmatch(r"[A-Za-z0-9_-]{16,128}", keys[0]) is None:
             fail(400)
-        return key
+        return keys[0]
 
-    def admitted(self, connection, session, key, operation, target, body, produce):
+    @staticmethod
+    def lookup_admission(
+        connection,
+        session,
+        key,
+        operation,
+        target,
+        body,
+        *,
+        validate_after_lock=None,
+    ):
+        """Look up a locked receipt without creating one or performing external I/O."""
         tenant, person = session["tenant_id"], session["principal_id"]
         request_digest = hashlib.sha256(
             canonical_json({"operation": operation, "target": target, "body": body})
@@ -269,6 +454,8 @@ class Domain:
         connection.execute(
             "SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (json.dumps(scope),)
         )
+        if validate_after_lock is not None:
+            validate_after_lock()
         previous = connection.execute(
             "SELECT request_digest,status,response,location,expires_at FROM aep.idempotency_requests WHERE tenant_id=%s AND principal_id=%s AND operation=%s AND target=%s AND retry_key=%s",
             scope,
@@ -278,7 +465,33 @@ class Domain:
                 fail(409)
             if previous[4] <= datetime.now(UTC):
                 raise HTTPException(410, headers={"Location": previous[3]})
-            return previous[1], previous[2], previous[3], previous[4]
+            return request_digest, (previous[1], previous[2], previous[3], previous[4])
+        return request_digest, None
+
+    def admitted(
+        self,
+        connection,
+        session,
+        key,
+        operation,
+        target,
+        body,
+        produce,
+        *,
+        validate_after_lock=None,
+    ):
+        request_digest, previous = Domain.lookup_admission(
+            connection,
+            session,
+            key,
+            operation,
+            target,
+            body,
+            validate_after_lock=validate_after_lock,
+        )
+        if previous is not None:
+            return previous
+        scope = (session["tenant_id"], session["principal_id"], operation, target, key)
         status, record, location = produce(request_digest)
         expires = datetime.now(UTC) + timedelta(hours=24)
         connection.execute(
@@ -312,6 +525,11 @@ class Domain:
         )
         connection.execute(
             "INSERT INTO aep.group_memberships VALUES (%s,%s,%s,1)", (tenant, group, person)
+        )
+        connection.execute(
+            "INSERT INTO aep.access_membership_revisions "
+            "(tenant_id,application_project_id,group_id,user_id,revision) VALUES (%s,%s,%s,%s,1)",
+            (tenant, project, group, person),
         )
         for assignment, role in zip(assignments, ("project-administrator", "user"), strict=True):
             connection.execute(

@@ -36,11 +36,7 @@ registered execution engine, background scheduler or mandatory worker is needed.
    working branch or destination, preserving unrelated edits and staging. Run
    affected combined checks when integration changes the tested inputs. Commit
    or publish only under existing authorization and the owning workflow.
-5. **Cleanup checkpoint.** Apply [safe worktree cleanup](worktree-cleanup.md) after
-   verified integration, on resumption and before completion. Preserve lifecycle
-   ownership, unique content, refs and evidence; retain uncertain candidates and
-   continue independent work.
-6. **Continue.** Update the checkpoint with observed outcomes and remaining
+5. **Continue.** Update the checkpoint with observed outcomes and remaining
    obligations, report useful progress, and begin the next accepted increment.
    Continue independent authorized work around a blocker when safe. Stop the
    affected operation for missing authority, unknown effects, exhausted limits
@@ -67,7 +63,7 @@ native workers are unavailable, continue directly within the same boundaries.
 
 ## Continuation, interruption and retained evidence
 
-On `--continue`, read the checkpoint and verify current files, accepted scope,
+On `continue`, read the checkpoint and verify current files, accepted scope,
 remaining budget and actual owned-process state. Reconcile uncertain effects
 before retrying a launch or integration. Preserve existing hold reasons until
 their actual condition is resolved. A stale heartbeat, closed CLI or worker

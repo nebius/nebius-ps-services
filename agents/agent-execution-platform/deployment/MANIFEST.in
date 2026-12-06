@@ -4,9 +4,26 @@ include pyproject.toml MANIFEST.in README.md
 include LICENSE LICENSE.* COPYING COPYING.* NOTICE NOTICE.*
 recursive-include src/aep_deployment *.py *.pyi py.typed
 include src/aep_deployment/data/domain.schema.json
-include src/aep_deployment/data/deployment.schema.json
 include src/aep_deployment/data/packaging.schema.json
+include src/aep_deployment/data/deployment.schema.json
 include src/aep_deployment/data/deployment-plan.schema.json
+include src/aep_deployment/data/charts/aep-foundation/Chart.yaml
+include src/aep_deployment/data/charts/aep-foundation/values.yaml
+include src/aep_deployment/data/charts/aep-foundation/values.schema.json
+include src/aep_deployment/data/charts/aep-foundation/README.md
+include src/aep_deployment/data/charts/aep-foundation/templates/_helpers.tpl
+include src/aep_deployment/data/charts/aep-foundation/templates/NOTES.txt
+include src/aep_deployment/data/charts/aep-foundation/templates/namespaces.yaml
+include src/aep_deployment/data/charts/aep-foundation/templates/quotas.yaml
+include src/aep_deployment/data/charts/aep-foundation/templates/network-policies.yaml
+include src/aep_deployment/data/charts/aep-workers/Chart.yaml
+include src/aep_deployment/data/charts/aep-workers/values.yaml
+include src/aep_deployment/data/charts/aep-workers/values.schema.json
+include src/aep_deployment/data/charts/aep-workers/README.md
+include src/aep_deployment/data/charts/aep-workers/templates/_helpers.tpl
+include src/aep_deployment/data/charts/aep-workers/templates/NOTES.txt
+include src/aep_deployment/data/charts/aep-workers/templates/deployment.yaml
+include src/aep_deployment/data/charts/aep-workers/templates/serviceaccount.yaml
 recursive-include tests *.py
 include scripts/smoke-wheel.py
 global-exclude *.py[cod] .DS_Store

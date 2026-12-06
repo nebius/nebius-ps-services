@@ -186,19 +186,11 @@ def case_file(case, name):
     return RUNTIME_ROOT / "cases" / case / name
 
 
-def issuance_filename(code):
-    """Render a bounded integer as a filename without request path characters."""
-    if re.fullmatch(r"[0-9a-f]{32}", code) is None:
-        raise ValueError("invalid fixture authorization code")
-    return f"{int(code, 16):032x}.json"
-
-
 def case_id_from_host(host):
     host = host.rstrip(".").lower()
-    # Return the declared case, never request-derived bytes used in a path.
-    for case in (*CASE_IDS, "preflight"):
-        if host == case + ".issuer.example.invalid":
-            return case
+    suffix = ".issuer.example.invalid"
+    if host.endswith(suffix) and host[: -len(suffix)] in {*CASE_IDS, "preflight"}:
+        return host[: -len(suffix)]
     return None
 
 
@@ -1099,7 +1091,7 @@ class AuthorityHandler(BaseHTTPRequestHandler):
         if re.fullmatch(r"[0-9a-f]{32}", code) is None:
             self.send_body(400, b"{}")
             return
-        path = case_file(case, issuance_filename(code))
+        path = case_file(case, code + ".json")
         issuance = read_json(path)
         authorization = (
             "Basic "
@@ -1186,6 +1178,7 @@ class World:
     """One frozen case; only normal browser/IdP and shutdown actions follow setup."""
 
     def __init__(self, case):
+        self.cancel_event = threading.Event()
         self.case = case
         self.database = Database(read_json(RUNTIME_ROOT / "database.json"))
         self.directory = RUNTIME_ROOT / "cases" / case
@@ -1446,6 +1439,7 @@ class World:
             },
             oidc_http=None,
             resolve_host=None,
+            cancel_event=self.cancel_event,
         )
         self.server = uvicorn.Server(
             uvicorn.Config(
@@ -1545,7 +1539,7 @@ class World:
         token = jwt.encode(claims, key, algorithm=algorithm, headers={"kid": kid})
         code = uuid.uuid4().hex
         write_json(
-            self.directory / issuance_filename(code),
+            self.directory / (code + ".json"),
             {
                 "id_token": token,
                 "challenge": query["code_challenge"][0],
@@ -1584,6 +1578,7 @@ class World:
         assert count(self.case, "http", "undeclared") == 0
 
     def close(self):
+        self.cancel_event.set()
         try:
             self._close()
         except BaseException:

@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import importlib.util
+import threading
 import time
 from contextlib import asynccontextmanager, nullcontext
 from datetime import UTC, datetime, timedelta
@@ -399,7 +400,8 @@ def test_application_closes_resolver_and_maps_timeout_and_saturation(monkeypatch
                 ca_file=Path(certifi.where()),
                 api_origin="https://127.0.0.1:9",
             ),
-        }
+        },
+        cancel_event=threading.Event(),
     )
 
     async def trial():
@@ -484,6 +486,7 @@ def test_callback_key_cardinality_precedes_key_decode_and_identity_effects(monke
     )
     configuration = (connection, profile, location)
     db.execute.side_effect = [
+        Mock(fetchone=Mock(return_value=("purpose-transaction",))),
         Mock(fetchone=Mock(return_value=("transaction", 1, now + timedelta(minutes=5)))),
         Mock(fetchone=Mock(return_value=configuration)),
     ]
@@ -497,7 +500,13 @@ def test_callback_key_cardinality_precedes_key_decode_and_identity_effects(monke
     monkeypatch.setattr(
         auth,
         "unseal",
-        Mock(side_effect=[{"tenant_id": "tenant", "random": "fixture-state"}, transaction]),
+        Mock(
+            side_effect=[
+                {"tenant_id": "tenant", "random": "fixture-state"},
+                transaction,
+                transaction,
+            ]
+        ),
     )
     monkeypatch.setattr(
         auth.jwt, "get_unverified_header", Mock(return_value={"alg": "RS256", "kid": "selected"})
@@ -526,6 +535,17 @@ def test_callback_key_cardinality_precedes_key_decode_and_identity_effects(monke
     with pytest.raises(expected):
         asyncio.run(trial())
     assert decode.call_count == (1 if count == 32 else 0)
-    assert db.execute.call_count == 2
-    assert db.execute.call_args_list[0].args[0].startswith("DELETE FROM aep.oidc_transactions")
-    domain.pool.connection.assert_called_once_with()
+    assert db.execute.call_count == 3
+    assert (
+        db.execute.call_args_list[0].args[0].startswith("SELECT payload FROM aep.oidc_transactions")
+    )
+    assert db.execute.call_args_list[1].args[0].startswith("DELETE FROM aep.oidc_transactions")
+    assert (
+        db.execute.call_args_list[2]
+        .args[0]
+        .startswith("SELECT connection,profile,credential_location")
+    )
+    assert domain.pool.connection.call_count == 2
+    assert all(
+        call.args == () and call.kwargs == {} for call in domain.pool.connection.call_args_list
+    )

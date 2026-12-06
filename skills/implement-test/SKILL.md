@@ -50,7 +50,7 @@ python3 -B implement-test/scripts/verify_implement.py
 ```
 
 This checks explicit invocation, public session actions, the exact local source
-closure and its instruction tests. It uses Python's standard library and does
+closure, instruction tests and checkpoint storage tests in disposable Git fixtures. It uses Python's standard library and does
 not load Worktree, SDLC, SQLite, a native runner, Docker, or a background service.
 It does not modify a real project or generate native-trial authority.
 

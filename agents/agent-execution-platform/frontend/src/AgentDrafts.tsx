@@ -1,18 +1,25 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ProfileCatalog } from "./ProfileCatalog";
-import {
-  AgentDraftCapabilities,
-  initialAgentSettings,
-} from "./AgentDraftCapabilities";
+import { useEffect, useRef, useState } from "react";
+import { AgentDraftCapabilities } from "./AgentDraftCapabilities";
 import type { SessionView } from "./lib/contracts";
-import {
-  ContractMismatchError,
-  isRetryWindowOpen,
-  RequestError,
-} from "./lib/session";
+import { isRetryWindowOpen, RequestError } from "./lib/session";
 import type { createSessionClient, RetryWindow } from "./lib/session";
 import { validateSpecialistContract } from "./lib/specialist-contracts";
 import type { SpecialistContracts } from "./lib/specialist-contracts";
+import {
+  savedDraftCapabilities,
+  savedDraftSettings,
+  validateAuthoringOptions,
+} from "./lib/agent-authoring";
+import type {
+  AuthoringOptions,
+  SavedDraftCapabilities,
+} from "./lib/agent-authoring";
+import {
+  agentBlockerText,
+  agentCheckCommand,
+  canCheckAgent,
+  checkedAgentResult,
+} from "./lib/agent-validation";
 
 type Agent = SpecialistContracts["AgentDefinition"];
 type Settings = SpecialistContracts["AgentSettings"];
@@ -20,24 +27,23 @@ type PendingSave = {
   path: string;
   key: string;
   retryWindow: RetryWindow | null;
-  identity: string | null;
-  revision: number;
 } & (
-  | {
-      kind: "save";
-      body:
-        | SpecialistContracts["AgentDefinitionRevision"]
-        | SpecialistContracts["AgentDefinitionCreate"];
-      resolveCreate?: () => void;
-    }
+  | { kind: "save"; body: SpecialistContracts["AgentDefinitionRevision"] }
   | {
       kind: "disable";
-      identity: string;
       body: SpecialistContracts["AgentDefinitionCommand"];
       expected: Agent;
-      resolveCreate?: never;
     }
 );
+type PendingCheck = {
+  path: string;
+  key: string;
+  body: SpecialistContracts["AgentDefinitionCommand"];
+  original: Agent;
+  retryWindow: RetryWindow | null;
+  uncertain: boolean;
+  resolve: () => void;
+};
 
 function settingsContent(value: Settings): string {
   return JSON.stringify(value, (_key, item: unknown) =>
@@ -90,29 +96,33 @@ export function AgentDrafts({
   const base = `/v1/tenants/${encodeURIComponent(session.tenant_id ?? "")}/projects/${encodeURIComponent(permissions?.application_project_id ?? "")}/agents`;
   const version = useRef(0);
   const retryGeneration = useRef(0);
+  const optionsVersion = useRef(0);
   const working = useRef(false);
   const [loadedScope, setLoadedScope] = useState(scope);
   const [page, setPage] = useState<
     SpecialistContracts["AgentDefinitionPage"] | null
   >(null);
   const [cursor, setCursor] = useState<string | null>(null);
+  const [refresh, setRefresh] = useState(0);
   const [agent, setAgent] = useState<Agent | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [capabilities, setCapabilities] =
+    useState<SavedDraftCapabilities | null>(null);
+  const [options, setOptions] = useState<AuthoringOptions | null>(null);
+  const [optionsFailed, setOptionsFailed] = useState(false);
+  const [optionsRefresh, setOptionsRefresh] = useState(0);
   const [step, setStep] = useState<"purpose" | "capabilities" | "review">(
     "purpose",
   );
   const [pending, setPending] = useState<PendingSave | null>(null);
+  const [pendingCheck, setPendingCheck] = useState<PendingCheck | null>(null);
+  const [checkBlocked, setCheckBlocked] = useState(() =>
+    client.hasUnconfirmedCreate("agent-validation"),
+  );
+  const [checkNeedsRefresh, setCheckNeedsRefresh] = useState(false);
   const [busy, setBusy] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const [message, setMessage] = useState("");
-  const unsaved = Boolean(
-    agent &&
-    settings &&
-    settingsContent(settings) !== settingsContent(agent.settings),
-  );
-  const unconfirmedCreate = useSyncExternalStore(client.subscribeCreates, () =>
-    client.hasUnconfirmedCreate("agent", "project"),
-  );
 
   function checked(value: unknown, identity?: string): Agent {
     const record = validateSpecialistContract("AgentDefinition", value);
@@ -134,7 +144,12 @@ export function AgentDrafts({
     setPage(null);
     setAgent(null);
     setSettings(null);
+    setCapabilities(null);
+    setOptions(null);
+    optionsVersion.current += 1;
     setPending(null);
+    setPendingCheck(null);
+    setCheckNeedsRefresh(false);
     setStep("purpose");
     setBusy(false);
     setUnavailable(false);
@@ -145,7 +160,12 @@ export function AgentDrafts({
       setPage(null);
       setAgent(null);
       setSettings(null);
+      setCapabilities(null);
+      setOptions(null);
+      optionsVersion.current += 1;
       setPending(null);
+      setPendingCheck(null);
+      setCheckNeedsRefresh(false);
       setBusy(false);
       setUnavailable(true);
       setMessage("");
@@ -153,6 +173,9 @@ export function AgentDrafts({
     const invalidateRetry = () => {
       retryGeneration.current += 1;
       setPending((current) =>
+        current ? { ...current, retryWindow: null } : null,
+      );
+      setPendingCheck((current) =>
         current ? { ...current, retryWindow: null } : null,
       );
     };
@@ -164,7 +187,7 @@ export function AgentDrafts({
       if (cursor) query.set("cursor", cursor);
       void client
         .query(["agent-drafts", cursor], `${base}?${query}`)
-        .then((value) => {
+        .then(({ value }) => {
           const result = validateSpecialistContract(
             "AgentDefinitionPage",
             value,
@@ -193,7 +216,51 @@ export function AgentDrafts({
       window.removeEventListener("pagehide", invalidateRetry);
       window.removeEventListener("pageshow", invalidateRetry);
     };
-  }, [client, session, scope, cursor, base, canRead]);
+  }, [client, session, scope, cursor, base, canRead, refresh]);
+
+  useEffect(() => {
+    const update = () =>
+      setCheckBlocked(client.hasUnconfirmedCreate("agent-validation"));
+    update();
+    return client.subscribeCreates(update);
+  }, [client, session]);
+
+  useEffect(() => {
+    const admitted = ++optionsVersion.current;
+    if (step !== "capabilities" || !canRead || !canManage || unavailable)
+      return;
+    setOptions(null);
+    setOptionsFailed(false);
+    void client
+      .query(
+        ["agent-authoring-options"],
+        `${base.slice(0, -"/agents".length)}/agent-authoring-options`,
+      )
+      .then(({ value }) => {
+        const checked = validateAuthoringOptions(value, {
+          tenant: session.tenant_id!,
+          project: permissions!.application_project_id!,
+          release: session.contract_identity.release_id,
+        });
+        if (admitted === optionsVersion.current) setOptions(checked);
+      })
+      .catch(() => {
+        if (admitted === optionsVersion.current) setOptionsFailed(true);
+      });
+    return () => {
+      optionsVersion.current += 1;
+    };
+  }, [
+    client,
+    session,
+    scope,
+    base,
+    canRead,
+    canManage,
+    step,
+    unavailable,
+    optionsRefresh,
+  ]);
 
   async function open(identity: string) {
     if (working.current || !canRead || unavailable) return;
@@ -210,22 +277,37 @@ export function AgentDrafts({
     if (!pending && !sameAgent) {
       setAgent(null);
       setSettings(null);
+      setCapabilities(null);
+      setOptions(null);
+      optionsVersion.current += 1;
     }
     try {
       const record = checked(
-        await client.query(
-          ["agent-draft", identity],
-          `${base}/${encodeURIComponent(identity)}`,
-        ),
+        (
+          await client.query(
+            ["agent-draft", identity],
+            `${base}/${encodeURIComponent(identity)}`,
+          )
+        ).value,
         identity,
       );
       if (admitted !== version.current) return;
       if (record.revision < knownRevision)
         throw new Error("Older agent projection");
+      if (pendingCheck) {
+        setMessage(
+          "The latest saved revision does not confirm the earlier configuration check. Retry only the original check within its advertised window.",
+        );
+        return;
+      }
       const observedDisabled =
         pending?.kind === "disable" &&
         matchesDisabled(record, pending.expected);
-      if (pending && record.revision <= pending.revision && !observedDisabled) {
+      if (
+        pending &&
+        record.revision <= pending.body.expected_revision &&
+        !observedDisabled
+      ) {
         setMessage(
           pending.kind === "disable"
             ? "The latest revision does not yet confirm this disable. Keep this page open and check again before editing."
@@ -235,7 +317,9 @@ export function AgentDrafts({
       }
       setAgent(record);
       setSettings(structuredClone(record.settings));
+      setCapabilities(savedDraftCapabilities(record.settings));
       setPending(null);
+      setCheckNeedsRefresh(false);
       setStep("purpose");
       if (pending)
         setMessage(
@@ -256,45 +340,24 @@ export function AgentDrafts({
     }
   }
 
-  function start(profile: SpecialistContracts["AgentProfile"] | null) {
+  function advance(next: "capabilities" | "review") {
     if (
+      !agent ||
+      !settings ||
+      !capabilities ||
       !canManage ||
-      !canRead ||
-      unavailable ||
-      working.current ||
       pending ||
-      client.hasUnconfirmedCreate("agent", "project")
+      pendingCheck ||
+      checkNeedsRefresh ||
+      working.current ||
+      unavailable
     )
       return;
-    setAgent(null);
-    setSettings(initialAgentSettings(profile));
-    setStep("purpose");
-    setMessage("");
-  }
-
-  function advance(next: "capabilities" | "review") {
-    if (!settings || !canManage || pending || working.current) return;
     try {
-      if (next === "review") {
-        validateSpecialistContract("AgentSettings", settings);
-        if (
-          [settings.resource_profile_id, settings.budget_profile_id].some(
-            (value) => !value.trim() || value.includes("\x00"),
-          )
-        )
-          throw new Error("Invalid configuration reference");
-      }
+      validateSpecialistContract("AgentSettings", settings);
       if (
         !settings.name.trim() ||
-        settings.name.length > 120 ||
         !settings.instructions.trim() ||
-        settings.instructions.length > 32768 ||
-        (settings.description?.length ?? 0) > 16000 ||
-        settings.examples.length > 10 ||
-        new Set(settings.examples).size !== settings.examples.length ||
-        settings.examples.some(
-          (example) => !example.trim() || example.length > 16000,
-        ) ||
         [
           settings.name,
           settings.description ?? "",
@@ -303,32 +366,32 @@ export function AgentDrafts({
         ].some((value) => value.includes("\x00"))
       )
         throw new Error("Invalid purpose");
+      if (next === "review")
+        setSettings(
+          savedDraftSettings(settings, agent.settings, capabilities, options),
+        );
       setMessage("");
       setStep(next);
     } catch {
       setMessage(
         next === "review"
-          ? "Enter valid resource and budget references and positive whole-number usage limits."
+          ? "Review the requested usage limits and choose available replacement profiles. Unchanged saved references can be retained."
           : "Enter a name and instructions, and use up to ten distinct, nonempty examples.",
       );
     }
   }
 
-  async function submit(request: PendingSave, retry = false) {
-    if (!canManage || !canRead || working.current || unavailable) return;
-    if (request.kind === "save" && request.identity === null && !retry) {
-      try {
-        request = {
-          ...request,
-          resolveCreate: client.beginCreate("agent", "project"),
-        };
-      } catch {
-        setMessage(
-          "An earlier create is still unconfirmed. Resolve its outcome before creating another agent.",
-        );
-        return;
-      }
-    }
+  async function submit(request: PendingSave) {
+    if (
+      !agent ||
+      !canManage ||
+      !canRead ||
+      working.current ||
+      unavailable ||
+      pendingCheck ||
+      checkNeedsRefresh
+    )
+      return;
     const admitted = version.current;
     const retryEpoch = retryGeneration.current;
     working.current = true;
@@ -344,37 +407,32 @@ export function AgentDrafts({
       );
       retryWindow =
         retryEpoch === retryGeneration.current ? result.retryWindow : null;
-      const record = checked(result.value, request.identity ?? undefined);
+      const record = checked(result.value, agent.agent_definition_id);
       if (request.kind === "disable") {
         if (!matchesDisabled(record, request.expected))
           throw new Error("Disable response differs");
       } else if (
-        record.revision !== request.revision + 1 ||
+        record.revision !== request.body.expected_revision + 1 ||
         record.state !== "draft" ||
-        (request.identity === null && record.active_revision !== null) ||
-        !record.blocking_codes.includes("configuration_not_checked") ||
         settingsContent(record.settings) !==
           settingsContent(request.body.settings)
       )
         throw new Error("Save response differs");
-      request.resolveCreate?.();
       if (version.current !== admitted) return;
       setAgent(record);
       setSettings(structuredClone(record.settings));
+      setCapabilities(savedDraftCapabilities(record.settings));
       setPending(null);
       setStep("purpose");
       setPage((current) =>
         current
           ? {
               ...current,
-              items:
-                request.identity === null
-                  ? [record, ...current.items]
-                  : current.items.map((item) =>
-                      item.agent_definition_id === record.agent_definition_id
-                        ? record
-                        : item,
-                    ),
+              items: current.items.map((item) =>
+                item.agent_definition_id === record.agent_definition_id
+                  ? record
+                  : item,
+              ),
             }
           : current,
       );
@@ -384,18 +442,10 @@ export function AgentDrafts({
           : `Draft revision ${record.revision} saved. No work started.`,
       );
     } catch (error) {
-      if (
-        !retry &&
-        (error instanceof ContractMismatchError ||
-          (error instanceof RequestError &&
-            [401, 403, 413, 422].includes(error.status ?? 0)))
-      )
-        request.resolveCreate?.();
       if (version.current !== admitted) return;
       if (
         error instanceof RequestError &&
-        (error.status === 422 || error.status === 413) &&
-        (request.identity !== null || !retry)
+        (error.status === 422 || error.status === 413)
       ) {
         setPending(null);
         setStep("purpose");
@@ -418,13 +468,11 @@ export function AgentDrafts({
       if (retryEpoch !== retryGeneration.current) retryWindow = null;
       setPending({ ...request, retryWindow });
       setMessage(
-        request.identity === null
-          ? "This create could not be confirmed. Keep this page open for an eligible retry. Matching saved drafts cannot confirm its outcome."
-          : error instanceof RequestError && error.status === 409
-            ? "This revision conflicts with the saved draft. Check the latest revision and review it before editing."
-            : request.kind === "disable"
-              ? "This disable could not be confirmed. Check the latest revision before editing or submitting again."
-              : "This save could not be confirmed. Check the latest revision before editing or submitting again.",
+        error instanceof RequestError && error.status === 409
+          ? "This revision conflicts with the saved draft. Check the latest revision and review it before editing."
+          : request.kind === "disable"
+            ? "This disable could not be confirmed. Check the latest revision before editing or submitting again."
+            : "This save could not be confirmed. Check the latest revision before editing or submitting again.",
       );
     } finally {
       if (version.current === admitted) {
@@ -435,32 +483,53 @@ export function AgentDrafts({
   }
 
   function save() {
-    if (!settings || pending || (!agent && unconfirmedCreate)) return;
-    const request: PendingSave = {
-      kind: "save",
-      path: agent
-        ? `${base}/${encodeURIComponent(agent.agent_definition_id)}/revisions`
-        : base,
-      key: crypto.randomUUID(),
-      retryWindow: null,
-      identity: agent?.agent_definition_id ?? null,
-      revision: agent?.revision ?? 0,
-      body: agent
-        ? {
-            expected_revision: agent.revision,
-            settings: structuredClone(settings),
-          }
-        : { settings: structuredClone(settings) },
-    };
-    validateSpecialistContract(
-      agent ? "AgentDefinitionRevision" : "AgentDefinitionCreate",
-      request.body,
-    );
-    void submit(request);
+    if (
+      !agent ||
+      !settings ||
+      !capabilities ||
+      pending ||
+      pendingCheck ||
+      checkNeedsRefresh ||
+      unavailable
+    )
+      return;
+    try {
+      const request: PendingSave = {
+        kind: "save",
+        path: `${base}/${encodeURIComponent(agent.agent_definition_id)}/revisions`,
+        key: crypto.randomUUID(),
+        retryWindow: null,
+        body: {
+          expected_revision: agent.revision,
+          settings: savedDraftSettings(
+            settings,
+            agent.settings,
+            capabilities,
+            options,
+          ),
+        },
+      };
+      validateSpecialistContract("AgentDefinitionRevision", request.body);
+      void submit(request);
+    } catch {
+      setStep("capabilities");
+      setMessage(
+        "Review the requested usage limits and available replacement profiles before saving.",
+      );
+    }
   }
 
   function disable() {
-    if (!agent || pending || unsaved || agent.state === "disabled") return;
+    if (
+      !agent ||
+      pending ||
+      pendingCheck ||
+      checkNeedsRefresh ||
+      checkBlocked ||
+      unsaved ||
+      agent.state === "disabled"
+    )
+      return;
     const body = validateSpecialistContract("AgentDefinitionCommand", {
       expected_revision: agent.revision,
       candidate_digest: agent.candidate_digest,
@@ -470,8 +539,6 @@ export function AgentDrafts({
       path: `${base}/${encodeURIComponent(agent.agent_definition_id)}/disable`,
       key: crypto.randomUUID(),
       retryWindow: null,
-      identity: agent.agent_definition_id,
-      revision: agent.revision,
       expected: structuredClone(agent),
       body,
     });
@@ -482,32 +549,169 @@ export function AgentDrafts({
     if (!isRetryWindowOpen(pending.retryWindow)) {
       setPending({ ...pending, retryWindow: null });
       setMessage(
-        pending.identity === null
-          ? "The retry window has closed. This create remains unconfirmed; do not submit another create for the same intent."
-          : "The retry window has closed. Check the latest revision before editing.",
+        "The retry window has closed. Check the latest revision before editing.",
       );
       return;
     }
-    void submit(pending, true);
+    void submit(pending);
   }
 
+  async function submitCheck(request: PendingCheck) {
+    if (
+      !agent ||
+      !canRead ||
+      !canManage ||
+      unavailable ||
+      working.current ||
+      pending
+    )
+      return;
+    const admitted = version.current;
+    const retryEpoch = retryGeneration.current;
+    working.current = true;
+    setBusy(true);
+    setPendingCheck(request);
+    setMessage("");
+    let retryWindow = request.retryWindow;
+    try {
+      const result = await client.mutate(
+        request.path,
+        request.body,
+        request.key,
+      );
+      retryWindow =
+        retryEpoch === retryGeneration.current ? result.retryWindow : null;
+      const record = checkedAgentResult(
+        result.status,
+        result.value,
+        request.original,
+      );
+      if (version.current !== admitted) return;
+      request.resolve();
+      setPendingCheck(null);
+      setAgent(record);
+      setPage((current) =>
+        current
+          ? {
+              ...current,
+              items: current.items.map((item) =>
+                item.agent_definition_id === record.agent_definition_id
+                  ? record
+                  : item,
+              ),
+            }
+          : current,
+      );
+      setMessage(
+        `Configuration checked for saved revision ${record.revision}. It remains a draft; review the blockers below. No work started.`,
+      );
+    } catch (error) {
+      if (version.current !== admitted) return;
+      if (
+        !request.uncertain &&
+        error instanceof RequestError &&
+        [409, 413, 422].includes(error.status ?? 0)
+      ) {
+        request.resolve();
+        setPendingCheck(null);
+        setCheckNeedsRefresh(true);
+        setMessage(
+          "The check was not admitted for this saved candidate. Check the latest revision before trying again.",
+        );
+        return;
+      }
+      if (error instanceof RequestError) {
+        if (error.status !== null && error.status >= 400 && error.status < 500)
+          retryWindow = null;
+        else if (
+          error.retryWindow !== null &&
+          retryEpoch === retryGeneration.current
+        )
+          retryWindow = error.retryWindow;
+      }
+      if (retryEpoch !== retryGeneration.current) retryWindow = null;
+      setPendingCheck({ ...request, uncertain: true, retryWindow });
+      setMessage(
+        "This configuration check could not be confirmed. Its outcome remains unknown; do not submit a new check.",
+      );
+    } finally {
+      if (version.current === admitted) {
+        working.current = false;
+        setBusy(false);
+      }
+    }
+  }
+
+  function checkConfiguration() {
+    if (
+      !agent ||
+      !canManage ||
+      !canRead ||
+      unavailable ||
+      working.current ||
+      pending ||
+      pendingCheck ||
+      checkBlocked ||
+      checkNeedsRefresh ||
+      unsaved
+    )
+      return;
+    try {
+      const body = agentCheckCommand(agent);
+      const request: PendingCheck = {
+        path: `${base}/${encodeURIComponent(agent.agent_definition_id)}/validate`,
+        key: crypto.randomUUID(),
+        body,
+        original: structuredClone(agent),
+        retryWindow: null,
+        uncertain: false,
+        resolve: client.beginCreate("agent-validation"),
+      };
+      void submitCheck(request);
+    } catch {
+      setMessage(
+        "Load a compatible saved candidate before checking its configuration.",
+      );
+    }
+  }
+
+  function retryCheck() {
+    if (!pendingCheck || pendingCheck.retryWindow === null) return;
+    if (!isRetryWindowOpen(pendingCheck.retryWindow)) {
+      setPendingCheck({ ...pendingCheck, retryWindow: null });
+      setMessage(
+        "The configuration-check retry window has closed. The original outcome remains unconfirmed.",
+      );
+      return;
+    }
+    void submitCheck(pendingCheck);
+  }
+
+  const unsaved = Boolean(
+    agent &&
+    settings &&
+    capabilities &&
+    (settingsContent(settings) !== settingsContent(agent.settings) ||
+      JSON.stringify(capabilities) !==
+        JSON.stringify(savedDraftCapabilities(agent.settings))),
+  );
+  const editingBlocked =
+    busy || Boolean(pending) || Boolean(pendingCheck) || checkNeedsRefresh;
+
+  const resourceOption = options?.resource_profiles.find(
+    (item) => item.profile_id === capabilities?.resource,
+  );
+  const budgetOption = options?.budget_profiles.find(
+    (item) => item.profile_id === capabilities?.budget,
+  );
   if (!canRead) return null;
   if (loadedScope !== scope) return <p role="status">Loading saved drafts…</p>;
   return (
     <section className="agent-drafts" aria-label="Saved agent drafts">
-      {!unavailable && (
-        <ProfileCatalog
-          client={client}
-          session={session}
-          refreshAccess={refreshAccess}
-          onCreate={canManage ? start : undefined}
-          createDisabled={busy || Boolean(pending) || unconfirmedCreate}
-        />
-      )}
       <h3>Saved agent drafts</h3>
       <p>
-        Create a draft from a starting profile, or review and revise a saved
-        draft. Saving does not activate an agent or start work.
+        Review and revise an existing draft. Saving does not activate an agent
+        or start work.
       </p>
       {unavailable ? (
         <>
@@ -522,13 +726,16 @@ export function AgentDrafts({
       ) : (
         <>
           {message && <p role="status">{message}</p>}
-          {unconfirmedCreate && !pending && (
-            <p role="alert">
-              An earlier create is still unconfirmed. New agent drafts are
-              paused for this project in this session. Matching list rows cannot
-              confirm that create.
-            </p>
-          )}
+          <button
+            type="button"
+            disabled={editingBlocked}
+            onClick={() => {
+              setCursor(null);
+              setRefresh((value) => value + 1);
+            }}
+          >
+            Refresh saved drafts
+          </button>
           {!page && !message && <p role="status">Loading saved drafts…</p>}
           {!page && message && (
             <button type="button" onClick={() => void refreshAccess()}>
@@ -543,7 +750,7 @@ export function AgentDrafts({
                     <li key={item.agent_definition_id}>
                       <button
                         type="button"
-                        disabled={busy || Boolean(pending)}
+                        disabled={editingBlocked}
                         onClick={() => void open(item.agent_definition_id)}
                       >
                         {item.settings.name} · revision {item.revision}
@@ -557,7 +764,7 @@ export function AgentDrafts({
               {page.next_cursor && (
                 <button
                   type="button"
-                  disabled={busy || Boolean(pending)}
+                  disabled={editingBlocked}
                   onClick={() => setCursor(page.next_cursor)}
                 >
                   Next drafts
@@ -566,7 +773,7 @@ export function AgentDrafts({
               {cursor && (
                 <button
                   type="button"
-                  disabled={busy || Boolean(pending)}
+                  disabled={editingBlocked}
                   onClick={() => setCursor(null)}
                 >
                   First drafts
@@ -574,72 +781,115 @@ export function AgentDrafts({
               )}
             </>
           )}
-          {settings && (
+          {agent && settings && (
             <article aria-label="Selected agent draft">
-              <h4>{agent ? agent.settings.name : "New agent draft"}</h4>
-              {agent && (
-                <>
-                  <p>
-                    Revision {agent.revision} · {agent.state}
-                  </p>
-                  {agent.active_revision !== null && (
-                    <p>
-                      Active revision: {agent.active_revision}. Saving a draft
-                      leaves it unchanged.
-                    </p>
-                  )}
-                  {agent.blocking_codes.length > 0 && (
-                    <ul aria-label="Configuration blockers">
-                      {agent.blocking_codes.map((code) => (
-                        <li key={code}>{code.replaceAll("_", " ")}</li>
-                      ))}
-                    </ul>
-                  )}
-                  {canManage && (
-                    <>
-                      <p>
-                        Disabling removes the active revision and retains saved
-                        history.
-                      </p>
-                      <button
-                        type="button"
-                        disabled={
-                          busy ||
-                          Boolean(pending) ||
-                          unsaved ||
-                          agent.state === "disabled"
-                        }
-                        onClick={disable}
-                      >
-                        Disable agent
-                      </button>
-                      {unsaved && (
-                        <>
-                          <p>
-                            Save or discard your edits before disabling this
-                            agent.
-                          </p>
-                          <button
-                            type="button"
-                            disabled={busy || Boolean(pending)}
-                            onClick={() => {
-                              setSettings(structuredClone(agent.settings));
-                              setStep("purpose");
-                            }}
-                          >
-                            Discard edits
-                          </button>
-                        </>
-                      )}
-                    </>
-                  )}
-                </>
+              <h4>{agent.settings.name}</h4>
+              <p>
+                Revision {agent.revision} · {agent.state}
+              </p>
+              {agent.active_revision !== null && (
+                <p>
+                  Active revision: {agent.active_revision}. Saving a draft
+                  leaves it unchanged.
+                </p>
+              )}
+              {agent.blocking_codes.length > 0 && (
+                <ul aria-label="Configuration blockers">
+                  {agent.blocking_codes.map((code) => (
+                    <li key={code}>{agentBlockerText(code)}</li>
+                  ))}
+                </ul>
               )}
               {!canManage && (
                 <p>
                   Your current access allows viewing this draft. Editing
                   requires agent management permission.
                 </p>
+              )}
+              {canManage && (
+                <section aria-label="Saved configuration check">
+                  <p>
+                    Check the saved configuration without activating this agent
+                    or starting work. Current model eligibility is not yet
+                    available.
+                  </p>
+                  {unsaved && (
+                    <p>
+                      Save your changes before checking the saved configuration.
+                    </p>
+                  )}
+                  {!canCheckAgent(agent) && (
+                    <p>
+                      Checking requires a saved draft or validated candidate
+                      that is not the active revision.
+                    </p>
+                  )}
+                  {checkBlocked && !pendingCheck && (
+                    <p>
+                      An earlier configuration check in this project remains
+                      unconfirmed. Refreshing does not establish its outcome.
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    disabled={
+                      editingBlocked ||
+                      checkBlocked ||
+                      unsaved ||
+                      !canCheckAgent(agent)
+                    }
+                    onClick={checkConfiguration}
+                  >
+                    Check configuration
+                  </button>
+                  {unsaved && (
+                    <p>
+                      Save or discard your edits before disabling this agent.
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    disabled={
+                      editingBlocked ||
+                      checkBlocked ||
+                      unsaved ||
+                      agent.state === "disabled"
+                    }
+                    onClick={disable}
+                  >
+                    Disable agent
+                  </button>
+                  {unsaved && (
+                    <button
+                      type="button"
+                      disabled={editingBlocked}
+                      onClick={() => {
+                        setSettings(structuredClone(agent.settings));
+                        setCapabilities(savedDraftCapabilities(agent.settings));
+                        setStep("purpose");
+                        setMessage("");
+                      }}
+                    >
+                      Discard edits
+                    </button>
+                  )}
+                  {pendingCheck && (
+                    <p>
+                      Configuration check outcome unconfirmed. Editing and new
+                      checks are paused.
+                    </p>
+                  )}
+                  {pendingCheck &&
+                    isRetryWindowOpen(pendingCheck.retryWindow) && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={retryCheck}
+                      >
+                        Retry this configuration check
+                      </button>
+                    )}
+                </section>
               )}
               {pending && (
                 <p>
@@ -658,14 +908,7 @@ export function AgentDrafts({
                     advance("capabilities");
                   }}
                 >
-                  <fieldset
-                    disabled={
-                      busy ||
-                      Boolean(pending) ||
-                      !canManage ||
-                      (!agent && unconfirmedCreate)
-                    }
-                  >
+                  <fieldset disabled={editingBlocked || !canManage}>
                     <legend>Purpose</legend>
                     <label htmlFor="draft-name">Agent name</label>
                     <input
@@ -776,9 +1019,10 @@ export function AgentDrafts({
                   <section aria-label="Saved capability requests">
                     <h5>Capabilities</h5>
                     <p>
-                      These requests do not establish effective access or a
-                      checked configuration. Saving retains the settings shown
-                      here as draft intent.
+                      Resource and budget references and requested usage limits
+                      and independent Safeguards requests can be revised here.
+                      Other selections remain as saved. Requested settings do
+                      not establish effective access or a checked configuration.
                     </p>
                     <dl>
                       <dt>Model</dt>
@@ -797,89 +1041,244 @@ export function AgentDrafts({
                       <dd>
                         Up to {settings.safeguards.max_model_calls} model calls
                         over {settings.safeguards.max_duration_seconds} seconds;{" "}
-                        {settings.safeguards.max_helpers} helpers; cost limit{" "}
-                        {settings.safeguards.max_cost_microunits} microunits
+                        {settings.safeguards.max_helpers} helpers
                       </dd>
-                      <dt>Resource and budget references</dt>
-                      <dd>
-                        {settings.resource_profile_id || "Not supplied"} /{" "}
-                        {settings.budget_profile_id || "Not supplied"}
-                      </dd>
-                      <dt>Requested access ceilings</dt>
-                      <dd>
-                        Web: {settings.safeguards.public_web}; files:{" "}
-                        {settings.safeguards.workspace_files.replaceAll(
-                          "_",
-                          " ",
-                        )}
-                        ; code: {settings.safeguards.code_execution}; code
-                        internet: {settings.safeguards.code_egress}; external
-                        changes: {settings.safeguards.external_effects}; memory:{" "}
-                        {settings.safeguards.memory.replaceAll("_", " ")};
-                        background eligibility:{" "}
+                    </dl>
+                    {step === "capabilities" && (
+                      <AgentDraftCapabilities
+                        settings={settings}
+                        onChange={setSettings}
+                        disabled={editingBlocked || !canManage}
+                      />
+                    )}
+                    {step === "review" && (
+                      <p>
+                        Requested access ceilings: web{" "}
+                        {settings.safeguards.public_web}; files{" "}
+                        {settings.safeguards.workspace_files}; code{" "}
+                        {settings.safeguards.code_execution}; external changes{" "}
+                        {settings.safeguards.external_effects}; memory{" "}
+                        {settings.safeguards.memory}; background{" "}
                         {settings.safeguards.background_eligible
                           ? "requested"
                           : "off"}
-                        . Effective access is not checked. Private connections:{" "}
-                        {settings.safeguards.private_connection_ids.length};
-                        code destinations:{" "}
-                        {settings.safeguards.code_destination_ids.length}.
-                      </dd>
-                    </dl>
-                    {!agent && step === "review" && (
-                      <p>
-                        No model, tools, references, extensions or helpers are
-                        selected. Saving requested Safeguards grants no access.
-                        Configuration is not checked and no work will start.
+                        . Requests grant no access and start no work.
                       </p>
                     )}
+                    {capabilities &&
+                      (step === "capabilities" ? (
+                        <fieldset disabled={editingBlocked || !canManage}>
+                          <legend>Declared choices and requested limits</legend>
+                          {!options && (
+                            <p role="status">
+                              {optionsFailed
+                                ? "Authoring choices are unavailable. Existing references and purpose-only edits can still be saved."
+                                : "Loading authoring choices. Existing references can be retained."}
+                            </p>
+                          )}
+                          <label htmlFor="draft-resource">
+                            Draft resource profile
+                          </label>
+                          <select
+                            id="draft-resource"
+                            value={capabilities.resource}
+                            disabled={!options}
+                            onChange={(event) =>
+                              setCapabilities({
+                                ...capabilities,
+                                resource: event.target.value,
+                              })
+                            }
+                          >
+                            {!options?.resource_profiles.some(
+                              (item) =>
+                                item.profile_id ===
+                                agent.settings.resource_profile_id,
+                            ) && (
+                              <option
+                                value={agent.settings.resource_profile_id}
+                              >
+                                {agent.settings.resource_profile_id} (saved
+                                reference)
+                              </option>
+                            )}
+                            {capabilities.resource !==
+                              agent.settings.resource_profile_id &&
+                              !resourceOption && (
+                                <option value={capabilities.resource}>
+                                  {capabilities.resource} (replacement
+                                  unavailable)
+                                </option>
+                              )}
+                            {options?.resource_profiles.map((item) => (
+                              <option
+                                key={item.profile_id}
+                                value={item.profile_id}
+                              >
+                                {item.profile_id}
+                              </option>
+                            ))}
+                          </select>
+                          <label htmlFor="draft-budget">
+                            Draft budget profile
+                          </label>
+                          <select
+                            id="draft-budget"
+                            value={capabilities.budget}
+                            disabled={!options}
+                            onChange={(event) =>
+                              setCapabilities({
+                                ...capabilities,
+                                budget: event.target.value,
+                              })
+                            }
+                          >
+                            {!options?.budget_profiles.some(
+                              (item) =>
+                                item.profile_id ===
+                                agent.settings.budget_profile_id,
+                            ) && (
+                              <option value={agent.settings.budget_profile_id}>
+                                {agent.settings.budget_profile_id} (saved
+                                reference)
+                              </option>
+                            )}
+                            {capabilities.budget !==
+                              agent.settings.budget_profile_id &&
+                              !budgetOption && (
+                                <option value={capabilities.budget}>
+                                  {capabilities.budget} (replacement
+                                  unavailable)
+                                </option>
+                              )}
+                            {options?.budget_profiles.map((item) => (
+                              <option
+                                key={item.profile_id}
+                                value={item.profile_id}
+                              >
+                                {item.profile_id}
+                              </option>
+                            ))}
+                          </select>
+                          <label htmlFor="draft-calls">
+                            Draft maximum model calls
+                          </label>
+                          <input
+                            id="draft-calls"
+                            type="number"
+                            min={1}
+                            max={10000}
+                            step={1}
+                            value={capabilities.calls}
+                            onChange={(event) =>
+                              setCapabilities({
+                                ...capabilities,
+                                calls: event.target.value,
+                              })
+                            }
+                          />
+                          <label htmlFor="draft-cost">
+                            Draft maximum cost (USD microunits)
+                          </label>
+                          <input
+                            id="draft-cost"
+                            type="number"
+                            min={1}
+                            max={1000000000}
+                            step={1}
+                            value={capabilities.cost}
+                            onChange={(event) =>
+                              setCapabilities({
+                                ...capabilities,
+                                cost: event.target.value,
+                              })
+                            }
+                          />
+                          <label htmlFor="draft-seconds">
+                            Draft maximum duration (seconds)
+                          </label>
+                          <input
+                            id="draft-seconds"
+                            type="number"
+                            min={1}
+                            max={604800}
+                            step={1}
+                            value={capabilities.seconds}
+                            onChange={(event) =>
+                              setCapabilities({
+                                ...capabilities,
+                                seconds: event.target.value,
+                              })
+                            }
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOptionsRefresh((value) => value + 1)
+                            }
+                          >
+                            Refresh draft authoring choices
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCapabilities({
+                                ...capabilities,
+                                resource: agent.settings.resource_profile_id,
+                                budget: agent.settings.budget_profile_id,
+                              })
+                            }
+                          >
+                            Keep saved profile references
+                          </button>
+                        </fieldset>
+                      ) : (
+                        <p>
+                          Resource profile: {capabilities.resource}. Budget
+                          profile: {capabilities.budget}. Requested limits:{" "}
+                          {capabilities.calls} model calls, {capabilities.cost}{" "}
+                          USD microunits, {capabilities.seconds} seconds.
+                        </p>
+                      ))}
+                    {resourceOption && (
+                      <details>
+                        <summary>Declared resource quantities</summary>
+                        <h6>Requests</h6>
+                        <DeclaredQuantities value={resourceOption.requests} />
+                        <h6>Limits</h6>
+                        <DeclaredQuantities value={resourceOption.limits} />
+                      </details>
+                    )}
+                    {budgetOption && (
+                      <details open>
+                        <summary>Declared budget ceilings</summary>
+                        <DeclaredQuantities value={budgetOption} />
+                      </details>
+                    )}
+                    <p>
+                      Requested safeguards and declared budget ceilings are
+                      separate. Compatibility and effective access have not been
+                      checked. Saving starts no work.
+                    </p>
                   </section>
-                  {step === "capabilities" && (
-                    <AgentDraftCapabilities
-                      settings={settings}
-                      onChange={setSettings}
-                      disabled={
-                        busy ||
-                        Boolean(pending) ||
-                        !canManage ||
-                        (!agent && unconfirmedCreate)
-                      }
-                    />
-                  )}
                   <button
                     type="button"
-                    disabled={busy || Boolean(pending)}
+                    disabled={editingBlocked}
                     onClick={() => setStep("purpose")}
                   >
                     Back to purpose
                   </button>
                   {step === "capabilities" ? (
-                    <button
-                      type="button"
-                      disabled={
-                        busy ||
-                        Boolean(pending) ||
-                        (!agent && unconfirmedCreate)
-                      }
-                      onClick={() => advance("review")}
-                    >
+                    <button type="button" onClick={() => advance("review")}>
                       Review draft
                     </button>
                   ) : (
                     <button
                       type="button"
-                      disabled={
-                        busy ||
-                        Boolean(pending) ||
-                        (!agent && unconfirmedCreate)
-                      }
+                      disabled={editingBlocked}
                       onClick={() => void save()}
                     >
-                      {busy
-                        ? "Saving…"
-                        : agent
-                          ? "Save draft revision"
-                          : "Save draft"}
+                      {busy ? "Saving…" : "Save draft revision"}
                     </button>
                   )}
                 </>
@@ -891,19 +1290,36 @@ export function AgentDrafts({
                     : "Retry this save"}
                 </button>
               )}
-              {agent && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void open(agent.agent_definition_id)}
-                >
-                  Check latest revision
-                </button>
-              )}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void open(agent.agent_definition_id)}
+              >
+                Check latest revision
+              </button>
             </article>
           )}
         </>
       )}
     </section>
+  );
+}
+
+function DeclaredQuantities({
+  value,
+}: {
+  value: Record<string, string | number>;
+}) {
+  return (
+    <dl>
+      {Object.entries(value)
+        .filter(([key]) => key !== "profile_id")
+        .map(([key, quantity]) => (
+          <div key={key}>
+            <dt>{key.replaceAll("_", " ")}</dt>
+            <dd>{quantity}</dd>
+          </div>
+        ))}
+    </dl>
   );
 }

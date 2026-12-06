@@ -67,7 +67,7 @@
       "name": "aep-foundation",
       "kind": "chart",
       "origin": "first_party",
-      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests.",
+      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests. Predecessor component contract; selected product-installation.md consolidates first-party packaging into chart:aep. Materialize catalog/compiler/validator/fixture joins together in W-01; existing component evidence is not combined-chart qualification.",
       "status": "not-run"
     },
     {
@@ -75,7 +75,7 @@
       "name": "aep-core",
       "kind": "chart",
       "origin": "first_party",
-      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests.",
+      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests. Predecessor component contract; selected product-installation.md consolidates first-party packaging into chart:aep. Materialize catalog/compiler/validator/fixture joins together in W-01; existing component evidence is not combined-chart qualification.",
       "status": "not-run"
     },
     {
@@ -83,7 +83,7 @@
       "name": "aep-integrations",
       "kind": "chart",
       "origin": "first_party",
-      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests.",
+      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests. Predecessor component contract; selected product-installation.md consolidates first-party packaging into chart:aep. Materialize catalog/compiler/validator/fixture joins together in W-01; existing component evidence is not combined-chart qualification.",
       "status": "not-run"
     },
     {
@@ -91,7 +91,7 @@
       "name": "aep-workers",
       "kind": "chart",
       "origin": "first_party",
-      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests.",
+      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests. Predecessor component contract; selected product-installation.md consolidates first-party packaging into chart:aep. Materialize catalog/compiler/validator/fixture joins together in W-01; existing component evidence is not combined-chart qualification.",
       "status": "not-run"
     },
     {
@@ -99,7 +99,7 @@
       "name": "aep-lifecycle-jobs",
       "kind": "chart",
       "origin": "first_party",
-      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests.",
+      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests. Predecessor component contract; selected product-installation.md consolidates first-party packaging into chart:aep. Materialize catalog/compiler/validator/fixture joins together in W-01; existing component evidence is not combined-chart qualification.",
       "status": "not-run"
     },
     {
@@ -107,7 +107,7 @@
       "name": "aep-site-connector",
       "kind": "chart",
       "origin": "first_party",
-      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests.",
+      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests. Predecessor component contract; selected product-installation.md consolidates first-party packaging into chart:aep. Materialize catalog/compiler/validator/fixture joins together in W-01; existing component evidence is not combined-chart qualification.",
       "status": "not-run"
     },
     {
@@ -115,7 +115,7 @@
       "name": "aep-observability-resources",
       "kind": "chart",
       "origin": "first_party",
-      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests.",
+      "qualification": "Chart v2, values schema, stable ownership, locked dependencies, render/install/upgrade tests. Predecessor component contract; selected product-installation.md consolidates first-party packaging into chart:aep. Materialize catalog/compiler/validator/fixture joins together in W-01; existing component evidence is not combined-chart qualification.",
       "status": "not-run"
     },
     {
@@ -123,7 +123,7 @@
       "name": "aep-cnpg-resources",
       "kind": "chart",
       "origin": "first_party",
-      "qualification": "Conditional CNPG field-gap exception only; qualify complete required CR fields.",
+      "qualification": "Conditional CNPG field-gap exception only; qualify complete required CR fields. Predecessor component contract; selected product-installation.md consolidates first-party packaging into chart:aep. Materialize catalog/compiler/validator/fixture joins together in W-01; existing component evidence is not combined-chart qualification.",
       "status": "not-run"
     },
     {
@@ -535,7 +535,7 @@
     {
       "id": "installer",
       "identity": "Operator/CI release identity; not a resident business service.",
-      "configuration": "Pinned compiler, Helm/Helmfile/plugin tools and validated plan.",
+      "configuration": "Predecessor tooling profile awaiting coordinated W-01 replacement under product-installation.md: pinned compiler, Helm/Helmfile/plugins and validated plan. The selected successor uses qualified Helm/Flux delivery and bundled finite product lifecycle operations.",
       "secret_interface": "Protected CI mounts/handles; publisher credentials separate from cluster pull secrets.",
       "health": "Finite command exit/status and phase postconditions; no service probe.",
       "shutdown": "Stop new mutations on lost deployment lock; reconcile already submitted work.",

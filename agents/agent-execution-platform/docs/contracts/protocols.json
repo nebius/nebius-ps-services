@@ -15,17 +15,19 @@
         "sealed(g) -> open(g+1): explicit authorized reopen after safe-predecessor CAS; g remains sealed and immutable"
       ],
       "ordered_rules": [
+        "Case is a SupportTicket independent of execution. CaseCreate persists only Case, deterministic CaseWorkflow command/receipt/start intent; no Run, AgentDefinition, runtime allocation or execution reservation. AEP unavailability cannot block valid ticket persistence. Ordinary message appends information without changing objective or starting execution.",
         "Authenticate and authorize first; resolve API-IDEMPOTENCY under its unique admission lock before new-state preconditions. A matching committed retry returns the original authorized receipt even after successor seal. Ordinary new commands require open admission; reopen instead checks the current sealed predecessor under deployment/recovery, stable case and predecessor binding locks.",
         "Allocate committed sequence under the registered workflow_binding_id stream lock after the case fence; insert command, bound receipt and outbox together. Parent and child streams have independent gap-free cursors; acknowledge only after commit.",
         "Cancel locks same case fence and effect admission scope; increment cancellation generation and insert cancel command atomically.",
         "Final seal locks generation, compares applied cursor to accepted tail; if newer commands exist, do not seal. Late commands get closed_generation; explicit reopen creates new generation.",
-        "Explicit CaseSteer admission atomically commits the replacement objective command and fences old-revision task/effect authority. Ordinary message text never changes objectives or authority. Temporal reconciles admitted old effects before advancing exactly one objective revision and launching replacement work; duplicate keys do not fence twice.",
-        "Steering admission and pending/blocked/applied/canceled transitions commit Case.steering, projection_version and steering_changed together. Retain latest command reference for reload; canceled-before-apply cannot advance objective, and stale fetches cannot overwrite newer projections.",
+        "Explicit CaseSteer without admitted work commits only a guarded ticket objective revision/receipt/projection; no investigation, budget reservation or resume. With an admitted investigation, additionally require chat.use/task.start and current original execution/source authority, commit the replacement objective command and fence old-revision task/effect authority. Ordinary message never changes objectives or authority. Reconcile admitted old effects before objective advancement/replacement work; duplicate keys do not fence twice.",
+        "For an admitted investigation, steering admission and pending/blocked/applied/canceled transitions commit Case.steering, projection_version and steering_changed together. Retain latest command reference for reload; canceled-before-apply cannot advance objective, and stale fetches cannot overwrite newer projections.",
         "Reopen CaseControl generation/objective name the predecessor; allow only sealed resolved/unresolved/canceled/blocked with completed cleanup, no recovery-required health, uncontrolled writer or unresolved target-changing effect. Reject rejected/active/stale predecessors. Preserve case/Jira identity and objective/revision; reason is not steering.",
         "Atomically CAS g to g+1 and commit new binding/start identity, reopen command sequence 1, received receipt/projection, case_reopened event and start outbox. Command/receipt name successor; immutable payload names predecessor. Unique predecessor-successor binding prevents different-key races. Old streams never reopen; startup retries reuse the exact new start intent.",
-        "Freshly authorized reopener owns new human authority. Do not copy grants, approvals, task epochs, executable context or current steering/cancellation projections; preserve immutable predecessor history and monotonic security fences. Late old results cannot advance successor.",
-        "Preserve case aggregate ledger, settled usage and held reservations; no refill/refund through reopen. Fresh finite generation deadline is clipped by case/tenant hard deadline. Unknown available authority or exhaustion denies admission.",
-        "Under stable case fence, suppress unsubmitted obsolete Jira state updates with durable denied outcomes; reconcile submitted/unknown updates before successor admission. Historical notifications retain independent generation-bound delivery, without overwriting current business/delivery projections. Case-wide conversation/event/projection sequences stay monotonic."
+        "Freshly authorized reopener becomes the new ticket generation initiating principal, without execution authority. Do not copy grants, approvals, task epochs, executable context or current steering/cancellation projections; preserve immutable predecessor history and monotonic security fences. Late old results cannot advance successor.",
+        "Preserve case aggregate ledger, settled usage and held reservations; no refill/refund through reopen. Fresh finite generation deadline is clipped by case/tenant hard deadline. Ticket-only reopen requires no execution-budget balance. Unknown, held and spent allowances remain conserved and constrain each later investigation admission.",
+        "Under stable case fence, suppress unsubmitted obsolete Jira state updates with durable denied outcomes; reconcile submitted/unknown updates before successor admission. Historical notifications retain independent generation-bound delivery, without overwriting current business/delivery projections. Case-wide conversation/event/projection sequences stay monotonic.",
+        "Case.run_id is required nullable. investigation_command_id is null before a request and otherwise references the existing investigate receipt while Run binding may remain unknown. Reopen creates neither Run nor execution authority. No-Run controls affect ticket state only; admitted-work controls target the immutable binding. Reject reauthorization without admitted work; never resolve a ticket solely from Run completion."
       ],
       "acceptance_ids": [
         "T-01",
@@ -538,7 +540,7 @@
       "ordered_rules": [
         "Required synchronous standby and quorum protection trade availability for critical acknowledged-write durability.",
         "Use supported operator native settings and sole promotion owner; no custom app failover controller.",
-        "Measure acknowledged-record survival, fencing, reconnect, backup continuity and N−1 capacity under actual storage topology."
+        "Measure acknowledged-record survival, fencing, reconnect, backup continuity and N\u22121 capacity under actual storage topology."
       ],
       "acceptance_ids": [
         "G-18"
@@ -864,7 +866,8 @@
         "Write a distinct immutable staged Secret generation; verify subject/resources/scopes without replacing active credentials. No provider call or Secret access under database locks.",
         "CAS promoted reference against connection/authorization/current credential generations. Secret success without PG promotion is inactive. Preserve active credential on failure; resolve ambiguous commits by operation receipt.",
         "Refresh takeover requires old writer and external request quiescent, not just expired lease. Unknown rotating token result reconciles/reconnects; no blind exchange. Disconnect fences promotion and keeps provider revocation separate.",
-        "Anonymous connection has null credential/identity, no lookup or auth headers/cookies. Reconcile orphan staged generations with protected retention and no deletion of active or ambiguous generations."
+        "Anonymous connection has null credential/identity, no lookup or auth headers/cookies. Reconcile orphan staged generations with protected retention and no deletion of active or ambiguous generations.",
+        "Tenant federation uses this metadata-only transport marker with the API-owned staging specialization in IDENTITY-FEDERATION; its accepted/uncertain/staged/failed journal does not promote credentials or replace this MCP lifecycle. Pre-body binding may be an in-memory fence; invalid federation bodies allocate no journal or generation."
       ],
       "acceptance_ids": [
         "ADM-08",
@@ -1125,7 +1128,14 @@
         "Reserve inert connection with client_id null, exact approved issuer/profile and generated callback; complete the existing draft before test/activation/login. Null client is permitted only with draft state, no active head, no first activation and no test receipt.",
         "First successful activation atomically records immutable first_activated_at. Thereafter client_id, issuer, provider kind and directory cannot change even while disabled/retired/restored; replacement requires a new connection and no transferred identity/grants. Same-identity profile changes create a tested revision and invalidate old receipts.",
         "Credential ingress is a strict certificate_pem/private_key_pem or client_secret/declared_expires_at variant. Enforce 64 KiB total, maintained parser, matching key and certificate, approved algorithm, certificate notBefore/notAfter and profile method before Secret staging. Certificate validity/fingerprint is derived; secret expiry is administrator metadata, never provider proof. No usable material in database, audit, idempotency, UI preview or history.",
-        "Qualify each provider including generic OIDC for code/S256, query callback, issuer/mix-up validation, signed auth_time/max_age and rollover. Entra validates explicit tid/oid; generic OIDC uses issuer/sub. Missing email is accepted. No IdP or cloud claim grants application access."
+        "Qualify each provider including generic OIDC for code/S256, query callback, issuer/mix-up validation, signed auth_time/max_age and rollover. Entra validates explicit tid/oid; generic OIDC uses issuer/sub. Missing email is accepted. No IdP or cloud claim grants application access.",
+        "Credential staging uses one tenant-qualified journal and nullable candidate_credential_generation attempt pointer. Internal accepted/uncertain project uncertain; staged projects staged; failed projects absent (no usable binding, not physical Secret absence). Retain generation and expiry provenance. Draft edits clear only the pointer; active login fields and immutable history are preserved.",
+        "Credential upload pre-body preflight is read-only: authorize and capture actor/target/key/current candidate and generation fences in memory. Known principal-scoped key or any outstanding operation returns 409 and the reconciliation Location before body consumption. After bounded valid JSON, future expiry and current expected revision, reauthorize under the head lock, recheck key/outstanding then all captured fences, and allocate one accepted journal and attempt pointer. Concurrent first submissions may both read bodies but only one admits.",
+        "Before one immutable Secret POST, freshly check authority, profile, candidate, predecessor generation and expiry, CAS accepted to uncertain, commit and release database locks. Only the definite CAS winner dispatches; ambiguous commit grants no send. Reconciliation may CAS accepted to failed before dispatch, fencing a delayed sender. After dispatch, Secret 404 does not prove absence or quiescence; remain uncertain without recreate, retry, cancellation or takeover.",
+        "Use domain-separated HMAC with nonce, tenant/provider/candidate/generation/method under the existing protected server secret to authenticate actual recovered Secret bytes, not labels. Persist no raw secret, reusable plaintext hash or generic body receipt. Pin original actor/session, tenant and principal authorization revisions, recovery/provider fences and approved profile. Recheck original authority and future expiry at finalization; a later reconciler never rebases unfinished authority. Already staged custody does not require the original browser to remain logged in.",
+        "Connection GET/list are database-only projections. Detail GET may advertise Location for the unique unresolved generation even after a candidate edit. Any current tenant federation manager may reconcile via metadata POST; expected_revision CASes the current candidate while the original revision remains an independent fence. Older generations cannot attach to new candidates; confirmed stale custody is retained inactive. Already staged old generation returns conflict without history rewrite. No active, unknown or orphan Secret deletion.",
+        "The first staging implementation qualifies generic OIDC client_secret only, completed nonnull client_id, at most 4096 decoded secret bytes and 64 KiB JSON, future administrator-declared expiry and null certificate fingerprint. Certificate/other provider qualification, testing, activation and platform recovery remain separate owners.",
+        "Short credential admission, dispatch and finalization transactions acquire the existing exclusive tenant authorization guard before subordinate locks; serialize logout/revocation with authority validation and commit. Check session and credential expiry against fresh wall time after lock waits. Candidate credential projection reads only its attempt pointer/journal, never an unrelated active credential."
       ],
       "acceptance_ids": [
         "IAM-07",
@@ -1334,6 +1344,7 @@
         "See behavior/distributed-agent-runs.md for guarded progression; terminal evidence remains immutable."
       ],
       "ordered_rules": [
+        "AEP admits standalone project_run only from authenticated browser and support_agent only from registered ASA service with a stored investigate command. Ticket intake never creates a Run. Deduplicate SupportCaseReference.admission_command_id, current generation and exclusive Case investigation slot before atomic Run/snapshot/reservations/start intent; no database transaction spans ASA-to-AEP HTTP. Cancel-before-bind fences admission and reconciles any committed Run; unknown/draining attempts retain their slot. Replays recheck original human/source and current service authority.",
         "API receipt lock -> case aggregate when linked -> Run revision/cancel fence -> group reservation -> task lease. No network calls under locks.",
         "Freeze admitted DAG and DistributedExecutionPolicy digest; groups at most 100; enforce lifetime tasks/groups/edges/depth/revisions against pinned and current tighter ceilings. DeploymentProfile.spec.distributed_execution provides explicit positive project <= tenant <= global pending limits; increment durable counters atomically. Reserve disjoint budgets and honor case aggregates; replanning cannot reset counters.",
         "Reconcile unknown effects before retry; stale epochs cannot publish; cleanup holds capacity.",
@@ -1471,7 +1482,10 @@
         "Activation admission locks tenant/project authorization, configuration revision and current credential/review heads. Recheck fresh validation/probe/review, current credential authorization and generation, unchanged active head, provider qualification and platform ceilings. Commit a pending signed project publication request, captured expected active head, audit and outbox atomically; preserve the active predecessor. Completion rechecks those guards and CAS-advances the active pointer only after the existing compiler/gateway acknowledges the matching signed deployment activation. Dispatch requires both the current database active pointer/fences and that matching signed activation; pending publication cannot authorize dispatch.",
         "Revision appends an immutable candidate and preserves prior active revision. Revocation or loss of authority fences queued activation/dispatch. Failed publication preserves active predecessor unless it is revoked; rollback appends a newly reviewed revision and never restores denials or credentials.",
         "Operations return 202 plus same-surface status Location; status checks current original actor/operation authority. No role or successful schema check establishes runtime delivery.",
-        "POST disable requires project.models.manage and current candidate revision/digest; commit the model availability fence before receipt. POST disconnect requires project.credentials.manage plus exact credential generation; commit revocation before cleanup, invalidate dependent evidence and fence dispatch without touching foreign bindings. Re-enable requires a new currently qualified activation; revoked credential generations cannot be reused. Neither operation rewinds admitted effects or deletes audit history."
+        "POST disable requires project.models.manage and current candidate revision/digest; commit the model availability fence before receipt. POST disconnect requires project.credentials.manage plus exact credential generation; commit revocation before cleanup, invalidate dependent evidence and fence dispatch without touching foreign bindings. Re-enable requires a new currently qualified activation; revoked credential generations cannot be reused. Neither operation rewinds admitted effects or deletes audit history.",
+        "The initial project-owned auth:none path uses genuine B/Gbase/reservation execution and independent evidence/completion before immutable Q; compiled whole signed P has a separate Gpub and actual publication/load verification. Q retains B and never hashes future P or relabels its execution evidence. New or changed mappings require now < min(original Gbase expiry, original budget deadline), rechecked at final commit; replay never renews it.",
+        "Whole P activation and every affected model/load association across projects cut over in one guarded transaction after complete P verification and actual P-bound gateway loads. Recheck the complete affected set, expected heads and each scope authority; any denial, expiry or missing load preserves the predecessor. Exact unchanged active mapping carryover requires identical execution pins, current authority/revocation/recovery and a P-bound load; it does not renew historical Q or qualify a changed mapping.",
+        "The registrar alone designates the closed model-gateway role over existing private verified-mTLS. Boot CAS invalidates prior-boot acknowledgements; actual verification and local PENDING installation precede acknowledgement, which grants no serving authority. Serving requires current committed database authority and its matching installed snapshot. Retain one ACTIVE and at most one PENDING snapshot per model; no acknowledgement signing key or new queue/service."
       ],
       "acceptance_ids": [
         "IAM-22",
@@ -1486,6 +1500,7 @@
       "authority": "project-owned immutable configured agents",
       "states": [
         "draft",
+        "validated",
         "active",
         "blocked",
         "disabled"
@@ -1497,7 +1512,8 @@
         "Authenticate project.agents.manage; reject executable runtime uploads and non-release templates. Commit bounded draft revisions with CAS and metadata-only idempotency.",
         "Validate exact release template/runtime, output contract, extension closure, model selection and unique resource/budget profile references in the same signed configuration. The resource profile must be class runtime. Compile unique IDs and parallel <= total child budgets; reject unknown or ambiguous references without defaults. Activation rechecks current project, author, candidate digest and revision before moving the active head.",
         "Run admission pins one active agent revision. Author edits never rewrite existing snapshots; disable/revocation fences new dispatch and reconciles admitted effects.",
-        "Edition 1.41: profile content is a non-authoritative starting point. Purpose, Model, Tools & knowledge and Safeguards resolve to one exact revision. Save/check/activate starts no work. Existing project installation receipts return to that saved draft, never a placeholder workspace. Installation activation and agent selection are independent commits."
+        "Edition 1.41: profile content is a non-authoritative starting point. Purpose, Model, Tools & knowledge and Safeguards resolve to one exact revision. Save/check/activate starts no work. Existing project installation receipts return to that saved draft, never a placeholder workspace. Installation activation and agent selection are independent commits.",
+        "Configuration check uses the protected signed candidate and existing receipt owner described in platform-and-agents.md#durable-agent-configuration-check. It preserves settings/revision/active predecessor, reports unresolved current authorities as draft blockers, and starts no work. Signature or reference checks alone cannot produce validated."
       ],
       "acceptance_ids": [
         "AEP-01",
@@ -2164,6 +2180,45 @@
         "CLOSURE-02",
         "CLOSURE-03",
         "CLOSURE-04"
+      ]
+    },
+    {
+      "id": "ASA-AEP-ADMISSION",
+      "owner": "api",
+      "authority": "Existing registered ASA identity, immutable investigate command and exclusive Case investigation slot; shared command/outbox and AEP admission owners",
+      "states": [
+        "not_requested",
+        "pending",
+        "bound",
+        "rejected",
+        "reconciliation_required",
+        "canceling",
+        "quiescent"
+      ],
+      "transitions": [
+        "not_requested -> pending: current authorized deterministic ASA owner commits investigate command, receipt, exclusive slot and outbox without a Run",
+        "pending -> bound: same command deduplicated by AEP; ASA binds response by expected generation and intent",
+        "pending -> reconciliation_required: lost reply retains same command and exclusive slot; finite relay reconciles without new semantic identity",
+        "pending/bound/reconciliation_required -> canceling: fence admission and reconcile exact committed work",
+        "bound/canceling -> quiescent: independently proven completion and cleanup; no automatic ticket resolution"
+      ],
+      "ordered_rules": [
+        "Register an externally supplied approved-CA client leaf through protected deployment-control owner, never issue it. Closed asa-service variant is distinct from lifecycle-jobs. One certificate/principal has unique bounded project bindings and finite <=24h lifetime clipped by certificate, selection and policy expiry.",
+        "Separate public session listener from existing private CERT_REQUIRED listener and closed ASA route allowlist to same AEP handlers. Never optional client certificates, forwarded identity headers or synthetic human sessions.",
+        "Resolve selection from CURRENT authenticated configuration and compare its exact canonical digest with the current registration project binding before new Run admission or approved definition metadata reads. A historical signature alone is insufficient. Preserve complete root/helper/reviewer/verifier/purpose/parent joins and existing model/resource/budget derivation. Missing selection blocks investigation, not ticket persistence. Stored Run observations remain pinned and are not invalidated merely by a changed default selection.",
+        "Current registration/revocation, audience, scope and operation grants apply to every call, including status and cancellation. New execution/input/steer intersects the original initiating human lease and current Case/source/execution grants and generation/slot fences; autonomous work requires separately qualified finite WorkAuthorization. Safe exact reads use current reader case.read plus Case/object/source authority. Exact cancellation uses current task.cancel plus Case/object/source authority and scoped original service, even after the historical execution lease expires; it admits no new work or automatic resume.",
+        "Current authorization precedes receipt replay and every dispatch. Existing journal kind investigate and immutable semantic identity deduplicate concurrent and lost-response requests. One nonquiescent investigation slot across Case generations includes pending, unknown, canceling and draining states.",
+        "ASA calls versioned AEP API outside database transactions; it never writes AEP tables or invokes scheduler/runtime directly. AEP admits one queued Run and snapshot/reservations/start intent atomically. Unknown writers retain conservative reservations.",
+        "Browser may create only project_run/null support_case; ASA only support_agent/exact stored admission_command_id. Definition authoring excluded. Safe historical observations/cancellation retain immutable Case/generation/admission-command and exact Run joins without requiring the current slot to name that history. Receipt reads require original human actor, exact originating registration and CURRENT originating-operation permission/policy from immutable Command, not historical work lease or general case.read. Expired current registration denies all; no automatic succession.",
+        "Command.asa_service_registration_id preserves the originating workload beside the original human principal. Require it for investigate and for ASA-issued message/steer/cancel; forbid it on other kinds. AEP compares the stored originating registration, not merely project membership. Record actual calling registration in command and audit for later controls. Certificate succession requires a separately qualified explicit stable-identity binding preserving current grants/denials; this contract grants no automatic rotation continuation."
+      ],
+      "acceptance_ids": [
+        "AEP-02",
+        "T-01",
+        "X-13",
+        "X-39",
+        "IAM-26",
+        "DW-01"
       ]
     }
   ]

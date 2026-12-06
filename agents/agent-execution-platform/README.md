@@ -4,57 +4,434 @@
 > implementation is incomplete or not fully validated; it is not production-ready.
 
 One system combines **Agent Execution Platform (AEP)** and **AI Support Agent
-(ASA)**. AEP hosts profile-based cloud agents for independent tasks and bounded
-teams. ASA manages support tickets/cases and investigates infrastructure and code
-through linked Runs, authorized repairs and verified resolution. Both sections
-share one login, project context and persistent WebUI navigation. The application design is in
+(ASA)** with distinct backend APIs. AEP owns agent definitions, provisioning and
+execution for its WebUI and authorized service callers. ASA owns support tickets,
+messages and resolution through its own API, consumed by the Support WebUI.
+ASA requests AEP investigation work on demand; creating a ticket starts no agent,
+and ASA users do not create agents or teams. Both sections share one login,
+project context and persistent navigation. See the
+[product and API boundary](docs/contracts/behavior/asa-aep-api-boundary.md).
+The application design is in
 [docs/design.md](docs/design.md), with requirements in
 [docs/requirements.md](docs/requirements.md) and executable contracts in
 [docs/contracts](docs/contracts).
 
 ## Development status
 
+The selected [installation design](docs/contracts/behavior/product-installation.md)
+uses one ASA/AEP product chart with standard Helm or Flux and finite product-owned
+lifecycle jobs. Nebius MK8s infrastructure remains external; Soperator is excluded.
+Chart, install/upgrade and recovery qualification stay within the 190 slices; the
+cxcli wizard adapter follows afterward. This is selected design, not delivered
+combined-chart or cluster-recovery proof.
+
+The selected [repository workspace design](docs/contracts/behavior/repository-workspaces.md)
+lets AEP users register repositories and select them for agent Runs, with private
+task clones/worktrees, separate validation and governed integration/publication.
+The [research](docs/contracts/research/repository-workspaces-2026-12-05.md) compares
+six coding-agent products and Git's isolation limits. This journey and its Run
+API amendment remain pending implementation and qualification.
+
+The selected [positive model-publication continuation](docs/contracts/behavior/model-provider-administration.md#initial-anonymous-model-qualification-and-publication)
+keeps genuine qualification, signed publication and gateway loading separate,
+then commits the affected current heads atomically. Its authority producers and
+successful agent activation are still being implemented; existing scoped checks
+do not establish this positive path. Controlled-target observations remain separate
+from executor reports, actual accounting and production runtime qualification.
+API-triggered probes use a fixed authenticated handoff to the existing protected
+control process; current gateway status remains separate from effect authority.
+The [publication compiler](docs/development/project-model-publication.md) and
+[private gateway components](docs/development/model-gateway.md) are integrated;
+their current authority, database and transport composition remains unqualified.
+
+Verification now shares one operation-owned cancellation signal from API startup
+through nested release and configuration checks. Async callers join their work;
+bounded subprocess cleanup retains private custody until quiescence is proved.
+The [verification guide](docs/development/release-manifest-verification.md)
+describes the required caller contract. Reviewed component checks pass; combined
+installed and native qualification remains pending. The controlled qualification
+fixture separately passes all nine local TLS lifecycle checks.
+
+Private [SIGNAL handoff storage](docs/development/case-signal-handoffs.md) and
+[original contributor authority](docs/development/case-message-authority.md) are
+implemented with 69 final SIGNAL controls and 231 authority unit cases passing.
+Their fourteen PostgreSQL criteria pass on a frozen predecessor to migration 33.
+Received admission stays separate from conversation application and its Event;
+neither component creates agents. Migration 33 now extends immutable messages and
+application history for ordered follow-ups, preserving initial-create outcomes.
+Its 135 unit/regression cases and all six scoped PostgreSQL criteria pass, with
+independent cleanup. Earlier failed validation trials remain retained. It adds
+no queue, writer role or runtime authority; actual worker application is pending.
+Case-bound conversation contracts now permit a null Run with positive
+generation; case-free messages still require a Run. All 122 focused Python,
+frontend and historical-contract checks pass; no conversation reader is added.
+
+The selected local-operator continuation keeps public opening closed until
+original installation lineage and independent recovery are established. Platform
+federation will retain the real local actor and require an exact audited reason;
+tenant identity and activation requests keep their existing boundaries. The
+separate platform request and generated contracts now pass 170 contract cases;
+30 repository guard tests and two private controls preserve historical contracts.
+Actual actor storage and audited activation remain pending. Restored opening
+still needs the explicit successor-generation journal handoff.
+
+The foundation chart now reserves the existing control Namespace for installer
+coordination and renders the other four Namespaces plus quotas/policies in all
+five. All 149 focused cases and its ordinary installed-wheel smoke pass. The
+older fifteen-object proof remains historical. Private
+[coordination](docs/development/deployment-coordination.md) now passes 272 distinct
+cases, including two controlled HTTPS tests, using the protected target, stable
+deployment Lease and bounded nonsecret attempt receipts. The private
+[foundation apply handler](docs/development/foundation-apply.md) is now integrated
+with 300 unit executions and 57 overlapping affected executions after the final
+deadline correction. One actual offline Helm check passes both metadata probes
+and the fourteen-object render, with verified process cleanup. Seven additional
+signed synthetic checks exercise the real original-input verifier chain. Their
+Git-index byte-preservation guard failed and is retained separately; all staged
+entries and frozen execution inputs were unchanged. Current production approval,
+mutating install, cluster application and CNI enforcement remain unverified.
+The missing model-approval schema is now included in ordinary wheels; a fresh
+installed consumer passes all four resource checks and five installed tests.
+Its source-only version does not establish a release version. No additional queue
+or service is introduced.
+The shared complete-plan predicate is integrated with 59 deployment and 47
+affected design-tool tests passing. Its installed consumer passes 149 original
+criteria and four code-binding controls. These results close no whole slice.
+
+The pending-only [worker process](docs/development/case-worker-target.md),
+ordinary backend image recipe and separate worker chart are integrated. The
+process passes 44 unit and three actual local process cases; the separate worker
+chart passes 65 cases plus its installed-wheel smoke. The foundation successor's
+149-case result is separate.
+Readiness remains false, including after certificate installation. One emulated
+Linux/amd64 image build and installed inventory pass with 40 exact distributions.
+The build owner's cleanup inspection failure is retained separately from verified
+exact cleanup. Worker execution in that image, native AMD64/Pod custody, issuer
+enrollment, queue/build admission and Case application remain unqualified.
+
+The local worker credential command is integrated with 62 focused passing tests.
+The initial agent-validation backend is integrated with 196 component passes,
+including eight original-signature cases. A fresh trial of all seven native
+HTTP/PostgreSQL cases now passes with complete handoffs, independent cleanup and
+joined monitoring. The earlier failed cleanup lifecycle, controller disposal and
+unjoined monitor remain recorded. Only the private observer was repaired.
+Activation admission now returns 409 without state change when current authority
+is unavailable. Its 139 unit cases and nine native criteria pass. Those native
+criteria share the frozen 23-case predecessor trial with the fourteen Case checks;
+independent cleanup and monitoring pass. Current full-backend qualification is
+still pending.
+Positive activation still needs its real authority owner.
+These results preserve explicit runtime/activation proof boundaries.
+The Check configuration UI is integrated with 149 passing focused executions,
+types/lint/format checks and a private build. Its local browser/API/SQL journey
+now passes with 35 request completions, diagnostics-only changes and exact cleanup;
+successful configured validation and activation remain unproven. The bounded worker exec transport now passes 70 unit cases and all
+15 declared controlled TLS/WSS cases, with 20 independent cleanup checks.
+The product omits an unintended empty extension header while keeping compression
+disabled. Intended refusal, cancellation and timeout stages are verified. Earlier
+fixture and handshake failures remain retained; this is local transport proof,
+not actual Kubernetes enrollment or worker authority.
+
+ASA ticket-message admission and its Support UI are now integrated. The backend
+passes 237 component cases, including strict scalar replay controls, and registers
+forward migration 32. The UI passes 181 focused executions, whole-frontend types,
+scoped quality checks and a private production build. Runtime schemas add only
+CaseMessage, preserving all 160 prior definitions; 102 Python and three selected
+TypeScript checks pass. Historical predecessor fixtures and the combined migration
+oracle are aligned without rewriting older migrations. All ten declared native message
+criteria now pass with independent cleanup and exact source/runtime postflight.
+The preceding trial's fixture teardown failure remains retained; no product fix
+is claimed for that retry. The current received-message browser journey also
+passes with 26 request completions, independent SQL and exact cleanup. Admission
+writes only the existing input/command/received-receipt/pending-SIGNAL owners; it creates no agent, Run,
+conversation projection or Event. Delivery and authenticated application remain
+separate work.
+
+Protected C10 evidence retention now preserves authenticated original configuration
+and release bytes plus merged-review provenance in one immutable deployment-scoped
+record. All 118 component criteria pass, including six actual signature/controlled
+review-reader cases. It grants no runtime access, reserves no desired generation
+and publishes no current head. All eleven PostgreSQL criteria pass on the frozen
+retention candidate with manual migration 31. The central dispatcher registers
+migrations 30 and 31; seven separate storage/upgrade criteria pass on the combined
+candidate. These proofs do not grant current runtime authority.
+
+Initial Case application storage now has immutable transition, projection and
+Event history with a scoped head, preserving existing intake and command owners.
+All four frozen native storage criteria pass, including manual migration 29-to-30,
+with independent cleanup. Migration 30 grants runtime reads only. The central
+dispatcher registers migrations 30 and 31 after 29. Seven separate storage/upgrade
+criteria pass, covering four manual Case-storage criteria and three historical
+upgrade paths. Authenticated worker application remains pending.
+
+The [continuing-worker observer](docs/development/deployment-worker-identity.md)
+now reuses the bounded Kubernetes HTTP reader to join Namespace, Deployment,
+ReplicaSet and Pod ownership. Its 163 unit cases and two controlled HTTPS cases
+pass. This proves observed ownership facts; actual Pod enrollment, registration
+and Case application remain pending. The selected private Case handler owns SQL;
+workers receive no application DB credential. Existing I-09 qualification precedes
+activation, and successful Case application requires real current C10 publication.
+The selected [bounded Pod-local enrollment](docs/contracts/behavior/asa-aep-api-boundary.md#fixed-worker-enrollment-profile)
+now has one fixed local command, authenticated Kubernetes exec transport and
+the integrated image/chart components above; runtime authority remains pending.
+
+The common [integration reference checks](docs/development/configuration-references.md)
+now reject dangling binding/authentication references for every transport, while
+REST/SMTP runtime semantics remain unchecked. The 222-case focused corpus passes,
+including 51 signed assembly cases. First-party chart inspection now enforces the
+selected six required regular files after complete archive validation; all 103
+focused archive cases pass, including signed composition under network denial.
+These results do not establish runtime or complete slice qualification.
+
+The configuration network-denial test now owns its isolated child and actual pinned
+Cosign invocation. All 130 current scoped cases pass on Darwin, including 69
+affected cases; prior cleanup failures remain retained. Linux execution and the
+full login gate remain unqualified.
+
+The read-only [workspace access view](docs/development/cloud-workspaces.md) is
+implemented with 112 passing component/adapter cases. It shows saved membership
+and capabilities through the declared APIs, distinguishes unavailable data from
+empty selections, and clears prior detail on access refresh. Runtime schemas add
+the two response roots with all prior definitions preserved; 33 focused controls
+pass. Backend native and actual browser qualification remain separate.
+
+The [deployment ownership reader](docs/development/deployment-ownership.md) passes
+70 unit cases and one controlled HTTPS test with verified resource cleanup. It
+returns bounded observed facts; it creates no SQL ownership, activation or recovery
+grant. Live Kubernetes and complete slice qualification remain pending.
+
+The [workspace metadata APIs](docs/development/cloud-workspaces.md) now return
+stored membership and the exact head-selected capability revision under current
+read permission and private ownership. The shared response owner now supplies a
+server-generated X-Request-ID without reflecting caller input. All 14 focused
+native criteria and a separate six-criterion regression pass, with independent
+cleanup; the 107-case focused unit corpus also passes. Earlier failed trials remain
+retained. These reads add no sharing or runtime capability grant; actual workspace
+browser qualification remains separate.
+
+The [extension package validator](docs/development/extension-package-validation.md)
+now rejects embedded private-key markers and credential assignments using the
+existing shared scanner rules. Its 216 affected unit and six boundary CLI cases
+pass; references and placeholders retain their existing syntax exceptions.
+This is finite local rejection, not comprehensive secret-safety certification.
+
+The [registration denial fence](docs/development/case-registration-fences.md)
+now clears an exact current head through privileged revision CAS, preserving
+history and denying new intake. Its 62 unit cases and all ten native criteria pass,
+with prior failure and independent cleanup evidence retained. Positive publication
+and full recovery remain separate. Twenty additional Temporal in-memory TLS
+cases and the shared component Make target pass; those checks started no server.
+
+The [Temporal frontend assembly](deploy/temporal/README.md) is implemented with
+245 passing component cases and an actual Darwin ARM64 build linking Go 1.26.11,
+Temporal Server v1.32.2 and API v1.63.5. It uses verified certificate identity,
+fixed authorization controls and a protected startup policy. Existing Makefile
+and CI commands include the component. One frozen local frontend trial now
+passes actual startup, approved mTLS health/server-info calls, rejected anonymous
+and wrong-CA peers, unapproved-leaf and incorrect-health-scope denials, and the
+declared Watch denial. Independent SQL confirms only the expected startup records
+and no workflow executions; all 17 independent cleanup checks pass. Source/runtime
+inputs remain exact. Earlier failed trials remain retained. Linux images, full
+role/namespace/internal/bootstrap behavior, worker routing, upgrade/interruption
+and telemetry qualification remain open; this closes no complete slice.
+
+The [private ticket declarations](docs/development/case-intake.md) now validate
+closed registration/source inputs and physical deployment scope, preserve immutable
+pins, and compute absolute deadlines. All 208 focused declaration tests pass.
+The [ticket API](docs/development/case-intake-api.md) implements initial
+admission, receipt recovery and authorized detail with current authority checks.
+Its source review and 389 combined unit/adjacent checks pass. The initial SQL
+locking defect is repaired; all 30 native criteria have passing outcomes across
+three declared trials, with prior failures retained. This component proof predates
+the private authority foundation, which now passes all 82 distinct native criteria
+across six declared trials with prior failures and cleanup evidence retained.
+The later pending-authority resolver passes 202 focused unit/regression cases;
+that newer helper has no native or worker qualification. The unmounted
+[handoff storage seam](docs/development/case-start-handoffs.md) passes 51 unit and
+three actual HTTPS/PostgreSQL cases. Production authority publishers, real relay
+and workflow execution remain pending. The [audience publisher](docs/development/case-audiences.md)
+passes all 28 local PostgreSQL/HTTPS lifecycle criteria with exact cleanup.
+Protected production invocation and recovery coordination remain open. Case event schemas now require a Case, generation and workflow
+binding while allowing a null Run; all 82 focused checks pass. Event persistence
+and workflow delivery remain pending.
+The dedicated [Support page](docs/development/support-tickets-ui.md) now provides
+manual ticket submission, explicit receipt refresh and authorized metadata detail
+through the declared API. Its 121 focused client tests and a controlled local
+login-to-ticket browser journey pass. The browser proof predates newer authority
+and journal changes; external SSO and workflow execution remain separate. The complete frozen frontend candidate
+passes all 1,779 original tests; this is DOM/unit proof, not a browser journey.
+Model and native-integration editors stay
+in AEP, under their own permissions.
+
 The shared AEP/ASA WebUI foundation includes persistent area navigation and
 explicit project-scoped routes. Authorized project users can browse the nine
 release profiles and preview their starting content, or choose Custom in AEP.
-The API supports durable agent draft creation, listing, revision and disable with current
-authority and retry checks. The WebUI creates drafts from profiles or Custom
-through Purpose → Capabilities → Review, requiring explicit resource/budget
-references and usage limits. Saved drafts can revise purpose, those references
-and the model-call, cost and duration limits while preserving other capability
-settings and profile provenance. Profile selection remains read-only until Save draft.
-Authors can disable an unchanged saved definition from the WebUI; this clears
-its active head and retains every saved revision. Saving later edits leaves it inactive.
-Capability selection, configuration checks, activation, execution, case intake
-and ticket resolution are pending. See the
+The API supports durable agent draft creation, listing and revision with current
+authority and retry checks. The WebUI saves new conversation-only drafts from a
+profile or Custom, with explicit resource, budget and safeguard choices. It lists
+saved drafts and revises purpose, resource/budget references, three requested
+usage limits and independent Safeguards through Purpose → Capabilities → Review,
+preserving other settings. The saved-revision Disable action clears the active
+pointer while retaining immutable history; uncertain retries retain their exact
+key and payload. Profile selection alone saves nothing.
+The implemented [configuration check](docs/contracts/behavior/platform-and-agents.md#durable-agent-configuration-check)
+uses a protected signed candidate and explicit unresolved-authority blockers.
+Configuration activation, workflow execution and ticket resolution remain
+pending. See the
 [profile catalog guide](docs/development/agent-profile-catalog.md) and
 [agent draft guide](docs/development/agent-drafts.md).
+Draft revisions now reject integer-coercing inputs before retry lookup and enforce
+the safe-integer ceiling under the existing lock. Causal tests and ten actual
+local HTTPS/PostgreSQL cases verify the repair; drafts remain inert.
+A separate local browser trial passes a five-field capability revision, read/reload
+and separate original-key API replay with exact SQL and cleanup observations.
+All 36 requests complete successfully; the earlier failed trial remains retained.
+Synthetic setup limits this proof to the scoped UI/API/storage journey.
+
+The [local journal publisher](docs/development/local-operators.md) now passes
+50 distinct native criteria across two trials, with the original observer failure
+and exact cleanup evidence retained. Provider qualification and recovery opening
+remain separate.
+
+The [native profile draft owner](docs/development/native-profile-drafts.md)
+implements project-scoped create, list, get and revision metadata with immutable
+history and reserved-connection checks. Source review, 61 unit cases and 21 actual
+database/HTTPS cases pass, with independent SQL and cleanup verification. Profiles
+remain inert drafts, with provider verification and activation pending.
+The [native draft panel](docs/development/native-profile-drafts-ui.md) supports
+bounded creation, inspection and revision in the shared project shell. Its 138
+focused UI/adapter cases and production build pass. The ordinary local browser
+flow also passes: create, revise and attach an explicitly reserved connection,
+with independent database and cleanup checks. Reservation setup is separate from
+UI actions; credential enrollment, provider access and activation remain pending.
+
+The [configuration reference checker](docs/development/configuration-references.md)
+now verifies actual selected model schemas, execution policies and client-tool
+manifests through the existing signature paths. Its 197 focused cases pass;
+complete dependency closure and configuration activation remain pending. The
+[human permission catalog check](docs/development/human-permission-catalog.md)
+binds exact packaged vocabulary through the same authenticated facade. Its 105
+pure cases and 111 composition/regression cases pass; current permission grants
+and runtime qualification remain separate.
+
+The [installed runtime declaration check](docs/development/configuration-runtime-bindings.md)
+binds signed policies to the ordinary wheel's fixed lock resource and selected
+release image identity. Its 205 unit cases and nine installed signature cases
+pass. OCI payload equivalence, optional SDK closure, Linux behavior and runtime
+qualification remain pending.
+
+The [installed foundation check](docs/development/foundation.md#installed-foundation-component-trial)
+builds and installs both product wheels outside the checkout. All 50 original
+local component cases pass on its frozen candidate, with installed-origin and
+independent cleanup checks. Subsequent contract changes have separate focused
+validation; this result does not qualify deployment or the complete foundation slice.
+
+The [tenant-budget content check](docs/development/tenant-budget-content.md)
+binds canonical policy bytes to the signed configuration and release, verifies
+deployment identity, and reuses the existing allocation checks. Its 404 focused
+and 203 native-enabled cases pass, including 14 new signed-budget cases. Current
+budget allocation, reservation accounting and runtime admission remain separate.
+
+The [runtime-content compiler](docs/development/runtime-content-templates.md)
+renders a fixed C-21 template with explicit image and resource bindings. Its 208
+focused cases and installed-package CLI smoke pass; the output remains unqualified
+and creates no Pod. The
+[extension package validator](docs/development/extension-package-validation.md)
+checks bounded instruction-only ZIP bytes and their external manifest with 152
+passing cases. Structural validity grants no installation or execution authority.
+
+The [agent runtime package proof](docs/development/agent-runtime-package.md)
+adds one optional SDK extra to the existing package and lock, preserving existing
+dependency versions. Its 67 focused cases pass. A fresh full smoke now passes
+after explicit bytecode suppression in the isolated lock probe, with independent
+verification of 54 distributions, 6,269 payload files and exact lock-resource
+bytes across source, archives and installation. All five earlier failed full
+runs remain recorded. This is local macOS package proof; Linux image and runtime
+qualification remain pending.
+The separate ordinary-wheel lock-resource producer passes 95 focused cases and an
+actual build/install smoke, verifying exact source, sdist, wheel and installed lock
+bytes. This supplies the fixed resource for subsequent configuration enforcement.
+
+The [workspace API](docs/development/cloud-workspaces.md) creates and lists empty
+private workspaces with owner-only metadata access, current project permissions
+and atomic retry/audit records. Initial membership and capability selection are
+stored together. The AEP landing panel creates, lists and inspects this metadata,
+with explicit retries and scoped uncertainty across navigation. The Files panel
+uploads text, reviews complete manifests, saves immutable revisions and verifies
+downloads. Current authorized observations establish the view after a saved
+receipt or refresh. The frozen local browser workflow verifies two uploads and
+scans, two manifest revisions, an unassessed specification draft, reload and exact
+downloads. Sharing and execution remain pending.
+The [specification drafts panel](docs/development/workspace-specifications-ui.md)
+selects requirements and design from a saved revision and records ordered
+acceptance IDs.
+The [proposal API](docs/development/workspace-specifications.md) stores immutable,
+unassessed drafts with current authorization and exact retries. The UI confirms
+only an exact HTTP 201 receipt and preserves uncertainty otherwise. The
+[readiness workflow](docs/development/workspace-specification-readiness.md)
+previews exact committed bytes, records one immutable anchored assessment and
+accepts a ready proposal through fresh head CAS. Files-panel review and acceptance
+controls preserve original-command uncertainty and refresh current metadata
+separately. Focused UI and actual local upload-to-acceptance checks pass; combined
+browser proof, execution and complete workspace qualification remain pending.
+
+The design validator also exercises scoped tool-setup retry receipts and concrete
+workspace attachment/capability/execution joins. These synthetic checks preserve
+current authority before receipt lookup and independent capability narrowing;
+they do not establish database atomicity or runtime authority.
+
+A frozen combined candidate passes 256 focused frontend test executions,
+generation and type checks, a production build and 17,903 static assertions.
+Independent review verifies its source, dependencies, evidence and built assets;
+these checks remain separate from browser and deployment qualification.
+
+The [local-operator factor helpers](docs/development/local-operator-factors.md)
+provide fixed-profile password verification, TOTP matching and recovery-code
+matching with 114 passing focused checks. They perform no persistence or
+authentication grant. The [private local-operator owner](docs/development/local-operators.md)
+adds durable enrollment, custody, factor reservations, sessions and denial records.
+The expanded private runtime-authentication owner passes 62 unit and 66 local
+PostgreSQL/HTTPS cases with independent cleanup verification. Public login, tenant
+authority and recovery-safe reopening remain pending.
+
+The [private file API](docs/development/private-workspace-uploads.md) admits uploads,
+stores and scans their exact bytes, publishes immutable workspace revisions and
+downloads committed files. Publication uses a complete manifest and current-head
+CAS; it performs no object-store write. Generated clients, permission mappings,
+the [storage adapter](docs/development/workspace-custody.md) and
+[local text scanner](docs/development/local-upload-scanner.md) are integrated.
+Selected local HTTPS/PostgreSQL/storage/scanner workflows pass. Unknown external
+outcomes retain their reservations; local checks do not establish deployment or
+provider qualification.
+
+The [namespace quota compiler](docs/development/namespace-quotas.md)
+requires explicit allocations for the five static service namespaces through the
+existing deployment profile. Compiler, generation and installed CLI checks pass;
+the five rendered ResourceQuotas remain unqualified for cluster admission.
+The packaged [foundation chart](docs/development/foundation-chart.md) reuses those
+quotas with retained Namespaces and default-deny NetworkPolicies. Its 143 focused
+cases and installed-package smoke pass, including fifteen-object rendering from
+both the installed chart and its Helm archive. Cluster verification remains pending.
 
 The [agent configuration compiler](docs/development/agent-configuration.md)
 resolves exact resource and budget references from one supplied deployment
 profile. It is a pure validation dependency; signed current configuration,
 grants, model readiness and activation still require their authoritative owners.
+The shared validator also rejects non-integer distributed limits and pending-Run
+caps that violate project ≤ tenant ≤ global, including in startup authoring
+configuration and authenticated assembly. It does not enforce runtime capacity.
+Tool definitions retain globally unique IDs while allowing the same exact MCP
+tool name on different servers; names still cannot collide within one server.
+Its separate model-setting helper checks explicit choices against supplied
+capabilities and returns compatibility diagnostics. It supplies no defaults or
+eligibility and performs no provider or lifecycle operation.
+The [authoring options API](docs/development/agent-authoring-options.md) supplies
+current-authorized resource and budget choices from explicit immutable startup
+configuration. It shares profile validation with the compiler and exposes no
+credentials or internal routing. Content hashes identify the supplied choices;
+they do not establish signed, active or runtime-qualified configuration.
 Existing package boundaries remain: `src/ai_support`, `deployment`, `frontend`, and independent
 design-validation tooling.
-
-The [deployment selection compiler](docs/development/deployment-selection.md)
-resolves enabled workloads and a closed ordered recipe graph with exact input
-digests and operator/site consistency checks. Its candidate instance binder checks
-explicit targets, artifact versions and exact values bytes. Candidate graph
-composition checks recipe/site coverage, expanded dependencies and release
-collisions. These structural components do not authenticate releases, establish
-complete target/build expansion, render
-charts or authorize apply.
-
-The first [foundation chart](deploy/charts/aep-foundation/README.md) renders only
-the five explicit application namespaces and their quotas. Closed values and
-semantic checks exclude installer/operator/project namespaces and reject invalid
-quota or release bindings. Native offline rendering and ownership composition are
-separate from cluster installation and runtime qualification.
-
-The draft editor also accepts explicit Safeguards requests for web, files,
-isolated code, external changes, project memory and background eligibility.
-Saving retains unchecked intent and grants no effective access or schedule.
 
 The [release manifest verifier](docs/development/release-manifest-verification.md)
 authenticates exact supplied bytes using independently trusted keys and a pinned
@@ -64,11 +441,63 @@ The composed [inventory verifier](docs/development/release-inventory.md) binds
 catalog/schema bytes and declared dependencies. The
 [local payload verifier](docs/development/release-artifacts.md) additionally
 hashes blobs and retained OCI descriptor contents, including chart archive
-identity. It also checks bounded gzip/tar structure and signed chart metadata
-without extracting files, rendering charts or qualifying evidence or execution.
+identity. It does not unpack artifacts or qualify their evidence or execution.
+The [chart inspector](docs/development/release-archives.md) composes that chain,
+rehashes exact chart bytes and inspects bounded gzip, TAR and YAML contents.
+It records metadata and file presence without extracting or executing charts;
+dependency closure, rendering and runtime qualification remain separate.
 The [evidence byte binder](docs/development/release-evidence.md) checks declared
 subjects, required report kinds and exact files, keeping issuer authenticity and
 qualification conclusions separate.
+The [compatibility binder](docs/development/release-compatibility.md) checks
+catalog records, required gates and exact result references through the same
+authenticated release chain. It authenticates the exact selected historical
+manifests through the same independent trust-policy snapshot and checks their
+data-version intervals. Declared results do not establish compatibility,
+deployed-predecessor identity, migration or rollback qualification.
+
+The independent [private configuration verifier](docs/development/configuration-provenance.md)
+authenticates exact revision and payload bytes against scoped trust and expected
+repository, environment and deployment identities. It returns private immutable
+observations. Its assembly function independently verifies both original trust
+chains, binds the schema and inserts the two verified digests into a complete
+profile. It establishes neither signed pairing nor current Git authority,
+deployment admission or activation.
+
+The [private source compiler](docs/development/configuration-source.md) converts
+the bounded `application.yaml` and `release.yaml` format into canonical payload
+bytes for that verifier. It rejects ambiguous YAML and unsupported fragments,
+preserves private input boundaries and reuses existing profile semantics.
+Local tests compose its output with actual independent signatures; complete-tree
+selection, complete reference closure and desired import remain pending.
+The [declaration reference checker](docs/development/configuration-references.md)
+authenticates registry bytes through that same signature path, then checks exact
+model-wire and MCP integration, server, authentication-profile, tool and artifact
+references. Optional artifact mirrors resolve exact signed artifact IDs and
+explicit pull-credential declarations, returning immutable metadata digests.
+The checker reuses the compiler's tool identity checks and reports REST/SMTP
+profiles as unchecked. It also rejects unresolved workload-identity declarations,
+including unused records, using the independently verified environment. Empty
+identity inventory grants no positive qualification. All 300 focused reference and
+assembly cases pass, including actual signature checks. It retrieves no artifact
+or secret; full configuration closure and current authority remain separate.
+The [private Git review reader](docs/development/configuration-review.md) obtains
+bounded GitLab/GitHub policy observations through explicit TLS trust and composes
+source-bound intent. Local TLS and installed-package checks pass. Observations do
+not approve a review or authorize import; actual provider qualification remains
+pending.
+
+The [merged-review observer](docs/development/configuration-review-evidence.md)
+checks exact GitHub merge ancestry, eligible approvals and immutable source bytes
+over two bounded observations. Local HTTPS and installed-wheel checks pass.
+Its private evidence grants no durable review or import authority; live-provider
+qualification, protected retention and desired-state import remain pending.
+
+The [registered lifecycle identity component](docs/development/deployment-identity.md)
+adds operator-owned certificate registrations, immutable command receipts and
+current registration checks over verified private TLS connections. Local
+TLS/PostgreSQL tests pass. It is an authentication prerequisite; deployment
+activation, Kubernetes Job/Lease ownership and database fencing remain pending.
 
 The [model draft workflow](docs/development/model-connection-drafts.md) supports
 tenant and project metadata in the WebUI and API with immutable revisions,
@@ -76,20 +505,83 @@ current permissions and atomic CAS/retries. Revision requires both model and
 credential management authority.
 Saving creates no credentials, grants, provider requests or active configuration.
 
+The [model credential staging API](docs/development/model-credential-staging.md)
+stores one immutable key under protected startup approval and exposes owner-scoped
+metadata recovery. Current authority and original operation fences prevent secret
+replay. Local PostgreSQL/API and TLS tests pass; staged material does not qualify
+a provider, promote credentials or activate a connection. Retained custody has no
+automatic cleanup in this increment.
+
+The [credential UI](docs/development/model-credential-ui.md) stages a key from a
+visible model draft and provides explicit submission status and reconciliation.
+Its masked field clears before dispatch, and session recovery retains metadata
+only. The frontend tests and production build pass; the actual API/browser trial
+remains separate.
+The [historical login fixture](docs/development/login-historical-qualification.md)
+is separately qualified against the current storage SDK dependencies while
+preserving its original producers, inventory and earlier acceptance evidence.
+The current [OIDC validation tooling](docs/development/oidc-login.md) also verifies
+the exact Markdown package with a qualified official Node runtime; this tooling
+check remains separate from a new complete login run.
+
+The [project model configuration API](docs/development/project-model-configurations.md)
+stores inert candidates against explicit startup approvals and same-project
+connection revisions. It pins admitted source meaning, enforces exact integer
+limits and rechecks binding-change authority on receipt replay. Capabilities
+remain Not checked. The shared [model configuration editor](docs/development/project-model-configuration-ui.md)
+lists, inspects, creates and revises these candidates in AEP. It keeps
+limits explicit, preserves revision CAS and exact retries, and reads the current
+head after a save. Provider qualification, grants and activation remain pending.
+
 [Federation drafts](docs/development/federation-drafts.md) reserve an inert callback
 and revise metadata using an explicitly supplied platform-approved profile catalog.
-They preserve active login configuration and never create credentials or grants.
+Draft edits preserve active login configuration and create no credentials or grants.
+The separate credential route stages one immutable client secret and reconciles
+uncertain outcomes using metadata, current authority and operation-bound integrity
+checks. Tenant Settings edits existing candidates and clears secret input before
+sending. If the response is lost, the original operation key recovers exact safe
+metadata without resending the secret; unknown results keep submission blocked.
+The [candidate test API](docs/development/federation-testing.md) now binds a
+one-shot sign-in test to the current candidate, staged credential and original
+administrator session. Local TLS/API/PostgreSQL checks verify exact retries and
+no session, grant or active-head changes. [Settings test controls](docs/development/federation-testing-ui.md)
+use the current sign-in provider for sensitive reauthentication, explicitly start
+and continue a test, and preserve exact retries without extending its deadline.
+The current candidate's passing status comes from a fresh authorized read.
+The [activation API](docs/development/federation-activation.md) consumes a current
+passing test and atomically publishes the candidate while revoking sessions
+through that provider, including the caller when applicable. Controlled local
+HTTPS/PostgreSQL cases pass. Settings now reviews and activates the exact saved
+candidate, retains uncertain commands and clears protected views when current
+access is lost. Confirmed self-activation offers explicit ordinary sign-in;
+it never resumes the old command after login. Focused UI and actual response
+composition tests and two controlled frozen browser scenarios pass. Real-provider,
+deployment and complete OIDC qualification remain pending.
+
+The [tenant membership API](docs/development/tenant-group-membership.md) discovers
+tenant-owned groups and eligible named people, then lists and changes membership
+with current tenant authority and atomic retries. Bounded literal search needs no
+project permission and rejects invalid NUL input before database access. It preserves usable tenant and indirectly granted project
+administrators, fences affected access and never unsuspends a user. Tenant
+bootstrap, group creation and the broader IAM workflow remain pending.
+[Tenant member Settings](docs/development/tenant-membership-ui.md) now selects
+named tenant groups and people, reviews add/remove commands and refreshes tenant
+authority without relying on a selected project. Original uncertain commands keep
+all new changes blocked; receipts do not substitute for current membership.
 
 The deployment ownership planning component now rejects cross-scope resources,
 conflicting ownership and duplicate identities while producing immutable plans.
 It performs no cluster actions; complete release planning and deployment remain
 later work.
 
+The pure [workload selector](docs/development/deployment-selection.md) derives
+enabled workloads and deployment units from explicit configuration and catalogs,
+including diagnostic targets independently of observability mode. It validates
+operator, namespace and optional-component dependencies without target access.
+
 `make sync` installs all three locked Python environments and both frontend npm
-lockfiles. Chart checks additionally require [Helm 4.3.2](https://github.com/helm/helm/releases/tag/v4.3.2)
-on PATH or through `AEP_HELM_EXECUTABLE`; setup never changes a global installation.
-`make check-offline` checks portable components, both installed Python artifacts,
-native charts, frontend and design tooling. It excludes local-network/Docker trials;
+lockfiles. `make check-offline` checks portable components, both installed Python
+artifacts, frontend and design tooling. It excludes local-network/Docker trials;
 `make check` retains those integration checks and needs qualified local fixture
 images. Dependency setup and artifact build isolation may use package indexes.
 Run `make prepare-domain-fixture` explicitly to build the pinned local Linux/arm64
@@ -97,11 +589,8 @@ PgBouncer/S3 fixture. Ordinary tests verify its protected source/image binding a
 do not build or pull it implicitly. See the
 [domain storage guide](docs/development/domain-storage.md).
 
-Continue from the current checkout using the
-[development handoff](docs/development/current-status.md). `$implement --continue`
-resumes the full remaining accepted objective; after each verified feature,
-reassess scope and execute the next ready authorized work in the active session.
-Ordinary implementation
+Continue in an owned isolated worktree using the
+[development handoff](docs/development/current-status.md). Ordinary implementation
 has no inherited three-attempt cap on validation runs; preserve failed evidence
 and apply the current issue-specific troubleshooting budget. See the
 [development retry policy](docs/development/current-status.md#development-retry-policy).
@@ -114,16 +603,29 @@ tenant/project isolation and an atomic project provisioning request. An authoriz
 user can submit a request and view its durable pending receipt in the scoped web
 interface. Matching retries return the same receipt. Model connections remain
 inactive drafts; this slice does not provision projects or run agents.
-The project picker follows authorized pages and retains the selected project
-while browsing. Unconfirmed project requests block fresh submission; explicit
-retries reuse the original request only within the server-advertised window.
-Shared access denials clear the displayed identity and project data.
 
 Local checks exercise actual HTTP and PostgreSQL behavior, including independent
 database observations, rejected-request effects and row-level security. They also
 cover scoped pagination, contract-identity rejection, explicit client reload and
 response cancellation. See the [foundation guide](docs/development/foundation.md)
 for supported routes, dependency setup, test boundaries and limitations.
+
+The [integration identity API](docs/development/integration-identities.md) creates
+and reads project-owned intent records. Creation requires both integration and
+credential management authority; every record starts unverified. Local
+HTTPS/PostgreSQL checks cover persistence, restart, retries and isolation.
+The [connection reservation API](docs/development/credential-connections.md)
+creates and reads immutable, project/environment-owned proposals, capturing an
+exact identity intent when authentication is requested. Local native checks pass;
+records remain reserved with configuration review required. Provider ownership,
+credentials, enrollment and activation remain separate operations.
+The [identity intent panel](docs/development/integration-identities-ui.md) and
+[reservation panel](docs/development/connection-reservations-ui.md) now expose
+these APIs in the explicitly selected AEP project. The combined mounted candidate
+passes 249 frontend tests, type checks, lint and build. A frozen local browser
+journey also passes identity creation, reservation, reads and reload, with
+independent SQL and all 18 cleanup checks. Provider verification and activation
+remain separate.
 
 Domain storage has distinct non-login owners, migration logins and runtime
 credentials; bounded transaction pools; separate ledgers; and generated S3
@@ -145,32 +647,75 @@ cache. The [OIDC profile guide](docs/development/oidc-profile.md) describes the
 supported generic OIDC capability set, refusal behavior, key rotation, resource
 limits and complete local conformance command. Entra, outbound certificate
 assertions, provider activation and live external-provider qualification remain
-outside this implemented scope. Offline fixture path checks cover canonical
-host-to-case selection and canonical authorization-code filenames; they do not
-qualify the revised runtime fixture.
+outside this implemented scope.
 
 The OIDC-01 integration now connects sanitized tenant connection selection,
 protected Secret resolution and sensitive reauthentication through the existing
 API and session owners. The [login guide](docs/development/oidc-login.md) describes
 the runtime settings, session migration and local validation boundaries. Its
-complete local integration/runtime lane passes, including the inherited profile
-checks and session expiry trials. This does not establish external-provider or
-production readiness.
+separately frozen local integration/runtime lane passes all 82 stages. That source
+predates credential staging and its UI; local checks do not establish
+external-provider or production readiness.
 
-The specialist contract foundation now includes a packaged template catalog,
-strict backend binding evaluation and generated frontend validators. The complete
-local acceptance lane passes 453 results, including backend/frontend checks,
-generator controls and installed-package consumers. This closes the specialist
-contract foundation gate; agent execution and provider qualification remain open.
+The specialist contract foundation includes a packaged template catalog,
+strict backend binding evaluation and generated frontend validators. Its fresh
+frozen 1,209-file candidate passes all 453 original result identities over 286
+vectors, including actual Cosign, generators and installed consumers. Later Case
+authority and saved-capability UI changes have separate coverage. See the
+[specialist contract guide](docs/development/specialist-contracts.md).
+Agent execution and provider qualification remain open.
 
 Local TEN-02 project access administration adds project-owned groups, membership
 and role assignments, atomic creator bootstrap, bounded member-candidate search
 and protection against removing the last usable administrator. The
 [project access guide](docs/development/project-access.md) documents the supported
 routes, current-authority retries, suspension boundaries and complete local
-conformance command. This scope preserves task-permission behavior and does not
-establish project lifecycle activation, distributed revocation or wider TEN/W-01
+conformance command. Mutation URLs and receipt Locations use matching component
+encoding for Unicode and reserved identifiers. This scope preserves task-permission
+behavior and does not establish project lifecycle activation, distributed revocation or wider TEN/W-01
 qualification.
+
+Existing project and tenant group memberships include current display names,
+including members whose account or identity provider is disabled. Candidate
+responses preserve names up to the same 512-character limit as login, while
+search bounds and membership revision semantics remain unchanged.
+
+Tenant administrators can also create and rename tenant-owned groups through
+the [tenant group API](docs/development/tenant-group-commands.md). The existing
+transaction owner records one catalog event per new command without changing
+membership or content rights. Migration 16 preserves membership journal checks
+and tenant isolation while adding catalog events. Local HTTPS/PostgreSQL checks
+cover these operations; tenant group deletion remains open.
+The [tenant role API](docs/development/tenant-role-assignments.md) discovers
+built-in roles and grants or revokes them on tenant-owned groups at explicit
+tenant or project scope. Current authority, last-administrator protection and
+atomic journals share the tenant transaction owner. Local API and migration
+checks pass; distributed qualification remains pending.
+The existing [Tenant members panel](docs/development/tenant-membership-ui.md)
+adds create and rename beside member controls, sharing one uncertain-command
+barrier and requiring a fresh authorized catalog after a confirmed command.
+It also grants and revokes built-in roles at explicit tenant or project scope.
+Project targets come from the existing authorized named catalog without changing
+the selected content project. All six actions share the uncertain-command barrier.
+Focused component checks and the frozen production build pass. The combined local
+browser/API/PostgreSQL trial also passes group creation and rename, tenant and
+project role grants/revocations, and membership add/remove/re-add. Independent
+database observations verify the exact access changes and journals; owned-resource
+cleanup is confirmed. The fixture uses one project and a broad administrator, so
+minimum permissions, second-project isolation and deployment remain unqualified.
+A separately frozen candidate passes the actual local browser/API/PostgreSQL
+membership add/remove/re-add workflow. That candidate predates group editing and
+later contract changes; its evidence remains separate from the newer combined trial.
+
+The [Groups and Roles panel](docs/development/project-access-ui.md) lets project
+administrators discover named project-owned groups and built-in roles, create or
+rename groups, grant or revoke roles, and add or remove named members. Bounded
+member lists and literal candidate searches use the same command owner and
+current-access checks. It preserves unconfirmed commands across navigation;
+after a confirmed change, select a freshly discovered group to read its current
+members. Component and contract checks pass. A separately frozen build also
+passes the actual local browser/API/PostgreSQL group, role and membership
+workflow; complete IAM and deployment qualification remain pending.
 
 The broader W-01 milestone and subsequent phases in the
 [implementation plan](docs/implementation-plan.md) remain incomplete. Kubernetes

@@ -300,7 +300,7 @@ def test_rejects_invalid_selected_artifact_closure(case):
 
 
 def test_packaged_instance_schema_matches_canonical_contract():
-    from aep_deployment.selection import DATA
+    from aep_deployment.instance_bindings import DATA
 
     assert (DATA / "deployment-plan.schema.json").read_bytes() == (
         CONTRACTS / "schemas/deployment-plan.schema.json"
@@ -385,7 +385,7 @@ def test_local_project_namespace_is_reserved_but_remote_site_binding_is_explicit
     site["cluster_binding"] = request["instance"]["cluster_binding"] = request["profile"]["spec"][
         "cluster_binding"
     ]
-    with pytest.raises(ValueError, match="^binding_project_namespace$"):
+    with pytest.raises(ValueError, match="^selection_namespace$"):
         bind(**request)
 
 

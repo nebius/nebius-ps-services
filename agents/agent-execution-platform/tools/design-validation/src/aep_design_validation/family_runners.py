@@ -21,6 +21,8 @@ SUPPORTED = {
         "/helper_choice_cases": "agent-authoring",
         "/specification_acceptance_cases": "agent-authoring",
         "/tool_setup_cases": "agent-authoring",
+        "/tool_setup_receipt_cases": "agent-authoring",
+        "/workspace_binding_cases": "agent-authoring",
     },
     "docs/contracts/fixtures/alignment.json": {},
     "docs/contracts/fixtures/capabilities.json": {
@@ -76,6 +78,8 @@ SUPPORTED = {
     "docs/contracts/fixtures/packaging.json": {"/cases": "packaging"},
     "docs/contracts/fixtures/platform.json": {
         "/admission/cases": "platform",
+        "/asa_boundary/cases": "platform",
+        "/ticket_boundary/cases": "platform",
         "/runtime/cases": "platform",
         "/profile_binding_cases": "platform",
     },

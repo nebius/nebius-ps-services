@@ -1,6 +1,6 @@
 ---
 name: implement
-description: "Use only when explicitly invoked to implement an accepted request or plan in the current checkout with focused checks, review and alignment. Optional authorized workers; no formal SDLC or runtime required. Not remote publication."
+description: "Use only when explicitly invoked to implement an accepted request or plan in isolated Git worktrees with focused checks, review and alignment. Manually checkpoint/resume that work across sessions. Keep the human checkout available. Optional authorized workers; no SDLC runtime or remote publication."
 disable-model-invocation: true
 ---
 
@@ -20,6 +20,22 @@ inspect project state, or modify files, private state, Git, or external systems.
 Never expose private helper actions or flags or treat help as workflow
 authorization.
 
+## Purpose
+
+Implement accepted work in isolation and preserve a verifiable handoff across sessions.
+
+## When To Use
+
+Use only on explicit invocation for accepted coding work or its checkpoint/resume.
+
+## When Not To Use
+
+Do not use for unrelated discussion, automatic shutdown, or remote publication.
+
+## Inputs
+
+Use the accepted request/plan, selected project, existing task state and owned worktrees.
+
 ## Agent Compatibility
 
 Use `$implement` in Codex, `/implement` in Claude Code, or
@@ -33,7 +49,15 @@ works directly. Missing required access blocks only the affected work.
 
 Explicit invocation is required; keep `allow_implicit_invocation: false`.
 One lead agent owns the accepted request, implementation decisions, verification
-and completion. Implement is ordinary coding in the current checkout. The SDLC catalog is archived; preserve historical evidence without invoking
+and completion. Implement performs all repository writes in owned isolated Git
+worktrees, including lead edits, documentation, generated files and skill repairs.
+The human checkout remains available for independent edits and commits.
+Maintain one clean owned baseline worktree for the task. Each slice uses an
+ephemeral integration candidate and any authorized worker worktrees. Accept,
+commit, promote and retire that slice before opening the next slice. Local
+slice commits and exact task-owned cleanup are part of this procedure; a
+read-only or explicit no-commit constraint still takes precedence.
+The SDLC catalog is archived; preserve historical evidence without invoking
 its former phases or treating them as Implement prerequisites.
 
 ## Public Interface
@@ -41,7 +65,9 @@ its former phases or treating them as Implement prerequisites.
 ```text
 $implement
 $implement <implementation request>
+$implement continue [project-folder]
 $implement --continue [project-folder]
+$implement --checkpoint [project-folder]
 $implement status [project-folder]
 $implement pause [project-folder]
 $implement cancel [project-folder]
@@ -52,9 +78,11 @@ $implement --help
 - Bare invocation uses the current unambiguous plan. Resolve a missing or
   materially ambiguous objective before dependent work.
 - An inline request supplies the scoped objective in the current project.
-- `--continue` resumes the full remaining accepted objective after checking
-  current files, available checkpoints and owned processes. Preserve explicit
-  limits and start the next ready authorized work in this session.
+- `continue` and `--continue` resume remaining accepted work after checking current files,
+  available checkpoints and owned processes. Preserve any explicit limits.
+- `--checkpoint` stops new dispatch, reconciles owned work and atomically saves a
+  durable private handoff for a new session. It does not exit the CLI or resume
+  implementation; report safe to exit only after verified quiescence and storage.
 - `status` reports observed progress and blockers without starting work or
   changing state.
 - `pause` stops new launches and safely checkpoints owned work. `cancel` stops
@@ -77,33 +105,43 @@ The lead uses `maintain-project-specs` when accepted intent or proven delivery
 changes an existing canonical pair. Do not create a new specification pair just
 to implement a small change. Workers return gaps to the lead.
 
-When task-related linked worktrees exist or cleanup is requested, read
-[safe worktree cleanup](references/worktree-cleanup.md). Check cleanup after
-verified integration, on resumption and before overall completion. Retain active,
-unintegrated, dirty or uncertain candidates; cleanup never narrows the accepted
-objective or prevents independent ready work from continuing.
+For checkpoint, continuation or preparing to exit an active Implement task, read
+[checkpoint and handoff](references/checkpoint-handoff.md). Request checkpoint
+before exiting; preserve the observed native session ID as context, not authority.
+Before slice closure, final delivery or recovery of accumulated worktrees, read
+[safe worktree cleanup](references/worktree-cleanup.md). The baseline stays for
+the task; all ephemeral lanes are empty at each completed slice boundary.
 
-## Delivery
+## Writes
 
-Work directly in the current authorized checkout using existing project tools.
-Inspect the relevant code, make focused changes, run appropriate checks, review
-the diff and align affected documentation and interfaces. Continue until the
-accepted request is complete or the completion check below establishes a real
-stop boundary. No separate integration branch, registered engine, database or
-worktree is required.
+Write repository changes only in owned isolated worktrees. Explicit checkpoint
+exports use private Implement handoff storage outside Git; ordinary rolling state
+uses the injected current-session file. Never write another session's task state.
 
-Native workers are optional. Reuse existing delegation authority; do not ask
-again when it covers the assignment. Use a default soft ceiling of eight
-active workers, subject to stricter host, scope and resource limits. The lead
-owns shared decisions and serial integration. Skills supply on-demand
-engineering guidance; they are not scheduling services.
+## Process
 
-## Continuation and completion
+Follow the implementation procedure; checkpoint/continue also load their focused
+handoff reference. The lead reconciles ownership before dispatch or transfer.
 
-Recover the full accepted objective before choosing a bounded work unit. A
-project handoff saying "select one bounded feature" describes how to divide work;
-it does not narrow the user's scope. Only an explicit user limit makes that unit
-the whole request.
+## Idempotency
+
+Reconcile prior effects before retry. Handoff saves compare the prior digest;
+identical retries complete durability without replacing the recorded snapshot.
+
+## Failure Handling
+
+Preserve work and budgets. Report unknown jobs or uncertain publication honestly;
+reread and reconcile rather than overwriting, relaunching or claiming safe exit.
+
+## Must Not
+
+Do not treat handoff metadata as current authorization, acceptance or job status.
+Do not exit/upgrade the host, auto-resume, commit or delete work to checkpoint.
+
+## Completion Criteria
+
+Implementation finishes only when the full accepted objective reaches its required proof boundary. Selecting a bounded slice divides work; it does not reduce accepted scope. Checkpoint finishes with
+a reread durable handoff and an honest quiescence report; it is not task completion.
 
 After each unit's implementation, checks, review and alignment, reassess the
 remaining accepted scope and execute the next ready authorized unit in the same
@@ -126,6 +164,45 @@ unfinished status and never implies completion or unattended background work.
 At a real stop, report its exact reason and remaining work; do not claim success
 for a partial objective.
 
+## Output Contract
+
+Use the timestamped progress rules below; checkpoint also returns the handoff path,
+observed session identity when available, exit readiness and resume instruction.
+
+## Delivery
+
+Before any repository write, create or verify an owned lead worktree using
+native Git. Record its exact starting inputs and use a separate worktree for
+each writing worker. Follow the procedure for scoped dirty-input capture,
+worker integration and frozen validation. A dirty human checkout is allowed;
+never require it to stay unchanged during implementation or long checks.
+
+Use existing project tools, make focused changes, run appropriate checks,
+review the diff and align affected documentation and interfaces. Continue until
+the accepted request is complete or a concrete blocker needs user input. Keep
+the architecture to native Git, the active lead and a concise private checkpoint;
+no registered engine, database or background scheduler is required.
+
+For encountered skill, hook or helper defects or missing required steps, use
+`troubleshoot` for causal diagnosis and global-context-management's existing
+source-first repair procedure. Repair only in owned worktrees, use `align-skill`
+for skill changes, validate, install through the scoped installer and verify the
+corrected path before resuming. Preserve legitimate guards, evidence and budgets;
+reuse existing authority and coordinate consumers of shared installed code.
+
+Native workers are optional. Reuse existing delegation authority; do not ask
+again when it covers the assignment. Use a default soft ceiling of eight
+executing delegated workers, subject to stricter host, scope and resource limits.
+Count reviewers and workers supervising owned jobs; the lead is outside this
+worker count but still consumes native and host capacity. Recheck the existing
+task queue at coordination points and before waiting or lengthy lead work;
+promptly fill available capacity with useful independent tasks. Do not wait for
+an entire batch or let a blocked queue entry delay unrelated ready work. Serialize
+only actual dependencies, conflicting writes/resources and lead integration.
+Follow the procedure's [dispatch loop](references/implementation-loop.md#dispatch-ready-work).
+Reuse quiescent workers; add no scheduler, polling loop or unnecessary tasks.
+Skills supply on-demand guidance.
+
 ## Boundaries
 
 - Preserve unrelated files, Git history, staging, failed evidence and
@@ -136,12 +213,17 @@ for a partial objective.
 - Retained engine records remain historical evidence. Do not rewrite databases,
   resume old schedulers or treat imported work as accepted. Transition only at
   an authorized, verified quiescent boundary.
-- Manual `$worktree` actions remain explicit-only; ordinary implementation does
-  not invoke their public add/integrate/remove API implicitly. The conditional
-  cleanup procedure preserves lifecycle ownership and existing authorization;
-  it never grants blanket removal or branch/evidence deletion authority.
-- Local integration does not authorize commits, push, PRs, merge, release,
-  deployment or cloud changes beyond existing task authority.
+- Native Git worktree creation for isolation is part of Implement. Manual
+  `$worktree` actions remain explicit-only; do not invoke their separate managed
+  add/integrate/remove API or archived execution machinery implicitly.
+- Integrate worker changes only into the owned integration candidate. Writing to the
+  human checkout occurs only at authorized final delivery. Reuse recorded
+  delivery authority, reconcile the task delta against current destination
+  content, preserve concurrent work and staging, and verify the result. Follow
+  the procedure's delivery checks. Local commits use the existing commit owner
+  with finite task/slice allowances and exact scope, never a fabricated root grant.
+- Local acceptance and history-preserving integration do not authorize push,
+  PRs, remote merge, release, deployment or cloud changes.
 - Required development checks remain mandatory. Optional unrequested UAT is
   not an added gate; requested live or release proof remains separate.
 - Progress hooks are report-only and may show bounded status at actual session events.
@@ -154,6 +236,21 @@ Use `code-review` and `align` for the changed scope. Report what changed, actual
 checks and outcomes, and any remaining work or limitation. Distinguish worker
 activity from queued work and local verification from installed/native proof.
 A worker report alone is not acceptance; inspect its actual changes and results.
+
+Give brief progress at start/resume, every complete lead-accepted slice, other
+meaningful acceptance, blocker or scope changes, on request, at handoff and about
+every 30 minutes of active work since the last full report. Prefix each report,
+including brief updates and completion, with freshly read host-local clock time
+and time zone, for example `Time: 4:22 AM PST (UTC−08:00)`. Label unavailable
+clock data honestly; do not delay work. Help retains its no-tools exception.
+Normally use **Done, Workers, Active, Blockers, Next**; include the current
+executing-worker count and soft ceiling, following the progress rules below.
+A tiny task needs only a sentence. Reuse the current checkpoint and existing
+evidence, count only complete lead-accepted units at the named proof boundary,
+and label unknown or stale counts. Use normal execution opportunities, not an
+exact timer; shorter host-required updates are separate from this report. Follow the
+[progress rules](references/implementation-loop.md#lightweight-progress).
+Reporting adds no runtime or execution gate; `status` remains read-only.
 
 ## Learning Loop
 

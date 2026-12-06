@@ -4,9 +4,9 @@ import schema from "./generated/runtime.schema.json";
 import type { components } from "./generated/api";
 
 export type SessionView = components["schemas"]["SessionView"];
+export type ProjectPage = components["schemas"]["AccessProjectPage"];
 export type Project = components["schemas"]["AccessProject"];
 export type Receipt = components["schemas"]["ProjectProvisioningReceipt"];
-export type ProjectPage = components["schemas"]["AccessProjectPage"];
 // Schema strictness is owned by the canonical artifact. No input mutation,
 // coercion, default insertion, or removal of unknown properties is enabled.
 const ajv = new Ajv2020({
@@ -22,6 +22,7 @@ const sessionValidator = ajv.compile<SessionView>({
   $ref: "#/$defs/SessionView",
 });
 const eventValidator = ajv.compile({ ...schema, $ref: "#/$defs/RunEvent" });
+
 const projectPageValidator = ajv.compile<ProjectPage>({
   ...schema,
   $ref: "#/$defs/AccessProjectPage",

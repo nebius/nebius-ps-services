@@ -25,7 +25,7 @@ join the existing Git/document compare-and-swap checks at every paired-write
 boundary. Workers report specification gaps. After delivery, the delivered
 checkout owns publication again; unrelated ordinary maintenance stays independent.
 These registered-engine rules apply to existing workflow bindings, not ordinary
-Implement sessions. Standalone Implement uses the current checkout and the
+Implement sessions. Standalone Implement uses an isolated lead worktree and the
 ordinary Git/document comparisons without allocating an integration checkout.
 An unregistered project keeps an unbound publication receipt when no objective
 or basis is supplied, even when a sibling project has registered an owner in
@@ -37,8 +37,11 @@ For a proven migrated workflow, the explicit one-time
 `worktree/scripts/retire_spec_publication.py` owner verifies the original binding,
 migration receipt and quiescence, then writes an adjacent immutable retirement
 receipt. Subsequent ordinary publication verifies that local binding and receipt
-without traversing historical runtime state. The original history and known
-worker exclusions remain intact. An active or unknown binding still requires
+without traversing historical runtime state. A native linked worktree may publish
+the same project when its Git registration, common directory and relative project
+scope match the recorded checkout; the retirement receipt stays unchanged.
+The current checkout's HEAD and document comparisons still apply. The original
+history and known worker exclusions remain intact. An active or unknown binding still requires
 its real owner; missing workflow code never grants publication authority.
 
 ## Plain folders and extraction

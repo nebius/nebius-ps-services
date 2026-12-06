@@ -72,6 +72,7 @@ class Authentication:
         self.credentials = credentials
         self.public_origin = public_origin
         self.jwks_cache = JWKSCache()
+        self.federation_testing = None
 
     def ready(self, tenant, provider, configuration, *, now):
         connection, profile, location = configuration
@@ -291,6 +292,8 @@ class Authentication:
                 db.execute(
                     "SELECT tenant_id FROM aep.tenants WHERE tenant_id=%s FOR SHARE", (tenant,)
                 )
+                if purpose == SENSITIVE:
+                    self.check_predecessor(db, request, payload, lock=True)
                 active = db.execute(
                     "SELECT connection,profile,credential_location FROM aep.identity_providers "
                     "WHERE identity_provider_id=%s AND state='active' AND revision=%s FOR SHARE",
@@ -298,8 +301,6 @@ class Authentication:
                 ).fetchone()
                 if active != configuration:
                     fail(400)
-                if purpose == SENSITIVE:
-                    self.check_predecessor(db, request, payload, lock=True)
                 db.execute(
                     "INSERT INTO aep.oidc_transactions VALUES (%s,%s,%s,%s,%s,%s,%s)",
                     (
@@ -339,6 +340,58 @@ class Authentication:
         cookie(response, TRANSACTION_COOKIE, browser, 300)
         return response
 
+    async def verified_claims(self, response, approved, connection, transaction):
+        token = response.get("id_token")
+        if not isinstance(token, str) or len(token) > 32768:
+            fail(400)
+        try:
+            header = jwt.get_unverified_header(token)
+            if (
+                header.get("alg") != "RS256"
+                or header.get("crit")
+                or not isinstance(header.get("kid"), str)
+            ):
+                fail(400)
+            try:
+                jwks = await self.jwks_cache.get(
+                    profile_digest=approved.digest,
+                    endpoint=approved.endpoint("jwks"),
+                    kid=header["kid"],
+                    fetch=lambda: self.issuer.request("GET", profile=approved, purpose="jwks"),
+                )
+            except ValueError:
+                raise HTTPException(400) from None
+            selected = select_signing_jwk(jwks, header["kid"])
+            key = jwt.PyJWK.from_dict(selected, algorithm="RS256").key
+            claims = jwt.decode(
+                token,
+                key,
+                algorithms=["RS256"],
+                audience=connection["client_id"],
+                issuer=approved.data["issuer"],
+                options={"require": ["iss", "sub", "aud", "iat", "exp", "nonce", "auth_time"]},
+            )
+            if (
+                claims["nonce"] != transaction["nonce"]
+                or not isinstance(claims["sub"], str)
+                or not claims["sub"]
+            ):
+                fail(400)
+            if (
+                any(type(claims[k]) is not int for k in ("exp", "iat", "auth_time"))
+                or claims["auth_time"] > time.time() + 60
+                or time.time() - claims["auth_time"] > 3600
+            ):
+                fail(400)
+            audience = claims["aud"]
+            if (
+                (isinstance(audience, list) and len(audience) > 1) or "azp" in claims
+            ) and claims.get("azp") != connection["client_id"]:
+                fail(400)
+        except jwt.PyJWTError:
+            raise HTTPException(400) from None
+        return claims
+
     async def callback(self, request, provider):
         query = request.query_params
         if set(query) - {
@@ -356,6 +409,31 @@ class Authentication:
         try:
             tenant = unseal(self.domain.secret, "state", state)["tenant_id"]
         except (ValueError, KeyError, TypeError):
+            fail(400)
+
+        def authenticated_purpose():
+            with (
+                self.domain.pool.connection() as db,
+                tenant_transaction(db, tenant_id=tenant, principal_id="login"),
+            ):
+                stored = db.execute(
+                    "SELECT payload FROM aep.oidc_transactions WHERE state_hash=%s "
+                    "AND identity_provider_id=%s AND expires_at>now()",
+                    (digest(state), provider),
+                ).fetchone()
+            if stored is None:
+                fail(400)
+            try:
+                return unseal(self.domain.secret, "login-transaction", stored[0])["purpose"]
+            except (ValueError, KeyError, TypeError):
+                fail(400)
+
+        purpose = await run_in_threadpool(authenticated_purpose)
+        if purpose == "federation_test":
+            if self.federation_testing is None:
+                fail(503)
+            return await self.federation_testing.callback(request, tenant, provider, state)
+        if purpose not in ("login", SENSITIVE):
             fail(400)
 
         def consume_transaction():
@@ -419,55 +497,7 @@ class Authentication:
                 },
                 auth=(connection["client_id"], material.client_secret),
             )
-        token = response.get("id_token")
-        if not isinstance(token, str) or len(token) > 32768:
-            fail(400)
-        try:
-            header = jwt.get_unverified_header(token)
-            if (
-                header.get("alg") != "RS256"
-                or header.get("crit")
-                or not isinstance(header.get("kid"), str)
-            ):
-                fail(400)
-            try:
-                jwks = await self.jwks_cache.get(
-                    profile_digest=approved.digest,
-                    endpoint=approved.endpoint("jwks"),
-                    kid=header["kid"],
-                    fetch=lambda: self.issuer.request("GET", profile=approved, purpose="jwks"),
-                )
-            except ValueError:
-                raise HTTPException(400) from None
-            selected = select_signing_jwk(jwks, header["kid"])
-            key = jwt.PyJWK.from_dict(selected, algorithm="RS256").key
-            claims = jwt.decode(
-                token,
-                key,
-                algorithms=["RS256"],
-                audience=connection["client_id"],
-                issuer=approved.data["issuer"],
-                options={"require": ["iss", "sub", "aud", "iat", "exp", "nonce", "auth_time"]},
-            )
-            if (
-                claims["nonce"] != transaction["nonce"]
-                or not isinstance(claims["sub"], str)
-                or not claims["sub"]
-            ):
-                fail(400)
-            if (
-                any(type(claims[k]) is not int for k in ("exp", "iat", "auth_time"))
-                or claims["auth_time"] > time.time() + 60
-                or time.time() - claims["auth_time"] > 3600
-            ):
-                fail(400)
-            audience = claims["aud"]
-            if (
-                (isinstance(audience, list) and len(audience) > 1) or "azp" in claims
-            ) and claims.get("azp") != connection["client_id"]:
-                fail(400)
-        except jwt.PyJWTError:
-            raise HTTPException(400) from None
+        claims = await self.verified_claims(response, approved, connection, transaction)
         bearer = seal(
             self.domain.secret,
             "session",
@@ -481,6 +511,11 @@ class Authentication:
             ):
                 db.execute(
                     "SELECT tenant_id FROM aep.tenants WHERE tenant_id=%s FOR SHARE", (tenant,)
+                )
+                current = (
+                    self.check_predecessor(db, request, transaction, lock=True)
+                    if transaction["purpose"] == SENSITIVE
+                    else None
                 )
                 active = db.execute(
                     "SELECT connection,profile,credential_location FROM aep.identity_providers WHERE identity_provider_id=%s AND state='active' AND revision=%s FOR SHARE",
@@ -509,7 +544,6 @@ class Authentication:
                 identity = ExternalIdentity(tenant, provider, claims["iss"], claims["sub"])
                 proof = None
                 if transaction["purpose"] == SENSITIVE:
-                    current = self.check_predecessor(db, request, transaction, lock=True)
                     # The predecessor lock can wait behind logout or another
                     # rotation. Freshness uses the clock after that wait.
                     now = datetime.now(UTC)

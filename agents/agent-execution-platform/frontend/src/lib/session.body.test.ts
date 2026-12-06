@@ -7,6 +7,7 @@ function view(project: string) {
   return {
     principal_display_name: "Synthetic person",
     tenant_display_name: "Synthetic tenant",
+    tenant_slug: "example-tenant",
     csrf_token: "synthetic-in-memory-value",
     expires_at: "2099-01-01T01:00:00Z",
     principal_id: "person",

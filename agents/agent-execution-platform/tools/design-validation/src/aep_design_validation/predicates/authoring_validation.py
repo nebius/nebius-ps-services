@@ -1,10 +1,12 @@
 """Static authoring contract oracles over synthetic inputs; no product execution."""
 
+import hashlib
 from copy import deepcopy
 
 from jsonschema import FormatChecker
 
 from ..schemas import validator as Draft202012Validator
+from .sdk_runtime_validation import canonical_json
 
 
 def authoring_errors(state):
@@ -285,6 +287,163 @@ def save_tool_setup(stored, request, principal, project, agent, installation):
     }
 
 
+def save_tool_setup_command(
+    store, request, scope, agent, installation, permissions, key, updated_at
+):
+    """One detached synthetic state transition; no database or HTTP execution."""
+    stored = store["setup"]
+    if (
+        "project.agents.manage" not in permissions
+        or request["context"]["installation"] is not None
+        and "project.tools.read" not in permissions
+        or any(
+            agent[field] != scope[field]
+            for field in ("tenant_id", "application_project_id", "agent_definition_id")
+        )
+        or stored is not None
+        and (
+            stored["tenant_id"] != scope["tenant_id"]
+            or stored["application_project_id"] != scope["application_project_id"]
+            or stored["initiating_principal_id"] != scope["principal_id"]
+            or stored["context"]["agent_definition_id"] != scope["agent_definition_id"]
+        )
+    ):
+        return "forbidden", None, store
+    operation = "save_agent_tool_setup"
+    target = {
+        field: scope[field]
+        for field in ("tenant_id", "application_project_id", "agent_definition_id")
+    }
+    identity = (
+        scope["tenant_id"],
+        scope["principal_id"],
+        operation,
+        scope["application_project_id"],
+        scope["agent_definition_id"],
+        key,
+    )
+    digest = hashlib.sha256(
+        canonical_json(
+            {
+                "operation": operation,
+                "target": target,
+                "body": request,
+            }
+        ).encode()
+    ).hexdigest()
+    receipt = store["receipts"].get(identity)
+    if receipt is not None:
+        if receipt["digest"] != digest:
+            return "conflict", None, store
+        return "replay", deepcopy(receipt["result"]), store
+    status, record = save_tool_setup(
+        stored, request, scope["principal_id"], scope["application_project_id"], agent, installation
+    )
+    if status != "saved":
+        return status, None, store
+    record = {**record, "tenant_id": scope["tenant_id"], "updated_at": updated_at}
+    updated = deepcopy(store)
+    updated["setup"] = deepcopy(record)
+    updated["receipts"][identity] = {"digest": digest, "result": deepcopy(record)}
+    return "saved", record, updated
+
+
+def workspace_binding_errors(objects, domain):
+    """Join actual typed synthetic objects; no current-authority or runtime grant."""
+    selection, agent, principal = (objects[key] for key in ("selection", "agent", "principal"))
+    records = [("WorkspaceCapabilitySelection", selection), ("AgentDefinition", agent)]
+    for bundle in objects["bindings"]:
+        records.extend(
+            (definition, bundle[key])
+            for key, definition in (
+                ("attachment", "WorkspaceAgentAttachment"),
+                ("capability", "WorkspaceCapabilityBinding"),
+                ("execution", "WorkspaceExecutionBinding"),
+            )
+        )
+    if any(
+        not Draft202012Validator(
+            {"$defs": domain["$defs"], "$ref": "#/$defs/" + definition},
+            format_checker=FormatChecker(),
+        ).is_valid(record)
+        for definition, record in records
+    ):
+        return ["WORKSPACE_BINDING_SCHEMA"]
+    errors = set()
+    scope = ("tenant_id", "application_project_id", "cloud_workspace_id")
+    if any(agent[field] != selection[field] for field in scope[:2]) or any(
+        principal[field] != selection[field] for field in scope
+    ):
+        errors.add("WORKSPACE_SCOPE")
+    for bundle in objects["bindings"]:
+        attachment, capability, execution = (
+            bundle[key] for key in ("attachment", "capability", "execution")
+        )
+        if any(
+            row[field] != selection[field]
+            for row in (attachment, capability, execution)
+            for field in scope
+        ):
+            errors.add("WORKSPACE_SCOPE")
+        if (
+            capability["selection_revision"] != selection["revision"]
+            or capability["attachment_id"] != attachment["attachment_id"]
+            or capability["attachment_revision"] != attachment["revision"]
+            or any(
+                row["agent_definition_id"] != agent["agent_definition_id"]
+                or row["agent_revision"] != agent["revision"]
+                for row in (attachment, capability)
+            )
+            or capability["principal_id"] != principal["principal_id"]
+            or execution["capability_binding_id"] != capability["binding_id"]
+            or execution["capability_binding_digest"] != capability["digest"]
+        ):
+            errors.add("WORKSPACE_BINDING_JOIN")
+        if attachment["state"] != "active" or agent["state"] != "active":
+            errors.add("WORKSPACE_BINDING_INACTIVE")
+        roots = (
+            set(selection["installation_ids"])
+            & set(attachment["installation_ids"])
+            & set(agent["settings"]["extension_installation_ids"])
+        )
+        try:
+            components = component_intersection(
+                [
+                    selection["tool_selections"],
+                    agent["settings"]["tool_selections"],
+                    attachment["tool_selections"],
+                ]
+            )
+        except ValueError:
+            errors.add("WORKSPACE_TOOL_INTERSECTION")
+            continue
+        expected = {
+            (row["installation_id"], row["component_id"]): row
+            for row in components
+            if row["installation_id"] in roots
+        }
+        selected = [
+            row for row in capability["effective_capabilities"] if row["origin"] == "selected"
+        ]
+        actual = {(row["installation_id"], row["component_id"]): row for row in selected}
+        if len(actual) != len(selected) or set(actual) != set(expected):
+            errors.add("WORKSPACE_TOOL_INTERSECTION")
+        for identity in set(actual) & set(expected):
+            row, ceiling = actual[identity], expected[identity]
+            connection = ceiling["connection_binding"]
+            if (
+                any(
+                    set(row[field]) != set(ceiling[field])
+                    for field in ("operation_ids", "target_scope_ids")
+                )
+                or row["connection_id"] != (connection["connection_id"] if connection else None)
+                or connection is not None
+                and row["configuration_revision"] != connection["configuration_revision"]
+            ):
+                errors.add("WORKSPACE_TOOL_INTERSECTION")
+    return sorted(errors)
+
+
 def validate_authoring(load, domain, check):
     fixtures = load("fixtures/agent-authoring.json")
     for row in fixtures["schemas"]:
@@ -365,6 +524,50 @@ def validate_authoring(load, domain, check):
             result == row["expected"] and stored == row["expected_record"],
             "Tool setup context " + row["name"],
         )
+    for row in fixtures["tool_setup_receipt_cases"]:
+        context = deepcopy(fixtures["tool_setup_receipt_cases"][0]["base"])
+        store, results = {"setup": None, "receipts": {}}, {}
+        for step in row["steps"]:
+            for mutation in step["mutations"]:
+                parent = context
+                for part in mutation["path"][:-1]:
+                    parent = parent[part]
+                parent[mutation["path"][-1]] = deepcopy(mutation["value"])
+            before = deepcopy(store)
+            status, result, updated = save_tool_setup_command(store=store, **context)
+            label = "Tool setup receipt " + row["name"] + " " + step["name"]
+            check(store == before, label + " immutable inputs")
+            check(status == step["expected"], label + " status")
+            check(
+                (updated["setup"]["setup_revision"] if updated["setup"] else 0)
+                == step["expected_setup_revision"],
+                label + " revision",
+            )
+            check(len(updated["receipts"]) == step["expected_receipts"], label + " receipt count")
+            if status != "saved":
+                check(updated == before, label + " no failed/replay mutation")
+            if result is not None:
+                check(
+                    Draft202012Validator(
+                        {"$defs": domain["$defs"], "$ref": "#/$defs/AgentToolSetupRecord"},
+                        format_checker=FormatChecker(),
+                    ).is_valid(result),
+                    label + " record schema",
+                )
+            if step["same_result_as"] is not None:
+                check(result == results[step["same_result_as"]], label + " original result")
+            store, results[step["name"]] = updated, deepcopy(result)
+    for row in fixtures["workspace_binding_cases"]:
+        objects = deepcopy(fixtures["workspace_binding_cases"][0]["objects"])
+        for mutation in row["mutations"]:
+            parent = objects
+            for part in mutation["path"][:-1]:
+                parent = parent[part]
+            parent[mutation["path"][-1]] = deepcopy(mutation["value"])
+        before = deepcopy(objects)
+        errors = workspace_binding_errors(objects, domain)
+        check(errors == row["errors"], "Workspace binding " + row["name"] + " " + str(errors))
+        check(objects == before, "Workspace binding " + row["name"] + " immutable definitions")
     profiles = load("agent-templates.json")["profiles"]
     check(
         {p["profile_id"] for p in profiles}

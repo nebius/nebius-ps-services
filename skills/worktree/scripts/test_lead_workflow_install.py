@@ -19,7 +19,6 @@ from test_local_workflow_install import (
     INSTALLER,
     LEAD_CLOSURE,
     REQUIRED,
-    SDLC_REQUIRED,
     SKILLS,
 )
 
@@ -174,7 +173,10 @@ class LeadWorkflowInstallTests(unittest.TestCase):
         )
         # Ordinary Implement has no source-side SDLC or retired runner closure.
         self.assertFalse(any(self.root.glob("sdlc-*")))
-        for relative in SDLC_REQUIRED:
+        for relative in (
+            "implement/references/lead-workflow.md",
+            "implement/references/objective-contract.md",
+        ):
             self.assertFalse((self.root / relative).exists())
         for host, settings_name in (
             ("codex", "hooks.json"),

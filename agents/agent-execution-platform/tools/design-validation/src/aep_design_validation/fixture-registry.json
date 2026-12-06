@@ -216,6 +216,10 @@
           "UploadAdmissionCreate-extra-authority-rejected",
           "UploadAdmission-valid",
           "UploadAdmission-extra-authority-rejected",
+          "UploadAdmission-ready-artifact-valid",
+          "UploadAdmission-ready-artifact-required",
+          "UploadAdmission-ready-file-required",
+          "UploadAdmission-unready-artifact-rejected",
           "UploadComplete-valid",
           "UploadComplete-extra-authority-rejected",
           "SpecificationRevisionCreate-valid",
@@ -441,6 +445,60 @@
           "save-installed-version",
           "foreign-installation",
           "changed-installed-version"
+        ]
+      },
+      "/tool_setup_receipt_cases": {
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "agent-authoring",
+        "case_ids": [
+          "lost-response-replay-before-cas",
+          "foreign-principal",
+          "foreign-tenant",
+          "foreign-project",
+          "foreign-agent-owner",
+          "foreign-agent-tenant",
+          "wrong-agent-target",
+          "permission-revoked",
+          "installation-read-permission-before-replay",
+          "installation-failure-retains-both-stores"
+        ]
+      },
+      "/workspace_binding_cases": {
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "agent-authoring",
+        "case_ids": [
+          "two-independently-narrowed-attachments",
+          "attachment-tenant_id",
+          "attachment-application_project_id",
+          "attachment-cloud_workspace_id",
+          "capability-tenant_id",
+          "capability-application_project_id",
+          "capability-cloud_workspace_id",
+          "execution-tenant_id",
+          "execution-application_project_id",
+          "execution-cloud_workspace_id",
+          "selection-tenant_id",
+          "selection-application_project_id",
+          "selection-cloud_workspace_id",
+          "principal-tenant_id",
+          "principal-application_project_id",
+          "principal-cloud_workspace_id",
+          "agent-tenant_id",
+          "agent-application_project_id",
+          "capability-selection_revision",
+          "capability-attachment_id",
+          "capability-attachment_revision",
+          "capability-agent_definition_id",
+          "capability-agent_revision",
+          "capability-principal_id",
+          "attachment-agent_definition_id",
+          "attachment-agent_revision",
+          "execution-capability_binding_id",
+          "execution-capability_binding_digest",
+          "attachment-inactive",
+          "agent-inactive",
+          "other-attachment-tool-not-inherited",
+          "operation-not-unioned"
         ]
       }
     },
@@ -1791,7 +1849,24 @@
           "federation-secret-rejects-assertion-algorithm",
           "federation-staged-requires-known-expiry",
           "federation-verified-requires-known-expiry",
-          "federation-verified-certificate-metadata"
+          "federation-verified-certificate-metadata",
+          "Case-ticket-without-investigation",
+          "Case-pending-investigation-without-run",
+          "Case-run-without-investigation-command",
+          "Command-Case-owned-null-run",
+          "Command-investigation-before-run",
+          "Command-ownerless-null-run",
+          "Command-Case-without-generation",
+          "CommandReceipt-Case-owned-null-run",
+          "CommandReceipt-ownerless-null-run",
+          "CommandReceipt-Case-without-generation",
+          "CaseCreate-rejects-agent_definition_id",
+          "CaseCreate-rejects-model_bindings",
+          "CaseCreate-rejects-team_id",
+          "Command-investigate-registration-required",
+          "Command-service-control-origin",
+          "Command-service-approval-forbidden",
+          "Command-investigate-real-case-required"
         ]
       },
       "/http_fixtures": {
@@ -2094,7 +2169,7 @@
           "old-grant-used",
           "case-budget-reset",
           "held-usage-refunded",
-          "exhausted-aggregate",
+          "exhausted-aggregate-ticket-reopen",
           "generation-deadline-exceeds-policy",
           "generation-deadline-already-expired",
           "projection-counter-reset",
@@ -2108,7 +2183,9 @@
           "same-key-replay-current-permission-denied",
           "same-key-replay-allocates-again",
           "same-key-replay-rewrites-original-receipt",
-          "reopen-receipt-wrong-case"
+          "reopen-receipt-wrong-case",
+          "ticket-no-prior-run-reopens",
+          "reopen-must-not-provision-run"
         ]
       }
     },
@@ -3052,7 +3129,9 @@
           "reviewer-purpose-cannot-bypass-policy",
           "verifier-purpose-cannot-bypass-policy",
           "root-purpose-must-match-trusted-agent",
-          "untrusted-agent-selection-cannot-override"
+          "untrusted-agent-selection-cannot-override",
+          "support-without-public-AEP-authoring-grants",
+          "browser-forged-support-origin"
         ]
       },
       "/runtime/cases": {
@@ -3102,7 +3181,14 @@
           "resume-missing-expected_cancellation_generation",
           "resume-forbids-generation",
           "resume-forbids-initiating_user_id",
-          "resume-forbids-budget_reset"
+          "resume-forbids-budget_reset",
+          "asa-execution-selection",
+          "asa-execution-selection-closed",
+          "asa-service-registration",
+          "asa-service-registration-closed",
+          "asa-no-authoring-grant",
+          "asa-no-lifecycle-identity",
+          "asa-project-grant-bound"
         ]
       },
       "/profile_binding_cases": {
@@ -3120,6 +3206,119 @@
           "parallel-exceeds-total",
           "duplicate-unselected-budget",
           "contradictory-unselected-budget"
+        ]
+      },
+      "/asa_boundary/cases": {
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "platform",
+        "case_ids": [
+          "asa-current-grant-and-original-human",
+          "asa-public-listener-rejected",
+          "asa-unverified-ca-rejected",
+          "asa-wrong-certificate",
+          "asa-header-spoof-rejected",
+          "asa-no-synthetic-session",
+          "lifecycle-registration-not-asa",
+          "asa-wrong-audience",
+          "asa-expired-registration",
+          "asa-same-socket-revocation",
+          "asa-stale-registration-generation",
+          "asa-registration-longer-than-24h",
+          "asa-certificate-expired",
+          "asa-registration-policy-expired",
+          "asa-foreign-tenant",
+          "asa-foreign-project",
+          "asa-duplicate-project-grant",
+          "asa-definition-authoring-denied",
+          "asa-ungranted-operation",
+          "asa-unapproved-selection",
+          "asa-selection-request-drift",
+          "asa-forged-standalone-origin",
+          "asa-foreign-admission-command",
+          "asa-stale-case-generation",
+          "asa-occupied-slot-different-command",
+          "asa-not-an-investigate-command",
+          "asa-expired-original-human-lease",
+          "asa-revoked-source-grant",
+          "asa-revoked-human-grant",
+          "asa-denied-source",
+          "asa-service-cert-without-task-start",
+          "asa-cannot-replace-human",
+          "asa-cancel-before-bind",
+          "asa-lost-reply-same-command",
+          "asa-new-key-cannot-replace-semantic-command",
+          "asa-concurrent-duplicate-run-denied",
+          "asa-exhausted-same-reopen-budget-denies-investigate",
+          "asa-unknown-held-reservations-conserved",
+          "asa-authorized-bound-run-read",
+          "asa-foreign-run-read",
+          "unknown-caller-rejected",
+          "browser-standalone-current",
+          "browser-cannot-claim-support",
+          "browser-csrf-still-required",
+          "browser-origin-still-required",
+          "browser-session-still-required",
+          "asa-other-same-project-registration-denied",
+          "asa-replay-existing-run-no-second-allocation",
+          "asa-replay-cannot-create-second-run",
+          "asa-replay-cannot-return-different-run",
+          "asa-replay-current-revocation-denied",
+          "asa-replay-current-human-lease-denied",
+          "asa-service-cancel-records-actual-caller",
+          "asa-service-cancel-missing-command-origin",
+          "asa-service-cancel-impersonated-audit",
+          "asa-autonomous-no-fabricated-human",
+          "expired-work-lease-current-get_project_run",
+          "historical-generation-current-get_project_run",
+          "expired-current-registration-get_project_run",
+          "expired-work-lease-current-get_command_receipt",
+          "historical-generation-current-get_command_receipt",
+          "expired-current-registration-get_command_receipt",
+          "expired-work-lease-current-cancel_project_run",
+          "historical-generation-current-cancel_project_run",
+          "expired-current-registration-cancel_project_run",
+          "expired-work-lease-denies-submit_run_input",
+          "expired-work-lease-denies-steer_project_run",
+          "current-reader-only-get_project_run",
+          "missing-current-permission-get_project_run",
+          "expired-current-reader-get_project_run",
+          "denied-current-case-get_project_run",
+          "current-reader-only-cancel_project_run",
+          "missing-current-permission-cancel_project_run",
+          "expired-current-reader-cancel_project_run",
+          "denied-current-case-cancel_project_run",
+          "receipt-wrong-original-actor",
+          "receipt-requires-current-origin-policy",
+          "receipt-wrong-origin-registration",
+          "cancel-only-own-receipt-without-work-lease",
+          "stale-signed-selection-create_project_run",
+          "stale-signed-selection-get_project_agent",
+          "approved-agent-exact-revision",
+          "metadata-foreign-agent",
+          "metadata-foreign-revision"
+        ]
+      },
+      "/ticket_boundary/cases": {
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "platform",
+        "case_ids": [
+          "ticket-create-with-aep-unavailable",
+          "ticket-message-no-execution",
+          "ticket-reopen-exhausted-budget",
+          "ticket-contributor-no-run-steer",
+          "ticket-cancel-without-run",
+          "ticket-no-run-resume-rejected",
+          "ticket-message-cannot-change-objective",
+          "ticket-source-denial",
+          "ticket-intake-cannot-create-agent",
+          "ticket-intake-cannot-reserve-execution",
+          "ticket-message-cannot-investigate",
+          "ticket-intake-cannot-fabricate-run",
+          "ticket-reopen-cannot-refill",
+          "ticket-steer-cas",
+          "ticket-live-run-steer-requires-execution",
+          "ticket-live-run-steer-authorized",
+          "ticket-pending-investigation-steer-requires-execution"
         ]
       }
     },
@@ -3951,7 +4150,8 @@
           "broad-resource"
         ]
       }
-    }
+    },
+    "docs/contracts/fixtures/workspace-specification-readiness.json": {}
   },
   "quality_files": {
     "docs/contracts/support-agent-skills/evals/troubleshooting-scenarios.json": [
@@ -4216,7 +4416,9 @@
       "schemas",
       "settings_cases",
       "specification_acceptance_cases",
-      "tool_setup_cases"
+      "tool_setup_cases",
+      "tool_setup_receipt_cases",
+      "workspace_binding_cases"
     ],
     "docs/contracts/fixtures/alignment.json": [
       "evidence_boundary",
@@ -4322,13 +4524,15 @@
     ],
     "docs/contracts/fixtures/platform.json": [
       "admission",
+      "asa_boundary",
       "budget_profile",
       "evidence_boundary",
       "profile_binding_base",
       "profile_binding_cases",
       "runtime",
       "schema_version",
-      "schemas"
+      "schemas",
+      "ticket_boundary"
     ],
     "docs/contracts/fixtures/prompt-caching.json": [
       "capabilities",
@@ -4393,6 +4597,13 @@
       "semantic_cases",
       "service",
       "shape_cases"
+    ],
+    "docs/contracts/fixtures/workspace-specification-readiness.json": [
+      "acceptance_ids",
+      "description",
+      "design",
+      "requirements",
+      "semantic_review"
     ]
   }
 }

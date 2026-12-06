@@ -79,3 +79,171 @@ def access_change(
             (tenant, project, event_id, Jsonb(delivery)),
         )
     return authorization
+
+
+def tenant_catalog_change(db, registry, session, operation, group, revision):
+    """Catalog changes fence tenant discovery, never principal/project grants."""
+    tenant = session["tenant_id"]
+    authorization = db.execute(
+        "UPDATE aep.tenants SET authorization_revision=authorization_revision+1 "
+        "WHERE tenant_id=%s RETURNING authorization_revision",
+        (tenant,),
+    ).fetchone()[0]
+    event_id = token_hex(16)
+    event = {
+        "event_id": event_id,
+        "tenant_id": tenant,
+        "actor_id": session["principal_id"],
+        "operation": operation,
+        "outcome": "succeeded",
+        "resource_id": group,
+        "revision": revision,
+        "occurred_at": datetime.now(UTC).isoformat(),
+        "changed_permissions": [],
+    }
+    registry.validate("AccessAuditEvent", event)
+    metadata = {
+        "scope": {"kind": "tenant"},
+        "group_id": group,
+        "affected_user_id": None,
+        "previous_tenant_authorization_revision": authorization - 1,
+        "tenant_authorization_revision": authorization,
+        "authority_scope": "tenant_catalog",
+    }
+    db.execute(
+        "INSERT INTO aep.tenant_access_audit(tenant_id,event_id,group_id,user_id,record,metadata) "
+        "VALUES (%s,%s,%s,NULL,%s,%s)",
+        (tenant, event_id, group, Jsonb(event), Jsonb(metadata)),
+    )
+    db.execute(
+        "INSERT INTO aep.tenant_access_outbox(tenant_id,event_id,group_id,user_id,record) "
+        "VALUES (%s,%s,%s,NULL,%s)",
+        (tenant, event_id, group, Jsonb({**event, **metadata})),
+    )
+
+
+def tenant_assignment_change(
+    db, registry, session, operation, assignment, group, role, project, revision, permissions
+):
+    """One assignment-wide event binds its original scope, including after deletion."""
+    tenant = session["tenant_id"]
+    authorization = db.execute(
+        "UPDATE aep.tenants SET authorization_revision=authorization_revision+1 "
+        "WHERE tenant_id=%s RETURNING authorization_revision",
+        (tenant,),
+    ).fetchone()[0]
+    project_revision = None
+    if project is not None:
+        project_revision = db.execute(
+            "UPDATE aep.access_projects SET record=jsonb_set(record,'{authorization_revision}',"
+            "to_jsonb((record->>'authorization_revision')::bigint+1)) "
+            "WHERE tenant_id=%s AND application_project_id=%s "
+            "RETURNING (record->>'authorization_revision')::bigint",
+            (tenant, project),
+        ).fetchone()[0]
+    event_id = token_hex(16)
+    event = {
+        "event_id": event_id,
+        "tenant_id": tenant,
+        "actor_id": session["principal_id"],
+        "operation": operation,
+        "outcome": "succeeded",
+        "resource_id": assignment,
+        "revision": revision,
+        "occurred_at": datetime.now(UTC).isoformat(),
+        "changed_permissions": sorted(set(permissions)),
+    }
+    registry.validate("AccessAuditEvent", event)
+    metadata = {
+        "scope": {"kind": "tenant"},
+        "group_id": group,
+        "affected_user_id": None,
+        "previous_tenant_authorization_revision": authorization - 1,
+        "tenant_authorization_revision": authorization,
+        "authority_scope": "tenant_role_assignment",
+        "assignment_id": assignment,
+        "role_id": role,
+        "assignment_scope": {
+            "kind": "tenant" if project is None else "project",
+            "application_project_id": project,
+        },
+        "previous_project_authorization_revision": None
+        if project_revision is None
+        else project_revision - 1,
+        "project_authorization_revision": project_revision,
+    }
+    db.execute(
+        "INSERT INTO aep.tenant_access_audit(tenant_id,event_id,group_id,user_id,record,metadata) "
+        "VALUES (%s,%s,%s,NULL,%s,%s)",
+        (tenant, event_id, group, Jsonb(event), Jsonb(metadata)),
+    )
+    delivery = Jsonb({**event, **metadata})
+    db.execute(
+        "INSERT INTO aep.tenant_access_outbox(tenant_id,event_id,group_id,user_id,record) "
+        "VALUES (%s,%s,%s,NULL,%s)",
+        (tenant, event_id, group, delivery),
+    )
+    if operation == "revoke_tenant_role_assignment":
+        db.execute(
+            "INSERT INTO aep.tenant_access_denials(tenant_id,event_id,group_id,user_id,record) "
+            "VALUES (%s,%s,%s,NULL,%s)",
+            (tenant, event_id, group, delivery),
+        )
+    return authorization
+
+
+def tenant_access_change(db, registry, session, group, user, revision, permissions, *, removed):
+    """One bounded tenant event fences all projections of the affected principal."""
+    tenant = session["tenant_id"]
+    authorization = db.execute(
+        "UPDATE aep.tenants SET authorization_revision=authorization_revision+1 "
+        "WHERE tenant_id=%s RETURNING authorization_revision",
+        (tenant,),
+    ).fetchone()[0]
+    db.execute(
+        "UPDATE aep.access_projects p SET record=jsonb_set(record,'{authorization_revision}',"
+        "to_jsonb((record->>'authorization_revision')::bigint+1)) "
+        "WHERE p.tenant_id=%s AND EXISTS (SELECT 1 FROM aep.role_assignments a "
+        "WHERE a.tenant_id=p.tenant_id AND a.application_project_id=p.application_project_id "
+        "AND a.group_id=%s)",
+        (tenant, group),
+    )
+    event_id = token_hex(16)
+    event = {
+        "event_id": event_id,
+        "tenant_id": tenant,
+        "actor_id": session["principal_id"],
+        "operation": "set_access_membership",
+        "outcome": "succeeded",
+        "resource_id": group,
+        "revision": revision,
+        "occurred_at": datetime.now(UTC).isoformat(),
+        "changed_permissions": permissions,
+    }
+    registry.validate("AccessAuditEvent", event)
+    metadata = {
+        "scope": {"kind": "tenant"},
+        "group_id": group,
+        "affected_user_id": user,
+        "previous_tenant_authorization_revision": authorization - 1,
+        "tenant_authorization_revision": authorization,
+        "authority_scope": "tenant_and_project_projections",
+    }
+    db.execute(
+        "INSERT INTO aep.tenant_access_audit(tenant_id,event_id,group_id,user_id,record,metadata) "
+        "VALUES (%s,%s,%s,%s,%s,%s)",
+        (tenant, event_id, group, user, Jsonb(event), Jsonb(metadata)),
+    )
+    delivery = Jsonb({**event, **metadata})
+    db.execute(
+        "INSERT INTO aep.tenant_access_outbox(tenant_id,event_id,group_id,user_id,record) "
+        "VALUES (%s,%s,%s,%s,%s)",
+        (tenant, event_id, group, user, delivery),
+    )
+    if removed:
+        db.execute(
+            "INSERT INTO aep.tenant_access_denials(tenant_id,event_id,group_id,user_id,record) "
+            "VALUES (%s,%s,%s,%s,%s)",
+            (tenant, event_id, group, user, delivery),
+        )
+    return authorization

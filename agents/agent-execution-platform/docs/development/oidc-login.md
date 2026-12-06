@@ -69,16 +69,17 @@ verified login is required to establish current metadata.
 From the repository root, the original implementation check is:
 
 ```bash
-AEP_COSIGN_EXECUTABLE=/absolute/path/to/pinned/cosign \
+AEP_COSIGN_EXECUTABLE=/absolute/path/to/pinned-cosign \
 python3.12 -B agents/agent-execution-platform/tests/fixtures/oidc_login/check.py implementation
 ```
 
-Full implementation and `all` checks require the exact local Cosign executable
-from [manifest verification](release-manifest-verification.md) and the frontend's
-pinned npm version. The inherited driver validates the executable's immutable
-digest and copies it into private trial storage before providing that owned copy
-to backend tests. Other caller AEP configuration remains excluded. Missing native
-signing proof fails acceptance; skipped tests never become a passing gate.
+Supply the existing local Cosign v3.1.6 executable described in
+[release manifest verification](release-manifest-verification.md). The driver
+requires an absolute regular, non-symlink executable and forwards that one
+prerequisite only to the inherited backend oracle. Native tests verify the fixed
+platform digest before executing a private copy. No binary is downloaded, no
+other caller AEP configuration is forwarded, and missing or skipped native proof
+fails the full check. Component-only checks do not require this prerequisite.
 
 It runs the four component groups, every inherited foundation/profile gate and
 the local runtime oracle in an immutable source snapshot, with owned resource
@@ -111,30 +112,37 @@ These checks preserve provider-kind no-effects assertions while allowing normal
 coroutine scheduling. They do not substitute for the complete runtime lane,
 whose latest frozen candidate includes the newer authentication and federation
 source and passes all four components and both inherited profile/cache groups.
-The complete local runtime result is recorded below; these focused checks remain
-separate from deployment qualification.
+Complete login runtime acceptance remains pending.
 
-A resumed inherited backend check passed 3,208 tests and correctly rejected nine
-skipped native signing cases. The driver now supplies a verified private Cosign
-copy through the same canonical snapshot path used by prompt-cache acceptance.
-Caller environment isolation and every original case identity remain intact.
-Focused driver checks pass 16 cases and 104 subtests; the compatibility suite
-passes all 43 cases with the pinned native tool. These prerequisite repairs do
-not replace the complete frozen login check.
+## Current source composition guard — 2026-12-04
 
-The next frozen candidate passed 3,220 backend tests with no native skips, the
-22 frontend foundation tests, 66 deployment tests, all 33 inherited OIDC network
-cases and all 51 login runtime cases, including both real transaction-expiry
-boundaries. Runtime image cleanup passed. Its final documentation gate rejected
-a stale Node executable binding and a package inventory recorded in a different
-order from the verifier's canonical path sort. The binding now records the
-installed Node 26.14.0 executable and canonical ordering of the same 1,403 package
-entries; every package file, checksum and documentation criterion is unchanged.
-The final frozen `all` rerun passes all 85 stages: component/profile/cache checks,
-3,220 backend tests with no native skips, 22 frontend foundation tests, 66
-deployment tests, all 33 inherited network cases, all 51 login cases, Markdown
-lint, documentation links/topics, source stability and exact owned cleanup.
-Both five-minute expiry cases use real elapsed time. The successful source
-snapshot was removed through its owner; earlier failed snapshots and diagnostics
-remain retained. This is local fixture acceptance, not federation activation,
-browser login or production qualification.
+The harness now names the accepted current foundation driver, fixture and oracle
+payloads separately from its retained historical qualification. Its shared
+bootstrap and inventory checks require the same exact current postimages. The
+historical environment identity also admits one explicit current application
+manifest/lock composition, while keeping the historical manifest and original
+producer evidence unchanged. Mixed, old-only, modified or unsafe-mode inputs
+are rejected; this does not requalify old runtime evidence for new source.
+
+Independent review and all 57 focused historical/current guard tests pass. The
+original 26 test bodies remain unchanged, with 31 new composition controls.
+Lint, formatting and type checks pass. Complete native login qualification still
+requires its own frozen candidate and full acceptance run.
+
+## Documentation tool qualification — 2026-12-04
+
+The documentation check preserves the original Markdown tool manifest and all
+1,403 exact package file and link identities. It compares a validated unique
+path map, so filesystem traversal order cannot reject identical package content.
+Duplicate, unsafe, missing, extra or changed entries still fail closed.
+
+The current qualification requires the exact official Node 26.13.1 Darwin ARM64
+binary identified by the driver, with its distribution archive digest retained.
+It checks version, platform, architecture and binary identity; it does not fall
+back to the unavailable historical binary. Place that qualified runtime and the
+exact Markdown tool on the validation process PATH. The check installs neither.
+
+The actual package/runtime check and 112 focused controls pass: 55 new tool
+controls plus the unchanged 57 source-composition controls. Earlier failures
+remain retained. This repairs the documentation prerequisite; it does not prove
+that the complete OIDC `all` action passes on a newer application candidate.

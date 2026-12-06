@@ -52,7 +52,7 @@ not a hook, performs semantic classification and repository writes.
   returns `continue:false`, blocks Stop, or prevents session completion.
 - Missing, stale, malformed, contended, locked, unsafe, or unavailable private
   lifecycle state produces at most a bounded advisory message.
-- Ordinary Implement uses current-checkout development; existing Agentic SDLC
+- Ordinary Implement publishes from its owned isolated lead worktree; existing Agentic SDLC
   bindings keep their own execution and recovery gates. Their lead agents use this
   owner contract for canonical spec parsing, paired publication, and receipts;
   those receipts describe project truth but never authorize workflow actions.

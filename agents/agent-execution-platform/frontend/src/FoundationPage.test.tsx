@@ -35,6 +35,7 @@ function session(selected: string | null) {
   return {
     principal_display_name: "Protected person",
     tenant_display_name: "Protected tenant",
+    tenant_slug: "example-tenant",
     csrf_token: "fixture-csrf",
     expires_at: "2099-01-01T01:00:00Z",
     principal_id: "person-one",
@@ -63,15 +64,19 @@ function session(selected: string | null) {
   };
 }
 function Child() {
-  const { client, refreshAccess } = useOutletContext<{
+  const { client, refreshAccess, refreshTenantAccess } = useOutletContext<{
     client: ReturnType<typeof createSessionClient>;
     refreshAccess: () => Promise<void>;
+    refreshTenantAccess: () => Promise<void>;
   }>();
   return (
     <>
       <ProductLanding area="execution" />
       <button onClick={() => void refreshAccess()}>
         Refresh access fixture
+      </button>
+      <button onClick={() => void refreshTenantAccess()}>
+        Refresh tenant fixture
       </button>
       <button
         onClick={() =>
@@ -287,7 +292,10 @@ it("clears old project metadata before displaying a refreshed identity", async (
     async () =>
       bootstraps > 1
         ? json({}, 500)
-        : json({ items: [project("project-one")], next_cursor: null }),
+        : json({
+            items: [project("project-one")],
+            next_cursor: "old-principal-cursor",
+          }),
     (selected) => ({
       ...session(selected),
       principal_display_name:
@@ -302,4 +310,40 @@ it("clears old project metadata before displaying a refreshed identity", async (
   expect(
     screen.queryByRole("option", { name: "project-one" }),
   ).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Next projects" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "First projects" })).toBeNull();
+});
+
+it("revokes project retry permission on tenant refresh while preserving uncertainty", async () => {
+  let writes = 0;
+  await setup(async (_url, init) => {
+    if (init?.method === "POST") {
+      writes += 1;
+      return new Response("{}", {
+        status: 503,
+        headers: {
+          "Content-Type": "application/json",
+          Date: new Date().toUTCString(),
+          "Idempotency-Key-Expires-At": new Date(
+            Date.now() + 60000,
+          ).toISOString(),
+        },
+      });
+    }
+    return json({ items: [project("project-one")], next_cursor: null });
+  });
+  fireEvent.change(screen.getByRole("textbox", { name: "Project name" }), {
+    target: { value: "Pending" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Create project" }));
+  await screen.findByRole("button", { name: "Retry same project request" });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Refresh tenant fixture" }),
+  );
+  await screen.findByRole("option", { name: "project-one" });
+  expect(
+    screen.queryByRole("button", { name: "Retry same project request" }),
+  ).toBeNull();
+  expect(screen.getByRole("button", { name: "Create project" })).toBeDisabled();
+  expect(writes).toBe(1);
 });

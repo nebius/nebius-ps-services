@@ -18,6 +18,7 @@ function session(project: string | null = null, revision = 1) {
   return {
     principal_display_name: "Fixture Person",
     tenant_display_name: "Fixture Tenant",
+    tenant_slug: "example-tenant",
     csrf_token: "fixture-in-memory-csrf",
     expires_at: "2099-01-01T01:00:00Z",
     principal_id: "person-one",
@@ -336,7 +337,7 @@ it("renders current access, requires explicit project scope, and shows a pending
   expect(submitted).toBe(true);
   fireEvent.click(screen.getByRole("link", { name: "ASA · AI Support" }));
   expect(
-    await screen.findByRole("heading", { name: "AI Support" }),
+    await screen.findByRole("heading", { name: "AI Support · Tickets" }),
   ).toBeInTheDocument();
   expect(screen.getByText(/pending provisioning/i)).toBeInTheDocument();
   expect(calls.filter((path) => path.startsWith("/v1/session"))).toHaveLength(
@@ -413,7 +414,11 @@ it.each([
     );
     if (initialPath !== "/")
       expect(
-        screen.getByText(/does not match your current project access/),
+        screen.getByText(
+          initialPath.endsWith("/support")
+            ? /Choose the matching authorized project above to open Support tickets/
+            : /does not match your current project access/,
+        ),
       ).toBeVisible();
     await screen.findByRole("option", { name: "Visible project" });
     fireEvent.change(screen.getByRole("combobox", { name: "Project" }), {
@@ -429,7 +434,7 @@ it.each([
     ).length;
     fireEvent.click(screen.getByRole("link", { name: "ASA · AI Support" }));
     expect(
-      await screen.findByRole("heading", { name: "AI Support" }),
+      await screen.findByRole("heading", { name: "AI Support · Tickets" }),
     ).toBeVisible();
     expect(screen.getByRole("combobox", { name: "Project" })).toHaveValue(
       "project-one",
@@ -481,7 +486,7 @@ it("keeps both sections discoverable while access assignment is pending", async 
   await screen.findByText("Fixture Person");
   fireEvent.click(screen.getByRole("link", { name: "ASA · AI Support" }));
   expect(
-    await screen.findByRole("heading", { name: "AI Support" }),
+    await screen.findByRole("heading", { name: "AI Support · Tickets" }),
   ).toBeVisible();
   expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   expect(

@@ -11,6 +11,7 @@ function view(release = "before") {
   return {
     principal_display_name: "Fixture person",
     tenant_display_name: "Fixture tenant",
+    tenant_slug: "example-tenant",
     csrf_token: "in-memory-fixture",
     expires_at: "2099-01-01T01:00:00Z",
     principal_id: "person",

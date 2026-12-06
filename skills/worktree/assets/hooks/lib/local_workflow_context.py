@@ -774,7 +774,7 @@ def write_target_reason(context: LocalContext, paths: list[Path]) -> str | None:
         if context.role == "root":
             if any(
                 lexical.is_relative_to(root) or resolved.is_relative_to(root)
-                for root in (context.state_root, *context.protected_roots)
+                for root in (context.state_root, context.state_root.parent / "commit-transactions", *context.protected_roots)
             ):
                 return "Local workflow state is writable only by the runner."
             continue

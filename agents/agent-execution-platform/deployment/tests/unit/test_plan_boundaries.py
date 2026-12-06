@@ -1,10 +1,12 @@
 """Additional pure-planner edge checks; no rendering or target qualification."""
 
 import json
+from importlib.resources import files
 from pathlib import Path
 from types import MappingProxyType
 
 import pytest
+from jsonschema import Draft202012Validator, ValidationError
 
 from aep_deployment.plan import normalize_owned_resources
 
@@ -33,56 +35,6 @@ def freeze(value):
     if isinstance(value, list):
         return tuple(freeze(item) for item in value)
     return value
-
-
-def foundation_quota(namespace_role="data"):
-    value = inputs()
-    value["cluster_owners"] = {}
-    value["observations"] = None
-    value["rendered"] = {
-        "kind_scopes": {("", "v1", "ResourceQuota"): "Namespaced"},
-        "objects": [
-            {
-                "owner_instance_id": "foundation",
-                "object": {
-                    "apiVersion": "v1",
-                    "kind": "ResourceQuota",
-                    "metadata": {
-                        "name": "aep-foundation",
-                        "namespace": value["profile"]["spec"]["namespace_bindings"][namespace_role],
-                    },
-                    "spec": {"hard": {"pods": "10"}},
-                },
-            }
-        ],
-    }
-    return value
-
-
-@pytest.mark.parametrize("role", ["control", "data", "integrations", "observability", "temporal"])
-def test_foundation_owns_explicit_quotas_in_every_static_namespace(role):
-    value = foundation_quota(role)
-    result = normalize_owned_resources(**freeze(value))
-    assert len(result) == 1
-    assert result[0]["owner_instance_id"] == "foundation"
-    assert result[0]["namespace"] == value["profile"]["spec"]["namespace_bindings"][role]
-
-
-@pytest.mark.parametrize("case", ["foreign", "project", "project_suffix", "ordinary_owner"])
-def test_foundation_namespace_exception_does_not_admit_foreign_or_dynamic_resources(case):
-    value = foundation_quota()
-    item = value["rendered"]["objects"][0]
-    if case == "ordinary_owner":
-        item["owner_instance_id"] = "core"
-    elif case == "foreign":
-        item["object"]["metadata"]["namespace"] = "foreign"
-    else:
-        namespace = value["profile"]["spec"]["project_execution"]["namespace_prefix"]
-        if case == "project_suffix":
-            namespace += "-one"
-        value["profile"]["spec"]["namespace_bindings"]["data"] = namespace
-        item["object"]["metadata"]["namespace"] = namespace
-    rejected(value, "resource_scope")
 
 
 def rejected(value, code):
@@ -242,3 +194,157 @@ def test_remote_site_namespace_is_not_reserved_by_local_project_prefix():
         row["cluster_binding"] == site["cluster_binding"] and row["namespace"] == namespace
         for row in result
     )
+
+
+def foundation_resource(group="", version="v1", kind="ResourceQuota"):
+    value = inputs("OWN-FOUNDATION-NAMESPACE")
+    owner = next(row for row in value["instances"] if row["unit_id"] == "foundation")
+    value["observations"] = None
+    value["rendered"]["kind_scopes"][(group, version, kind)] = "Namespaced"
+    value["rendered"]["objects"] = [
+        {
+            "owner_instance_id": owner["instance_id"],
+            "object": {
+                "apiVersion": f"{group}/{version}" if group else version,
+                "kind": kind,
+                "metadata": {
+                    "name": "foundation-object",
+                    "namespace": value["profile"]["spec"]["namespace_bindings"]["data"],
+                },
+            },
+        }
+    ]
+    return value, owner
+
+
+@pytest.mark.parametrize("render_control", [False, True])
+def test_foundation_rejects_bootstrap_control_namespace_grant_even_unused(render_control):
+    value = inputs("OWN-FOUNDATION-NAMESPACE")
+    owner = next(row for row in value["instances"] if row["unit_id"] == "foundation")
+    control = value["profile"]["spec"]["namespace_bindings"]["control"]
+    value["cluster_owners"][(owner["cluster_binding"], "", "Namespace", "", control)] = owner[
+        "instance_id"
+    ]
+    if render_control:
+        value["rendered"]["objects"][0]["object"]["metadata"]["name"] = control
+    rejected(value, "resource_scope")
+
+
+@pytest.mark.parametrize("role", ["integrations", "data", "temporal", "observability"])
+def test_foundation_owns_only_the_four_nonbootstrap_static_namespaces(role):
+    value = inputs("OWN-FOUNDATION-NAMESPACE")
+    owner = next(row for row in value["instances"] if row["unit_id"] == "foundation")
+    namespace = value["profile"]["spec"]["namespace_bindings"][role]
+    value["cluster_owners"] = {
+        (owner["cluster_binding"], "", "Namespace", "", namespace): owner["instance_id"]
+    }
+    value["rendered"]["objects"][0]["object"]["metadata"]["name"] = namespace
+    result = normalize_owned_resources(**freeze(value))
+    assert len(result) == 1
+    assert dict(result[0]) == {
+        "cluster_binding": owner["cluster_binding"],
+        "api_group": "",
+        "kind": "Namespace",
+        "namespace": "",
+        "name": namespace,
+        "owner_instance_id": owner["instance_id"],
+    }
+
+
+@pytest.mark.parametrize(
+    "group,kind", [("", "ResourceQuota"), ("networking.k8s.io", "NetworkPolicy")]
+)
+@pytest.mark.parametrize("role", ["control", "integrations", "data", "temporal", "observability"])
+def test_foundation_exact_gvks_may_use_all_static_namespaces(group, kind, role):
+    value, owner = foundation_resource(group, "v1", kind)
+    namespace = value["profile"]["spec"]["namespace_bindings"][role]
+    value["rendered"]["objects"][0]["object"]["metadata"]["namespace"] = namespace
+    result = normalize_owned_resources(**freeze(value))
+    assert len(result) == 1 and result[0]["namespace"] == namespace
+    assert result[0]["owner_instance_id"] == owner["instance_id"]
+    assert owner["namespace"] == value["profile"]["spec"]["namespace_bindings"]["control"]
+
+
+@pytest.mark.parametrize(
+    "group,version,kind",
+    [
+        ("", "v2", "ResourceQuota"),
+        ("other.example", "v1", "ResourceQuota"),
+        ("networking.k8s.io", "v2", "NetworkPolicy"),
+        ("", "v1", "ConfigMap"),
+    ],
+)
+def test_foundation_cross_namespace_exception_is_exact_gvk(group, version, kind):
+    value, _ = foundation_resource(group, version, kind)
+    rejected(value, "resource_scope")
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "foreign",
+        "dynamic",
+        "reserved_static",
+        "overlap",
+        "bad_namespace",
+        "bad_prefix",
+        "missing_role",
+        "extra_role",
+        "other_unit",
+        "reuse",
+        "release_namespace",
+        "site",
+        "foreign_cluster",
+    ],
+)
+def test_foundation_cross_namespace_exception_preserves_scope_checks(mutation):
+    value, owner = foundation_resource()
+    spec = value["profile"]["spec"]
+    meta = value["rendered"]["objects"][0]["object"]["metadata"]
+    if mutation == "foreign":
+        meta["namespace"] = "other"
+    elif mutation == "dynamic":
+        meta["namespace"] = spec["project_execution"]["namespace_prefix"] + "-one"
+    elif mutation == "reserved_static":
+        spec["namespace_bindings"]["data"] = meta["namespace"] = spec["project_execution"][
+            "namespace_prefix"
+        ]
+    elif mutation == "overlap":
+        spec["namespace_bindings"]["temporal"] = spec["namespace_bindings"]["data"]
+    elif mutation == "bad_namespace":
+        spec["namespace_bindings"]["data"] = meta["namespace"] = "INVALID"
+    elif mutation == "bad_prefix":
+        spec["project_execution"]["namespace_prefix"] = "INVALID"
+    elif mutation == "missing_role":
+        del spec["namespace_bindings"]["temporal"]
+    elif mutation == "extra_role":
+        spec["namespace_bindings"]["extra"] = "extra"
+    elif mutation == "other_unit":
+        owner["unit_id"] = "core"
+    elif mutation == "reuse":
+        owner["mode"] = "reuse"
+    elif mutation == "release_namespace":
+        owner["namespace"] = meta["namespace"]
+    elif mutation == "site":
+        owner["site_binding_id"] = "other"
+    else:
+        owner["cluster_binding"] = "other"
+    # The preexisting Namespace grant is independent of this namespaced test.
+    value["cluster_owners"] = {}
+    rejected(value, "resource_scope")
+
+
+def test_installed_plan_schema_matches_canonical_and_rejects_unowned_instance_fields():
+    raw = files("aep_deployment").joinpath("data/deployment-plan.schema.json").read_bytes()
+    canonical = (
+        Path(__file__).resolve().parents[3] / "docs/contracts/schemas/deployment-plan.schema.json"
+    )
+    assert raw == canonical.read_bytes()
+    schema = json.loads(raw)
+    Draft202012Validator.check_schema(schema)
+    instance_schema = {"$defs": schema["$defs"], "$ref": "#/$defs/Instance"}
+    instance = inputs()["instances"][0]
+    validator = Draft202012Validator(instance_schema)
+    validator.validate(instance)
+    with pytest.raises(ValidationError):
+        validator.validate({**instance, "approved": True})

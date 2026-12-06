@@ -8,6 +8,7 @@ import {
   RequestError,
 } from "./lib/session";
 import type { createSessionClient, RetryWindow } from "./lib/session";
+import { ModelCredentials } from "./ModelCredentials";
 
 type Owner = "tenant" | "project";
 type Connection = ModelConnectionContracts["ModelConnection"];
@@ -180,7 +181,7 @@ function ConnectionScope({
   const canRevise =
     canCreate && permissions.includes(`${owner}.credentials.manage`);
   const unconfirmedCreate = useSyncExternalStore(client.subscribeCreates, () =>
-    client.hasUnconfirmedCreate("model", owner),
+    client.hasUnconfirmedCreate(`${owner}-model`),
   );
   const base = `/v1/tenants/${encodeURIComponent(session.tenant_id ?? "")}${project ? `/projects/${encodeURIComponent(project)}` : ""}/model-connections`;
   const version = useRef(0);
@@ -227,10 +228,12 @@ function ConnectionScope({
     const query = new URLSearchParams({ limit: "50" });
     if (after) query.set("cursor", after);
     return checkedPage(
-      await client.query(
-        ["model-connections", owner, after],
-        `${base}?${query}`,
-      ),
+      (
+        await client.query(
+          ["model-connections", owner, after],
+          `${base}?${query}`,
+        )
+      ).value,
       after,
     );
   }
@@ -339,10 +342,12 @@ function ConnectionScope({
     setMessage("");
     try {
       const record = checked(
-        await client.query(
-          ["model-connection", owner, identity],
-          `${base}/${encodeURIComponent(identity)}`,
-        ),
+        (
+          await client.query(
+            ["model-connection", owner, identity],
+            `${base}/${encodeURIComponent(identity)}`,
+          )
+        ).value,
         identity,
       );
       if (version.current !== admitted) return;
@@ -378,7 +383,7 @@ function ConnectionScope({
       unavailable ||
       working.current ||
       pending ||
-      client.hasUnconfirmedCreate("model", owner)
+      client.hasUnconfirmedCreate(`${owner}-model`)
     )
       return;
     setConnection(null);
@@ -416,7 +421,7 @@ function ConnectionScope({
       try {
         request = {
           ...request,
-          resolveCreate: client.beginCreate("model", owner),
+          resolveCreate: client.beginCreate(`${owner}-model`),
         };
       } catch {
         setMessage(
@@ -794,6 +799,15 @@ function ConnectionScope({
                 >
                   Load latest model revision
                 </button>
+              )}
+              {connection && canRead && (
+                <ModelCredentials
+                  client={client}
+                  session={session}
+                  connection={connection}
+                  disabled={busy || Boolean(pending)}
+                  refreshAccess={refreshAccess}
+                />
               )}
             </article>
           )}

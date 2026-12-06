@@ -1,0 +1,635 @@
+"""Authenticate private desired-revision content, without admitting configuration.
+
+Trust and expected scope are independent caller inputs. Signed commit, review and
+generation values remain claims; this module neither retrieves nor approves them.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import os
+import stat
+import threading
+from dataclasses import dataclass
+from pathlib import Path
+
+from jsonschema import Draft202012Validator, FormatChecker, ValidationError
+
+from ai_support import _protected_key
+from ai_support.configuration import agent_configuration_profile_policy
+from ai_support.configuration_budget_artifacts import (
+    _check_tenant_budget_policy,
+    _TenantBudgetPolicyContent,
+)
+from ai_support.configuration_human_permissions import (
+    _check_human_permission_catalog,
+    _HumanPermissionCatalog,
+)
+from ai_support.configuration_model_artifacts import (
+    ConfigurationModelArtifacts,
+    _check_model_artifacts,
+    _snapshot_model_artifacts,
+)
+from ai_support.configuration_references import (
+    ConfigurationReferences,
+    _check_configuration_references,
+)
+from ai_support.contracts import DATA, canonical_json, strict_json
+from ai_support.release_inventory import VerifiedReleaseInventory, verify_release_inventory
+
+_SMALL_BYTES = 16 * 1024
+_JSON_BYTES = 1024 * 1024
+_SCHEMA_BYTES = 2 * 1024 * 1024
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class VerifiedConfigurationRevision:
+    """Private immutable observations, never an admission or assembly capability."""
+
+    revision_bytes: bytes
+    payload_bytes: bytes
+    revision_sha256: str
+    payload_sha256: str
+    schema_sha256: str
+    payload_schema_sha256: str
+    trust_policy_sha256: str
+    public_key_spki_sha256: str
+    bundle_sha256: str
+    verifier_sha256: str
+    repository_binding_id: str
+    environment_id: str
+    deployment_id: str
+    signer_identity: str
+    verifier_version: str = _protected_key.COSIGN_VERSION
+    qualified_for_runtime: bool = False
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class VerifiedConfigurationAssembly:
+    """Private composition observations, not a signed pairing or admission grant."""
+
+    profile_bytes: bytes
+    profile_sha256: str
+    schema_sha256: str
+    configuration: VerifiedConfigurationRevision
+    release: VerifiedReleaseInventory
+    qualified_for_runtime: bool = False
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class VerifiedConfigurationReferences:
+    """Authenticated named declarations, not import or activation authority."""
+
+    assembly: VerifiedConfigurationAssembly
+    references: ConfigurationReferences
+    model_artifacts: ConfigurationModelArtifacts
+    human_permission_catalog: _HumanPermissionCatalog
+    tenant_budget_policy: _TenantBudgetPolicyContent
+    qualified_for_runtime: bool = False
+
+
+def _digest(value: bytes) -> str:
+    return hashlib.sha256(value).hexdigest()
+
+
+def _bounded_policy(value: object, *, limit: int = _JSON_BYTES) -> tuple[dict, bytes]:
+    """Detach only bounded concrete JSON, counting encoded bytes before attachment.
+
+    Strings are immutable and containers are never deep-copied without inspection.
+    No custom mapping, iterator, encoder or conversion hooks are invoked.
+    """
+    remaining = limit
+    nodes = 0
+
+    def consume(size: int) -> None:
+        nonlocal remaining
+        remaining -= size
+        if remaining < 0:
+            raise ValueError
+
+    def snapshot(item, depth):
+        nonlocal nodes
+        nodes += 1
+        if depth > 32 or nodes > 100000:
+            raise ValueError
+        if type(item) is dict:
+            if len(item) > 100000:
+                raise ValueError
+            consume(2 + max(0, len(item) - 1))
+            result = {}
+            for key, child in item.items():
+                if type(key) is not str:
+                    raise ValueError
+                checked_key = snapshot(key, depth + 1)
+                consume(1)
+                result[checked_key] = snapshot(child, depth + 1)
+            return result
+        if type(item) is list:
+            if len(item) > 100000:
+                raise ValueError
+            consume(2 + max(0, len(item) - 1))
+            return [snapshot(child, depth + 1) for child in item]
+        if type(item) not in (str, int, float, bool, type(None)):
+            raise ValueError
+        if type(item) is str and len(item) > remaining:
+            raise ValueError
+        if type(item) is int and item.bit_length() > 54:
+            raise ValueError
+        consume(len(canonical_json(item)))
+        return item
+
+    try:
+        result = snapshot(value, 0)
+        if type(result) is not dict:
+            raise ValueError
+        encoded = canonical_json(result)
+        if len(encoded) > limit:
+            raise ValueError
+    except (ValueError, TypeError, RuntimeError, RecursionError, UnicodeError):
+        raise ValueError("configuration_policy") from None
+    return result, encoded
+
+
+def _schemas() -> tuple[dict, dict, bytes]:
+    # One read binds the observed bytes and all validators to the same installed
+    # canonical owner. Only the detached private copy loses the two digest fields.
+    with (DATA / "schemas" / "domain.schema.json").open("rb") as stream:
+        raw = stream.read(_SCHEMA_BYTES + 1)
+    if not 0 < len(raw) <= _SCHEMA_BYTES:
+        raise ValueError("configuration_schema")
+    schema = json.loads(raw)
+    payload_schema = copy.deepcopy(schema)
+    spec = payload_schema["$defs"]["DeploymentProfile"]["properties"]["spec"]
+    for field in ("configuration_digest", "release_manifest_digest"):
+        del spec["properties"][field]
+        spec["required"].remove(field)
+    payload_schema["$ref"] = "#/$defs/DeploymentProfile"
+    return schema, payload_schema, raw
+
+
+def verify_configuration_revision(
+    *,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    trust_policy: object,
+    signer_identity: str,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    public_key_pem: bytes,
+    bundle_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+) -> VerifiedConfigurationRevision:
+    """Authenticate exact private bytes, without assembly or runtime admission."""
+    _protected_key.check_cancelled(cancel_event)
+    return _verify_configuration_revision(
+        cancel_event=cancel_event,
+        raw_revision=raw_revision,
+        raw_payload=raw_payload,
+        trust_policy=trust_policy,
+        signer_identity=signer_identity,
+        expected_repository_binding_id=expected_repository_binding_id,
+        expected_environment_id=expected_environment_id,
+        expected_deployment_id=expected_deployment_id,
+        public_key_pem=public_key_pem,
+        bundle_bytes=bundle_bytes,
+        cosign_executable=cosign_executable,
+    )
+
+
+def _verify_configuration_revision(
+    *,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    trust_policy: object,
+    signer_identity: str,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    public_key_pem: bytes,
+    bundle_bytes: bytes,
+    cosign_executable: Path,
+    _schema_snapshot: tuple[dict, dict, bytes] | None = None,
+    cancel_event: threading.Event,
+) -> VerifiedConfigurationRevision:
+    """Authenticate exact canonical bytes using independently supplied scope/trust.
+
+    The signer name selects an approved identity/key pair; it is not signed by the
+    desired revision. No public-release pairing or configuration assembly occurs.
+    Later consumers must invoke this verifier themselves on original inputs.
+    """
+    _protected_key.check_cancelled(cancel_event)
+    for value, limit in (
+        (raw_revision, _SMALL_BYTES),
+        (raw_payload, _JSON_BYTES),
+        (bundle_bytes, _JSON_BYTES),
+        (public_key_pem, _SMALL_BYTES),
+    ):
+        _protected_key.check_cancelled(cancel_event)
+        if type(value) is not bytes or not 0 < len(value) <= limit:
+            raise ValueError("configuration_bytes")
+    if any(
+        type(value) is not str or not 1 <= len(value) <= 512
+        for value in (
+            signer_identity,
+            expected_repository_binding_id,
+            expected_environment_id,
+            expected_deployment_id,
+        )
+    ):
+        raise ValueError("configuration_scope")
+    policy, policy_bytes = _bounded_policy(trust_policy)
+    try:
+        revision = strict_json(raw_revision)
+        payload = strict_json(raw_payload)
+        if canonical_json(revision) != raw_revision or canonical_json(payload) != raw_payload:
+            raise ValueError
+        schema, payload_schema, schema_bytes = (
+            _schemas() if _schema_snapshot is None else _schema_snapshot
+        )
+        for definition, record in (
+            ("DesiredConfigurationRevision", revision),
+            ("ConfigurationTrustPolicy", policy),
+        ):
+            _protected_key.check_cancelled(cancel_event)
+            Draft202012Validator(
+                {**schema, "$ref": "#/$defs/" + definition}, format_checker=FormatChecker()
+            ).validate(record)
+        Draft202012Validator(payload_schema, format_checker=FormatChecker()).validate(payload)
+    except (ValueError, TypeError, RecursionError, UnicodeError, ValidationError):
+        raise ValueError("configuration_schema") from None
+    bindings = payload["spec"]["configuration_repositories"]
+    identities = [row["binding_id"] for row in bindings]
+    matching = [
+        row
+        for row in bindings
+        if row["binding_id"] == expected_repository_binding_id
+        and row["environment_id"] == expected_environment_id
+    ]
+    if (
+        revision["repository_binding_id"] != expected_repository_binding_id
+        or policy["repository_binding_id"] != expected_repository_binding_id
+        or revision["environment_id"] != expected_environment_id
+        or policy["environment_id"] != expected_environment_id
+        or payload["metadata"]["name"] != expected_deployment_id
+        or len(identities) != len(set(identities))
+        or len(matching) != 1
+    ):
+        raise ValueError("configuration_scope")
+    payload_digest = _digest(raw_payload)
+    if revision["configuration_digest"] != payload_digest:
+        raise ValueError("configuration_binding")
+    keys: dict[str, str] = {}
+    for row in policy["trusted_keys"]:
+        _protected_key.check_cancelled(cancel_event)
+        digest, identity = row["public_key_digest"], row["signer_identity"]
+        if digest in keys and keys[digest] != identity:
+            raise ValueError("configuration_trust_policy")
+        keys[digest] = identity
+    try:
+        public_pem, key_digest = _protected_key.public_key(public_key_pem)
+    except ValueError:
+        raise ValueError("configuration_trust_key") from None
+    if keys.get(key_digest) != signer_identity:
+        raise ValueError("configuration_trust_policy")
+    try:
+        tool_digest = _protected_key.verify_blob(
+            cancel_event=cancel_event,
+            raw_blob=raw_revision,
+            bundle_bytes=bundle_bytes,
+            public_pem=public_pem,
+            key_digest=key_digest,
+            cosign_executable=cosign_executable,
+        )
+    except ValueError as error:
+        raise ValueError("configuration_" + str(error)) from None
+    except RuntimeError:
+        raise RuntimeError("configuration_verifier_unavailable") from None
+    _protected_key.check_cancelled(cancel_event)
+    return VerifiedConfigurationRevision(
+        revision_bytes=raw_revision,
+        payload_bytes=raw_payload,
+        revision_sha256=_digest(raw_revision),
+        payload_sha256=payload_digest,
+        schema_sha256=_digest(schema_bytes),
+        payload_schema_sha256=_digest(canonical_json(payload_schema)),
+        trust_policy_sha256=_digest(policy_bytes),
+        public_key_spki_sha256=key_digest,
+        bundle_sha256=_digest(bundle_bytes),
+        verifier_sha256=tool_digest,
+        repository_binding_id=expected_repository_binding_id,
+        environment_id=expected_environment_id,
+        deployment_id=expected_deployment_id,
+        signer_identity=signer_identity,
+    )
+
+
+def verify_and_assemble_configuration(
+    *,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+) -> VerifiedConfigurationAssembly:
+    """Verify and assemble original signed inputs without reference-closure claims."""
+    _protected_key.check_cancelled(cancel_event)
+    return _assemble_configuration(
+        cancel_event=cancel_event,
+        **{key: value for key, value in locals().items() if key != "cancel_event"},
+    )[0]
+
+
+def _capture_runtime_lock(*, cancel_event: threading.Event) -> bytes:
+    """Read only the ordinary-wheel resource; never discover a checkout lock."""
+    _protected_key.check_cancelled(cancel_event)
+    path = DATA / "agent-runtime.uv.lock"
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(descriptor, "rb") as stream:
+            before = os.fstat(stream.fileno())
+            if not stat.S_ISREG(before.st_mode) or not 0 < before.st_size <= _JSON_BYTES:
+                raise ValueError
+            content = stream.read(_JSON_BYTES + 1)
+            after = os.fstat(stream.fileno())
+            named = os.stat(path, follow_symlinks=False)
+
+        def identity(value):
+            return (
+                value.st_dev,
+                value.st_ino,
+                value.st_mode,
+                value.st_size,
+                value.st_mtime_ns,
+                value.st_ctime_ns,
+            )
+
+        if (
+            len(content) != before.st_size
+            or identity(before) != identity(after)
+            or identity(after) != identity(named)
+        ):
+            raise ValueError
+    except (OSError, ValueError):
+        raise ValueError("configuration_runtime_lock_resource") from None
+    _protected_key.check_cancelled(cancel_event)
+    return content
+
+
+def verify_configuration_references(
+    *,
+    raw_registry: bytes,
+    artifact_bytes_by_id: dict[str, bytes],
+    raw_permission_catalog: bytes,
+    raw_tenant_budget_policy: bytes,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+) -> VerifiedConfigurationReferences:
+    """Authenticate original references using the fixed internal schema capture."""
+    _protected_key.check_cancelled(cancel_event)
+    return _verify_configuration_references(
+        cancel_event=cancel_event,
+        **{key: value for key, value in locals().items() if key != "cancel_event"},
+    )[0]
+
+
+def _verify_configuration_references(
+    *,
+    raw_registry: bytes,
+    artifact_bytes_by_id: dict[str, bytes],
+    raw_permission_catalog: bytes,
+    raw_tenant_budget_policy: bytes,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+) -> tuple[VerifiedConfigurationReferences, tuple[dict, dict, bytes]]:
+    """Authenticate declarations, selected model/budget content and human vocabulary.
+
+    Registry bytes cannot substitute for either independent signature chain.
+    One captured schema serves assembly, registry, model and budget validation.
+    Exact model/catalog bytes are required; no retrieval or compatibility path.
+    The fixed packaged human catalog and runtime lock are captured before either
+    signature path; missing ordinary-wheel resources fail without a checkout fallback.
+    """
+    _protected_key.check_cancelled(cancel_event)
+    arguments = {
+        key: value
+        for key, value in locals().items()
+        if key
+        not in {
+            "cancel_event",
+            "raw_registry",
+            "artifact_bytes_by_id",
+            "raw_permission_catalog",
+            "raw_tenant_budget_policy",
+        }
+    }
+    if type(raw_registry) is not bytes or not 0 < len(raw_registry) <= _JSON_BYTES:
+        raise ValueError("configuration_references_bytes")
+    if (
+        type(raw_permission_catalog) is not bytes
+        or not 0 < len(raw_permission_catalog) <= _JSON_BYTES
+    ):
+        raise ValueError("configuration_human_permissions_bytes")
+    if (
+        type(raw_tenant_budget_policy) is not bytes
+        or not 0 < len(raw_tenant_budget_policy) <= _JSON_BYTES
+    ):
+        raise ValueError("configuration_tenant_budget_bytes")
+    artifacts = _snapshot_model_artifacts(artifact_bytes_by_id)
+    try:
+        with (DATA / "human-access.json").open("rb") as stream:
+            packaged_permission_catalog = stream.read(_JSON_BYTES + 1)
+    except OSError:
+        raise ValueError("configuration_human_permissions_resource") from None
+    if not 0 < len(packaged_permission_catalog) <= _JSON_BYTES:
+        raise ValueError("configuration_human_permissions_bytes")
+    runtime_lock_bytes = _capture_runtime_lock(
+        cancel_event=cancel_event,
+    )
+    assembly, snapshot = _assemble_configuration(cancel_event=cancel_event, **arguments)
+    references = _check_configuration_references(
+        profile_bytes=assembly.profile_bytes,
+        raw_manifest=assembly.release.manifest.manifest_bytes,
+        raw_registry=raw_registry,
+        schema_snapshot=snapshot,
+        expected_environment_id=assembly.configuration.environment_id,
+    )
+    model_artifacts = _check_model_artifacts(
+        artifacts=artifacts,
+        raw_manifest=assembly.release.manifest.manifest_bytes,
+        raw_registry=raw_registry,
+        references=references,
+        schema_snapshot=snapshot,
+        runtime_lock_bytes=runtime_lock_bytes,
+    )
+    human_permission_catalog = _check_human_permission_catalog(
+        profile_bytes=assembly.profile_bytes,
+        raw_manifest=assembly.release.manifest.manifest_bytes,
+        raw_permission_catalog=raw_permission_catalog,
+        packaged_permission_catalog=packaged_permission_catalog,
+        registry_artifact_id=references.registry_artifact_id,
+    )
+    tenant_budget_policy = _check_tenant_budget_policy(
+        profile_bytes=assembly.profile_bytes,
+        raw_manifest=assembly.release.manifest.manifest_bytes,
+        raw_tenant_budget_policy=raw_tenant_budget_policy,
+        schema_snapshot=snapshot,
+        expected_deployment_id=assembly.configuration.deployment_id,
+        registry_artifact_id=references.registry_artifact_id,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    return (
+        VerifiedConfigurationReferences(
+            assembly, references, model_artifacts, human_permission_catalog, tenant_budget_policy
+        ),
+        snapshot,
+    )
+
+
+def _assemble_configuration(
+    *,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+) -> tuple[VerifiedConfigurationAssembly, tuple[dict, dict, bytes]]:
+    """Verify both original trust chains and assemble a schema-bound profile.
+
+    Capture configuration validation schema once. The release verifier retains
+    its separate installed manifest-shape validation. No supplied schema or
+    caller-created verification record can replace either authentication path.
+    """
+    _protected_key.check_cancelled(cancel_event)
+    for value, limit in (
+        (raw_revision, _SMALL_BYTES),
+        (raw_payload, _JSON_BYTES),
+        (configuration_bundle_bytes, _JSON_BYTES),
+        (configuration_public_key_pem, _SMALL_BYTES),
+        (raw_manifest, _JSON_BYTES),
+        (release_bundle_bytes, _JSON_BYTES),
+        (release_public_key_pem, _SMALL_BYTES),
+        (packaging_catalog_bytes, _JSON_BYTES),
+        (deployment_catalog_bytes, _JSON_BYTES),
+    ):
+        _protected_key.check_cancelled(cancel_event)
+        if type(value) is not bytes or not 0 < len(value) <= limit:
+            raise ValueError("configuration_assembly_bytes")
+    # Detach every mutable boundary before either validation/verification path.
+    configuration_policy, _ = _bounded_policy(configuration_trust_policy)
+    release_policy, _ = _bounded_policy(release_trust_policy)
+    signature, _ = _bounded_policy(release_signature, limit=_SMALL_BYTES)
+    snapshot = _schemas()
+    configuration = _verify_configuration_revision(
+        cancel_event=cancel_event,
+        raw_revision=raw_revision,
+        raw_payload=raw_payload,
+        trust_policy=configuration_policy,
+        signer_identity=configuration_signer_identity,
+        expected_repository_binding_id=expected_repository_binding_id,
+        expected_environment_id=expected_environment_id,
+        expected_deployment_id=expected_deployment_id,
+        public_key_pem=configuration_public_key_pem,
+        bundle_bytes=configuration_bundle_bytes,
+        cosign_executable=cosign_executable,
+        _schema_snapshot=snapshot,
+    )
+    release = verify_release_inventory(
+        cancel_event=cancel_event,
+        raw_manifest=raw_manifest,
+        detached_signature=signature,
+        trust_policy=release_policy,
+        public_key_pem=release_public_key_pem,
+        bundle_bytes=release_bundle_bytes,
+        cosign_executable=cosign_executable,
+        packaging_catalog_bytes=packaging_catalog_bytes,
+        deployment_catalog_bytes=deployment_catalog_bytes,
+        configuration_schema_bytes=snapshot[2],
+    )
+    schema_digest = _digest(snapshot[2])
+    if not (schema_digest == configuration.schema_sha256 == release.configuration_schema_sha256):
+        raise ValueError("configuration_assembly_schema")
+    profile = strict_json(configuration.payload_bytes)
+    profile["spec"]["configuration_digest"] = configuration.payload_sha256
+    profile["spec"]["release_manifest_digest"] = release.manifest.manifest_sha256
+    try:
+        Draft202012Validator(
+            {**snapshot[0], "$ref": "#/$defs/DeploymentProfile"},
+            format_checker=FormatChecker(),
+        ).validate(profile)
+        agent_configuration_profile_policy(profile, schema=snapshot[0])
+        content = canonical_json(profile)
+    except (ValueError, TypeError, RecursionError, UnicodeError, ValidationError):
+        raise ValueError("configuration_assembly_profile") from None
+    if len(content) > _JSON_BYTES:
+        raise ValueError("configuration_assembly_bytes")
+    assembly = VerifiedConfigurationAssembly(
+        profile_bytes=content,
+        profile_sha256=_digest(content),
+        schema_sha256=schema_digest,
+        configuration=configuration,
+        release=release,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    return assembly, snapshot

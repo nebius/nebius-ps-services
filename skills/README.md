@@ -6,8 +6,13 @@ required for local software delivery.
 
 ## Local software delivery
 
-Use `$implement [request]` for ordinary brownfield changes in the current
-checkout. Its [coding guidance](implement/references/implementation-loop.md) is
+Before exiting an active Implement task, use `$implement --checkpoint` and wait
+for its safe-to-exit report. A new session resumes with `$implement --continue`
+from the same project; private handoffs retain native session identity, isolated
+worktrees, evidence and limits. No commit or background service is introduced.
+
+Use `$implement [request]` for ordinary brownfield changes in isolated Git
+worktrees. Keep the human checkout available for concurrent edits and commits. Its [coding guidance](implement/references/implementation-loop.md) is
 self-contained. Load engineering guidance only when the task needs it.
 All current skills and CI use retained owners. SDLC skill calls are rejected;
 shared Stop hooks do not resume archived work.
@@ -18,15 +23,29 @@ kept for reference, not as supported invocation instructions.
 
 Eight active task workers is a ceiling, not a required count. Dependencies,
 conflicting ownership and host resources determine useful parallelism. The lead
-owns integration and reports actual running work, completed checks and blockers.
+owns serial integration into its worktree, promptly reuses available workers for
+useful ready tasks within the open slice, and reports actual activity, completed checks and blockers.
+Each writing worker uses a separate worktree. Long checks freeze only their
+validation candidate. Delivery to the human checkout requires explicit authority.
 No SQLite installation, background scheduler, cloud fleet or user configuration
 is required. `continue` and `status` use the private lead checkpoint; they do not
-restart a retired runner.
+restart a retired runner. Each accepted combined slice is locally committed
+through the existing scoped commit owner, promoted to a clean persistent owned
+baseline, then its ephemeral worktrees/branches are safely retired before the
+next slice. Final human delivery and retirement of the task baseline remain
+separate. Unknown data or consumers hold cleanup; other-project work survives.
+
+Implement progress uses fresh host-local time and **Done, Workers, Active, Blockers, Next**, reusing the private
+checkpoint and existing acceptance evidence. Counts identify their scope and
+proof boundary; partial work and unknown totals stay explicit. Reports appear
+at meaningful milestones, on request and about every 30 minutes of active work,
+without a new tracker or runtime.
 
 Preserve dirty files, staging, branch changes, candidates, acceptance and consumed
 budgets. A one-off handoff first stops the old owner, then records retained
 evidence and outstanding work. Historical databases and journals remain evidence,
-not an automatic fallback. Commit and remote publication need their own authority.
+not an automatic fallback. Scoped local slice commits use accepted Implement
+authority; remote publication remains separately authorized.
 
 The session hook is report-only on supported events, with bounded safe text,
 staleness checks and sixty-second per-session deduplication. It never reconnects
@@ -155,7 +174,7 @@ measuring performance.
 | `scaffold-project` | Implicit allowed | Own repository topology, exact technology-to-unit binding, per-path routing, candidate validation, digest integrity, validation, and guarded scaffold apply after architecture approval. |
 | `shell-scripting` | Implicit allowed | Create, refactor, or review Bash automation with strict mode, safe argument parsing, idempotency, and readable CLI output. |
 | `system-design-rules` | Implicit allowed | Evaluate system designs, ADRs, architecture options, APIs, data ownership, reliability, security, observability, scale, cost, and team boundaries with a practical design checklist. |
-| `implement` | Explicit only | Use only when explicitly invoked to implement a current plan or scoped request through one lead with optional independent workers, focused checks and reviewed integration. Use --continue or status by project folder; not remote publication. |
+| `implement` | Explicit only | Use only when explicitly invoked to implement an accepted plan or request in isolated lead and worker worktrees, with focused checks and reviewed integration. Use continue or status by project folder; not remote publication. |
 | `implement-test` | Explicit only | Check standalone Implement source and optional installed parity; clean only an existing historical fixture when explicitly requested. |
 | `terraform` | Implicit allowed | Scaffold, standardize, or improve Terraform repositories and modules with state guidance, validation, security controls, examples, and CI. |
 | `troubleshoot` | Implicit allowed | Trace failures with bounded evidence and causal proof; report blocked state, safe errors, reviewable evidence, actual budget use and concrete operator actions. |
@@ -271,7 +290,7 @@ $implement
 
 $implement Add bounded retries to the accepted project scope.
 
-$implement --continue services/example-app
+$implement continue services/example-app
 
 $implement-test
 
@@ -725,16 +744,11 @@ needs, and open questions instead of treating principles as universal laws.
 
 ### `implement`
 
-Use `$implement [request]`, `$implement --continue [project-folder]` or
+Use `$implement [request]`, `$implement continue [project-folder]` or
 `$implement status [project-folder]`. The lead inspects existing code, selects
 a bounded change, implements directly or delegates independent scope, verifies,
-reviews and integrates before reassessing the full remaining accepted scope and
-executing the next ready authorized unit in the active session. Completing one
-feature does not end a broader request or require another continuation prompt.
-After verified integration, on resumption and before completion, assess task-related
-worktrees through the [safe cleanup procedure](implement/references/worktree-cleanup.md).
-Require exact ownership, quiescence and content/integration proof; retain uncertain
-candidates, branches and recovery evidence while continuing independent work.
+reviews and integrates into the owned lead worktree before continuing. Preserve
+the human checkout; use separate worker worktrees and frozen validation inputs.
 See the [entry](implement/SKILL.md)
 and [standalone procedure](implement/references/implementation-loop.md).
 Existing requirements and acceptance remain authoritative; an ordinary brownfield
@@ -1232,8 +1246,6 @@ through `merge-pr`. GitHub approval waits are visible and bounded to ten minutes
 `--resume` continues after timeout. An isolated clone tags the exact verified
 merge result, and the skill verifies the matching workflow and downloaded assets
 before reporting the release URL. See its [README](publish-release/README.md).
-Projects may opt into content-only version synchronization through a declared
-adapter; existing no-contract, SCM and enrolled release workflows are preserved.
 
 ### `python-project`
 
@@ -1678,7 +1690,13 @@ Reruns converge with rsync. Generated Python bytecode and `__pycache__` director
 are excluded from synchronization; existing destination caches are preserved.
 Unmanaged or other-source-owned skill folders are
 skipped. A local individual skill and its parent catalog count as the same
-source only when both resolve to the exact same physical skill directory.
+source when they resolve to the same skill directory or authenticated native
+Git worktrees of the same repository and relative source scope. Linked
+worktrees retain the primary source identity, including a newly authored skill
+whose directory does not yet exist in the human checkout. The installer never
+creates that missing baseline directory. Unregistered Git indirection and
+unrelated repositories cannot adopt managed destinations; registered repair
+worktrees retain their separate immutable-bundle admission guard.
 `Skip (existing unmanaged directory)` means the destination has no nonempty
 `.install-source-id` ownership marker. A separate copy installer can replace
 the directory and discard that marker even when the skill content still

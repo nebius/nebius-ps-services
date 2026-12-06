@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import os
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
+from ai_support import _protected_key
 from ai_support.contracts import strict_json
 from ai_support.release_artifacts import (
     VerifiedReleaseArtifacts,
@@ -43,6 +45,7 @@ def verify_release_evidence(
     payload_paths: dict[str, str],
     evidence_root: Path,
     evidence_paths: dict[str, str],
+    cancel_event: threading.Event,
 ) -> BoundReleaseEvidence:
     """Bind all declared evidence files after real manifest/catalog/payload checks.
 
@@ -50,6 +53,7 @@ def verify_release_evidence(
     references, but this function does not authenticate individual signatures,
     upstream issuers, qualification claims or their current policy applicability.
     """
+    _protected_key.check_cancelled(cancel_event)
     artifacts = verify_release_artifacts(
         raw_manifest=raw_manifest,
         detached_signature=detached_signature,
@@ -62,11 +66,13 @@ def verify_release_evidence(
         configuration_schema_bytes=configuration_schema_bytes,
         artifact_root=artifact_root,
         payload_paths=payload_paths,
+        cancel_event=cancel_event,
     )
     manifest = strict_json(artifacts.inventory.manifest.manifest_bytes)
     digests = {manifest["sbom_digest"]}
     reference_count = 1
     for artifact in manifest["artifacts"]:
+        _protected_key.check_cancelled(cancel_event)
         references = artifact["evidence"]
         if any(row["subject_digest"] != artifact["digest"] for row in references):
             raise ValueError("evidence_subject")
@@ -90,9 +96,11 @@ def verify_release_evidence(
         reference_count += len(references)
     files = None
     try:
-        files = _Payloads(evidence_root, evidence_paths)
+        files = _Payloads(evidence_root, evidence_paths, cancel_event=cancel_event)
         for digest in sorted(digests):
-            files.read(digest)
+            _protected_key.check_cancelled(cancel_event)
+            files.read(digest, cancel_event=cancel_event)
+        _protected_key.check_cancelled(cancel_event)
         return BoundReleaseEvidence(
             artifacts, tuple(sorted(files.sizes)), reference_count, files.total
         )

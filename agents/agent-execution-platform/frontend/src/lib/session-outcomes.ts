@@ -1,0 +1,475 @@
+import type { SessionView } from "./contracts";
+
+export type FederationUpload = {
+  readonly operation: symbol;
+  readonly generation: number | null;
+  readonly operationKey: string | null;
+};
+export type ModelCredentialTarget =
+  | { owner: "tenant"; connectionId: string }
+  | { owner: "project"; projectId: string; connectionId: string };
+export type ModelCredentialAttempt = Readonly<{
+  operation: symbol;
+  operationKey: string;
+  revision: number;
+  operationId: string | null;
+  state:
+    | "unconfirmed"
+    | "accepted"
+    | "reconciliation_required"
+    | "succeeded"
+    | "failed";
+}>;
+export type WorkspaceUploadAttempt = Readonly<{
+  operation: symbol;
+  operationKey: string;
+  intentDigest: string;
+  uploadId: string | null;
+  contentKey: string | null;
+  completionKey: string | null;
+  previousCompletionKey: string | null;
+  phase:
+    | "admitting"
+    | "admitted"
+    | "content_unknown"
+    | "uploaded"
+    | "completion_unknown"
+    | "scanning"
+    | "ready"
+    | "blocked"
+    | "expired";
+}>;
+export type WorkspacePublication = Readonly<{
+  operation: symbol;
+  operationKey: string;
+  expectedHead: string | null;
+  manifestDigest: string;
+}>;
+type OutcomeValues = {
+  federation: FederationUpload;
+  model: ModelCredentialAttempt;
+  "workspace-upload": WorkspaceUploadAttempt;
+  "workspace-publication": WorkspacePublication;
+};
+type Outcome = {
+  [K in keyof OutcomeValues]: { kind: K; value: OutcomeValues[K] };
+}[keyof OutcomeValues];
+
+export function opaqueKey(value: string): boolean {
+  return (
+    typeof value === "string" &&
+    value.length >= 16 &&
+    value.length <= 128 &&
+    !/[^A-Za-z0-9_-]/.test(value)
+  );
+}
+export function opaqueIdentity(value: string): boolean {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    Array.from(value).length <= 512 &&
+    value !== "." &&
+    value !== ".." &&
+    !/[\\/\u0000-\u001f\u007f]/.test(value) &&
+    !Array.from(value).some((c) => {
+      const point = c.codePointAt(0)!;
+      return point >= 0xd800 && point <= 0xdfff;
+    })
+  );
+}
+function digest(value: string): boolean {
+  return (
+    typeof value === "string" && value.length === 64 && !/[^a-f0-9]/.test(value)
+  );
+}
+
+/** Closed, in-memory outcomes. File bytes, credentials and retry bodies never enter it. */
+export function createOutcomeRegistry(session: () => SessionView | null) {
+  const records = new Map<string, Outcome>();
+  const listeners = new Set<() => void>();
+  function notify() {
+    for (const listener of listeners) listener();
+  }
+  function subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }
+  function base(): [SessionView, string, string] | null {
+    const current = session();
+    return current?.access_state === "active" &&
+      current.principal_id &&
+      current.tenant_id
+      ? [current, current.principal_id, current.tenant_id]
+      : null;
+  }
+  function federationScope(provider: string): string | null {
+    const active = base();
+    return active &&
+      opaqueIdentity(provider) &&
+      active[0].governance_permissions.includes("tenant.federation.manage")
+      ? JSON.stringify(["federation", active[1], active[2], provider])
+      : null;
+  }
+  function modelScope(target: ModelCredentialTarget): string | null {
+    const active = base();
+    if (!active || !opaqueIdentity(target.connectionId)) return null;
+    const [current, principal, tenant] = active;
+    if (target.owner === "tenant") {
+      if (!current.governance_permissions.includes("tenant.credentials.manage"))
+        return null;
+      return JSON.stringify([
+        "model",
+        principal,
+        tenant,
+        "tenant",
+        null,
+        target.connectionId,
+      ]);
+    }
+    if (
+      !opaqueIdentity(target.projectId) ||
+      current.project_permissions?.application_project_id !==
+        target.projectId ||
+      !current.project_permissions.permissions.includes(
+        "project.credentials.manage",
+      )
+    )
+      return null;
+    return JSON.stringify([
+      "model",
+      principal,
+      tenant,
+      "project",
+      target.projectId,
+      target.connectionId,
+    ]);
+  }
+  function workspaceScope(
+    workspace: string,
+    kind: "workspace-upload" | "workspace-publication",
+    write = false,
+  ): string | null {
+    const active = base();
+    const project = active?.[0].project_permissions;
+    if (
+      !active ||
+      !project ||
+      !opaqueIdentity(workspace) ||
+      !project.permissions.includes("project.workspaces.read") ||
+      (write && !project.permissions.includes("project.workspaces.write"))
+    )
+      return null;
+    return JSON.stringify([
+      kind,
+      active[1],
+      active[2],
+      project.application_project_id,
+      workspace,
+    ]);
+  }
+  function get<K extends keyof OutcomeValues>(
+    scope: string | null,
+    kind: K,
+  ): OutcomeValues[K] | null {
+    const value = scope === null ? undefined : records.get(scope);
+    return value?.kind === kind ? (value.value as OutcomeValues[K]) : null;
+  }
+  return {
+    notify,
+    clear() {
+      records.clear();
+      notify();
+    },
+    subscribeFederationUploads: subscribe,
+    federationUpload(provider: string) {
+      return get(federationScope(provider), "federation");
+    },
+    beginFederationUpload(
+      provider: string,
+      operationKey: string | null,
+    ): FederationUpload {
+      const scope = federationScope(provider);
+      if (
+        scope === null ||
+        records.has(scope) ||
+        (operationKey !== null && !opaqueKey(operationKey))
+      )
+        throw new Error("Resolve the previous credential submission first");
+      const value = Object.freeze({
+        operation: Symbol(),
+        generation: null,
+        operationKey,
+      });
+      records.set(scope, { kind: "federation", value });
+      notify();
+      return value;
+    },
+    recordFederationGeneration(
+      provider: string,
+      operation: symbol,
+      generation: number,
+    ) {
+      const scope = federationScope(provider),
+        value = get(scope, "federation");
+      if (
+        scope === null ||
+        !value ||
+        value.operation !== operation ||
+        !Number.isSafeInteger(generation) ||
+        generation <= 0 ||
+        (value.generation !== null && value.generation !== generation)
+      )
+        return;
+      records.set(scope, {
+        kind: "federation",
+        value: Object.freeze({ ...value, generation }),
+      });
+      notify();
+    },
+    resolveFederationUpload(provider: string, operation: symbol) {
+      const scope = federationScope(provider);
+      if (scope !== null && get(scope, "federation")?.operation === operation) {
+        records.delete(scope);
+        notify();
+      }
+    },
+    subscribeModelCredentialAttempts: subscribe,
+    modelCredentialAttempt(target: ModelCredentialTarget) {
+      return get(modelScope(target), "model");
+    },
+    beginModelCredentialAttempt(
+      target: ModelCredentialTarget,
+      operationKey: string,
+      revision: number,
+    ): ModelCredentialAttempt {
+      const scope = modelScope(target);
+      if (
+        scope === null ||
+        records.has(scope) ||
+        !opaqueKey(operationKey) ||
+        !Number.isSafeInteger(revision) ||
+        revision <= 0
+      )
+        throw new Error("Resolve the previous credential submission first");
+      const value: ModelCredentialAttempt = Object.freeze({
+        operation: Symbol(),
+        operationKey,
+        revision,
+        operationId: null,
+        state: "unconfirmed",
+      });
+      records.set(scope, { kind: "model", value });
+      notify();
+      return value;
+    },
+    recordModelCredentialOperation(
+      target: ModelCredentialTarget,
+      operation: symbol,
+      update: {
+        operationId: string;
+        state: Exclude<ModelCredentialAttempt["state"], "unconfirmed">;
+      },
+    ) {
+      const scope = modelScope(target),
+        value = get(scope, "model");
+      if (
+        scope === null ||
+        !value ||
+        value.operation !== operation ||
+        !opaqueIdentity(update.operationId) ||
+        ![
+          "accepted",
+          "reconciliation_required",
+          "succeeded",
+          "failed",
+        ].includes(update.state) ||
+        (value.operationId !== null &&
+          value.operationId !== update.operationId) ||
+        (["succeeded", "failed"].includes(value.state) &&
+          value.state !== update.state) ||
+        (value.state === "reconciliation_required" &&
+          update.state === "accepted")
+      )
+        return;
+      records.set(scope, {
+        kind: "model",
+        value: Object.freeze({
+          ...value,
+          operationId: update.operationId,
+          state: update.state,
+        }),
+      });
+      notify();
+    },
+    subscribeWorkspaceFiles: subscribe,
+    workspaceUpload(workspace: string) {
+      return get(
+        workspaceScope(workspace, "workspace-upload"),
+        "workspace-upload",
+      );
+    },
+    beginWorkspaceUpload(
+      workspace: string,
+      operationKey: string,
+      intentDigest: string,
+    ): WorkspaceUploadAttempt {
+      const scope = workspaceScope(workspace, "workspace-upload", true);
+      if (
+        scope === null ||
+        records.has(scope) ||
+        !opaqueKey(operationKey) ||
+        !digest(intentDigest) ||
+        get(
+          workspaceScope(workspace, "workspace-publication"),
+          "workspace-publication",
+        )
+      )
+        throw new Error("Resolve the previous file operation first");
+      const value: WorkspaceUploadAttempt = Object.freeze({
+        operation: Symbol(),
+        operationKey,
+        intentDigest,
+        uploadId: null,
+        contentKey: null,
+        completionKey: null,
+        previousCompletionKey: null,
+        phase: "admitting",
+      });
+      records.set(scope, { kind: "workspace-upload", value });
+      notify();
+      return value;
+    },
+    recordWorkspaceUpload(
+      workspace: string,
+      operation: symbol,
+      update: {
+        uploadId: string;
+        phase: WorkspaceUploadAttempt["phase"];
+        contentKey?: string;
+        completionKey?: string;
+        receiptKey?: string;
+        observed?: true;
+      },
+    ) {
+      const scope = workspaceScope(workspace, "workspace-upload"),
+        value = get(scope, "workspace-upload");
+      if (
+        scope === null ||
+        !value ||
+        value.operation !== operation ||
+        !opaqueIdentity(update.uploadId) ||
+        (value.uploadId !== null && value.uploadId !== update.uploadId) ||
+        (update.contentKey !== undefined &&
+          (!opaqueKey(update.contentKey) ||
+            (value.contentKey !== null &&
+              value.contentKey !== update.contentKey))) ||
+        (update.completionKey !== undefined &&
+          (!opaqueKey(update.completionKey) ||
+            (value.completionKey !== null &&
+              value.completionKey !== update.completionKey &&
+              !(
+                ["scanning", "uploaded"].includes(value.phase) &&
+                update.phase === "completion_unknown"
+              )))) ||
+        (update.phase === "scanning" &&
+          update.observed !== true &&
+          (value.completionKey === null ||
+            update.receiptKey !== value.completionKey)) ||
+        (["ready", "blocked", "expired"].includes(value.phase) &&
+          update.phase !== value.phase &&
+          !(value.phase === "ready" && update.phase === "expired")) ||
+        (value.phase !== "admitting" && update.phase === "admitting") ||
+        ([
+          "content_unknown",
+          "uploaded",
+          "completion_unknown",
+          "scanning",
+        ].includes(value.phase) &&
+          update.phase === "admitted") ||
+        (value.phase === "completion_unknown" &&
+          (update.phase === "content_unknown" ||
+            (update.phase === "uploaded" && update.observed !== true)))
+      )
+        return;
+      records.set(scope, {
+        kind: "workspace-upload",
+        value: Object.freeze({
+          ...value,
+          uploadId: update.uploadId,
+          phase: update.phase,
+          contentKey: update.contentKey ?? value.contentKey,
+          completionKey: update.completionKey ?? value.completionKey,
+          previousCompletionKey:
+            update.completionKey !== undefined &&
+            update.completionKey !== value.completionKey
+              ? value.completionKey
+              : value.previousCompletionKey,
+        }),
+      });
+      notify();
+    },
+    resolveWorkspaceUpload(
+      workspace: string,
+      operation: symbol,
+      reason: "rejected" | "published" | "terminal",
+    ) {
+      const scope = workspaceScope(workspace, "workspace-upload"),
+        value = get(scope, "workspace-upload");
+      if (
+        scope === null ||
+        !value ||
+        value.operation !== operation ||
+        !(
+          (reason === "rejected" && value.phase === "admitting") ||
+          (reason === "published" && value.phase === "ready") ||
+          (reason === "terminal" &&
+            ["blocked", "expired"].includes(value.phase))
+        )
+      )
+        return;
+      records.delete(scope);
+      notify();
+    },
+    workspacePublication(workspace: string) {
+      return get(
+        workspaceScope(workspace, "workspace-publication"),
+        "workspace-publication",
+      );
+    },
+    beginWorkspacePublication(
+      workspace: string,
+      operationKey: string,
+      expectedHead: string | null,
+      manifestDigest: string,
+    ): WorkspacePublication {
+      const scope = workspaceScope(workspace, "workspace-publication", true);
+      if (
+        scope === null ||
+        records.has(scope) ||
+        !opaqueKey(operationKey) ||
+        !digest(manifestDigest) ||
+        (expectedHead !== null && !opaqueIdentity(expectedHead))
+      )
+        throw new Error("Resolve the previous revision first");
+      const value = Object.freeze({
+        operation: Symbol(),
+        operationKey,
+        expectedHead,
+        manifestDigest,
+      });
+      records.set(scope, { kind: "workspace-publication", value });
+      notify();
+      return value;
+    },
+    resolveWorkspacePublication(workspace: string, operation: symbol) {
+      const scope = workspaceScope(workspace, "workspace-publication"),
+        value = get(scope, "workspace-publication");
+      if (scope !== null && value?.operation === operation) {
+        records.delete(scope);
+        notify();
+      }
+    },
+  };
+}

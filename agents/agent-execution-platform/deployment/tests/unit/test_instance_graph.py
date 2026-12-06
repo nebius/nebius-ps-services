@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from aep_deployment.selection import compile_selection
+from aep_deployment.instance_bindings import compile_selection
 
 ROOT = Path(__file__).resolve().parents[3]
 CONTRACTS = ROOT / "docs/contracts"
@@ -49,6 +49,10 @@ def fixture(*, sites=False, self_hosted=False, optional=False):
         ]
     workloads = json.loads(packaging)["workloads"]
     if optional:
+        from tests.unit.test_workload_selection import diagnostic
+
+        for server in ("grafana", "victoriametrics"):
+            diagnostic({"profile": profile}, server)
         spec["installation"]["enabled_optional_workload_ids"].extend(
             row["id"]
             for row in workloads

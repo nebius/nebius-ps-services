@@ -1,9 +1,10 @@
-"""Durable agent revisions and disable over the transaction and authority owners."""
+"""Durable draft revisions over the application's transaction and authority owners."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import UTC, datetime
 from urllib.parse import quote
 
@@ -11,13 +12,15 @@ from fastapi import Request
 from psycopg.types.json import Jsonb
 from starlette.concurrency import run_in_threadpool
 
+from ai_support.agents.validation import check_configuration
 from ai_support.contracts import canonical_json
-from ai_support.domain import fail, identifier
+from ai_support.domain import CurrentAuthorityError, fail, identifier
 from ai_support.pagination import Page
 from ai_support.specialist_contracts import SpecialistContractError, SpecialistContracts
 
 # Leave room for page framing and the bounded continuation token.
 PAGE_BYTES = 1024 * 1024 - 2048
+MAX_REVISION = 2**53 - 1
 
 
 def wire_size(value):
@@ -28,6 +31,11 @@ def wire_size(value):
 
 def validate_identity(identity):
     if not 1 <= len(identity) <= 512 or "\x00" in identity:
+        fail(422)
+
+
+def validate_revision(revision):
+    if type(revision) is not int or not 1 <= revision <= MAX_REVISION:
         fail(422)
 
 
@@ -46,6 +54,7 @@ def validate_draft(settings, catalog):
     if not settings["name"].strip() or not settings["instructions"].strip():
         fail(422)
     if settings["profile"] is not None:
+        validate_revision(settings["profile"]["revision"])
         try:
             profile = catalog.profile(settings["profile"])
         except SpecialistContractError:
@@ -131,6 +140,67 @@ class AgentDrafts:
                 used += size
         return page.response(rows)
 
+    def validate(self, body, identity, candidate, fresh):
+        row = self.db.execute(
+            self.select() + "AND h.agent_definition_id=%s FOR UPDATE OF h",
+            (self.tenant, self.project, identity),
+        ).fetchone()
+        fresh()
+        if row is None:
+            fail(404)
+        record = self.record(row)
+        if (
+            record["revision"] != body["expected_revision"]
+            or record["candidate_digest"] != body["candidate_digest"]
+            or record["state"] not in {"draft", "validated"}
+            or record["active_revision"] == record["revision"]
+        ):
+            fail(409)
+        check = check_configuration(record["settings"], candidate)
+        check.update(
+            tenant_id=self.tenant,
+            application_project_id=self.project,
+            agent_definition_id=identity,
+            revision=record["revision"],
+            candidate_digest=record["candidate_digest"],
+        )
+        record.update(state=check["outcome"], blocking_codes=check["blocking_codes"])
+        self.domain.registry.validate("AgentDefinition", record)
+        if wire_size(record) > PAGE_BYTES or len(canonical_json(check)) > 32768:
+            fail(413)
+        fresh()
+        self.db.execute(
+            "UPDATE aep.agent_definition_heads SET state=%s,blocking_codes=%s "
+            "WHERE tenant_id=%s AND application_project_id=%s AND agent_definition_id=%s",
+            (record["state"], Jsonb(record["blocking_codes"]), self.tenant, self.project, identity),
+        )
+        return 200, {"record": record, "check": check}, self.location(identity)
+
+    def refuse_activation(self, body, identity, candidate, fresh):
+        """Check the exact saved head without treating diagnostics as authority."""
+        row = self.db.execute(
+            self.select() + "AND h.agent_definition_id=%s FOR UPDATE OF h",
+            (self.tenant, self.project, identity),
+        ).fetchone()
+        fresh()
+        if row is None:
+            fail(404)
+        record = self.record(row)
+        if (
+            record["revision"] != body["expected_revision"]
+            or record["candidate_digest"] != body["candidate_digest"]
+            or record["state"] not in {"draft", "validated"}
+            or record["active_revision"] == record["revision"]
+        ):
+            fail(409)
+        # Reuse the bounded configuration checker, but do not persist diagnostics
+        # here. Current model/installation/capability activation authority has no
+        # positive producer yet; even an empty check or saved validated row is
+        # insufficient. Failure rolls back without an activation receipt.
+        check_configuration(record["settings"], candidate)
+        fresh()
+        fail(409)
+
     def save(self, body, identity=None):
         settings = body["settings"]
         revision, active = 1, None
@@ -143,7 +213,7 @@ class AgentDrafts:
             ).fetchone()
             if row is None:
                 fail(404)
-            if row[0] != body["expected_revision"]:
+            if row[0] != body["expected_revision"] or row[0] >= MAX_REVISION:
                 fail(409)
             revision, active = row[0] + 1, row[1]
         else:
@@ -203,13 +273,14 @@ class AgentDrafts:
             )
         return (201 if revision == 1 else 200), record, self.location(identity)
 
-    def disable(self, body, identity):
+    def disable(self, body, identity, fresh):
         row = self.db.execute(
             "SELECT revision FROM aep.agent_definition_heads "
             "WHERE tenant_id=%s AND application_project_id=%s AND agent_definition_id=%s "
             "FOR UPDATE",
             (self.tenant, self.project, identity),
         ).fetchone()
+        fresh()
         if row is None:
             fail(404)
         if row[0] != body["expected_revision"]:
@@ -226,6 +297,7 @@ class AgentDrafts:
             fail(409)
         record.update(state="disabled", active_revision=None, blocking_codes=["agent_disabled"])
         self.domain.registry.validate("AgentDefinition", record)
+        fresh()
         self.db.execute(
             "UPDATE aep.agent_definition_heads SET state='disabled',active_revision=NULL,"
             "blocking_codes=%s WHERE tenant_id=%s AND application_project_id=%s "
@@ -235,7 +307,9 @@ class AgentDrafts:
         return 200, record, self.location(identity)
 
 
-def install_routes(app, domain, *, body, query, output, admitted_response, origin):
+def install_routes(
+    app, domain, *, body, query, output, admitted_response, origin, validation_candidate=None
+):
     catalog = SpecialistContracts()
     base = "/v1/tenants/{tenant_id}/projects/{application_project_id}/agents"
 
@@ -275,6 +349,7 @@ def install_routes(app, domain, *, body, query, output, admitted_response, origi
             key = domain.mutation(request, session, "project.agents.manage", origin)
             if identity is not None:
                 validate_identity(identity)
+                validate_revision(value["expected_revision"])
             validate_draft(value["settings"], catalog)
             service = AgentDrafts(db, domain, session, project)
             result = domain.admitted(
@@ -303,10 +378,133 @@ def install_routes(app, domain, *, body, query, output, admitted_response, origi
     async def revise(request: Request, tenant_id: str, application_project_id: str, id: str):
         return await save(request, tenant_id, application_project_id, id)
 
-    def disable_transaction(request, tenant, project, value, identity):
-        with domain.session(request, project, tenant, content=True) as (db, session, _):
+    def validate_transaction(request, tenant, project, identity, value):
+        with domain.session_context(request, project, tenant, content=True) as context:
+            db, session = context.db, context.view
             key = domain.mutation(request, session, "project.agents.manage", origin)
             validate_identity(identity)
+            validate_revision(value["expected_revision"])
+            if (
+                type(value["candidate_digest"]) is not str
+                or re.fullmatch(r"[a-f0-9]{64}", value["candidate_digest"]) is None
+            ):
+                fail(422)
+
+            def fresh():
+                try:
+                    current = domain.current_project_authority(
+                        db,
+                        tenant,
+                        context.authority.current_session.session_id,
+                        project,
+                        content=True,
+                    )
+                except CurrentAuthorityError as error:
+                    fail(error.status)
+                if "project.agents.manage" not in current.project_permissions:
+                    fail(403)
+
+            service = AgentDrafts(db, domain, session, project)
+            status, envelope, location, expires = domain.admitted(
+                db,
+                session,
+                key,
+                "validate_project_agent",
+                request.url.path,
+                value,
+                lambda _: service.validate(value, identity, validation_candidate, fresh),
+                validate_after_lock=fresh,
+            )
+            # The stored envelope remains private on both first admission and replay.
+            if type(envelope) is not dict or set(envelope) != {"record", "check"}:
+                fail(500)
+            domain.registry.validate("AgentDefinition", envelope["record"])
+            fresh()
+            result = status, envelope["record"], location, expires
+        return admitted_response(result)
+
+    @app.post(base + "/{id}/validate", operation_id="validate_project_agent")
+    async def validate(request: Request, tenant_id: str, application_project_id: str, id: str):
+        query(request)
+        value = await body(request, "AgentDefinitionCommand")
+        return await run_in_threadpool(
+            validate_transaction, request, tenant_id, application_project_id, id, value
+        )
+
+    def activate_transaction(request, tenant, project, identity, value):
+        with domain.session_context(request, project, tenant, content=True) as context:
+            db, session = context.db, context.view
+            key = domain.mutation(request, session, "project.agents.manage", origin)
+            validate_identity(identity)
+            validate_revision(value["expected_revision"])
+            if (
+                type(value["candidate_digest"]) is not str
+                or re.fullmatch(r"[a-f0-9]{64}", value["candidate_digest"]) is None
+            ):
+                fail(422)
+
+            def fresh():
+                try:
+                    current = domain.current_project_authority(
+                        db,
+                        tenant,
+                        context.authority.current_session.session_id,
+                        project,
+                        content=True,
+                    )
+                except CurrentAuthorityError as error:
+                    fail(error.status)
+                if "project.agents.manage" not in current.project_permissions:
+                    fail(403)
+
+            service = AgentDrafts(db, domain, session, project)
+            result = domain.admitted(
+                db,
+                session,
+                key,
+                "activate_project_agent",
+                request.url.path,
+                value,
+                lambda _: service.refuse_activation(value, identity, validation_candidate, fresh),
+                validate_after_lock=fresh,
+            )
+            fresh()
+        return admitted_response(result)
+
+    @app.post(base + "/{id}/activate", operation_id="activate_project_agent")
+    async def activate(request: Request, tenant_id: str, application_project_id: str, id: str):
+        query(request)
+        value = await body(request, "AgentDefinitionCommand")
+        return await run_in_threadpool(
+            activate_transaction, request, tenant_id, application_project_id, id, value
+        )
+
+    def disable_transaction(request, tenant, project, identity, value):
+        with domain.session_context(request, project, tenant, content=True) as context:
+            db, session = context.db, context.view
+            key = domain.mutation(request, session, "project.agents.manage", origin)
+            validate_identity(identity)
+            validate_revision(value["expected_revision"])
+            if (
+                type(value["candidate_digest"]) is not str
+                or re.fullmatch(r"[a-f0-9]{64}", value["candidate_digest"]) is None
+            ):
+                fail(422)
+
+            def fresh():
+                try:
+                    current = domain.current_project_authority(
+                        db,
+                        tenant,
+                        context.authority.current_session.session_id,
+                        project,
+                        content=True,
+                    )
+                except CurrentAuthorityError as error:
+                    fail(error.status)
+                if "project.agents.manage" not in current.project_permissions:
+                    fail(403)
+
             service = AgentDrafts(db, domain, session, project)
             result = domain.admitted(
                 db,
@@ -315,8 +513,10 @@ def install_routes(app, domain, *, body, query, output, admitted_response, origi
                 "disable_project_agent",
                 request.url.path,
                 value,
-                lambda _: service.disable(value, identity),
+                lambda _: service.disable(value, identity, fresh),
+                validate_after_lock=fresh,
             )
+            fresh()
         return admitted_response(result)
 
     @app.post(base + "/{id}/disable", operation_id="disable_project_agent")
@@ -324,5 +524,5 @@ def install_routes(app, domain, *, body, query, output, admitted_response, origi
         query(request)
         value = await body(request, "AgentDefinitionCommand")
         return await run_in_threadpool(
-            disable_transaction, request, tenant_id, application_project_id, value, id
+            disable_transaction, request, tenant_id, application_project_id, id, value
         )

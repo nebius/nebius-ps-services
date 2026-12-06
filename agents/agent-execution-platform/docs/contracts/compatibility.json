@@ -9,7 +9,7 @@
     "PostgreSQL engine, pgvector extension, CNPG operator/chart, Barman plugin/certificate dependency",
     "PgBouncer/psycopg/libpq and pooling settings",
     "Redis server, Sentinel, chart and client",
-    "Helm/Helmfile/deployment runner",
+    "Exact Helm and Flux delivery interfaces and bundled finite product lifecycle runner",
     "model routes and provider revisions",
     "prompts, roles, skill bundle and mandatory reference closure",
     "MCP transport/protocol/tool schemas and credential profile",

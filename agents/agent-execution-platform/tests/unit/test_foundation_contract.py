@@ -8,6 +8,7 @@ import copy
 import hashlib
 import importlib
 import json
+import threading
 from pathlib import Path
 
 import pytest
@@ -146,6 +147,36 @@ def test_canonical_schema_files_are_the_registry_authority():
     assert set(definition["required"]) == set(budget_policy())
 
 
+@pytest.mark.parametrize("principal_type", ["tenant_user", "local_operator"])
+def test_session_tenant_slug_is_required_and_matches_principal_variant(principal_type):
+    registry = importlib.import_module("ai_support.contracts").ContractRegistry(CONTRACTS)
+    fixtures = json.loads((CONTRACTS / "fixtures/domain.json").read_text())["fixtures"]
+    value = copy.deepcopy(
+        next(row["value"] for row in fixtures if row["name"] == "SessionView-valid")
+    )
+    value["principal_type"] = principal_type
+    if principal_type == "local_operator":
+        value.update(
+            tenant_id=None,
+            tenant_slug=None,
+            tenant_display_name=None,
+            authentication_method="local_password_mfa",
+            access_state="platform",
+            identity_provider_id=None,
+            project_permissions=None,
+        )
+    else:
+        assert value["tenant_slug"] != value["tenant_id"]
+    assert registry.validate("SessionView", value) == value
+    missing = copy.deepcopy(value)
+    del missing["tenant_slug"]
+    with pytest.raises(ValueError):
+        registry.validate("SessionView", missing)
+    for slug in [None, "", "Bad slug"] if principal_type == "tenant_user" else ["tenant-slug"]:
+        with pytest.raises(ValueError):
+            registry.validate("SessionView", {**value, "tenant_slug": slug})
+
+
 def role_inputs():
     return (
         json.loads((CONTRACTS / "capabilities.json").read_text()),
@@ -280,6 +311,7 @@ def test_role_file_consumer_controls_after_unit_only_verified_seam(tmp_path, mon
     arguments = role_artifact_inputs(tmp_path)
     original_raw = arguments["raw_manifest"]
     seen = []
+    cancel_event = threading.Event()
 
     def unit_only_verified_manifest(**supplied):
         seen.append(supplied)
@@ -307,7 +339,7 @@ def test_role_file_consumer_controls_after_unit_only_verified_seam(tmp_path, mon
     elif case == "oversize":
         (tmp_path / "SKILL.md").write_bytes(b"x" * (4 * 1024 * 1024 + 1))
     if case == "valid":
-        result = module.verify_role_artifact(**arguments)
+        result = module.verify_role_artifact(**arguments, cancel_event=cancel_event)
         assert (
             result["artifact_digest"]
             == hashlib.sha256((tmp_path / "SKILL.md").read_bytes()).hexdigest()
@@ -317,12 +349,13 @@ def test_role_file_consumer_controls_after_unit_only_verified_seam(tmp_path, mon
         assert result["qualified_for_runtime"] is False
     else:
         with pytest.raises(ValueError):
-            module.verify_role_artifact(**arguments)
+            module.verify_role_artifact(**arguments, cancel_event=cancel_event)
     expected = {
         key: value
         for key, value in arguments.items()
         if key not in {"artifact_root", "relative_path", "artifact_id"}
     }
+    assert len(seen) == 1 and seen[0].pop("cancel_event") is cancel_event
     assert seen == [expected]
     assert seen[0]["raw_manifest"] is arguments["raw_manifest"]
 
@@ -353,7 +386,7 @@ def test_role_artifact_requires_canonical_trust_before_file_access(tmp_path, cas
     if case == "policy_missing":
         del arguments["trust_policy"]
         with pytest.raises(TypeError):
-            module.verify_role_artifact(**arguments)
+            module.verify_role_artifact(**arguments, cancel_event=threading.Event())
         return
     if case == "key_revoked":
         arguments["trust_policy"]["trusted_keys"][0]["public_key_digest"] = "0" * 64
@@ -368,7 +401,7 @@ def test_role_artifact_requires_canonical_trust_before_file_access(tmp_path, cas
         arguments["raw_manifest"] += b"\n"
         error = "release_binding"
     with pytest.raises(ValueError, match=error):
-        module.verify_role_artifact(**arguments)
+        module.verify_role_artifact(**arguments, cancel_event=threading.Event())
 
 
 def test_role_artifact_rejects_obsolete_mapping_and_raw_signature_interface(tmp_path):
@@ -377,7 +410,7 @@ def test_role_artifact_rejects_obsolete_mapping_and_raw_signature_interface(tmp_
     arguments["release_manifest"] = json.loads(arguments.pop("raw_manifest"))
     arguments["signature"] = b"obsolete raw signature"
     with pytest.raises(TypeError):
-        module.verify_role_artifact(**arguments)
+        module.verify_role_artifact(**arguments, cancel_event=threading.Event())
 
 
 def test_role_artifact_composes_real_cosign_verification(tmp_path):
@@ -484,7 +517,7 @@ def test_role_artifact_composes_real_cosign_verification(tmp_path):
         },
     )
     consumer = importlib.import_module("ai_support.configuration").verify_role_artifact
-    result = consumer(**arguments)
+    result = consumer(**arguments, cancel_event=threading.Event())
     assert (
         result["artifact_digest"]
         == hashlib.sha256((tmp_path / "SKILL.md").read_bytes()).hexdigest()
@@ -493,10 +526,10 @@ def test_role_artifact_composes_real_cosign_verification(tmp_path):
     assert result["qualified_for_runtime"] is False
     (tmp_path / "SKILL.md").write_bytes(b"changed after signing")
     with pytest.raises(ValueError, match="Artifact digest differs"):
-        consumer(**arguments)
+        consumer(**arguments, cancel_event=threading.Event())
     arguments["trust_policy"]["trusted_keys"][0]["public_key_digest"] = "0" * 64
     with pytest.raises(ValueError, match="release_trust_policy"):
-        consumer(**arguments)
+        consumer(**arguments, cancel_event=threading.Event())
 
 
 def tool_definition():
@@ -538,3 +571,31 @@ def test_tool_compiler_rejects_duplicate_native_names_and_ids():
             compiler([first, second])
     with pytest.raises(ValueError):
         compiler([{**first, "effect_class": "effect"}])
+
+
+@pytest.mark.parametrize("second_server", ["other-server", None])
+def test_tool_compiler_allows_equal_names_in_distinct_server_namespaces(second_server):
+    compiler = importlib.import_module("ai_support.configuration").compile_tool_definitions
+    first = {**tool_definition(), "kind": "mcp", "server_id": "first-server"}
+    second = {
+        **tool_definition(),
+        "tool_id": "second-tool",
+        "kind": "mcp" if second_server else "domain",
+        "server_id": second_server,
+    }
+    result = compiler([first, second])
+    assert result == {"tools": [first, second], "qualified_for_runtime": False}
+
+
+def test_tool_compiler_rejects_duplicate_names_within_one_mcp_server():
+    compiler = importlib.import_module("ai_support.configuration").compile_tool_definitions
+    first = {**tool_definition(), "kind": "mcp", "server_id": "same-server"}
+    with pytest.raises(ValueError):
+        compiler([first, {**first, "tool_id": "second-tool"}])
+
+
+def test_tool_compiler_keeps_tool_ids_unique_across_server_namespaces():
+    compiler = importlib.import_module("ai_support.configuration").compile_tool_definitions
+    first = {**tool_definition(), "kind": "mcp", "server_id": "first-server"}
+    with pytest.raises(ValueError):
+        compiler([first, {**first, "server_id": "second-server"}])

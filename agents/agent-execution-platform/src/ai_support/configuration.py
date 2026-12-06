@@ -6,16 +6,32 @@ import hashlib
 import json
 import os
 import stat
+import threading
 from pathlib import PurePosixPath
 
 from jsonschema import Draft202012Validator, ValidationError
 
+from ai_support import _protected_key
+from ai_support.configuration_project_models import _check_project_model_publications
 from ai_support.contracts import DATA, ContractRegistry, canonical_json, strict_json
 from ai_support.release_manifest import verify_release_manifest
 
 
 def compile_tenant_budget(policy):
     ContractRegistry().validate("TenantBudgetPolicy", policy)
+    _tenant_budget_policy(policy)
+    return {
+        "revision": policy["revision"],
+        "policy_sha256": hashlib.sha256(canonical_json(policy)).hexdigest(),
+        "policy": json.loads(canonical_json(policy)),
+        "qualified_for_runtime": False,
+    }
+
+
+def _tenant_budget_policy(policy) -> None:
+    """Shared semantics after the owning entry point validates its schema."""
+    if type(policy["revision"]) is not int or not 1 <= policy["revision"] <= 2**53 - 1:
+        raise ValueError("Exact positive safe integer budget revision required")
     dimensions = {
         "tokens",
         "tool_calls",
@@ -31,8 +47,8 @@ def compile_tenant_budget(policy):
         allocations = row["domain_allocations"]
         if (
             type(row["tenant_limit"]) is not int
-            or row["tenant_limit"] < 0
-            or any(type(v) is not int or v < 0 for v in allocations.values())
+            or not 0 <= row["tenant_limit"] <= 2**53 - 1
+            or any(type(v) is not int or not 0 <= v <= 2**53 - 1 for v in allocations.values())
         ):
             raise ValueError("Finite integer allocations required")
         if sum(allocations.values()) > row["tenant_limit"]:
@@ -41,12 +57,6 @@ def compile_tenant_budget(policy):
             allocations[d] != 0 for d in ("knowledge_db", "memory_db")
         ):
             raise ValueError("Execution budget belongs to application")
-    return {
-        "revision": policy["revision"],
-        "policy_sha256": hashlib.sha256(canonical_json(policy)).hexdigest(),
-        "policy": json.loads(canonical_json(policy)),
-        "qualified_for_runtime": False,
-    }
 
 
 def unique(rows, field):
@@ -129,9 +139,17 @@ def compile_tool_definitions(definitions):
     registry = ContractRegistry()
     for definition in definitions:
         registry.validate("ToolDefinition", definition)
-    unique(definitions, "tool_id")
-    unique(definitions, "name")
+    _tool_definition_identities(definitions)
     return {"tools": json.loads(canonical_json(definitions)), "qualified_for_runtime": False}
+
+
+def _tool_definition_identities(definitions):
+    """Shared identity policy after the owning caller's schema validation."""
+    identities = unique(definitions, "tool_id")
+    names = {(definition["server_id"], definition["name"]) for definition in definitions}
+    if len(names) != len(definitions):
+        raise ValueError("Duplicate tool name within a server namespace")
+    return identities
 
 
 def verify_role_artifact(
@@ -145,9 +163,12 @@ def verify_role_artifact(
     public_key_pem,
     bundle_bytes,
     cosign_executable,
+    cancel_event: threading.Event,
 ):
     """Consume a local instruction blob only after canonical manifest verification."""
+    _protected_key.check_cancelled(cancel_event)
     verified = verify_release_manifest(
+        cancel_event=cancel_event,
         raw_manifest=raw_manifest,
         detached_signature=detached_signature,
         trust_policy=trust_policy,
@@ -164,6 +185,7 @@ def verify_role_artifact(
     descriptor = os.open(artifact_root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         for part in path.parts[:-1]:
+            _protected_key.check_cancelled(cancel_event)
             child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=descriptor)
             os.close(descriptor)
             descriptor = child
@@ -191,12 +213,143 @@ def verify_role_artifact(
     digest = hashlib.sha256(data).hexdigest()
     if digest != artifact["digest"]:
         raise ValueError("Artifact digest differs")
+    _protected_key.check_cancelled(cancel_event)
     return {
         "artifact_digest": digest,
         "release_id": release_manifest["release_id"],
         "manifest_sha256": verified.manifest_sha256,
         "qualified_for_runtime": False,
     }
+
+
+def agent_configuration_profiles(deployment_profile, *, registry=None):
+    """Validate deployment-owned choices without authenticating their source.
+
+    This pure admission is shared by compilation and startup authoring projection.
+    The complete policy is checked, including choices not selected by an agent.
+    Returned indexes reference the supplied document; consumers retain detached
+    canonical bytes or copies, never mutable caller-owned configuration.
+    """
+    selected = registry or ContractRegistry()
+    selected.validate("DeploymentProfile", deployment_profile)
+    return agent_configuration_profile_policy(deployment_profile, schema=selected.schema)
+
+
+def agent_configuration_profile_policy(deployment_profile, *, schema=None):
+    """Check shared resource/budget semantics of an already schema-valid profile.
+
+    This pure helper neither validates schema nor authenticates configuration.
+    Callers must validate against their canonical schema before using it.
+    """
+    _check_project_model_publications(deployment_profile, schema=schema)
+    spec = deployment_profile["spec"]
+    distributed = spec["distributed_execution"]
+    if any(type(value) is not int for value in distributed.values()):
+        raise ValueError("Finite integer distributed quantities required")
+    if not (
+        distributed["max_pending_runs_per_project"]
+        <= distributed["max_pending_runs_per_tenant"]
+        <= distributed["max_pending_runs_global"]
+    ):
+        raise ValueError("Distributed pending Run limits must satisfy project <= tenant <= global")
+    policy = spec["resource_management"]
+    resources = unique(policy["workload_profiles"], "profile_id")
+    budgets = unique(spec["agent_budget_profiles"], "profile_id")
+    for budget in budgets.values():
+        if any(
+            type(value) is not int
+            for key, value in budget.items()
+            if key not in {"profile_id", "currency"}
+        ):
+            raise ValueError("Finite integer agent budgets required")
+        if budget["max_parallel_children"] > budget["max_children"]:
+            raise ValueError("Parallel children exceed total child budget")
+    for resource in resources.values():
+        for key, value in resource.items():
+            if key in {"profile_id", "workload_class"}:
+                continue
+            quantities = value.values() if isinstance(value, dict) else (value,)
+            if any(type(quantity) is not int for quantity in quantities):
+                raise ValueError("Finite integer resource quantities required")
+    for key, value in policy.items():
+        if (
+            key
+            not in {
+                "policy_id",
+                "platform_profile_digest",
+                "workload_profiles",
+                "memory_request_equals_limit",
+                "unknown_reservations_held",
+            }
+            and type(value) is not int
+        ):
+            raise ValueError("Finite integer resource policy quantities required")
+    if not (
+        policy["node_warning_available_bytes"]
+        > policy["node_shedding_available_bytes"]
+        > policy["node_draining_available_bytes"]
+        > 0
+    ) or (
+        policy["local_stale_ms"] < policy["local_sample_ms"]
+        or policy["node_stale_ms"] < policy["node_sample_ms"]
+    ):
+        raise ValueError("Invalid resource observation policy")
+    response_ms = (
+        max(policy["local_stale_ms"], policy["node_stale_ms"])
+        + policy["visibility_loss_ms"]
+        + policy["decision_latency_ms"]
+        + policy["stop_latency_ms"]
+    )
+    for profile in resources.values():
+        requests, limits = profile["requests"], profile["limits"]
+        if (
+            any(requests[key] > limits[key] for key in requests)
+            or requests["memory_bytes"] != limits["memory_bytes"]
+            or any(
+                limits[key] <= 0
+                for key in (
+                    "cpu_millicores",
+                    "memory_bytes",
+                    "ephemeral_bytes",
+                    "pids",
+                    "output_bytes",
+                )
+            )
+        ):
+            raise ValueError("Invalid resource request or limit")
+        watermarks = profile["memory_watermarks"]
+        reserve = profile["response_reserve_bytes"]
+        required_millibytes = profile["max_allocation_bytes_per_second"] * response_ms + 1000 * (
+            profile["max_uninterruptible_allocation_bytes"] + profile["checkpoint_guard_bytes"]
+        )
+        if (
+            reserve < 100 * 1024 * 1024
+            or required_millibytes > reserve * 1000
+            or reserve >= limits["memory_bytes"]
+        ):
+            raise ValueError("Insufficient resource response reserve")
+        stop_bytes = min(
+            limits["memory_bytes"] * watermarks["draining_percent"] // 100,
+            limits["memory_bytes"] - reserve,
+        )
+        if (
+            not (
+                watermarks["recovery_percent"]
+                < watermarks["warning_percent"]
+                < watermarks["shedding_percent"]
+                < watermarks["draining_percent"]
+            )
+            or limits["memory_bytes"] * watermarks["shedding_percent"] // 100 >= stop_bytes
+        ):
+            raise ValueError("Invalid resource pressure watermarks")
+        if (
+            profile["inode_reserve"] >= limits["storage_inodes"]
+            or profile["pid_reserve"] >= limits["pids"]
+            or profile["storage_reserve_bytes"] >= limits["ephemeral_bytes"]
+            or profile["max_stream_bytes"] > limits["memory_bytes"]
+        ):
+            raise ValueError("Invalid resource reserve range")
+    return resources, budgets
 
 
 def compile_agent_configuration(settings, deployment_profile):
@@ -208,7 +361,7 @@ def compile_agent_configuration(settings, deployment_profile):
     """
     registry = ContractRegistry()
     registry.validate("AgentSettings", settings)
-    registry.validate("DeploymentProfile", deployment_profile)
+    resources, budgets = agent_configuration_profiles(deployment_profile, registry=registry)
     try:
         catalog = strict_json((DATA / "agent-templates.json").read_bytes())
         rows = catalog["templates"]
@@ -230,26 +383,6 @@ def compile_agent_configuration(settings, deployment_profile):
             raise ValueError("Release template references differ")
     except (OSError, KeyError, TypeError, ValueError, RecursionError):
         raise ValueError("Agent release catalog rejected") from None
-
-    spec = deployment_profile["spec"]
-    resources = unique(spec["resource_management"]["workload_profiles"], "profile_id")
-    budgets = unique(spec["agent_budget_profiles"], "profile_id")
-    for budget in budgets.values():
-        if any(
-            type(value) is not int
-            for key, value in budget.items()
-            if key not in {"profile_id", "currency"}
-        ):
-            raise ValueError("Finite integer agent budgets required")
-        if budget["max_parallel_children"] > budget["max_children"]:
-            raise ValueError("Parallel children exceed total child budget")
-    for resource in resources.values():
-        for key, value in resource.items():
-            if key in {"profile_id", "workload_class"}:
-                continue
-            quantities = value.values() if isinstance(value, dict) else (value,)
-            if any(type(quantity) is not int for quantity in quantities):
-                raise ValueError("Finite integer resource quantities required")
 
     resource = resources.get(settings["resource_profile_id"])
     budget = budgets.get(settings["budget_profile_id"])

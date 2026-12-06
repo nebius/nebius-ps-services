@@ -98,6 +98,7 @@ def authenticate(protocol):
     session = bootstrap.json()
     source_validate("SessionView", session)
     assert session["principal_id"] == protocol.person
+    assert session["tenant_slug"] == protocol.slug != session["tenant_id"]
     assert session["project_permissions"] is None
     assert "tenant.projects.create" in session["governance_permissions"]
     assert (

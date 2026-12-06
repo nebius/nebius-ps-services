@@ -37,7 +37,7 @@ class FixturePathTests(unittest.TestCase):
                 case.upper() + ".ISSUER.EXAMPLE.INVALID.",
             ):
                 with self.subTest(host=host):
-                    self.assertIs(fixture.case_id_from_host(host), case)
+                    self.assertEqual(fixture.case_id_from_host(host), case)
 
     def test_unknown_and_malformed_hosts_are_rejected(self):
         for host in INVALID_HOSTS:
@@ -63,16 +63,18 @@ class FixturePathTests(unittest.TestCase):
 
     def test_issuance_filenames_preserve_all_128_bit_code_values(self):
         for code in ("0" * 32, "0" * 31 + "1", "0123456789abcdef" * 2, "f" * 32):
-            with self.subTest(code=code):
-                self.assertEqual(fixture.issuance_filename(code), code + ".json")
-
-    def test_issuance_filenames_reject_noncanonical_codes(self):
-        for code in ("../secret", "/secret", "a" * 31, "a" * 33, "A" * 32, " 1", "-1"):
-            with self.subTest(code=code), self.assertRaises(ValueError):
-                fixture.issuance_filename(code)
+            with self.subTest(code=code), patch.object(fixture, "case_file") as path:
+                path.side_effect = FileNotFoundError
+                body = urlencode({"code": code}).encode()
+                handler = object.__new__(fixture.AuthorityHandler)
+                handler.headers = {"Content-Length": str(len(body))}
+                handler.rfile = io.BytesIO(body)
+                with self.assertRaises(FileNotFoundError):
+                    handler.token("approved-login", {}, "issuer")
+                path.assert_called_once_with("approved-login", code + ".json")
 
     def test_invalid_token_filenames_never_reach_filesystem(self):
-        for code in ("", "../secret", "/secret", "..\\secret", "a" * 31, "a" * 33, "g" * 32):
+        for code in ("", "../secret", "/secret", "..\\secret", "a" * 31, "a" * 33, "g" * 32, "A" * 32, " 1", "-1"):
             with (
                 self.subTest(code=code),
                 patch.object(

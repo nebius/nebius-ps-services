@@ -6,7 +6,7 @@ import hashlib
 from .packaging_validation import compatibility_bytes, compatibility_subject
 
 
-def synthetic_context(packaging, catalog, base_manifest, mode, catalog_digest):
+def synthetic_context(packaging, catalog, base_manifest, mode, catalog_digest, *, profile):
     """Expand synthetic metadata only; no artifact/evidence bytes are generated."""
     manifest = copy.deepcopy(base_manifest)
     template = manifest["artifacts"][0]
@@ -178,10 +178,74 @@ def synthetic_context(packaging, catalog, base_manifest, mode, catalog_digest):
         if mode == "optional"
         else [],
     )
+    services = copy.deepcopy(profile["spec"]["services"])
+    integrations = copy.deepcopy(profile["spec"]["integration_profiles"])
+    if mode == "optional":
+        for server in ("grafana", "victoriametrics"):
+            target = "synthetic-" + server
+            services.append(
+                dict(
+                    binding_id=target,
+                    kind="telemetry",
+                    endpoint="https://" + server + ".example.invalid",
+                    secret_refs=[
+                        dict(
+                            namespace_ref="integrations",
+                            secret_name=target,
+                            key="token",
+                            consumer_id=target,
+                        )
+                    ],
+                    scope_profile_id=target + "-scope",
+                    capability_profile_id=target + "-capability",
+                    residency="synthetic-region",
+                )
+            )
+            integrations.append(
+                dict(
+                    profile_id=target,
+                    binding_id=target,
+                    transport="streamable_http",
+                    protocol_revision="synthetic-only",
+                    auth_profile="service_api_key",
+                    tool_schema_digest="a" * 64,
+                    allowed_read_tools=["read"],
+                    writer_route_id=None,
+                    source_allowlist=[target],
+                    max_entitlement_age_seconds=60,
+                    max_concurrency=1,
+                    deadline_seconds=10,
+                    mcp_server_id=server,
+                    tool_definition_ids=[server + "#read"],
+                    connection_id=target + "-connection",
+                    authentication_profile_id=target + "-authentication",
+                    identity_binding=dict(
+                        identity_id=target + "-identity", generation=1, intent_digest="a" * 64
+                    ),
+                    telemetry_query_policy=dict(
+                        source_ids=[target],
+                        signals=["metrics"],
+                        datasource_uids=[target],
+                        query_profile_id="synthetic-bounded-query",
+                        selector_policy_id="synthetic-target-only",
+                        max_window_seconds=60,
+                        max_series=100,
+                        max_result_bytes=1000,
+                        max_scanned_bytes=1000,
+                        max_query_cost_units=1,
+                        min_step_seconds=10,
+                        max_concurrency=1,
+                        deadline_seconds=10,
+                        fallback="none",
+                    ),
+                )
+            )
     return dict(
         plan=plan,
         manifests=manifests,
         selection=dict(
+            services=services,
+            integration_profiles=integrations,
             installation=installation,
             namespace_bindings={
                 role: role

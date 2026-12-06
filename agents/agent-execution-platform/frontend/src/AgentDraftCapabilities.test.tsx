@@ -1,13 +1,57 @@
 import { useState } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
-import {
-  AgentDraftCapabilities,
-  initialAgentSettings,
-} from "./AgentDraftCapabilities";
+import { AgentDraftCapabilities } from "./AgentDraftCapabilities";
 import type { SpecialistContracts } from "./lib/specialist-contracts";
 
 type Settings = SpecialistContracts["AgentSettings"];
+function initialAgentSettings(
+  profile: SpecialistContracts["AgentProfile"] | null,
+): Settings {
+  return {
+    name: profile?.name ?? "",
+    description: profile?.purpose ?? null,
+    instructions: profile?.instructions ?? "",
+    examples: [...(profile?.examples ?? [])],
+    profile: profile
+      ? {
+          profile_id: profile.profile_id,
+          revision: profile.revision,
+          digest: profile.digest,
+        }
+      : null,
+    template_id: profile?.template_id ?? "managed-agent",
+    runtime_profile_id: "managed-sdk",
+    output_contract_id: profile?.output_contract_id ?? "task-result",
+    resource_profile_id: "",
+    budget_profile_id: "",
+    model_selection: null,
+    extension_installation_ids: [],
+    reference_selections: [],
+    helpers: [],
+    tool_selections: [],
+    scorer_selection: null,
+    safeguards: {
+      public_web: "off",
+      private_connection_ids: [],
+      workspace_files: "none",
+      code_execution: "off",
+      code_egress: "none",
+      code_destination_ids: [],
+      external_effects: "none",
+      optional_helpers: false,
+      max_helpers: 0,
+      max_parallel_helpers: 0,
+      max_depth: 0,
+      max_model_calls: 0,
+      max_cost_microunits: 0,
+      max_duration_seconds: 0,
+      memory: "off",
+      background_eligible: false,
+    },
+  };
+}
+
 afterEach(cleanup);
 
 function editor(initial: Settings, disabled = false) {
@@ -84,7 +128,7 @@ it("turning code off clears only its dependent networking requests", () => {
   ).toBeInTheDocument();
 });
 
-it("keeps new draft ceilings off and disables edits when authoring is unavailable", () => {
+it("preserves saved off ceilings and disables edits when authoring is unavailable", () => {
   const initial = initialAgentSettings(null);
   editor(initial, true);
   for (const label of [

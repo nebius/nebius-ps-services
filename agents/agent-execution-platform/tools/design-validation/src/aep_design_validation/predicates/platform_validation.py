@@ -5,6 +5,7 @@ from copy import deepcopy
 from jsonschema import FormatChecker
 
 from ..schemas import validator as Draft202012Validator
+from .asa_aep_validation import validate_asa_aep
 
 
 def budget_profile_errors(profiles):
@@ -62,7 +63,11 @@ def agent_model_purpose(agent):
 def binding_admission_errors(state):
     """Resolve explicit precedence and check current authority without fallback."""
     errors = set()
-    required = {"project.runs.create", "project.models.use", "project.agents.read"}
+    required = (
+        {"chat.use", "case.contribute", "task.start"}
+        if state["caller_kind"] == "asa-service"
+        else {"project.runs.create", "project.models.use", "project.agents.read"}
+    )
     if not required <= set(state["permissions"]):
         errors.add("AEP_PERMISSION")
     scope = (state["tenant"], state["project"], state["environment"])
@@ -124,12 +129,15 @@ def binding_admission_errors(state):
             errors.add("AEP_BUDGET")
     if state["entry_point"] == "project_run" and state["support_case"] is not None:
         errors.add("AEP_SUPPORT_LINK")
+    if (state["caller_kind"] == "browser") != (state["entry_point"] == "project_run"):
+        errors.add("AEP_CALLER_ORIGIN")
     if state["entry_point"] == "support_agent":
         case = state["support_case"]
         if (
             not case
             or (case["tenant"], case["project"]) != scope[:2]
             or not case["current_generation"]
+            or case["admission_command_id"] != state["admission_command_id"]
             or state["agent"]["template"] != "support-agent"
             or not {"case.contribute", "chat.use", "task.start"} <= set(state["permissions"])
         ):
@@ -287,6 +295,7 @@ def runtime_errors(state):
 
 def validate_platform(load, domain, check):
     fixtures = load("fixtures/platform.json")
+    validate_asa_aep(load, domain, check)
     for fixture in load("fixtures/domain.json")["fixtures"]:
         if fixture["definition"] == "DeploymentProfile" and fixture["expected_valid"]:
             issues = budget_profile_errors(fixture["value"]["spec"]["agent_budget_profiles"])

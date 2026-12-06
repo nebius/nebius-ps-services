@@ -4,47 +4,87 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
-- Reuse validated Python heredoc projection in the retained local shell guard,
-  avoiding false rejection of apostrophes in multiline prose. Preserve path and
-  publication checks, reject trailing privileged commands, and verify the actual
-  installed classifier in disposable homes for both hosts.
+- Restore the explicit full-objective continuation gate: passing a slice's tests
+  or saving a checkpoint does not end an accepted task. Carry only explicit
+  limits, bind cleanup guidance into installed parity, and validate the current
+  commit dependency in disposable installer fixtures.
 
-- Add a safe Implement worktree cleanup checkpoint after verified integration,
-  on resumption and before completion. Require exact ownership, quiescence,
-  integration and tracked/untracked/ignored-content proof; retain uncertain work,
-  local refs and recovery evidence. Bind the procedure in source/install checks
-  and cover unsafe cleanup scenarios without adding a scheduler or bulk deletion.
+- Implement keeps a clean owned baseline between slices, resumes pending
+  integration/promotion/cleanup, and retires verified task-owned lanes before
+  opening the next slice. Recovery preserves unrelated projects and staging.
+- The existing commit owner supports finite native Implement slice allowances,
+  exact scoped normal-hook commits and history-preserving candidate merges,
+  with unrelated source/index preservation and interrupted-attempt recovery.
 
-- Make `--continue` the canonical Implement continuation action and reassess the
-  full accepted objective after each bounded unit. Continue independent ready
-  work around local blockers; finish only at a real completion or stop boundary.
-  Add source-contract regressions and multi-unit continuation evaluation cases.
+- Add Implement --checkpoint and --continue with durable private cross-session
+  handoffs, observed host/session IDs, explicit quiescence and evidence recovery.
+  Keep help/status read-only and preserve uncommitted isolated work and budgets.
 
-- Accept wrapped Learning Loop wording in skill validation without weakening
-  required guardrail checks.
+- Include current executing-worker counts and the configured soft limit in
+  Implement progress/status reports. Count reviewers and job supervisors once,
+  exclude the lead and idle handles, and label missing or stale observations.
+  Reuse native status reads; add no reporting service, timer or launch gate.
+  Keep starts and resumes, including existing reviewers, with the lead so a
+  worker cannot independently wake another participant outside the shared count.
 
-- Run auth-hook installation and secret-scanner regressions against the retained
-  Worktree hook owner and current installation inventory after SDLC retirement.
+- Clarify Implement's ready-task dispatch: recheck the existing queue at
+  coordination points and before waits, refill useful independent work up to
+  eight executing delegated workers, count reviewers and owned jobs, and
+  respect lower native/resource limits. Serialize actual conflicting steps,
+  skip blocked entries and reuse quiescent workers without batch barriers.
+  Align context-management helper lifecycle guidance; add no scheduler or hook.
+  Use the accepted plan as the backlog, with a concise existing-checkpoint view;
+  derive serial/parallel execution from dependencies and resources. Reconcile
+  interrupted assignments and invalidate only affected dependency chains.
 
-- Align the commit contract regression with current-checkout Implement while
-  retaining unrelated-work preservation and explicit commit/publication ownership.
+- Replace global-context-management's runnable-load admission with measured CPU
+  utilization and a 20 percent idle-capacity target. Defer heavy launches during
+  spikes for a fixed 60-second recovery window; require two healthy readings to
+  recover, and block on timeout or unavailable measurement. Keep running jobs,
+  memory supervision and the immediate 2 GiB floor under their existing owners.
+  No daemon, shared history store or CPU-driven process termination is added.
+  Decode macOS native CPU fractions as integer hundredths, preserving strict
+  interval checks without false refusals from unpadded fractional fields.
 
-- Freeze the installer preflight dependency in repair-evaluation snapshots so
-  scoped native installation trials use the complete reviewed installer bundle.
+- Clarify complete-workload CPU admission in global-context-management. A small
+  constituent's measured cost does not qualify a new combined batch as light;
+  unmeasured work uses the existing fresh CPU guard. Implement reads that owner,
+  and paired evaluation cases preserve legitimate measured lightweight work.
+  No new threshold, helper, hook or scheduler is added.
 
-- Preserve the absent-branch guard for isolated new-PR preparation when repairing
-  missing tracking references in ordinary existing-branch publication.
+- Make Implement's encountered-skill repair route explicit: use troubleshoot,
+  canonical isolated source, align-skill, scoped installation and verified
+  continuation. Reuse existing authority and preserve guards and repair history.
+  At authorized final delivery, reconcile the task delta against the current
+  baseline while preserving concurrent edits, branch and staging; verify all
+  delivered changes without an implicit commit, push or new repair runtime.
 
-- Reject scoped shared-support and hook-only upgrades before writes when a
-  retained hook would lose a required dependency. Require the explicit owning
-  hook bundle instead of silently expanding the selected installation.
+- Prefix every Implement progress/status report with fresh host-local time,
+  time-zone label and UTC offset, including brief and completion reports.
+  Preserve half-hour active-work reporting and report each complete
+  lead-accepted slice; unavailable clock data does not block work. No timer,
+  hook or reporting helper is added, and help remains tool-free after loading.
 
-- Repair scoped installer regression fixtures after SDLC retirement and run
-  the current Worktree hook installation checks in CI for both supported hosts.
+- Correct quoted `cat` file-authoring false positives for literal Git and Python
+  writer source. Recognize only bounded, closed leading blocks; retain exact
+  destination and shell-tail guards, original secret/danger screening, and the
+  existing restrictions on executed Python and unsupported shell forms.
 
-- Add optional project-owned release version preparation/checks with frozen
-  contract identity, bounded execution and exact merged-source verification.
-  Preserve existing no-contract, SCM, non-Python and enrolled release workflows.
+- Correct local shell-guard false positives for fully quoted Python heredocs
+  containing literal apostrophes and Markdown. Preserve exact literal arguments,
+  original effect/secret screening and shell-tail destination checks; reject
+  unsupported dynamic input and inline publication instead of granting scope.
+
+- Correct shared hook false positives for tuple assignments that generate
+  fixture credentials at runtime. Require complete native Add-file syntax,
+  reject nested text and byte literals, and avoid recursive reference rendering.
+  Keep literal credentials and ambiguous edit contexts blocked.
+
+- Add lightweight Implement progress with Done, Active, Blockers and Next.
+  Reuse the existing private checkpoint and accepted plan units, distinguish
+  partial work and proof boundaries, and explain unknown, stale or reopened
+  counts. Report at milestones, on request and about every 30 minutes of active
+  work. Status remains read-only; no reporting runtime or extra gate is added.
 
 - Ignore retained SDLC project registrations in passive session reporting, so
   archived watcher snapshots no longer trigger recurring stale-report warnings.
@@ -53,6 +93,19 @@ All notable changes to the reusable Agent Skills are tracked here.
 - Detach all current skill guidance and CI fixtures from archived SDLC owners;
   reject retired phase/merge admission and remove automatic SDLC continuation
   while preserving shared hooks, ownership guards and historical evidence.
+
+### Changed
+
+- Run all Implement repository edits in isolated native Git worktrees, with a
+  separate worktree for each writing worker. Preserve the human checkout for
+  concurrent edits and commits, integrate worker deltas serially into the lead,
+  keep long checks on frozen candidates and promptly refill useful ready tasks.
+  No engine, automatic commit or baseline delivery is added. Scoped installation
+  recognizes authenticated ordinary worktrees of the same repository, preserves
+  source ownership and rejects Git-environment attempts to bypass repair gates.
+  Paired specification publication accepts authenticated worktrees of the same
+  retired project scope without rewriting historical ownership; active-owner,
+  retired-worker and compare-and-set protections remain enforced.
 
 - Align remaining skill evaluation and authoring guidance with SDLC retirement;
   preserve historical ownership without advertising archived callers or gates.
@@ -64,7 +117,7 @@ All notable changes to the reusable Agent Skills are tracked here.
   troubleshooting continuation policy self-contained and retire obsolete
   SDLC examples and CI invocations.
 
-- Separate Implement from SDLC: use self-contained current-checkout coding
+- Separate Implement from SDLC: use self-contained coding
   guidance and independent installation, verification and generic support.
   Preserve the existing SDLC skills and their behavior; qualify independence
   using disposable catalogs with every SDLC skill absent.

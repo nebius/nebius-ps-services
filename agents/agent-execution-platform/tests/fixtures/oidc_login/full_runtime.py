@@ -4,10 +4,7 @@ SETUP owns an isolated labelled Docker network/cluster, initial approved active
 connection metadata, Secret HTTPS custody, protected recovery generation and
 initial administrator grants. These are not OIDC-03 activation/recovery proof.
 The delivered OIDC-02 topology/cleanup is reused in a separately loaded fixture
-module. Its original 33-case inventory remains unchanged. The reviewed fixture
-hardening returns catalog case constants for host lookup; its source and this
-module are pinned in inventory.json. Prior runtime evidence does not qualify
-these revised fixture bytes.
+module. Its source and its original 33-case inventory are never changed.
 
 WORKFLOW uses actual HTTPS API routes, signed RSA ID tokens, DNS, public-address
 pinning, TLS, code/S256 and client authentication. It never injects an issuer,
@@ -236,7 +233,7 @@ class LoginAuthority(base.AuthorityHandler):
         if re.fullmatch(r"[0-9a-f]{32}", code) is None:
             self.send_body(400, b"{}")
             return
-        path = base.case_file(case, base.issuance_filename(code))
+        path = base.case_file(case, code + ".json")
         if not path.is_file():
             self.send_body(400, b"{}")
             return
@@ -614,6 +611,7 @@ class LoginWorld(base.World):
             },
             oidc_http=None,
             resolve_host=None,
+            cancel_event=self.cancel_event,
         )
         self.server = uvicorn.Server(
             uvicorn.Config(
@@ -858,7 +856,7 @@ class LoginWorld(base.World):
         self.issued_tokens.append(token)
         self.issued_codes.append(code)
         base.write_json(
-            self.directory / base.issuance_filename(code),
+            self.directory / (code + ".json"),
             {
                 "id_token": token,
                 "channel": channel,

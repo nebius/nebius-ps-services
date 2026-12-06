@@ -5,11 +5,10 @@ The preview shows its purpose, examples, starting instructions, requested
 capabilities, model requirements and revision. **Custom** is a blank General
 starting point. All profiles remain **Not evaluated**.
 
-Selection only previews. Authors can choose **Use this starting point** to enter
-the [draft editor](agent-drafts.md), supply explicit configuration references
-and limits, and save through Purpose → Capabilities → Review. Requested
-capabilities are suggestions, not grants or automatic selections. Configuration
-checks, activation, tool installation, workspaces and Runs remain subsequent work.
+This increment implements browsing and local selection only. It does not save,
+check or activate an agent; install tools; create a workspace; or start a Run.
+Requested capabilities are suggestions, not grants. The full
+Purpose → Capabilities → Review flow remains subsequent W-01 work.
 
 ## API and authority
 
@@ -71,5 +70,5 @@ The fixture owns and checks cleanup of its database and API processes.
 
 These scoped checks do not replace the existing full login/specialist acceptance
 lanes or close W-01-C141, WT/CW/SA, browser accessibility, cloud or production
-qualification. Configuration-check/activate replay and the complete authoring
+qualification. Durable draft/check/activate replay and the complete authoring
 journey remain open.

@@ -78,15 +78,3 @@ They also support retained Implement contexts, so SDLC skill removal preserves
 their installed files and registrations. Historical hook filenames remain
 stable; they do not make the archived SDLC skills available. No old workflow
 records are deleted or resumed by uninstalling skills.
-
-Local shell classification reuses the bounded, AST-validated quoted Python
-heredoc projection used by path screening. Multiline prose and Python comments
-remain data; real trailing commands, scoped writes, dangerous operations and
-inline Git/publication payloads retain their existing guards. Unsupported or
-ambiguous forms still fail closed.
-Python documents [shlex as a lexer rather than a full shell parser](https://docs.python.org/3.13/library/shlex.html)
-and requires [valid Python before tokenization](https://docs.python.org/3.13/library/tokenize.html).
-
-`scripts/test_lead_workflow_install.py` checks scoped installation using
-disposable Codex and Claude homes. Historical preservation uses self-contained
-fixtures; complete hook execution uses the current Worktree-owned bundle.

@@ -11,20 +11,20 @@ import copy
 import importlib
 import importlib.util
 import json
-import sys
+import threading
 from pathlib import Path
 
 import pytest
 
 pytestmark = pytest.mark.local_network
 PROJECT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(PROJECT / "deployment/src"))
 spec = importlib.util.spec_from_file_location(
     "aep_domain_services", PROJECT / "tests/fixtures/domain_storage.py"
 )
 assert spec is not None and spec.loader is not None
 fixture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fixture)
+fixture.foundation.configure_product_imports()
 
 
 def test_product_entrypoints():
@@ -426,4 +426,4 @@ def test_application_rejects_custody_of_other_domain_credentials(database, tmp_p
         ),
     }
     with pytest.raises(ValueError):
-        create_app(settings)
+        create_app(settings, cancel_event=threading.Event())

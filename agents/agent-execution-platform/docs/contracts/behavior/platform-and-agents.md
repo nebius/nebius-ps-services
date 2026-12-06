@@ -1,6 +1,7 @@
 # Agent Execution Platform
 
 > Active design revision 2026-11-25. Runtime qualification remains not-run.
+> ASA/AEP ownership amendment: 2026-12-04.
 
 Edition 1.37. This is the normative product and hosted-agent contract, not evidence
 of deployed behavior. [Schemas](../schemas/domain.schema.json),
@@ -14,17 +15,23 @@ Agent Execution Platform (AEP) hosts configured agents for authenticated users i
 explicit tenants and application projects. AEP and **AI Support Agent (ASA)** are
 two integrated sections of one system under one login. ASA handles support
 tickets/cases, customer investigations, resolutions, escalation,
-code fixes and permitted infrastructure remediation. It consumes AEP services;
-it is not a second control plane, deployment, permission system or model gateway.
+code fixes and permitted infrastructure remediation. ASA owns its backend API;
+the Support WebUI consumes that API, and the ASA backend requests execution through
+AEP's API on demand. Both domains share deployment and platform infrastructure,
+not business ownership. The [ASA/AEP boundary](asa-aep-api-boundary.md) defines
+the caller, admission and ticket-lifecycle rules; it introduces no second control
+plane, deployment, permission system or model gateway.
 
 | Boundary | Responsibility |
 | --- | --- |
 | AEP core | Identity, projects, agent definitions, Runs, task graphs, model connections, tools, extensions, knowledge, memory, artifacts, budgets, approvals, audit and execution. |
-| support agent | Case intake and lifecycle, ticket/channel connectors, customer-environment context, diagnostic templates, resolution communication and case closure. |
+| ASA | Case intake and lifecycle, ticket/channel connectors, customer-environment context, investigation decisions, resolution communication and case closure. |
 | Provider | Remote inference, provider-side resource identity, quota and billing. AEP neither hosts model weights nor provisions provider accounts from its model form. |
 | Existing Kubernetes foundation | Cluster, nodes, CNI, storage and qualified runtime isolation. AEP controls only admitted application resources. |
 
-A project Run has no case unless created through support intake. General agents
+A project Run has no case unless admitted for an ASA investigation. Ticket intake
+creates no Run, agent definition, runtime allocation or execution reservation.
+General agents
 need neither Jira nor Slack, customer targets, support skills or a diagnostic
 result schema. The support workflow retains its independent review/verification
 and exact action-authority rules. Other agents cannot bypass those rules by
@@ -45,7 +52,7 @@ between the areas preserves the shared session, selected project and pending wor
 retain their platform owners. Keep tenant/project context visible. Permissions,
 not navigation visibility, authorize access.
 
-Onboarding starts with a workspace and a prompt or admitted uploads. Resolve
+AEP onboarding starts with a workspace and a prompt or admitted uploads. Resolve
 project model/agent defaults, environment, tools and connections progressively.
 Planning produces reviewable specifications; implementation pins the accepted
 baseline. A quick task needs only a minimal objective/output/acceptance contract.
@@ -54,14 +61,24 @@ revisions, budgets, grant expiry, progress and evidence. Full flows and the new
 interface materialization boundary are in the [workspace contract](cloud-workspaces-and-automation.md).
 
 The **AI Support Agent** area exposes Cases, Investigations, Customer Environments
-and Resolutions. A case links to its AEP Run. `RunCreate.support_case` is null for `project_run` and required for `support_agent`; support admission verifies current same-project case generation, `case.contribute`, `chat.use`, `task.start` and the support template. A caller cannot invent or attach a foreign case. Model and tool configuration live in
-the shared Models/Tools pages, reachable contextually from support. Existing
+and Resolutions. A Case begins with no Run; its nullable current Run binding and
+retained investigation history do not define the ticket's identity. ASA decides
+when investigation is needed and selects approved support definitions at that
+point. Missing selection blocks investigation, not ticket intake or contribution.
+Only the authorized ASA workload may submit `support_agent` with a stored
+investigation command in `support_case`; browser Run creation accepts only
+`project_run` with null support correlation. AEP verifies current human and
+service authority, same-project Case generation, source rights, `task.start`,
+exact selected definitions and finite budgets. Neither JSON nor a service
+certificate grants execution. ASA users do not select or create agents, teams
+or model bindings. Model and tool configuration live in
+the shared Models/Tools pages under separately assigned permissions. Existing
 Identity, Connections and Tenant Foundation administration remains under Settings
 or Tools, with separate tenant and project permission checks.
 
 ## Agent definitions and templates
 
-Users start from the nine versioned profiles in the release-owned profile catalog
+Authorized AEP users start from the nine versioned profiles in the release-owned profile catalog
 or Custom (blank General). Profiles resolve to the existing five core templates;
 they grant no tools or authority. One agent runs one task; multiple independent
 agents use separate Runs. A coordinated team uses the existing root agent and
@@ -148,6 +165,82 @@ fence and reauthorization path; a successor epoch does not reset Run allowances.
 Relaxed limits require a newly admitted Run and remain subject to existing
 case/project/tenant/provider aggregates.
 
+### Durable agent configuration check
+
+The declared `validate_project_agent` operation checks the exact saved revision
+without activation, workspace creation, model/provider calls or tool execution.
+It keeps `AgentDefinitionCommand` (expected_revision and candidate_digest) and
+returns the existing AgentDefinition. New checks require a draft or validated
+head whose current revision differs from its active revision. Preserve settings,
+revision, candidate digest, creation identity and active_revision; atomically
+replace diagnostic state/blockers and commit the existing retry receipt. Any
+blocker yields draft. A validated outcome requires every authoritative check;
+the initial implementation cannot emit it while model eligibility is unavailable.
+
+The optional protected `Settings.agent_validation_candidate` supplies original
+configuration/release bytes and independent trust inputs to the existing
+`verify_and_assemble_configuration` owner, plus its explicit repository selector
+and verifier executable. It accepts no Verified object, qualification flag or
+browser-selected profile. Reuse existing per-input bounds and a 16 MiB aggregate
+bound. When present, require Settings.deployment_profile and environment_id;
+authenticate both original signature chains before accepting requests or opening
+pools, outside SQL transactions. Assembled profile bytes must equal the canonical
+startup deployment_profile; its public origin must equal Settings.public_origin.
+The signed manifest's release identity must equal Settings.deployment_id, distinct
+from the physical deployment name in deployment_profile.metadata.name. Explicit
+repository, environment and deployment bindings must all agree. Retain immutable
+bytes and digests. Invalid or partial input fails startup; absent input becomes
+an explicit configuration_unavailable blocker. There is no hot reload, second
+configuration store or inferred candidate selection. Candidate authentication is
+not activation, import authorization or current runtime qualification.
+
+Use current content/project authority and project.agents.manage, Origin/CSRF,
+contract identity, exact integer revision and digest admission before retry lookup.
+The canonical Domain.mutation owner requires exactly one Idempotency-Key matching
+`[A-Za-z0-9_-]{16,128}`; do not introduce an agent-specific retry parser. Resolve
+an exact committed retry before checking a new candidate or head CAS. For a new
+check, lock the existing scoped head and compare exact revision and candidate
+digest. Recheck authority after waits and before the bounded committing operation.
+
+The initial diagnostic vocabulary is sorted, unique and closed:
+
+- configuration_unavailable: no authenticated protected candidate was supplied.
+- configuration_reference_invalid: the existing compiler rejects template,
+  runtime, output or unique resource/budget references in that candidate.
+- safeguard_limits_invalid: exact-integer or ordering constraints fail.
+- requested_budget_exceeds_profile: requested cost, duration or child limits
+  exceed corresponding signed ceilings, with explicit unit conversion.
+- model_authority_unavailable: no implemented current eligible model/default/grant
+  resolver exists, including a null saved model selection.
+- installation_authority_unavailable: selected extensions or tools require an
+  unavailable current installation owner.
+- capability_authority_unavailable: selected references, helpers/scorer, private
+  connections, governed web, files, code/egress, effects, memory or background
+  capability requires an unavailable current authority.
+
+Never substitute defaults, clamp requests or use caller-supplied capability facts.
+Do not equate max_model_calls with max_model_steps or max_tool_calls: the signed
+AgentBudgetProfile has no corresponding model-call field, so its effective ceiling
+remains unresolved under model/capability authority. Signature or reference success
+cannot remove those independent blockers.
+
+Only this new operation stores a closed private `{record, check}` envelope in the
+existing idempotency_requests.response column. Return record alone publicly.
+Check retains rule-profile version, exact agent scope/revision/digest, outcome and
+blockers, plus bounded identities for checked configuration revision/payload/full
+profile, release manifest, schema, consumed release catalogs, public trust/key/bundle
+and verifier. Missing candidate is explicit null. Keep operation/target/body as the
+request digest; including the current startup candidate would break original replay
+after restart. Replay returns the saved projection without reevaluation or head
+mutation. No additional table, receipt ledger or public DTO is introduced.
+
+Verify real signatures, startup mismatch refusal, missing-authority blockers,
+replay across candidate changes, changed-body conflict, concurrent revision CAS,
+atomic rollback, RLS, current authorization/expiry after waits, preserved active
+predecessor and absence of execution/custody/provider effects. Successful current
+model/installation/capability validation, activation and complete C141 remain
+separate obligations.
+
 ## Model connections, grants and selection
 
 Reuse the credential lifecycle, protected Secret custody, model configurations
@@ -183,7 +276,8 @@ a tenant-provided binding rejects project credential writes even if the caller h
 facade and never transfers its Secret into project custody.
 Proofs bind the candidate digest, approved destination, credential generation,
 provider identity, environment and current authority. Activation must observe the
-gateway's signed configuration acknowledgment. Failed replacement retains the
+gateway's authenticated acknowledgement that it installed the exact signed
+publication over the existing private verified-mTLS transport. Failed replacement retains the
 eligible predecessor. No provider account creation or upstream revocation is
 implied by local activation/disconnect.
 
@@ -406,3 +500,11 @@ remain immutable for the Run. Current denials fence access without changing pins
 ## Current contract completion
 
 The [2026-11-25 completed contract](provider-neutral-platform.md) defines the selected interfaces, authority, failure behavior and exact qualification cases for this owner. The active machine contracts and this linked behavior apply to implementation; historical research records retain their original evidence dates. Runtime qualification remains not-run.
+
+The [initial positive model-publication continuation](model-provider-administration.md#initial-anonymous-model-qualification-and-publication)
+defines separate base qualification and whole-publication verification, finite new
+qualification consumption, exact active carryover, registrar-owned gateway boots
+and actual loads. Whole-configuration and affected model heads cut over atomically;
+pending load acknowledgement alone grants no serving authority. Existing
+lifecycle-job authority remains distinct, and no acknowledgement signing key or
+new queue/service is introduced. Positive implementation remains pending.

@@ -158,7 +158,6 @@ From the Git checkout root, using the [development prerequisites](../../README.m
 python3 -B agents/agent-execution-platform/tools/oidc-profile-validation/check.py profile
 python3 -B agents/agent-execution-platform/tools/oidc-profile-validation/check.py cache
 python3 -B agents/agent-execution-platform/tools/oidc-profile-validation/check.py components
-AEP_COSIGN_EXECUTABLE=/absolute/path/to/pinned/cosign \
 python3 -B agents/agent-execution-platform/tools/oidc-profile-validation/check.py all
 ```
 
@@ -169,16 +168,6 @@ domain-storage, tenancy and project-access acceptance, frontend and deployment
 checks, and all 33 cases in the
 [real-network oracle](../../tests/integration/test_oidc_profile_oracle.py).
 Component success alone does not establish runtime integration.
-
-The controlled issuer maps accepted hosts to declared case constants before
-constructing fixture paths. Authorization codes retain their strict 32-digit
-lowercase hexadecimal check and use a bounded integer formatter for filenames
-at both issuance and lookup. Offline regression checks cover rejected hosts and
-token filenames without starting a server. This reviewed fixture hardening
-preserves the original 33 runtime cases and refreshes the inherited OIDC login
-source pins, including the reviewed foundation driver fixes for required-test
-selection and component environment isolation. Earlier runtime evidence does
-not qualify the revised bytes.
 
 The [driver](../../tools/oidc-profile-validation/check.py) snapshots exact tracked
 and untracked nonignored candidate files, uses frozen locks and verifies source

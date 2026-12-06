@@ -1,6 +1,7 @@
 # Identity and access management
 
 > Active design revision 2026-11-25. Runtime qualification remains not-run.
+> ASA/AEP ownership amendment: 2026-12-04.
 
 Normative edition 1.29 architecture. [Human access catalog](../human-access.json)
 owns permission names, built-in roles and route mappings; [domain schemas](../schemas/domain.schema.json),
@@ -17,6 +18,7 @@ application: static fixtures are not deployed authorization or live qualificatio
 - [Authorization flow](#authorization-flow)
 - [Administration and credential separation](#administration-and-credential-separation)
 - [Project model administration](#project-model-administration)
+  - [Initial model-configuration draft boundary](#initial-model-configuration-draft-boundary)
 - [Durable revocation and recovery](#durable-revocation-and-recovery)
 - [Nebius and workload mapping](#nebius-and-workload-mapping)
 - [Experience and operational ownership](#experience-and-operational-ownership)
@@ -155,7 +157,7 @@ must explicitly include any metadata read permissions required by their user flo
 | Platform Administrator | platform | `platform.tenants.manage`, `platform.recovery.manage`, `platform.environment.manage` |
 | Tenant Administrator | tenant | `tenant.access.manage`, `tenant.federation.manage`, `tenant.audit.read`, `tenant.projects.create`, `tenant.projects.manage`, `tenant.tools.manage` |
 | Agent Administrator | tenant | `tenant.agent.manage` |
-| User | project | `chat.use`, `task.start`, `case.read`, `case.contribute`, `task.cancel`, `project.view`, `project.runs.read`, `project.runs.create`, `project.runs.steer`, `project.runs.cancel`, `project.agents.read`, `project.models.read`, `project.models.use` |
+| User | project | `chat.use`, `task.start`, `case.read`, `case.contribute`, `task.cancel`, `project.view` |
 | Approver | project | `approval.decide`, `project.view` |
 | Auditor | tenant | `tenant.audit.read` |
 | Project Creator | tenant | `tenant.projects.create` |
@@ -178,8 +180,21 @@ administrative/security metadata, never conversations, evidence bodies or creden
 Run Operator is a standalone Run role: case-linked Run reads additionally need
 `case.read`; steering/admission needs `chat.use`, `task.start` and `case.contribute`;
 cancellation needs `task.cancel`, all under the corresponding case/object policy.
-Case-owned internal Run creation follows its admitted case authority rather than
-requiring a separate public Run grant. Public Run routes cannot bypass that authority.
+ASA workload Run creation follows its stored investigation authority and scoped
+service grant rather than requiring the human's standalone AEP Run grant. It
+retains the initiating user's current lease, Case/source permissions and
+`task.start`. Public Run routes cannot bypass that authority or accept
+`support_agent` merely because a browser supplies the corresponding JSON.
+
+The [ASA/AEP boundary](asa-aep-api-boundary.md) keeps the User role limited to
+support capabilities. Run Operator and Project Agent Administrator remain
+separately assignable for AEP; a person explicitly granted both areas may use
+both. Ticket creation, ordinary contribution and reopen require their current
+ticket permissions without `task.start` merely to persist ticket state. Only
+investigation admission exercises execution authority. An ASA service certificate
+and ingestion/notification authority cannot replace that grant; autonomous work
+requires the separately qualified finite WorkAuthorization path. Neither ASA
+registration nor its ordinary investigation grant permits agent authoring.
 
 ## Authorization flow
 
@@ -286,6 +301,38 @@ activation before the candidate becomes active. Failures leave the eligible acti
 predecessor; revocation never falls back to revoked credentials or stale grants.
 The platform retains provider/destination trust and shared infrastructure controls.
 Native Anthropic support and other unqualified adapters remain separately gated.
+
+### Initial model-configuration draft boundary
+
+The first implementation slice covers only the existing collection/detail reads
+and synchronous create/revision writes. An explicit immutable operator approval
+map binds exact tenant/project/environment/provider/model/purpose tuples to the
+complete startup deployment-profile digest. Missing input makes new writes
+unavailable after authorization; malformed input rejects startup. Existing drafts
+remain readable under current permissions. The map grants no runtime readiness.
+
+Initially admit the eight agent purposes with a declared Responses or Messages
+model profile and nonempty runtime-role eligibility. Require exact provider
+revision, a model-kind service binding, declared output/cost/deadline bounds and
+an owned same-project connection revision with matching environment/provider.
+Tenant connection grants and service/memory/scoring purposes remain later work.
+Pin the approved service-binding digest separately from connection metadata;
+their actual endpoint/credential relationship still needs credential admission.
+
+The candidate digest binds canonical tenant, project, environment, settings and
+server-owned source pins: approval-policy digest, full deployment-profile digest,
+connection revision and effective-binding digest. The effective-binding digest
+includes connection/credential identity, provider metadata and complete approved
+service-binding digest, excluding display name and connection revision. A changed
+binding requires credential-management permission on revision. Preserve this
+original transition classification and recheck it with current authority before
+returning an idempotent receipt, including after later revisions; a save-only
+check is insufficient. Reuse the existing transaction and receipt owner.
+
+New candidates remain drafts with unchecked configuration and no candidate
+credential generation, while preserving any separate active predecessor.
+Capability views remain unavailable with unknown values represented explicitly
+as null. A configured ceiling or digest is not evidence of provider support.
 
 ## Durable revocation and recovery
 

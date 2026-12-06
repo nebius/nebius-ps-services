@@ -1,7 +1,7 @@
 """Generated cache structural types; regenerate with tools/prompt-cache-contracts/generate.py."""
 
 # Source: docs/contracts/schemas/domain.schema.json
-# Source SHA256: 90717f791e68442596ef11a245863093806ceb292d82f04acbfbd1870a99d7b0
+# Source SHA256: cce9a8ff01420106aa1c0410a771ce3aaf7988eee244c58a6bee1c88764dacd9
 
 from typing import Literal, TypedDict
 
@@ -101,7 +101,7 @@ PromptCacheOptionsViewBlockingCodeValue = Literal[
 
 class PromptCacheOptionsView(TypedDict):
     state: PromptCacheOptionsViewStateValue
-    capability_digest: str
+    capability_digest: str | None
     policy_digest: str | None
     default_option_id: str | None
     options: list[PromptCacheOption]

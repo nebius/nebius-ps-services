@@ -1,8 +1,9 @@
 """Real HTTPS/API and PostgreSQL catalog trials with a controlled issuer.
 
 Login/project creation are fixture preconditions performed through the product.
-SQL grant/status changes below are declared denial injections, not evidence for
-administration APIs. The graded workflow is GET catalog pages and previews only.
+SQL category grants/status changes below are declared fixture setup and denial
+injections, not evidence for administration APIs. The graded workflow is GET
+catalog pages and previews only.
 """
 
 import importlib.util
@@ -44,7 +45,21 @@ def create_project(protocol, name):
         headers=protocol.headers(session),
     )
     assert response.status_code == 202
-    return response.json()["application_project_id"]
+    project = response.json()["application_project_id"]
+    # A project administrator can manage project metadata but cannot read the
+    # agent catalog without an independently assigned category grant.
+    with protocol.database.connect() as db:
+        db.execute("SELECT set_config('aep.tenant_id',%s,true)", (protocol.tenant,))
+        assigned = db.execute(
+            "INSERT INTO aep.role_assignments "
+            "(tenant_id,assignment_id,group_id,role_id,application_project_id,revision) "
+            "SELECT tenant_id,'catalog-reader-' || application_project_id,group_id,"
+            "'run-operator',application_project_id,1 FROM aep.role_assignments "
+            "WHERE tenant_id=%s AND application_project_id=%s AND role_id='user'",
+            (protocol.tenant, project),
+        )
+        assert assigned.rowcount == 1
+    return project
 
 
 def path(protocol, project):
@@ -132,7 +147,7 @@ def test_catalog_rechecks_suspension_and_category_grants(protocol):
         )
         db.execute(
             "DELETE FROM aep.role_assignments WHERE tenant_id=%s "
-            "AND application_project_id=%s AND role_id='user'",
+            "AND application_project_id=%s AND role_id='run-operator'",
             (protocol.tenant, project),
         )
     # Project administration still permits metadata but grants no catalog content.

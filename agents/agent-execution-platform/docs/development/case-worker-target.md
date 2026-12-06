@@ -1,0 +1,76 @@
+# Pending Case-worker process
+
+The continuing worker starts as a normal process that exposes local liveness and
+remains `credential_pending`. It does not load application Settings, inspect
+credential files, connect to Temporal, poll a queue or call the Case application.
+Certificate installation cannot change readiness. Current queue/build admission
+and application authority require their later owners.
+
+The selected image invokes exactly:
+
+```text
+/opt/aep/venv/bin/python -I -B -m ai_support.case_worker run
+```
+
+The same module accepts only `live` and `ready` as probe actions. There are no
+environment, URL, port or command overrides. Unknown arguments exit with status 1
+and a fixed diagnostic. Probe actions print no response content.
+
+| Interface | Behavior |
+| --- | --- |
+| `GET http://127.0.0.1:8791/livez` | 200, `alive` |
+| `GET http://127.0.0.1:8791/readyz` | 503, `credential_pending` |
+| `live` action | Exit 0 only for the exact bounded live response |
+| `ready` action | Exit 1; this process has no admitted state |
+
+Other paths, query strings and methods are refused. The health surface returns
+fixed text, disables caching and closes each connection. Probes have a one-second
+total deadline, at most 1,024 response-header bytes and 64 body bytes. Redirects,
+duplicate headers, transfer encodings, incomplete or excessive responses fail
+closed. Neither the listener nor its probes authenticate a worker.
+
+The existing locked Uvicorn runs one asyncio/H11 process on loopback, without
+WebSockets, proxy headers, reload, access logs or lifespan hooks. Its five-second
+graceful-shutdown deadline fits the selected chart's ten-second termination grace.
+An interrupted or malformed probe cannot change process readiness.
+
+The separate worker chart/image own the fixed Python installation, UID/GID 65532,
+Pod-local custody mount, public issuer file, resource inputs and exec probes.
+The process itself creates no custody files or deployment resources. Keep the
+foundation chart and C-21 one-shot coordinator boundaries separate. See the
+[selected target contract](../contracts/behavior/asa-aep-api-boundary.md#initial-pending-case-worker-deployment-target).
+
+## Verification boundaries
+
+Unit tests exercise the closed HTTP and CLI behavior, denied filesystem access,
+fixed destinations, malformed responses and the complete probe deadline without
+network access. The process tests use the exact `-I -B -m` invocation from an
+explicit private interpreter containing the candidate package. They verify real
+loopback HTTP, probe exit statuses, ignored ambient overrides and finite SIGTERM
+cleanup, including an incomplete connection. They reject source-path fallback.
+
+Those tests do not qualify an OCI image, Linux UID/mount ownership, Kubernetes,
+issuer enrollment, registration publication, queue routing, I-09 admission or
+Case application. Image/chart implementation and their qualification are separate.
+
+The integrated source passes 44 unit cases and three actual local process cases.
+The actual run observes live 200, ready 503, fixed probe exit codes, ineffective
+ambient overrides and bounded SIGTERM cleanup with an incomplete connection.
+All six child processes are reaped; independent owner/process-group/listener
+absence checks pass, monitoring joins, and source/runtime bindings remain exact.
+The private interpreter is source-staged for this trial, so these results do not
+establish ordinary wheel installation or image/Linux behavior. Earlier private
+cleanup and monitor regression controls remain retained separately.
+
+## Installed-image inventory
+
+One Linux/amd64 image build and one finite installed inventory pass under ARM64
+Docker Desktop emulation. The ordinary wheel supplies 40 exact distributions,
+the expected installed module, UID/GID 65532 and the embedded lock. This inventory
+does not run the worker listener or establish native AMD64 or Kubernetes custody.
+
+The private build owner's cleanup inspection assumed BuildKit image labels that
+were absent; its original failed result is preserved. Separately authorized exact
+cleanup completed, with nine independent resource-absence observations and
+72 recorded PIDs, joined monitoring and unchanged source/tools. Neither build nor
+inventory was retried. Runtime, release/signing and deployment remain unqualified.

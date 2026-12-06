@@ -78,7 +78,7 @@ def inputs(profile, manifest, packaging, deployment):
 
 
 def compile_selection(**kwargs):
-    return importlib.import_module("aep_deployment.selection").compile_selection(**kwargs)
+    return importlib.import_module("aep_deployment.instance_bindings").compile_selection(**kwargs)
 
 
 @pytest.mark.parametrize("self_hosted", [False, True])
@@ -242,20 +242,21 @@ def test_rejects_inconsistent_selection_and_recipe_inputs(case):
             ),
             "selection_profile",
         ),
-        **dict.fromkeys(("missing_decoder", "missing_connector"), "selection_optional_partner"),
-        **dict.fromkeys(("missing_site", "extra_site"), "selection_sites"),
+        **dict.fromkeys(("missing_decoder", "missing_connector"), "selection_partner"),
+        **dict.fromkeys(("missing_site", "extra_site"), "selection_site"),
         **dict.fromkeys(
             ("duplicate_site", "duplicate_operator", "duplicate_unit", "duplicate_workload"),
             "selection_duplicate",
         ),
-        **dict.fromkeys(("site_collision", "operator_collision"), "selection_release_collision"),
-        **dict.fromkeys(("invalid_watch", "missing_watch"), "selection_operator_watch"),
+        **dict.fromkeys(("site_collision", "operator_collision", "invalid_watch"), "selection_namespace"),
+        "missing_watch": "selection_operator_watch",
         **dict.fromkeys(("missing_workload", "unknown_inventory"), "selection_inventory"),
         **dict.fromkeys(("missing_recipe", "unknown_recipe_workload"), "selection_coverage"),
-        **dict.fromkeys(("dangling", "inactive_required"), "selection_prerequisite"),
-        "missing_operator": "selection_operators",
-        "barman_namespace": "selection_barman_namespace",
-        "invalid_namespace": "selection_namespace",
+        "dangling": "selection_prerequisite",
+        "inactive_required": "selection_unit_dependency",
+        "missing_operator": "selection_operator",
+        "barman_namespace": "selection_operator_namespace",
+        "invalid_namespace": "selection_profile",
         "cycle": "selection_cycle",
         "backward": "selection_phase",
         "runtime_owner": "selection_runtime_owner",
@@ -277,6 +278,10 @@ def test_identity_binds_exact_bytes(field):
 
 def test_explicit_options_and_two_sites_preserve_recipe_level_boundary():
     data = candidates()
+    from tests.unit.test_workload_selection import diagnostic
+
+    for server in ("grafana", "victoriametrics"):
+        diagnostic({"profile": data[0]}, server)
     settings = data[0]["spec"]["installation"]
     settings["enabled_optional_workload_ids"] = [
         "temporal-ui",
@@ -356,7 +361,7 @@ def test_malformed_json_is_rejected_without_input_diagnostics(content):
 
 
 def test_packaged_schemas_match_canonical_sources():
-    module = importlib.import_module("aep_deployment.selection")
+    module = importlib.import_module("aep_deployment.instance_bindings")
     for name in ("domain", "packaging", "deployment"):
         assert (module.DATA / f"{name}.schema.json").read_bytes() == (
             CONTRACTS / f"schemas/{name}.schema.json"

@@ -2,86 +2,825 @@
 
 ## [Unreleased]
 
-- Add the current-authority agent-disable API and editor control. Clear the active
-  head atomically with the exact retry receipt, retain immutable settings history,
-  reject stale revision/digest commands, and keep later draft edits inactive.
-  Require unsaved edits to be resolved and validate disable results before success.
-  Runtime dispatch fencing and admitted-effect reconciliation remain pending.
+- Reconcile saved-agent disable, independent Safeguards editing and project
+  creation/pagination safeguards with the current authoring, federation and
+  authority owners. Preserve exact retries and immutable revision history.
+- Retain bounded candidate recipe inputs against the current workload selector;
+  keep recipe graphs separate from pending combined-chart installation proof.
+  Preserve the unfinished image-layer digest helper without wiring it into
+  authenticated release verification or claiming runtime acceptance.
+- Keep validation selection independent of inherited pytest filters and isolate
+  component environments. Preserve current explicit native-tool prerequisites.
 
-- Add the resource-only foundation chart with explicit static namespaces, bounded
-  quotas, closed values and protected-name checks. Verify native Helm rendering,
-  packaging and ownership composition in developer/CI gates with a pinned renderer.
-  Correct the ownership normalizer to allow foundation output across its approved
-  static namespaces while preserving foreign/project namespace rejection.
+- Align the active deployment decision, observability composition and required
+  tool pins with the combined product chart and exclusive Helm/Flux design;
+  label predecessor tooling and publication examples explicitly.
 
-- Compose explicit candidate deployment graphs through the shared instance binder.
-  Enforce recipe/site coverage, prerequisite expansion, finite values inventory,
-  phase order, cycles and release collisions. Preserve separate target expansion,
-  retained-worker, release authentication and deployment qualification gates.
+- Select one ASA/AEP product chart, exclusive Helm/Flux delivery and finite
+  lifecycle jobs; define original installation inventory and independent recovery
+  custody. Keep product qualification inside the 190 slices and defer the cxcli
+  wizard adapter. Existing component proof remains distinct from pending delivery.
 
-- Bind explicit deployment candidate instances to selected recipes, exact artifact
-  versions, dependency closure, profile targets and bounded values bytes. Reject
-  substitutions and preserve separate authentication, whole-plan and runtime
-  qualification boundaries; exercise the installed binder and packaged schema.
+- Select AEP repository registration and explicit Run selection, private task
+  clones/worktrees, independent validation and fenced integration; record the
+  schema-first API handoff, recovery limits and six-product research. Runtime
+  delivery remains pending.
 
-- Edit requested draft Safeguards for web research, work files, isolated code,
-  external changes, project memory and background eligibility. Show requested
-  ceilings separately from unchecked effective access; preserve inert draft
-  saving, off defaults, revision CAS and exact retry payloads.
+- Propagate operation-owned cancellation through API startup, signed verification
+  and foundation consumers. Join asynchronous verification work and retain private
+  subprocess custody when bounded cleanup cannot prove quiescence; preserve
+  conservative bookkeeping for submitted operations.
+- Integrate the model-qualification owner and migrations 34–36. Keep genuine
+  authority, combined database execution and gateway runtime proof separate.
+- Correct verification-grant construction to satisfy the shared Budget schema
+  while preserving the fixed probe's empty tool manifest and zero tool calls.
+- Verify all nine controlled qualification TLS lifecycle cases, including mutual
+  shutdown, cancellation and child/resource cleanup.
 
-- Add a pure deployment selection compiler with exact input identities, complete
-  workload selection, operator/site checks and deterministic closed recipes.
-  Package canonical catalog schemas and exercise the installed consumer; keep
-  authentication, instance expansion, rendering and apply qualification separate.
+- Integrate the closed model-publication compiler and private gateway components;
+  repair the original-profile digest joins and keep native composition separate.
+- Preserve local-only model validation, the initial finite probe execution limit
+  and one immutable issuing plan; retain explicit cancellation and TLS cleanup.
+- Correct activation-expiry fixture ordering without changing its two-second
+  deadline, held-lock assertion or full database/custody equality checks. All
+  three affected native checks pass; the full backend replay is separate.
 
-- Inspect authenticated OCI and HTTPS chart archives in memory with bounded
-  gzip/tar and YAML parsing. Match signed chart identity, reject incomplete or
-  unsafe structure, and rehash the exact bytes used for inspection. Report chart
-  structure separately from dependency, evidence and runtime qualification.
+- Select one API-to-control model-qualification handoff, protected active-column
+  writes, atomic scoped gateway associations and dedicated metadata-only status.
+- Verify signed synthetic foundation originals and repair the missing packaged
+  model-approval schema with a fresh installed consumer. Preserve earlier failed
+  guards and the separate production, target-apply and release-version boundaries.
 
-- Let authors revise saved agent drafts' resource/budget references and model-call,
-  cost and duration limits through the existing editor. Preserve other capability
-  settings, profile provenance, revision CAS and exact retry payloads; validate
-  input before review without granting access or activating the draft.
+- Specify actual controlled-target observation custody, lossless canonical approval
+  retention, current publisher authorization and one whole-publication gateway load.
+  Preserve separate accounting, runtime and production qualification boundaries.
 
-- Clarify development continuation: reassess the full accepted objective after
-  each bounded feature and continue ready authorized work without another prompt.
-  Preserve explicit limits and distinguish local blockers from overall stops.
-- Restore release compatibility formatting and type-check readiness with explicit
-  result-field construction, preserving catalog and evidence binding behavior.
-- Supply the pinned, verified private Cosign copy to inherited OIDC backend
-  acceptance. Retain caller-environment isolation and reject missing native proof.
-- Reconcile the login documentation tool binding with the installed Node runtime
-  and the verifier's canonical package-file ordering. Preserve all linter package
-  bytes, checksums and documentation criteria.
-- Complete the frozen local login acceptance lane, including all 51 login and
-  33 inherited OIDC network cases, documentation and owned cleanup. Qualify draft
-  creation/revision from the real browser through HTTPS/PostgreSQL with independent
-  storage checks; keep fixture authentication, deployment and activation separate.
-  Correct the landing page's stale agent-creation availability text.
+- Implement private original-input foundation apply with bounded Helm custody,
+  terminal authority/deadline rechecks and exact resource/release observation.
+  Unit and actual offline Helm checks pass; target apply remains unverified.
+- Align the installation guide contents with its model-publication section.
 
-- Create agent drafts from release profiles or Custom through Purpose →
-  Capabilities → Review with explicit references and usage limits. Preserve exact
-  profile provenance and keep optional access off. Fence uncertain creates across
-  navigation and access refresh, with separate agent/model operation markers and
-  exact, time-bounded retries. Saving starts no work or activation.
+- Select genuine base model qualification, finite evidence consumption, signed
+  project mappings and separate publication verification; preserve active models
+  through atomic whole-configuration/model cutover and exact carryover.
+- Define private gateway designation/boot/load boundaries with existing mTLS and
+  one canonical lock order; positive authority implementation remains pending.
 
-- Resolve OIDC fixture paths from declared case constants, retaining host and
-  token rejection boundaries and rendering code filenames from bounded integers.
-  Refresh reviewed fixture source pins without
-  carrying forward runtime qualification for the revised bytes.
+- Implement one shared complete-plan predicate with ordinary installed consumers,
+  source/provenance binding and protected output paths; retain earlier failures.
+- Verify all six migration-33 PostgreSQL storage criteria and independent cleanup
+  after repairing the private import guard; worker application remains separate.
 
-- Check session expiry with current database time after lock waits. Reconcile
-  frozen acceptance inputs and mandatory cases with canonical Cosign trust,
-  preserving real signature rejection and missing-proof failure.
+- Verify all 23 scoped SIGNAL, contributor-authority and activation-refusal
+  PostgreSQL criteria with independent cleanup; retain the frozen pre-M33 scope.
+- Implement migration 33 for ordered Case-message storage with 135 passing
+  unit/regression cases; all six native criteria now pass on their frozen candidate.
 
-- Preserve uncertain project-create identities, bound explicit retries, clear
-  protected foundation state on access denial, and expose project pagination
-  without losing the selected project's context.
-- Isolate foundation acceptance dependency environments per component and
-  reject omitted required tests. Reconcile runtime schema closure coverage and
-  durable draft documentation; retain independent runtime qualification.
+- Implement Case-bound nullable-Run conversation contracts across schema mirrors
+  and generated types; verify 122 focused cases while preserving other contracts.
+- Select fixed original-input foundation apply and one complete-plan predicate
+  owner, with bounded Helm custody and exact object/release reconciliation.
 
+- Select forward Case-message application storage using existing immutable owners,
+  ordered receipt/projection/Event tuples and explicit initial-seed visibility.
+- Align the selected conversation scope: Case messages may have no Run, while
+  case-free messages retain a required Run and null generation.
+
+- Implement private deployment coordination with 272 passing regression/unit/HTTPS
+  cases; keep complete deployment approval, Helm and cluster proof separate.
+- Implement the distinct audited platform-federation request and generated
+  contracts with 170 passing cases; align current guards without changing history.
+- Implement private Case SIGNAL storage and original-contributor observations;
+  focused controls and fourteen native criteria pass on the frozen pre-M33 trial.
+- Implement unavailable-authority activation admission with 139 unit passes and
+  unchanged state; nine native criteria pass, while successful activation remains pending.
+
+- Verify a fresh seven-case agent-validation run with complete handoffs and clean
+  lifecycle after the private observer repair; preserve the earlier failed trial.
+- Select current-authority activation admission with HTTP 409 and unchanged state
+  for unavailable authority; actual successful activation remains separate work.
+
+- Select private received-message SIGNAL handoffs and original contributor
+  authority resolution; align conversation_changed with committed business
+  application, preserving received-only admission and separate workflow gates.
+
+- Select guarded local-operator opening, separate local/platform actor dispatch
+  and an audited platform-federation reason. Authentic provisioning/recovery
+  predecessors and restored-generation handoff remain explicit prerequisites.
+- Record seven passing agent-validation test cases separately from their failed
+  cleanup lifecycle and exact-owner disposal; retain the unjoined-monitor limit.
+
+- Integrate the single fourteen-object foundation chart and reject unused control
+  Namespace grants; verify 149 focused cases and ordinary installed-wheel output.
+  Installer bootstrap, cluster application and enforcement remain separate.
+
+- Select fixed private installer coordination with the existing control namespace,
+  stable deployment Lease and bounded attempt receipts; preserve complete release
+  checks and separate cluster enforcement evidence.
+
+- Qualify the saved-agent check and received-message local browser journeys with
+  independent SQL and cleanup, preserving their distinct runtime/activation limits.
+- Build the pending worker image and verify its exact installed inventory under
+  local AMD64 emulation; retain the private cleanup observer failure separately
+  from completed independent cleanup. No runtime/deployment claim is added.
+
+- Select the existing control namespace for installer-owned bootstrap and a
+  fourteen-object foundation-chart successor; preserve five namespace resource
+  allocations and historical fifteen-object evidence. Implementation is pending.
+
+- Qualify all ten received-message admission criteria through the actual local
+  API/PostgreSQL path with independent cleanup; preserve the earlier fixture
+  failure and separate message application/delivery obligations.
+
+- Integrate the pending-only Case-worker process, ordinary image recipe and
+  separate chart; verify 44 unit/three local process cases and 65 worker/79
+  foundation cases plus installed-wheel rendering. Image and cluster proof remain
+  separate.
+- Repair the unintended empty WSS extension header and qualify all 15 controlled
+  transport cases with exact cleanup; preserve earlier failed trials.
+- Qualify the workspace metadata browser successor through ordinary sign-out,
+  independent SQL and cleanup; repair only its private terminal-event wait.
+
+- Qualify one frozen local Temporal frontend startup/mTLS/RPC trial with independent
+  SQL, 17 cleanup checks and exact source/runtime postflight; preserve prior failures
+  and separate full role, upgrade, worker and telemetry obligations.
+
+- Integrate received-only ASA ticket-message admission and forward migration 32
+  with 237 passing component cases; retain separate native and application proof.
+- Integrate the Support message form, exact retry/receipt handling and runtime
+  CaseMessage schema with 181 UI executions, types and a private build.
+- Preserve historical migration fixtures while adding application-only version 32
+  checks; retain failed backend, workspace-browser and WSS trials explicitly.
+- Correct the WSS fixture response header without weakening the product reader;
+  retain its causal failure separately from the later product transport repair.
+
+- Select the pending-only continuing Case-worker process, ordinary backend image
+  and separate worker chart; retain exact private custody and later runtime gates.
+
+- Integrate the explicit saved-agent configuration-check UI with 149 focused
+  passing executions and a private build; browser composition remains queued.
+- Integrate the original bounded worker exec transport with 68 unit passes;
+  later source repair and controlled qualification are recorded above.
+
+- Implement the local worker credential command with 62 focused passes; keep
+  actual Pod enrollment and worker authority qualification separate.
+- Implement durable agent-validation backend checks with 196 component passes,
+  including eight signed-startup cases; native API/storage checks remain queued.
+- Select bounded ASA ticket-message admission with the existing API/receipt and
+  pending SIGNAL owners, preserving contributor authority and agent independence.
+
+- Qualify the local capability-revision WebUI journey and separate original-key
+  API replay with exact request, SQL and cleanup observations; retain prior failure.
+- Strengthen the existing combined-migration oracle for application-only 30/31
+  registration and unchanged Case/C10 storage; native replay remains queued.
+
+- Select durable agent configuration checks against one protected signed startup
+  candidate, preserving draft blockers, original retry receipts and active heads.
+- Align declared agent states with the existing validated schema/storage state;
+  successful current validation and activation remain pending.
+
+- Select one fixed Pod-local credential command and bounded Kubernetes v5 exec
+  transport; align I-03 trust and I-07 enrollment before worker readiness.
+
+- Implement continuing-worker ownership observation with 163 unit and two
+  controlled HTTPS passes; keep actual enrollment and runtime authority separate.
+- Verify all eleven C10 retention PostgreSQL criteria and seven separate combined
+  storage/upgrade criteria, retaining their distinct migration and proof scopes.
+- Supply server-generated workspace response IDs and verify 14 native metadata
+  criteria, six separate regressions and 107 focused unit cases.
+
+- Register Case application storage and C10 evidence migrations 30 and 31 after 29;
+  preserve exact historical upgrade fixtures and verify scoped combined replay.
+- Select continuing Case-worker observation and identity-only enrollment, keeping
+  server-owned Case application and post-activation qualification separate.
+- Verify eight further scoped backend criteria with exact source and cleanup;
+  retain the failed full backend gate and the separate workspace replay.
+
+- Implement initial Case application storage and verify four native storage
+  criteria; keep authenticated application qualification separate.
+- Implement protected C10 evidence retention with 118 component passes, including
+  six actual signature/review-reader checks and separate native PostgreSQL proof.
+- Correct authoring/profile/model-draft fixtures and verify all nine targeted
+  native criteria with independent cleanup; retain the failed full backend result.
+- Keep shared fixture custody alive until API process-group quiescence is proven;
+  verify 35 cleanup controls and retain seven causal regression failures.
+
+- Replace the environment-dependent configuration network-denial skip with an
+  owned native verifier proof; all 130 current scoped cases pass on Darwin.
+  Preserve cleanup regression failures and separate Linux qualification.
+- Verify all ten one-head registration-invalidation native criteria, preserving
+  the prior failed trial, exact cleanup and separate positive-publication boundary.
+
+- Select protected deployment-scoped C10 evidence retention with immutable replay
+  and an explicit evidence reference, keeping desired/active publication and
+  runtime authority separate.
+
+- Select additive initial Case application storage with immutable transition,
+  projection and Event history, preserving existing journal authority. Runtime
+  write authority and actual application remain separate prerequisites.
+
+- Require common service-binding and authentication-profile integrity for every
+  integration transport, retaining unchecked REST/SMTP runtime semantics; 222
+  focused cases pass, including 51 signed assembly cases.
+- Enforce the selected six-file minimum for first-party chart archives after full
+  archive validation; 103 focused cases pass, with upstream conventions preserved.
+- Verify local administration identity creation and connection reservation through
+  the actual UI/API/storage path, with independent SQL and exact cleanup.
+- Align authenticated-purpose callback fixtures and regenerate the prompt-cache
+  schema-hash header; all 209 affected unit cases pass. Retain the separate failed
+  full backend and native validation results without weakening their gates.
+
+- Add read-only workspace membership and saved-selection details through the shared
+  session client, plus two runtime schema roots; 112 UI and 33 generator/parity
+  controls pass. Fix verified-session refresh without reopening denied access.
+- Implement bounded Kubernetes ownership observation; 70 unit and one controlled
+  HTTPS case pass. Live cluster, SQL fence and activation remain unqualified.
+- Select the six-file minimum for first-party chart packages, preserving upstream
+  conventions and separate template/dependency qualification.
+
+- Implement authorized workspace membership and saved capability-selection GETs,
+  preserving exact selected revisions and private ownership; 39 unit cases pass.
+  Native validation and the selected read-only UI remain pending.
+- Select bounded authenticated Kubernetes ownership observation with exact object
+  identities and separate installer/workload roles. Observation grants no SQL
+  ownership, activation, release qualification or recovery authority.
+
+- Reject embedded private-key markers and credential assignments in instruction
+  packages through the existing shared scanner rules, including decoded metadata.
+  Preserve reference exceptions; verify 216 unit and six actual CLI cases.
+
+- Define receipt-only initial command rejection/expiry separately from terminal
+  Case sealing; preserve distinct command and Event cursors and require applied
+  original initialization before reopening.
+- Add privileged one-head registration invalidation with 62 unit passes; native
+  validation, positive publication and full recovery remain separate.
+- Verify 20 additional Temporal TLS/provider/interceptor cases and the component
+  Make target. Keep listener/server, hosted CI, Linux and P-38 proof separate.
+
+- Implement the frontend-only Temporal assembly with protected certificate policy
+  and fixed authorization controls. Verify 245 component cases and an actual
+  Darwin ARM64 build with exact linked versions; wire existing Makefile and CI.
+  Native server, Linux image and full P-38 qualification remain separate.
+- Verify 82 distinct original-session authority criteria across six native trials,
+  preserving the fixture failure, source boundaries and independent cleanup.
+  Add the later pending-authority resolver with 202 focused unit/regression passes.
+- Implement bounded Case start handoff claims and observations with finite leases,
+  lock ordering and exact CAS. Verify 51 unit and three native criteria; keep
+  real relay, worker qualification and first application pending.
+
+- Mount integration identity intent and connection reservation administration in
+  the explicitly selected AEP project, preserving separate read/create permissions
+  and uncertain retries. Keep both forms out of ASA Support. Verify 249 combined
+  frontend cases, full types, scoped lint and build; real administration browser
+  qualification remains separate. Preserve 149 runtime definitions and add nine.
+- Implement the local journal publisher and shared bounded storage adapter.
+  Verify 50 distinct native criteria across two trials with prior failures and
+  exact cleanup retained; provider and recovery-opening qualification remain open.
+- Verify a frozen local login-to-ticket browser journey and one saved-capability
+  API/storage revision criterion. Preserve their exact candidate boundaries;
+  newer authority changes, external SSO and execution remain separate.
+
+- Allow saved drafts to revise resource/budget references and three requested usage
+  limits while preserving other capabilities, unresolved unchanged references and
+  exact retries. Verify 111 focused tests, type checks, lint and build.
+- Verify the complete frozen specialist successor: 453 original result identities,
+  286 vectors and all 24 stages, including actual Cosign and installed consumers.
+  Retain earlier failures and distinguish its source basis from later changes.
+
+- Restore the missing local-operator-journal readiness catalog entry and its
+  provenance; selection does not establish journal runtime qualification.
+
+- Implement Case-owned event schemas with required generation/workflow binding
+  and nullable Run association; all 82 focused checks pass. Keep RunEvent and
+  existing runtime definitions unchanged. Persist private original-session authority
+  for pending ticket initialization through the shared typed authorization owner;
+  443 focused unit checks pass. Later native authority evidence has its own frozen
+  basis; workflow execution remains pending.
+- Add the bounded project-group audience publisher and migration 29, retaining
+  historical audience bytes after ordinary group deletion. All 28 local
+  PostgreSQL/HTTPS criteria pass after correcting the deletion-journal oracle;
+  prior failures remain retained. Protected invocation and recovery remain open.
+- Align Support headings and route expectations without weakening authentication
+  or project-selection checks. All 1,779 tests pass on the frozen frontend candidate;
+  the later frozen browser and full S21 results retain separate source boundaries.
+
+- Add source implementation for initial ASA ticket admission, receipt recovery
+  and authorized detail, with atomic journal persistence and no Run or agent.
+  Preserve existing approval constraints and current source/audience authority.
+  Source review and 389 combined unit/adjacent checks pass. Repair the read-only
+  SQL locking defect; all 30 native criteria have passing outcomes across three
+  declared trials on the prior product basis. Preserve failures and distinguish
+  this coverage from a single full run and newer authority-context qualification.
+
+- Align specialist validation with the accepted current SDK build inputs and
+  ASA/AEP API changes while preserving historical manifests, API baselines and
+  acceptance criteria. Verify 69 source/archive-owner checks and 26 API comparator
+  methods. Full specialist and frontend qualification remain separate.
+
+- Add a dedicated ASA Support page for manual ticket submission, exact receipt
+  recovery and metadata detail. Preserve shared session scope and uncertain
+  outcomes; keep model and native-integration editors in AEP. Verify 121 distinct
+  client tests and nine Python contract checks; subsequent native, browser and
+  frontend results retain their separate source boundaries.
+
+- Verify two controlled frozen federation browser scenarios: cross-provider
+  activation preserves the existing session, while self-activation revokes it
+  and permits explicit ordinary sign-in. Independent SQL/I/O, source bindings
+  and cleanup pass. Preserve failed predecessors and keep real-provider,
+  certificate-trust and complete OIDC qualification separate.
+
+- Add immutable private ASA ticket registration/source declarations and bounded
+  deadline calculation. Verify 208 focused cases; parsing grants no authority.
+  Ticket API, persistence and workflow execution remain pending.
+
+- Bind the OIDC validation harness to the accepted current foundation and SDK
+  inputs while retaining historical qualification unchanged. Verify 57 focused
+  guards; current source composition is separate from full native login proof.
+  Correct Markdown inventory comparison without weakening exact package identity,
+  and qualify the official Node runtime explicitly. All 112 combined guard tests
+  and the actual 1,403-entry package check pass; full login proof remains separate.
+
+- Add an installed foundation check using the existing driver, both ordinary
+  product wheels and the original local API/storage oracles. Include the UI
+  contract input required by installed API startup. Verify all 50 original cases,
+  installed origins and exact cleanup on a frozen candidate; retain earlier
+  failures and keep deployment and whole-slice acceptance separate.
+
+- Reconcile the integrated ASA/AEP design around two backend API owners. ASA's
+  WebUI uses its ticket API; ASA requests AEP execution on demand through AEP's
+  API. Keep tickets independent of agent provisioning and separate support-user
+  permissions from AEP authoring. Preserve shared deployment and infrastructure;
+  complete API and runtime implementation remains pending.
+
+- Suppress bytecode explicitly in the installed lock probe. Verify a fresh full
+  SDK smoke and independent archive, installed-content and cleanup checks while
+  preserving strict membership and all five earlier failed runs. Local package
+  proof does not qualify a Linux image or execution authority.
+
+- Implement explicit static namespace quota inputs and the existing foundation
+  compiler's five-object output. Verify compiler and generated consumers plus
+  actual installed-wheel CLI output. Keep production sizing caller-supplied and
+  compiler proof separate from cluster admission.
+  Package the retained foundation chart and extend existing ownership
+  normalization narrowly to its five static namespaces. Verify 143 focused cases,
+  installed-package smoke and fifteen-object renders from the installed chart
+  and its Helm archive. Cluster admission and traffic enforcement remain open.
+
+- Bind authenticated runner-image and lock declarations to the installed ordinary
+  wheel's fixed resource through the existing signature paths. Verify 205 unit
+  cases and nine installed cases, with exact payload and native cleanup checks.
+  OCI equivalence, optional SDK closure and runtime qualification remain pending.
+
+- Integrate private runtime-role local authentication through migration 26 and
+  shared factor/transaction helpers. Verify 62 unit and 66 actual local
+  PostgreSQL/HTTPS cases, including the journal alias regression, with independent
+  cleanup. Preserve prior failures; public authentication and recovery remain open.
+
+- Add private local-operator enrollment, custody, durable factor reservations,
+  sessions and denial/outbox records through migration 25. Verify 44 unit and
+  29 actual local PostgreSQL/HTTPS cases, ten separate owner controls and exact
+  cleanup. Public login, deployed custody and recovery reopening remain pending.
+
+- Package the authoritative raw lock through the existing ordinary-wheel build.
+  Verify 95 focused cases and an actual sdist/wheel/installed-resource smoke with
+  exact byte parity. Preserve the separate historical SDK proof limitations;
+  installed declaration checking does not establish complete runtime closure.
+
+- Verify selected tenant-budget content through the existing signed configuration
+  facade, with canonical bytes, exact deployment/carrier joins, safe integers and
+  shared allocation checks. Verify 404 focused and 203 native-enabled cases,
+  including 14 new signed-budget cases. Current allocation and runtime admission
+  remain unqualified.
+
+- Reject coerced agent draft revisions before admitted-command replay and enforce
+  the safe-integer ceiling under the existing lock. Verify 20 causal cases,
+  29 owner controls and ten actual local HTTPS/PostgreSQL cases.
+
+- Add the optional agent-runtime SDK extra using the existing package and lock;
+  preserve all existing dependency versions. Verify 67 focused cases and local
+  installed content through native checks plus a corrected final check over the
+  same snapshot. Preserve those four failed full-smoke runs separately from the
+  later full-smoke repair above. Linux image and runtime qualification remain open.
+
+- Authenticate selected historical release manifests through the existing
+  verifier and independent trust-policy snapshot. Bound inputs before copying,
+  require exact history sets and check upgrade/rollback version intervals.
+  Verify 117 focused cases and retain the separate original native signature
+  proof; compatibility, migration and runtime qualification remain open.
+
+- Declare the federation test-start response's canonical `Location` header in
+  OpenAPI and regenerate its client declaration and identity, matching the
+  existing server and UI contract.
+
+- Add the Native integration drafts panel with bounded configuration controls,
+  permission checks, exact receipt validation and explicit revision recovery.
+  Verify 309 UI/regression test executions, the production build and the ordinary
+  local browser create/revise/attach flow with independent database and cleanup
+  checks. Credential reservation is separate setup; activation remains pending.
+
+- Verify selected model artifact bytes through the existing authenticated
+  configuration facade, including offline schema references, exact artifact joins
+  and bounded tool manifests. All 197 focused cases pass. Add the packaged human
+  permission catalog helper with 105 pure cases and compose it through the same
+  authenticated facade. Verify 111 composition/regression cases, including 12
+  preexisting schema-negative cases omitted from the earlier model selection.
+
+- Extend generated runtime contracts with four native-profile roots and six
+  definitions, preserving all prior definitions and API identity. Verify 137
+  focused contract/oracle cases and generation, type, lint and format checks.
+
+- Add bounded instruction-only extension package validation over exact ZIP and
+  external manifest bytes. Verify 152 cases covering complete archive structure,
+  streamed limits, file identities and dependency order. Installation, secret
+  scanning and runtime authority remain separate.
+
+- Add the fixed C-21 runtime-content compiler and three explicit foundation CLI
+  options. Verify 208 focused cases and the installed sdist-to-wheel consumer,
+  including input-alias refusal. Rendering remains unqualified and performs no
+  cluster operations.
+
+- Repair shared test-fixture cleanup so an early owner or observation failure
+  cannot skip later cleanup. Verify 18 pure fault controls. Add seven native
+  upload-retention cases and three isolated clock controls. The first native
+  trial passed five cases, failed one at shared fixture capacity and left one
+  unrun. Isolate the controlled fixtures by tenant without releasing uncertain
+  claims; all seven cases now pass, including actual HTTP/storage/scanner work,
+  with independently verified cleanup. Natural-expiry qualification is separate.
+
+- Reject unresolved workload-identity configuration declarations at the existing
+  authenticated reference-checking boundary. Verify 300 focused cases, including
+  actual re-signed Cosign inputs, and preserve six original-source refusal gaps.
+  Empty exclusion does not qualify identity adapters or configuration import.
+
+- Add the native integration profile draft owner, four existing API routes and
+  migration 24. Verify 61 unit cases and 21 actual database/HTTPS cases, including
+  independent SQL postconditions and cleanup. Drafts grant no provider access or
+  activation authority.
+
+- Add private local-operator password, TOTP and recovery-code primitives using
+  the existing cryptography dependency. Verify 114 focused cases, strict verifier
+  admission, exact integer counters and redacted material lifetimes. Authentication,
+  persistence and recovery transactions remain separate.
+
+- Extend the controlled federation test issuer with opt-in browser authorization.
+  Verify 54 Python and 18 inert routing cases while preserving original native
+  test bodies and failures. A separate synthetic TLS/Chromium transport control
+  now passes with independent exact cleanup; product callback/session/activation
+  and browser certificate trust remain unverified.
+
+- Verify a frozen combined candidate with 256 focused frontend test executions,
+  three selected generator oracles, generated-output and type checks, a production
+  build and 17,903 static assertions. Independently verify source, dependencies,
+  artifacts and cleanup; preserve earlier CPU denials and build warnings.
+
+- Verify the frozen local Files/specification-draft browser workflow: two actual
+  uploads and scans, two manifest revisions, one unassessed draft, reload and
+  exact downloads. Independently verify all ten writes, SQL postconditions and
+  resource cleanup. Readiness/acceptance browser proof remains separate.
+
+- Extend synthetic authoring validation with ten setup-receipt sequences and
+  32 workspace-binding cases. Preserve current authority before retry lookup,
+  original replay before CAS and independently narrowed attachments. Sixteen
+  focused tests pass; database/runtime qualification remains separate.
+
+- Add Settings activation review, exact candidate and receipt validation,
+  tenant-scoped uncertainty and explicit sign-in after access loss. Verify 227
+  focused UI/adapter/composition cases, 132 shared session/foundation cases,
+  115 Python contract checks and three actual parser controls on their respective
+  candidates. Preserve original causal failures; browser proof remains separate.
+
+- Extend authenticated configuration-reference checking to optional artifact
+  mirrors and explicit pull-credential references. Reject duplicate and unresolved
+  identities without reading secrets or contacting repositories. Verify 151 unit
+  and ten native signature cases; runtime qualification and full closure remain
+  separate.
+
+- Add immutable specification readiness assessments, accepted-head CAS and
+  Files-panel preview/review/accept controls. Verify 58 unit, 15 fixture-ready,
+  one actual upload/scanner-to-acceptance workflow, 55 contract checks and 194
+  focused UI cases on their respective candidates. Preserve historical receipts,
+  uncertain commands and current metadata refresh. Browser and execution proof
+  remain separate.
+
+- Add federation activation with current test and session authority, atomic
+  publication/consumption and target-provider session revocation. Verify 297 unit
+  and 17 controlled HTTPS/PostgreSQL cases with independent cleanup. Activation
+  browser and real-provider qualification remain pending.
+
+- Add bounded GitHub merged-review observations over exact ancestry, approvals,
+  tree/blob identities and source bytes. Verify 235 distinct checks and a separate
+  installed-wheel HTTPS consumer. Preserve both existing provider readers;
+  durable evidence, live-provider qualification and desired import remain open.
+
+- Add bounded, exact-byte specification readiness parsing and anchored review
+  identity checks. Verify 139 pure cases, including streaming resource limits;
+  assessment persistence and accepted-head publication remain pending.
+
+- Add explicit federation test controls in tenant Settings, authoritative tenant
+  slugs for sensitive sign-in, and bounded original URL/receipt validation.
+  Preserve expired historical acknowledgements while disabling navigation and
+  reject reserved OIDC query overrides before persistence. Verify 816 shared
+  checks, three native cases and 165 focused UI cases on their respective source
+  boundaries; repair click-time and rollback-time expiry checks. Browser,
+  activation and real-provider qualification remain separate.
+
+- Verify the combined application migrations 17/18/19/20/22 through one actual
+  HTTPS/PostgreSQL identity, reservation, proposal and role-epoch replay case.
+  Preserve all earlier assertions and independently verify exact cleanup.
+
+- Qualify the frozen project Groups/Roles/Members browser workflow through seven
+  actual commands, current-access reads and independent SQL snapshots. Verify
+  revisions, epochs, receipts and scoped cleanup; this remains local historical
+  build evidence, separate from complete IAM and deployment qualification.
+
+- Add candidate-bound federation sign-in tests with original-session authority,
+  staged-credential pins, one-shot callbacks and exact historical retries.
+  Verify 655 distinct checks, including 40 actual local runtime cases. Repair
+  Unicode/reserved-component receipt Locations with causal and native replay
+  checks; prior source evidence remains distinct. Activation remains pending.
+
+- Add immutable project connection reservations and migration 22. Capture exact
+  same-environment identity intent, enforce current create/read permissions and
+  preserve atomic receipts and journals. Verify 104 distinct checks including
+  18 native cases; provider enrollment and credential qualification remain open.
+
+- Add immutable workspace specification draft creation/listing and Files-panel
+  controls over exact committed documents. Verify 16 unit, 29 fixture-ready,
+  one actual upload/scanner workflow, one combined migration and 135 focused UI
+  cases. Preserve source heads and uncertain saves; acceptance, execution and
+  combined browser qualification remain pending.
+
+- Add specification UI contract prerequisites: a scoped creation marker, the
+  existing collection receipt header and three runtime-validation roots, while
+  preserving prior generated inventories. Expose observed HTTP status through
+  the shared transport so callers can enforce exact receipt status; six retained
+  negative controls and 90 affected checks verify the correction. Proposal
+  delivery is verified separately above; browser qualification remains open.
+
+- Add private GitLab/GitHub policy observations and source-bound review intent,
+  with explicit CA trust, bounded GETs and two complete consistency passes.
+  Verify 225 cases including actual local TLS, plus two installed-package
+  consumers. Provider qualification and approval/import authority remain open.
+
+- Extend the existing authenticated reference checker to declared MCP server,
+  profile, tool and artifact bindings. Share the compiler's identity predicate,
+  reject carrier self-reference and report REST/SMTP as unchecked. Verify 248
+  distinct cases, including actual signatures; full closure remains separate.
+
+- Qualify the combined tenant group, membership and role controls through nine
+  actual browser commands against local HTTPS/API/PostgreSQL. Independent access
+  reads and database snapshots verify exact epochs, receipts and journals; the
+  frozen build inputs/assets and owned-resource cleanup pass independent review.
+  Minimum permissions, second-project isolation and deployment remain separate.
+
+- Authenticate canonical registry bytes through the existing configuration and
+  release verifiers, then check exact model-wire and declared artifact references.
+  Preserve one schema snapshot and reject ambiguous carriers and self-reference.
+  Verify 160 distinct cases, plus a 61-case affected rerun after type-only fixes;
+  referenced payloads, full configuration closure and import remain separate.
+
+- Add pure private source compilation for the exact two-file configuration
+  format, with bounded YAML parsing, explicit scalar semantics and existing
+  profile validation. Verify 183 distinct source/assembly cases, including
+  actual signatures; whole-tree provenance, reference closure and import remain
+  separate.
+
+- Extend tenant membership Settings with named role grants and revocations at
+  explicit tenant or project scope. Share one uncertain-command barrier across
+  all six actions and clear affected names after failed catalog continuation.
+  Verify 110 focused assertions, preserving the original 78; the subsequent
+  frozen build and local combined browser workflow also pass.
+
+- Add tenant-owned group role discovery, grant and revoke with explicit tenant
+  or project scope, current authority and last-administrator protection.
+  Migration 19 preserves existing journals and adds bounded assignment events.
+  Verify 43 distinct native cases, 465 Python cases and generated consumers.
+
+- Qualify the local tenant membership browser add/remove/re-add workflow on its
+  frozen candidate, including current access, independent database effects and
+  exact cleanup. The newer combined trial has its own frozen source and evidence.
+
+- Add project-owned integration identity create/list/detail routes and migration
+  18. Require both integration and credential management for creation and retry;
+  keep declarations unverified. Verify 13 distinct HTTPS/PostgreSQL cases,
+  25 new unit cases and 43 existing pagination/contract regressions.
+
+- Correct the pure tool-definition compiler to scope exact names by server,
+  retaining globally unique IDs and collisions within one server. Five focused
+  compiler cases pass; live registry and MCP qualification remain separate.
+
+- Extend tenant membership Settings with group creation and rename through the
+  same pending-command and retry owner. Validate exact group receipts and refresh
+  current tenant authority. Verify 78 affected assertions, generation and types
+  against the integrated backend; the subsequent frozen combined browser trial
+  separately qualifies the local group-editing workflow.
+
+- Add tenant group creation and rename with current authority, exact revisions,
+  atomic catalog events and canonical receipt URLs. Migration 16 extends the
+  existing tenant journal while preserving membership fencing and forced RLS.
+  Verify 32 distinct HTTPS/PostgreSQL cases, two policy reruns and 462 Python
+  checks; browser, deletion and role administration remain separate.
+
+- Encode project access URL components consistently in backend receipts and
+  frontend requests/validation, preventing Unicode header failures after commit
+  and reserved-character identity mismatches. Verify 11 Python and 147 affected
+  frontend checks; database and browser qualification remain separate.
+
+- Add tenant membership Settings with named groups and people, exact add/remove
+  revisions and one uncertainty barrier independent of project selection.
+  Reuse stateless member presentation and explicitly refresh tenant authority.
+  Verify 1,135 frontend cases, types and build; actual browser proof is separate.
+
+- Add bounded tenant group discovery and named member-candidate search without
+  project access. Reuse scoped pagination and literal search; reject NUL input
+  with 422 in tenant and project search. Verify 14 HTTPS/PostgreSQL cases,
+  459 focused Python checks and three selected generated-client cases.
+
+- Enforce exact integer distributed limits and project ≤ tenant ≤ global
+  pending-Run caps in the existing shared configuration validator. Retain
+  15 pre-fix failures; verify 217 focused checks and one actual HTTPS/PostgreSQL
+  authoring case. Runtime capacity enforcement remains separate.
+- Add the private lifecycle identity prerequisite with application migration 15,
+  protected operator register/revoke commands, immutable receipts and bounded
+  current-registration transactions over actual TLS peer evidence. Verify
+  28 unit and 17 distinct local TLS/PostgreSQL cases, with two affected reruns
+  after strengthening disclosure assertions. Activation and fencing remain open.
+- Add named project group membership controls to Settings. Reuse one command
+  and retry owner for all six group, role and member actions; preserve bounded
+  discovery, current authority, exact revisions and original uncertain intent.
+  Verify 217 focused frontend checks, 288 Python checks and three selected
+  generator cases. Combined API/browser qualification remains pending.
+- Include current display names in existing project and tenant group membership
+  lists without filtering disabled members or changing membership revisions.
+  Match candidate-name bounds to login and align current generated consumers.
+  Verify 66 HTTPS/PostgreSQL cases and 278 contract/guard checks.
+- Clarify deployment ownership of desired/active configuration separately from
+  tenant-scoped drafts and denial targets. Specify the operator-owned lifecycle
+  certificate registry prerequisite; activation and fencing remain pending.
+- Add project Settings for named project-owned groups and built-in roles. Reuse
+  current access, bounded catalogs, exact mutation receipts and the session
+  command barrier for create, rename, grant and revoke. Verify 185 frontend and
+  315 Python checks plus three selected generation checks; actual API/browser
+  integration and membership controls remain separate.
+- Add the workspace Files panel for text uploads, complete manifest review,
+  immutable revision publication and verified downloads. Separate historical
+  receipts from the current head, preserve uncertain command barriers and update
+  parent metadata after authorized refresh. Verify 100 affected cases after the
+  final correction; retain 881-case/build evidence on the preceding candidate.
+  Combined browser/API/storage qualification remains pending.
+- Add model credential staging controls to visible tenant/project model drafts.
+  Clear masked input before one-shot submission, preserve original-operation
+  recovery and current-candidate reconciliation, and keep retained custody
+  separate from provider readiness. Verify the frozen frontend with 886 tests
+  and a production build; actual API/browser qualification remains separate.
+- Integrate private workspace upload, scanning, immutable manifest publication
+  and exact committed-file download routes. Preserve current authorization,
+  atomic head CAS and quota accounting, bounded resource ownership and historical
+  receipts. Verify selected local HTTPS/PostgreSQL/storage/scanner workflows and
+  the combined upload/model API wiring; keep deployed qualification separate.
+- Extend the existing session owner with metadata-only model/upload recovery and
+  bounded binary transfers. Preserve original generated definitions and consumer
+  inventories while adding the required runtime roots. Leaf UI acceptance remains
+  separate from these shared prerequisites.
+- Add model credential staging with closed startup approvals, one immutable
+  Secret dispatch, a durable journal and owner-scoped metadata recovery. Preserve
+  original-session and eligibility fences after lock waits; retain custody across
+  terminal outcomes without promoting credentials or qualifying providers.
+  Regenerate clients and bind consumer guards without replacing original inventories.
+  Verify local PostgreSQL/API and TLS custody separately from deployed Kubernetes.
+- Qualify the unchanged historical login producer against the current storage SDK
+  dependency inputs and Python 3.12. Preserve the historical manifest, producer
+  bytes and case inventory; keep the focused trial distinct from full login proof.
+
+- Add private S3 custody with one conditional write, exact-version integrity
+  checks, bounded SDK execution and deletion verification. Qualify the pinned
+  SDK against local wire/TLS fixtures and real versioned storage, including
+  100 MiB streaming; keep full upload publication and deployment proof separate.
+- Add the isolated local text scanner with fixed container limits, exact attempt
+  identity, bounded UTF-8 format validation and positive cleanup. Retire completed
+  metadata only after durable API settlement; preserve unknown ownership and
+  distinguish each attempt's local processes from unrelated work.
+
+- Align workspace upload admission with a required nullable ready-artifact field
+  and add authorized immutable-revision reads. Update packaged schemas,
+  generated clients, permission mappings and contract fixtures. Preserve original
+  prompt-cache and specialist inventories while binding their guards to the
+  reviewed contract changes; upload runtime qualification remains separate.
+
+- Add tenant-group membership listing and atomic CAS/retry mutations. Preserve
+  usable tenant and indirectly granted project administrators; fence affected
+  access without unsuspending principals. Keep tenant journals isolated from
+  existing project constraints in migration 12.
+
+- Add strict product-owned model-setting compatibility diagnostics. Validate
+  complete capabilities and exact requested values before comparing support;
+  preserve unspecified values and keep model eligibility and activation separate.
+
+- Verify model-configuration create, revision and reload through the frozen
+  production frontend, real local API and PostgreSQL. Independently verify exact
+  history, receipts and inert state; preserve the separate issuer/provider and
+  deployment qualification boundaries.
+
+- Revalidate all 51 original real-network login cases on the final session-lock
+  implementation. Preserve the earlier full-lane evidence separately and verify
+  current source, mandatory coverage, non-intervention and exact cleanup.
+
+- Add the shared project model-configuration editor to AEP and ASA. Keep explicit
+  references and limits, current permissions, exact retry/CAS intent and uncertain
+  creation markers; separate saved receipts from fresh current-head reads.
+  Preserve unavailable capability evidence and distinguish not-applicable caching.
+
+- Reconfirm the complete specialist contract foundation on a fresh frozen
+  candidate: preserve all 453 results and 286 vectors, execute native signature
+  and installed-artifact controls without skips, and verify exact cleanup.
+
+- Assemble private configuration and public release inputs through both existing
+  verifiers. Bind one captured configuration schema, insert only verified digests
+  and share existing resource/budget semantics. Keep assembled observations
+  private, bounded and unqualified for runtime use.
+- Extend browser runtime validation with four model-configuration roots and six
+  definitions, preserving existing definitions and independent closure controls.
+
+- Add inert project model-configuration candidates with explicit startup approval,
+  immutable connection/source pins, forced project isolation and atomic CAS/retry.
+  Recheck original binding-change authority and exact integer intent on replay;
+  keep unknown capabilities null and preserve active predecessor pointers.
+- Authenticate private configuration revisions and payloads with independent
+  scoped trust and the shared protected-key verifier. Preserve public release
+  behavior and its original test cases; align their extracted-helper source pin.
+- Complete the corrected frozen prompt-cache gate: all 28 stages pass for its
+  captured source. Later model/configuration changes retain separate focused proof.
+
+- Add new agent drafts from release profiles or Custom through the AEP WebUI.
+  Require explicit conversation-only resource, budget and safeguard choices;
+  preserve unconfigured capabilities and validate exact saved draft responses.
+  Extend the session creation registry to retain uncertain agent submissions.
+
+- Preserve original signed inventory schema bytes and verify the current schema
+  with a separate fresh native signature. Extend generator checks only for
+  reviewed additions, retaining original API members and interface declarations.
+
+- Expose scoped agent-authoring resource and budget choices from explicit
+  immutable startup configuration. Share complete profile validation with the
+  compiler, enforce safe integer bounds and authorize before reporting missing
+  configuration. Keep incomplete draft persistence independent of these choices.
+- Acquire sensitive authentication locks in explicit tenant, predecessor-session,
+  provider and principal order. Prevent the reproduced current-provider draft
+  cycle while retaining ordinary login and fresh authority checks after waits.
+
+- Add the private workspace metadata panel to the AEP project landing, with
+  independent read/create permissions, scoped list/detail validation and honest
+  empty heads. Reuse one session creation registry for model and workspace
+  uncertainty, preserving explicit bounded retries and logout cleanup.
+
+- Repair the prompt-cache validation driver's stale signature-test bindings.
+  Map every original obligation to the canonical verifier and file-consumer
+  cases, retain mandatory collection/outcome checks, and pass only an explicitly
+  validated native Cosign prerequisite to backend tests.
+
+- Retain shared session locks through command transactions and acquire logout's
+  update lock initially. Serialize admitted writes/replays against logout and
+  sensitive rotation while preserving concurrent session reads. Check wall-clock
+  expiry after waits and before commit, rolling back expired work.
+
+- Add private workspace metadata creation, bounded listing and detail reads.
+  Store initial owner membership and empty capability selection atomically with
+  retry/audit records; enforce current permissions and owner-only visibility.
+  Serialize creation and replay against logout without changing authorization
+  epochs. Files, sharing and execution remain separate work.
+- Add pure deployment workload/unit selection from explicit profiles and catalogs.
+  Derive diagnostic servers from actual targets independently of observability
+  mode; validate paired options, operators, watch scopes and exact namespaces.
+  Package canonical schemas and exercise the installed selector.
+- Add tenant federation Settings for existing candidate edits and one-shot secret
+  staging. Recover lost responses through an exact original-operation-key metadata
+  lookup; retain uncertainty across navigation, clear secret inputs before sending
+  and refuse JSON redirects without changing the logout redirect contract.
+
+- Inspect authenticated chart archives with bounded complete gzip/TAR traversal
+  and strict YAML metadata. Reuse raw TAR traversal while preserving the boundary
+  scanner's existing classification policy. Report metadata and file presence;
+  dependency closure, rendering and runtime qualification remain separate.
+- Stage federation client secrets through a metadata-only operation journal,
+  one immutable Secret dispatch and explicit reconciliation. Fence delayed
+  writers, recheck current authority, bind recovered bytes to the original
+  operation and commit audit/outbox outcomes atomically. Preserve active login.
+- Complete all 82 stages of the separately frozen local login acceptance lane,
+  including 51 original login runtime cases and 33 inherited network cases.
+  Retain earlier failures and bind the result to its exact source candidate.
+- Bind release compatibility records to exact catalog entries, required gate
+  IDs, subjects and result bytes through the authenticated release chain.
+  Keep evidence authenticity and runtime qualification
+  separate from these observations.
+- Pass the explicitly pinned native Cosign prerequisite through local login and
+  specialist backend drivers, retaining the original regression command and
+  requiring real native proof without skipped, failed or missing cases.
+  Align the Python foundation schema closure with the three existing model
+  connection roots already used by the frontend generator.
+- Specify tenant federation credential reconciliation with current candidate
+  CAS, one immutable Secret dispatch, metadata-only recovery and operation-bound
+  HMAC verification. Keep provider qualification and activation separate from
+  staging and local custody-double verification.
 - Add inert federation reservation/read/revision routes with an explicit
   deployment-approved profile catalog, immutable candidate history and atomic
   CAS/retry/audit/outbox. Preserve active login snapshots and reject missing
@@ -130,7 +869,7 @@
 - Add durable project agent draft APIs with immutable revisions, atomic CAS and
   retry receipts, forced tenant/project isolation and current permission checks.
   Bound list retrieval and responses; reject unsupported text before persistence.
-  Configuration checks and activation remain pending.
+  Configuration checks, activation and new-draft creation in the UI remain pending.
 - Reconcile acceptance fixture environment bindings to the committed test setup,
   distinguish source-build metadata from installed packages, and permit appended
   installed-consumer checks while preserving original archive/consumer assertions.

@@ -359,23 +359,7 @@
         "case.read",
         "case.contribute",
         "task.cancel",
-        "project.view",
-        "project.runs.read",
-        "project.runs.create",
-        "project.runs.steer",
-        "project.runs.cancel",
-        "project.agents.read",
-        "project.models.read",
-        "project.models.use",
-        "project.workspaces.read",
-        "project.workspaces.create",
-        "project.workspaces.write",
-        "project.workspaces.tools.configure",
-        "project.workspaces.agents.configure",
-        "project.workspaces.authorize",
-        "project.specifications.read",
-        "project.specifications.write",
-        "project.specifications.accept"
+        "project.view"
       ],
       "assignable_scopes": [
         "project"
@@ -610,7 +594,8 @@
     "IAM-ADMINISTRATION computes all required grants from the trusted typed diff and immutable operation origin, never caller-provided permission/category claims.",
     "Case-linked Run access intersects corresponding case rights; standalone Run permissions cannot bypass case policy.",
     "Case and Run resume share one semantic claim per canonical Run/authorization-block revision; preserve entry-point permission and immutable receipt origin. Recheck identity and current authority at application; no lease, budget or deadline reset.",
-    "Workspace, automation and Run-control permissions are explicit custom-role grants. No credential administrator, tenant administrator or platform operator gets private content, sharing, automation execution or email disclosure authority by implication."
+    "Workspace, automation and Run-control permissions are explicit custom-role grants. No credential administrator, tenant administrator or platform operator gets private content, sharing, automation execution or email disclosure authority by implication.",
+    "ASA service authority is operation-specific: new execution uses original initiating work authority; exact reads use current reader case.read and object/source policy; cancellation uses current task.cancel and scoped originating service; receipts use immutable original actor and CURRENT originating-operation policy without requiring the historical work lease or case.read. Current registration expiry/revocation always denies. No automatic resume or certificate succession."
   ],
   "api_operations": [
     {
@@ -1370,8 +1355,7 @@
       "operation_id": "create_case",
       "scope": "project",
       "permissions": [
-        "chat.use",
-        "task.start"
+        "chat.use"
       ],
       "permission_match": "all"
     },
@@ -1392,8 +1376,7 @@
       "scope": "project",
       "permissions": [
         "chat.use",
-        "case.contribute",
-        "task.start"
+        "case.contribute"
       ],
       "permission_match": "all"
     },
@@ -1423,8 +1406,7 @@
       "operation_id": "reopen_case",
       "scope": "project",
       "permissions": [
-        "case.contribute",
-        "task.start"
+        "case.contribute"
       ],
       "permission_match": "all"
     },
@@ -1633,8 +1615,7 @@
       "operation_id": "steer_case",
       "scope": "project",
       "permissions": [
-        "case.contribute",
-        "task.start"
+        "case.contribute"
       ],
       "permission_match": "all"
     },
@@ -4103,6 +4084,129 @@
       "scope": "project",
       "permissions": [
         "project.workspaces.authorize"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/identity-providers/{id}/credentials/{credential_generation}/reconcile",
+      "method": "post",
+      "operation_id": "reconcile_federation_credential",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.federation.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/identity-providers/{id}/credentials/operations/{operation_key}",
+      "method": "get",
+      "operation_id": "get_federation_credential_operation",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.federation.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/agent-authoring-options",
+      "method": "get",
+      "operation_id": "get_agent_authoring_options",
+      "scope": "project",
+      "permissions": [
+        "project.agents.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/revisions/{revision_id}",
+      "method": "get",
+      "operation_id": "get_workspace_revision",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/model-connections/{id}/credentials/operations/{operation_key}",
+      "method": "get",
+      "operation_id": "get_tenant_model_credential_operation",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/model-connections/operations/{id}/reconcile",
+      "method": "post",
+      "operation_id": "reconcile_tenant_model_connection_operation",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/credentials/operations/{operation_key}",
+      "method": "get",
+      "operation_id": "get_project_model_credential_operation",
+      "scope": "project",
+      "permissions": [
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/operations/{id}/reconcile",
+      "method": "post",
+      "operation_id": "reconcile_project_model_connection_operation",
+      "scope": "project",
+      "permissions": [
+        "project.credentials.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/access/member-candidates",
+      "method": "get",
+      "operation_id": "list_tenant_member_candidates",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.access.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/specifications/{id}/readiness-preview",
+      "method": "get",
+      "operation_id": "get_specification_readiness_preview",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.read",
+        "project.specifications.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/specifications/{id}/readiness-assessment",
+      "method": "post",
+      "operation_id": "create_specification_readiness_assessment",
+      "scope": "project",
+      "permissions": [
+        "project.workspaces.read",
+        "project.specifications.read",
+        "project.specifications.write"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/workspaces/{workspace_id}/specifications/{id}/readiness-assessment",
+      "method": "get",
+      "operation_id": "get_specification_readiness_assessment",
+      "scope": "project",
+      "permissions": [
+        "project.specifications.read"
       ],
       "permission_match": "all"
     }

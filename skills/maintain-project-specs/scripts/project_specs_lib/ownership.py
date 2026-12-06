@@ -67,6 +67,54 @@ class Ownership:
     native: str | None = None
 
 
+def _same_retired_scope(project: Path, recorded: object, common: Path) -> bool:
+    """Authenticate a checkout relocation without rewriting retirement history."""
+    if not isinstance(recorded, str) or not Path(recorded).is_absolute():
+        return False
+    if recorded == str(project):
+        return True
+    try:
+        registry = _run_git(project, "worktree", "list", "--porcelain", "-z")
+        entries = [row.split("\0") for row in registry.split("\0\0") if row]
+        if not entries or any(not row[0].startswith("worktree ") for row in entries):
+            return False
+        roots = [Path(row[0][9:]) for row in entries]
+        if len(roots) != len(set(roots)) or "bare" in entries[0]:
+            return False
+        scopes = []
+        identities = []
+        for selected in (project, Path(recorded)):
+            if selected != selected.resolve(strict=True):
+                return False
+            identity = _run_git(selected, "rev-parse", "--path-format=absolute",
+                                "--show-toplevel", "--git-dir", "--git-common-dir")
+            root, gitdir, shared = map(Path, identity.splitlines())
+            if (root not in roots or shared != common or root != root.resolve()
+                    or gitdir != gitdir.resolve()):
+                return False
+            marker = root / ".git"
+            if marker.is_symlink():
+                return False
+            if gitdir == common:
+                if root != roots[0]:
+                    return False
+            else:
+                if gitdir.parent != common / "worktrees":
+                    return False
+                backlink = _read_file(gitdir / "gitdir", "worktree registration", max_bytes=8192)[0]
+                if (gitdir / os.fsdecode(backlink).strip()).resolve() != marker:
+                    return False
+            scopes.append(selected.relative_to(root))
+            identities.append((selected, identity))
+        return (scopes[0] == scopes[1]
+                and registry == _run_git(project, "worktree", "list", "--porcelain", "-z")
+                and all(identity == _run_git(selected, "rev-parse", "--path-format=absolute",
+                                            "--show-toplevel", "--git-dir", "--git-common-dir")
+                        for selected, identity in identities))
+    except (OSError, ValueError, ProjectSpecError):
+        return False
+
+
 def snapshot(project: Path) -> Ownership:
     binding_path, retirement_path = paths(project)
     binding, retirement = _read(binding_path), _read(retirement_path)
@@ -89,7 +137,8 @@ def snapshot(project: Path) -> Ownership:
               "binding", "migration_receipt_sha256", "migration_journal_sha256", "excluded_worker_sessions"}
     workers = record.get("excluded_worker_sessions")
     if (set(record) != fields or record["schema"] != RETIREMENT_SCHEMA
-            or record["status"] != "retired" or record["project_root"] != str(project)
+            or record["status"] != "retired"
+            or not _same_retired_scope(project, record["project_root"], binding_path.parent.parent)
             or record["git_common_dir"] != str(binding_path.parent.parent)
             or record["binding"] != owner or record["binding_sha256"] != digest(raw)
             or any(re.fullmatch(r"[a-f0-9]{64}", str(record[k])) is None

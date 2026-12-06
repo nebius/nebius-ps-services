@@ -92,6 +92,7 @@ function view(
   return {
     principal_display_name: "Model author",
     tenant_display_name: "Draft tenant",
+    tenant_slug: "example-tenant",
     csrf_token: "fixture-csrf",
     expires_at: expiry,
     principal_id: "person-one",
@@ -311,6 +312,26 @@ afterEach(() => {
   clients.splice(0).forEach((client) => client.dispose());
   caches.splice(0).forEach((cache) => cache.clear());
   vi.restoreAllMocks();
+});
+
+it("offers model credential staging for a visible project draft without model-management permission", async () => {
+  await setup({
+    permissions: ["project.models.read", "project.credentials.manage"],
+  });
+  await open();
+  expect(screen.getByLabelText("Model API key")).toHaveAttribute(
+    "type",
+    "password",
+  );
+  expect(
+    screen.queryByRole("button", { name: "Review model draft" }),
+  ).not.toBeInTheDocument();
+});
+
+it("keeps model credential input out of read-only draft views", async () => {
+  await setup({ permissions: ["project.models.read"] });
+  await open();
+  expect(screen.queryByLabelText("Model API key")).not.toBeInTheDocument();
 });
 
 it("requires an explicit owner and keeps tenant model management independent of project membership", async () => {

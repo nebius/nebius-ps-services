@@ -18,7 +18,10 @@ import sys
 import unittest
 
 
-TEST_SCRIPTS = ("implement/scripts/test_implement_contract.py",)
+TEST_SCRIPTS = (
+    "implement/scripts/test_implement_contract.py",
+    "implement/scripts/test_checkpoint.py",
+)
 
 
 def _sibling(name):
@@ -54,7 +57,9 @@ def contract(source: Path) -> tuple[str, str]:
     required_commands = (
         "$implement",
         "$implement <implementation request>",
+        "$implement continue [project-folder]",
         "$implement --continue [project-folder]",
+        "$implement --checkpoint [project-folder]",
         "$implement status [project-folder]",
         "$implement pause [project-folder]",
         "$implement cancel [project-folder]",
@@ -73,11 +78,6 @@ def contract(source: Path) -> tuple[str, str]:
         return "FAIL", "Claude invocation is not explicit-only"
     if tuple(re.findall(r"(?m)^\$implement[^\n]*$", skill)) != required_commands:
         return "FAIL", "the public interface is not exactly the session actions"
-    completion = re.findall(
-        r"(?ms)^## Continuation and completion\n(.*?)(?=^## |\Z)", skill
-    )
-    if len(completion) != 1 or not completion[0].strip():
-        return "FAIL", "the continuation completion gate is missing or ambiguous"
     policy = re.search(
         r"(?m)^policy:\s*(?:#.*)?\n(?P<body>(?:(?:[ \t]+[^\n]*|[ \t]*)\n?)*)", metadata
     )
@@ -103,7 +103,7 @@ def contract(source: Path) -> tuple[str, str]:
             "merge",
             "cleanup",
             "upgrade",
-            "continue",
+            "--resume",
         )
     ):
         return "FAIL", "an unsupported public compatibility command is present"
@@ -304,10 +304,10 @@ def main(argv=None):
     parser.add_argument("--contract-test-file", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.contract_test_file is not None:
-        expected = Path(__file__).resolve().parents[2] / TEST_SCRIPTS[0]
-        if args.contract_test_file.absolute() != expected:
+        expected = {Path(__file__).resolve().parents[2] / name for name in TEST_SCRIPTS}
+        if args.contract_test_file.absolute() not in expected:
             parser.error("contract test must belong to this physical catalog")
-        return _run_contract_tests(expected)
+        return _run_contract_tests(args.contract_test_file.absolute())
     summary = verify(
         args.source_root.expanduser().absolute(),
         args.installed_root.expanduser().absolute() if args.installed_root else None,

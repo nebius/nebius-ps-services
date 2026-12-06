@@ -5,12 +5,20 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
-from ai_support.contracts import ContractRegistry, strict_json
+from ai_support import _protected_key
+from ai_support.contracts import ContractRegistry, canonical_json, strict_json
 from ai_support.release_artifacts import _Payloads
 from ai_support.release_evidence import BoundReleaseEvidence, verify_release_evidence
+from ai_support.release_manifest import VerifiedManifest, verify_release_manifest
+
+_MANIFEST_BYTES = 1024**2
+_SMALL_BYTES = 16 * 1024
+_HISTORY_BYTES = 16 * 1024**2
+_HISTORY_COUNT = 32
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,11 +32,190 @@ class BoundReleaseCompatibility:
     compatibility_catalog_sha256: str
     declared_results: tuple[tuple[str, str], ...]
     qualification_evidence_digests: tuple[str, ...]
-    scope: str = "compatibility-record-and-reference-bytes"
+    historical_manifests: tuple[VerifiedManifest, ...]
+    upgrade_edge_bytes: tuple[bytes, ...]
+    scope: str = "compatibility-record-reference-bytes-and-history-authentication"
     evidence_authenticity_verified: bool = False
     compatibility_qualified: bool = False
     predecessor_manifests_verified: bool = False
     qualified_for_runtime: bool = False
+
+
+def _input_bytes(value, limit):
+    if type(value) is not bytes or len(value) > limit:
+        raise ValueError("compatibility_input_bytes")
+    return value
+
+
+def _document(value, limit):
+    """Bound concrete JSON before copying; repeat bounds while detaching it."""
+
+    def inspect(copying):
+        remaining, nodes = limit, 0
+
+        def consume(size):
+            nonlocal remaining
+            remaining -= size
+            if remaining < 0:
+                raise ValueError
+
+        def visit(item, depth):
+            nonlocal nodes
+            nodes += 1
+            if depth > 32 or nodes > 100000:
+                raise ValueError
+            if type(item) is dict:
+                if len(item) > 100000:
+                    raise ValueError
+                consume(2 + max(0, len(item) - 1))
+                mapping = {} if copying else None
+                for key, child in item.items():
+                    if type(key) is not str:
+                        raise ValueError
+                    visit(key, depth + 1)
+                    consume(1)
+                    detached = visit(child, depth + 1)
+                    if copying:
+                        mapping[key] = detached
+                return mapping
+            if type(item) is list:
+                if len(item) > 100000:
+                    raise ValueError
+                consume(2 + max(0, len(item) - 1))
+                sequence = [] if copying else None
+                for child in item:
+                    detached = visit(child, depth + 1)
+                    if copying:
+                        sequence.append(detached)
+                return sequence
+            if type(item) not in (str, int, float, bool, type(None)):
+                raise ValueError
+            if type(item) is str and len(item) > remaining:
+                raise ValueError
+            if type(item) is int and item.bit_length() > 54:
+                raise ValueError
+            consume(len(canonical_json(item)))
+            return item
+
+        return visit(value, 0)
+
+    try:
+        if type(value) is not dict:
+            raise ValueError
+        inspect(False)
+        detached = inspect(True)
+        encoded = canonical_json(detached)
+        if len(encoded) > limit:
+            raise ValueError
+    except (ValueError, TypeError, RuntimeError, RecursionError, UnicodeError):
+        raise ValueError("compatibility_input_json") from None
+    return detached, encoded
+
+
+def _historical_inputs(value, *, cancel_event: threading.Event):
+    _protected_key.check_cancelled(cancel_event)
+    if type(value) is not dict or len(value) > _HISTORY_COUNT:
+        raise ValueError("compatibility_history_inputs")
+    snapshots, total = {}, 0
+    fields = {"raw_manifest", "detached_signature", "public_key_pem", "bundle_bytes"}
+    try:
+        for identity, supplied in value.items():
+            _protected_key.check_cancelled(cancel_event)
+            if (
+                type(identity) is not str
+                or len(identity) != 64
+                or any(character not in "0123456789abcdef" for character in identity)
+                or type(supplied) is not dict
+                or len(supplied) != 4
+                or any(type(field) is not str for field in supplied)
+                or set(supplied) != fields
+            ):
+                raise ValueError("compatibility_history_inputs")
+            raw = _input_bytes(supplied["raw_manifest"], _MANIFEST_BYTES)
+            bundle = _input_bytes(supplied["bundle_bytes"], _MANIFEST_BYTES)
+            key = _input_bytes(supplied["public_key_pem"], _SMALL_BYTES)
+            signature, encoded = _document(supplied["detached_signature"], _SMALL_BYTES)
+            total += len(raw) + len(bundle) + len(key) + len(encoded)
+            if total > _HISTORY_BYTES:
+                raise ValueError("compatibility_history_bytes")
+            if hashlib.sha256(raw).hexdigest() != identity:
+                raise ValueError("compatibility_history_digest")
+            snapshots[identity] = dict(
+                raw_manifest=raw,
+                bundle_bytes=bundle,
+                public_key_pem=key,
+                detached_signature=signature,
+            )
+    except (KeyError, RuntimeError):
+        _protected_key.check_cancelled(cancel_event)
+        raise ValueError("compatibility_history_inputs") from None
+    _protected_key.check_cancelled(cancel_event)
+    return snapshots
+
+
+def _version(value):
+    if type(value) is not int or not 1 <= value <= 2**53 - 1:
+        raise ValueError("compatibility_history_version")
+    return value
+
+
+def _interval(manifest):
+    low = _version(manifest["minimum_supported_data_version"])
+    high = _version(manifest["maximum_supported_data_version"])
+    if low > high:
+        raise ValueError("compatibility_history_interval")
+    return low, high
+
+
+def _verify_histories(
+    manifest, current_digest, inputs, policy, executable, *, cancel_event: threading.Event
+):
+    _protected_key.check_cancelled(cancel_event)
+    current_low, current_high = _interval(manifest)
+    required, identities = set(), set()
+    for edge in manifest["upgrade_edges"]:
+        _protected_key.check_cancelled(cancel_event)
+        source, target = _version(edge["from_data_version"]), _version(edge["to_data_version"])
+        identity = edge["from_release_manifest_digest"], source
+        if identity in identities:
+            raise ValueError("compatibility_history_edge_identity")
+        identities.add(identity)
+        if source > target or not current_low <= target <= current_high:
+            raise ValueError("compatibility_history_interval")
+        required.add(identity[0])
+        required.update(edge["compatible_build_manifest_digests"])
+        if len(required) > _HISTORY_COUNT:
+            raise ValueError("compatibility_history_inputs")
+    if current_digest in required:
+        raise ValueError("compatibility_history_self_reference")
+    if required != inputs.keys():
+        raise ValueError("compatibility_history_set")
+    observations, intervals = [], {}
+    for identity in sorted(required):
+        _protected_key.check_cancelled(cancel_event)
+        observed = verify_release_manifest(
+            **inputs[identity],
+            trust_policy=policy,
+            cosign_executable=executable,
+            cancel_event=cancel_event,
+        )
+        observations.append(observed)
+        intervals[identity] = _interval(strict_json(observed.manifest_bytes))
+    for edge in manifest["upgrade_edges"]:
+        _protected_key.check_cancelled(cancel_event)
+        source, target = edge["from_data_version"], edge["to_data_version"]
+        low, high = intervals[edge["from_release_manifest_digest"]]
+        if not low <= source <= high or (
+            edge["rollback_policy"] == "binary_only" and not low <= target <= high
+        ):
+            raise ValueError("compatibility_history_interval")
+        for identity in edge["compatible_build_manifest_digests"]:
+            _protected_key.check_cancelled(cancel_event)
+            low, high = intervals[identity]
+            if not low <= target <= high:
+                raise ValueError("compatibility_history_interval")
+    _protected_key.check_cancelled(cancel_event)
+    return tuple(observations), tuple(_bytes(edge) for edge in manifest["upgrade_edges"])
 
 
 def _bytes(value):
@@ -114,13 +301,22 @@ def verify_release_compatibility(
     raw_record: bytes,
     acceptance_catalog_bytes: bytes,
     compatibility_catalog_bytes: bytes,
+    historical_manifest_inputs: dict[str, dict],
+    cancel_event: threading.Event,
 ) -> BoundReleaseCompatibility:
     """Bind exact record/catalog/qualification bytes through manifest authentication.
 
     Trust is independently supplied to the canonical manifest verifier. This
     function never accepts a prior verification record or asserted passing gate.
-    Upgrade predecessor pins are bound, not authenticated as separate releases.
+    Historical signatures use the same independent policy snapshot, exactly one hop.
     """
+    _protected_key.check_cancelled(cancel_event)
+    raw_manifest = _input_bytes(raw_manifest, _MANIFEST_BYTES)
+    public_key_pem = _input_bytes(public_key_pem, _SMALL_BYTES)
+    bundle_bytes = _input_bytes(bundle_bytes, _MANIFEST_BYTES)
+    detached_signature, _ = _document(detached_signature, _SMALL_BYTES)
+    trust_policy, _ = _document(trust_policy, _MANIFEST_BYTES)
+    histories = _historical_inputs(historical_manifest_inputs, cancel_event=cancel_event)
     evidence = verify_release_evidence(
         raw_manifest=raw_manifest,
         detached_signature=detached_signature,
@@ -135,6 +331,7 @@ def verify_release_compatibility(
         payload_paths=payload_paths,
         evidence_root=evidence_root,
         evidence_paths=evidence_paths,
+        cancel_event=cancel_event,
     )
     manifest = strict_json(evidence.artifacts.inventory.manifest.manifest_bytes)
     reference = manifest["compatibility_record"]
@@ -163,6 +360,7 @@ def verify_release_compatibility(
         ("acceptance_catalog", acceptance_catalog_bytes),
         ("compatibility_catalog", compatibility_catalog_bytes),
     ):
+        _protected_key.check_cancelled(cancel_event)
         if type(content) is not bytes or not 0 < len(content) <= 1024**2:
             raise ValueError("compatibility_catalog_bytes")
         digest = hashlib.sha256(content).hexdigest()
@@ -179,9 +377,11 @@ def verify_release_compatibility(
         raise ValueError("compatibility_gate_coverage")
     references: dict[str, str] = {}
     for check in checks:
+        _protected_key.check_cancelled(cancel_event)
         if set(check["acceptance_ids"]) != gates[check["gate_id"]]:
             raise ValueError("compatibility_acceptance_coverage")
         for row in check["evidence_refs"]:
+            _protected_key.check_cancelled(cancel_event)
             if row["subject_digest"] != subject_digest:
                 raise ValueError("compatibility_evidence_subject")
             if row["url"] in references and references[row["url"]] != row["digest"]:
@@ -189,20 +389,33 @@ def verify_release_compatibility(
             references[row["url"]] = row["digest"]
     if any(row["qualification_ref"] not in references for row in manifest["upgrade_edges"]):
         raise ValueError("compatibility_upgrade_reference")
+    historical, edges = _verify_histories(
+        manifest,
+        evidence.artifacts.inventory.manifest.manifest_sha256,
+        histories,
+        trust_policy,
+        cosign_executable,
+        cancel_event=cancel_event,
+    )
     files = None
     try:
         if references:
-            files = _Payloads(evidence_root, evidence_paths)
+            files = _Payloads(evidence_root, evidence_paths, cancel_event=cancel_event)
             for digest in sorted(set(references.values())):
-                files.read(digest)
+                _protected_key.check_cancelled(cancel_event)
+                files.read(digest, cancel_event=cancel_event)
+        _protected_key.check_cancelled(cancel_event)
         return BoundReleaseCompatibility(
-            evidence=evidence,
-            record_sha256=record_digest,
-            subject_sha256=subject_digest,
-            acceptance_catalog_sha256=catalog_digests[0],
-            compatibility_catalog_sha256=catalog_digests[1],
-            declared_results=tuple(sorted((row["gate_id"], row["result"]) for row in checks)),
-            qualification_evidence_digests=tuple(sorted(set(references.values()))),
+            evidence,
+            record_digest,
+            subject_digest,
+            catalog_digests[0],
+            catalog_digests[1],
+            tuple(sorted((row["gate_id"], row["result"]) for row in checks)),
+            tuple(sorted(set(references.values()))),
+            historical,
+            edges,
+            predecessor_manifests_verified=bool(historical),
         )
     except OSError as exc:
         raise ValueError("compatibility_evidence_file") from exc

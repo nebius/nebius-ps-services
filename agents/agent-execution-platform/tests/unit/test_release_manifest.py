@@ -7,11 +7,12 @@ import hashlib
 import json
 import os
 import signal
+import threading
 from pathlib import Path
 
 import pytest
 
-from ai_support import release_manifest
+from ai_support import _protected_key
 from ai_support.contracts import canonical_json
 from ai_support.release_manifest import verify_release_manifest
 
@@ -52,7 +53,7 @@ def native_inputs(inputs):
 
 def test_real_signature_binds_original_bytes_and_evidence(native_inputs):
     before = copy.deepcopy(native_inputs)
-    result = verify_release_manifest(**native_inputs)
+    result = verify_release_manifest(**native_inputs, cancel_event=threading.Event())
     assert native_inputs == before
     assert result.manifest_bytes == native_inputs["raw_manifest"]
     assert result.manifest_sha256 == digest(native_inputs["raw_manifest"])
@@ -89,10 +90,10 @@ def test_changed_original_bytes_never_reuse_signature(inputs, mutation):
         inputs["raw_manifest"] = canonical_json(value)
     assert inputs["raw_manifest"] != original
     with pytest.raises(ValueError, match="release_binding"):
-        verify_release_manifest(**inputs)
+        verify_release_manifest(**inputs, cancel_event=threading.Event())
     inputs["detached_signature"]["manifest_digest"] = digest(inputs["raw_manifest"])
     with pytest.raises(ValueError, match="release_bundle"):
-        verify_release_manifest(**inputs)
+        verify_release_manifest(**inputs, cancel_event=threading.Event())
 
 
 @pytest.mark.parametrize("case", ["duplicate", "invalid_utf8", "shape", "nonfinite", "too_large"])
@@ -110,7 +111,7 @@ def test_malformed_manifest_rejects_before_native_execution(inputs, case):
     else:
         inputs["raw_manifest"] = b" " * (1024 * 1024 + 1)
     with pytest.raises(ValueError, match="release_schema"):
-        verify_release_manifest(**inputs)
+        verify_release_manifest(**inputs, cancel_event=threading.Event())
 
 
 @pytest.mark.parametrize(
@@ -131,7 +132,7 @@ def test_independent_trust_cannot_come_from_artifact_metadata(inputs, case):
     else:
         inputs["public_key_pem"] += inputs["public_key_pem"]
     with pytest.raises(ValueError):
-        verify_release_manifest(**inputs)
+        verify_release_manifest(**inputs, cancel_event=threading.Event())
 
 
 @pytest.mark.parametrize(
@@ -155,7 +156,7 @@ def test_detached_bundle_and_metadata_are_not_verification_authority(inputs, cas
     if case in {"duplicate", "malformed", "services"}:
         inputs["detached_signature"]["bundle_digest"] = digest(inputs["bundle_bytes"])
     with pytest.raises(ValueError):
-        verify_release_manifest(**inputs)
+        verify_release_manifest(**inputs, cancel_event=threading.Event())
 
 
 def test_substituted_signature_with_rebound_digests_fails_actual_crypto(native_inputs):
@@ -166,7 +167,7 @@ def test_substituted_signature_with_rebound_digests_fails_actual_crypto(native_i
     native_inputs["bundle_bytes"] = canonical_json(value)
     native_inputs["detached_signature"]["bundle_digest"] = digest(native_inputs["bundle_bytes"])
     with pytest.raises(ValueError, match="^release_signature$"):
-        verify_release_manifest(**native_inputs)
+        verify_release_manifest(**native_inputs, cancel_event=threading.Event())
 
 
 def test_wrong_key_even_when_trusted_fails_actual_crypto(native_inputs):
@@ -180,12 +181,12 @@ def test_wrong_key_even_when_trusted_fails_actual_crypto(native_inputs):
     native_inputs["bundle_bytes"] = canonical_json(value)
     native_inputs["detached_signature"]["bundle_digest"] = digest(native_inputs["bundle_bytes"])
     with pytest.raises(ValueError, match="^release_signature$"):
-        verify_release_manifest(**native_inputs)
+        verify_release_manifest(**native_inputs, cancel_event=threading.Event())
 
 
 def test_unavailable_verifier_is_operational_failure(inputs):
     with pytest.raises(RuntimeError, match="release_verifier_unavailable"):
-        verify_release_manifest(**inputs)
+        verify_release_manifest(**inputs, cancel_event=threading.Event())
 
 
 def test_substituted_executable_is_never_executed(inputs, tmp_path):
@@ -195,12 +196,12 @@ def test_substituted_executable_is_never_executed(inputs, tmp_path):
     candidate.chmod(0o700)
     inputs["cosign_executable"] = candidate
     with pytest.raises(RuntimeError, match="release_verifier_unavailable"):
-        verify_release_manifest(**inputs)
+        verify_release_manifest(**inputs, cancel_event=threading.Event())
     assert not marker.exists()
 
 
 def test_native_timeout_reaps_owned_child_and_cleans_snapshot(native_inputs, monkeypatch, tmp_path):
-    real_popen = release_manifest.subprocess.Popen
+    real_popen = _protected_key.subprocess.Popen
     owned = []
 
     def stopped_child(*args, **kwargs):
@@ -211,11 +212,11 @@ def test_native_timeout_reaps_owned_child_and_cleans_snapshot(native_inputs, mon
         assert pid == process.pid and os.WIFSTOPPED(status)
         return process
 
-    monkeypatch.setattr(release_manifest.subprocess, "Popen", stopped_child)
-    monkeypatch.setattr(release_manifest, "_TOOL_SECONDS", 0.1)
-    monkeypatch.setattr(release_manifest.tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setattr(_protected_key.subprocess, "Popen", stopped_child)
+    monkeypatch.setattr(_protected_key, "_TOOL_SECONDS", 0.1)
+    monkeypatch.setattr(_protected_key.tempfile, "tempdir", str(tmp_path))
     with pytest.raises(RuntimeError, match="release_verifier_unavailable"):
-        verify_release_manifest(**native_inputs)
+        verify_release_manifest(**native_inputs, cancel_event=threading.Event())
     assert len(owned) == 1
     with pytest.raises(ChildProcessError):
         os.waitpid(owned[0], os.WNOHANG)

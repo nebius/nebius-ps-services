@@ -44,11 +44,14 @@ def test_client_generation_case_matches_current_independent_oracle():
     )
 
 
-def test_trial_receives_owned_verifier_instead_of_caller_override(tmp_path, monkeypatch):
+def test_only_backend_receives_explicit_native_environment(tmp_path, monkeypatch):
     module = driver()
     monkeypatch.setenv("AEP_COSIGN_EXECUTABLE", "/unrelated/caller/tool")
     observed = []
     monkeypatch.setattr(module, "command", lambda *_args, **kwargs: observed.append(kwargs))
-    module.run_pytest(tmp_path / "source", "backend", None, tmp_path)
-    assert observed[0]["extra"]["AEP_COSIGN_EXECUTABLE"] == str(tmp_path / "cosign")
+    native = {"AEP_COSIGN_EXECUTABLE": str(tmp_path / "cosign")}
+    module.run_pytest(tmp_path / "source", "backend", None, tmp_path, native)
+    module.run_pytest(tmp_path / "source", "parity", None, tmp_path, native)
+    assert observed[0]["extra"] == native
+    assert observed[1]["extra"] is None
     assert "AEP_COSIGN_EXECUTABLE" not in module.environment(tmp_path / "source", tmp_path)

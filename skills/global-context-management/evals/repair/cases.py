@@ -26,6 +26,7 @@ SHARED = (
     "task_state_permissions.py",
     "git_environment.py",
     "preflight_hook_support.py",
+    "installer_source_identity.py",
 )
 
 HELPER = """import json, sys

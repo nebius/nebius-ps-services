@@ -9,18 +9,25 @@ classifiers = [
   "Programming Language :: Python :: 3 :: Only",
 ]
 dependencies = [
+    "anyio>=4.16,<5",
+    "boto3==1.44.18",
+    "botocore==1.44.18",
     "cryptography>=46,<49",
     "fastapi>=0.115,<1",
     "httpx>=0.28,<0.29",
     "jsonschema>=4.25,<5",
     "psycopg[binary,pool]>=3.2,<4",
     "pyjwt[crypto]>=2.10,<3",
-    "pyyaml>=6.0.3,<7",
+    "pyyaml==6.0.4",
     "rfc8785>=0.1.4,<0.2",
     "uvicorn>=0.30,<1",
+    "websockets==16.1.1",
 ]
 
 [project.optional-dependencies]
+agent-runtime = [
+    "openai-agents==0.24.0",
+]
 # Add only consumer-selectable extras. Required application dependencies belong
 # in project.dependencies. Example:
 # api = [
@@ -40,11 +47,15 @@ dev = [
   "setuptools-scm>=10.3.4,<11.0.0",
   "pip-audit>=2.7.0,<3.0.0",
   "types-jsonschema>=4.25,<5",
+  "types-PyYAML>=6.0,<7",
 ]
 
 
 [tool.setuptools]
 package-dir = {"" = "src"}
+
+[tool.setuptools.cmdclass]
+build_py = "_aep_build.BuildPy"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -1,0 +1,15 @@
+{
+  "description": "Self-contained synthetic Markdown pair for the initial explicit review profile. No deployment, execution or delivered-implementation claim.",
+  "requirements": "<!-- REQUIREMENT: REQ-1 status=active priority=high type=functional -->\n### REQ-1: Preserve the exact submitted text\n#### Acceptance Criteria\n- AC-1: Reading a saved document returns the exact original bytes.\n<!-- /REQUIREMENT: REQ-1 -->\n",
+  "design": "<!-- FEATURE: FEAT-1 reqs=REQ-1 status=active delivery=pending priority=high version=1 -->\n### FEAT-1: Store an immutable document\n#### Selected Option\nRetain exact bytes and an integrity digest.\n#### Alternatives Considered\nRewriting text would change the original bytes, so it is not selected.\n<!-- /FEATURE: FEAT-1 -->\n",
+  "acceptance_ids": ["AC-1"],
+  "semantic_review": {
+    "dispositions": [{"requirement_id": "REQ-1", "disposition": "included", "rationale": null, "replacement_requirement_ids": []}],
+    "questions": [],
+    "external_normative_dependencies": [],
+    "review_statement": {
+      "text": "I reviewed the included scope, completeness, decisions, assumptions and self-contained acceptance definition. This statement records human judgment, not implementation verification.",
+      "anchors": [{"document": "requirements", "start_byte": 0, "end_byte": 4}, {"document": "design", "start_byte": 0, "end_byte": 4}]
+    }
+  }
+}

@@ -294,7 +294,8 @@
         "steering": null,
         "authorization": null,
         "application_project_id": "project-example",
-        "run_id": "run-example"
+        "run_id": "run-example",
+        "investigation_command_id": "investigate-example"
       }
     },
     {
@@ -316,7 +317,8 @@
         "steering": null,
         "authorization": null,
         "application_project_id": "project-example",
-        "run_id": "run-example"
+        "run_id": "run-example",
+        "investigation_command_id": "investigate-example"
       }
     },
     {
@@ -339,7 +341,9 @@
         "summary": "synthetic-example",
         "resource_refs": [],
         "application_project_id": "project-example",
-        "run_id": "run-example"
+        "run_id": "run-example",
+        "generation": 1,
+        "workflow_binding_id": "workflow-binding-example"
       }
     },
     {
@@ -363,7 +367,9 @@
         "resource_refs": [],
         "untrusted_extra_authority": "admin",
         "application_project_id": "project-example",
-        "run_id": "run-example"
+        "run_id": "run-example",
+        "generation": 1,
+        "workflow_binding_id": "workflow-binding-example"
       }
     },
     {
@@ -1744,6 +1750,88 @@
             "temporal": "synthetic-example",
             "observability": "synthetic-example"
           },
+          "namespace_quotas": {
+            "control": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            },
+            "integrations": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            },
+            "data": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            },
+            "temporal": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            },
+            "observability": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            }
+          },
           "public_origin": "https://example.com",
           "services": [
             {
@@ -2837,6 +2925,88 @@
             "data": "synthetic-example",
             "temporal": "synthetic-example",
             "observability": "synthetic-example"
+          },
+          "namespace_quotas": {
+            "control": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            },
+            "integrations": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            },
+            "data": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            },
+            "temporal": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            },
+            "observability": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            }
           },
           "public_origin": "https://example.com",
           "services": [
@@ -5233,7 +5403,8 @@
           "api_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "runtime_event_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "ui_contract_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        }
+        },
+        "tenant_slug": "synthetic-tenant"
       }
     },
     {
@@ -5266,7 +5437,8 @@
           "api_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "runtime_event_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "ui_contract_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        }
+        },
+        "tenant_slug": "synthetic-tenant"
       }
     },
     {
@@ -5941,7 +6113,8 @@
           "steering": null,
           "authorization": null,
           "application_project_id": "project-example",
-          "run_id": "run-example"
+          "run_id": "run-example",
+          "investigation_command_id": "investigate-example"
         }
       }
     },
@@ -5973,7 +6146,9 @@
         "summary": "synthetic-example",
         "resource_refs": [],
         "application_project_id": "project-example",
-        "run_id": "run-example"
+        "run_id": "run-example",
+        "generation": 1,
+        "workflow_binding_id": "workflow-binding-example"
       }
     },
     {
@@ -6237,7 +6412,8 @@
           "steering": null,
           "authorization": null,
           "application_project_id": "project-example",
-          "run_id": "run-example"
+          "run_id": "run-example",
+          "investigation_command_id": "investigate-example"
         },
         "run_id": "run-example"
       }
@@ -14906,6 +15082,88 @@
             "temporal": "synthetic-example",
             "observability": "synthetic-example"
           },
+          "namespace_quotas": {
+            "control": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            },
+            "integrations": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            },
+            "data": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            },
+            "temporal": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            },
+            "observability": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            }
+          },
           "public_origin": "https://example.com",
           "services": [
             {
@@ -22225,6 +22483,88 @@
             "temporal": "synthetic-example",
             "observability": "synthetic-example"
           },
+          "namespace_quotas": {
+            "control": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            },
+            "integrations": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            },
+            "data": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            },
+            "temporal": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            },
+            "observability": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            }
+          },
           "public_origin": "https://example.com",
           "services": [
             {
@@ -23323,6 +23663,88 @@
             "data": "synthetic-example",
             "temporal": "synthetic-example",
             "observability": "synthetic-example"
+          },
+          "namespace_quotas": {
+            "control": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            },
+            "integrations": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            },
+            "data": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            },
+            "temporal": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            },
+            "observability": {
+              "requests": {
+                "cpu_millicores": 1000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 268435456
+              },
+              "limits": {
+                "cpu_millicores": 2000,
+                "memory_bytes": 1073741824,
+                "ephemeral_bytes": 536870912
+              },
+              "nonterminal_pods": 20,
+              "job_objects": 20,
+              "persistent_volume_claims": 10,
+              "requested_storage_bytes": 17179869184
+            }
           },
           "public_origin": "https://example.com",
           "services": [
@@ -24865,7 +25287,9 @@
         "summary": "synthetic-example",
         "resource_refs": [],
         "application_project_id": "project-example",
-        "run_id": "run-example"
+        "run_id": "run-example",
+        "generation": 1,
+        "workflow_binding_id": "workflow-binding-example"
       }
     },
     {
@@ -27108,6 +27532,346 @@
         "expires_at_source": "certificate",
         "certificate_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
       }
+    },
+    {
+      "name": "Case-ticket-without-investigation",
+      "definition": "Case",
+      "value": {
+        "case_id": "synthetic-example",
+        "generation": 1,
+        "objective_revision": 1,
+        "phase": "received",
+        "execution_health": "healthy",
+        "projection_version": 0,
+        "updated_at": "2026-10-17T00:00:00Z",
+        "delivery_status": "not_requested",
+        "cleanup_pending": false,
+        "events_cursor": "synthetic_cursor_0001",
+        "steering": null,
+        "authorization": null,
+        "application_project_id": "project-example",
+        "run_id": null,
+        "investigation_command_id": null
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "Case-pending-investigation-without-run",
+      "definition": "Case",
+      "value": {
+        "case_id": "synthetic-example",
+        "generation": 1,
+        "objective_revision": 1,
+        "phase": "received",
+        "execution_health": "healthy",
+        "projection_version": 0,
+        "updated_at": "2026-10-17T00:00:00Z",
+        "delivery_status": "not_requested",
+        "cleanup_pending": false,
+        "events_cursor": "synthetic_cursor_0001",
+        "steering": null,
+        "authorization": null,
+        "application_project_id": "project-example",
+        "run_id": null,
+        "investigation_command_id": "investigate-pending"
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "Case-run-without-investigation-command",
+      "definition": "Case",
+      "value": {
+        "case_id": "synthetic-example",
+        "generation": 1,
+        "objective_revision": 1,
+        "phase": "received",
+        "execution_health": "healthy",
+        "projection_version": 0,
+        "updated_at": "2026-10-17T00:00:00Z",
+        "delivery_status": "not_requested",
+        "cleanup_pending": false,
+        "events_cursor": "synthetic_cursor_0001",
+        "steering": null,
+        "authorization": null,
+        "application_project_id": "project-example",
+        "run_id": "invented",
+        "investigation_command_id": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "Command-Case-owned-null-run",
+      "definition": "Command",
+      "value": {
+        "schema_version": 1,
+        "command_id": "synthetic-example",
+        "tenant_id": "synthetic-example",
+        "case_id": "case-example",
+        "generation": 1,
+        "sequence": 1,
+        "kind": "create",
+        "principal_id": "synthetic-example",
+        "audience_id": "synthetic-example",
+        "payload_ref": "synthetic-example",
+        "payload_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expected_objective_revision": 1,
+        "received_at": "2026-10-17T00:00:00Z",
+        "deadline": "2026-10-17T00:00:00Z",
+        "workflow_binding_id": "synthetic-case-stream",
+        "application_project_id": "project-example",
+        "run_id": null
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "Command-investigation-before-run",
+      "definition": "Command",
+      "value": {
+        "schema_version": 1,
+        "command_id": "synthetic-example",
+        "tenant_id": "synthetic-example",
+        "case_id": "case-example",
+        "generation": 1,
+        "sequence": 1,
+        "kind": "investigate",
+        "principal_id": "synthetic-example",
+        "audience_id": "synthetic-example",
+        "payload_ref": "synthetic-example",
+        "payload_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expected_objective_revision": 1,
+        "received_at": "2026-10-17T00:00:00Z",
+        "deadline": "2026-10-17T00:00:00Z",
+        "workflow_binding_id": "synthetic-case-stream",
+        "application_project_id": "project-example",
+        "run_id": null,
+        "asa_service_registration_id": "asa-registration"
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "Command-ownerless-null-run",
+      "definition": "Command",
+      "value": {
+        "schema_version": 1,
+        "command_id": "synthetic-example",
+        "tenant_id": "synthetic-example",
+        "case_id": null,
+        "generation": null,
+        "sequence": 1,
+        "kind": "investigate",
+        "principal_id": "synthetic-example",
+        "audience_id": "synthetic-example",
+        "payload_ref": "synthetic-example",
+        "payload_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expected_objective_revision": 1,
+        "received_at": "2026-10-17T00:00:00Z",
+        "deadline": "2026-10-17T00:00:00Z",
+        "workflow_binding_id": "synthetic-case-stream",
+        "application_project_id": "project-example",
+        "run_id": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "Command-Case-without-generation",
+      "definition": "Command",
+      "value": {
+        "schema_version": 1,
+        "command_id": "synthetic-example",
+        "tenant_id": "synthetic-example",
+        "case_id": "case-example",
+        "generation": null,
+        "sequence": 1,
+        "kind": "investigate",
+        "principal_id": "synthetic-example",
+        "audience_id": "synthetic-example",
+        "payload_ref": "synthetic-example",
+        "payload_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expected_objective_revision": 1,
+        "received_at": "2026-10-17T00:00:00Z",
+        "deadline": "2026-10-17T00:00:00Z",
+        "workflow_binding_id": "synthetic-case-stream",
+        "application_project_id": "project-example",
+        "run_id": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "CommandReceipt-Case-owned-null-run",
+      "definition": "CommandReceipt",
+      "value": {
+        "schema_version": 1,
+        "command_id": "synthetic-example",
+        "case_id": "case-example",
+        "generation": 1,
+        "sequence": 1,
+        "status": "received",
+        "projection_version": 0,
+        "workflow_binding_id": "synthetic-case-stream",
+        "run_id": null
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "CommandReceipt-ownerless-null-run",
+      "definition": "CommandReceipt",
+      "value": {
+        "schema_version": 1,
+        "command_id": "synthetic-example",
+        "case_id": null,
+        "generation": null,
+        "sequence": 1,
+        "status": "received",
+        "projection_version": 0,
+        "workflow_binding_id": "synthetic-case-stream",
+        "run_id": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "CommandReceipt-Case-without-generation",
+      "definition": "CommandReceipt",
+      "value": {
+        "schema_version": 1,
+        "command_id": "synthetic-example",
+        "case_id": "case-example",
+        "generation": null,
+        "sequence": 1,
+        "status": "received",
+        "projection_version": 0,
+        "workflow_binding_id": "synthetic-case-stream",
+        "run_id": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "CaseCreate-rejects-agent_definition_id",
+      "definition": "CaseCreate",
+      "value": {
+        "message": "synthetic-example",
+        "application_project_id": "project-example",
+        "agent_definition_id": "agent"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "CaseCreate-rejects-model_bindings",
+      "definition": "CaseCreate",
+      "value": {
+        "message": "synthetic-example",
+        "application_project_id": "project-example",
+        "model_bindings": []
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "CaseCreate-rejects-team_id",
+      "definition": "CaseCreate",
+      "value": {
+        "message": "synthetic-example",
+        "application_project_id": "project-example",
+        "team_id": "team"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "Command-investigate-registration-required",
+      "definition": "Command",
+      "value": {
+        "schema_version": 1,
+        "command_id": "synthetic-example",
+        "tenant_id": "synthetic-example",
+        "case_id": "case-example",
+        "generation": 1,
+        "sequence": 1,
+        "kind": "investigate",
+        "principal_id": "synthetic-example",
+        "audience_id": "synthetic-example",
+        "payload_ref": "synthetic-example",
+        "payload_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expected_objective_revision": 1,
+        "received_at": "2026-10-17T00:00:00Z",
+        "deadline": "2026-10-17T00:00:00Z",
+        "workflow_binding_id": "synthetic-case-stream",
+        "application_project_id": "project-example",
+        "run_id": null
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "Command-service-control-origin",
+      "definition": "Command",
+      "value": {
+        "schema_version": 1,
+        "command_id": "synthetic-example",
+        "tenant_id": "synthetic-example",
+        "case_id": "case-example",
+        "generation": 1,
+        "sequence": 1,
+        "kind": "cancel",
+        "principal_id": "synthetic-example",
+        "audience_id": "synthetic-example",
+        "payload_ref": "synthetic-example",
+        "payload_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expected_objective_revision": 1,
+        "received_at": "2026-10-17T00:00:00Z",
+        "deadline": "2026-10-17T00:00:00Z",
+        "workflow_binding_id": "synthetic-case-stream",
+        "application_project_id": "project-example",
+        "run_id": null,
+        "asa_service_registration_id": "asa-registration"
+      },
+      "expected_valid": true
+    },
+    {
+      "name": "Command-service-approval-forbidden",
+      "definition": "Command",
+      "value": {
+        "schema_version": 1,
+        "command_id": "synthetic-example",
+        "tenant_id": "synthetic-example",
+        "case_id": "case-example",
+        "generation": 1,
+        "sequence": 1,
+        "kind": "approval",
+        "principal_id": "synthetic-example",
+        "audience_id": "synthetic-example",
+        "payload_ref": "synthetic-example",
+        "payload_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expected_objective_revision": 1,
+        "received_at": "2026-10-17T00:00:00Z",
+        "deadline": "2026-10-17T00:00:00Z",
+        "workflow_binding_id": "synthetic-case-stream",
+        "application_project_id": "project-example",
+        "run_id": null,
+        "asa_service_registration_id": "asa-registration"
+      },
+      "expected_valid": false
+    },
+    {
+      "name": "Command-investigate-real-case-required",
+      "definition": "Command",
+      "value": {
+        "schema_version": 1,
+        "command_id": "synthetic-example",
+        "tenant_id": "synthetic-example",
+        "case_id": null,
+        "generation": null,
+        "sequence": 1,
+        "kind": "investigate",
+        "principal_id": "synthetic-example",
+        "audience_id": "synthetic-example",
+        "payload_ref": "synthetic-example",
+        "payload_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expected_objective_revision": 1,
+        "received_at": "2026-10-17T00:00:00Z",
+        "deadline": "2026-10-17T00:00:00Z",
+        "workflow_binding_id": "synthetic-case-stream",
+        "application_project_id": "project-example",
+        "run_id": "standalone",
+        "asa_service_registration_id": "asa-registration"
+      },
+      "expected_valid": false
     }
   ],
   "http_fixtures": [
@@ -27336,7 +28100,8 @@
         "events_cursor": "synthetic_cursor_0001",
         "steering": null,
         "authorization": null,
-        "run_id": "run-example"
+        "run_id": "run-example",
+        "investigation_command_id": "investigate-example"
       },
       "expected_valid": false
     },
@@ -33465,7 +34230,7 @@
         "context_refs": [],
         "steering": null,
         "cancellation": null,
-        "run_id": "run-example"
+        "run_id": null
       },
       "receipt": {
         "command_id": "reopen-5",
@@ -33474,7 +34239,7 @@
         "sequence": 1,
         "status": "received",
         "workflow_binding_id": "binding-5",
-        "run_id": "run-example"
+        "run_id": null
       },
       "transaction_id": "transaction-5",
       "commit_records": {
@@ -33571,7 +34336,7 @@
           "sequence": 1,
           "status": "received",
           "workflow_binding_id": "binding-5",
-          "run_id": "run-example"
+          "run_id": null
         }
       },
       "before": {
@@ -33643,7 +34408,7 @@
         "sequence": 1,
         "status": "received",
         "workflow_binding_id": "binding-5",
-        "run_id": "run-example"
+        "run_id": null
       },
       "transaction_id": "transaction-5",
       "commit_records": {},
@@ -34414,7 +35179,7 @@
         ]
       },
       {
-        "name": "exhausted-aggregate",
+        "name": "exhausted-aggregate-ticket-reopen",
         "base": "base",
         "patches": [
           {
@@ -34442,9 +35207,7 @@
             "value": 300
           }
         ],
-        "expected_codes": [
-          "REOPEN_BUDGET"
-        ]
+        "expected_codes": []
       },
       {
         "name": "generation-deadline-exceeds-policy",
@@ -34658,7 +35421,182 @@
         "expected_codes": [
           "REOPEN_RECEIPT"
         ]
+      },
+      {
+        "name": "ticket-no-prior-run-reopens",
+        "base": "no_run_base",
+        "patches": [],
+        "expected_codes": []
+      },
+      {
+        "name": "reopen-must-not-provision-run",
+        "base": "base",
+        "patches": [
+          {
+            "path": [
+              "after",
+              "run_id"
+            ],
+            "value": "invented-run"
+          }
+        ],
+        "expected_codes": [
+          "REOPEN_EXECUTION"
+        ]
       }
-    ]
+    ],
+    "no_run_base": {
+      "actor_id": "reopener",
+      "permitted_actor_ids": [
+        "reopener"
+      ],
+      "request": {
+        "generation": 4,
+        "expected_objective_revision": 7,
+        "reason": "The reported failure recurred."
+      },
+      "prior_admission": null,
+      "before": {
+        "case_id": "case-example",
+        "jira_binding_id": "jira-example",
+        "generation": 4,
+        "objective": "Investigate the reported failure",
+        "objective_revision": 7,
+        "phase": "resolved",
+        "seal_id": "seal-4",
+        "cleanup_pending": false,
+        "execution_health": "healthy",
+        "workflow_binding_id": "binding-4",
+        "workflow_id": "workflow-4",
+        "projection_version": 20,
+        "event_sequence": 32,
+        "conversation_sequence": 9,
+        "security_fence": 11,
+        "budget": {
+          "ledger_id": "case-ledger",
+          "limit": 1000,
+          "spent": 200,
+          "held": 100
+        },
+        "deadline": "2026-10-27T00:00:00+00:00",
+        "unsettled_execution_ids": [],
+        "unresolved_effect_ids": [],
+        "unsubmitted_jira_ids": [
+          "jira-close-4"
+        ],
+        "run_id": null
+      },
+      "after": {
+        "case_id": "case-example",
+        "jira_binding_id": "jira-example",
+        "generation": 5,
+        "objective": "Investigate the reported failure",
+        "objective_revision": 7,
+        "phase": "received",
+        "cleanup_pending": false,
+        "execution_health": "healthy",
+        "workflow_binding_id": "binding-5",
+        "workflow_id": "workflow-5",
+        "projection_version": 21,
+        "event_sequence": 33,
+        "conversation_sequence": 9,
+        "security_fence": 11,
+        "budget": {
+          "ledger_id": "case-ledger",
+          "limit": 1000,
+          "spent": 200,
+          "held": 100
+        },
+        "deadline": "2026-11-04T12:00:00+00:00",
+        "initiating_actor_id": "reopener",
+        "approval_ids": [],
+        "task_ids": [],
+        "task_grant_ids": [],
+        "context_refs": [],
+        "steering": null,
+        "cancellation": null,
+        "run_id": null
+      },
+      "receipt": {
+        "command_id": "reopen-5",
+        "case_id": "case-example",
+        "generation": 5,
+        "sequence": 1,
+        "status": "received",
+        "workflow_binding_id": "binding-5",
+        "run_id": null
+      },
+      "transaction_id": "transaction-5",
+      "commit_records": {
+        "generation": "transaction-5",
+        "binding": "transaction-5",
+        "start_intent": "transaction-5",
+        "command": "transaction-5",
+        "receipt": "transaction-5",
+        "projection": "transaction-5",
+        "event": "transaction-5",
+        "outbox": "transaction-5",
+        "case_head": "transaction-5"
+      },
+      "new_successors": [
+        5
+      ],
+      "command_kind": "reopen",
+      "command_payload": {
+        "generation": 4,
+        "expected_objective_revision": 7,
+        "reason": "The reported failure recurred."
+      },
+      "start_identity": {
+        "id": "start-5",
+        "workflow_binding_id": "binding-5",
+        "workflow_id": "workflow-5"
+      },
+      "start_attempt_ids": [
+        "start-5",
+        "start-5"
+      ],
+      "retained_predecessor": {
+        "case_id": "case-example",
+        "jira_binding_id": "jira-example",
+        "generation": 4,
+        "objective": "Investigate the reported failure",
+        "objective_revision": 7,
+        "phase": "resolved",
+        "seal_id": "seal-4",
+        "cleanup_pending": false,
+        "execution_health": "healthy",
+        "workflow_binding_id": "binding-4",
+        "workflow_id": "workflow-4",
+        "projection_version": 20,
+        "event_sequence": 32,
+        "conversation_sequence": 9,
+        "security_fence": 11,
+        "budget": {
+          "ledger_id": "case-ledger",
+          "limit": 1000,
+          "spent": 200,
+          "held": 100
+        },
+        "deadline": "2026-10-27T00:00:00+00:00",
+        "unsettled_execution_ids": [],
+        "unresolved_effect_ids": [],
+        "unsubmitted_jira_ids": [
+          "jira-close-4"
+        ],
+        "run_id": null
+      },
+      "old_authority_uses": [],
+      "old_result_current_updates": [],
+      "admitted_at": "2026-10-28T12:00:00+00:00",
+      "policy_deadline": "2026-11-04T12:00:00+00:00",
+      "case_hard_deadline": "2026-11-10T12:00:00+00:00",
+      "event_type": "case_reopened",
+      "suppressed_jira_ids": [
+        "jira-close-4"
+      ],
+      "old_jira_dispatch_ids": [],
+      "historical_current_projection_updates": []
+    }
   }
 }

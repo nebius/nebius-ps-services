@@ -1,115 +1,101 @@
-# Deployment selection
+# Deployment workload selection
 
-`aep_deployment.selection.compile_selection` resolves enabled workloads and a
-closed recipe graph from a DeploymentProfile and explicit release/catalog bytes.
-It is an internal, pure compiler component in the independent deployment package.
-It makes no network requests, runs no subprocess and changes no infrastructure.
+`aep_deployment.selection.select_workloads` is the deterministic selection step
+between validated configuration and later instance expansion. It accepts a
+`DeploymentProfile`, the packaging and deployment catalogs, and the explicit
+`selected_workload_ids` declaration from a release. It returns a frozen
+`WorkloadSelection` containing sorted workload IDs, sorted lifecycle unit IDs,
+four canonical-input SHA-256 digests and `qualified_for_runtime: false`.
 
-The inputs are `profile`, `raw_manifest`, `packaging_catalog_bytes` and
-`deployment_catalog_bytes`. The existing foundation compiler validates the whole
-profile. Packaged canonical schemas validate the manifest and both catalogs.
-The profile's manifest reference must match the exact manifest bytes; the
-manifest's catalog and configuration-schema digests must match the supplied
-catalogs and packaged domain schema. Formatting changes to those bytes therefore
-require updated digests. The canonical profile digest is separate from its
-declared private configuration reference.
-
-Selection includes every baseline workload and only explicit optional selections.
-Self-hosted observability includes its entire backend bundle. Missing release
-inventory, unknown/excluded selections, incomplete UI/decoder or gateway/connector
-pairs, invalid namespace/operator/watch bindings, CNPG/Barman namespace mismatch,
-duplicate sites and colliding release coordinates fail with bounded error codes.
-The omitted observability mode uses the schema's external default.
-
-Catalog checks reject duplicate identities, missing workload coverage, invalid
-chart/runtime owners, dangling dependencies, cycles and backward phase edges.
-Unconditional recipes and recipes containing enabled workloads are selected.
-Mandatory prerequisites must be active; optional edges are included only when
-their target is selected. Selection never silently enables another workload to
-satisfy a missing prerequisite.
-
-The result contains sorted workload IDs, detached immutable recipes in
-phase-respecting topological order and exact input digests. Recipe dependencies
-are closed; their workload lists include only enabled members. Both catalog
-schemas ship in the sdist and wheel alongside the domain schema. JSON inputs
-reject duplicate keys, non-finite numbers and unsupported shapes. Limits are
-16 MiB for manifest bytes, 1 MiB per catalog, 100,000 JSON nodes and 64 nesting
-levels; profile string content is additionally bounded to 16 MiB.
-
-`authenticated`, `qualified_for_apply` and `qualified_for_runtime` remain false.
-Identity equality does not establish release signatures, configuration approval
-or artifact qualification. Tests use unsigned synthetic manifests. The eventual
-compiler must compose the canonical authenticated release verifier before a
-complete plan or apply path. Concrete worker/target/site expansion, exact artifact
-version expansion, generated values, Helm rendering, locking and live ownership
-rechecks remain separate stages. One site recipe can describe several future
-instances; it is not a Helmfile or CompiledPlan.
-
-## Explicit candidate instance binding
-
-`aep_deployment.instance_bindings.bind_candidate_instance` takes the same four
-selection inputs plus a canonical deployment-plan `Instance` and `values_bytes`.
-It recomputes selection and accepts only an active recipe with the candidate
-release/configuration digests. Required artifact families must match exactly;
-each binding selects an explicit manifest artifact ID. Multiple family versions
-are allowed without choosing the first entry. Selected dependency closure must
-exist, be acyclic and include the catalog-required dependency families. Duplicate
-artifact IDs are rejected across the manifest.
-
-The binder checks static profile coordinates, exact operator bindings and each
-explicit site target. Deployment-owned instances keep the deployment owner;
-external reference owners remain explicit and unverified. Local project execution
-namespaces are reserved. Only workers carry a build ID, required postconditions
-must remain present, and reuse requires a platform operator and ownership evidence
-reference. That reference is not itself verified live ownership.
-
-Helm release/job instances require namespace/release names within the schema and
-DNS syntax limits plus nonempty immutable values bytes of at most 8 MiB. Their
-digest must match exactly. Hashing does not validate generated values semantics.
-Other instance kinds reject values bytes, values digests and release names.
-
-The result contains the selection, detached immutable instance and sorted artifact
-closure IDs. `instance_dependencies_verified`, `authenticated`,
-`qualified_for_apply` and `qualified_for_runtime` remain false. This stage rejects
-self-dependencies but cannot prove whole-plan graph closure, multiplicity,
-release-coordinate collisions, retained worker compatibility or rendered resource
-ownership. Those checks belong to complete compiler composition. The instance
-schema is packaged with the other three schemas and checked for canonical parity.
-
-## Candidate graph composition
-
-`aep_deployment.instance_graph.compile_candidate_graph` takes the four selection
-inputs, an explicit `instances` list and an exact `values_by_instance` mapping.
-Every instance ID must appear in the mapping, with bytes for Helm recipes and
-null for other kinds. The set is limited to 500 instances and 64 MiB of total
-values while retaining the 8 MiB per-instance bound. One detached validated
-context is shared by the existing binder; callers cannot submit a verified record.
-
-The set must contain exactly the selected recipes, one instance for each single
-recipe, and exactly one instance per configured site. Every dependent instance
-must name every instance of each prerequisite recipe, including selected optional
-edges and multiple explicit candidate worker builds. Extra edges must resolve,
-respect recipe phases and remain acyclic. Helm coordinates must be unique across
-the candidate set. Bindings are returned in deterministic phase-respecting
-topological order, with no mutable caller-owned data retained.
-
-`instance_dependencies_verified` is true on the graph result only; each individual
-binding still makes no whole-graph claim. `target_expansion_verified`,
-`authenticated`, `qualified_for_apply` and `qualified_for_runtime` remain false.
-This stage checks the supplied candidate set, not complete diagnostic targets,
-worker roles, retained-worker/predecessor compatibility, generated values,
-rendered ownership or live observations. A historical manifest substitution is
-rejected by the candidate binder. It is not a CompiledPlan or an upgrade path.
-
-Run the focused checks from the project root:
-
-```bash
-uv run --project deployment --locked pytest deployment/tests/unit/test_selection.py
-uv run --project deployment --locked pytest deployment/tests/unit/test_instance_bindings.py
-uv run --project deployment --locked pytest deployment/tests/unit/test_instance_graph.py
-uv run --project deployment --locked python deployment/scripts/smoke-wheel.py
+```python
+selection = select_workloads(
+    profile=profile,
+    packaging_catalog=packaging,
+    deployment_catalog=deployment,
+    selected_workload_ids=release["selected_workload_ids"],
+)
 ```
 
-The installed smoke builds an sdist and its wheel, installs outside the checkout
-and invokes the real selection, instance-binding and candidate graph consumers
-with public unsigned structural fixtures.
+The function composes `foundation.compile_profile` for strict profile and domain
+safety validation. It validates both complete catalogs against packaged copies
+of their canonical JSON Schemas, then checks identifier uniqueness, workload
+coverage, exclusions and selected unit dependency closure. The two catalog
+schemas have no external references. Byte-parity tests keep their deployment
+copies aligned with the contract owner.
+
+## Selection rules
+
+- Every catalog baseline workload is enabled. A release's larger available
+  inventory does not enable optional workloads. Every enabled workload must
+  exist in that declaration; unknown, duplicate and excluded IDs reject.
+- `external` enables no telemetry backend bundle. `self_hosted` enables the
+  complete catalog backend bundle. Missing `ObservabilityProfile.mode` uses
+  the explicitly documented `external` default.
+- Authored Temporal UI and codec decoder selections require each other.
+  Kubernetes site bindings require the authored site gateway and connector
+  pair, and that pair requires declared sites.
+- Exact `IntegrationProfile.mcp_server_id` values `grafana` and `victoriametrics`
+  independently derive their corresponding diagnostic workload. Each requires
+  a declared telemetry `ServiceBinding` and typed `telemetry_query_policy`.
+  Omission from the optional-ID list does not suppress a configured target;
+  an optional diagnostic ID without its target rejects. Product telemetry,
+  Grafana provisioning and endpoint names never imply diagnostic targets.
+- Explicit managed Grafana provisioning requires `observability-resources`,
+  a declared telemetry provisioning identity and its typed owned asset/query
+  inventory. The schema's `export_only` default does not create a managed job.
+- CNPG, Barman and certificate bindings form the exact operator set; self-hosted
+  telemetry also requires the Kafka operator. Barman resides in the declared
+  CNPG operator namespace. Watch references resolve static namespace roles;
+  CNPG and Barman watch `data` and `temporal`, plus `observability` in self-hosted
+  mode. Additional valid static roles are permitted. Watch scope does not select
+  an operator's residence or install/reuse mode.
+- The five static namespaces are valid, distinct Kubernetes namespace names.
+  Static namespaces, operators and same-cluster sites cannot occupy the
+  project execution namespace prefix or its descendants. A remote site's
+  explicit namespace belongs to its independent cluster binding. Site IDs and
+  concrete site release coordinates cannot collide.
+
+Unit selection includes units with an enabled workload and the catalog's
+workload-free credential units. Required unit dependencies must already be
+selected; optional dependencies participate only when enabled. Dependency
+cycles reject. Several lifecycle units can consume the same workload, and a
+mixed unit such as Temporal remains selected while its optional UI is disabled.
+Selection does not silently enable a missing dependency.
+
+## Evidence and effects boundary
+
+The result's scope is `local-workload-selection`. All returned collections are
+detached immutable tuples; changing caller input does not change an existing
+result. Hashes identify canonical JSON input values, including the original
+array order. They are not hashes of authenticated raw manifest/catalog bytes.
+A caller's verification flag is not accepted, and this API does not authenticate
+release declarations, signatures, payloads, target permissions or credentials.
+The release-verification owners remain responsible for those boundaries.
+
+The only reads are installed schema resources. Selection never discovers target
+objects, opens credential files, connects to services, renders charts, invokes
+Helm or Kubernetes, writes configuration or activates workloads. Operator
+install/reuse modes remain explicit configuration; existing objects cannot make
+that choice. Unit IDs such as `verification` and `activation` describe future
+plan recipes and grant no execution authority.
+
+This is not a complete compiled plan. Worker builds, each diagnostic target and
+each site still need instance expansion, exact artifact/namespace bindings,
+rendered-resource ownership, qualification and activation checks. The existing
+`plan.normalize_owned_resources` consumes those already resolved instances;
+selection does not substitute for it or claim runtime readiness.
+
+## Focused checks
+
+From `deployment/`, use the locked environment:
+
+```bash
+PYTHONPATH=src uv run --locked --no-sync pytest -q \
+  tests/unit/test_workload_selection.py tests/unit/test_foundation.py \
+  tests/unit/test_plan_boundaries.py tests/unit/test_resource_ownership_oracle.py
+```
+
+The installed-wheel smoke checks both packaged catalog resources and their
+schema consumers outside the source checkout. The canonical rules are in
+[installation and upgrades](../contracts/behavior/installation-and-upgrades.md)
+and [observability](../contracts/behavior/observability.md).
