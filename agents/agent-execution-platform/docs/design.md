@@ -532,7 +532,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-003 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-004 reqs=REQ-004 status=ready delivery=unassessed priority=P0 version=7 -->
+<!-- FEATURE: FEAT-004 reqs=REQ-004 status=ready delivery=unassessed priority=P0 version=11 -->
 ### FEAT-004: Agent resource management and self-monitoring
 
 #### Requirements Covered
@@ -780,6 +780,71 @@ against the explicit five allocations. Its owner runs Python 3.12.16 while the
 isolated locked installed consumer selected supported Python 3.13.14; these are
 reported separately. Prior staging and guard failures remain retained. These
 checks do not qualify cluster admission, scheduling or complete product gates.
+
+#### Private cgroup-v2 measurement reader prerequisite
+
+Implement a private synchronous file reader in `ai_support.resource_measurements`
+for one explicitly selected directory. The future protected node-observation
+owner supplies its expected device/inode identity. The reader does not discover
+workloads from names or PIDs, authenticate that binding, verify cgroup filesystem
+provenance or create a ResourceObservation. It supplies detached file measurements
+for later trusted composition; its immutable result remains partial and
+`qualified_for_runtime=false` regardless of file contents.
+
+Open every directory component and fixed measurement file without following
+symlinks. Refuse special files, changed identities, missing mandatory fields,
+duplicate keys, malformed or overflowing unsigned integers, incompatible cgroup
+types and changing enforcement settings. Bound path depth and file bytes; check the finite capture deadline and
+cancellation cooperatively between operations. Synchronous filesystem IO may
+block; a hard interruption guarantee requires later independent custody. Close
+every descriptor on success or a returned error, cancellation or deadline.
+Read only the fixed memory, CPU, cpuset, PID and cgroup event files. No writes,
+commands, network, target discovery, periodic sampler or public route is added.
+
+Require and recheck `cgroup.type=domain`; threaded and invalid domains are
+unavailable. Capture charged `memory.current`, local `memory.max`, `memory.events` and
+`memory.stat`; `cpu.max`, `cpu.stat` and `cpuset.cpus.effective`; `pids.current`,
+`pids.max`, `pids.events` and `cgroup.events`. Preserve explicit unlimited settings
+as null, finite zero where kernel interfaces permit it, raw event counters and
+monotonic capture bounds. Cpu-set ranges are parsed without expanding unbounded
+lists. The files are not an atomic kernel snapshot. Recheck enforcement settings
+and directory/path identity before returning. A populated value of zero grants
+no containment, cleanup or reservation-release authority.
+
+A separate pure comparison accepts only two matching scope/settings captures in
+non-overlapping time order and with identical counter-key sets. Reject counter
+regression or identity/limit changes. Compare only documented cumulative
+fields in `cpu.stat`, `memory.events` and `pids.events`. Preserve `memory.stat`
+raw because it mixes gauges and counters; do not compare gauges or
+`cgroup.events` state as counters. Keep unknown fields raw. Return raw counter
+deltas and timing only;
+do not infer CPU throttling basis points, health or capacity from a snapshot.
+Ancestor, node, storage, process-membership and gVisor/CRI coverage remain unknown.
+The eventual trusted adapter must join current registration, generation, freshness,
+complete visible ancestor headroom and independent storage/platform observations.
+It must not sum overlapping scopes or replace charged memory with process RSS.
+
+Temporary-directory tests prove parsing, custody, identity/limit changes,
+bounded reads, cancellation, descriptor cleanup and counter-reset refusal. They
+are file-reader evidence, not Linux enforcement or gVisor qualification. Preserve
+full C-33 runtime/storage/termination and RM-05/RM-06 obligations. No local launch
+or public admission path is enabled by this prerequisite. This implements existing
+measurement semantics without introducing a second resource policy evaluator.
+
+The [Linux cgroup-v2 documentation](https://docs.kernel.org/admin-guide/cgroup-v2.html)
+is the interface source. Charged `memory.current` and `pids.current` include
+descendants; event-counter subtree coverage depends on mount settings such as
+`memory_localevents` and `pids_localevents` and remains unverified by this reader.
+CPU quotas have scheduler-specific semantics, and unlimited local limits do not
+establish effective ancestor or node headroom.
+
+The private reader and counter comparison are implemented with 76 passing
+file-fixture checks. Scoped lint, formatting and Markdown checks pass; independent
+source/security review found no actionable issue. The actual sdist-built wheel
+imports both reader entry points in an isolated installed environment and retains
+the exact runtime lock. That packaging check does not execute a genuine Linux
+cgroup or establish trusted observation, complete C-33 containment or runtime
+acceptance. Full S049 and resource-safety qualification remain open.
 
 <!-- /FEATURE: FEAT-004 -->
 

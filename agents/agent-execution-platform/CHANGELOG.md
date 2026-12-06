@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Add a bounded private cgroup-v2 file reader and documented-counter comparison.
+  Reject replaced inputs, changed limits and counter resets; preserve partial
+  measurement status without granting resource admission or cleanup authority.
+
 - Authenticate workload-identity declaration closure through RegistryBundle v3,
   independent service-route allowlists and exact configuration/schema/evidence
   artifacts. Bound offline schema evaluation across all bindings and preserve

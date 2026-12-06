@@ -94,6 +94,8 @@ assert callable(install_credentials) and callable(migrate_federation_credentials
 from ai_support.cloud_workspaces.service import install_routes as install_workspace_routes
 from ai_support.cloud_workspaces.migration import migrate_cloud_workspaces
 assert callable(install_workspace_routes) and callable(migrate_cloud_workspaces)
+from ai_support.resource_measurements import read_cgroup_measurements, compare_cgroup_counters
+assert callable(read_cgroup_measurements) and callable(compare_cgroup_counters)
 from ai_support.contracts import ContractRegistry
 from ai_support.model_connections.credential_policy import load_approvals
 try:

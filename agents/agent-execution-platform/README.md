@@ -18,6 +18,11 @@ The application design is in
 
 ## Development status
 
+The private [cgroup measurement reader](docs/development/resource-measurements.md)
+captures bounded CPU, charged-memory and PID files with identity checks and
+counter-reset detection. Its partial measurements do not establish trusted
+sandbox identity, ancestor/node/storage coverage or runtime qualification.
+
 The selected [installation design](docs/contracts/behavior/product-installation.md)
 uses one ASA/AEP product chart with standard Helm or Flux and finite product-owned
 lifecycle jobs. Nebius MK8s infrastructure remains external; Soperator is excluded.
