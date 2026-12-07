@@ -188,9 +188,14 @@ def cloud(
 
     from ..deploy.security_groups import capture
     from ..deploy.vm_ha_cloud import read_vm_ha_cloud, vm_ha_observation_budget
-    from ..nebius.errors import nebius_request_error_code_is
     from ..nebius.policy import ReadPolicy
-    from ..nebius.vpc import Scope, get_network, get_route_table, get_subnet
+    from ..nebius.vpc import (
+        Scope,
+        get_network,
+        get_route_table,
+        get_subnet,
+        verify_workload_tenants,
+    )
     from ..nebius_auth import build_operator_sdk_client
 
     deadline = time.monotonic() + 27
@@ -240,16 +245,15 @@ def cloud(
         return raw
 
     def fetch_related(
-        kind: str, identifier: str, fetch: Callable[[], Any]
+        kind: str, identifier: str, fetch: Callable[[], Any], *, workload_network: str | None = None
     ) -> tuple[str, Any, bool] | None:
         """Read one object by id, once, without emitting it.
 
         Returns ``(probe, object, other_project)``; ``object`` is ``None`` for
         any failure. ``other_project`` is true when the cloud returned the
-        exact object with another parent project, or denied reading it
-        (``PERMISSION_DENIED``): an identity that can read the gateway project
-        can read every subnet there, so a denied subnet belongs to another
-        project. ``None`` when the id is empty or was already read.
+        exact object with another parent project. For workload targets, this
+        also requires an exact VPC and a verified same-tenant project.
+        Returns ``None`` when the id is empty or was already read.
         """
         if not identifier or (kind, identifier) in seen:
             return None
@@ -257,11 +261,12 @@ def cloud(
         probe = "cloud/" + kind + "/" + str(len(seen))
         try:
             result = fetch()
-        except Exception as error:
-            return probe, None, nebius_request_error_code_is(error, "PERMISSION_DENIED")
-        try:
             if result.metadata.id != identifier:
                 return probe, None, False
+            if workload_network is not None:
+                if result.spec.network_id != workload_network:
+                    return probe, None, False
+                verify_workload_tenants(sdk, config["project_id"], (result,), policy=vpc_policy)
             if not Scope(config["project_id"]).owns(result):
                 return probe, None, True
         except Exception:
@@ -333,17 +338,13 @@ def cloud(
             GetAllocationRequest,
         )
         for index, target in enumerate(recorded.get("route_targets", [])[:32]):
-            # REQ-048: the gateway-owned table's subnet list proves the target,
-            # as the VM-HA controller's verify_target does. A workload subnet
-            # of another project is never exported; once its gateway-owned
-            # table lists it, that is by design (``not-applicable``), not a
-            # failed read, and the routes of its table are exported. Both
-            # objects are read before either is emitted, so the subnet's
-            # evidence keeps its place ahead of the table's.
+            # Workstation evidence requires both tenant membership and assignment.
+            # Keep other projects' subnet details out of the bundle.
             subnet_id = target["workload_subnet_id"]
             table_id = target["route_table_id"]
             fetched_subnet = fetch_related(
-                "subnet", subnet_id, partial(vpc_readers["subnet"], subnet_id)
+                "subnet", subnet_id, partial(vpc_readers["subnet"], subnet_id),
+                workload_network=target["network_id"],
             )
             fetched_table = fetch_related(
                 "route-table", table_id, partial(vpc_readers["route-table"], table_id)
@@ -368,6 +369,9 @@ def cloud(
                 or (subnet is not None and subnet.spec.network_id != target["network_id"])
             ):
                 emit(f"cloud/workload-routes/{index}", {}, "invalid-data")
+                continue
+            if subnet is None and not other_project:
+                emit(f"cloud/workload-routes/{index}", {}, "unavailable")
                 continue
             if target["workload_subnet_id"] not in table.status.assignment.subnets:
                 changed = {"route_table_id": target["route_table_id"]}

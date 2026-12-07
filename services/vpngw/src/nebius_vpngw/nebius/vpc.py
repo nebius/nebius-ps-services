@@ -496,7 +496,7 @@ def _subnet_network_id(subnet: Any) -> str:
 # when its route owner observes workload subnets of other projects under the
 # REQ-048 rule below. A workstation refuses to plan route effects that depend
 # on such subnets against a gateway without it (version skew).
-CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY = "cross-project-workload-subnets-v1"
+CROSS_PROJECT_WORKLOAD_SUBNETS_CAPABILITY = "same-tenant-workload-subnets-v1"
 
 
 @dataclass(frozen=True)
@@ -505,10 +505,9 @@ class Scope:
 
     ``project_id`` is the gateway project: it must own the network, pools,
     route tables, allocations, Compute and the gateway subnet (``owns``). A
-    workload subnet is different (REQ-048, stage 4b): a subnet of any project
-    qualifies when it is attached to the gateway's VPC (``includes_subnet``).
-    There is no tenant check: attachment to the VPC is the platform's own
-    boundary. An empty ``project_id`` owns nothing.
+    subnet attached to the gateway VPC belongs in the inventory regardless of
+    its project (``includes_subnet``), so all consumers of shared tables count.
+    The operator checks selected workload projects before granting authority.
     """
 
     project_id: str
@@ -519,12 +518,50 @@ class Scope:
         return bool(self.project_id) and _metadata_text(resource, "parent_id") == self.project_id
 
     def includes_subnet(self, subnet: Any, *, network_id: str) -> bool:
-        """True when ``subnet`` may be a workload subnet: attached to ``network_id``.
-
-        Any project's subnet qualifies; an empty ``network_id`` admits none.
-        """
+        """True when the subnet belongs in this network's attachment inventory."""
 
         return bool(network_id) and _subnet_network_id(subnet) == network_id
+
+
+def verify_workload_tenants(
+    sdk: Any, gateway_project: str, subnets: Iterable[Any], *, policy: ReadPolicy
+) -> None:
+    """Verify selected subnet owners using the operator SDK, once per distinct project."""
+    from nebius.api.nebius.iam.v2 import GetProjectRequest, ProjectServiceClient
+
+    workload_projects: set[str] = set()
+    for subnet in subnets:
+        project = _metadata_text(subnet, "parent_id")
+        if not project or not gateway_project:
+            raise ValueError("Cannot verify workload subnet tenant without its owning project")
+        if project != gateway_project:
+            workload_projects.add(project)
+
+    if not workload_projects:
+        return
+
+    projects = ProjectServiceClient(sdk)
+
+    def tenant_of(project: str) -> str:
+        try:
+            resource = get_by_id(
+                projects,
+                GetProjectRequest(id=project),
+                kind="Project",
+                expected_id=project,
+                policy=policy,
+            )
+        except (NebiusReadUnavailable, NebiusIdentityError) as error:
+            raise RuntimeError(f"Cannot verify tenant of project {project} through IAM") from error
+        tenant = _metadata_text(resource, "parent_id")
+        if not tenant:
+            raise RuntimeError(f"IAM project {project} has no parent tenant")
+        return tenant
+
+    gateway_tenant = tenant_of(gateway_project)
+    for project in sorted(workload_projects):
+        if tenant_of(project) != gateway_tenant:
+            raise ValueError(f"Workload project {project} belongs to a different tenant")
 
 
 @dataclass(frozen=True)

@@ -24,7 +24,13 @@ from .. import boot_policy, ingress_policy
 from ..config_loader import GatewayGroupSpec
 from ..nebius.errors import NebiusIdentityError, NetworkResolutionError
 from ..nebius.policy import WORKSTATION_READ, ReadPolicy
-from ..nebius.vpc import Scope, list_subnets_on, other_network_names, resolve_gateway_network
+from ..nebius.vpc import (
+    Scope,
+    list_subnets_on,
+    other_network_names,
+    resolve_gateway_network,
+    verify_workload_tenants,
+)
 from ..nebius_auth import (
     build_operator_sdk_client,
     error_chain_has_cli_authentication_failure,
@@ -2132,6 +2138,10 @@ class VMManager:
                 "Enforced routing subnet inventory lacks exact project and gateway identity"
             )
         targeted = {target.workload_subnet_id for target in route_targets}
+        verify_workload_tenants(
+            client, self.project_id or "", (s for s in subnets if s.metadata.id in targeted),
+            policy=ReadPolicy(request_kwargs=vm_ha_request_kwargs),
+        )
         manager = RouteManager(project_id=self.project_id)
         return resolve_sources(
             policies,
@@ -2178,13 +2188,20 @@ class VMManager:
                 raise NebiusPaginationError(
                     "VM HA route subnet inventory is unavailable"
                 ) from error
-            return route_manager.resolve_vm_ha_route_targets(
+            targets = route_manager.resolve_vm_ha_route_targets(
                 subnets,
                 local_prefixes,
                 project_id=self.project_id or "",
                 target_network_id=network_id,
                 gateway_subnet_name=str(self._gateway_subnet_settings(spec)["name"]),
             )
+
+            selected = {target.workload_subnet_id for target in targets}
+            verify_workload_tenants(
+                client, self.project_id or "",
+                (s for s in subnets if s.metadata.id in selected), policy=policy,
+            )
+            return targets
 
         first = observe()
         if observe() != first:

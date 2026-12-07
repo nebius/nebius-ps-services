@@ -267,6 +267,7 @@ def test_inventory_admits_an_unselected_subnet_of_another_project(cloud, frozen,
     assert frozen[0]["consumers"]["table-1"] == expected
 
 
+@pytest.mark.usefixtures("workload_iam")
 def test_inventory_targets_a_selected_subnet_of_another_project(cloud, frozen) -> None:
     cloud.subnets.append(_subnet("foreign", "10.0.7.0/24", table="table-7", parent=FOREIGN))
     cloud.tables["table-7"] = _table("table-7", ["foreign"])
@@ -281,6 +282,7 @@ def test_inventory_targets_a_selected_subnet_of_another_project(cloud, frozen) -
     assert "foreign" in frozen[0]["subnets"]
 
 
+@pytest.mark.usefixtures("workload_iam")
 def test_inventory_refuses_a_selected_subnet_on_another_projects_table(cloud, frozen) -> None:
     from nebius_vpngw.deploy.recovery import ForeignRouteTable
 
@@ -439,6 +441,7 @@ def test_enforced_sources_admit_subnets_of_other_projects_on_the_vpc(cloud, extr
     assert _sources() == {"remote": ("wl-1",)}
 
 
+@pytest.mark.usefixtures("workload_iam")
 def test_an_enforced_source_of_another_project_must_be_a_route_target(cloud) -> None:
     cloud.subnets.append(_subnet("foreign", "10.0.7.0/24", table="table-7", parent=FOREIGN))
 

@@ -6,6 +6,8 @@ from copy import deepcopy
 from pathlib import Path
 
 from ..apply_approval import digest
+from ..nebius.policy import ReadPolicy
+from ..nebius.vpc import verify_workload_tenants
 from .enforced_predecessors import validate as validate_predecessors
 from .ha_enforced_tables import TableJournal
 from .ordinary_route_conversion import readback_matches, resolve
@@ -152,6 +154,12 @@ def source_evidence(backend, records):
             or subnet.status.route_table.id != record["table_id"]
         ):
             raise RuntimeError("Destroy enforced source attachment drifted")
+        verify_workload_tenants(
+            backend.client,
+            backend.project_id,
+            (subnet,),
+            policy=ReadPolicy(request_kwargs=vm_ha_request_kwargs),
+        )
         table = (
             RouteTableServiceClient(backend.client)
             .get(GetRouteTableRequest(id=record["table_id"]), **vm_ha_request_kwargs())

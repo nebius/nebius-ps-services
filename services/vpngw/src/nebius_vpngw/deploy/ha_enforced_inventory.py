@@ -10,7 +10,13 @@ from typing import Any, cast
 from ..enforced_routing import Policy, prefixes, resolve_sources
 from ..nebius.errors import NebiusIdentityError
 from ..nebius.policy import ReadPolicy
-from ..nebius.vpc import Scope, exact_or_none, get_route_table, list_subnets_on
+from ..nebius.vpc import (
+    Scope,
+    exact_or_none,
+    get_route_table,
+    list_subnets_on,
+    verify_workload_tenants,
+)
 from ..schema import VMHARouteTarget
 from .ha_enforced_tables import TableJournal, freeze
 from .route_manager import NebiusSDKRouteBackend, RouteManager
@@ -300,10 +306,9 @@ def declarations(spec) -> tuple[Policy, ...]:
 def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict | None:
     """Plan each managed workload subnet onto its own route table (REQ-048).
 
-    A workload subnet of any project attached to the VPC qualifies (stage 4b),
-    with or without enforced routing; every listed subnet counts as a table
-    consumer. Enforced sources come from the gateway project's subnets and the
-    selected subnets of other projects, as in ordinary mode. A selected subnet
+    Selected subnets must share the gateway project's tenant. Every listed
+    subnet counts as a table consumer. Enforced sources come from the gateway
+    project's subnets and selected subnets of other projects. A selected subnet
     on a route table of another project is ``ForeignRouteTable``. A private
     copy is always created in the gateway project; attaching a subnet to it is
     the only write in the subnet's own project. A plain deployment whose tables
@@ -386,6 +391,9 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
         [ipaddress.IPv4Network(p) for p in local_prefixes],
         target_network_id=network,
         gateway_subnet_name=gateway_name,
+    )
+    verify_workload_tenants(
+        client, manager.project_id, (s for s, _ in selected), policy=_SUBNET_READS
     )
     selected_ids = {str(s.metadata.id) for s, _ in selected}
     sources: dict[str, tuple[str, ...]] = {}

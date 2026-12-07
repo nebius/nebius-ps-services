@@ -996,6 +996,7 @@ def _targets(observation):
     }
 
 
+@pytest.mark.usefixtures("workload_iam")
 def test_an_admitted_subnet_of_another_project_is_selected_and_converted(monkeypatch):
     cloud = _stage4a(monkeypatch, _foreign_workload)
     prefixes = ("10.0.1.0/24", "10.0.7.0/25")
@@ -1017,6 +1018,7 @@ def test_an_admitted_subnet_of_another_project_is_selected_and_converted(monkeyp
     assert result["cross_project_subnets"] == ("foreign-1",)
 
 
+@pytest.mark.usefixtures("workload_iam")
 def test_the_runtime_owner_selects_only_subnets_of_other_projects_its_binding_names(
     monkeypatch,
 ):
@@ -1047,7 +1049,9 @@ def test_the_runtime_owner_selects_only_subnets_of_other_projects_its_binding_na
 
 
 @pytest.mark.parametrize("published", ["before-4b", "stage-4b"])
-def test_agent_runtime_discovery_reproduces_its_binding_on_a_shared_vpc(monkeypatch, published):
+def test_agent_runtime_discovery_reproduces_its_binding_on_a_shared_vpc(
+    monkeypatch, published, workload_iam
+):
     """The agent admits only what its binding names, so either binding keeps reconciling."""
     from nebius.api.nebius.compute import v1 as compute
     from tests.unit.test_ordinary_route_infrastructure_identity import PROJECT, _Journal, _local
@@ -1061,6 +1065,8 @@ def test_agent_runtime_discovery_reproduces_its_binding_on_a_shared_vpc(monkeypa
 
     cloud = _stage4a(monkeypatch, change)
     prefixes = ("10.0.1.0/24", "10.0.7.0/25")
+    parents, calls = workload_iam
+    parents.update({PROJECT: "tenant-a", FOREIGN_PROJECT: "tenant-a"})
     bound = _stage4a_discovery(
         cloud,
         prefixes,
@@ -1081,7 +1087,10 @@ def test_agent_runtime_discovery_reproduces_its_binding_on_a_shared_vpc(monkeypa
     )
     discovery = RuntimeDiscovery(object(), value, _local(prefixes), _Journal())
 
-    observed = discovery.observe()  # Never "infrastructure or policy changed".
+    parents.clear()
+    calls.clear()
+    observed = discovery.observe()
+    assert calls == []
 
     assert observed["infrastructure"] == value["infrastructure"]
     expected = {"wl-1": "table-wl1"}
@@ -1096,6 +1105,7 @@ def _table_for(assigned):
     return _table("table-foreign", assigned)
 
 
+@pytest.mark.usefixtures("workload_iam")
 def test_a_selected_subnet_on_a_route_table_of_another_project_is_refused(monkeypatch):
     from tests.unit.test_ordinary_route_infrastructure_identity import _table
 
@@ -1121,6 +1131,7 @@ def test_a_selected_subnet_on_a_route_table_of_another_project_is_refused(monkey
     }
 
 
+@pytest.mark.usefixtures("workload_iam")
 def test_a_subnet_of_another_project_named_like_the_gateway_subnet_is_a_workload(monkeypatch):
     cloud = _stage4a(monkeypatch, lambda cloud: _foreign_workload(cloud, name="vpngw-subnet"))
     # Both CIDRs are covered; only the gateway project's gateway subnet is skipped.
@@ -1133,6 +1144,7 @@ def test_a_subnet_of_another_project_named_like_the_gateway_subnet_is_a_workload
     assert _targets(result) == {"foreign-1": "table-default"}
 
 
+@pytest.mark.usefixtures("workload_iam")
 def test_the_gateway_nic_on_a_subnet_of_another_project_is_refused(monkeypatch):
     cloud = _stage4a(monkeypatch, _foreign_workload)
     cloud.compute.spec.network_interfaces[0].subnet_id = "foreign-1"
@@ -1142,6 +1154,7 @@ def test_the_gateway_nic_on_a_subnet_of_another_project_is_refused(monkeypatch):
         _stage4a_discovery(cloud, prefixes, isolate_tables=True, admitted_foreign=None).observe()
 
 
+@pytest.mark.usefixtures("workload_iam")
 def test_only_admitted_subnets_carve_an_inheriting_candidate(monkeypatch):
     """A binding reproduces whatever subnets of other projects are attached later.
 

@@ -15600,9 +15600,11 @@ conversion completes, an older plan's sources are no longer retried (`destroy`
 still removes every recorded route).
 
 Delivered in the fifth step (4b-i, ordinary non-HA mode; VM-HA, enforced routing
-and `verify_target` are 4b-ii): a workload subnet of any project qualifies when it
-is attached to the gateway's VPC (`Scope.includes_subnet`); there is no tenant
-check. Ownership is unchanged: the network, pools, route tables, gateway subnet,
+and `verify_target` are 4b-ii). Inventory covers every attached subnet so all table
+consumers count. After prefix selection the CLI reads the IAM parent of each
+distinct selected workload project and the gateway project, and requires the
+same tenant. Gateway reconciliation uses the exact subnet IDs admitted by the
+operator. Ownership is unchanged: the network, pools, route tables, gateway subnet,
 gateway NIC subnet and allocations must belong to `project_id`. Ordinary discovery
 lists every subnet on the VPC; a table's expected consumers are all of them, any
 project, and must equal its `status.assignment`. Candidates for selection are the
@@ -15632,7 +15634,7 @@ observation lists the VPC's subnets of other projects (`cross_project_subnets`,
 not persisted); when there are any, `Discovery.require_cross_project_agents` reads
 every gateway's `--agent-capabilities` over SSH and refuses with
 `CrossProjectAgentRequired` (`cross-project-agent-required`) unless each advertises
-`cross-project-workload-subnets-v1`. `add-routes-local`, which upgrades no
+`same-tenant-workload-subnets-v1`. `add-routes-local`, which upgrades no
 gateway, gates before its command begins (no credential enrollment or writer
 reservation); `PreparedRoutes.finish` gates before any route effect and again on
 a post-activation observation, and `Publication.finish` gates on the binding's
@@ -15645,15 +15647,16 @@ Delivered in the sixth step (4b-ii, VM-HA with and without enforced routing):
 `NebiusSDKRouteBackend.verify_target`, which the controller runs before every route
 write, makes one fresh read of the target's route table and never reads the
 workload subnet, whose project the gateway's identity cannot read. The table must
-belong to the target's (gateway) project, be on the target network and list the
-subnet in `status.assignment.subnets`; the VPC default table (`status.default`,
-which the platform always sets; a reply without it is held to this stricter rule)
-must list exactly that subnet, and one network read proves it is the VPC default. The same rule serves every subnet, so a target costs one read
+belong to the gateway project, be on the target network and list exactly the
+bound subnet in `status.assignment.subnets`. If another subnet begins using the
+table after operator admission, the next route write is refused. For a default
+table or a reply missing its kind, a network read also proves it is the VPC
+default. The same rule serves every subnet, so a target costs one read
 (two on the default table) instead of two (three). VM-HA target resolution and the
 HA table inventory (`ha_enforced_inventory.observe`) select over every subnet on
 the VPC with the shared selection rule; the target's `project_id` stays the gateway
 project. The inventory no longer refuses a VPC with subnets of other projects,
-plans a private copy in the gateway project for a selected subnet of any project,
+plans a private copy in the gateway project for an admitted same-tenant subnet,
 and refuses a selected subnet on another project's table as `ForeignRouteTable`.
 Enforced sources (`observe`, `VMManager._vm_ha_enforced_source_bindings`) are the
 gateway project's subnets plus the targeted subnets of other projects, and the
@@ -15663,15 +15666,10 @@ destroy restoration accepts a source subnet of another project whose table is th
 gateway project's (this also covers ordinary enforced sources from 4b-i). VM-HA
 needs no capability gate: a changed target set is a generation change, which
 `apply` installs only together with the selected release on both members. The
-support bundle proves each recorded VM-HA target from the same table subnet list,
-so it exports the workload routes of a target whose subnet is in another project.
-That subnet itself is never exported, as the bundle exports only gateway-project
-objects (REQ-041). Once the gateway-owned table lists it, its evidence is
-`not-applicable` rather than `unavailable`, so a landing-zone bundle is not
-`partial` for that reason alone: the read either returned the subnet with another
-parent project or was denied (`PERMISSION_DENIED`; an identity that reads the
-gateway project reads every subnet there). Any other failed read, or a subnet the
-table does not list, stays `unavailable`.
+support bundle uses the operator's credentials to verify the recorded subnet's
+tenant and its assignment to the gateway-owned table before exporting workload
+routes. It omits the subnet data of other projects (REQ-041). When subnet or IAM
+access is denied, it records the workload route evidence as unavailable.
 
 Found by the live landing-zone run of 4b (ordinary, 16 BGP route creations over
 two private tables): the agent's 4-second tick timed out a creation the platform
@@ -15768,7 +15766,7 @@ isolation predicate serves ordinary, VM-HA and enforced routing, reusing the
 existing ordinary conversion and the HA table plan. Existing deployments convert
 through the reviewed `apply`, with owned routes retired from a source table left
 with no consumers and typed pre-effect refusals. Workload subnets may belong to
-any project when they are attached to the VPC. `project_id` still
+another project in the same tenant when they are attached to the VPC. `project_id` still
 names the gateway and network owner, so the VM-HA route target, ordinary journal,
 route labels and `route_runtime_id` do not change. Target verification proves a
 workload subnet from its gateway-owned route table's subnet list and never reads

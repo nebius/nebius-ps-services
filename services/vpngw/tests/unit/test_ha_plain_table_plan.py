@@ -1413,6 +1413,7 @@ def test_inventory_marks_the_vpc_default_table_and_plans_it(world, journals):
 
 
 @pytest.mark.parametrize("enforced", [False, True], ids=["plain", "enforced"])
+@pytest.mark.usefixtures("workload_iam")
 def test_a_selected_subnet_of_another_project_converts_onto_a_gateway_project_copy(
     world, journals, tmp_path, enforced
 ):
@@ -1471,6 +1472,20 @@ def _reparent(record: dict, parent: str) -> dict:
     return request_record(request, **scope)
 
 
+@pytest.mark.parametrize("enforced", [False, True], ids=["plain", "enforced"])
+def test_ha_foreign_tenant_is_refused_before_table_creation(
+    world, journals, workload_iam, enforced
+):
+    parents, calls = workload_iam
+    parents.update({PROJECT: "tenant-a", FOREIGN: "tenant-b"})
+    world.subnet("workload", "10.0.1.0/24", parent=FOREIGN)
+    with pytest.raises(ValueError, match="different tenant"):
+        _observe(("10.0.1.0/24",), enforced=enforced)
+    assert calls == [PROJECT, FOREIGN]
+    assert world.effects == []
+
+
+@pytest.mark.usefixtures("workload_iam")
 def test_an_attachment_must_name_the_subnets_own_project(world, journals, tmp_path):
     """REQ-048: ``validate_plan`` binds only the attachment's subnet id, not its parent.
 
@@ -1499,6 +1514,7 @@ def test_an_attachment_must_name_the_subnets_own_project(world, journals, tmp_pa
 
 
 @pytest.mark.parametrize("enforced", [False, True], ids=["plain", "enforced"])
+@pytest.mark.usefixtures("workload_iam")
 def test_a_selected_subnet_on_another_projects_route_table_is_refused(world, journals, enforced):
     from nebius_vpngw.deploy.apply_diagnostics import Failure, first_failure
     from nebius_vpngw.deploy.recovery import ForeignRouteTable
@@ -1512,6 +1528,7 @@ def test_a_selected_subnet_on_another_projects_route_table_is_refused(world, jou
     assert world.effects == []
 
 
+@pytest.mark.usefixtures("workload_iam")
 def test_an_enforced_source_may_be_a_selected_subnet_of_another_project(world, journals):
     world.subnet("a", "10.0.1.0/24", table="a-table")
     world.subnet("foreign", "10.0.3.0/24", table="f-table", parent=FOREIGN)

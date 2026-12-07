@@ -1348,6 +1348,18 @@ def test_loader_policy_kwargs_are_recomputed_for_every_page(lab: Lab, loader: st
 # --- Scope -------------------------------------------------------------------------
 
 
+def test_workload_tenant_lookups_are_limited_to_distinct_selected_projects(workload_iam):
+    _, calls = workload_iam
+    own = subnet("own", "work", "vpc", PROJECT)
+    vpc.verify_workload_tenants(SDK, PROJECT, [own], policy=BOUNDED)
+    assert calls == []
+
+    first = subnet("a", "first", "vpc", "project-other")
+    second = subnet("b", "second", "vpc", "project-other")
+    vpc.verify_workload_tenants(SDK, PROJECT, [first, own, second], policy=BOUNDED)
+    assert calls == [PROJECT, "project-other"]
+
+
 def test_scope_owns_only_resources_of_its_project() -> None:
     scope = vpc.Scope(PROJECT)
 

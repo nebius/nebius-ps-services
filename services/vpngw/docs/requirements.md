@@ -5364,7 +5364,7 @@ and customer deployment outcomes separately from implementation evidence.
 
 <!-- /REQUIREMENT: REQ-047 -->
 
-<!-- REQUIREMENT: REQ-048 status=satisfied priority=P1 type=feature -->
+<!-- REQUIREMENT: REQ-048 status=active priority=P1 type=feature -->
 ### REQ-048: Support workload subnets in a different project from the VPC
 
 #### User Story
@@ -5374,17 +5374,34 @@ keeps the VPC in a network project and workload teams create their subnets and
 resources in separate workload projects, so the VPC is not duplicated. vpngw
 assumed that the VPC, subnets and gateway share one project. Operators must be
 able to keep the VPC, route tables and gateway in the network project and route
-workload subnets of other projects, in every gateway mode. Single-project
-deployments keep their behavior except where the route-table isolation below is
-extended.
+workload subnets of other projects within the same tenant in every gateway mode.
+Single-project deployments keep their behavior except where the route-table
+isolation below is extended.
 
 #### Acceptance Criteria
 
-- A workload subnet may belong to any project when it is attached to the VPC;
-  attachment is the boundary and there is no separate tenant check. Every path
-  that selects workload subnets lists the subnets on the VPC, of any project:
-  ordinary discovery on the workstation and the agent, VM-HA target selection,
-  enforced routing, `list-routes-local`, destroy and the support bundle.
+- A workload subnet must be attached to the gateway VPC and belong to a project
+  in the gateway project's tenant. The CLI uses the operator's credentials to
+  verify a cross-project candidate before admitting it as a route target or
+  enforced-routing source. It must be able to discover the subnet on the VPC
+  and read the owning project's tenant through IAM.
+  The subnet's `metadata.parent_id` identifies its project. The IAM v2 project's
+  `metadata.parent_id` identifies its tenant. A subnet in the gateway project
+  already shares its tenant.
+- If a candidate belongs to a different tenant or its ownership cannot be
+  verified, refuse it before making any route, attachment or runtime binding
+  change for it. The same eligibility rule applies to ordinary discovery on the
+  workstation and the agent, VM-HA target selection, enforced routing,
+  `list-routes-local`, destroy and the support bundle. VPC-wide inventory must
+  still account for all attached subnets when checking who shares a route table.
+  Destroy verifies the current consumers of a managed route's table at preflight
+  and before deleting the route, including when resuming.
+- At runtime the gateway may act only on cross-project subnet IDs the CLI has
+  verified and bound. Ordinary mode still lists subnets on the gateway VPC.
+  Tenant verification must require no IAM project lookup by the gateway service
+  account and no new grant in a workload project. Upgrades from published releases
+  retain their gateway-project bindings. Deployments of the unreleased build
+  that admitted cross-project subnets by VPC attachment alone must be redeployed.
 - Every other managed object stays in `project_id`, including every route table
   vpngw reads routes from or writes to: a selected subnet on another project's
   route table is refused before any effect (`foreign-route-table`). Only subnet
@@ -5411,11 +5428,12 @@ extended.
   the README requires `ignore_changes` on the workload `route_table_id`, and a
   reverted attachment fails closed as a changed attachment. Running gateways keep
   reconciling.
-- VM-HA target verification, before every route write, reads only the
-  gateway-owned route table: it must be on the VPC and list the workload subnet in
-  `status.assignment.subnets`, and the VPC default table must list exactly that
-  subnet and be the network's default. The workload subnet is never read, so the
-  gateway's identity needs no access in workload projects.
+- Once a target passes the tenant check at admission, VM-HA verifies it before
+  every route write by reading only the gateway-owned route table. The table
+  must be on the VPC and list exactly the verified subnet in
+  `status.assignment.subnets`. Any additional consumer stops the write. For a
+  default table, also verify it is the network's default. The gateway's identity
+  needs no access in workload projects.
 - `project_id` keeps its meaning (gateway and network owner). Journal paths,
   runtime bindings, `route_runtime_id` and route labels are unchanged for
   single-project deployments. Workload-subnet projects are never persisted.
@@ -5435,13 +5453,21 @@ extended.
 
 #### Validation Method
 
-Focused unit tests, make check, relevant integration tests, align and code review,
-then live lab runs on a landing-zone topology.
+Run focused unit tests, make check, relevant integration tests, alignment and
+code review. Simulate different IAM tenant parents and denied project reads
+with the same attached subnet and local prefix. Use the landing-zone lab for
+same-tenant routing. Report simulated and live results separately.
 
 #### Test Method
 
 Shared, inherited and isolated route-table fixtures in each mode, workload subnets
 of other projects, pre-change journals and bindings, and mixed-version refusal.
+With the VPC and local prefix held constant, cover a second project in the same
+tenant, a project in another tenant, and missing or unreadable project metadata.
+Verify that only the same-tenant candidate can be admitted, including when
+the CLI resumes an operation. Exercise CLI admission with and without access to the
+workload project's IAM metadata, then reconcile an admitted target with a
+gateway identity restricted to the gateway project.
 
 #### Evaluation Method
 

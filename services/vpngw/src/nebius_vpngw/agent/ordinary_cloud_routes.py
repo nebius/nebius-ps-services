@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import time
+from collections.abc import Iterable
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -27,6 +28,7 @@ from ..deploy.replacement_cloud import message_digest
 from ..deploy.route_manager import RouteManager
 from ..deploy.vm_ha_cloud import vm_ha_observation_budget, vm_ha_request_kwargs
 from ..ha_tunnel_policy import connection_policies
+from ..nebius.policy import ReadPolicy
 from ..vm_ha_credentials import credential_ids_from_payload, read_vm_ha_credential_source
 from . import ordinary
 from .enforced_routing import table_matches
@@ -176,6 +178,18 @@ class RuntimeDiscovery(Discovery):
             admitted_foreign=bound_subnets(value["infrastructure"]),
         )
         self.value, self.cfg = value, cfg
+
+    def verify_workload_owners(self, sdk: Any, subnets: Iterable[Any], policy: ReadPolicy) -> None:
+        """The operator admitted these exact IDs. The gateway does not read workload IAM."""
+        bound = bound_subnets(self.value["infrastructure"])
+        for subnet in subnets:
+            if not subnet.metadata.parent_id:
+                raise RuntimeError("Runtime workload subnet has no owning project")
+            if (
+                subnet.metadata.parent_id != self.value["project"]
+                and subnet.metadata.id not in bound
+            ):
+                raise RuntimeError("Cross-project workload subnet lacks an operator binding")
 
     def observe(self, *, completed=False) -> dict:
         self.manager.inspected = None

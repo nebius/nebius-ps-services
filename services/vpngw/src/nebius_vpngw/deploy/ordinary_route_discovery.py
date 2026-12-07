@@ -23,6 +23,7 @@ from ..nebius.vpc import (
     resolve_gateway_network,
     route_is_redistributed,
     route_table_isolated,
+    verify_workload_tenants,
 )
 from ..nebius_pagination import NebiusPaginationError
 from .ordinary_route_ownership import RouteJournal
@@ -132,6 +133,9 @@ class Discovery:
     _cross_project_capable: set[str] = field(
         default_factory=set, init=False, repr=False, compare=False
     )
+
+    def verify_workload_owners(self, sdk: Any, subnets: Iterable[Any], policy: ReadPolicy) -> None:
+        verify_workload_tenants(sdk, self.manager.project_id, subnets, policy=policy)
 
     def routing_admission(self) -> dict[str, str]:
         """Reprove installed guest protection before workstation cloud effects.
@@ -361,6 +365,7 @@ class Discovery:
             raise WorkloadCoverageUnavailable(
                 "No workload subnets match the approved local-prefix intent"
             )
+        self.verify_workload_owners(sdk, (subnet for subnet, _ in selected), reads)
         selected_ids = {resource_id(subnet) for subnet, _ in selected}
         # The subnets whose addresses vpngw excludes and may enforce on: every
         # gateway-project subnet, as before stage 4b, and the selected subnets

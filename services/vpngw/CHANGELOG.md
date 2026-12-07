@@ -74,16 +74,17 @@ All notable changes to this project are tracked here. This changelog follows
   `approval-state-changed`. The approval now leaves retained tables out; the
   apply rereads the same tables and refuses if a managed route appeared there
   since the review.
-- Select workload subnets of other projects in every mode (ordinary and VM-HA,
-  with or without enforced routing): a subnet of any project attached to the
-  gateway's VPC qualifies when `gateway.local_prefixes` covers it (landing zones),
-  and enforced routing may use it as a source. Route tables, the gateway subnet and
+- Select workload subnets of other projects in the same tenant in every mode.
+  The CLI verifies both project parents through IAM before admitting a subnet
+  attached to the gateway VPC and covered by `gateway.local_prefixes`. A different
+  tenant or unreadable project stops admission. Redeploy installations of the
+  unreleased cross-project lab build. Route tables, the gateway subnet and
   every other managed object must still belong to `project_id`; a selected subnet
   on another project's route table refuses before any change with
   `foreign-route-table`. Attaching the subnet to its private copy is the only
   change in its project. The VM-HA controller now proves each route target from
-  its route table's subnet list alone and never reads the workload subnet; the VPC
-  default table still must list exactly that subnet. On a VPC with subnets of
+  its route table's subnet list. If another subnet starts using that table,
+  the controller refuses the route write. On a VPC with subnets of
   other projects, ordinary route changes wait until every gateway runs this
   release (`cross-project-agent-required`); `apply` upgrades the gateways first.
   Running gateways and pending commands from before this change keep matching

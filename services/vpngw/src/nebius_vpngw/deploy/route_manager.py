@@ -27,6 +27,7 @@ from ..nebius.vpc import (
     list_routes_in,
     observe_vpc_subnets,
     resolve_gateway_network,
+    verify_workload_tenants,
 )
 from ..nebius_pagination import NebiusPaginationError, collect_nebius_pages, nebius_resource_id
 from ..schema import VMHAMigrationRouteBinding, VMHARouteTarget
@@ -379,10 +380,10 @@ class NebiusSDKRouteBackend:
         """Freshly prove the target's route table still serves its workload subnet.
 
         REQ-048: one fresh read of the gateway-owned route table. It must belong
-        to ``target.project_id``, be on ``target.network_id`` and list the
-        workload subnet in ``status.assignment.subnets``; the VPC default table
-        must list exactly that subnet and be the network's default (one network
-        read). The workload subnet itself is never read: it may belong to
+        to ``target.project_id``, be on ``target.network_id`` and list exactly the
+        bound workload subnet in ``status.assignment.subnets``. An extra consumer
+        could be outside the verified tenant. The VPC default table also needs
+        a network read to verify its identity. The workload subnet itself may belong to
         another project, which the gateway's identity cannot read, and the same
         rule applies to every subnet. The platform keeps the assignment in step
         with each subnet's effective table and only attaches a subnet to a
@@ -409,7 +410,7 @@ class NebiusSDKRouteBackend:
             if (
                 not scope.owns(route_table)
                 or str(getattr(table_spec, "network_id", "") or "") != target.network_id
-                or target.workload_subnet_id not in assigned
+                or assigned != {target.workload_subnet_id}
             ):
                 raise RuntimeError("VM-HA route target membership changed")
 
@@ -419,8 +420,6 @@ class NebiusSDKRouteBackend:
                 # its sole consumer, proven against the owning network. The
                 # platform always sets ``status.default``; a reply without it is
                 # held to this stricter rule rather than trusted as private.
-                if assigned != {target.workload_subnet_id}:
-                    raise RuntimeError("VM-HA route target membership changed")
                 network = exact_or_none(
                     get_network,
                     self.sdk,
@@ -4018,8 +4017,8 @@ class RouteManager:
         ]
         if not project_id or not target_network_id or not prefixes:
             raise ValueError("VM-HA route target selection requires project, network, and prefixes")
-        # REQ-048: a workload subnet of any project on the VPC qualifies; the
-        # target's project stays the gateway project, which owns its table.
+        # The caller verifies the selected subnets' project tenants before binding.
+        # The target's project identifies the owner of its route table.
         selected, _ = self._select_local_prefix_subnets(
             tuple(subnets),
             prefixes,
@@ -4118,6 +4117,13 @@ class RouteManager:
                 gateway_prefixes,
                 target_network_id=target_network_id,
                 gateway_subnet_name=gateway_subnet_name,
+            )
+
+            verify_workload_tenants(
+                sdk,
+                self.project_id or "",
+                (s for s, _ in selected_subnets),
+                policy=WORKSTATION_READ,
             )
 
             route_inventories: list[

@@ -969,9 +969,10 @@ def test_cloud_vpc_reads_do_not_repeat_a_subnet_already_seen(monkeypatch, capsys
     ("case", "expected"),
     [
         ("foreign", ("not-applicable", "ok", {})),
-        ("foreign-denied", ("not-applicable", "ok", {})),
+        ("foreign-denied", ("unavailable", "unavailable", {})),
+        ("foreign-tenant", ("unavailable", "unavailable", {})),
         ("owned", ("ok", "ok", {})),
-        ("owned-unreadable", ("unavailable", "ok", {})),
+        ("owned-unreadable", ("unavailable", "unavailable", {})),
         ("foreign-unassigned", ("unavailable", "changed", {"route_table_id": "table-one"})),
         (
             "owned-moved",
@@ -985,18 +986,9 @@ def test_cloud_vpc_reads_do_not_repeat_a_subnet_already_seen(monkeypatch, capsys
     ],
 )
 def test_cloud_workload_routes_are_proven_from_the_route_tables_subnet_list(
-    monkeypatch, capsys, case, expected
+    monkeypatch, capsys, case, expected, workload_iam
 ):
-    """REQ-048: a VM-HA target whose subnet is in another project keeps its route evidence.
-
-    The bundle exports only gateway-project objects, so that subnet's data is
-    never exported. The gateway-owned table's ``status.assignment.subnets``
-    proves the target, as the controller's ``verify_target`` does; once it
-    lists the subnet, the subnet's evidence is ``not-applicable`` (by design,
-    so the bundle is not partial for it), whether the cloud returned it with
-    another parent or denied reading it. An unproven or failed read stays
-    ``unavailable``.
-    """
+    """Route evidence requires tenant proof. Cross-project subnet data stays private."""
     import nebius.api.nebius.vpc.v1 as v
     from google.protobuf.json_format import ParseDict
 
@@ -1005,6 +997,10 @@ def test_cloud_workload_routes_are_proven_from_the_route_tables_subnet_list(
         ParseDict(data, value.__pb2_message__)
         return value
 
+    parents, _ = workload_iam
+    parents.update({"project-example": "tenant-a", "project-other": "tenant-a"})
+    if case == "foreign-tenant":
+        parents["project-other"] = "tenant-b"
     foreign = case.startswith("foreign")
     subnet = wire(
         v.Subnet,

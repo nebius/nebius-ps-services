@@ -1091,10 +1091,13 @@ the same gateway and verifies summary coverage before retiring working specifics
 
 In a landing zone the VPC, its route tables and the gateway live in one project
 (`project_id`) while workload subnets belong to other projects. In every mode
-(ordinary or VM-HA, with or without enforced routing), a subnet of any project that
-is attached to the gateway's VPC is a workload subnet: when `gateway.local_prefixes`
-covers it, `apply` selects it like a subnet of `project_id`, and enforced routing
-may use it as a source. Everything else vpngw manages stays in `project_id`; set
+(ordinary or VM-HA, with or without enforced routing), `apply` selects workload
+subnets covered by `gateway.local_prefixes` on the gateway VPC. For a subnet in
+another project the CLI verifies that both projects belong to the same tenant
+before selecting it or using it as an enforced-routing source. The operator
+needs IAM read access to both projects. An unreadable or different tenant
+stops admission. Deployments of the unreleased cross-project lab build require
+a fresh deployment. Everything else vpngw manages stays in `project_id`; set
 `gateway_group.network_id` explicitly.
 
 - Every route table of a selected subnet must belong to `project_id`. A subnet on

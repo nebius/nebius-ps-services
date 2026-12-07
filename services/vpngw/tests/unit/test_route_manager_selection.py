@@ -546,6 +546,7 @@ def test_list_routes_buffers_all_nebius_route_tables_before_rendering(
     sdk.sync_close.assert_called_once_with()
 
 
+@pytest.mark.usefixtures("workload_iam")
 def test_list_routes_lists_a_subnet_of_another_project_on_the_same_vpc(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -629,6 +630,24 @@ def test_list_routes_lists_a_subnet_of_another_project_on_the_same_vpc(
     assert "workload-foreign" not in baseline_output
     assert baseline_tables == ["route-table-1"]
     assert sorted(tables) == ["route-table-1", "route-table-foreign"]
+
+
+def test_list_routes_refuses_a_matching_subnet_of_another_tenant(monkeypatch, capsys, workload_iam):
+    foreign = _fake_subnet(name="work", network_id="network-1", explicit_cidrs=["10.20.0.0/16"])
+    foreign.metadata.parent_id = "other-project"
+    foreign.status.route_table = SimpleNamespace(id="route-table-foreign", default=False)
+    parents, calls = workload_iam
+    parents["other-project"] = "tenant-b"
+
+    with pytest.raises(ValueError, match="different tenant"):
+        _run_list_routes(
+            monkeypatch,
+            capsys,
+            [foreign],
+            local_prefixes=["10.20.0.0/16"],
+            route_parent=lambda table: pytest.fail(f"Read routes before verifying tenant: {table}"),
+        )
+    assert calls == ["project-test", "other-project"]
 
 
 class _ListRoutesRun(t.NamedTuple):
@@ -755,6 +774,7 @@ def test_list_routes_route_listed_from_another_table_is_an_inventory_failure(
     assert "route-table-other" not in str(raised.value)
 
 
+@pytest.mark.usefixtures("workload_iam")
 def test_list_routes_carves_another_projects_explicit_cidr_from_inherited_pools(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],

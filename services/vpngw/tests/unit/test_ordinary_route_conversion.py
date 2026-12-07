@@ -1533,7 +1533,7 @@ def _assert_prepared_ha_host_resume(owner, cloud, lifecycle):
 @pytest.mark.parametrize("lost", [False, True])
 @pytest.mark.parametrize("workload_project", ["project", "project-other"])
 def test_enforced_destroy_restores_original_after_fencing_with_receipt_replay(
-    copying, tmp_path, monkeypatch, lost, workload_project
+    copying, tmp_path, monkeypatch, lost, workload_project, workload_iam
 ):
     from nebius_vpngw.deploy import enforced_destroy as cleanup
     from nebius_vpngw.deploy.destroy import DestroyRoute
@@ -1598,6 +1598,12 @@ def test_enforced_destroy_restores_original_after_fencing_with_receipt_replay(
     monkeypatch.setattr(cleanup, "owner", lambda *args: journal)
     restore = cleanup.RestoreJournal("project", "gateway", root=tmp_path / "restore")
     monkeypatch.setattr(cleanup, "RestoreJournal", lambda *args: restore)
+    parents, _ = workload_iam
+    if workload_project != backend.project_id:
+        parents[workload_project] = "tenant-b"
+        with pytest.raises(ValueError, match="different tenant"):
+            cleanup.freeze(backend, routes, ha=True)
+        parents[workload_project] = "tenant-a"
     declaration = cleanup.freeze(backend, routes, ha=True)
     plan = NS(
         project_id="project",

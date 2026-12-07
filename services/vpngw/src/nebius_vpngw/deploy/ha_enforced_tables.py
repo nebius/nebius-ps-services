@@ -18,7 +18,8 @@ from pathlib import Path
 from typing import Any
 
 from ..apply_approval import digest
-from ..nebius.vpc import route_is_redistributed, route_table_isolated
+from ..nebius.policy import ReadPolicy
+from ..nebius.vpc import route_is_redistributed, route_table_isolated, verify_workload_tenants
 from ..schema import VMHARouteTarget
 from .ordinary_route_conversion import copy_inventory, readback_matches, resolve
 from .ordinary_route_ownership import snapshot
@@ -652,6 +653,10 @@ class Transition:
                 SubnetServiceClient(self.sdk)
                 .get(GetSubnetRequest(id=subnet), **vm_ha_request_kwargs())
                 .wait()
+            )
+            verify_workload_tenants(
+                self.sdk, self.plan["project"], (actual,),
+                policy=ReadPolicy(request_kwargs=vm_ha_request_kwargs),
             )
             original = resolve(self.plan["requests"]["attach-" + subnet], {}, {})
             operation = records.get(effect_key(digest(self.plan), 0, "attach-" + subnet))

@@ -2345,11 +2345,51 @@ def test_ordinary_destroy_build_plan_fails_closed_on_inventory_drift(
     assert expected_blocker in plan.blockers
 
 
-def test_ordinary_destroy_preflight_rechecks_the_exact_plan_and_route_set() -> None:
+@pytest.fixture
+def destroy_table_consumers(monkeypatch):
+    from nebius.api.nebius.vpc import v1 as vpc
+
+    subnets = []
+    table = SimpleNamespace(
+        metadata=SimpleNamespace(id="route-table-0", parent_id="project-a"),
+        spec=SimpleNamespace(network_id="network"),
+        status=SimpleNamespace(assignment=SimpleNamespace(subnets=[])),
+    )
+    network = SimpleNamespace(
+        metadata=SimpleNamespace(id="network", parent_id="project-a"),
+        status=SimpleNamespace(default_route_table_id="route-table-0"),
+    )
+
+    def reply(value):
+        return SimpleNamespace(wait=lambda: value)
+
+    monkeypatch.setattr(
+        vpc,
+        "RouteTableServiceClient",
+        lambda sdk: SimpleNamespace(get=lambda *a, **kw: reply(table)),
+    )
+    monkeypatch.setattr(
+        vpc,
+        "NetworkServiceClient",
+        lambda sdk: SimpleNamespace(get=lambda *a, **kw: reply(network)),
+    )
+    page = SimpleNamespace(items=subnets, next_page_token="")
+    monkeypatch.setattr(
+        vpc,
+        "SubnetServiceClient",
+        lambda sdk: SimpleNamespace(list_by_network=lambda *a, **kw: reply(page)),
+    )
+    return table.status.assignment.subnets, subnets
+
+
+def test_ordinary_destroy_preflight_rechecks_the_exact_plan_and_route_set(
+    destroy_table_consumers,
+) -> None:
     backend = _ordinary_build_plan_backend(route_name="vpngw-remote-prefix")
     plan = backend.build_plan("a" * 64)
     planned_route = backend._route_inventory()[0][1]
     backend._route_by_id = lambda _route: planned_route
+    backend.client = object()
 
     backend.preflight(plan, require_revisions=True)
 
@@ -2374,6 +2414,36 @@ def test_ordinary_destroy_preflight_rechecks_the_exact_plan_and_route_set() -> N
         RuntimeError,
         match="An unplanned route references a private allocation selected for destroy",
     ):
+        backend.preflight(plan)
+
+
+def test_destroy_rechecks_new_cross_tenant_table_consumer_before_delete(
+    destroy_table_consumers, workload_iam
+):
+    backend = _ordinary_build_plan_backend(route_name="vpngw-remote-prefix")
+    plan = backend.build_plan("a" * 64)
+    planned_route = backend._route_inventory()[0][1]
+    backend._route_by_id = lambda _route: planned_route
+    backend.client = object()
+    backend.routes = SimpleNamespace(
+        delete=lambda *a, **kw: pytest.fail("Deleted a cross-tenant route")
+    )
+    backend.preflight(plan)
+
+    assigned, subnets = destroy_table_consumers
+    assigned.append("new-consumer")
+    subnets.append(
+        SimpleNamespace(
+            metadata=SimpleNamespace(id="new-consumer", parent_id="other-project"),
+            spec=SimpleNamespace(network_id="network", route_table_id="route-table-0"),
+            status=SimpleNamespace(route_table=SimpleNamespace(id="route-table-0")),
+        )
+    )
+    parents, _ = workload_iam
+    parents["other-project"] = "tenant-b"
+    with pytest.raises(ValueError, match="different tenant"):
+        backend.submit_delete_route(plan.routes[0], "operation")
+    with pytest.raises(ValueError, match="different tenant"):
         backend.preflight(plan)
 
 

@@ -1,7 +1,7 @@
 """Stage 4b: ordinary routes for workload subnets of other projects (REQ-048).
 
-A workload subnet of any project qualifies when it is attached to the
-gateway's VPC. These tests drive the composed route command on the fake
+A workload subnet must be attached to the gateway's VPC and belong to its
+tenant. These tests drive the composed route command on the fake
 cloud of ``test_ordinary_route_emptied_source``: a pending intent resumes with
 exactly the subnets of other projects it names, the next apply selects and
 converts them (the attachment is the only write in their project), and
@@ -55,6 +55,32 @@ def _foreign_updates(scene) -> list[str]:
     ]
 
 
+@pytest.mark.parametrize(
+    ("parent", "message"),
+    [
+        ("tenant-b", "different tenant"),
+        (PermissionError(), "Cannot verify tenant"),
+        ("", "no parent tenant"),
+    ],
+    ids=["another-tenant", "iam-denied", "missing-tenant"],
+)
+def test_cli_rejects_unverified_workload_before_route_effects(
+    tmp_path, monkeypatch, workload_iam, parent, message
+):
+    scene = _scene(tmp_path, monkeypatch)
+    parents, calls = workload_iam
+    parents.update({"project-a": "tenant-a", FOREIGN_PROJECT: parent})
+    discovery = _discovery(scene.cloud, scene.journal, isolate_tables=True, prefixes=CROSS_PREFIXES)
+
+    with pytest.raises((RuntimeError, ValueError), match=message):
+        _prepare(discovery, prefixes=CROSS_PREFIXES)
+
+    assert calls == ["project-a", FOREIGN_PROJECT]
+    assert scene.platform.effects == []
+    assert scene.journal.transaction() is None
+
+
+@pytest.mark.usefixtures("workload_iam")
 def test_a_pending_pre_4b_intent_resumes_then_the_next_apply_converts_the_other_project(
     tmp_path, monkeypatch
 ):
@@ -92,6 +118,27 @@ def test_a_pending_pre_4b_intent_resumes_then_the_next_apply_converts_the_other_
     assert scene.journal.transaction()["phase"] == "complete"
 
 
+def test_resumed_plan_rechecks_iam_before_using_its_frozen_cross_project_target(
+    tmp_path, monkeypatch, workload_iam
+):
+    scene = _scene(tmp_path, monkeypatch)
+    discovery = _discovery(scene.cloud, scene.journal, isolate_tables=True, prefixes=CROSS_PREFIXES)
+    prepared = _prepare(discovery, prefixes=CROSS_PREFIXES)
+    prepared.begin("2" * 64)
+    parents, calls = workload_iam
+    parents[FOREIGN_PROJECT] = PermissionError()
+    calls.clear()
+    before = scene.journal.snapshot()
+
+    with pytest.raises(RuntimeError, match="Cannot verify tenant"):
+        _prepare(discovery, prefixes=CROSS_PREFIXES)
+
+    assert calls == ["project-a", FOREIGN_PROJECT]
+    assert scene.journal.snapshot() == before
+    assert scene.platform.effects == []
+
+
+@pytest.mark.usefixtures("workload_iam")
 def test_route_effects_wait_for_every_gateway_to_support_other_projects(tmp_path, monkeypatch):
     scene = _scene(tmp_path, monkeypatch, capable=False)
     prepared = _prepare(

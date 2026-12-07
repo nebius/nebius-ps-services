@@ -156,10 +156,14 @@ def test_a_table_that_no_longer_lists_the_subnet_is_rejected(binding, default, c
         binding.backend.verify_target(binding.target)
 
 
-def test_a_private_table_may_list_other_consumers(binding):
-    """Membership, not exclusivity: isolation is apply's rule (stage 4a)."""
-    binding.table.status.assignment.subnets = ["subnet-a", "foreign-subnet"]
+def test_private_table_acquiring_an_unbound_consumer_stops_runtime_writes(binding, workload_iam):
     binding.backend.verify_target(binding.target)
+    binding.table.status.assignment.subnets.append("unverified-subnet")
+    with pytest.raises(RuntimeError, match="route target membership"):
+        binding.backend.verify_target(binding.target)
+    _, iam_calls = workload_iam
+    assert iam_calls == []
+    assert binding.clients["Subnet"].get.call_count == 0
 
 
 @pytest.mark.parametrize("consumers", [["subnet-a", "foreign-subnet"], ["foreign-subnet"]])

@@ -301,6 +301,7 @@ def test_a_foreign_project_subnet_that_does_not_match_leaves_the_targets_identic
     ]
 
 
+@pytest.mark.usefixtures("workload_iam")
 def test_a_matching_foreign_project_subnet_still_fails_closed_at_verification(
     monkeypatch,
 ) -> None:
