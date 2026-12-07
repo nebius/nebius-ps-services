@@ -307,6 +307,30 @@ def test_uncertain_http_cleanup_retains_the_actual_owner(trial, record_property,
     assert asyncio.run(actual(held))
 
 
+def test_expired_key_exit_preserves_consumer_cleanup_owner(trial, record_property):
+    from ai_support.deployment_control.installation_database_custody import (
+        InstallationDatabaseCleanupPending,
+    )
+
+    root, _, _ = provision(trial)
+    args = arguments(trial, root, record_property)
+    consumer_owner, sessions = object(), []
+    original_error = InstallationDatabaseCleanupPending(consumer_owner)
+
+    async def action(key):
+        sessions.append(key._owner)
+        # Declared local deadline cutoff after actual authenticated admission.
+        # The consumer error is already a denial, not a successful observation.
+        key._owner.end = monotonic() - 1
+        raise original_error
+
+    with pytest.raises(InstallationDatabaseCleanupPending) as pending:
+        run(args, action)
+    assert pending.value is original_error and pending.value.owner is consumer_owner
+    assert sessions[0].closed and sessions[0].key._raw is None
+    assert sessions[0].owners.resolver._client.is_closed
+
+
 def test_cancel_during_actual_secret_read_joins_client_before_return(
     trial, record_property, monkeypatch
 ):

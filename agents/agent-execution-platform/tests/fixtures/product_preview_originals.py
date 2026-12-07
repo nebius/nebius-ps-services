@@ -71,6 +71,7 @@ def produce(
     configuration_service=None,
     journal_service=None,
     application_wheel=None,
+    local_enrollment=False,
 ) -> SignedProductPreviewFixture:
     """Produce originals only; actual product verifiers remain the test consumers."""
     artifacts_root, evidence_root = root / "artifacts", root / "evidence"
@@ -141,6 +142,13 @@ print(json.dumps(dict(profile=r['profile'], manifest=json.loads(r['raw_manifest'
         }
         spec["services"].append(copy.deepcopy(journal_service))
         spec["recovery"]["journal_binding_id"] = journal_service["binding_id"]
+    if local_enrollment:
+        spec["human_access"]["bootstrap_secret_ref"] = {
+            "namespace_ref": "control",
+            "secret_name": "initial-bootstrap",
+            "key": "bundle",
+            "consumer_id": "local-operator",
+        }
     manifest["configuration_schema_digest"] = digest(schema)
     manifest["packaging_catalog_digest"] = digest(packaging)
     manifest["deployment_catalog_digest"] = digest(catalog)

@@ -94,8 +94,12 @@ identity through ordinary operation; replacement, rotation or same-name Secret
 adoption is not authorized by an observation. The
 [original key borrower](../../development/installation-local-key.md) verifies
 original profile and Secret/Namespace identities before exposing a bounded HMAC
-handle. This private prerequisite does not yet configure workload permissions,
-wire the raw-key enrollment/authentication consumers or qualify recovery.
+handle. The [protected operator lifecycle](../../development/installation-local-operators.md)
+now requires this concrete custody and checks schema/original anchor/journal pin
+inside each transaction. Only initial prepare reads bootstrap material; later
+management retains original profile and recovery provenance. Confirmation obtains
+fresh protected factor input after original authentication. Runtime authentication
+integration, workload permissions and recovery qualification remain unfinished.
 
 ## Sensitive authentication proof
 

@@ -54,16 +54,19 @@ Failure and context exit invalidate material before cleanup. Concrete HTTP and
 target cleanup owners remain retained if their cleanup is uncertain. Reservation
 observation owns its own witness acquisition and release; key-context cleanup
 never closes a witness acquired by another caller. Final local custody and
-deadline checks occur after cleanup. Releasing references does not prove memory
-zeroization.
+deadline checks occur after cleanup for successful consumers. An already failing
+consumer retains its original exception and cleanup owner after key resources
+close; expiry must not replace that pending-cleanup signal. Releasing references
+does not prove memory zeroization.
 
 ## Integration and evidence limits
 
-This prerequisite does not yet replace the raw-key component constructors or
-the private CLI. A following integration must make custody mandatory at actual
-enrollment and authentication entry boundaries, refresh before subsequent
-transactions and external effects, and guard the original SQL lineage inside
-each transaction. No database lock may span remote I/O or Argon work.
+The [protected operator lifecycle](installation-local-operators.md) now makes
+this custody mandatory for enrollment and its CLI. It refreshes before transactions,
+actual factor requests and disclosure, and guards original SQL lineage inside
+every transaction. No database lock spans remote I/O or Argon work. Runtime
+LocalAuthentication still has a component constructor; its production integration
+and role-correct original-lineage guard remain separate unfinished work.
 
 Native tests declare custodian key provisioning as fixture setup and leave
 reservation issuance, signature/review checks and key GETs to actual product

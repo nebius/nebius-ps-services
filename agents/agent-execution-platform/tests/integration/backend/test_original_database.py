@@ -250,11 +250,11 @@ def test_declared_lost_commit_reply_has_actual_pair_and_no_second_insert(databas
         )
         prepare_schema(database, payload)
         assert invoke(database, tmp_path, "create", payload).state == "unresolved"
-        assert proxy.committed.is_set() and proxy.create_commits == proxy.dropped == 1
+        assert proxy.committed.is_set() and proxy.matched_commits == proxy.dropped == 1
         anchor, pin = pair(database, payload)
         assert len(anchor) == len(pin) == 1
         assert invoke(database, tmp_path, "observe", payload).state == "present"
-        assert proxy.create_commits == 1
+        assert proxy.matched_commits == 1
 
 
 @pytest.mark.parametrize(

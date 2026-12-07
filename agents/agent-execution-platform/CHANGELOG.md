@@ -2,10 +2,19 @@
 
 ## [Unreleased]
 
+- Require authenticated original installation custody for protected local-operator
+  actions and the file-only CLI. Verify schema, original anchor and journal pin
+  inside each fixed SQL child transaction; retain actual SQL, HTTP and Argon
+  cleanup owners, including across key expiry during context exit. Preserve
+  one-shot creation/disclosure and bootstrap retirement.
+  Confirmation requests a fresh protected factor file after authentication.
+  Remove raw-key/database overrides and component initialization from production.
+  Runtime authentication integration, public opening and full installation remain open.
+
 - Add an original local binding-key borrower with authenticated profile selection,
   exact immutable Secret and Namespace identities, bounded redacted handles and
   cleanup confined to its actual HTTP owners. Profiles require an independent
-  local key reference; mandatory enrollment/authentication integration remains open.
+  local key reference; runtime authentication integration remains open.
 
 - Add private authenticated observation of existing installation lineage, with
   read-only reservation and SQL paths, exact retained witness/pin/genesis joins

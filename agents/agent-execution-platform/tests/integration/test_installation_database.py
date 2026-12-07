@@ -331,9 +331,9 @@ def test_lost_actual_commit_reply_uses_fresh_readback_and_never_resends(trial, o
         root = trial.provision()
         first = run(trial, root)
         verify_complete(trial, root, first)
-        assert proxy.committed.is_set() and proxy.create_commits == proxy.dropped == 1
+        assert proxy.committed.is_set() and proxy.matched_commits == proxy.dropped == 1
         assert run(trial, root) == first
-        assert proxy.create_commits == 1
+        assert proxy.matched_commits == 1
 
 
 def test_cancel_after_real_dispatch_cas_cannot_resend(trial):

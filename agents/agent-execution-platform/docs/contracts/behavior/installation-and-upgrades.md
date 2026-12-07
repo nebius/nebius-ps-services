@@ -287,6 +287,14 @@ Install/upgrade targets application-schema, knowledge-schema and memory-schema i
 
 DeploymentProfile requires `human_access` with a product permission-catalog digest, approved provider host policy, a maximum identity age no greater than 3600 seconds and a protected bootstrap Secret reference (null after qualified enrollment). Before opening administrative ingress, the privileged installation lifecycle performs the protected local-operator password/MFA enrollment ceremony, consumes its one-time authority and verifies independent recovery. Missing enrollment keeps administration unavailable; it never opens anonymous tenant creation. Fresh installation requires bootstrap material; upgrades cannot recreate a consumed bootstrap identity or reset live roles/provider heads.
 
+The [protected operator lifecycle](../../development/installation-local-operators.md)
+authenticates retained originals and original key custody for each action. Fixed
+SQL children check schema and exact original anchor/journal pin in the transaction.
+Only initial prepare reads bootstrap material. Ordinary management preserves
+original profile/recovery provenance after physical bootstrap removal; changed
+configuration and recovery succession are separate authority transitions. The
+CLI requests fresh confirmation factors only after original authentication.
+
 The protected opening producer records readiness only after original installation
 lineage, exact journal pin/genesis, usable local enrollment and actual independent
 recovery qualification are established. Use the existing platform anchor and

@@ -2,12 +2,14 @@
 
 import argparse
 import asyncio
+import inspect
 import json
 import signal
 import sys
 from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
+from time import monotonic
 
 import psycopg
 
@@ -20,91 +22,155 @@ from .custody import LocalCustody
 from .inputs import (
     FACTOR_BYTES,
     PROFILE_BYTES,
-    EnrollmentInputs,
     LocalOperatorError,
     RuntimeScope,
     closed,
+    output_preflight,
     protected_read,
     require,
 )
-from .service import LocalOperators
 
 
 async def _execute(args):
     if args.action.startswith("journal-"):
         return await _journal_execute(args)
-    require(args.protected_key_file is not None)
-    require(args.journal_binding_file is None and args.journal_installation_file is None)
-    common = {"deployment_id", "environment_id"}
+    from ai_support.deployment_control.installation_local_operators import original_local_operators
+
+    from .original_inputs import load_operator_inputs
+
     fields = {
-        "initialize": common,
-        "prepare": common | {"username", "operator_id", "expected_revision"},
-        "confirm": common | {"enrollment_id", "expected_revision"},
-        "reconcile": common | {"enrollment_id"},
-        "abandon": common | {"enrollment_id"},
-        "status": common | {"enrollment_id"},
-        "disable": common | {"operator_id", "expected_revision"},
+        "prepare": {"username", "operator_id", "expected_revision"},
+        "confirm": {"enrollment_id", "expected_revision"},
+        "reconcile": {"enrollment_id"},
+        "abandon": {"enrollment_id"},
+        "status": {"enrollment_id"},
+        "disable": {"operator_id", "expected_revision"},
     }
     command = closed(protected_read(Path(args.command_file)), fields[args.action])
-    enrollment = EnrollmentInputs.from_profile(
-        protected_read(Path(args.profile_file), PROFILE_BYTES),
-        command["deployment_id"],
-        command["environment_id"],
-        load_recovery_generation(Path(args.recovery_generation_file)),
-    )
-    runtime = closed(
-        protected_read(Path(args.kubernetes_runtime_file)),
-        {"api_origin", "namespace", "ca_file", "token_file"},
-    )
-    resolver = KubernetesCredentialResolver(KubernetesRuntime(**runtime))
-    owner = None
-    try:
-        owner = LocalOperators(
-            enrollment,
-            strict_json(protected_read(Path(args.binding_file))),
-            protected_read(Path(args.database_file)).decode("utf-8"),
-            LocalCustody(resolver),
-            protected_read(Path(args.protected_key_file), 32),
+    factor_action = args.action in ("prepare", "confirm")
+    require(bool(args.factor_file) == factor_action)
+    require(bool(args.output_file) == (args.action == "prepare"))
+    values = None
+    if args.action == "confirm":
+        # Confirmation input is supplied only after original authentication.
+        output_preflight(Path(args.factor_file))
+    elif args.action == "prepare":
+        values = closed(
+            protected_read(Path(args.factor_file), FACTOR_BYTES),
+            {"password"},
         )
-        factor_action = args.action in ("prepare", "confirm")
-        require(bool(args.factor_file) == factor_action)
-        require(bool(args.output_file) == (args.action == "prepare"))
-        if args.action == "initialize":
-            owner.initialize()
-            return {"state": "anchored"}
-        if args.action == "prepare":
-            values = closed(protected_read(Path(args.factor_file), FACTOR_BYTES), {"password"})
-            require((command["operator_id"] is None) == (command["expected_revision"] is None))
-            return await owner.prepare(
-                command["username"],
-                values["password"],
-                Path(args.output_file),
-                operator_id=command["operator_id"],
-                expected_revision=command["expected_revision"],
-            )
-        if args.action == "confirm":
-            values = closed(
-                protected_read(Path(args.factor_file), FACTOR_BYTES),
-                {"password", "totp", "confirmation_nonce"},
-            )
-            return await owner.confirm(
-                command["enrollment_id"],
-                values["password"],
-                values["totp"],
-                values["confirmation_nonce"],
-                expected_revision=command["expected_revision"],
-            )
-        if args.action == "reconcile":
-            return await owner.reconcile(command["enrollment_id"])
-        if args.action == "disable":
-            return owner.disable(
-                command["operator_id"], expected_revision=command["expected_revision"]
-            )
-        return getattr(owner, args.action)(command["enrollment_id"])
+    arguments = load_operator_inputs(Path(args.installation_inputs_file))
+    try:
+        async with original_local_operators(**arguments) as owner:
+            if args.action == "prepare":
+                return await owner.prepare(
+                    command["username"],
+                    values["password"],
+                    Path(args.output_file),
+                    operator_id=command["operator_id"],
+                    expected_revision=command["expected_revision"],
+                )
+            if args.action == "confirm":
+                values = await _confirmation_factors(owner, Path(args.factor_file))
+                return await owner.confirm(
+                    command["enrollment_id"],
+                    values["password"],
+                    values["totp"],
+                    values["confirmation_nonce"],
+                    expected_revision=command["expected_revision"],
+                )
+            if args.action == "disable":
+                return await owner.disable(
+                    command["operator_id"], expected_revision=command["expected_revision"]
+                )
+            return await getattr(owner, args.action)(command["enrollment_id"])
     finally:
-        if owner is not None:
-            owner.close()
-        await resolver.close()
+        arguments["cancel_event"].set()
+        await _retain_operator_cleanup(sys.exception(), arguments["witness"])
+
+
+async def _confirmation_factors(service, path):
+    """Wait for fresh operator input without reserving an attempt or holding SQL locks."""
+    owner = service._owner
+    output_preflight(path)
+    owner.local()
+    print("Ready for protected confirmation factors.", file=sys.stderr, flush=True)
+    refresh_at = monotonic() + 20
+    while True:
+        owner.local()
+        try:
+            path.lstat()
+        except FileNotFoundError:
+            if monotonic() >= refresh_at:
+                await owner.fresh()
+                refresh_at = monotonic() + 20
+            await asyncio.sleep(0.1)
+            continue
+        return closed(
+            protected_read(path, FACTOR_BYTES), {"password", "totp", "confirmation_nonce"}
+        )
+
+
+async def _retain_operator_cleanup(original, witness):
+    from ai_support.deployment_control.installation_database_custody import (
+        InstallationDatabaseCleanupPending,
+    )
+    from ai_support.deployment_control.installation_issuer import _CUSTODY
+    from ai_support.deployment_control.installation_journal_custody import (
+        InstallationJournalCleanupPending,
+    )
+    from ai_support.deployment_control.installation_local_key import OriginalLocalKeyCleanupPending
+
+    kinds = (
+        *_CUSTODY,
+        InstallationDatabaseCleanupPending,
+        InstallationJournalCleanupPending,
+        OriginalLocalKeyCleanupPending,
+    )
+    pending, seen, owners = [original], set(), []
+    while pending:
+        error = pending.pop()
+        if error is None or id(error) in seen:
+            continue
+        seen.add(id(error))
+        if isinstance(error, kinds) and all(error.owner is not item for item in owners):
+            owners.append(error.owner)
+        pending.extend((error.__cause__, error.__context__))
+    if all(witness is not item for item in owners):
+        owners.append(witness)
+
+    async def finish():
+        delayed = False
+        for owner in owners:
+            while True:
+                try:
+                    result = await asyncio.to_thread(owner.close)
+                    if inspect.isawaitable(result):
+                        result = await result
+                    if result is True or result is None:
+                        break
+                except Exception:
+                    pass
+                if not delayed:
+                    delayed = True
+                    with suppress(OSError, ValueError):
+                        print("Local operator cleanup pending; result withheld.", file=sys.stderr)
+                await asyncio.sleep(0.1)
+        if delayed:
+            raise LocalOperatorError("Local operator cleanup did not complete normally")
+
+    cleanup = asyncio.create_task(finish())
+    cancellation = None
+    while not cleanup.done():
+        try:
+            await asyncio.shield(cleanup)
+        except asyncio.CancelledError as error:
+            cancellation = cancellation or error
+        except Exception:
+            break
+    cleanup.result()
+    if cancellation is not None:
+        raise cancellation
 
 
 async def _journal_execute(args):
@@ -119,9 +185,7 @@ async def _journal_execute(args):
         "journal-freeze": {"expected_head", "freeze_id"},
         "journal-read": {"object_version", "sequence"},
     }
-    require(
-        args.protected_key_file is None and args.factor_file is None and args.output_file is None
-    )
+    require(args.factor_file is None and args.output_file is None)
     require(args.journal_binding_file is not None and args.journal_installation_file is not None)
     command = closed(protected_read(Path(args.command_file)), common | extra[args.action])
     expires = datetime.fromisoformat(command["deadline"])
@@ -269,53 +333,56 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Private local-operator enrollment; no public login or recovery reopening."
     )
-    parser.add_argument(
-        "action",
-        choices=(
-            "initialize",
-            "prepare",
-            "confirm",
-            "reconcile",
-            "abandon",
-            "status",
-            "disable",
-            "journal-attach",
-            "journal-publish",
-            "journal-reconcile",
-            "journal-freeze",
-            "journal-read",
-        ),
-    )
-    for name in (
-        "binding",
-        "database",
-        "profile",
-        "recovery-generation",
-        "kubernetes-runtime",
-        "command",
-    ):
-        parser.add_argument(
-            "--" + name + "-file", required=True, help="Protected owner-only input file"
+    actions = parser.add_subparsers(dest="action", required=True)
+    for action in ("prepare", "confirm", "reconcile", "abandon", "status", "disable"):
+        command = actions.add_parser(action)
+        command.add_argument(
+            "--installation-inputs-file",
+            required=True,
+            help="Protected original installation input manifest",
         )
-    parser.add_argument(
-        "--protected-key-file", help="Protected enrollment key; not accepted by journal actions"
-    )
-    parser.add_argument("--journal-binding-file", help="Protected regular-bucket journal binding")
-    parser.add_argument(
-        "--journal-installation-file", help="Original installation locator, UID and genesis"
-    )
-    parser.add_argument("--factor-file", help="Protected password/confirmation input; never inline")
-    parser.add_argument(
-        "--output-file", help="New exclusive0600 enrollment output in an owner-only directory"
-    )
+        command.add_argument("--command-file", required=True, help="Protected action input")
+        command.set_defaults(factor_file=None, output_file=None)
+        if action in {"prepare", "confirm"}:
+            command.add_argument(
+                "--factor-file",
+                required=True,
+                help="Existing protected password file"
+                if action == "prepare"
+                else "New protected confirmation file; create only after readiness is printed",
+            )
+        if action == "prepare":
+            command.add_argument(
+                "--output-file", required=True, help="New exclusive0600 enrollment output"
+            )
+    for action in (
+        "journal-attach",
+        "journal-publish",
+        "journal-reconcile",
+        "journal-freeze",
+        "journal-read",
+    ):
+        command = actions.add_parser(action)
+        for name in (
+            "binding",
+            "database",
+            "profile",
+            "recovery-generation",
+            "kubernetes-runtime",
+            "command",
+            "journal-binding",
+            "journal-installation",
+        ):
+            command.add_argument(
+                "--" + name + "-file", required=True, help="Protected owner-only journal input"
+            )
+        command.set_defaults(factor_file=None, output_file=None)
     args = parser.parse_args(argv)
     try:
-        result = asyncio.run(
-            _journal_command(args) if args.action.startswith("journal-") else _execute(args)
-        )
+        result = asyncio.run(_journal_command(args))
         print(json.dumps(result, sort_keys=True, separators=(",", ":")))
         return 0
-    except (ValueError, TypeError, UnicodeError, OSError, KeyError, psycopg.Error):
+    except (ValueError, TypeError, UnicodeError, OSError, KeyError, RuntimeError, psycopg.Error):
         print("Local operator command rejected.", file=sys.stderr)
         return 1
 

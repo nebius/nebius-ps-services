@@ -6159,7 +6159,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=29 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=31 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -7396,12 +7396,12 @@ protocol must establish authorized continuity, even when key bytes are retained.
 
 ##### Existing boundaries and alternatives
 
-Raw-key LocalOperators/LocalAuthentication constructors and the current private
-CLI remain an explicit integration gap in this prerequisite. The next cohesive
-unit must replace those actual entry boundaries with mandatory operation-scoped
-custody, fresh checks before subsequent transactions/effects and the original SQL
-authority guards. An async factory alone does not make existing callers safe.
-Keep additional/replacement enrollment and ordinary lifecycle actions legitimate.
+At the original-key prerequisite's delivery, raw-key constructors and the private
+CLI remained an explicit integration gap. The protected operator contribution
+below integrates enrollment and its CLI with mandatory operation-scoped custody,
+fresh effect checks and original SQL authority guards. Runtime authentication
+still needs its separately selected role-correct integration. Additional,
+replacement and ordinary management operations remain supported.
 
 Baseline arbitrary protected local bytes provides file custody but cannot prove
 original key identity. Adopting the first Secret by name fails replacement
@@ -7490,10 +7490,188 @@ cleanup; it is not evidence of a naturally failing transport close. No claim is
 made for cancellation during refresh of an already yielded handle, memory
 zeroization, live Kubernetes/custodian retention or recovery succession.
 
-Mandatory enrollment/authentication/CLI integration, transaction-local original
-lineage guards, actual first enrollment/publication and admission remain open.
-This contribution does not qualify whole installation or advance FEAT-017 beyond
-ready/unassessed; S024 remains incomplete.
+At that prerequisite boundary, mandatory consumer integration, transaction-local
+lineage guards and actual enrollment/publication remained open. The following
+protected operator contribution addresses enrollment and its CLI; runtime
+authentication and public admission remain unfinished. The original-key evidence
+does not qualify whole installation or advance FEAT-017 beyond ready/unassessed;
+S024 remains incomplete.
+
+#### Original-bound protected operator lifecycle
+
+Replace the actual protected LocalOperators and enrollment CLI boundary with
+one operation-scoped owner. Each action authenticates retained originals itself,
+borrows the original binding key and verifies schema/original anchor/journal pin
+inside every database transaction. No caller-created observation, raw key,
+caller-selected database URL or component initialize path grants admission.
+Preserve prepare, confirm, reconcile, abandon, status, disable, additional
+operators and replacement. The scoped implementation evidence is recorded below.
+
+Retain the authenticated original profile and recovery generation as enrollment
+provenance. Only initial prepare requires and reads bootstrap material. Ordinary
+management continues after bootstrap Secret removal. Never replace historical
+row digests with a changed current profile or silently rebind existing accounts;
+configuration succession and recovery remain separate authority owners.
+
+Reuse the observer's actual authenticated original-lineage context, not its
+returned diagnostic record. Enter key custody before lineage acquires the
+reservation witness. Share one fixed caller deadline of at most 420 seconds.
+Mandatory admission retains that deadline independently of the three-second
+Secret I/O budget. The concrete request hook suspends the I/O timer during
+admission and rearms it before HTTP dispatch, covering response headers and body.
+Refresh concrete key and original journal/target/witness lineage before every
+SQL request and external effect, outside SQL locks. Join their scope, profile,
+original authority and recovery identity. Final local custody checks remain
+mandatory; remote observations detect drift but cannot atomically fence a later
+commit, HTTP send or disclosure.
+
+Move the existing transaction algorithms into one fixed child implementation.
+Each request has a closed action-specific schema and the authenticated original
+lineage projection. The projection is transport data, never independent
+permission. Reuse strict TLS/SCRAM parameters, binary libpq18 checks, isolated
+child environment and foundation lock -> schema verification -> platform lock
+-> exact original anchor/pin. No schema/anchor creation, adoption, repair or
+arbitrary SQL/callback/module action is exposed. Each child performs exactly one
+transaction; the parent owns its cancellation, reap and protected workspace.
+Unknown outcomes never authorize resending a transaction.
+
+Use twelve fixed actions: platform_probe, prepare_reserve, factor_stage,
+custody_commit, disclosure_claim, enrollment_inspect, status,
+confirmation_reserve, confirmation_complete, factor_not_started, abandon and
+disable. Bound closed request/result shapes, aware UTC expiry encoding, integer
+revisions/counters, PHCs and recovery-verifier records. Protected requests and
+results use separate anonymous descriptors. Ordinary child output carries only
+bounded nonsecret completion and implementation observations. Keep the existing
+observation reply limit. Raw recovery codes and disclosure nonce remain in the
+parent; no HMAC key is exported to the child.
+
+LocalOperators remains the single orchestration algorithm and accepts only its
+concrete live owner. Parent HMAC calls use OriginalLocalKey.bind. Confirmation
+inspection may read the username before parent-side account HMAC; the reservation
+transaction must recheck that exact account, username, enrollment and revision.
+Final confirmation rechecks the current seed binding and computes TOTP validity
+against the SQL clock/current counter inside the transaction. An observed seed
+may cross only the protected transient request descriptor. Failed TOTP settles
+the admitted attempt and commits before denial is returned. Only known
+ArgonNotStarted can select factor_not_started for the exact pending attempt;
+cancellation or uncertain started work retains its pending charge.
+
+Preserve acknowledged unknown staging before the single factor Secret POST and
+committed disclosure_claimed before exclusive output. Refresh before the actual
+POST/disclosure. A late failure withholds success without refunding bootstrap,
+resending creation or permitting redisclosure. Reconcile remains GET-only and
+cannot reconstruct output. Keep revision checks, last-enabled-operator guards,
+session revocation, audit and outbox semantics. Retain each actual Argon future
+through cancellation, including with other process-pool borrowers. Uncertain
+SQL, HTTP or Argon cleanup retains concrete owners and withholds success; no
+zeroization or hostile in-process isolation is claimed. After key resources close,
+an already failing consumer preserves its exception and retained cleanup owner;
+only a successful consumer proceeds to final local custody/deadline admission.
+
+The protected CLI resolves a closed installation-input manifest into existing
+original, selection, review, verifier, Kubernetes runtime and witness owners.
+The manifest references protected operational files; it does not accept inline
+secrets, alternative transports or verified flags. Use separate journal command
+inputs and preserve their existing boundary. Remove the old enrollment raw-key,
+URL and component initialize routes without compatibility aliases. The manifest
+is bounded to 1 MiB, with incremental protected-original and aggregate selection
+limits. Confirmation requires its factor path initially absent. After authenticating
+the operation, the CLI requests a fresh protected password/TOTP/nonce file and
+waits within the fixed deadline with periodic custody refresh. It holds no SQL
+lock or confirmation reservation while waiting; the TOTP acceptance window stays
+unchanged.
+
+##### Runtime role boundary and alternatives
+
+Runtime LocalAuthentication has no production constructor caller yet and uses a
+restricted DomainPool. Its current schema deliberately denies runtime access to
+migration/provenance metadata, and verify_schema's trigger owner check assumes
+migration-owner context. Therefore protected operators are the next cohesive
+integration, followed by separately selected runtime key/lineage integration.
+This contribution changes no runtime grants or privileged functions and cannot
+claim mandatory original custody for runtime sign-in. Both remain in the full
+accepted objective; FEAT-017/S024 stay incomplete.
+
+Raw local bytes/URLs and optional observer callbacks cannot establish original
+authority. A new factory beside unchanged actual callers preserves a bypass.
+Blocking SQL inside the async lifecycle weakens cancellation ownership; a whole
+operation subprocess adds nested Git/storage descendant custody and broader
+serialization. Fixed per-transaction children reuse the existing bounded SQL
+owner while keeping one transaction algorithm and actual external-effect owner.
+
+Research and system-design review cover authority separation, transaction-local
+checks, irreversible outcomes, IPC bounds, actual cleanup and provenance.
+Existing Python/PostgreSQL/Kubernetes and deterministic behavior remain fixed;
+no AI stack, provider or organizational decision changes. PostgreSQL documents
+[connection parameters and per-host timeouts](https://www.postgresql.org/docs/18/libpq-connect.html).
+Psycopg documents that [task cancellation may coincide with completed SQL](https://www.psycopg.org/psycopg3/docs/advanced/async.html).
+Python's [executor shutdown contract](https://docs.python.org/3.13/library/concurrent.futures.html)
+requires retaining running work. These sources explain boundaries, not proof
+that the selected implementation already satisfies them.
+
+##### Validation and delivery boundary
+
+Start genuine native trials without premigrated application schema or platform
+anchors. Run the actual issuer/reservation/journal/schema/database producers,
+then prepare and confirm as separate authenticated operations. Declare key and
+bootstrap custodians as fixture setup. Extend the TLS peer only with closed
+factor Secret grammar. Independently inspect enabled account, bootstrap/TOTP
+consumption, revisions, audit/outbox, immutable origin/pin and no repeated
+POST/disclosure. Publish through actual LocalJournal using the product-produced
+locator and compare stored object versions with SQL events.
+
+Exercise additional/replacement and management after bootstrap removal, stale
+revisions, changed originals/UID/schema/pin/generation, expiry, denied factors,
+SQL and Argon cancellation, uncertain cleanup and late effect cutoffs. Observe
+actual ownership at return before fixture teardown. Component algorithm fixtures
+remain separately labeled and cannot replace original-admission proof.
+
+Repeat applicable paths with an ordinary sdist-built installed wheel and frozen
+external tests; verify actual import origins and unchanged inputs until jobs
+join. Disable secret assertion introspection. Preserve failed trials, run focused
+regressions, code/security review, align, static contracts and package checks.
+Align README, Unreleased, operator/install guides, canonical pair and provenance.
+No public opening, cloud, recovery, released-artifact or whole-installation
+qualification follows from a passing contribution. Continue the full objective.
+
+##### Partial local delivery: protected operator integration
+
+The protected `LocalOperators` constructor and enrollment CLI now require the
+concrete original-bound operation owner. The fixed SQL child verifies schema,
+original anchor and journal pin inside each transaction; the parent retains key,
+HTTP, SQL and Argon custody. Actual CLI preparation and confirmation, original
+provenance, audit/outbox and subsequent LocalJournal publication are exercised.
+Additional enrollment, replacement and disabling remain usable after physical
+bootstrap Secret removal. Runtime `LocalAuthentication` integration remains open.
+
+Native coverage comprises 26 original-operator cases and six database/observation
+regressions from source. The ordinary sdist-built installed wheel also passes five
+key-exit regressions. Each initial run passed 17 cases before a test incorrectly
+expected task cancellation from a cooperative cancellation event. The corrected
+test requires the existing exact event-cancellation error and retains every
+state, disclosure, one-POST, reconciliation and cleanup assertion. Fresh producer
+replays pass the remaining 15 source and 20 installed cases. Their disjoint case
+identities combine with the unchanged earlier passes to match the complete
+32-source/37-installed inventories, with no skips. The earlier failed runs remain
+retained; these are verified partitions, not single complete-suite pass reports.
+
+All 276 focused unit cases and 93 source component cases pass. Component fixture
+repair mints a prior TOTP counter with sufficient ordinary setup headroom; the
+short-expiry lock test prepares that token before starting its deadline. Actual
+SQL counter-boundary controls and the retained lock-wait/expiry assertions cover
+those test-owned changes without widening product TOTP acceptance or retrying
+confirmation. Native trials cover failed factors, lost POST and COMMIT replies,
+changed originals and transaction-local drift, consumed disclosure claims, SQL
+cancellation and actual Argon futures with joined, pending and expired cleanup.
+
+Frozen source and external-fixture inputs, actual import origins and installed
+package parity were verified after the runs. Independent checks confirm recorded
+process, directory, container and volume cleanup; reused PIDs were distinguished
+by their later start times. The ordinary package smoke, focused code/security
+reviews and lint checks pass. Static contract validation remains separate from
+runtime qualification. Signed fixture payloads and local TLS/storage peers do not
+qualify a released payload, live Kubernetes, independent custody/recovery, public
+opening or whole installation. FEAT-017 remains ready/unassessed; S024 is incomplete.
 
 <!-- /FEATURE: FEAT-017 -->
 

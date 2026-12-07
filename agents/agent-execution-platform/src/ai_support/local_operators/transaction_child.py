@@ -1,0 +1,126 @@
+"""Fixed one-transaction child; no original admission or external effect owner."""
+
+from __future__ import annotations
+
+import math
+import os
+import stat
+import sys
+import time
+from pathlib import Path
+
+import psycopg
+from psycopg import pq
+from psycopg.rows import dict_row
+
+from ai_support.contracts import canonical_json, strict_json
+from ai_support.db.installation_schema import lock_schema, verify_schema
+from ai_support.deployment_control.installation_database_child import (
+    _descriptor,
+    _pair,
+    _remaining,
+    connection_parameters,
+)
+from ai_support.deployment_control.installation_database_io import (
+    CA_BYTES,
+    CONTROL_BYTES,
+    PASSWORD_BYTES,
+    validate_payload,
+)
+from ai_support.deployment_control.registry import _bounds, _owner
+
+from .common import CapacityRefused
+from .inputs import require
+from .installation import lock_platform, read_platform
+from .journal import digest, shape
+from .transactions import DATA_BYTES, RESULT_BYTES, OperatorTransactions, validate_action
+
+REQUEST_BYTES = CONTROL_BYTES + DATA_BYTES + 4096
+
+
+def transaction(connection, payload, action, data, end):
+    """Guard and execute exactly one transaction; failures do not authorize retry."""
+    validate_action(action, data)
+    _remaining(end)
+    started = time.monotonic()
+    with connection.transaction():
+        _bounds(connection)
+        _owner(connection, payload["binding"])
+        lock_schema(connection)
+        verify_schema(connection, payload["binding"], payload["schema"])
+        connection.row_factory = dict_row
+        owner = OperatorTransactions(payload)
+        lock_platform(connection, owner.scope.key())
+        require(_pair(connection, payload) == "present")
+        anchor = read_platform(connection, owner.scope.key(), for_update=True)
+        require(anchor is not None)
+        result = owner.execute(connection, anchor, action, data)
+        require(type(result) is dict and len(canonical_json(result)) <= RESULT_BYTES)
+        _remaining(end)
+        require(time.monotonic() - started < 10)
+    return result
+
+
+def execute(payload, action, data, password, ca_path, end):
+    require(pq.__impl__ == "binary" and 180000 <= pq.version() < 190000)
+    payload = validate_payload(payload)
+    validate_action(action, data)
+    _remaining(end)
+    with psycopg.connect(
+        autocommit=True, **connection_parameters(payload, password, ca_path)
+    ) as connection:
+        require(connection.pgconn.ssl_in_use)
+        return transaction(connection, payload, action, data, end)
+
+
+def write_result(number, result):
+    descriptor = int(number)
+    require(descriptor >= 3)
+    info = os.fstat(descriptor)
+    require(
+        stat.S_ISREG(info.st_mode)
+        and info.st_uid == os.geteuid()
+        and not info.st_mode & 0o077
+        and info.st_size == 0
+    )
+    raw = canonical_json(result)
+    require(0 < len(raw) <= RESULT_BYTES)
+    with os.fdopen(descriptor, "wb", closefd=True) as stream:
+        stream.write(raw)
+        stream.flush()
+
+
+def main():
+    observation = {
+        "state": "unresolved",
+        "implementation": pq.__impl__,
+        "libpq_version": pq.version(),
+    }
+    try:
+        require(len(sys.argv) == 4 and len(set(sys.argv[1:])) == 3)
+        request = strict_json(_descriptor(sys.argv[1], REQUEST_BYTES), max_bytes=REQUEST_BYTES)
+        shape(request, {"payload", "action", "data", "end"})
+        end = request["end"]
+        require(type(end) in (int, float) and math.isfinite(end))
+        password = _descriptor(sys.argv[2], PASSWORD_BYTES)
+        ca_path = Path.cwd() / "ca.pem"
+        descriptor = os.open(ca_path, os.O_RDONLY | os.O_NOFOLLOW)
+        ca = _descriptor(str(descriptor), CA_BYTES)
+        require(digest(ca) == request["payload"]["target"]["ca_sha256"])
+        result = execute(
+            request["payload"], request["action"], request["data"], password, ca_path, end
+        )
+        write_result(sys.argv[3], result)
+        _remaining(end)
+        observation["state"] = "completed"
+    except CapacityRefused:
+        observation["state"] = "capacity"
+    except (OSError, ValueError, TypeError, KeyError, RecursionError, psycopg.Error):
+        pass
+    # Never put transaction fields, verifiers, seed material or exception text here.
+    sys.stdout.buffer.write(canonical_json(observation))
+    sys.stdout.buffer.flush()
+
+
+if __name__ == "__main__":
+    main()

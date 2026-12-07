@@ -17,6 +17,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from tests.fixtures.component_operators import ComponentEnrollment, ComponentOperators
 from tests.fixtures.installation_issuer import digest
 from tests.fixtures.installation_journal import initializer_process, journal_fixture
 from tests.fixtures.installation_target import protected, wait_event
@@ -37,9 +38,7 @@ from ai_support.deployment_control.installation_journal import (
     initialize_installation_journal,
 )
 from ai_support.local_operators.custody import LocalCustody
-from ai_support.local_operators.inputs import EnrollmentInputs
 from ai_support.local_operators.journal import InstallationLocator, LocalJournal
-from ai_support.local_operators.service import LocalOperators
 from ai_support.login_credentials import KubernetesCredentialResolver
 
 pytestmark = pytest.mark.local_network
@@ -514,8 +513,10 @@ def test_unchanged_sql_attachment_consumes_only_product_created_originals(trial,
         custody = LocalCustody(resolver)
         # The selected initializer does not own this existing SQL platform anchor.
         # No bootstrap bundle or enrollment is created, read or confirmed.
-        enrollment = EnrollmentInputs(trial.scope, "unused-bootstrap", "bundle", "local-operator")
-        owner = LocalOperators(
+        enrollment = ComponentEnrollment(
+            trial.scope, "unused-bootstrap", "bundle", "local-operator"
+        )
+        owner = ComponentOperators(
             enrollment,
             database.bindings["application"],
             database.migration_urls["application_db"],
@@ -530,7 +531,7 @@ def test_unchanged_sql_attachment_consumes_only_product_created_originals(trial,
             assert all(not rows for name, rows in before.items() if name != "local_platforms")
             record_property(
                 "journal_sql_prerequisite",
-                "actual LocalOperators.initialize before initializer trial",
+                "explicit component fixture anchor before initializer trial",
             )
             result = runner.run(execute(trial.arguments(root)))
             trial.observed_journal(root, result)

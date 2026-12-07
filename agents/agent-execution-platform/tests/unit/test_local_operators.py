@@ -15,13 +15,13 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
+from tests.fixtures.component_operators import ComponentEnrollment
 
 from ai_support.contracts import canonical_json
 from ai_support.local_operators.common import ArgonPool, SessionMaterial
 from ai_support.local_operators.custody import CustodyUnknown, LocalCustody, Material
 from ai_support.local_operators.inputs import (
     FACTOR_BYTES,
-    EnrollmentInputs,
     LocalOperatorError,
     RuntimeScope,
     bootstrap,
@@ -62,7 +62,7 @@ def scoped(profile):
 
 
 def enrollment_inputs(profile):
-    return EnrollmentInputs.from_profile(
+    return ComponentEnrollment.from_profile(
         canonical_json(profile),
         profile["metadata"]["name"],
         profile["spec"]["configuration_repositories"][0]["environment_id"],
@@ -92,7 +92,7 @@ def test_runtime_scope_accepts_null_bootstrap_without_enrollment_authority(profi
         enrollment_inputs(profile)
     # A runtime input cannot enter the protected owner, even with unused bad peers.
     with pytest.raises(LocalOperatorError):
-        LocalOperators(runtime, {}, None, object(), bytes(32))
+        LocalOperators(runtime)
 
 
 def test_scope_uses_profile_deployment_and_explicit_environment(profile):
@@ -103,7 +103,7 @@ def test_scope_uses_profile_deployment_and_explicit_environment(profile):
         ("release-is-not-deployment", result.environment_id),
         (result.deployment_id, "unknown"),
     ):
-        for owner in (RuntimeScope, EnrollmentInputs):
+        for owner in (RuntimeScope, ComponentEnrollment):
             with pytest.raises(LocalOperatorError):
                 owner.from_profile(
                     canonical_json(profile),
@@ -134,7 +134,7 @@ def test_scope_rejects_unsupported_profile_reference(profile, mutation):
 
 @pytest.mark.parametrize("raw", [b"", b"x" * 1_048_577, bytearray(b"{}"), b'{"spec":{},"spec":{}}'])
 def test_shared_scope_keeps_strict_profile_byte_boundary(raw, profile):
-    for owner in (RuntimeScope, EnrollmentInputs):
+    for owner in (RuntimeScope, ComponentEnrollment):
         with pytest.raises(LocalOperatorError):
             owner.from_profile(
                 raw,
@@ -180,7 +180,7 @@ def test_closed_input_rejects_duplicate_unknown_nonfinite_oversize(raw):
         closed(raw, {"a"})
 
 
-def test_bootstrap_scope_expiry_and_full_grant_bounds(profile):
+def test_bootstrap_scope_and_shape_defer_expiry_to_database(profile):
     scope = scoped(profile)
     now = datetime.now(UTC).replace(microsecond=0)
     value = {
@@ -192,19 +192,24 @@ def test_bootstrap_scope_expiry_and_full_grant_bounds(profile):
         "expires_at": (now + timedelta(seconds=900)).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "enrollment_grant": secrets.token_hex(32),
     }
-    assert bootstrap(canonical_json(value), scope, now) == value
+    assert bootstrap(canonical_json(value), scope) == value
+    for offset in (-900, 901):
+        clock_skewed = {
+            **value,
+            "expires_at": (now + timedelta(seconds=offset)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+        assert bootstrap(canonical_json(clock_skewed), scope) == clock_skewed
     for field, bad in (
         ("deployment_id", "foreign"),
         ("environment_id", "foreign"),
         ("recovery_generation", "old"),
         ("format", "unknown"),
         ("enrollment_grant", "0" * 63),
-        ("expires_at", now.strftime("%Y-%m-%dT%H:%M:%SZ")),
-        ("expires_at", (now + timedelta(seconds=901)).strftime("%Y-%m-%dT%H:%M:%SZ")),
+        ("expires_at", "not-a-timestamp"),
     ):
         changed = {**value, field: bad}
         with pytest.raises(LocalOperatorError):
-            bootstrap(canonical_json(changed), scope, now)
+            bootstrap(canonical_json(changed), scope)
 
 
 def test_protected_input_and_exclusive_output(tmp_path):

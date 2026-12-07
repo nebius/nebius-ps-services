@@ -306,13 +306,18 @@ async def borrow_original_local_key(
             if not await session.owners.close():
                 raise OriginalLocalKeyCleanupPending(session.owners) from None
         _raise(error)
+    consumer_failed = False
     try:
         yield session.key
+    except BaseException:
+        consumer_failed = True
+        raise
     finally:
         session.invalidate()
         if not await session.owners.close():
             raise OriginalLocalKeyCleanupPending(session.owners) from None
-        try:
-            session.local()
-        except Exception as error:
-            _raise(error)
+        if not consumer_failed:
+            try:
+                session.local()
+            except Exception as error:
+                _raise(error)

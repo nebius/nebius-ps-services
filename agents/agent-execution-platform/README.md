@@ -71,8 +71,10 @@ and database lineage through a separate read path. Missing or changed originals
 remain unresolved; successful observation grants no enrollment or activation authority.
 The private [local binding-key borrower](docs/development/installation-local-key.md)
 authenticates the original profile and immutable Secret identity, exposing a
-short-lived scoped HMAC handle. The key survives bootstrap removal; connecting
-this custody to enrollment and authentication remains unfinished.
+short-lived scoped HMAC handle. The key survives bootstrap removal. The protected
+[operator lifecycle](docs/development/installation-local-operators.md) now requires
+this custody and transaction-local original lineage checks. Runtime authentication
+integration remains unfinished.
 Custodian and recovery-store qualification and combined installation remain
 unfinished; origin admission stays unavailable.
 
@@ -567,8 +569,9 @@ matching with 114 passing focused checks. They perform no persistence or
 authentication grant. The [private local-operator owner](docs/development/local-operators.md)
 adds durable enrollment, custody, factor reservations, sessions and denial records.
 Runtime and journal inputs accept a null bootstrap reference through a separate
-scope type; protected enrollment still requires its explicit bootstrap inputs.
-Complete profile digests remain bound to existing enrollment and journal evidence.
+scope type. Protected enrollment authenticates original installation inputs; only
+initial prepare requires the bootstrap Secret. Existing profile digests and recovery
+generations remain bound to enrollment and journal evidence after its removal.
 The expanded private runtime-authentication owner passes 62 unit and 66 local
 PostgreSQL/HTTPS cases with independent cleanup verification. Public login, tenant
 authority and recovery-safe reopening remain pending.

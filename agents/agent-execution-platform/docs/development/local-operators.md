@@ -20,10 +20,10 @@ recovery-safe local-login journey.
 
 `RuntimeScope.from_profile` validates the complete profile, exact deployment and
 declared environment, physical control namespace and protected recovery generation.
-It accepts a null bootstrap reference. `EnrollmentInputs.from_profile` shares that
-validation and additionally requires the supported control-namespace bootstrap
-reference; only the protected enrollment owner accepts those inputs. Runtime
-authentication and journal commands receive no bootstrap fields.
+It accepts a null bootstrap reference. Runtime authentication and journal commands
+receive no bootstrap fields. Protected enrollment instead enters the mandatory
+[original-bound operation context](installation-local-operators.md). Only its
+initial prepare action requires the original bootstrap reference and Secret.
 
 Both paths retain the SHA-256 of the complete original profile bytes. Removing a
 bootstrap reference changes that digest and does not rebind existing enrollment,
@@ -34,9 +34,9 @@ apply. Parsing runtime inputs supplies no opening receipt, permission or session
 application `DomainPool`, custody resolver and protected key. Its `close()` releases
 only its process-wide Argon borrower; the caller still owns the pool and resolver.
 It never opens a migration connection or changes database roles. Protected
-`LocalOperators(enrollment, binding, database_url, custody, protected_key)` owns
-enrollment and lifecycle only; it exposes no authentication
-compatibility wrappers.
+`LocalOperators` accepts only the concrete live owner yielded by
+`original_local_operators`. It owns enrollment and lifecycle only; it exposes no
+raw-key, database-URL or component-initialization route.
 
 Create a challenge with `challenge(browser, purpose="login", prior_session=None)`.
 No username is captured until `password(challenge_id, browser, username, password,
@@ -89,36 +89,27 @@ a symlink in any path component. Command/factor input is at most 16 KiB; the ful
 installation profile is at most 1 MiB. Duplicate JSON keys, extra command fields,
 nonfinite numbers, NUL and invalid Unicode are rejected without truncation.
 
-Every action requires these flags:
+Every protected operator action requires `--installation-inputs-file` and
+`--command-file`. The closed manifest resolves independently retained originals,
+preview selection, review inputs, pinned verifier, Kubernetes runtime and witness
+from protected references. Its schema and bounds are documented in
+[original-bound protected operators](installation-local-operators.md#file-only-cli).
+The concrete context authenticates these inputs itself; no supplied observation,
+verified flag, raw key or database URL grants enrollment admission.
 
-| Flag | Protected contents |
-| --- | --- |
-| `--binding-file` | Existing application-DB binding JSON |
-| `--database-file` | Connection string for that binding's migration role |
-| `--profile-file` | Complete schema-valid `DeploymentProfile` |
-| `--recovery-generation-file` | Existing protected recovery-generation file |
-| `--kubernetes-runtime-file` | `api_origin`, `namespace`, `ca_file`, `token_file` |
-| `--protected-key-file` | Exactly 32 random bytes for keyed local bindings |
-| `--command-file` | Closed action-specific JSON below |
-
-The explicit deployment ID must equal `DeploymentProfile.metadata.name`.
-It is not the API release identity. The environment must occur in that profile's
-configuration-repository bindings. The immutable platform anchor pins both and
-the independently protected recovery generation.
-
-The supported `human_access.bootstrap_secret_ref` uses logical
-`namespace_ref: control`. Its physical namespace is
-`spec.namespace_bindings.control`, which must exactly equal the explicit
-`KubernetesRuntime.namespace`. Other references and a logical/physical fallback
-are rejected. The existing Kubernetes client owns protected bearer-token/CA
-loading, TLS validation and the fixed API origin. This owner adds no discovery,
-credential issuance, IAM change or alternate transport.
+The original authority joins the exact deployment/environment, original profile,
+recovery generation, cluster/control Namespace UIDs and immutable key Secret UID.
+The original profile's bootstrap reference uses logical `namespace_ref: control`;
+its physical namespace must match the authenticated target. Only initial prepare
+reads that Secret. Ordinary management retains original provenance after physical
+bootstrap removal. A changed current profile is not silently rebound to old rows.
 
 The initial immutable Secret contains one key with a closed JSON object:
 `format` (`aep.local-bootstrap.v1`), `bootstrap_id`, `deployment_id`,
 `environment_id`, `recovery_generation`, `expires_at`, and `enrollment_grant`.
 The grant is 256 random bits encoded as 64 lowercase hexadecimal characters.
-Its original expiry must be future and at most 900 seconds away. Prepare pins
+Its original expiry must be future and at most 900 seconds away under the
+authoritative PostgreSQL clock. Prepare pins
 the physical Secret UID and consumes its keyed grant binding under the platform
 guard before creating TOTP custody. A changed Secret UID or grant cannot reopen
 bootstrap after a completed enrollment exists.
@@ -126,11 +117,11 @@ bootstrap after a completed enrollment exists.
 ## File-only command interface
 
 Invoke `python -m ai_support.local_operators ACTION` with the required file flags.
-Every command contains `deployment_id` and `environment_id`, plus exactly:
+Each command contains exactly these fields; deployment and environment come from
+the authenticated originals:
 
-| Action | Additional command fields | Additional flags |
+| Action | Exact command fields | Additional flags |
 | --- | --- | --- |
-| `initialize` | None | None |
 | `prepare` | `username`, `operator_id`, `expected_revision` | `--factor-file`, `--output-file` |
 | `confirm` | `enrollment_id`, `expected_revision` | `--factor-file` |
 | `reconcile` | `enrollment_id` | None |
@@ -142,7 +133,11 @@ For a new account, prepare requires both `operator_id` and `expected_revision`
 to be null. Replacement uses the exact current account ID and positive safe
 integer revision. It keeps the old usable enrollment enabled until confirmation
 commits. The prepare factor file contains only `password`; confirmation contains
-only `password`, `totp` and `confirmation_nonce`. Factors use the existing
+only `password`, `totp` and `confirmation_nonce`. For confirmation, the factor
+path must initially be absent. Create that protected file with a current TOTP
+only after the CLI prints `Ready for protected confirmation factors.` to stderr.
+The wait shares the original deadline and periodically refreshes custody, without
+holding SQL locks or reserving a confirmation attempt. Factors use the existing
 `local_factors` bounds and algorithms. Do not put their values in shell arguments,
 environment variables, examples, logs or evidence artifacts.
 

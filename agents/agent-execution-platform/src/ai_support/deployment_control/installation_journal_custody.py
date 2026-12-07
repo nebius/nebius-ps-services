@@ -8,7 +8,7 @@ from contextlib import suppress
 import httpx
 
 from ai_support.http_client_custody import AsyncClientOwner
-from ai_support.local_operators.custody import LocalCustody
+from ai_support.local_operators.custody import _CUSTODY_IO_TIMEOUT, LocalCustody
 
 from .installation_target import InstallationTargetCleanupPending
 from .kubernetes_ownership import _tls_bytes
@@ -25,13 +25,27 @@ class _Resolver:
 
     def __init__(self, runtime, ca, request_gate):
         self._config, self._closed = runtime, False
+        self._gate = request_gate
         self._client = httpx.AsyncClient(
             verify=_tls_bytes(ca),
             timeout=3,
             follow_redirects=False,
             trust_env=False,
-            event_hooks={"request": [request_gate]},
+            event_hooks={"request": [self._admit]},
         )
+
+    async def _admit(self, request):
+        budget = request.extensions.pop(_CUSTODY_IO_TIMEOUT)
+        if type(budget) is not asyncio.Timeout:
+            raise ValueError("installation_custody_request_budget")
+        # Original admission owns its fixed operation deadline and actual nested
+        # cleanup. The three-second Secret I/O budget starts only after admission.
+        # Remove the private carrier before handing the request to the transport.
+        budget.reschedule(None)
+        try:
+            await self._gate(request)
+        finally:
+            budget.reschedule(asyncio.get_running_loop().time() + 3)
 
 
 class _Owners:

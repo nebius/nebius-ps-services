@@ -310,7 +310,14 @@ class OriginalDatabaseFixture:
 
 @contextmanager
 def original_database_fixture(
-    tmp_path, objects, monkeypatch, record_property, verifier, *, application_wheel
+    tmp_path,
+    objects,
+    monkeypatch,
+    record_property,
+    verifier,
+    *,
+    application_wheel,
+    local_enrollment=False,
 ):
     with (
         journal_fixture(
@@ -320,6 +327,7 @@ def original_database_fixture(
             record_property,
             verifier,
             application_wheel=application_wheel,
+            local_enrollment=local_enrollment,
         ) as journal,
         TLSDatabaseFixture(
             bindings=json.loads(journal.profile)["spec"]["domain_databases"],
@@ -340,13 +348,15 @@ def observed_database_children(monkeypatch):
     import threading
 
     original, children, lock = subprocess.Popen, [], threading.Lock()
-    module = "ai_support.deployment_control.installation_database_child"
+    database_module = "ai_support.deployment_control.installation_database_child"
+    operator_module = "ai_support.local_operators.transaction_child"
     from ai_support.deployment_control.installation_schema_bootstrap import BOOTSTRAP
 
     def launch(*args, **kwargs):
         child = original(*args, **kwargs)
         argv = args[0] if args else kwargs.get("args", ())
         schema = type(argv) in (list, tuple) and BOOTSTRAP in argv
+        module = operator_module if operator_module in argv else database_module
         if type(argv) in (list, tuple) and (module in argv or schema):
             directory = str(kwargs["cwd"])
             with lock:
@@ -361,7 +371,8 @@ def observed_database_children(monkeypatch):
                     BOOTSTRAP,
                 ]
             else:
-                assert len(argv) == 7 and argv[:5] == [sys.executable, "-I", "-B", "-m", module]
+                assert len(argv) == (8 if module == operator_module else 7)
+                assert argv[:5] == [sys.executable, "-I", "-B", "-m", module]
             observe_owned(
                 "database-child-created",
                 pid=child.pid,
@@ -463,7 +474,7 @@ def synthetic_payload(database):
 
 
 class CommitReplyProxy:
-    """Declared wire fault: discard only actual COMMIT after both original inserts.
+    """Declared wire fault: discard COMMIT after one fixed transaction's writes.
 
     Both TLS legs use the same synthetic certificate, preserving SCRAM channel
     binding. Original auth and SQL frames are forwarded, never recorded or changed.
@@ -475,17 +486,22 @@ class CommitReplyProxy:
         import ssl
         import threading
 
-        assert operation in {"anchor", "schema"}
-        self.insert_targets = {
-            "anchor": (b"LOCAL_PLATFORMS", b"LOCAL_JOURNAL_PINS"),
-            "schema": (b"APPLICATION_MIGRATION_CHECKSUMS", b"APPLICATION_SCHEMA_ORIGIN"),
+        assert operation in {"anchor", "schema", "factor_stage", "disclosure_claim"}
+        self.transaction_markers = {
+            "anchor": (b"INSERT INTO AEP.LOCAL_PLATFORMS", b"INSERT INTO AEP.LOCAL_JOURNAL_PINS"),
+            "schema": (
+                b"INSERT INTO AEP.APPLICATION_MIGRATION_CHECKSUMS",
+                b"INSERT INTO AEP.APPLICATION_SCHEMA_ORIGIN",
+            ),
+            "factor_stage": (b"UPDATE AEP.LOCAL_ENROLLMENTS SET STATE='UNKNOWN'",),
+            "disclosure_claim": (b"UPDATE AEP.LOCAL_ENROLLMENTS SET DISCLOSURE_CLAIMED=TRUE",),
         }[operation]
         self.database = database
         self.stop, self.committed = threading.Event(), threading.Event()
         self.lock = threading.Lock()
         self.sockets, self.threads, self.errors = [], [], []
         self.dropped = 0
-        self.create_commits = 0
+        self.matched_commits = 0
         self.client_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         self.client_context.load_cert_chain(database.server_certificate, database.server_key)
         self.server_context = ssl.create_default_context(cafile=str(database.ca_file))
@@ -582,7 +598,7 @@ class CommitReplyProxy:
             size = struct.unpack("!I", length)[0]
             assert 8 <= size <= 65536
             server.sendall(length + self._read(client, size - 4))
-            inserted = set()
+            matched = set()
 
             def front():
                 try:
@@ -599,9 +615,9 @@ class CommitReplyProxy:
                         else:
                             statement = b""
                         normalized = statement.upper()
-                        for table in self.insert_targets:
-                            if b"INSERT INTO AEP." + table in normalized:
-                                inserted.add(table)
+                        for marker in self.transaction_markers:
+                            if marker in normalized:
+                                matched.add(marker)
                         server.sendall(kind + header + body)
                 except (OSError, EOFError):
                     pass
@@ -621,9 +637,13 @@ class CommitReplyProxy:
                 size = struct.unpack("!I", header)[0]
                 assert 4 <= size <= 131072
                 body = self._read(server, size - 4)
-                if kind == b"C" and body == b"COMMIT\0" and len(inserted) == 2:
+                if (
+                    kind == b"C"
+                    and body == b"COMMIT\0"
+                    and len(matched) == len(self.transaction_markers)
+                ):
                     with self.lock:
-                        self.create_commits += 1
+                        self.matched_commits += 1
                         discard = self.dropped == 0
                         if discard:
                             self.dropped += 1

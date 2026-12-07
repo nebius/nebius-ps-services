@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -52,7 +53,8 @@ class _Observation(_DatabaseLineage):
         require(_existing(self.originals.root) == self.locator_raw)
 
 
-async def observe_original_installation(
+@asynccontextmanager
+async def _borrow_original_lineage(
     *,
     environment_root: Path,
     private_directory: Path,
@@ -63,16 +65,21 @@ async def observe_original_installation(
     review_inputs,
     verifier,
     cancel_event: Event,
-) -> OriginalInstallationObservation:
+    expires_at: datetime,
+):
     """Require existing originals without creating, advancing or repairing them.
 
     Private verification workspaces and transaction locks are owned local work.
     This is not a non-intervening observer of concurrent lock/contention criteria.
     Retain the concrete owner if cleanup remains uncertain.
     """
+    consumer_error = None
     try:
         check_cancelled(cancel_event)
-        end = monotonic() + 420
+        require(type(expires_at) is datetime and expires_at.tzinfo is not None)
+        remaining = (expires_at - datetime.now(UTC)).total_seconds()
+        require(0 < remaining <= 420)
+        end = monotonic() + remaining
         originals, original, selection, schema, captured = await _capture_originals(
             environment_root,
             private_directory,
@@ -168,6 +175,11 @@ async def observe_original_installation(
             sql_directory.mkdir(mode=0o700)
             session.owners.sql = _sql_owner(sql_directory)
             observed = await session.observe()
+            try:
+                yield session, observed
+            except BaseException as error:
+                consumer_error = error
+                raise
         except BaseException as error:
             session.journal.stop.set()
             session.owners.retain(error)
@@ -176,12 +188,6 @@ async def observe_original_installation(
             if not await session.owners.close():
                 raise InstallationDatabaseCleanupPending(session.owners) from None
         session.before_effect()
-        return OriginalInstallationObservation(
-            "observed",
-            originals.value["operation_id"],
-            observed.implementation,
-            observed.libpq_version,
-        )
     except (
         asyncio.CancelledError,
         InstallationDatabaseCleanupPending,
@@ -198,5 +204,41 @@ async def observe_original_installation(
         RuntimeError,
         RecursionError,
     ) as error:
+        if error is consumer_error:
+            raise
         _custody(error)
         raise InstallationObservationError() from None
+
+
+async def observe_original_installation(
+    *,
+    environment_root: Path,
+    private_directory: Path,
+    runtime,
+    witness,
+    original_inputs,
+    selection,
+    review_inputs,
+    verifier,
+    cancel_event: Event,
+) -> OriginalInstallationObservation:
+    """Return diagnostic evidence only after the actual lineage owners close."""
+    async with _borrow_original_lineage(
+        environment_root=environment_root,
+        private_directory=private_directory,
+        runtime=runtime,
+        witness=witness,
+        original_inputs=original_inputs,
+        selection=selection,
+        review_inputs=review_inputs,
+        verifier=verifier,
+        cancel_event=cancel_event,
+        expires_at=datetime.now(UTC) + timedelta(seconds=420),
+    ) as (session, observed):
+        result = OriginalInstallationObservation(
+            "observed",
+            session.originals.value["operation_id"],
+            observed.implementation,
+            observed.libpq_version,
+        )
+    return result

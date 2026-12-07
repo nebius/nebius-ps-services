@@ -91,23 +91,6 @@ class RuntimeScope:
         return self.deployment_id, self.environment_id
 
 
-@dataclass(frozen=True, slots=True)
-class EnrollmentInputs:
-    scope: RuntimeScope
-    bootstrap_name: str
-    bootstrap_key: str
-    bootstrap_consumer: str
-
-    @classmethod
-    def from_profile(
-        cls, raw: bytes, deployment: str, environment: str, recovery: PinnedRecoveryGeneration
-    ):
-        scope, profile = _profile_scope(raw, deployment, environment, recovery)
-        ref = profile["spec"]["human_access"]["bootstrap_secret_ref"]
-        require(type(ref) is dict)
-        return cls(scope, ref["secret_name"], ref["key"], ref["consumer_id"])
-
-
 def _profile_scope(raw, deployment, environment, recovery):
     """One full profile boundary; bootstrap presence belongs only to enrollment."""
     require(type(raw) is bytes and 0 < len(raw) <= PROFILE_BYTES)
@@ -135,7 +118,8 @@ def _profile_scope(raw, deployment, environment, recovery):
         raise LocalOperatorError("Local operator scope rejected") from None
 
 
-def bootstrap(raw: bytes, scope: RuntimeScope, now: datetime) -> dict:
+def bootstrap(raw: bytes, scope: RuntimeScope) -> dict:
+    """Parse scope and shape; the reservation transaction owns expiry enforcement."""
     value = closed(
         raw,
         {
@@ -158,8 +142,7 @@ def bootstrap(raw: bytes, scope: RuntimeScope, now: datetime) -> dict:
         type(value["enrollment_grant"]) is str
         and re.fullmatch(r"[a-f0-9]{64}", value["enrollment_grant"])
     )
-    expiry = timestamp(value["expires_at"])
-    require(now.tzinfo is not None and 0 < (expiry - now).total_seconds() <= BOOTSTRAP_SECONDS)
+    timestamp(value["expires_at"])
     return value
 
 

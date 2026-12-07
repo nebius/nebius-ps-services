@@ -28,18 +28,11 @@ def read_platform(connection, key, *, for_update=False, generation_only=False):
     return connection.execute(statement, key).fetchone()
 
 
-def insert_platform(connection, key, generation, *, origin=None, component=False):
-    if component:
-        # Existing component initialization remains explicitly unproven.
-        connection.execute(
-            "INSERT INTO aep.local_platforms(deployment_id,environment_id,recovery_generation,head_sha256) VALUES(%s,%s,%s,%s) ON CONFLICT DO NOTHING",
-            (*key, generation, "0" * 64),
-        )
-    else:
-        connection.execute(
-            "INSERT INTO aep.local_platforms(deployment_id,environment_id,recovery_generation,head_sha256,original_installation) VALUES(%s,%s,%s,%s,%s)",
-            (*key, generation, "0" * 64, Jsonb(origin)),
-        )
+def insert_platform(connection, key, generation, *, origin):
+    connection.execute(
+        "INSERT INTO aep.local_platforms(deployment_id,environment_id,recovery_generation,head_sha256,original_installation) VALUES(%s,%s,%s,%s,%s)",
+        (*key, generation, "0" * 64, Jsonb(origin)),
+    )
 
 
 def read_journal_pin(connection, key, generation):

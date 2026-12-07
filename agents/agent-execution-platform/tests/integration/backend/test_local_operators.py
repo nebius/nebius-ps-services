@@ -30,6 +30,7 @@ import pytest
 from cryptography.hazmat.primitives.hashes import SHA256
 from cryptography.hazmat.primitives.twofactor.hotp import HOTP
 from psycopg import sql
+from tests.fixtures.component_operators import ComponentEnrollment, ComponentOperators
 from tests.fixtures.foundation import DatabaseFixture, protected_file
 from tests.fixtures.lifecycle_identity import Issuer
 
@@ -40,12 +41,10 @@ from ai_support.local_operators import service
 from ai_support.local_operators.authentication import LocalAuthentication
 from ai_support.local_operators.custody import CustodyUnknown, LocalCustody
 from ai_support.local_operators.inputs import (
-    EnrollmentInputs,
     LocalOperatorError,
     RuntimeScope,
     protected_read,
 )
-from ai_support.local_operators.service import LocalOperators
 from ai_support.login_credentials import KubernetesCredentialResolver, KubernetesRuntime
 from ai_support.login_freshness import PinnedRecoveryGeneration
 
@@ -266,7 +265,7 @@ class World:
             "consumer_id": "local-operator",
         }
         self.profile = canonical_json(profile)
-        self.enrollment = EnrollmentInputs.from_profile(
+        self.enrollment = ComponentEnrollment.from_profile(
             self.profile,
             profile["metadata"]["name"],
             profile["spec"]["configuration_repositories"][0]["environment_id"],
@@ -285,7 +284,7 @@ class World:
                 self.server.token_file,
             )
             self.resolver = KubernetesCredentialResolver(self.runtime)
-            self.owner = LocalOperators(
+            self.owner = ComponentOperators(
                 self.enrollment,
                 database.bindings["application"],
                 database.migration_urls["application_db"],
@@ -337,9 +336,16 @@ class World:
         return receipt, json.loads(protected_read(path)), path
 
     def token(self, output, *, prior=False):
-        # Enrollment deliberately uses the prior counter so the login can use the
-        # current fresh counter without waiting or altering product clock/rows.
-        now = self.database.observe("SELECT clock_timestamp()")[0][0]
+        # Enrollment uses the prior counter to leave the current one for login.
+        # Near rollover, wait before minting it so ordinary setup work does not
+        # start with an almost-expired token. Never retry a dispatched confirm.
+        end = time.monotonic() + 35
+        while True:
+            now = self.database.observe("SELECT clock_timestamp()")[0][0]
+            assert time.monotonic() < end
+            if not prior or now.timestamp() % 30 < 20:
+                break
+            time.sleep(0.1)
         counter = int(now.timestamp()) // 30 - int(prior)
         return (
             HOTP(base64.b32decode(output["totp"]["secret_base32"]), 6, SHA256())
@@ -467,99 +473,6 @@ def test_enroll_password_totp_session_and_metadata_only_chain(world):
     assert all(method in {"GET", "POST"} for method, _ in world.server.events)
 
 
-def test_file_only_cli_prepares_and_confirms_without_secret_stdout(world, capsys):
-    from dataclasses import asdict
-
-    from ai_support.local_operators.__main__ import main
-
-    values = {
-        "binding": canonical_json(world.database.bindings["application"]),
-        "database": world.database.migration_urls["application_db"].encode(),
-        "profile": world.profile,
-        "recovery-generation": canonical_json(
-            {"recovery_generation": world.scope.recovery_generation}
-        ),
-        "protected-key": world.key,
-    }
-    runtime = asdict(world.runtime)
-    runtime.update(ca_file=str(world.runtime.ca_file), token_file=str(world.runtime.token_file))
-    values["kubernetes-runtime"] = canonical_json(runtime)
-    flags = []
-    for name, raw in values.items():
-        path = world.directory / (name + ".input")
-        protected_file(path, raw)
-        flags += ["--" + name + "-file", str(path)]
-    prepare_command = world.directory / "prepare.command"
-    prepare_factors = world.directory / "prepare.factors"
-    output_path = world.directory / "cli-output"
-    common = {
-        "deployment_id": world.scope.deployment_id,
-        "environment_id": world.scope.environment_id,
-    }
-    protected_file(
-        prepare_command,
-        canonical_json(
-            {**common, "username": "operator", "operator_id": None, "expected_revision": None}
-        ),
-    )
-    protected_file(prepare_factors, canonical_json({"password": world.password}))
-    result = main(
-        [
-            "prepare",
-            *flags,
-            "--command-file",
-            str(prepare_command),
-            "--factor-file",
-            str(prepare_factors),
-            "--output-file",
-            str(output_path),
-        ]
-    )
-    captured = capsys.readouterr()
-    assert result == 0 and not captured.err
-    receipt = json.loads(captured.out)
-    output = json.loads(protected_read(output_path))
-    forbidden = (
-        world.password,
-        output["confirmation_nonce"],
-        output["totp"]["secret_base32"],
-        *output["recovery_codes"],
-    )
-    assert all(value not in captured.out for value in forbidden)
-    confirm_command = world.directory / "confirm.command"
-    confirm_factors = world.directory / "confirm.factors"
-    protected_file(
-        confirm_command,
-        canonical_json(
-            {**common, "enrollment_id": receipt["enrollment_id"], "expected_revision": 1}
-        ),
-    )
-    protected_file(
-        confirm_factors,
-        canonical_json(
-            {
-                "password": world.password,
-                "totp": world.token(output, prior=True),
-                "confirmation_nonce": output["confirmation_nonce"],
-            }
-        ),
-    )
-    result = main(
-        [
-            "confirm",
-            *flags,
-            "--command-file",
-            str(confirm_command),
-            "--factor-file",
-            str(confirm_factors),
-        ]
-    )
-    captured = capsys.readouterr()
-    assert result == 0 and not captured.err
-    assert json.loads(captured.out)["state"] == "confirmed"
-    assert all(value not in captured.out for value in forbidden)
-
-
 def test_runtime_cannot_read_protected_columns_and_migration_is_idempotent(world):
     before = world.database.observe(
         "SELECT version FROM aep.application_migrations ORDER BY version"
@@ -606,7 +519,7 @@ def test_custody_lost_reply_reconciles_exact_bytes_but_never_rediscloses(world):
 
 def test_pinned_profile_and_nonnull_bootstrap_binding_are_not_rebased(world):
     receipt, _, _ = world.prepare()
-    changed = LocalOperators(
+    changed = ComponentOperators(
         replace(world.enrollment, scope=replace(world.scope, profile_sha256="f" * 64)),
         world.database.bindings["application"],
         world.database.migration_urls["application_db"],
@@ -1185,6 +1098,8 @@ def test_session_deadlines_checked_against_server_time(world, column):
 
 def test_confirmation_rechecks_expiry_after_platform_lock_wait(world):
     receipt, output, _ = world.prepare()
+    # Finish factor preparation before starting the declared short deadline.
+    code = world.token(output, prior=True)
     # Set a declared short original deadline before the request starts. The
     # independent observer proves it entered its wait while still unexpired.
     with world.sql() as connection:
@@ -1198,7 +1113,15 @@ def test_confirmation_rechecks_expiry_after_platform_lock_wait(world):
 
     def attempt():
         with pytest.raises(LocalOperatorError, match="^Local operator request rejected$"):
-            world.confirm(receipt, output)
+            world.run(
+                world.owner.confirm(
+                    receipt["enrollment_id"],
+                    world.password,
+                    code,
+                    output["confirmation_nonce"],
+                    expected_revision=receipt["revision"],
+                )
+            )
 
     try:
         with ThreadPoolExecutor(max_workers=1) as pool:

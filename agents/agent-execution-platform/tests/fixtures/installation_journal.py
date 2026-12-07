@@ -13,6 +13,7 @@ import copy
 import json
 import multiprocessing
 import os
+import re
 import signal
 import socket
 import threading
@@ -87,11 +88,15 @@ class JournalAPI(TargetPeer):
             value = json.loads(raw)
             metadata = value["metadata"]
             name = metadata["name"]
-            assert name.startswith("aep-local-journal.") and "/" not in name
+            journal = name.startswith("aep-local-journal.") and "/" not in name
+            factor = re.fullmatch(r"aep-local-[a-f0-9]{32}", name) is not None
+            assert journal or factor
             assert value["apiVersion"] == "v1" and value["kind"] == "Secret"
             assert value["type"] == "Opaque" and value["immutable"] is True
             assert metadata == {"name": name, "namespace": self.runtime.namespace}
-            assert set(value["data"]) == {"initialization.json"}
+            assert set(value["data"]) == {"initialization.json" if journal else "totp_seed"}
+            if factor:
+                assert len(base64.b64decode(value["data"]["totp_seed"], validate=True)) == 32
             assert "stringData" not in value
             if name in self.secrets:
                 status, value = 409, {}
@@ -435,7 +440,14 @@ class JournalFixture(IssuerFixture):
 
 @contextmanager
 def journal_fixture(
-    tmp_path, objects, monkeypatch, record_property, verifier, *, application_wheel=None
+    tmp_path,
+    objects,
+    monkeypatch,
+    record_property,
+    verifier,
+    *,
+    application_wheel=None,
+    local_enrollment=False,
 ):
     directory = None
     try:
@@ -474,6 +486,7 @@ def journal_fixture(
                     directory / "review",
                     journal_service=service,
                     application_wheel=application_wheel,
+                    local_enrollment=local_enrollment,
                 )
                 owners.callback(review.close)
                 trial = JournalFixture(directory, git, review, target, storage, verifier, service)
