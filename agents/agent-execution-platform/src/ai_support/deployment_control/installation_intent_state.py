@@ -1,4 +1,4 @@
-"""Protected original bootstrap-state consumer; deliberately no issuer/reset API."""
+"""Protected reservation state and private original publication; no reset API."""
 
 from __future__ import annotations
 
@@ -88,7 +88,7 @@ def validate(raw, root, key):
             }
         )
         require(raw == canonical_json(value))
-        require(value["format"] == "aep.installation-reservation.v2")
+        require(value["format"] == "aep.installation-reservation.v3")
         require(value["custody_directory"] == str(root))
         location = value["witness"]
         require(
@@ -167,9 +167,12 @@ def validate(raw, root, key):
                 "git_exec_path",
                 "ca_file",
                 "credential_file",
+                "ca_sha256",
             }
         )
-        for path in transport.values():
+        digest(transport["ca_sha256"])
+        for name in ("git_executable", "git_exec_path", "ca_file", "credential_file"):
+            path = transport[name]
             text(path)
             require(Path(path).is_absolute() and ".." not in Path(path).parts)
         digest(value["expected_head"], 40)
@@ -254,6 +257,94 @@ def original_state(root, key):
                 _private(os.fstat(lock))
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 yield _State(root, key, parent, lock)
+            finally:
+                os.close(lock)
+    except (OSError, LocalOperatorError):
+        raise IntentError() from None
+
+
+def _same_original(current, expected):
+    require(
+        {
+            name: value
+            for name, value in current.items()
+            if name not in {"phase", "candidate_commit"}
+        }
+        == {
+            name: value
+            for name, value in expected.items()
+            if name not in {"phase", "candidate_commit"}
+        }
+    )
+
+
+def _initial_preflight(root, key, raw):
+    """Inspect original state without creating a lock or a replacement attempt."""
+    require(isinstance(root, Path) and root.is_absolute() and root == root.resolve())
+    expected = validate(raw, root, key)
+    require(expected["phase"] == "bound" and expected["candidate_commit"] is None)
+    try:
+        with parent_descriptor(root / (key + ".json")) as (parent, _):
+            _private(os.fstat(parent), directory=True)
+            present = []
+            for name in (key + ".lock", key + ".json"):
+                try:
+                    os.stat(name, dir_fd=parent, follow_symlinks=False)
+                except FileNotFoundError:
+                    present.append(False)
+                else:
+                    present.append(True)
+        if not any(present):
+            return
+        require(all(present))
+        with original_state(root, key) as state:
+            _same_original(state.value, expected)
+    except (OSError, LocalOperatorError):
+        raise IntentError() from None
+
+
+def _publish_initial(root, key, raw):
+    """Issuer-only exclusive publication; any partial creation remains unresolved.
+
+    The separately entrusted issuer establishes authority before calling here.
+    Matching existing phases remain unchanged. Never remove the original lock.
+    """
+    _initial_preflight(root, key, raw)
+    expected = validate(raw, root, key)
+    try:
+        with parent_descriptor(root / (key + ".json")) as (parent, name):
+            _private(os.fstat(parent), directory=True)
+            try:
+                lock = os.open(
+                    key + ".lock",
+                    os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_NONBLOCK,
+                    0o600,
+                    dir_fd=parent,
+                )
+            except FileExistsError:
+                with original_state(root, key) as state:
+                    _same_original(state.value, expected)
+                return
+            try:
+                _private(os.fstat(lock))
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                os.fsync(lock)
+                os.fsync(parent)
+                held = os.fstat(lock)
+                bound = os.stat(key + ".lock", dir_fd=parent, follow_symlinks=False)
+                require((held.st_dev, held.st_ino) == (bound.st_dev, bound.st_ino))
+                fd = os.open(
+                    name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=parent
+                )
+                try:
+                    with os.fdopen(fd, "wb", closefd=False) as stream:
+                        require(stream.write(raw) == len(raw))
+                        stream.flush()
+                        os.fsync(fd)
+                    os.fsync(parent)
+                    require(protected(root / name) == raw)
+                finally:
+                    os.close(fd)
             finally:
                 os.close(lock)
     except (OSError, LocalOperatorError):

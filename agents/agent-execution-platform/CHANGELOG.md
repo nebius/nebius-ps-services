@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- Add a private original installation-state issuer under an explicitly entrusted
+  out-of-cluster custodian. Pin the complete target/release tuple, original inputs,
+  repository and recovery location; join actual verification and observations
+  before exclusive state publication and the existing conditional reservation.
+  Preserve original IDs and unresolved outcomes across retries. Trust-root
+  provisioning, journal issuance and live recovery qualification remain separate.
+  Require v3 reservation state with the approved Git CA digest, checked on the
+  exact bytes captured by Git; reject earlier records without a fallback.
+
 - Add a private authenticated installation-target observer with pinned API/CA and
   original Namespace identities, bounded repeated reads and shared client cleanup
   custody. Treat the system Namespace UID as an installation-domain convention;
@@ -16,7 +25,7 @@
 
 - Require an external conditional dispatch witness for the private installation
   reservation consumer. Bind its exact recovery-store location in the canonical
-  v2 original record; reject earlier records without inferring or migrating
+  original record; reject earlier records without inferring or migrating
   authority. Preserve one-push behavior across competing hosts, lost replies and
   restored local state. Installation issuance and provider recovery qualification
   remain separate prerequisites.

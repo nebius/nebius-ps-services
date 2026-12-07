@@ -82,9 +82,11 @@ class InstallationWitness:
             self._lock.release()
         return clean
 
-    def _bind(self, state, cancel):
+    def _location(self):
+        """Inspect the actual retained storage binding without dispatch or authority."""
         storage = self._storage
         try:
+            require(type(storage) is JournalStorage)
             storage.binding.validate()
             location = {
                 name: getattr(storage.binding, name)
@@ -92,10 +94,17 @@ class InstallationWitness:
             }
             location["ca_sha256"] = hashlib.sha256(storage._ca).hexdigest()
             require(location["ca_sha256"] == storage._ca_sha256)
+            return location
+        except (ValueError, TypeError, KeyError, AttributeError, OSError):
+            raise IntentError() from None
+
+    def _bind(self, state, cancel):
+        try:
+            location = self._location()
             require(location == state.value["witness"])
             object_key = location["namespace"] + "/installation_reservations/" + state.key
             storage_key(object_key, location["namespace"])
-            return _Session(storage, state, cancel, object_key)
+            return _Session(self._storage, state, cancel, object_key)
         except (ValueError, TypeError, KeyError, AttributeError, OSError):
             raise IntentError() from None
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import shutil
 import socket
@@ -232,7 +233,7 @@ class Fixture:
         }
         key = target_key(intent)
         record = {
-            "format": "aep.installation-reservation.v2",
+            "format": "aep.installation-reservation.v3",
             "witness": dict(self.witness_peer.location),
             "custody_directory": str(root),
             "intent": intent,
@@ -245,6 +246,7 @@ class Fixture:
                 "git_executable": self.git,
                 "git_exec_path": self.exec_path,
                 "ca_file": str(self.ca),
+                "ca_sha256": hashlib.sha256(self.ca.read_bytes()).hexdigest(),
                 "credential_file": str(self.credential_file),
             },
             "expected_head": self.original,

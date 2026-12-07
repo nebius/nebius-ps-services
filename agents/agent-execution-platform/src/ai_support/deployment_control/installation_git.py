@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import os
 import select
 import shutil
@@ -51,6 +52,7 @@ class InstallationGit:
         username, password = credential.split(b":", 1)
         require(username and password)
         ca = protected(Path(config["ca_file"]), 262_144)
+        require(hashlib.sha256(ca).hexdigest() == digest(config["ca_sha256"]))
         self.executable = config["git_executable"]
         require(Path(self.executable).is_file() and os.access(self.executable, os.X_OK))
         require(Path(config["git_exec_path"]).is_dir())

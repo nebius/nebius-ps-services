@@ -43,13 +43,15 @@ ownership retains charges; release requires exact protected evidence. Allocation
 issuance, current Run admission and runtime containment remain separate unfinished
 predecessors. The empty migration enables no execution or public admission route.
 
-The private [installation-intent consumer](docs/development/installation-intent.md)
-reserves an exact customer-Git head using protected original bootstrap state
-and an external conditional dispatch record. Only the invocation that wins the
-dispatch transition may push; restored local state and ambiguous outcomes cannot
-grant another send. Genuine state issuance and qualification of independent
-recovery custody remain required; combined installation and origin admission
-stay unavailable.
+The private [installation issuer](docs/development/installation-issuer.md) joins
+original custodian approval to signed configuration, repository review and target
+observations before creating reservation state. Its
+[consumer](docs/development/installation-intent.md) reserves an exact customer-Git
+head with an external conditional dispatch record. Only the invocation that wins
+the dispatch transition may push; restored local state and ambiguous outcomes
+cannot grant another send. Custodian and recovery-store qualification, journal
+issuance and combined installation remain unfinished; origin admission stays
+unavailable.
 
 The [local composition repair](docs/development/local-composition.md) synchronizes
 packaged schemas with the canonical disconnected-reservation contract and keeps

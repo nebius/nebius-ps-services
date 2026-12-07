@@ -76,13 +76,15 @@ from ai_support.deployment_control import installation_git, installation_intent_
 from ai_support.deployment_control import _installation_git_child
 from ai_support.deployment_control import installation_originals
 from ai_support.deployment_control import installation_target
+from ai_support.deployment_control import installation_issuer
 assert callable(reserve_intent) and callable(installation_git.InstallationGit)
 assert callable(installation_intent_state.original_state)
 assert callable(installation_originals.review_installation_originals)
 assert callable(installation_target.observe_installation_target)
+assert callable(installation_issuer.issue_installation_intent)
 for installed in (
     installation_git, installation_intent_state, _installation_git_child,
-    installation_originals, installation_target,
+    installation_originals, installation_target, installation_issuer,
 ):
     assert pathlib.Path(installed.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())
 from ai_support.federation_drafts.service import install_routes as install_federation_routes

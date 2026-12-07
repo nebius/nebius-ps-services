@@ -5,13 +5,15 @@ through authenticated Git smart HTTPS, with an external conditional dispatch
 witness. This is a prerequisite under S024/W02-C3/P43 and
 [FEAT-017](../design.md#feat-017-whole-system-installation-and-upgrade-contract).
 Combined installation and configuration-origin admission still refuse. There is
-no public command, original-state issuer or reset operation. A reservation
+no public command or reset operation. The private
+[original-state issuer](installation-issuer.md) supplies genuine original custody
+under the separately entrusted installation custodian. A reservation
 observation never authorizes initialization, journal genesis, enrollment,
 activation or public opening.
 
 ## Original custody and fixed recovery location
 
-The future installation owner supplies a canonical, owner-only directory with
+The installation issuer supplies a canonical, owner-only directory with
 the original `<target-key>.json` record and `<target-key>.lock` file. The target
 key is SHA256 of canonical `[cluster_uid, release_namespace, release_name]`.
 The original cluster-domain identity must be independently selected and observed.
@@ -22,16 +24,19 @@ alias or generated request identifier is insufficient. Installation
 and operation UUIDs, original UTC timestamp, source/release/configuration
 digests, Helm/Flux owner and recovery references are immutable associations.
 
-The canonical local format is `aep.installation-reservation.v2`. Its closed
+The canonical local format is `aep.installation-reservation.v3`. Its closed
 `witness` location contains `storage_binding_id`, `endpoint_url`, `region`,
 `bucket`, `namespace` and `ca_sha256`. The actual concrete `JournalStorage`
 binding and pinned CA must match before network I/O. Earlier records are
 rejected; there is no automatic migration or inferred recovery destination.
+The closed local transport also requires `ca_sha256`. The actual Git owner
+checks that digest against the exact captured CA bytes before any Git process or
+network use; checking an earlier read of the same pathname is insufficient.
 `reserve_intent` requires an `InstallationWitness` owner, with no optional
 local-only path.
 
 The external key is the fixed namespace, `/installation_reservations/` and the
-installation-domain key. The deployment owner must independently fix and qualify
+installation-domain key. The original custodian must independently fix and qualify
 that recovery location. Changing deployment IDs, configuration, credentials,
 bucket or prefix cannot establish another legitimate uniqueness domain.
 Protected file ownership and a private constructor alone do not establish this
@@ -44,9 +49,14 @@ expected parent, deterministic candidate and recovery location. Local directory
 and credential-file paths are excluded so separate hosts can reconcile the same
 command. Credential values never enter external records or diagnostics.
 
-The inventory prefix must remain outside Flux-applied paths. The future compiled
-bootstrap owner must establish that association; runtime repository credentials
-do not confer installation authority.
+The inventory prefix must remain outside Flux-applied paths. The original issuer
+checks that association against verified configuration and the custodian's pins;
+runtime repository credentials do not confer installation authority.
+The issuer selects a dedicated original inventory ref, distinct from the reviewed
+source ref, with the reviewed merge as its initial expected head. Publishing
+inventory must not invalidate that original source review. The custodian owns
+the concrete destination association; Git content identity alone does not prove
+a mapping from a hosted provider's repository ID to a Git URL.
 
 ## One dispatch across hosts and restored copies
 

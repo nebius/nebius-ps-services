@@ -6161,7 +6161,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=13 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=17 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -6558,6 +6558,120 @@ its earlier source and the negative input regression remain retained.
 These are component and installed-artifact results. They do not qualify a live
 installation target, platform/bootstrap approval, original journal issuance,
 recovery continuity or whole-system execution. FEAT-017 and S024 remain incomplete.
+
+#### Original reservation-state issuance — selected 2026-12-06
+
+Entrust the existing out-of-cluster installation/recovery custodian with original
+installation approval. Before running the product, that platform role provisions
+and independently retains one original authority artifact in the protected
+installation environment. The fixed artifact binds the complete uniqueness tuple
+(original cluster-domain UID, release namespace and release name), original API
+and CA, distinct control Namespace UID, exact initial reviewed configuration and
+release inputs, repository/ref/inventory location, stable installation/operation
+identities and timestamp, and the independently fixed dispatch-witness location.
+The product neither creates nor rotates this trust root. Another host must obtain
+the same retained original; missing or conflicting originals mean unresolved
+installation/recovery, never permission to choose replacement values.
+
+Select a private lifecycle issuer that reads the fixed original-authority filename
+from the independently selected protected installation environment. No candidate
+field or separate authority-file argument selects it. Ownership and file modes
+protect custody; the explicit custodian role supplies authority. Out-of-band
+replacement of this trust root is outside product authorization and guarantees.
+Profile changes, new deployment IDs, alternative credentials and repeated product
+invocations cannot change the root's uniqueness tuple or recovery destination.
+
+Consume original candidate bytes and invoke the existing signature/composition,
+remote-review and authenticated target-observation owners. Pin the complete
+credential-free original-input digest set, including trust and review selectors,
+before I/O. Join the actual verified profile, selected release/plan, observed
+review source, target identities and concrete witness location to the original
+approval. Derive observed source/release/configuration associations from those
+owners and compare them with the original pins. The custodian pins a dedicated
+inventory ref distinct from the reviewed source ref, with its initial expected
+head equal to the actual reviewed merge and signed configuration revision.
+Advancing inventory must not invalidate the original review by moving its source
+branch. The custodian owns the concrete Git URL/ref association with the reviewed
+repository identity; possession of a commit proves content availability, not that
+repository mapping. Keep inventory outside all applicable configuration paths.
+Reject mismatch before local reservation creation
+or external mutation; caller-constructed observations and approval booleans are
+not inputs. No new DeploymentProfile schema or parallel authority registry is
+needed for these independently entrusted installation-environment facts.
+
+After successful joins, durably create canonical v3 bound reservation state
+with exclusive file creation, stable original IDs and exact protected Git
+transport references. Its required transport CA digest comes from the original
+custodian approval; the concrete Git owner verifies that digest on the exact CA
+bytes copied into its private workspace before any Git process or network use.
+Reject v2 records rather than adding a migration or optional unpinned path.
+The fixed local transport input remains four path references; the issuer adds
+the approved CA digest to its durable state. Reconcile an existing matching state without overwriting it;
+conflicting or partial state fails closed. Preserve original lock ownership and
+fsync ordering. Invoke the existing reservation consumer and witness lifecycle:
+conditional creation serializes the fixed external domain, and only its fresh
+dispatch CAS permits one Git send. Lost replies, restored local snapshots and
+replayed issuance do not mint IDs, reset phases or regain a send permit. Retain
+all real process/client/storage cleanup owners through cancellation and errors.
+
+Target observation expiry bounds the original reads and admission to local state
+publication and reservation start. It is not a reusable target grant or a claim
+that target state remains current throughout subsequent bounded Git-only work.
+The returned reservation observation establishes its Git/witness outcome only.
+Later Kubernetes initialization must independently reobserve and admit its own
+target effects through the owning lifecycle.
+
+Validate negative joins before effects, ordinary issuance and exact replay,
+competing hosts, interrupted publication, conflicting/partial local state,
+changed release tuple or recovery location, cancellation and lost responses.
+Exercise actual signed originals, authenticated review/target reads, TLS Git and
+conditional versioned storage; independently inspect the original Git record and
+external versions, then verify resource cleanup. Bind installed-artifact trials
+to frozen source. Synthetic custodian setup qualifies the issuer boundary only;
+real custodian provisioning/retention, provider storage and live deployment remain
+separate qualification work. This operation creates no database anchor, journal
+pin/genesis, enrollment or admission opening. FEAT-017 and S024 remain incomplete.
+
+#### Original issuer delivery evidence — 2026-12-06
+
+The private issuer is implemented with fixed original custodian inputs, actual
+verification/review/target joins, exclusive lock-first state publication and the
+existing reservation consumer. Canonical v3 state requires the original Git CA
+digest; the concrete Git owner checks the exact bytes it captures. Earlier
+records are rejected. Original IDs and phases survive matching replay; partial
+or conflicting custody is not reset. No public installation route is enabled.
+
+Two review findings were reproduced before correction: replacement CA bytes
+reached the controlled first Git-process boundary, and expiry, deadline or
+cancellation crossing the final authority recheck could still create local state.
+The corrected CA capture and immediate pre-publication checks pass those same
+negative controls. The CA negative control launches no process or network call.
+One hundred focused issuer, state and witness unit cases pass; their remote-owner
+substitutes establish unit boundaries only.
+
+Both source and ordinary installed-wheel trials pass the same 63 cases: 28 issuer
+journeys through actual signing/verification, authenticated review/target reads,
+Git and versioned local storage; 25 existing reservation regressions; and ten
+controlled POSIX process cases with synthetic executables. The latter are process
+and cleanup evidence, not actual Git-server qualification. The final trials keep
+all frozen inputs unchanged. The installed replay verifies 290 authored
+application and 23 deployment package files against the source-distribution-derived
+wheels, uses actual packaged resources and preserves the exact runtime lock.
+
+Independent postflight in each final trial observes 1,911 recorded native child
+PIDs, 162 listener ports, 53 fixture directories, 84 verifier directories, 28 target
+directories and both exact local storage containers absent. Controlled process
+cases retain their own process-group checks and explicit descendant observations;
+those identities are not silently included in the native event counts. The
+installed forwarding observer accounts for every bound listener. Earlier fixture
+and predecessor trials, observer-only failures and their non-intervening rechecks
+remain separate evidence; none is relabeled as the corrected final result.
+
+This verifies the original reservation issuer and its installed artifact under a
+synthetic explicitly trusted custodian. It does not qualify real custodian
+provisioning/retention, a hosted review provider, Nebius storage, live Kubernetes
+installation, journal pin/genesis, recovery or public opening. FEAT-017 and S024
+remain incomplete.
 
 <!-- /FEATURE: FEAT-017 -->
 

@@ -79,7 +79,7 @@ def world(tmp_path, witness_owner, monkeypatch):
     }
     location["ca_sha256"] = storage._ca_sha256
     value = {
-        "format": "aep.installation-reservation.v2",
+        "format": "aep.installation-reservation.v3",
         "custody_directory": str(root),
         "intent": intent,
         "repository": {
@@ -92,6 +92,7 @@ def world(tmp_path, witness_owner, monkeypatch):
             "git_exec_path": "/usr/lib/git",
             "ca_file": "/protected/ca",
             "credential_file": "/protected/credential",
+            "ca_sha256": location["ca_sha256"],
         },
         "expected_head": "a" * 40,
         "candidate_commit": None,

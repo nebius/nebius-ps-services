@@ -2,7 +2,8 @@
 
 `ai_support.deployment_control.installation_originals.review_installation_originals`
 verifies complete original content and joins it to independently observed repository
-review. It is a private preflight for the future installation owner. It performs
+review. It is the private preflight used by the
+[original-state issuer](installation-issuer.md). It performs
 authenticated repository reads and local verification, without changing Git,
 Kubernetes, a database or the external reservation witness.
 

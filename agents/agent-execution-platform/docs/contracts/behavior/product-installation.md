@@ -138,6 +138,32 @@ ambiguous reservations cannot both proceed. Retain the existing platform anchor,
 deployment coordination and journal owners rather than adding a parallel runtime
 authority registry.
 
+Original approval belongs to the existing out-of-cluster installation/recovery
+custodian acting as an explicitly entrusted platform role. Before product
+issuance, that role provisions and independently retains the original protected
+installation-environment authority artifact. It fixes the complete cluster-domain,
+release namespace and release name tuple, API/CA and original Namespace UIDs,
+exact candidate and trust/review selections, stable installation/operation IDs,
+repository/ref/inventory location and dispatch-witness destination. The product
+cannot create, replace or rotate that trust root. A second host must retrieve
+the same retained original; absence or conflict is unresolved continuity.
+
+The private [original-state issuer](../../development/installation-issuer.md)
+joins this approval to actual signed content, remote review, target observations
+and the concrete witness binding before creating the existing reservation state.
+Inventory paths must be separate from applied configuration paths. Candidate
+changes or new credentials cannot relocate the uniqueness domain. Conditional
+external custody and the existing dispatch CAS govern competing issuers and
+ambiguous outcomes; a matching local file is never a reusable send permit.
+File ownership protects custody, not the principal's authority. Deliberate
+out-of-band replacement of the original trust root is outside product authority
+and guarantees; its administrative protection and independent retention require
+separate qualification.
+Use a dedicated original inventory ref distinct from the reviewed source ref,
+starting at the actual reviewed merge. The custodian pins the concrete Git
+destination association. Inventory publication must not move the source branch
+whose unchanged reviewed head is required for revalidation.
+
 After effects, independently read actual resource UIDs, release identities,
 original journal pin and genesis object version, and operation outcomes. Publish
 the nonsecret observed inventory/receipt only from those facts. Distinguish

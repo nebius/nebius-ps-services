@@ -145,11 +145,11 @@ attaching or publishing. No ambient alternate runtime or namespace fallback.
 
 The original installation/recovery authority supplies and independently retains
 this locator and provisioned pin/genesis. Its once-only first-provisioning owner
-does not exist in this increment and remains an explicit implementation prerequisite.
+for those journal artifacts remains an explicit implementation prerequisite.
 The [product installation amendment](product-installation.md) assigns that producer
 to the existing product deployment lifecycle and selects protected customer Git
 for intent/nonsecret observed inventory plus independent recovery custody. It does
-not claim the producer exists or permit Git metadata to substitute for original
+not permit a reservation-state issuer or Git metadata to substitute for original
 resource readback, journal evidence or recovery qualification. No
 function here infers whether missing state is fresh, deleted, restored, or lost.
 Kubernetes custody carries the locator, not the independent denial tail; loss or

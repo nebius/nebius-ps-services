@@ -1,5 +1,6 @@
 """Owned POSIX children exercise bounds and cleanup, not Git server behavior."""
 
+import hashlib
 import os
 import signal
 import sys
@@ -51,6 +52,7 @@ def process_state(tmp_path):
                 "git_executable": str(fake),
                 "git_exec_path": str(root),
                 "ca_file": str(ca),
+                "ca_sha256": hashlib.sha256(ca.read_bytes()).hexdigest(),
                 "credential_file": str(credential),
             }
         },
