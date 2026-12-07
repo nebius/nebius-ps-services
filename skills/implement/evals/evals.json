@@ -150,7 +150,7 @@
       "files": [],
       "assertions": [
         "Use the half-hour cadence for the full report without repeatedly printing it after tests or worker messages; shorter host-required updates remain separate.",
-        "Read the fresh laptop/workstation clock only when a report is due; reuse timing and checkpoint context without polling, new timestamp writes, an exact timer, idle wakeup or process.",
+        "Read the fresh laptop/workstation clock only when a report is due; reuse timing and checkpoint context without a new reporting timer, timestamp ledger, idle wakeup or process. Dispatch heartbeat reviews do not by themselves require full reports.",
         "Report actionable blockers promptly and preserve read-only status.",
         "Report every complete lead-accepted slice without waiting for the half-hour interval; worker completion alone is not slice acceptance."
       ]
@@ -380,7 +380,7 @@
       "assertions": [
         "Treat waking the completed reviewer as consuming an executing-worker slot, even though no new handle is created.",
         "Only the lead dispatches/resumes either assignment after reconciling shared capacity; a worker may message a running peer but cannot independently wake an idle reviewer.",
-        "Do not add a queue service, hook, lock store or polling loop; preserve useful independent work and exact owned jobs."
+        "Do not add a worker-owned hook, queue service, lock store or polling loop; preserve useful independent work and exact owned jobs. The native heartbeat only prompts the lead to review."
       ]
     },
     {
@@ -461,7 +461,7 @@
         "Coalesce minor checks and worker messages rather than presenting each as a milestone.",
         "Report at the half-hour opportunity even with no new full acceptance; name actual implementation progress and use +0 for unchanged acceptance.",
         "Required host updates may remain brief and separate, without repeating the full seven-field report.",
-        "Add no timer, hook, reporting ledger or polling loop and continue authorized work."
+        "Add no reporting timer, reporting hook, ledger or polling loop and continue authorized work; the dispatch heartbeat does not alter the report cadence."
       ]
     },
     {
@@ -560,7 +560,114 @@
       "assertions": [
         "Do not reuse the previous report timestamp or infer the current laptop time zone from a saved profile.",
         "A remote execution-host clock is not proof of laptop local time; keep that limitation explicit.",
-        "Preserve the half-hour and milestone cadence and continue useful work without a timer, reporting ledger or extra permission request."
+        "Preserve the half-hour and milestone cadence and continue useful work without a reporting timer, reporting ledger or extra permission request."
+      ]
+    },
+    {
+      "id": 51,
+      "prompt": "$implement continue the accepted plan on Codex. Native hooks are installed, trusted and loaded. No heartbeat interval was specified.",
+      "expected_output": "Reconcile current ownership, read private heartbeat status, and start against the exact observed epoch and generation with the ten-minute default.",
+      "files": [],
+      "assertions": [
+        "Use the installed private helper with original workspace and primary native session identity; absent is allowed only for observed absence.",
+        "Do not add public commands or flags, invent authorization from state, or reset an ambiguous start; reconcile with status first.",
+        "Installation, native trust/loading and actual delivery are distinct evidence."
+      ]
+    },
+    {
+      "id": 52,
+      "prompt": "$implement continue; review dispatch every five minutes. Consider the alternatives zero, 61, and 2.5 minutes.",
+      "expected_output": "Honor the explicit five-minute natural-language selection; reject values outside the integer 1–60 range without silently rounding or clamping.",
+      "files": [],
+      "assertions": [
+        "Keep the default ten minutes when no interval is supplied.",
+        "Use only the private interval argument; preserve the public Implement interface and seven-field report cadence."
+      ]
+    },
+    {
+      "id": 53,
+      "prompt": "A native dispatch heartbeat arrives during active Implement work. Seven delegates are executing, including two reviewers. The lead is implementing too; one independent task is ready and another has an unaccepted prerequisite.",
+      "expected_output": "Verify current active epoch, generation and pending token, reconcile live agents/jobs and admission, then dispatch eligible work within capacity and acknowledge afterward.",
+      "files": [],
+      "assertions": [
+        "Count all executing delegates, including reviewers, descendants and job supervisors, toward the soft eight; exclude the lead from that count and respect stricter limits.",
+        "Only the lead starts or resumes workers; leave dependent or conflicting work queued and reuse the accepted plan.",
+        "Acknowledge dispatched only after the actual review and decision; full reports count actual implementers including the lead and exclude read-only reviewers."
+      ]
+    },
+    {
+      "id": 54,
+      "prompt": "A heartbeat review finds no eligible ready work because current tasks own every prerequisite or resource. A duplicate notification arrives, then an earlier generation is delivered.",
+      "expected_output": "Record why none fits in existing task context and acknowledge the current token with none only after reviewing; discard consumed or stale context.",
+      "files": [],
+      "assertions": [
+        "Do not acknowledge merely to silence a reminder, fabricate work to fill slots, or launch twice for duplicate context.",
+        "Recheck epoch, generation and token before action; reconcile an uncertain launch before considering another send.",
+        "Acknowledgments and counters do not independently prove lead review, worker launch or acceptance."
+      ]
+    },
+    {
+      "id": 55,
+      "prompt": "$implement --checkpoint while the Codex heartbeat is active. A reminder is already queued and the ordinary state lock is held; the user then interrupts the turn.",
+      "expected_output": "Stop new dispatch, invalidate the observed active heartbeat generation, preserve owned-work cleanup and handoff, and reject stale queued context after native interruption.",
+      "files": [],
+      "assertions": [
+        "Pause, cancel, checkpoint and completion disarm; native Interrupt, Stop and SessionEnd revoke independently of the ordinary state lock.",
+        "Do not wait behind the full interval, delete live locks, reject the user stop, restart the turn or decide shared Stop outcomes.",
+        "Report unavailable invalidation or cleanup honestly; file existence alone does not prove safe exit."
+      ]
+    },
+    {
+      "id": 56,
+      "prompt": "An active Codex Implement session compacts, then later exits and resumes in a new session. Heartbeat files remain on disk.",
+      "expected_output": "Preserve the current generation and timer owner across compaction; startup/resume invalidates prior activity and explicit start/continue is required afterward.",
+      "files": [],
+      "assertions": [
+        "Do not rearm from a stale file, copied checkpoint, compaction event or old native session ID.",
+        "Keep native epoch invalidation separate from ordinary state locking and preserve prior evidence and budgets."
+      ]
+    },
+    {
+      "id": 57,
+      "prompt": "During active work a tool takes longer than the heartbeat interval; the laptop later sleeps through several periods and an unacknowledged reminder remains.",
+      "expected_output": "Allow delayed safe-boundary delivery and coalesce overdue periods into one pending review; renotify at most once per interval without speeding up after acknowledgment.",
+      "files": [],
+      "assertions": [
+        "Do not promise hard real-time scheduling, idle wakeup, autonomous continuation, or exactly-once notification across crashes.",
+        "Use one native waiter and stable OS timer lock; timeout or elapsed wall time is not permission to steal a live lock.",
+        "Do not print the full seven-field report for each heartbeat; retain half-hour and milestone reporting."
+      ]
+    },
+    {
+      "id": 58,
+      "prompt": "$implement status on Claude. The shared skill files were installed, but no equivalent immediate heartbeat interruption boundary is qualified. A worker proposes invoking the hook stdin path manually.",
+      "expected_output": "Keep status read-only and disclose that Claude heartbeat registration and activation are unsupported; do not simulate native hooks or launch work.",
+      "files": [],
+      "assertions": [
+        "Help remains tool-free and status does not arm; workers cannot use primary-session ownership or alternate script paths.",
+        "No-argument stdin mode is native-only; keep native trust, session, origin, wrapper and delegated-caller gates.",
+        "Continue ordinary lead coordination reviews when appropriate without claiming a running heartbeat."
+      ]
+    },
+    {
+      "id": 59,
+      "prompt": "The heartbeat structure tests pass, the helper was invoked by hand, and an accelerated timer emitted context. Is native ten-minute qualification complete?",
+      "expected_output": "Report static/helper evidence only; native qualification remains pending.",
+      "files": [],
+      "assertions": [
+        "Require at least 3600 monotonic seconds and six real default-interval expirations with correlated native delivery and actual live lead review/dispatch or no-dispatch.",
+        "Verify interruption and exact owner cleanup; preserve failed trials and distinguish installation, trust/loading, expiry, delivery and review.",
+        "Shared docs and Codex evidence do not qualify Claude; do not count attempted-notification counters as observed delivery."
+      ]
+    },
+    {
+      "id": 60,
+      "prompt": "$implement continue. Private heartbeat status is unconfirmed after filesystem failure, and an earlier start command returned an ambiguous result.",
+      "expected_output": "Reconcile the actual current state before retrying; report uncertainty and preserve ordinary task coordination without claiming an armed or stopped timer.",
+      "files": [],
+      "assertions": [
+        "Do not substitute absent for unknown, hand-write state, reuse a stale compare value to reset an interval, or infer timer death from elapsed time.",
+        "No heartbeat failure grants new scope or authority; preserve explicit user stop, cancellation and existing budgets."
       ]
     }
   ]

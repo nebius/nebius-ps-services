@@ -122,6 +122,12 @@ uses the injected current-session file. Never write another session's task state
 
 Follow the implementation procedure; checkpoint/continue also load their focused
 handoff reference. The lead reconciles ownership before dispatch or transfer.
+On Codex, explicit start/continue arms the native dispatch heartbeat: ten minutes
+by default, or an explicitly requested integer interval of 1–60 minutes in normal
+language. Read [dispatch heartbeat](references/dispatch-heartbeat.md) for the
+private start, review acknowledgment and stop procedure. This adds no public
+action or flag. Delivery waits for a safe boundary during active work; it never
+wakes an idle conversation. Claude heartbeat activation is unsupported.
 
 ## Idempotency
 
@@ -208,7 +214,8 @@ promptly fill available capacity with useful independent tasks. Do not wait for
 an entire batch or let a blocked queue entry delay unrelated ready work. Serialize
 only actual dependencies, conflicting writes/resources and lead integration.
 Follow the procedure's [dispatch loop](references/implementation-loop.md#dispatch-ready-work).
-Reuse quiescent workers; add no scheduler, polling loop or unnecessary tasks.
+Reuse quiescent workers. The heartbeat prompts a review, never a worker launch;
+add no separate scheduler, busy polling or unnecessary tasks.
 Skills supply on-demand guidance.
 
 ## Boundaries
@@ -234,9 +241,13 @@ Skills supply on-demand guidance.
   PRs, remote merge, release, deployment or cloud changes.
 - Required development checks remain mandatory. Optional unrequested UAT is
   not an added gate; requested live or release proof remains separate.
-- Progress hooks are report-only and may show bounded status at actual session events.
-  They do not reconnect work, launch workers, schedule timers or promise idle wakeups or
-  operating-system popups. Existing authentication and security guards remain enforced.
+- Progress hooks are report-only. The separate Codex heartbeat asks the lead to
+  review dispatch; only the lead may launch work after current ownership and
+  resource checks. Recheck active epoch, generation and pending token before
+  acting; acknowledge only after the actual review. Pause, cancel, checkpoint
+  and completion disarm it. Native lifecycle invalidation preserves user stops;
+  compaction does not rearm it. No idle wakeups or operating-system popups are
+  promised. Existing authentication and security guards remain enforced.
 
 ## Validation and Output
 

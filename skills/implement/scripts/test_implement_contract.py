@@ -22,9 +22,13 @@ class ImplementContractTests(unittest.TestCase):
 
     def test_help_is_report_only(self):
         content = (ROOT / "SKILL.md").read_text()
-        help_body = " ".join(content.split("## Help\n", 1)[1].split("\n## ", 1)[0].split())
+        help_body = " ".join(
+            content.split("## Help\n", 1)[1].split("\n## ", 1)[0].split()
+        )
         self.assertIn("return concise help and stop before", help_body)
-        self.assertIn("help is report-only: do not call any additional tools", help_body)
+        self.assertIn(
+            "help is report-only: do not call any additional tools", help_body
+        )
         self.assertIn("inspect project state, or modify files", help_body)
         self.assertIn("No additional public flags", help_body)
 
@@ -62,9 +66,31 @@ class ImplementContractTests(unittest.TestCase):
         self.assertIn("`status` reports observed progress", content)
         self.assertIn("without starting work", content)
         self.assertIn("exact owned work", content)
-        self.assertIn("schedule timers", content)
         self.assertIn("Progress hooks are report-only", content)
+        self.assertIn("separate Codex heartbeat", content)
         self.assertIn("authentication and security guards remain enforced", content)
+
+    def test_heartbeat_is_private_and_preserves_lifecycle_boundaries(self):
+        content = " ".join(
+            (ROOT / "references/dispatch-heartbeat.md").read_text().split()
+        )
+        for action in (
+            "status",
+            "start --expected-epoch <observed-epoch>",
+            "review-ack --generation <generation> --token <pending-token>",
+            "stop --generation <generation>",
+        ):
+            self.assertIn(action, content)
+        for boundary in (
+            "No public command or flag is added",
+            "only after that review and its dispatch decision",
+            "Compaction leaves the existing generation and timer owner unchanged",
+            "Explicit start/continue is required after startup/resume",
+            "an idle conversation is not woken",
+            "unregistered and unsupported",
+            "A heartbeat review does not by itself require a full report",
+        ):
+            self.assertIn(boundary, content)
 
     def test_bad_public_commands_and_missing_documents_fail(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -95,7 +121,13 @@ class ImplementContractTests(unittest.TestCase):
         self.assertIn("status", combined)
 
     def test_local_markdown_links_resolve(self):
-        for relative in ("SKILL.md", "README.md", "references/implementation-loop.md"):
+        for relative in (
+            "SKILL.md",
+            "README.md",
+            "references/implementation-loop.md",
+            "references/checkpoint-handoff.md",
+            "references/dispatch-heartbeat.md",
+        ):
             path = ROOT / relative
             for target in re.findall(r"\[[^\]]+\]\(([^)]+)\)", path.read_text()):
                 if "://" not in target and not target.startswith("#"):

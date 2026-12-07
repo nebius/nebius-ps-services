@@ -7478,17 +7478,15 @@ the human checkout remains available for independent edits and commits.
   recorded authority and fresh conflict checks; no push/PR/deployment is implied.
   Ordinary-worktree scoped installation requires no archived engine.
 
-- AC-013: During active work, give concise progress at meaningful milestones,
-  every complete lead-accepted slice and on request, using the accepted scope
-  and its existing unit names or IDs. Name
-  the completion boundary; distinguish accepted work from partial work, observed
-  activity, blockers and next action. Small tasks need only a sentence; long
-  active work also gets a report about every 30 minutes since the last full
-  report, at normal execution opportunities. Shorter host updates stay separate.
-  Full reports also show currently executing delegated workers and the configured
-  soft ceiling, using one current status observation and the dispatch counting
-  rule. Exclude the lead and idle/completed handles; label unavailable, partial
-  or stale observations. Unused soft capacity is not guaranteed native capacity.
+- AC-013: Report about every 30 minutes of active work and at meaningful
+  milestones, on request and at handoff; surface blocking help promptly. Use
+  exactly seven concise fields: Done, Number of active workers, Issues at the
+  moment that is being resolved, Issues have been parked for your review later,
+  Current Task, Next Task and Any help from you needed. Done gives cumulative
+  accepted slices and progress since the last report. Count agents actually
+  implementing, including the lead when implementing; exclude read-only helpers.
+  Keep this report count separate from dispatch capacity. Shorter required host
+  updates remain separate; do not repeat full reports after minor checks.
 - AC-014: Reuse the existing private checkpoint and evidence. Establish a known
   count once, then apply accepted changes without duplicate counting. Preserve
   the scope basis, explain scope changes or reopened acceptance, and label stale
@@ -7496,11 +7494,10 @@ the human checkout remains available for independent edits and commits.
 - AC-015: Reporting adds no tracker, files, schema, script, hook, timer, service,
   mandatory percentage, ETA, historical audit or execution gate. Status stays
   read-only; missing counts do not delay useful authorized work.
-- AC-016: Prefix every implementation progress or status report, including brief
-  updates and completion/handoff, with the execution host's current local clock
-  time and time zone, including the UTC offset. Read the clock at report time;
-  do not infer it from the user's location or reuse an earlier report timestamp.
-  If unavailable, label the missing time or zone and continue. Help remains
+- AC-016: Prefix each full progress/status report with Report time and a fresh
+  reading of the user's laptop/workstation date, local time, time zone and UTC
+  offset. If that clock is unavailable, label the limitation; never substitute
+  a remote execution clock or reuse an earlier report timestamp. Help remains
   tool-free after the skill loads.
 - AC-017: Encountered skill, hook or helper defects and missing required steps
   receive causal diagnosis through troubleshoot and source-first repair through
@@ -7531,7 +7528,7 @@ the human checkout remains available for independent edits and commits.
   One lead owns assignments; prevent duplicate active ownership and reconcile
   ambiguous launches before retrying. Missing dependencies or cycles hold the
   affected work while independent ready work in the same slice continues. No queue service,
-  database, new state schema or duplicate full-plan ledger is required. Missing
+  database, new queue schema or duplicate full-plan ledger is required. Missing
   checkpoint access does not block work or authorize a fallback queue file.
 
 - AC-021: Cleanup requires exact registered path/ref identity, ownership,
@@ -7552,9 +7549,31 @@ the human checkout remains available for independent edits and commits.
   exact baseline/candidate/delivery/cleanup identities, not a scheduler or
   duplicate lifecycle database. Status/help remain read-only.
 
+- AC-024: Explicit Implement start/continue on Codex arms a native dispatch
+  heartbeat every ten minutes by default; an explicitly requested integer
+  interval of one through sixty minutes is supported. At each delivered reminder
+  the lead reviews actual tasks, prerequisites, agents/jobs and resources, then
+  dispatches independent ready work within the existing eight executing-delegate
+  soft ceiling and stricter limits. The hook never launches workers or changes
+  authority. Delivery waits for a safe boundary during active work; idle turns
+  are not restarted. Progress reporting retains its separate cadence.
+- AC-025: Use one native one-shot asynchronous waiter per session, stable OS
+  locks, one pending generation/token and bounded re-notification. Keep protected
+  heartbeat bookkeeping beside existing session state without copying backlog,
+  prompts or credentials. Require native primary/session/origin binding and
+  reject genuine delegated callers. Timer expiry is distinct from delivery,
+  actual review and dispatch; none of those facts is inferred from another.
+- AC-026: Pause, cancel, checkpoint and completion invalidate heartbeat state.
+  Codex Interrupt, Stop, SessionEnd and startup/resume invalidate stale state
+  without waiting for the timer or ordinary state lock; compaction preserves it.
+  Stale context cannot authorize dispatch. Keep Claude heartbeat registration
+  inactive until an equivalent supported interruption boundary is selected and
+  observed. Install through the scoped owner and qualify at least one hour with
+  six real default-interval expirations, native deliveries and lead reviews.
+
 #### Negative Criteria
 
-- NC-001: No hidden SDLC adapter fallback, copied execution engine or scheduler.
+- NC-001: No hidden SDLC adapter fallback, copied execution engine or separate workflow scheduler.
 - NC-002: No weakened security controls or fabricated product acceptance.
 
 #### Validation Method

@@ -704,6 +704,196 @@ class LocalHookTests(unittest.TestCase):
             (scripts / "implement_local.py").unlink()
             self.denied(PRE.evaluate(payload))
 
+    def heartbeat_fixture(self, action="status", *options):
+        hooks = self.home / "hooks"
+        hooks.mkdir(exist_ok=True)
+        helper = hooks / "implement_dispatch_heartbeat.py"
+        helper.write_text("# installed fixture\n")
+        command = (f"python3 -B {helper} --origin-root {self.project} "
+                   f"--session-id fixture-native {action}" + (" " + " ".join(options) if options else ""))
+        payload = self.payload("Bash", cwd=self.project, values={"command": command})
+        payload.update(session_id="fixture-native", agent_type="root")
+        return helper, payload
+
+    def test_heartbeat_closed_actions_and_primary_native_identity(self):
+        self.complete_root()
+        generation, token = "a" * 32, "b" * 32
+        actions = (
+            ("status",),
+            ("start", "--expected-epoch", "absent", "--expected-generation", "absent"),
+            ("start", "--expected-epoch", generation, "--expected-generation", token, "--interval-minutes", "60"),
+            ("review-ack", "--generation", generation, "--token", token, "--outcome", "dispatched"),
+            ("review-ack", "--generation", generation, "--token", token, "--outcome", "none"),
+            ("stop", "--generation", generation),
+        )
+        for action in actions:
+            with self.subTest(action=action[0]):
+                _, payload = self.heartbeat_fixture(*action)
+                self.assertEqual(PRE.evaluate(payload), {})
+                with mock.patch.dict(os.environ):
+                    os.environ.pop("CODEX_THREAD_ID", None)
+                    os.environ["SKILLS_AGENT"] = "codex"
+                    self.assertEqual(PRE.evaluate(payload), {})
+                for changes in ({"agent_id": "native-worker"}, {"is_subagent": True},
+                                {"subagent_id": "native-worker"}, {"parent_thread_id": "native-parent"},
+                                {"parent_session_id": "native-parent"}, {"role": "worker"},
+                                {"agent_type": "worker"}, {"agent_type": "reviewer"},
+                                {"session_id": "other"}, {"session_id": None}, {"cwd": str(self.task)}):
+                    self.denied(PRE.evaluate({**payload, **changes}))
+                with mock.patch.dict(os.environ, {"CODEX_THREAD_ID": "foreign-native"}):
+                    self.denied(PRE.evaluate(payload))
+                with mock.patch.dict(os.environ):
+                    os.environ.pop("CODEX_THREAD_ID", None)
+                    os.environ["SKILLS_AGENT"] = "claude"
+                    self.denied(PRE.evaluate(payload))
+
+    def test_heartbeat_rejects_wrappers_paths_fake_hook_mode_and_extra_options(self):
+        self.complete_root()
+        helper, payload = self.heartbeat_fixture()
+        command = payload["tool_input"]["command"]
+        invalid = (
+            "env " + command, "bash -c " + repr(command), command + " && echo ok",
+            command.replace(str(helper), "/tmp/implement_dispatch_heartbeat.py"),
+            command.replace(" status", " hook"), command.replace(" status", " --hook"),
+            command.replace(" status", " --test-mode"),
+            command.replace(f"{helper} --origin-root", f"{helper} status --origin-root").removesuffix(" status"),
+            f"python3 -B {helper}", command + " --generation " + "a" * 32,
+            command + " --session-id fixture-native", command + " --unknown value",
+            command + " --origin-root", command.replace("--session-id fixture-native", "--session-id=fixture-native"),
+            command.replace(str(self.project), str(self.root)),
+        )
+        for value in invalid:
+            with self.subTest(command=value):
+                self.denied(PRE.evaluate({**payload, "tool_input": {"command": value}}))
+        for key in ("cwd", "workdir"):
+            self.denied(PRE.evaluate({**payload, "tool_input": {"command": command, key: str(self.task)}}))
+        for spelling in ("implement_dispatch_heartbea\\t.py", "implement_dispatch_\"heartbeat\".py"):
+            disguised = command.replace("implement_dispatch_heartbeat.py", spelling)
+            self.denied(PRE.evaluate({**payload, "agent_id": "native-worker", "tool_input": {"command": disguised}}))
+        replacement = helper.with_name("replacement.py")
+        helper.rename(replacement)
+        helper.symlink_to(replacement)
+        self.denied(PRE.evaluate(payload))
+
+    def test_heartbeat_rejects_absolute_python_named_wrapper(self):
+        self.complete_root()
+        _, payload = self.heartbeat_fixture()
+        wrapper = self.root / "python3"
+        wrapper.write_text("#!/bin/sh\nexit 0\n")
+        wrapper.chmod(0o700)
+        command = payload["tool_input"]["command"]
+        for interpreter in (sys.executable, str(Path(sys.executable).resolve())):
+            self.assertEqual(PRE.evaluate({**payload, "tool_input": {
+                "command": command.replace("python3 ", interpreter + " ", 1),
+            }}), {})
+        self.denied(PRE.evaluate({**payload, "tool_input": {
+            "command": command.replace("python3 ", str(wrapper) + " ", 1),
+        }}))
+
+    def test_heartbeat_source_inspection_does_not_invoke_its_owner(self):
+        self.complete_root()
+        binary = self.root / "bin"
+        binary.mkdir()
+        wrapper = binary / "sed"
+        wrapper.write_text("#!/bin/sh\nexit 0\n")
+        wrapper.chmod(0o700)
+        for name in ("implement_dispatch_heartbeat_state.py.template", "implement_dispatch_heartbeat.py"):
+            source = self.project / name
+            source.write_text("# source fixture\n")
+            command = f"sed -n '1,150p' {source}"
+            payload = self.payload("Bash", cwd=self.project, values={"command": command})
+            payload.update(session_id="fixture-native", agent_type="root")
+            with self.subTest(name=name):
+                self.assertEqual(PRE.evaluate(payload), {})
+                self.assertEqual(PRE.evaluate({**payload, "agent_id": "native-reader"}), {})
+                self.denied(PRE.evaluate({**payload, "tool_input": {
+                    "command": command.replace("sed ", str(wrapper) + " ", 1),
+                }}))
+                with mock.patch.dict(os.environ, {"PATH": str(binary) + os.pathsep + os.environ["PATH"]}):
+                    self.denied(PRE.evaluate(payload))
+                for unsafe in (command + " && python3 " + str(source),
+                               command.replace("'1,150p'", "'1e python3 " + str(source) + "'"),
+                               command.replace("'1,150p'", "'1,201p'")):
+                    self.denied(PRE.evaluate({**payload, "tool_input": {"command": unsafe}}))
+
+    def test_heartbeat_inspection_keeps_existing_reviewer_path_scope(self):
+        self.end_stage()
+        self.native_stage("reviewer", self.task, identifier="review")
+        source = self.task / "src/implement_dispatch_heartbeat.py"
+        source.write_text("# candidate source\n")
+        payload = self.payload("Bash", cwd=self.task, values={"command": f"sed -n '1,150p' {source}"})
+        payload.update(agent_id="native-reviewer", agent_type="reviewer")
+        self.assertEqual(PRE.evaluate(payload), {})
+        foreign = self.project / "implement_dispatch_heartbeat.py"
+        foreign.write_text("# outside candidate\n")
+        self.denied(PRE.evaluate({**payload, "tool_input": {"command": f"sed -n '1,150p' {foreign}"}}))
+
+    def test_heartbeat_opaque_python_log_filter_remains_unsupported(self):
+        self.complete_root()
+        command = """python3 -I -B - <<'PY'
+import json,pathlib
+p=pathlib.Path('/PRIVATE/EXACT-TRIAL-ROLLOUT.jsonl')
+for n,line in enumerate(p.read_text().splitlines(),1):
+ r=json.loads(line);q=r.get('payload',{});t=q.get('type');item=q.get('item',{})
+ if t in ['task_started','turn_aborted','task_complete']:
+  print(n,json.dumps(r))
+ elif t=='item_completed' and item.get('type')=='CommandExecution' and 'implement_dispatch_heartbeat.py' in str(item.get('command')):
+  print(n,json.dumps({'timestamp':r['timestamp'],'command':item['command'],'status':item.get('status')}))
+PY
+"""
+        payload = self.payload("Bash", cwd=self.project, values={"command": command})
+        payload.update(agent_id="native-reviewer", agent_type="reviewer")
+        self.denied(PRE.evaluate(payload))
+
+    def test_heartbeat_rejects_path_shadowed_python(self):
+        self.complete_root()
+        _, payload = self.heartbeat_fixture()
+        binary = self.root / "bin"
+        binary.mkdir()
+        wrapper = binary / "python3"
+        wrapper.write_text("#!/bin/sh\nexit 0\n")
+        wrapper.chmod(0o700)
+        with mock.patch.dict(os.environ, {"PATH": str(binary) + os.pathsep + os.environ["PATH"]}):
+            self.denied(PRE.evaluate(payload))
+            command = payload["tool_input"]["command"]
+            self.assertEqual(PRE.evaluate({**payload, "tool_input": {
+                "command": command.replace("python3 ", str(Path(sys.executable).resolve()) + " ", 1),
+            }}), {})
+
+    def test_heartbeat_rejects_malformed_action_selectors(self):
+        self.complete_root()
+        generation, token = "a" * 32, "b" * 32
+        invalid = (
+            ("start", "--expected-epoch", "absent"),
+            ("start", "--expected-epoch", "absent", "--expected-generation", "bad"),
+            *( ("start", "--expected-epoch", "absent", "--expected-generation", "absent", "--interval-minutes", interval)
+               for interval in ("0", "61", "1.5", "-1", "01", "true") ),
+            ("stop", "--generation", "absent"),
+            ("stop", "--generation", "A" * 32),
+            ("review-ack", "--generation", generation, "--token", token, "--outcome", "skipped"),
+            ("review-ack", "--generation", generation, "--token", "short", "--outcome", "none"),
+        )
+        for options in invalid:
+            with self.subTest(options=options):
+                _, payload = self.heartbeat_fixture(*options)
+                self.denied(PRE.evaluate(payload))
+
+    def test_heartbeat_checkpoint_prose_is_data_only_for_exact_owned_checkpoint(self):
+        self.complete_root()
+        target = self.checkpoint_fixture()
+        note = "python3 /example/hooks/implement_dispatch_heartbeat.py start; recorded only"
+        body = "from pathlib import Path\nnote = " + repr(note) + "\nPath(" + repr(str(target)) + ").write_text(note)\n"
+        command = self.checkpoint_command(target, body=body)
+        payload = self.payload("Bash", cwd=self.project, values={"command": command})
+        payload.update(session_id="fixture-native", agent_type="root")
+        self.assertEqual(PRE.evaluate(payload), {})
+        self.denied(PRE.evaluate({**payload, "agent_id": "native-worker"}))
+        foreign = target.with_name("implement-dispatch-heartbeat.json")
+        self.denied(PRE.evaluate({**payload, "tool_input": {"command": command.replace(str(target), str(foreign))}}))
+        execution = command.replace("note = ", "import os\nos.system('python3 /example/hooks/implement_dispatch_heartbeat.py status')\nnote = ")
+        self.denied(PRE.evaluate({**payload, "tool_input": {"command": execution}}))
+        self.assertEqual(target.read_text(), "original checkpoint\n")
+
     def test_finite_allocation_uses_only_direct_native_primary_owner(self):
         self.complete_root()
         catalog = self.home / "catalog"

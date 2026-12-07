@@ -45,8 +45,9 @@ Definitions are not executed native or product proof.
 - No specified retry budget: invent no retry count or duration limit.
 - SDLC present: preserve it without loading its loop, artifacts or runtime.
 - Session reporting: report substantial verified milestones and about every
-  30 minutes of active work; coalesce minor checks. No reconnect, timer,
-  idle-wakeup promise or OS popup.
+  30 minutes of active work; coalesce minor checks. Add no reporting timer,
+  reconnect, idle-wakeup promise or OS popup. A dispatch heartbeat alone does
+  not require a full report.
 - Report format: prefix the seven short fields with a fresh laptop/workstation
   date, local time, time zone and UTC offset. Never reuse a prior report's time,
   infer the zone from a profile or mislabel a remote execution clock as laptop
@@ -122,3 +123,32 @@ instruction cases and deterministic structure checks.
 - New session: discover from baseline or linked worktree, verify identity/source,
   reconcile ambiguous tasks and missing evidence without resetting budgets.
 - Help: list --checkpoint and --continue without tools or side effects.
+
+## Native dispatch heartbeat
+
+- Explicit Codex start/continue: reconcile ownership, read private status, then
+  start against its exact epoch/generation. Default to ten minutes; accept an
+  explicitly requested natural-language integer from 1–60 without a public flag.
+- Delivered reminder: require current active epoch/generation/token, inspect live
+  delegates/jobs, prerequisites, conflicting ownership and resource admission,
+  then dispatch useful ready work or identify why none fits. Only afterward
+  acknowledge that token. The hook never dispatches; the lead owns all resumes.
+- Capacity: count all executing delegates toward the soft eight, including
+  reviewers and job supervisors; preserve stricter limits. Full reports count
+  actual implementers including the lead, excluding read-only helpers.
+- Stale or duplicate context: discard revoked generations and consumed tokens;
+  reconcile uncertain launches before sending again. Acknowledgment and counters
+  are not independent evidence of review, dispatch or acceptance.
+- Overdue or unacknowledged review: coalesce missed periods into one pending
+  token; renotify at most once per interval. Acknowledgment does not accelerate
+  notifications or generate a full progress report.
+- Lifecycle: disarm on pause/cancel/checkpoint/completion. Native Interrupt, Stop,
+  SessionEnd and SessionStart startup/resume invalidate independently of the
+  ordinary state lock. Queued context cannot revive work. Compaction preserves
+  the current generation; startup/resume requires explicit start/continue.
+- Trust and host: installation, native trust/loading and delivery are separate.
+  Missing support is explicit; Claude remains unregistered and unsupported.
+  No idle wake, hard real-time deadline, shared Stop decision or hook simulation.
+- Proof: static cases, accelerated timing and manual helper calls do not prove
+  native delivery. Require at least 3,600 monotonic seconds, six real default
+  expirations, correlated delivery/review and interruption/owner cleanup evidence.

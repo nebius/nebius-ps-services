@@ -45,6 +45,21 @@ and independent ready tasks run in parallel. The lead reconciles interrupted
 assignments and changed prerequisites before redispatch; no queue service or
 duplicate plan ledger is needed.
 
+In Codex, explicit start or continue arms a dispatch review every ten minutes by
+default. To select another interval, say, for example, “Review dispatch every
+five minutes” with the Implement request; only integer minutes from 1 to 60 are
+supported. This is not a new command or flag. The native reminder reaches a safe
+boundary during active work and cannot wake an idle conversation. The lead checks
+actual work and capacity, dispatches eligible tasks or identifies why none fit,
+then acknowledges the review. The hook never dispatches workers.
+
+Pause, cancel, checkpoint and completion disarm the heartbeat. Native interruption
+and session lifecycle events invalidate stale state; compaction preserves the
+existing owner. A new or resumed session needs explicit start/continue. Claude
+heartbeat activation is unsupported. Installation, native hook trust and observed
+delivery are separate checks; copying skill files is insufficient. See
+[dispatch heartbeat](references/dispatch-heartbeat.md).
+
 Capture authorized dirty inputs once without staging or changing the human
 checkout. Keep long checks on a separate frozen candidate so implementation can
 continue within the slice. Report which candidate each result covers. After
@@ -80,7 +95,8 @@ invent retry budgets. The separate managed `$worktree` API remains explicit-only
 Implement uses native Git directly. SDLC skills are archived;
 Implement neither invokes them nor modifies historical runtime records. Its
 native scoped local-commit allowance does not authorize publication or deployment.
-Session reporting promises no timers, reconnects, idle wakeups or OS popups.
+Session reporting remains separate from the dispatch heartbeat and promises no
+reconnects, idle wakeups or OS popups.
 
 Each progress report starts with **Report time:** using a fresh laptop/workstation
 date, local time, time zone and UTC offset. Do not reuse an old timestamp or label
@@ -100,7 +116,7 @@ including completed slices and substantial verified chunks, plus on request and
 at handoff. Raise blocking requests for human help promptly. Do not repeat the
 full report after minor checks or worker messages. Routine reports omit extra
 tables, evidence inventories and soft limits unless requested.
-There is no exact timer, new tracker or reporting process. Required host updates
+There is no exact reporting timer, new tracker or reporting process. Required host updates
 remain separate. See the
 [progress rules](references/implementation-loop.md#lightweight-progress).
 

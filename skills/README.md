@@ -57,11 +57,23 @@ changes, local acceptance commits and scoped reinstallation without repeated
 confirmation. All repository edits stay in isolated worktrees; finite commit
 ownership, explicit limits and other action scopes remain enforced.
 
-The session hook is report-only on supported events, with bounded safe text,
+The session reporting hook is report-only on supported events, with bounded safe text,
 staleness checks and sixty-second per-session deduplication. It never reconnects
 a workflow, dispatches work or sends desktop popups. An idle native session has
 no guaranteed message or autonomous wake. The lead continues active work and
 checkpoints interruptions honestly.
+
+Separately, explicit Implement start/continue on Codex arms a native dispatch
+heartbeat at ten minutes by default; a natural-language request may select an
+integer from 1–60 minutes. At an active safe boundary it prompts the lead to
+review live capacity, prerequisites and resource admission, dispatch ready work
+or explain why none fits, then acknowledge the current token. The hook never
+launches workers or wakes an idle conversation. Pause, cancel, checkpoint,
+completion and native interruption disarm it; compaction preserves its owner.
+Claude heartbeat support is unavailable. See the
+[private lead procedure](implement/references/dispatch-heartbeat.md) for native
+trust, start/review/stop and proof boundaries. Full progress reports keep their
+existing cadence and seven fields.
 
 See [Implement](implement/README.md) and
 [historical runner contracts](docs/history/local-runner-contracts.md).
@@ -1633,6 +1645,13 @@ reviewed hook bundles and their shared runtime, and merges their hook
 registrations for Codex. `--agent claude` performs the same operation for Claude.
 Existing explicit hook-only and skill-removal modes remain available.
 
+The Implement heartbeat bundle currently supports Codex only. Selecting that
+bundle for Claude refuses before installation; use a selection without it for
+Claude hook installation. Instruction-only copying does not activate a heartbeat.
+Shared runtime installation includes the canonical context-state helper, so a
+clean scoped installation does not depend on a previous global-context setup or
+register unrelated context hooks.
+
 Combined installation automatically refreshes exact managed registrations,
 including direct commands replaced by the shared runtime and updated matchers.
 It preserves unrelated hooks and settings, backs up changed registration files,
@@ -1845,8 +1864,9 @@ The [Implement coding guidance](implement/references/implementation-loop.md)
 owns ordinary brownfield work. One lead owns scope, optional delegation, checks,
 review, integration and the next increment.
 
-Session reporting is advisory and event-driven, not a minute dispatch timer.
-There are no desktop notifications. Sleep or a closed session interrupts work;
+Session reporting is advisory and separate from the Codex dispatch heartbeat.
+Neither promises idle wakeup or desktop notifications. Sleep or a closed session
+interrupts work;
 continue from the private checkpoint and actual job state. Explicit
 [`nosleep4mac`](nosleep4mac/README.md) remains separate host policy.
 

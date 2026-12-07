@@ -21690,7 +21690,7 @@ Both native workers reported actual scoped execution starts and verified their a
 
 <!-- /FEATURE: FEAT-098 -->
 
-<!-- FEATURE: FEAT-099 reqs=REQ-099 status=ready delivery=not-started priority=P0 version=13 -->
+<!-- FEATURE: FEAT-099 reqs=REQ-099 status=ready delivery=implemented priority=P0 version=15 -->
 ### FEAT-099: Standalone Implement with deletion-independent support
 
 #### Requirements Covered
@@ -21796,8 +21796,9 @@ conflicting resource use, not entire features merely sharing an interface.
 Freeze an agreed interface for independent consumers where useful. Resource
 waits defer only affected launches; eligible light work follows the shared
 classification policy. Wait only for required results or when no useful ready
-work fits, rechecking at the next event or bounded foreground wait. No scheduler,
-queue schema, timer, hook, busy polling or artificial task splitting is added.
+work fits, rechecking at the next event or bounded foreground wait. No external scheduler, duplicate queue ledger, busy polling or artificial task
+splitting is added. The native dispatch heartbeat below adds a review trigger;
+the lead retains every readiness decision and launch.
 The active-session dispatch clarification is selected here; source validation
 and installed behavior are recorded separately after implementation. Skill repairs follow the same isolation boundary. Scoped
 installation recognizes registered worktrees sharing the exact repository and
@@ -21834,56 +21835,21 @@ delivered paths and preserved branch/index before claiming delivery complete;
 retain worktrees and evidence while any part is undelivered. If no delivery was
 authorized, retain the local result and report that boundary.
 
-Progress reporting is an instruction within the existing procedure. At
-start/resume, every complete lead-accepted slice, other meaningful acceptance,
-blocker or scope changes, on request and at handoff, give the known state in
-normally five short lines: Done, Workers, Active, Blockers and Next. Compress a tiny task to one sentence. Sustained active work
-also gets a report about every 30 minutes since the last full report, using
-normal execution opportunities and available timing/checkpoint context. Add no
-polling or timestamp writes solely to track the interval. Shorter host-required
-updates stay separate. Report actionable blockers promptly; no exact interval,
-idle wakeup or new polling loop is promised.
-
-Prefix every progress/status report, including brief host-required updates and
-completion/handoff, with freshly observed execution-host local time and zone;
-for example, `Time: 4:22 AM PST (UTC−08:00)`. Include a numeric UTC offset to
-disambiguate zone abbreviations. Use the local zone label when the host exposes
-one, otherwise the offset alone; never infer an IANA zone from an abbreviation
-or use the user location as the clock authority. A single clock read per report
-is sufficient. If the clock or zone cannot be read, label that field unavailable
-and continue useful work. Help keeps its no-additional-tools boundary.
-
-Use an available host clock command or standard runtime; add no formatter,
-timer or persisted timestamp solely for reporting. Python's
-[local-time conversion](https://docs.python.org/3.12/library/datetime.html#datetime.datetime.astimezone)
-obtains the local time-zone name and offset from the operating system when no
-zone is supplied. Read it at each report so a later zone or daylight-saving
-change is reflected; no guessed offset or stale sample is allowed.
-
-Use the accepted plan's units and scope basis. Count a unit once only after the
-lead accepts its complete criteria at the named local, installed or live boundary.
-Keep partial, review-pending and integration-pending work separate. Later edits
-that invalidate acceptance reopen the unit or require an explicit older-basis
-label; completion is not forced to increase monotonically. Announce changed
-scope before using a new denominator. Unknown totals or activity remain unknown.
-
-Reuse the current private checkpoint's existing IDs, evidence and next steps at
-normal checkpoint boundaries. Establish a missing baseline through bounded reads
-only when useful; do not audit historical engines or create acceptance artifacts
-just to report. Status reads known state without writes or launches. This adds
-no runtime code, state file, schema, hook, timer, process or reporting gate.
-Formatting has a small text cost; zero measurable latency is not claimed.
-
-Full reports include a current worker snapshot, for example
-`Workers: 4 active / 8 soft limit`. Reuse the dispatch counting rule: each
-executing delegated agent, including reviewers, descendants and job supervisors,
-counts once; the lead and idle/completed handles do not count. Use one available
-status read at report time, with an optional nonoverlapping role breakdown.
-Distinguish queued work and lower native/resource limits from the soft ceiling.
-Unknown or partial observation is labeled; older counts include last-observed
-time or age. Never infer activity from allocated handles. Brief host-required
-updates may omit unchanged counts. Help stays tool-free; missing visibility
-adds no gate, polling loop or new artifact.
+Progress reporting remains an instruction within the existing procedure, separate
+from the dispatch heartbeat. Give a concise full report about every 30 minutes
+of active work, at meaningful milestones, on request and at handoff. Prefix it
+with Report time from a fresh laptop/workstation date, local time, zone and UTC
+offset; label unavailable clocks and never relabel a remote execution clock.
+Use exactly Done, Number of active workers, Issues at the moment that is being
+resolved, Issues have been parked for your review later, Current Task, Next Task
+and Any help from you needed. Done states cumulative accepted slices and changes
+since the last report. Preserve the accepted denominator and distinguish partial,
+review-pending and integration-pending work. Count actual implementing agents,
+including the lead when implementing and excluding read-only helpers. This is
+separate from the capacity count of all executing delegates. Do not add soft-limit
+figures, proof inventories or extra tables unless requested. Shorter host updates
+stay separate. Reporting creates no timer, ledger or execution gate; status is
+read-only and help remains tool-free.
 
 Keep one persistent clean Implement baseline branch/worktree. Develop each slice
 in ephemeral candidate and worker trees from exact accepted commits; resolve
@@ -21929,6 +21895,83 @@ Required cases include fork/join conflicts, human edits/staging, bad candidate
 validation, ignored and nested content, active owners, source/ref drift and
 interruption at each integration/promotion/cleanup boundary. Native activation
 and real recovery remain unverified until execution provides exact evidence.
+
+#### Native dispatch heartbeat
+
+Implement owns a direct Codex command-hook bundle and a private helper. Explicit
+start/continue arms a ten-minute interval; supported explicit intervals are
+integer minutes from one through sixty. PostToolUse starts a one-shot async
+waiter with a 3,660-second native timeout. Keep it outside the generic host
+adapter, whose bounded subprocess lifetime is unsuitable for this wait. Native
+async output reaches the next safe active model/tool boundary only after the
+waiter exits; it cannot restart an idle conversation. A long tool may delay
+context delivery. Native async-hook slots and the eight-worker ceiling are
+separate limits; lower native/resource limits remain binding.
+
+Use the existing selected-home, native-session and origin-workspace resolver.
+The exact installed CLI has private status, start, review-ack and stop actions;
+these do not extend the public skill interface. For helper execution, the native
+PreToolUse gate rejects all worker indicators, including agent_id, alternate
+helpers, wrappers and identity mismatches. A verified system sed may read bounded
+literal source ranges as data; downstream reviewer and path policies still run.
+That exception grants no helper execution or arbitrary interpreter authority. The helper independently validates installed path and native
+CLI identity. Bind the original workspace; a candidate cwd cannot relocate state.
+Raw state writes receive no generic checkpoint exemption.
+
+Keep protected state and an independent revocation epoch beside the existing
+session checkpoint, plus stable timer/state lock files. No copied queue, prompt,
+credential, intent receipt or execution grant is stored. Use no-follow ownership,
+mode and link checks with atomic updates. Status is read-only and creates nothing.
+A nonblocking OS timer flock admits one waiter; short state-lock sections never
+sleep. Persist one generation/token before output and recheck it immediately
+before emitting fixed additionalContext. The lead checks active state, reconciles
+actual tasks/jobs/resources, dispatches eligible work or explains why none fits,
+then acknowledges that exact generation/token. Pending state is not proof of
+review. Re-notify an unacknowledged token at most once per interval; never queue
+catch-up bursts or claim exactly-once delivery across a stdout crash.
+
+Lifecycle invalidation atomically replaces the independent epoch without taking
+the state lock. Active state, output, acknowledgment and status require an exact
+epoch match. Explicit start compares the observed epoch/generation under the
+short state lock and rechecks after publication; it never overwrites an existing
+epoch. Initial creation is exclusive. An interrupted or stale start cannot
+resurrect invalidated work, even when another process holds the state lock.
+Already queued context requires a fresh lead-state check. Filesystem failure or
+native timeout remains unconfirmed invalidation, not proof of cleanup.
+
+Register synchronous Interrupt, Stop and SessionEnd invalidators, and SessionStart
+only for startup/resume. They do not save checkpoints, decide shared Stop outcomes
+or exit the CLI. Compaction preserves active timing. New/resumed sessions require
+explicit Implement continuation and a fresh monotonic deadline; persisted files
+never activate work. Live waits periodically check invalidation without holding
+the state lock. Crashed timers recover only after actual OS-lock release and a
+later native event, never elapsed lease time or a guessed dead PID. Wall-clock
+changes and stalls coalesce overdue reviews. No detached daemon is introduced.
+
+Codex activation is selected first. Claude Stop does not run on ESC interruption;
+keep its heartbeat unregistered until a supported equivalent boundary is selected
+and observed. Shared skill installation may still update Claude guidance. Scoped
+installation preserves unrelated hooks and native trust. Exact source parity,
+fresh-process loading, trust, native delivery and actual dispatch are separate
+proof boundaries; do not assume this thread reloads changed hooks.
+
+Validate duplicate events, clock/stall behavior, crash points, lost acknowledgment,
+held-lock invalidation, stale start/output/ack races, unsafe paths, genuine worker
+denial and unchanged help/status/reporting. Observe an installed fresh Codex
+qualification session for at least 3,600 monotonic seconds and six actual default
+interval expirations, native deliveries and lead reviews. Use a declared harmless
+isolated backlog and independently correlate expiry, delivery, review and
+dispatch/no-dispatch. Accelerated tests remain separate; preserve failed trials
+and verify stop plus exact owned-process cleanup. The evidence below records
+source, installation and native observations separately.
+
+Evidence: [Codex native hooks](https://learn.chatgpt.com/docs/hooks) and
+[Claude native hooks](https://code.claude.com/docs/en/hooks). Baseline event-only
+reminders can leave ready work idle. A synchronous timestamp check cannot expire
+during long active operations; an external scheduler expands authority and
+lifecycle unnecessarily. The native one-shot approach adds the requested reminder
+while retaining deterministic bookkeeping and the existing lead as dispatcher.
+No model, AI framework, cloud service or application stack is added.
 
 #### Selected Option
 
@@ -22211,6 +22254,58 @@ Fresh-session loading, comparative model quality and actual final baseline
 reconciliation have not been exercised by these static/installation checks.
 Clean-runner authentication is unavailable; quality definitions are not execution
 proof. The human checkout remains untouched until the authorized delivery boundary.
+
+#### Native dispatch heartbeat revision evidence
+
+Implemented the direct Codex hook bundle, protected generation/token state,
+independent revocation epoch, one-shot waiter and primary-only helper guard.
+The scoped installer copies the canonical shared state dependency with the
+existing provenance and support-preflight checks. Reporting remains the existing
+half-hour/milestone procedure; the timer only prompts dispatch review.
+
+Focused checks passed: 34 timer/state cases, 15 trusted-runtime cases, five support
+preflight cases, 76 guard cases, nine instruction contracts and six installer
+ownership cases. Two disposable installation trials, scoped Ruff, ShellCheck,
+Bash syntax and whitespace checks passed. Independent source, security,
+installer and guard reviews found no remaining confirmed issue. Portable,
+Codex, Claude and stateful structural checks passed. The 37 trigger and 60 quality
+definitions are definitions, not native model-quality results. Pinned npx
+installation checks covered discovery, copy parity, repeat installation and
+isolation on both hosts without changing the 20 Implement payload files.
+
+Scoped real Codex installation verified 496 skill payload files against source
+bytes and modes. Thirteen flat support/test files matched source bytes and the
+installer's intentional 0644 mode. All prior hook registrations and unrelated
+settings were preserved. Fresh native hook review confirmed trusted loading.
+An already-open coordinator did not load the new registration; its explicit
+start was stopped and ordinary coordination reviews continued. This does not
+claim hot reload or idle wakeups. Claude heartbeat remains unsupported and
+unregistered; comparative isolated native model-quality evaluation remains
+unavailable without its own supported authentication.
+
+An installed default-interval trial observed six actual native reminders and
+six token-bound acknowledgments with fresh agent/resource reviews. Independent
+active observation exceeded 3,600 monotonic seconds. The first review launched
+two genuine independent workers; subsequent reviews found that finite backlog
+exhausted. Worker start, acknowledgment and stop probes were denied before
+execution. Separate accelerated lifecycle observation retained the same pending
+token across repeated reminders and verified normal interruption and exit
+invalidation. Fenced stop, native completion, normal client exit and absence of
+the exact timer owner were independently verified. Failed earlier attempts and
+hash-observation limits remain retained; counters alone are not delivery proof.
+
+The final source-read guard repair was installed after that hour trial; its timer
+bytes were unchanged. A separate final-guard native trial verified primary and
+worker bounded reads, a real reminder, all three worker mutation denials,
+unchanged primary state, actual review acknowledgment and fenced stop. The
+client exited normally, with no remaining timer process or lock holder. An
+initial extra hash-inspection attempt had stopped an earlier trial before start;
+that incomplete trial remains retained. The successful retry also enumerated
+tool metadata: this unnecessary discovery did not alter criterion-relevant
+state or perform any product transition, and is retained as a scope deviation.
+This evidence does not establish every historical FEAT-099 acceptance boundary,
+whole-project delivery, unattended execution or application readiness; delivery
+therefore remains implemented rather than universally verified.
 
 <!-- /FEATURE: FEAT-099 -->
 

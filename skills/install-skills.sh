@@ -51,7 +51,7 @@ if [[ "${1:-}" == "--build-runtime-bundle" ]]; then
 fi
 DEFAULT_SRC_DIR="${SCRIPT_DIR}"
 export SKILLS_INSTALL_PROJECTOR="${SCRIPT_DIR}/global-context-management/scripts"
-HOOK_SUPPORT_FILES=(agent_runtime.py hook_runtime.py trusted_runtime.py task_state_permissions.py git_environment.py)
+HOOK_SUPPORT_FILES=(agent_runtime.py hook_runtime.py trusted_runtime.py task_state_permissions.py git_environment.py global_context_state.py)
 readonly HOOK_SUPPORT_FILES
 
 # Color/style output (auto-disabled for non-interactive terminals or NO_COLOR).
@@ -2479,7 +2479,7 @@ for path in (Path(home), Path(home) / "hooks"):
     if path.exists() and (not path.is_dir() or path.stat().st_uid != os.getuid()
                           or path.stat().st_mode & 0o022):
         raise SystemExit("ERROR: agent home and hooks must be owned directories without group/world write access")
-for name in ("agent_runtime.py", "hook_runtime.py", "trusted_runtime.py", "task_state_permissions.py", "git_environment.py"):
+for name in ("agent_runtime.py", "hook_runtime.py", "trusted_runtime.py", "task_state_permissions.py", "git_environment.py", "global_context_state.py"):
     path = Path(home) / "hooks" / name
     if path.exists() and (not path.is_file() or path.stat().st_uid != os.getuid()
                           or path.stat().st_mode & 0o022):
@@ -2521,6 +2521,15 @@ PY_CHECK
 }
 
 
+hook_support_source() {
+  local support_root="$1" name="$2"
+  if [[ "${name}" == "global_context_state.py" ]]; then
+    printf '%s/../assets/global_context_state.py.template\n' "${support_root}"
+  else
+    printf '%s/%s\n' "${support_root}" "${name}"
+  fi
+}
+
 configure_hook_support() {
   local source="$1" required="${2:-0}" candidate="" name="" complete=0
   HOOK_SUPPORT_ROOT=""
@@ -2528,7 +2537,7 @@ configure_hook_support() {
   for candidate in "${source}" "${source}/.." "${source}/../../.."; do
     complete=1
     for name in "${HOOK_SUPPORT_FILES[@]}"; do
-      if [[ ! -f "${candidate}/global-context-management/scripts/${name}" ]]; then
+      if [[ ! -f "$(hook_support_source "${candidate}/global-context-management/scripts" "${name}")" ]]; then
         complete=0
         break
       fi
@@ -2561,10 +2570,10 @@ sync_hook_support() {
   local agent_home="$1"
   local support_root="${HOOK_SUPPORT_ROOT:-}"
   [[ -n "${support_root}" ]] || return 0
-  local name="" src="" dest="" digest=""
+  local name="" src="" dest="" digest="" source_root="" source_rel=""
   local updated=0 unchanged=0
   for name in "${HOOK_SUPPORT_FILES[@]}"; do
-    src="${support_root}/${name}"
+    src="$(hook_support_source "${support_root}" "${name}")"
     [[ -f "${src}" ]] || { log_error "Missing shared hook dependency: ${name}"; return 1; }
     dest="${agent_home}/hooks/${name}"
     mkdir -p "${agent_home}/hooks"
@@ -2578,7 +2587,9 @@ sync_hook_support() {
       unchanged=$((unchanged + 1))
     fi
     digest="$(hash_file "${src}")"
-    write_hook_file_provenance "${agent_home}" "${name}" "$(hook_source_id "${support_root}")" "${name}" "${digest}" "${digest}"
+    source_root="$(cd "$(dirname "${src}")" && pwd -P)"
+    source_rel="${src##*/}"
+    write_hook_file_provenance "${agent_home}" "${name}" "$(hook_source_id "${source_root}")" "${source_rel}" "${digest}" "${digest}"
   done
   if [[ -n "${HOOK_FILE_STATUS_FILE}" ]]; then
     printf 'FILE\tshared runtime\t%s\t%s\n' "${updated}" "${unchanged}" >> "${HOOK_FILE_STATUS_FILE}"

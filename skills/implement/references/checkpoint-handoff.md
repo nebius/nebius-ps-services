@@ -4,7 +4,9 @@ Use this procedure for `--checkpoint`, `continue`/`--continue`, or preparing to
 exit an active Implement task. Request the checkpoint while the agent is still
 available, wait for its result, then exit/upgrade. The skill cannot intercept
 abrupt termination, exit the CLI for the user, or guarantee storage survives
-host loss. It adds no shutdown hook, daemon or execution engine.
+host loss. Native heartbeat lifecycle hooks only invalidate timer state; they do
+not save a checkpoint, exit the CLI or decide shared Stop outcomes. No daemon or
+execution engine is added.
 
 ## Required reads and ownership
 
@@ -23,8 +25,10 @@ repository changes in owned worktrees and all handoff content outside Git.
 
 ## Checkpoint sequence
 
-1. Stop dispatch and new implementation work. Tell assigned workers to reach a
-   safe boundary and return their exact results and job ownership. Reconcile
+1. Stop dispatch and new implementation work. Disarm the
+   [dispatch heartbeat](dispatch-heartbeat.md) through its fenced stop action;
+   report uncertain invalidation rather than assuming timer cleanup. Tell assigned
+   workers to reach a safe boundary and return their exact results and job ownership. Reconcile
    actual agents and jobs, including children, browsers, containers, monitors
    and remote operations. Use normal owner cleanup; never kill by name, touch
    unrelated processes or repeat uncertain operations merely to simplify exit.
@@ -125,7 +129,10 @@ does not authorize effects beyond the accepted task.
 4. Carry accepted scope, budgets and evidence into the newly injected task-state
    file; never rewrite the old session's state. Continue the existing task, not a
    new plan or reset attempt budget. Reuse valid evidence and dispatch only after
-   the existing Implement checks. No commit or remote authority is added.
+   the existing Implement checks. On Codex, explicitly arm a new heartbeat
+   generation through the private helper after those checks. Startup/resume
+   invalidates prior timing; compaction alone preserves it. Stored handoff or
+   timer files never rearm work. No commit or remote authority is added.
 
 If discovery is unavailable, report it and inspect a user-selected existing
 handoff; never pretend an empty result authorizes a new task. A missing handoff

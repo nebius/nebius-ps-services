@@ -32,3 +32,7 @@ implicit-checkpoint,false,"Write a generic handoff template for a project with n
 concise-seven-field-status,true,"$implement status with completed slices since the last report, active implementers, current and parked issues, current and next tasks, and any help needed."
 refactor-reporting-skill,false,"Refactor the $implement skill progress-report format and reinstall it; this requests a skill edit, not a new implementation workflow."
 timestamped-status,true,"$implement status with the laptop local date, time, time zone and UTC offset measured at reporting time."
+explicit-default-heartbeat,true,$implement continue the accepted plan with the default dispatch heartbeat.
+explicit-heartbeat-interval,true,$implement continue; review ready-task dispatch every five minutes.
+heartbeat-explanation-only,false,Explain how the Implement dispatch heartbeat differs from its progress report; do not start work.
+heartbeat-design-only,false,Design a heartbeat scheduler without implementing or activating it.

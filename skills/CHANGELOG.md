@@ -4,6 +4,20 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Add a Codex native dispatch heartbeat for explicit Implement start/continue:
+  ten minutes by default, with an optional natural-language integer interval of
+  1–60 minutes. Prompt only the lead at active safe boundaries; require current
+  epoch/generation/token checks and an actual dispatch review before acknowledgment.
+  Disarm on pause, cancellation, checkpoint, completion and native interruption;
+  preserve ownership through compaction. Keep the seven-field half-hour/milestone
+  reports, public commands and existing authority unchanged. No idle wakeup or
+  Claude heartbeat support; native delivery qualification remains separate.
+  Include the canonical context-state helper in shared runtime installation and
+  reject conflicting copies before effects, keeping clean scoped installs complete
+  without registering unrelated context hooks.
+  Permit bounded literal source inspection without treating it as heartbeat
+  execution; preserve worker, wrapper and reviewer-path restrictions.
+
 - Accept empty byte literals as inert data in supported quoted Python heredocs
   after AST/token validation. Keep nonempty, combined and dynamic literals
   unsupported and preserve secret, command, native-owner and write-scope checks.

@@ -478,10 +478,12 @@ def _commit_record_write_reason(command, cwd):
 
 def _checkpoint_invocation_projection(payload, command, cwd):
     """Exclude proven checkpoint data from helper guards, not from safety checks."""
-    if "implement-" not in command or "commit_transaction" not in command:
+    if not ("implement_dispatch_heartbeat" in command
+            or ("implement-" in command and "commit_transaction" in command)):
         return command, ()
-    if (payload.get("is_subagent")
-            or str(payload.get("agent_type") or "root").lower() not in {"root", "primary"}):
+    if (any(payload.get(key) for key in ("agent_id", "is_subagent", "subagent_id", "parent_thread_id", "parent_session_id"))
+            or str(payload.get("agent_type") or "root").lower() not in {"root", "primary"}
+            or str(payload.get("role") or "root").lower() not in {"root", "primary"}):
         return command, ()
     try:
         # Trust the interpreter already running this verified hook, not a PATH
@@ -555,6 +557,132 @@ def _implement_command_reason(payload, command, cwd):
     if (not origin or not Path(origin).is_absolute()
             or not cwd.is_relative_to(Path(origin)) or Path(origin).resolve() != Path(origin)):
         return "Implement transaction origin must match the native caller checkout."
+    return None
+
+
+def _heartbeat_literal_inspection(command, words):
+    """Recognize a literal sed projection, without granting workflow access."""
+    if (len(words) != 4 or words[0] not in {"sed", "/usr/bin/sed"} or words[1] != "-n"
+            or any(char in command for char in "$`;|&<>()\n\r\0")
+            or words[3].startswith("-") or any(char in words[3] for char in "*?[]{}")):
+        return False
+    match = re.fullmatch(r"([1-9][0-9]{0,5})(?:,([1-9][0-9]{0,5}))?p", words[2])
+    if match is None or not int(match[1]) <= int(match[2] or match[1]) < int(match[1]) + 200:
+        return False
+    try:
+        import shutil
+        executable = shutil.which(words[0])
+        expected = Path("/usr/bin/sed").resolve(strict=True)
+        info = expected.stat()
+        return (executable is not None and Path(executable).is_absolute()
+                and Path(executable).resolve(strict=True) == expected
+                and stat.S_ISREG(info.st_mode) and info.st_uid == 0
+                and not info.st_mode & 0o022 and bool(info.st_mode & 0o111))
+    except (OSError, ValueError):
+        return False
+
+
+def _implement_heartbeat_reason(payload, command, cwd):
+    """Admit only the installed primary-session heartbeat's closed CLI surface."""
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return ("Implement heartbeat commands must be direct and unambiguous."
+                if "implement_dispatch_heartbeat" in command else None)
+    if "implement_dispatch_heartbeat" not in command and not any("implement_dispatch_heartbeat" in word for word in words):
+        return None
+    if _heartbeat_literal_inspection(command, words):
+        return None
+    from agent_runtime import agent_home, agent_name, native_session_id
+    if (agent_name() != "codex" or os.environ.get("SKILLS_AGENT", "codex") != "codex"
+            or any(payload.get(key) for key in ("agent_id", "is_subagent", "subagent_id", "parent_thread_id", "parent_session_id"))
+            or str(payload.get("agent_type") or "root").lower() not in {"root", "primary"}
+            or str(payload.get("role") or "root").lower() not in {"root", "primary"}
+            or any(char in command for char in (";", "|", "&", "\n", "`", "$", ">", "<"))):
+        return "Only the native Codex primary may invoke the direct Implement heartbeat."
+    if len(words) > 1 and words[1] == "-B":
+        words = [words[0], *words[2:]]
+    expected = agent_home("codex") / "hooks/implement_dispatch_heartbeat.py"
+    try:
+        info = expected.lstat()
+        safe_entry = (stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid()
+                      and info.st_nlink == 1 and not info.st_mode & 0o022
+                      and expected.resolve(strict=True) == expected)
+    except OSError:
+        safe_entry = False
+    if (len(words) < 3 or not safe_entry or words[1] != str(expected)
+            or re.fullmatch(r"python(?:[0-9]+(?:\.[0-9]+)*)?", Path(words[0]).name) is None):
+        return "Use the canonical installed Implement heartbeat helper directly."
+    try:
+        import shutil
+        # Use the same trusted interpreter identity and ownership boundary as
+        # checkpoint data projection. A Python-looking basename is not proof:
+        # an absolute wrapper or a PATH shadow must never receive this route.
+        python = Path(sys.executable).resolve(strict=True)
+        info = python.stat()
+        selected = (words[0] if Path(words[0]).is_absolute()
+                    else shutil.which(words[0]) if Path(words[0]).name == words[0] else None)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid not in {0, os.getuid()}
+                or info.st_mode & 0o022 or not info.st_mode & 0o111
+                or not selected or not Path(selected).is_absolute()
+                or Path(selected).resolve(strict=True) != python):
+            return "Implement heartbeat requires the verified native hook interpreter."
+    except (OSError, ValueError):
+        return "Implement heartbeat interpreter could not be verified."
+    required = {
+        "status": set(),
+        "start": {"--expected-epoch", "--expected-generation"},
+        "review-ack": {"--generation", "--token", "--outcome"},
+        "stop": {"--generation"},
+    }
+    if len(words) < 7 or words[2] != "--origin-root" or words[4] != "--session-id":
+        return "Implement heartbeat requires origin and session options before its action."
+    action = words[6]
+    if action not in required:
+        return "Unsupported Implement heartbeat action."
+    needed = required[action] | {"--origin-root", "--session-id"}
+    permitted = needed | ({"--interval-minutes"} if action == "start" else set())
+    options = {}
+    arguments = words[2:6] + words[7:]
+    if len(arguments) % 2:
+        return "Implement heartbeat requires closed, paired options."
+    for name, value in zip(arguments[::2], arguments[1::2]):
+        if name not in permitted or name in options or not value or value.startswith("--"):
+            return "Implement heartbeat options are unknown, duplicated or malformed."
+        options[name] = value
+    if not needed.issubset(options):
+        return "Implement heartbeat requires its exact identity and action selectors."
+    for name in ("--expected-epoch", "--expected-generation", "--generation", "--token"):
+        if name in options and not (name.startswith("--expected-") and options[name] == "absent"):
+            if re.fullmatch(r"[0-9a-f]{32}", options[name]) is None:
+                return "Implement heartbeat generation and token selectors are invalid."
+    if "--outcome" in options and options["--outcome"] not in {"dispatched", "none"}:
+        return "Implement heartbeat review outcome must be dispatched or none."
+    interval = options.get("--interval-minutes")
+    if interval is not None and (re.fullmatch(r"[1-9][0-9]?", interval) is None or int(interval) > 60):
+        return "Implement heartbeat interval must be an integer from 1 through 60 minutes."
+    session = options["--session-id"]
+    if (re.fullmatch(r"[A-Za-z0-9._-]{1,80}", session) is None or session in {".", ".."}
+            or session != payload.get("session_id") or (native_session_id() and session != native_session_id())):
+        return "Implement heartbeat session must match the native payload and environment."
+    try:
+        support = _load_skill_support(
+            'global-context', __file__, 'worktree/assets/hooks/pre_tool_use_sdlc_policy.py',
+        )
+        state = support["global_context_state"]
+        origin = Path(options["--origin-root"])
+        tool_input = payload.get("tool_input")
+        tool_input = tool_input if isinstance(tool_input, dict) else {}
+        execution = tool_input.get("workdir", tool_input.get("cwd", str(cwd)))
+        if (not isinstance(payload.get("cwd"), str) or not payload["cwd"]
+                or not isinstance(execution, str) or not execution
+                or not origin.is_absolute() or origin.resolve(strict=True) != origin
+                or not origin.is_dir()
+                or Path(state.resolve_root(str(cwd))).resolve() != origin
+                or Path(state.resolve_root(str(resolve_path(execution, cwd)))).resolve() != origin):
+            return "Implement heartbeat origin must match the original native workspace."
+    except (OSError, ValueError, ImportError):
+        return "Implement heartbeat origin could not be verified."
     return None
 
 
@@ -677,6 +805,9 @@ def evaluate(payload: dict[str, Any]) -> dict[str, Any]:
             return deny(reason)
         invocation_command, checkpoint_targets = _checkpoint_invocation_projection(payload, command, cwd)
         reason = _implement_command_reason(payload, invocation_command, cwd)
+        if reason:
+            return deny(reason)
+        reason = _implement_heartbeat_reason(payload, invocation_command, cwd)
         if reason:
             return deny(reason)
         if checkpoint_targets:

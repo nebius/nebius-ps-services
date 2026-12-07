@@ -26,6 +26,12 @@ formal increment contract, engine, database or background scheduler is needed.
    fixes and skill repairs belong in the candidate or assigned worker worktrees,
    never the persistent baseline. Give commands an explicit
    cwd; an inherited tool cwd may still point at the human checkout.
+4. On explicit Codex start/continue, follow the
+   [dispatch heartbeat](dispatch-heartbeat.md) procedure after reconciling task
+   ownership. Arm the current native primary session with the default ten-minute
+   interval, or the user's explicit integer selection from 1–60 minutes. Do not
+   arm for status/help, workers or unsupported hosts; report unavailable setup
+   honestly and retain ordinary coordination-point reviews.
 
 Native worktrees have separate HEADs and indexes but share Git objects and refs.
 Do not alter shared Git configuration, hooks or another branch as an isolation
@@ -125,7 +131,9 @@ until their jobs are demonstrably quiescent.
 
 Revisit it at start/resume, steering, incoming task/review results, integration,
 changed dependencies or resource availability, and before waiting or lengthy
-lead work. These are active-session coordination points, not a polling timer.
+lead work, and on a delivered native heartbeat. Follow
+[dispatch heartbeat](dispatch-heartbeat.md) to reject stale context before this
+review and acknowledge the exact pending token only after the review finishes.
 
 1. Reconcile actual worker and owned-job state. Count executing delegated agents,
    including reviewers, researchers, descendants and workers supervising jobs,
@@ -155,8 +163,9 @@ lead work. These are active-session coordination points, not a polling timer.
 
 Fill eligible capacity, not a quota: do not invent tasks or split cohesive work
 solely to reach eight. Missing delegation means direct lead work. Help and status
-remain read-only; pause/cancel/checkpoint stop new dispatch. No hook, background scheduler,
-idle wakeup or additional resource ledger is introduced.
+remain read-only; pause/cancel/checkpoint stop new dispatch and disarm the
+heartbeat. The native timer emits context only; this lead procedure owns every
+launch. Add no separate scheduler, idle wakeup or additional resource ledger.
 
 For example, contract A precedes API B and UI C; B and C both precede combined
 check D. Independent documentation E can run alongside A. After A is accepted,
@@ -288,6 +297,9 @@ owned scope.
 `--checkpoint` follows that same handoff owner, stops new dispatch and preserves
 verified quiescence, durable evidence and originating session identity. It ends
 with a handoff report, never automatic continuation or CLI exit.
+Disarm the heartbeat before pause, cancel, checkpoint or task completion; a
+stored or already-delivered reminder cannot authorize further work. Native Stop
+invalidation does not change the shared Stop decision or complete the objective.
 
 At final delivery, reuse the user's recorded authority to reconcile the complete
 task-owned delta into the recorded human checkout. Until then, keep all repository
