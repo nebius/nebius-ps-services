@@ -6159,7 +6159,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=25 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=27 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -7234,6 +7234,110 @@ Nebius deployment, physical clone detection, recovery, enrollment, activation,
 admission and complete installation remain open. The preview fixture does not
 qualify a published release. FEAT-017 stays ready with unassessed full delivery;
 S024 and the full accepted implementation objective remain incomplete.
+
+#### Original installation observation selection — 2026-12-07
+
+Add private observe_original_installation using the same protected original
+inputs, actual signature/review verification, exact wheel/sidecar capture and
+transport owners as initialization. It authenticates retained originals itself;
+caller-created observations, matching database state or credentials cannot stand
+in for those inputs. Return bounded nonsecret observation metadata only, with no
+durable success receipt or reusable effect capability.
+
+Observation requires the protected original reservation state already observed
+and the existing local journal locator. Missing local originals fail closed;
+this unit neither reconstructs them nor performs recovery. Verify the exact
+retained observed reservation version and actual Git branch evidence using only
+fetch/local deterministic candidate construction/readback. Do not call the
+reservation issuer, reserve_intent, a witness preparation/transition, Git push,
+locator publication, schema creation or anchor creation on this path.
+
+Require completed exact journal, schema and database witnesses, freshly observed
+original cluster/control Namespace identities, original pin UID/body and exact
+genesis object version. Check current declared target/custody before and after
+bounded operations. A progressed journal head is permitted: this proves original
+lineage, not current-prefix publication, denial completeness or old-writer fencing.
+The existing local locator is only a hint joined to independent retained evidence.
+
+Use the existing fixed SQL observe child: strict captured TLS/SCRAM, bounded
+read-only transaction, foundation lock then exact schema/catalog checks, platform
+lock then original anchor/pin comparison. Preserve enrollment/counters/head and
+all rows. PostgreSQL read-only is a SQL access mode, not zero physical disk writes;
+locks may serialize concurrent product work. Native proof runs with writers
+quiescent; do not classify the observer as non-intervening during a contention
+criterion merely because it sends no DML.
+
+Extract only the common concrete database-lineage reads/custody from the existing
+initializer; keep create/transition methods in its initializer subclass. Share
+capturing of exact database/schema originals where this prevents divergent joins.
+Add a fixed read-only reservation entry with the existing state lock, Git owner
+and witness cleanup. No arbitrary callback, generic executor, optional verified
+record or compatibility shim. Existing initializer behavior remains canonical.
+
+One 420-second aggregate deadline covers verification, captures and reads, with
+the existing tighter target, HTTP, SDK and SQL bounds. Join cancellation and retain
+actual uncertain Git/HTTP/SDK/SQL owners; cleanup uncertainty prevents success.
+Recheck cancellation, original custody and target expiry after cleanup.
+
+The existing initializer is unsuitable as a prerequisite checker because it may
+create missing state. The selected observer reuses its concrete lineage reads,
+while creation and transitions remain initializer-only. Before first enrollment,
+a later lifecycle integration must still recheck original/schema authority inside
+each transaction and before external effects. Observation metadata confers no
+permission and is never accepted as a caller-supplied verified result.
+
+Use genuine producer-created originals for source and ordinary installed trials.
+Require unchanged SQL, protected roots, remote Git refs and object versions during
+successful and failed observation. Cover missing/nonterminal/conflicting records,
+changed identities and artifacts, progressed-state preservation, cancellation,
+deadline and retained uncertain cleanup. Component fixtures establish only their
+explicit prerequisites. Full enrollment and complete installation remain open.
+
+Official behavior rechecked on 2026-12-07: PostgreSQL18
+[read-only transactions](https://www.postgresql.org/docs/18/sql-set-transaction.html)
+restrict SQL effects, while Psycopg3 [transaction contexts](https://www.psycopg.org/psycopg3/docs/basic/transactions.html)
+finish with commit or rollback. [Git fetch](https://git-scm.com/docs/git-fetch)
+changes local objects/refs; the observer has no remote push path. The fixed stack,
+AI behavior and provider selection are unchanged. Existing independent retention,
+trusted-host and namespace-observation limitations remain explicit; no new cloud
+qualification is claimed. FEAT-017 remains ready/unassessed and S024 incomplete.
+
+#### Original installation observation delivery evidence
+
+The private observer now follows the selected existing-state-only path. Shared
+lineage reads and protected database/schema capture remain common with the
+initializer; creation and witness transitions remain initializer-owned. The
+reservation observation path requires the already observed original and has no
+push or preparation branch. Its diagnostic result cannot authorize enrollment.
+
+Focused reservation/database/schema regressions pass 138 unit cases. Genuine
+producer-to-observer qualification passes 23 distinct native cases from source
+and 23 against the ordinary installed wheel across split runs: 15 earlier cases,
+seven remaining cases and one corrected product-return-boundary case per origin.
+This is not a contiguous 23-case suite result. Both origins reject changed or
+missing originals, incomplete retained witnesses, wrong database credentials,
+changed pin/genesis/schema evidence and final custody/deadline failures. Repeated
+observation and a synthetic progressed-state fixture preserve the declared state.
+The latter is preservation evidence only, not enrollment or journal publication.
+
+Snapshots cover six scoped lifecycle tables, migration ledger, schema checksums
+and origin, protected root bytes/modes, remote Git refs and relevant retained
+object versions. They do not cover every application table. Protected bytes stay
+in memory with assertion rewriting disabled. The corrected return test freezes
+its observed process and directory sets at product return, then checks absence,
+unlocked concrete owners and completed cleanup tasks before fixture cleanup or
+event-loop shutdown. Source and installed versions both pass. Independent final
+resource checks find all 22 recorded containers, 17 volumes and 459 directories
+absent; this separate check makes no process, thread or listener claim.
+
+Failed fixture trials and a corrected return-receipt overclaim remain retained;
+none establishes a product defect or repair. Frozen source/test inputs were
+verified unchanged after each qualified run. The ordinary source-distribution
+build and installed-wheel smoke also pass. Local TLS peers, Git, PostgreSQL and
+versioned object storage establish only this bounded native composition. Live
+Kubernetes/Nebius, custodian issuance, independent retention, recovery, first
+enrollment and complete installation remain unqualified. FEAT-017 stays
+ready/unassessed and S024 remains incomplete.
 
 <!-- /FEATURE: FEAT-017 -->
 

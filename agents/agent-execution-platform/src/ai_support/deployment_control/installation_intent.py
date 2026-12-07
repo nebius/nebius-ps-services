@@ -66,7 +66,20 @@ def _reserve(state, git, witness):
     return "observed"
 
 
-def reserve_intent(root, key, *, cancel_event, witness):
+def _observe(state, git, witness):
+    """Existing originals only; never advance local or external state."""
+    require(state.value["phase"] == "observed")
+    witness.ready()
+    head = git.fetch()
+    candidate = git.candidate()
+    require(state.value["candidate_commit"] == candidate)
+    external = witness.read(candidate)
+    require(external is not None and external.phase == "observed")
+    require(git.observed(head, candidate))
+    return "observed"
+
+
+def _consume(root, key, *, cancel_event, witness, observe):
     """Consume preexisting original state; uncertainty never causes another push.
 
     Invoke in an owned blocking thread only if its async caller joins that thread
@@ -84,7 +97,9 @@ def reserve_intent(root, key, *, cancel_event, witness):
                 git = witness._git = InstallationGit(state, cancel_event)
                 git.__enter__()
                 try:
-                    outcome = _reserve(state, git, session)
+                    outcome = (
+                        _observe(state, git, session) if observe else _reserve(state, git, session)
+                    )
                 except WitnessConflict:
                     outcome = (
                         "unknown"
@@ -112,3 +127,17 @@ def reserve_intent(root, key, *, cancel_event, witness):
     return ReservationObservation(
         outcome, state.value["intent"]["operation_id"], state.value["candidate_commit"]
     )
+
+
+def reserve_intent(root, key, *, cancel_event, witness):
+    """Consume existing original dispatch authority; retain uncertain cleanup."""
+    return _consume(root, key, cancel_event=cancel_event, witness=witness, observe=False)
+
+
+def observe_reserved_intent(root, key, *, cancel_event, witness):
+    """Read an already observed reservation; missing state is never repaired.
+
+    The result is observation metadata, not permission for any subsequent effect.
+    The caller must join this blocking operation and retain uncertain cleanup.
+    """
+    return _consume(root, key, cancel_event=cancel_event, witness=witness, observe=True)

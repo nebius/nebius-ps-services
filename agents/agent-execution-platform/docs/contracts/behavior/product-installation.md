@@ -238,6 +238,18 @@ package, live deployment and complete installation are separate proof boundaries
 This step grants no enrollment, recovery authority, configuration activation or
 admission opening. Live deployment and combined acceptance remain pending.
 
+The private [original installation observer](../../development/installation-observation.md)
+reauthenticates those originals and reads existing completed reservation, journal,
+schema and database evidence. It requires the existing protected reservation and
+local locator; it cannot initialize, reconstruct, transition or repair them.
+The fixed SQL observation checks schema provenance before the original platform
+anchor and attachment under their ordered locks. Later counters and audit heads
+are preserved. Original pin UID and exact genesis version remain required.
+Its result is diagnostic metadata, never enrollment or recovery authority.
+Cancellation and cleanup uncertainty withhold success; custody is rechecked after
+owned cleanup. Local Git/workspace writes and SQL locks make this unsuitable as a
+non-intervening observer of concurrent contention, despite its read-only SQL mode.
+
 ## Upgrades, retention and uninstall
 
 The lifecycle compiler computes the union of candidate and required retained

@@ -65,6 +65,10 @@ with the original platform anchor and exact journal attachment. Separate retaine
 authority and dispatch witnesses govern schema and anchor creation. Every anchor
 transaction rechecks authenticated schema provenance and catalog predicates;
 read-only reconciliation preserves progressed state without resending creation.
+The private [original-installation observer](docs/development/installation-observation.md)
+authenticates retained originals and checks existing reservation, journal, schema
+and database lineage through a separate read path. Missing or changed originals
+remain unresolved; successful observation grants no enrollment or activation authority.
 Custodian and recovery-store qualification and combined installation remain
 unfinished; origin admission stays unavailable.
 

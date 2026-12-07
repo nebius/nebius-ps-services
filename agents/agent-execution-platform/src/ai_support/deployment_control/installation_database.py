@@ -58,7 +58,7 @@ def _sql_observation(value):
     return value
 
 
-class _DatabaseInitialization:
+class _DatabaseLineage:
     def __init__(
         self, originals, locator, runtime, witness, directory, cancel, end, *, schema, captured
     ):
@@ -118,18 +118,34 @@ class _DatabaseInitialization:
             and exact.raw == current.raw
         )
 
-    def transition(self, current, phase):
+    def observe_sql(self):
         self.before_effect()
-        return self.record.transition(current, phase)
+        self.completed()
+        return self._run_sql("observe", schema=False)
 
-    def sql(self, mode):
+    def completed(self):
+        for record in (self.schema_record, self.record):
+            current = record.read()
+            require(current is not None and current.phase == "complete")
+
+    async def observe(self):
+        journal = self.journal
+        await journal.target_observation()
         self.before_effect()
-        completed = self.schema_record.read()
-        require(completed is not None and completed.phase == "complete")
-        return self._run_sql(mode, schema=False)
-
-    def schema_sql(self, mode):
-        return self._run_sql(mode, schema=True)
+        journal.custody = self.owners.http(
+            self.runtime, self.originals.journal.ca, journal.request_gate
+        )
+        await self.owners.resolver._client.__aenter__()
+        await journal.borrow()
+        await journal.threaded(journal.record.ready)
+        await journal.threaded(self.completed)
+        await self.readback()
+        observed = await journal.threaded(self.observe_sql)
+        require(observed.state == "present" and observed.implementation == "binary")
+        require(type(observed.libpq_version) is int and 180000 <= observed.libpq_version < 190000)
+        await self.readback()
+        await journal.threaded(self.completed)
+        return observed
 
     def _run_sql(self, mode, *, schema):
         self.before_effect()
@@ -155,6 +171,21 @@ class _DatabaseInitialization:
             raise InstallationDatabaseCleanupPending(self.owners)
         self.journal.gate()
         return observed
+
+
+class _DatabaseInitialization(_DatabaseLineage):
+    def transition(self, current, phase):
+        self.before_effect()
+        return self.record.transition(current, phase)
+
+    def sql(self, mode):
+        self.before_effect()
+        completed = self.schema_record.read()
+        require(completed is not None and completed.phase == "complete")
+        return self._run_sql(mode, schema=False)
+
+    def schema_sql(self, mode):
+        return self._run_sql(mode, schema=True)
 
     def schema_transition(self, current, phase):
         self.before_effect()
@@ -222,6 +253,42 @@ class _DatabaseInitialization:
         )
 
 
+async def _capture_originals(
+    environment_root,
+    private_directory,
+    runtime,
+    witness,
+    original_inputs,
+    selection,
+    review_inputs,
+    verifier,
+    cancel_event,
+    end,
+):
+    originals, original, selection = _load(
+        environment_root, runtime, witness, original_inputs, selection, review_inputs, verifier
+    )
+    schema = _load_schema(originals)
+    _private_directory(private_directory)
+    capture_cancel = Event()
+    captured = await _joined(
+        asyncio.to_thread(
+            capture_application_migrations,
+            original,
+            selection,
+            schema.value["migration_artifact_id"],
+            schema.value["wheel_artifact_id"],
+            verifier.cosign_path,
+            cancel_event=capture_cancel,
+        ),
+        cancel_event,
+        end,
+        capture_cancel,
+    )
+    schema.recheck()
+    return originals, original, selection, schema, captured
+
+
 async def initialize_original_database(
     *,
     environment_root: Path,
@@ -242,27 +309,18 @@ async def initialize_original_database(
     try:
         check_cancelled(cancel_event)
         end = monotonic() + 420
-        originals, original, selection = _load(
-            environment_root, runtime, witness, original_inputs, selection, review_inputs, verifier
-        )
-        schema = _load_schema(originals)
-        _private_directory(private_directory)
-        capture_cancel = Event()
-        captured = await _joined(
-            asyncio.to_thread(
-                capture_application_migrations,
-                original,
-                selection,
-                schema.value["migration_artifact_id"],
-                schema.value["wheel_artifact_id"],
-                verifier.cosign_path,
-                cancel_event=capture_cancel,
-            ),
+        originals, original, selection, schema, captured = await _capture_originals(
+            environment_root,
+            private_directory,
+            runtime,
+            witness,
+            original_inputs,
+            selection,
+            review_inputs,
+            verifier,
             cancel_event,
             end,
-            capture_cancel,
         )
-        schema.recheck()
         journal_directory = private_directory / "journal"
         journal_directory.mkdir(mode=0o700)
         # Await the real public journal initializer under its tighter internal

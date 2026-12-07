@@ -8,6 +8,10 @@ exact original journal in that transaction. Schema and anchor creation have
 separate retained dispatch permissions. It has no public command or HTTP route and grants
 no enrollment, configuration activation, recovery or admission opening.
 
+Use the separate [original-installation observer](installation-observation.md)
+when only existing lineage may be read. The initializer can create missing
+predecessor state within its authority; it is not the observation entry point.
+
 ## Original custody and connection
 
 The same entrusted installation/recovery custodian independently retains the

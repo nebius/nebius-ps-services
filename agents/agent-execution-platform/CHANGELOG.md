@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Add private authenticated observation of existing installation lineage, with
+  read-only reservation and SQL paths, exact retained witness/pin/genesis joins
+  and final custody checks after cleanup. Missing originals are never recreated;
+  observation is diagnostic and grants no enrollment or activation authority.
+
 - Compose authenticated fresh application-schema creation before original anchor
   initialization, with separate custodian authority, retained one-use dispatch,
   exact migration checksums/provenance and fresh catalog verification. Dispatched
