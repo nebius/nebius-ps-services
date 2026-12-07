@@ -1415,7 +1415,7 @@
     {
       "active": "contracts/behavior/product-installation.md",
       "origin": "Selected combined product installation contract; private external dispatch witness implemented and tested against installed local fixtures. Original issuance, combined delivery and provider qualification remain open.",
-      "active_sha256": "f7fe1c9570a51d1dadacb161230a8eee20b3d4de76c9162b608533f6ac57a578"
+      "active_sha256": "c92558606d0a8c2a5005d5e32b05899e818962a30ae9576216f5aab1584ee4a9"
     },
     {
       "active": "contracts/research/product-installation-2026-12-05.md",
@@ -1634,7 +1634,7 @@
     ]
   },
   "canonical_pair": {
-    "docs/design.md": "c7d7b88e3917390916d922d40a04a951e73a2769b00b018261444de522c7bf69",
+    "docs/design.md": "ebd10d94ab04716066fd8b8c5451cb3b536cc8f78953818ba4b1c0de26419804",
     "docs/requirements.md": "005fb8be49aa518bc9dacb0ffab324392630d7dc9a81beb2d5a6e4369701c9b2"
   }
 }

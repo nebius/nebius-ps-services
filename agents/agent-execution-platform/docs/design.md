@@ -6161,7 +6161,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=11 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=13 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -6288,9 +6288,9 @@ interruption and upgrade without cxcli. No whole-slice delivery status advances.
 Select a private lifecycle-owned smart-HTTPS Git reservation consumer with an
 explicit `--force-with-lease=ref:expected` and atomic single-ref update. Preserve
 one deterministic SHA-1 commit, exact parent and canonical nonsecret intent.
-Its physical key is SHA256 of canonical `[cluster_uid, release_namespace,
-release_name]`; `cluster_uid` is the independently established immutable cluster
-identity. The original protected bootstrap record immutably binds repository,
+Its installation-domain key is SHA256 of canonical `[cluster_uid,
+release_namespace, release_name]`; the namespace-identity convention below
+specifies `cluster_uid` without asserting physical-cluster uniqueness. The original protected bootstrap record immutably binds repository,
 ref, inventory prefix, source/release/configuration, owner and recovery references.
 It is separate from task publication grants and runtime repository credentials.
 
@@ -6478,6 +6478,86 @@ establish hosted repository qualification, authenticity of every referenced rele
 qualification artifact, approved original bootstrap issuance, immutable target or
 recovery binding, installation, activation or runtime qualification. FEAT-017 and
 S024 remain incomplete.
+
+#### Existing installation-target observation — 2026-12-06
+
+Select a private authenticated observer of existing target identities. Represent
+`cluster_uid` by the original `kube-system` Namespace UID as an explicit
+installation-domain convention. Record the separately pinned original control
+Namespace UID. Kubernetes assigns UIDs to object lifetimes, not physical clusters:
+cloned or restored state may retain both UIDs, and changed UIDs mean a continuity
+discontinuity, never permission to declare a new installation.
+
+Consume a closed protected expectation document containing the exact HTTPS API
+origin, independent CA digest, deployment/environment identities, finite expiry,
+and both namespace names and distinct original UIDs. The system namespace name is fixed;
+the distinct control namespace must equal the runtime namespace. Runtime CA and
+rotating token references remain deployment-owned. Validate selectors, endpoint,
+expiry and a single captured CA against its independent digest before network
+I/O. Protected file ownership establishes input custody, not approval. This
+observer neither discovers replacement originals nor authenticates the human or
+platform decision selecting those bindings.
+
+Reuse the existing bounded Kubernetes reader with fixed GET routes, current reads
+without resource-version query selectors, explicit CA trust, disabled environment
+proxies and redirects, per-request token reopening, strict JSON and response,
+request and total elapsed bounds. Observe both namespaces twice and require equal
+name, UID and opaque resource-version observations; reject deletion, missing or
+foreign objects, malformed responses, expiry and changing bindings. Do not compare
+resource versions numerically or claim an atomic cross-object snapshot. Return
+immutable identity observations, expectation/CA digests and bounded timestamps;
+credentials, raw response bodies and authorization grants are absent.
+
+Reuse one concrete asynchronous client cleanup owner for this observer and the
+existing repository-review reader. Preserve the original close task, bounded
+repeated-cancellation handling and sticky uncertainty after failed cleanup.
+Each caller retains its own sanitized cleanup error and actual owner; a completed
+failed close must not be retried into false quiescence. Keep unrelated Kubernetes
+ownership and mutation owners behaviorally unchanged.
+
+The public installation/apply path remains disabled. No namespace, bootstrap Job,
+Git intent, witness, database anchor, InstallationLocator, journal pin or genesis
+is created. The later installation producer must independently authorize target
+and bootstrap selection, join the fixed recovery witness and original journal
+lineage, and establish old-writer exclusion where required. This observation
+cannot replace those owners or authorize recovery/opening.
+
+Validate real authenticated TLS GETs and exact method/path counts; wrong CA/token,
+redirects, authorization denial, absence, replaced/deleting namespaces, changed
+resource versions, oversized/truncated/malformed responses, deadline and repeated
+cancellation. Preserve the repository-reader cleanup regressions after sharing its
+owner. Frozen installed-wheel replay and independent resource cleanup are required
+for component proof. Synthetic fixture identities do not qualify a live cluster
+or original bootstrap authority; FEAT-017 and S024 remain incomplete.
+
+Source basis: Kubernetes [object UIDs](https://kubernetes.io/docs/concepts/overview/working-with-objects/names/)
+and [API resource versions and deletion](https://kubernetes.io/docs/reference/using-api/api-concepts/),
+retrieved 2026-12-06. The installation-domain convention and fail-closed continuity
+handling are product decisions, not Kubernetes guarantees of clone exclusion.
+
+#### Target-observer delivery evidence — 2026-12-06
+
+The private observer, closed original-target expectations and shared asynchronous
+client custody are implemented. Actual CA capture and its digest precede TLS;
+the same bytes establish trust. Equal UIDs for the distinct original namespaces
+were reproduced as an invalid accepted input, then rejected before client creation.
+The final combined target, Kubernetes ownership and repository-reader unit suites
+pass 315 checks, including unchanged cleanup failure custody and final freshness.
+
+Thirty-five source-native target cases pass with authenticated TLS and synthetic
+original pins. The installed source-distribution-derived wheel passes those cases
+plus ten existing Kubernetes/repository-reader TLS regressions: 45 total. All 1,240
+runtime inputs and 311 installed application/deployment package files remain
+unchanged. Independent postflight observes all 47 installed-trial listeners and
+35 protected target directories absent, matching owner cleanup records and an
+absent trial process. Canonical wheel smoke and focused lint pass. Multiple
+queued native cancellations are distinct from the unit cases that interrupt
+asynchronous cleanup. Test expectation alignment preceded the native trials;
+its earlier source and the negative input regression remain retained.
+
+These are component and installed-artifact results. They do not qualify a live
+installation target, platform/bootstrap approval, original journal issuance,
+recovery continuity or whole-system execution. FEAT-017 and S024 remain incomplete.
 
 <!-- /FEATURE: FEAT-017 -->
 

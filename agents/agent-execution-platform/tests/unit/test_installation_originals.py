@@ -32,6 +32,7 @@ from ai_support.deployment_control.installation_verification import (
     ProductPreviewSelection,
     VerifiedInstallationOriginals,
 )
+from ai_support.http_client_custody import AsyncClientOwner
 
 
 @pytest.fixture
@@ -385,7 +386,7 @@ def test_public_wrappers_preserve_client_cleanup_custody(
         assert "private" not in str(caught.value) and args["reader_credential"].decode() not in str(
             caught.value
         )
-        assert repr(retained) == "<PrivateConfigurationReviewClient>"
+        assert repr(retained) == "<PrivateAsyncClient>"
         failed_task = retained.task
         try:
             monkeypatch.setattr(actual_client, "__aexit__", original_close)
@@ -464,7 +465,7 @@ def test_bounded_cleanup_retains_pending_task_and_recovery_joins_it(monkeypatch)
         monkeypatch.setattr(httpx.AsyncClient, "__aexit__", close)
         client = httpx.AsyncClient(trust_env=False)
         await client.__aenter__()
-        retained = reader._ClientOwner(client)
+        retained = AsyncClientOwner(client, cleanup_seconds=reader._CLEANUP_SECONDS)
         assert await retained.close() is False
         pending = retained.task
         assert not pending.done() and not retained.quiet
@@ -495,7 +496,7 @@ def test_failed_actual_pool_close_never_becomes_quiet_by_retrying_empty_pool():
         await client.__aenter__()
         pool = client._transport._pool
         pool._connections.append(connection)
-        retained = reader._ClientOwner(client)
+        retained = AsyncClientOwner(client, cleanup_seconds=reader._CLEANUP_SECONDS)
         try:
             assert await retained.close() is False
             original_task = retained.task
@@ -526,7 +527,7 @@ def test_cancelled_cleanup_task_is_retained_without_restarting_close(monkeypatch
         monkeypatch.setattr(httpx.AsyncClient, "__aexit__", close)
         client = httpx.AsyncClient(trust_env=False)
         await client.__aenter__()
-        retained = reader._ClientOwner(client)
+        retained = AsyncClientOwner(client, cleanup_seconds=reader._CLEANUP_SECONDS)
         try:
             assert await retained.close() is False
             original_task = retained.task

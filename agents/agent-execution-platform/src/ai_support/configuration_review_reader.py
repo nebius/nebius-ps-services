@@ -13,6 +13,7 @@ import httpx
 
 from ai_support import configuration_review as policy
 from ai_support.contracts import canonical_json
+from ai_support.http_client_custody import AsyncClientOwner
 
 _RESPONSE_BYTES = 1024 * 1024
 _CLEANUP_SECONDS = 5
@@ -585,46 +586,6 @@ class ReviewCleanupPending(RuntimeError):
         self.owner = owner
 
 
-class _ClientOwner:
-    def __init__(self, client):
-        self.client, self.task, self.quiet = client, None, False
-
-    def __repr__(self):
-        return "<PrivateConfigurationReviewClient>"
-
-    async def close(self):
-        """Boundedly observe one retained cleanup task; failure stays uncertain."""
-        if self.quiet:
-            return True
-        if self.task is None:
-            # A failed transport close may have detached unresolved connections.
-            # Repeating whole-client cleanup cannot prove those owners stopped.
-            pending = self.client.__aexit__(None, None, None)
-            try:
-                self.task = asyncio.create_task(pending)
-            except BaseException:
-                pending.close()
-                return False
-        until = asyncio.get_running_loop().time() + _CLEANUP_SECONDS
-        cancelled = False
-        while not self.task.done():
-            remaining = until - asyncio.get_running_loop().time()
-            if remaining <= 0:
-                return False
-            try:
-                await asyncio.wait((self.task,), timeout=remaining)
-            except asyncio.CancelledError:
-                cancelled = True
-        try:
-            self.task.result()
-        except BaseException:
-            return False
-        self.quiet = True
-        if cancelled:
-            raise asyncio.CancelledError
-        return True
-
-
 @asynccontextmanager
 async def _connection(inputs, reader_credential, tls_ca_pem):
     if (
@@ -660,7 +621,7 @@ async def _connection(inputs, reader_credential, tls_ca_pem):
             limits=httpx.Limits(max_connections=1, max_keepalive_connections=0),
             headers=headers,
         )
-        owner = _ClientOwner(client)
+        owner = AsyncClientOwner(client, cleanup_seconds=_CLEANUP_SECONDS)
         try:
             await client.__aenter__()
             read = _Read(client, endpoint, deadline)

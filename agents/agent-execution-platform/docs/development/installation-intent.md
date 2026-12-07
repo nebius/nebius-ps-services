@@ -14,8 +14,11 @@ activation or public opening.
 The future installation owner supplies a canonical, owner-only directory with
 the original `<target-key>.json` record and `<target-key>.lock` file. The target
 key is SHA256 of canonical `[cluster_uid, release_namespace, release_name]`.
-The immutable cluster identity must be independently established; a context
-name, API alias or generated request identifier is insufficient. Installation
+The original cluster-domain identity must be independently selected and observed.
+The [target observer](installation-target.md) uses the original `kube-system`
+Namespace UID under the selected installation-domain convention; it does not prove
+physical uniqueness, clone exclusion or bootstrap approval. A context name, API
+alias or generated request identifier is insufficient. Installation
 and operation UUIDs, original UTC timestamp, source/release/configuration
 digests, Helm/Flux owner and recovery references are immutable associations.
 
@@ -28,7 +31,7 @@ rejected; there is no automatic migration or inferred recovery destination.
 local-only path.
 
 The external key is the fixed namespace, `/installation_reservations/` and the
-physical-target key. The deployment owner must independently fix and qualify
+installation-domain key. The deployment owner must independently fix and qualify
 that recovery location. Changing deployment IDs, configuration, credentials,
 bucket or prefix cannot establish another legitimate uniqueness domain.
 Protected file ownership and a private constructor alone do not establish this

@@ -188,6 +188,13 @@ manifest and review scope to agree. Its immutable observations grant no
 installation or runtime authority; original issuance and target/recovery binding
 remain separate prerequisites.
 
+The private [target observer](docs/development/installation-target.md) checks
+the selected API/CA binding and original system and control Namespace identities
+through authenticated Kubernetes reads. It uses the `kube-system` UID as an
+installation-domain convention. Matching identities do not prove a fresh cluster,
+bootstrap approval or recovery authority; replacement and uncertain observations
+refuse without creating resources.
+
 The former standalone foundation/worker charts and private foundation writer have
 been retired. Their focused and native results remain predecessor evidence.
 The current [installation admission](docs/development/foundation-apply.md) refuses

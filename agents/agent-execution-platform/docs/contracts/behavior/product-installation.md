@@ -120,6 +120,14 @@ UID and any pre-existing protected state must be reconciled rather than treated
 as fresh merely because a bootstrap Job was newly delivered. This avoids requiring
 a Job to create its own hosting prerequisites or cxcli to establish authority.
 
+The private [target observer](../../development/installation-target.md) checks
+the independently selected API origin, CA and original Namespace UIDs through
+authenticated reads. Use the original `kube-system` UID as the installation-domain
+identity and retain the control Namespace UID separately. Restored or cloned state
+can preserve these values; matching them is neither physical uniqueness nor
+old-writer exclusion. Missing or changed originals are unresolved continuity, not
+a fresh installation. Observation creates no bootstrap resources or authority.
+
 The existing product deployment lifecycle owns the required once-only installation
 producer; this is a missing implementation boundary, not a new service. Before
 protected initialization/migration/activation effects, reserve the unique

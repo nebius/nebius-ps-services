@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Add a private authenticated installation-target observer with pinned API/CA and
+  original Namespace identities, bounded repeated reads and shared client cleanup
+  custody. Treat the system Namespace UID as an installation-domain convention;
+  no fresh-installation, bootstrap or recovery authority follows from a match.
+
 - Add a private reviewed-original installation preflight that joins actual
   signature and composition verification with independently observed repository
   review. Share the content path with local preview and the comparison rules
