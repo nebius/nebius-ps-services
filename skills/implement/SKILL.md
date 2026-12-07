@@ -166,7 +166,7 @@ for a partial objective.
 
 ## Output Contract
 
-Use the timestamped progress rules below; checkpoint also returns the handoff path,
+Use the concise progress rules below; checkpoint also returns the handoff path,
 observed session identity when available, exit readiness and resume instruction.
 
 ## Delivery
@@ -189,6 +189,14 @@ source-first repair procedure. Repair only in owned worktrees, use `align-skill`
 for skill changes, validate, install through the scoped installer and verify the
 corrected path before resuming. Preserve legitimate guards, evidence and budgets;
 reuse existing authority and coordinate consumers of shared installed code.
+
+Reuse standing user authorization for fixes and behavior changes to Implement
+and other skills owned by the same repository, including their necessary local
+acceptance commits and scoped reinstallation. Keep all repository edits in owned
+isolated worktrees; do not ask again for each skill change or commit already
+covered by that authorization. Follow the procedure's
+[skill maintenance rules](references/implementation-loop.md#standing-skill-maintenance-authority)
+to bind exact scope through the existing commit owner and preserve explicit limits.
 
 Native workers are optional. Reuse existing delegation authority; do not ask
 again when it covers the assignment. Use a default soft ceiling of eight
@@ -237,18 +245,21 @@ checks and outcomes, and any remaining work or limitation. Distinguish worker
 activity from queued work and local verification from installed/native proof.
 A worker report alone is not acceptance; inspect its actual changes and results.
 
-Give brief progress at start/resume, every complete lead-accepted slice, other
-meaningful acceptance, blocker or scope changes, on request, at handoff and about
-every 30 minutes of active work since the last full report. Prefix each report,
-including brief updates and completion, with freshly read host-local clock time
-and time zone, for example `Time: 4:22 AM PST (UTC−08:00)`. Label unavailable
-clock data honestly; do not delay work. Help retains its no-tools exception.
-Normally use **Done, Workers, Active, Blockers, Next**; include the current
-executing-worker count and soft ceiling, following the progress rules below.
-A tiny task needs only a sentence. Reuse the current checkpoint and existing
-evidence, count only complete lead-accepted units at the named proof boundary,
-and label unknown or stale counts. Use normal execution opportunities, not an
-exact timer; shorter host-required updates are separate from this report. Follow the
+Report about every 30 minutes of active work and at meaningful milestones,
+including a complete lead-accepted slice or substantial verified chunk. Also
+report on request and at handoff; promptly surface help needed to unblock work.
+Prefix each report with **Report time:** and a fresh reading of the user's
+laptop/workstation date, local time, time zone and UTC offset. If that clock is
+unavailable, say so; never label a remote execution clock as the laptop clock.
+Then use exactly seven short fields: **Done**, **Number of active workers**,
+**Issues at the moment that is being resolved**, **Issues have been parked for
+your review later**, **Current Task**, **Next Task**, **Any help from you needed**.
+Done gives cumulative accepted slices and progress since the last report,
+distinguishing partial implementation from full acceptance. Count agents actually
+implementing, including the lead when implementing; exclude read-only helpers.
+Keep routine reports concise, with no extra tables, proof inventories or soft-limit
+figures unless requested. Do not repeat them after minor checks or
+worker messages. Required host updates remain separate. Follow the
 [progress rules](references/implementation-loop.md#lightweight-progress).
 Reporting adds no runtime or execution gate; `status` remains read-only.
 

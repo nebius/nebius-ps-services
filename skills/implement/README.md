@@ -60,6 +60,14 @@ align skills with `align-skill`, validate, reinstall through the scoped owner,
 verify the corrected path and resume. Shared installation coordinates affected
 consumers; legitimate guards and failed evidence remain intact.
 
+Standing user permission for same-repository skill maintenance covers fixes,
+behavior changes, necessary local acceptance commits and scoped reinstallation
+without repeated confirmation. Keep all repository edits isolated and bind local
+commits through the existing owner; a spent allowance is never reused or forged.
+Explicit limits and authority for other repositories, application changes and
+external actions remain separate. See
+[standing skill maintenance authority](references/implementation-loop.md#standing-skill-maintenance-authority).
+
 At authorized final delivery, reconcile the accumulated task delta into the
 recorded human checkout. Compare original inputs, accepted work and current
 destination, prepare conflicting merges privately, and preserve concurrent edits,
@@ -74,22 +82,26 @@ Implement neither invokes them nor modifies historical runtime records. Its
 native scoped local-commit allowance does not authorize publication or deployment.
 Session reporting promises no timers, reconnects, idle wakeups or OS popups.
 
-Every progress report starts with freshly read host-local time and zone, such as
-`Time: 4:22 AM PST (UTC−08:00)`, then normally five short lines:
-**Done, Workers, Active, Blockers, Next**. Full reports include a current worker
-snapshot such as `Workers: 4 active / 8 soft limit`; count executing delegated
-agents, including reviewers and job supervisors, once each, excluding the lead
-and idle/completed handles. Label unavailable, partial or stale counts honestly;
-the soft limit does not imply available native or resource capacity.
-Brief updates and completion reports include
-the time too. Unavailable clock data is labeled and does not block work.
-Counts refer to complete accepted plan units and state the local or live proof
-boundary; partial work stays separate. Reports reuse the current private
-checkpoint at every complete lead-accepted slice, other meaningful milestones
-and on request, with unknown or stale
-counts labeled. Sustained active work also gets a report about every 30 minutes
-since the last full report, at normal execution opportunities. There is no exact
-timer, new tracker or reporting process. See the
+Each progress report starts with **Report time:** using a fresh laptop/workstation
+date, local time, time zone and UTC offset. Do not reuse an old timestamp or label
+a remote host's clock as the user's laptop clock; label unavailable data plainly.
+The report then uses seven short fields: **Done**, **Number of active workers**,
+**Issues at the moment that is being resolved**, **Issues have been parked for
+your review later**, **Current Task**, **Next Task**, **Any help from you needed**.
+Done includes cumulative accepted slices and the change since the last report;
+substantial partial work is named without inflating acceptance. The worker count
+includes agents actually implementing, including the lead when implementing,
+whether serially or in parallel. Review-only, idle and completed agents are
+excluded; the dispatch capacity rules still count all executing delegated agents.
+Use `None` for empty issue/help fields and label stale or unknown counts.
+
+Report about every 30 minutes of active work and at meaningful milestones,
+including completed slices and substantial verified chunks, plus on request and
+at handoff. Raise blocking requests for human help promptly. Do not repeat the
+full report after minor checks or worker messages. Routine reports omit extra
+tables, evidence inventories and soft limits unless requested.
+There is no exact timer, new tracker or reporting process. Required host updates
+remain separate. See the
 [progress rules](references/implementation-loop.md#lightweight-progress).
 
 The default verifier in `implement-test/scripts/verify_implement.py` checks the

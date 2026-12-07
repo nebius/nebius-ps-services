@@ -4,6 +4,32 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Accept empty byte literals as inert data in supported quoted Python heredocs
+  after AST/token validation. Keep nonempty, combined and dynamic literals
+  unsupported and preserve secret, command, native-owner and write-scope checks.
+
+- Prefix Implement progress reports with the current laptop/workstation date,
+  local time, time zone and UTC offset. Measure at reporting time, label unavailable
+  clock data honestly and never substitute a remote clock as the laptop clock.
+  Preserve the seven concise fields, half-hour and milestone cadence, and tool-free help.
+
+- Add finite continuation allocations beneath active Implement tasks. Bind
+  genuine current intent, exact parent ownership, contained scope and distinct
+  accepted plans without reopening closed grants or reusing consumed slices.
+  Preserve ordinary commit hooks, one-commit consumption and interrupted-effect
+  reconciliation across new receipts and sessions; keep this a private owner
+  operation. Never reconstruct a missing owner after allocation publication.
+
+- Reuse standing user permission for same-repository skill fixes and behavior
+  changes, including scoped local acceptance commits and reinstallation, without
+  repeated approval requests. Keep repository edits isolated, finite commit
+  ownership intact, and explicit limits and external actions separately scoped.
+
+- Distinguish literal checkpoint prose from Implement transaction execution in
+  both shared hook guards. Bind the narrow quoted-heredoc exception to the
+  existing session-derived task-state file, retain secret and destination
+  checks, and preserve indirect-call and native transaction restrictions.
+
 - Add explicit-only `diskspace-freeup` for macOS and Linux: ranked disk review,
   scoped cleanup of proven disposable storage, current-project/MCP protection,
   preserved task summaries, and exact approval for unique inactive history.
@@ -25,12 +51,15 @@ All notable changes to the reusable Agent Skills are tracked here.
   handoffs, observed host/session IDs, explicit quiescence and evidence recovery.
   Keep help/status read-only and preserve uncommitted isolated work and budgets.
 
-- Include current executing-worker counts and the configured soft limit in
-  Implement progress/status reports. Count reviewers and job supervisors once,
-  exclude the lead and idle handles, and label missing or stale observations.
+- Use seven concise Implement progress fields for accepted slices and change
+  since the last report, active implementers, current and parked issues, current
+  and next tasks, and human help. Report about every 30 minutes and at meaningful
+  milestones, on request and at handoff. Count the implementing lead and delegated
+  implementers; exclude read-only helpers and omit routine evidence inventories.
+  Preserve the separate dispatch ceiling and label missing or stale observations.
   Reuse native status reads; add no reporting service, timer or launch gate.
   Keep starts and resumes, including existing reviewers, with the lead so a
-  worker cannot independently wake another participant outside the shared count.
+  worker cannot independently wake another participant outside the dispatch count.
 
 - Clarify Implement's ready-task dispatch: recheck the existing queue at
   coordination points and before waits, refill useful independent work up to

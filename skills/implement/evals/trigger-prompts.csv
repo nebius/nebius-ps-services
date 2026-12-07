@@ -29,3 +29,6 @@ explicit-worker-count,true,$implement status with the current active worker coun
 explicit-checkpoint,true,"$implement --checkpoint before I exit and upgrade the CLI."
 explicit-new-session,true,"$implement --continue in this project after restarting the session."
 implicit-checkpoint,false,"Write a generic handoff template for a project with no active Implement task."
+concise-seven-field-status,true,"$implement status with completed slices since the last report, active implementers, current and parked issues, current and next tasks, and any help needed."
+refactor-reporting-skill,false,"Refactor the $implement skill progress-report format and reinstall it; this requests a skill edit, not a new implementation workflow."
+timestamped-status,true,"$implement status with the laptop local date, time, time zone and UTC offset measured at reporting time."

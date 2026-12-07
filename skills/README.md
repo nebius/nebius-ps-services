@@ -35,17 +35,27 @@ baseline, then its ephemeral worktrees/branches are safely retired before the
 next slice. Final human delivery and retirement of the task baseline remain
 separate. Unknown data or consumers hold cleanup; other-project work survives.
 
-Implement progress uses fresh host-local time and **Done, Workers, Active, Blockers, Next**, reusing the private
-checkpoint and existing acceptance evidence. Counts identify their scope and
-proof boundary; partial work and unknown totals stay explicit. Reports appear
-at meaningful milestones, on request and about every 30 minutes of active work,
-without a new tracker or runtime.
+Implement progress starts with a fresh laptop/workstation date, local time, time
+zone and UTC offset; unavailable clock data is explicit, and a remote clock is
+never mislabeled as the laptop clock. It then uses seven concise fields: **Done**, **Number of active workers**,
+**Issues at the moment that is being resolved**, **Issues have been parked for your review later**,
+**Current Task**, **Next Task**, and **Any help from you needed**. Done includes
+cumulative accepted slices and progress since the last report; partial work stays
+explicit. Count active implementers, including the lead, and exclude read-only
+helpers. Report at substantial milestones, on request and about every 30 minutes
+of active work. Omit routine proof inventories and soft-limit figures;
+add no tracker or runtime.
 
 Preserve dirty files, staging, branch changes, candidates, acceptance and consumed
 budgets. A one-off handoff first stops the old owner, then records retained
 evidence and outstanding work. Historical databases and journals remain evidence,
 not an automatic fallback. Scoped local slice commits use accepted Implement
 authority; remote publication remains separately authorized.
+
+Reuse standing user permission for same-repository skill fixes and behavior
+changes, local acceptance commits and scoped reinstallation without repeated
+confirmation. All repository edits stay in isolated worktrees; finite commit
+ownership, explicit limits and other action scopes remain enforced.
 
 The session hook is report-only on supported events, with bounded safe text,
 staleness checks and sixty-second per-session deduplication. It never reconnects

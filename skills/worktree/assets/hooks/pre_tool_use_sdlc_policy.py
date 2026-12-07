@@ -121,6 +121,7 @@ _load_skill_support('sdlc-hook-state', __file__, 'worktree/assets/hooks/pre_tool
 
 from lib.sdlc_policy import (  # noqa: E402 — verified bootstrap precedes runtime imports
     allow,
+    checkpoint_write_targets,
     secret_finding,
     dangerous_shell_reason,
     deny,
@@ -475,6 +476,50 @@ def _commit_record_write_reason(command, cwd):
     return None
 
 
+def _checkpoint_invocation_projection(payload, command, cwd):
+    """Exclude proven checkpoint data from helper guards, not from safety checks."""
+    if "implement-" not in command or "commit_transaction" not in command:
+        return command, ()
+    if (payload.get("is_subagent")
+            or str(payload.get("agent_type") or "root").lower() not in {"root", "primary"}):
+        return command, ()
+    try:
+        # Trust the interpreter already running this verified hook, not a PATH
+        # name or another executable with a Python-looking basename. /bin/cat
+        # is the fixed OS binary; neither command needs shell alias resolution.
+        python = Path(sys.executable).resolve(strict=True)
+        for executable, owners in ((python, {0, os.getuid()}), (Path("/bin/cat"), {0})):
+            info = executable.stat()
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid not in owners
+                    or info.st_mode & 0o022 or not info.st_mode & 0o111):
+                return command, ()
+        targets = checkpoint_write_targets(command, python_executable=str(python))
+    except (OSError, ValueError):
+        return command, ()
+    if targets is None:
+        return command, ()
+    from agent_runtime import native_session_id
+    if native_session_id() and native_session_id() != payload.get("session_id"):
+        return command, ()
+    try:
+        support = _load_skill_support(
+            'global-context', __file__, 'worktree/assets/hooks/pre_tool_use_sdlc_policy.py',
+        )
+        state = support["global_context_state"]
+        # These owner functions derive a path only. Never prepare/create/chmod
+        # state from PreToolUse, or take a target from the command as authority.
+        expected = state.state_file_for_payload(state.resolve_root(str(cwd)), payload)
+        if expected is None or targets != (str(expected),) or expected.resolve() != expected:
+            return command, ()
+        info = expected.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                or info.st_nlink != 1 or info.st_mode & 0o077):
+            return command, ()
+        return "checkpoint-data", (expected,)
+    except (OSError, ValueError, ImportError):
+        return command, ()
+
+
 def _implement_command_reason(payload, command, cwd):
     """Classify only the private native Implement commit facade, not arbitrary Python."""
     if "implement-" not in command or "commit_transaction" not in command:
@@ -490,7 +535,7 @@ def _implement_command_reason(payload, command, cwd):
         return "Only the native primary lead may invoke a direct Implement transaction."
     if len(words) > 1 and words[1] == "-B":
         words = [words[0], *words[2:]]
-    actions = {"implement-" + name for name in ("begin", "resume", "register", "merge", "prepare", "execute", "status", "close")}
+    actions = {"implement-" + name for name in ("begin", "allocate", "resume", "register", "merge", "prepare", "execute", "status", "close")}
     if (len(words) < 3 or re.fullmatch(r"python(?:[0-9]+(?:\.[0-9]+)*)?", Path(words[0]).name) is None
             or words[1] != str(expected) or words[2] not in actions or not expected.is_file()
             or expected.is_symlink() or not (expected.parent / "implement_local.py").is_file()):
@@ -514,7 +559,8 @@ def _implement_command_reason(payload, command, cwd):
 
 
 def _evaluate_local(payload: dict[str, Any], context: LocalContext, cwd: Path,
-                    tool_name: str, tool_input: Any, command: str) -> dict[str, Any]:
+                    tool_name: str, tool_input: Any, command: str,
+                    invocation_command: str | None = None) -> dict[str, Any]:
     """No legacy discovery, phase routing, owner subprocess or history logging."""
     primary_lead = (context.role == "root" and context.quiescent and not payload.get("is_subagent")
                     and str(payload.get("agent_type") or "root").lower() in {"root", "primary"})
@@ -555,7 +601,8 @@ def _evaluate_local(payload: dict[str, Any], context: LocalContext, cwd: Path,
             return deny("Local workers cannot start workflows or publish independently.")
         return allow()
     if tool_name == "Bash":
-        if "commit_transaction" in command and "implement-" in command and not primary_lead:
+        invocation = command if invocation_command is None else invocation_command
+        if "commit_transaction" in invocation and "implement-" in invocation and not primary_lead:
             return deny("Implement commits belong to the quiescent native primary lead.")
         reason = _local_shell_reason(context, command, cwd, primary_lead=primary_lead)
         if reason:
@@ -623,20 +670,32 @@ def evaluate(payload: dict[str, Any]) -> dict[str, Any]:
         if any(path.is_relative_to(protected) or path.resolve().is_relative_to(protected) for path in targets):
             return deny("Commit control records are writable only by their canonical transaction owner.")
 
+    invocation_command, checkpoint_targets = command, ()
     if tool_name == "Bash":
         reason = _commit_record_write_reason(command, cwd)
         if reason:
             return deny(reason)
-        reason = _implement_command_reason(payload, command, cwd)
+        invocation_command, checkpoint_targets = _checkpoint_invocation_projection(payload, command, cwd)
+        reason = _implement_command_reason(payload, invocation_command, cwd)
         if reason:
             return deny(reason)
+        if checkpoint_targets:
+            reason = dangerous_shell_reason(command)
+            if reason:
+                return deny(reason)
+            if secret_finding(command):
+                return deny("Blocked: shell command appears to contain a secret.")
 
     try:
         local = local_context(payload.get("cwd") or ".")
     except (LocalContextError, OSError, ValueError):
         return deny("Blocked: retained local workflow state is invalid or stale; preserve it and reconcile with its existing owner.")
     if local is not None:
-        return _evaluate_local(payload, local, cwd, tool_name, tool_input, command)
+        if checkpoint_targets:
+            reason = write_target_reason(local, list(checkpoint_targets))
+            if reason:
+                return deny(reason)
+        return _evaluate_local(payload, local, cwd, tool_name, tool_input, command, invocation_command)
 
     active = None
     try:

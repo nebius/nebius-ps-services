@@ -74,6 +74,10 @@ installed transaction owner binds a genuine root receipt, finite accepted slice
 IDs, exact native worktree/HEAD and file manifests. Scoped acceptance preserves
 unrelated files and index entries, supports exact-parent candidate merges and
 reconciles interrupted attempts. It adds no public command or execution engine.
+The primary lead can allocate a distinct finite follow-up beneath an active
+accepted task, using the same genuine current receipt and contained project
+scope. Immutable child allocations preserve earlier grants and consumed slices;
+they do not reopen closed tasks or authorize unrelated work.
 Retained historical SDLC records keep their admission, branch preparation and
 commit ownership constraints. Archived skills are unavailable in this catalog;
 their absence never authorizes ordinary commits over retained claims. The

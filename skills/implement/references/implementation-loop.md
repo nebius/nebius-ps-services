@@ -230,6 +230,42 @@ authority without repeated permission; preserve failed trials, active mode,
 acceptance criteria, issue budgets and checkpoint compatibility. This adds no
 repair service, hook, installer or second ledger.
 
+### Standing skill maintenance authority
+
+When the user authorizes ongoing fixes and behavior changes to skills in the
+same repository, reuse that permission for Implement and every other skill owned
+by that repository. Verify the canonical source repository identity; an installed
+copy or a similarly named folder does not establish ownership. Keep source,
+documentation, eval and test edits in owned isolated worktrees. Validate and
+reinstall changed skills through the existing scoped installer, coordinate shared
+consumers, verify installed bytes and modes, and observe the changed guidance.
+Do not ask again for each covered fix, behavior change, local acceptance commit
+or reinstallation. A behavior change expressly covered by standing permission
+does not need to be mislabeled as a defect to proceed.
+
+Standing task authorization and finite commit allowances are separate. Use the
+existing commit owner to bind each local skill-maintenance unit to genuine
+recorded root intent, exact paths and a finite allowance. A completed unit does
+not revoke the standing permission; do not treat needing another allowance as
+a reason by itself to request repeated user approval. Never reuse a consumed
+allowance, enlarge an existing grant, fabricate receipts or bypass a denial.
+For an authorized follow-up within an active task's scope, use the commit owner's
+finite continuation allocation with the exact parent and current owner digests,
+genuine current receipt, distinct accepted plan and new finite unit IDs. Retain
+the returned immutable child path; register and accept its exact files through
+the same owner. This is a new bounded allocation, not reuse of the completed
+unit. It cannot widen project scope, capture the human checkout or reopen a
+closed parent. Resume parent ownership before any active child, and close child
+allocations before closing the parent.
+If the supported owner cannot represent already-authorized work, report that
+specific control limitation and preserve the candidate while independent work
+continues; do not claim that the user has withheld permission.
+
+Explicit read-only, no-commit, pause and scope limits still apply. This permission
+does not expand application/backend scope, cover skills in another repository,
+authorize writes to the human checkout, or grant remote publication, deployment,
+IAM or credential changes. Those actions keep their existing authority owners.
+
 ## Continue, report and deliver
 
 Continue until the whole accepted objective is complete or a concrete blocker
@@ -291,62 +327,67 @@ proof separately. Historical SDLC records remain intact and inactive.
 
 ## Lightweight progress
 
-At start/resume, every complete lead-accepted slice, other meaningful acceptance,
-blocker or scope changes, on request and at handoff, report what is known. During
-sustained active work, also report about
-every 30 minutes since the last full report, using normal execution opportunities.
-This is not an exact schedule, idle wakeup or new polling loop. Reuse available
-timing and checkpoint context; do not add polling or writes solely to track the
-interval. Shorter host-required updates remain separate. Report actionable
-blockers promptly rather than waiting for the half-hour interval. Normally use
-five short lines after the time; compress a tiny task to one sentence. For example:
+Report about every 30 minutes of active work since the last full report, at
+meaningful milestones (a complete lead-accepted slice or substantial verified
+chunk), on request and at handoff. Coalesce related small completions; individual
+tests, tool calls and worker messages are not milestones. Promptly surface a
+blocker that needs human help. Required host updates remain separate and brief.
 
-> Time: 4:22 AM PST (UTC−08:00)
-> Done: 3/12 planned slices accepted locally; deployment unverified.
-> Workers: 4 active / 8 soft limit (3 implementing, 1 reviewing); lead excluded.
-> Active: login checks running; settings changes awaiting lead review.
-> Blockers: upload work awaits its API; other tasks can continue.
-> Next: integrate settings, then start the independent profile-list task.
+Start each report with **Report time:** followed by the user's laptop/workstation
+local date, time, time-zone name and UTC offset, measured immediately before the
+report. Read the local clock through an available read-only tool; do not reuse
+the previous report's timestamp or infer the current zone from a profile. If the
+execution host is remote, do not present its clock as the user's laptop clock.
+Label unavailable laptop time or zone explicitly and report known progress
+without guessing or blocking useful work. Help remains tool-free after SKILL.md
+loads; this report rule does not apply to help.
 
-- Prefix every progress/status report, including brief host-required updates,
-  pause/cancel and completion/handoff reports, with the execution host's current
-  local clock time and zone. Read the host clock at report time using an
-  available tool; one fresh sample per report suffices. Include the numeric UTC
-  offset and the host-provided zone label when available; the offset alone is
-  sufficient when no label is exposed. Never infer an IANA zone from an
-  abbreviation, substitute the user's location or reuse a prior report's time.
-  Reflect zone/offset changes from the fresh reading. If the time or zone is
-  unavailable, say so for that field and continue. Add no clock helper or
-  persistent timestamp solely for reporting. Help still calls no tools.
-- Use the accepted plan's units and name the scope basis and proof boundary when
-  first established or changed. Count distinct units only after lead acceptance
-  of their complete criteria. Partial implementation, test totals and worker
-  self-reports do not add completions; no new receipt is required just to report.
-- Reuse existing checkpoint IDs, evidence references and next steps at normal
-  checkpoints. Establish a missing baseline once through bounded reads when
-  useful, then apply accepted changes without recounting history. Do not create
-  a second ledger, report file, schema, script, hook, timer or process.
-- Preserve the denominator until scope changes; explain additions, removals or
-  reopened acceptance. If later edits invalidate a completed unit, reopen it or
-  explicitly label the older evidence basis. If the total is unknown, say
-  "3 slices accepted; total not established." Do not infer the not-started count
-  from the remainder or require a percentage or ETA.
-- Active describes observed running, reviewing or integrating work. Label queued,
-  resource-waiting and stale activity honestly. Report material blockers and the
-  next useful action; missing reporting data is not an execution blocker.
-- Include `Workers: N active / 8 soft limit` in full progress and status reports,
-  using the current configured ceiling and the dispatch loop's counting rule.
-  Take one available worker-status snapshot at report time; count each executing
-  delegated agent once, including reviewers, descendants and workers supervising
-  owned jobs. Exclude the lead and idle/completed handles. A role breakdown is
-  optional when useful and supported; its categories must not double-count.
-  Distinguish queued work and lower native/resource limits from the soft ceiling;
-  the unused portion is not a promise of immediately available capacity. Report
-  zero when verified; if observation is unavailable or incomplete, label the
-  count unknown or partial. A reused older observation must say last observed,
-  with its age or time. Never infer activity from allocated handles or the plan.
-  Missing visibility adds no execution gate or polling loop; brief host-required
-  updates may omit an unchanged count. Help still performs no worker inspection.
-- Status uses the same report without writes, launches or a mandatory historical
-  audit. Do not delay useful authorized work for reporting or weaken acceptance
-  to improve the count. Help still stops before project inspection.
+Then use exactly these seven fields, normally one short line each. Example:
+
+> Report time: 2026-12-06 18:00:00 PST (UTC−08:00), laptop local time.
+>
+> Done: 3/12 slices accepted locally; +1 since last report. Upload API implemented; full slice verification pending.
+> Number of active workers: 3 (lead + 2 parallel implementers).
+> Issues at the moment that is being resolved: Upload retry failure.
+> Issues have been parked for your review later: 1 — retention policy choice.
+> Current Task: Verify upload recovery.
+> Next Task: Connect the upload WebUI.
+> Any help from you needed: None; the policy decision can wait until review.
+
+- **Done:** Give cumulative accepted slices and the change since the previous
+  report, plus one short description of the latest meaningful work. Separate
+  implemented or partially verified work from complete acceptance; do not omit
+  substantial progress merely because no full slice closed. Count distinct
+  accepted plan units once and preserve the denominator. Explain changed scope
+  or reopened acceptance briefly. If a count or prior-report basis is missing,
+  label it unknown or historical; do not invent a percentage or infer how many
+  units are untouched. Include a proof limitation only when it changes the claim.
+- **Number of active workers:** Count agents currently implementing or verifying
+  their assigned implementation, once each, including the lead when doing that
+  work. Count serial and parallel implementers; an optional short breakdown may
+  clarify lead versus delegated work. Exclude review-only/research helpers,
+  queued, idle and completed agents. Use a fresh available observation; label
+  unavailable or stale counts. The dispatch ceiling still counts all executing
+  delegated agents, including reviewers, and excludes the lead; this reporting
+  field does not change launch limits or imply spare capacity.
+- **Issues at the moment that is being resolved:** Name the issue actively under
+  investigation or repair and its effect, or `None`.
+- **Issues have been parked for your review later:** Give a concise count and
+  description of deliberately deferred issues for later human review, or `None`.
+  Keep unresolved acceptance obligations visible; parking does not waive them.
+- **Current Task:** State what is being implemented or verified now. Label work
+  waiting on a dependency as waiting, not running.
+- **Next Task:** Name the next ready implementation task, or its unmet dependency.
+- **Any help from you needed:** State the exact human input, review or action
+  needed and what it blocks; otherwise say `None`. Do not repeat a resolved
+  question or request permission already granted. An urgent blocked decision
+  belongs here rather than only in parked issues.
+
+Omit extra sections, tables, commit hashes, paths, test inventories and soft-limit
+figures from routine reports unless the user requests them or a specific blocker
+needs that detail. Keep the report time to one line and the seven fields concise.
+Use existing timing, checkpoint and evidence context; add no reporting ledger,
+script, timer, hook, background process or polling loop. Missing reporting data
+does not block useful work. Status remains read-only and starts no workers;
+help stops after loading SKILL.md. A final delivery or checkpoint may add its
+required result or handoff link without turning routine progress into a long audit.

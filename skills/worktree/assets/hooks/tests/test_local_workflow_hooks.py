@@ -704,6 +704,196 @@ class LocalHookTests(unittest.TestCase):
             (scripts / "implement_local.py").unlink()
             self.denied(PRE.evaluate(payload))
 
+    def test_finite_allocation_uses_only_direct_native_primary_owner(self):
+        self.complete_root()
+        catalog = self.home / "catalog"
+        scripts = catalog / "commit/scripts"
+        scripts.mkdir(parents=True)
+        helper = scripts / "commit_transaction.py"
+        helper.write_text("# installed fixture\n")
+        (scripts / "implement_local.py").write_text("# complete fixture\n")
+        command = (f"python3 -B {helper} implement-allocate --origin-root {self.project} "
+                   "--session-id fixture-native --task fixture.json --expected-task-sha256 " + "a" * 64
+                   + " --expected-owner-sha256 " + "b" * 64 + " --intent-sha256 " + "c" * 64
+                   + " --plan-sha256 " + "d" * 64 + " --project-scope task --allow-slice followup")
+        payload = self.payload("Bash", cwd=self.project, values={"command": command})
+        payload.update(session_id="fixture-native", agent_type="root")
+        with mock.patch.object(sys.modules["agent_runtime"], "installed_skills_dir", return_value=catalog):
+            self.assertEqual(PRE.evaluate(payload), {})
+            for changes in ({"agent_type": "worker"}, {"is_subagent": True}, {"session_id": "other"}):
+                self.denied(PRE.evaluate({**payload, **changes}))
+            for bad in ("env " + command, command + " && echo ok",
+                        command.replace(str(helper), "/tmp/commit_transaction.py"),
+                        command.replace("implement-allocate", "implement-reopen")):
+                self.denied(PRE.evaluate({**payload, "tool_input": {"command": bad}}))
+
+    def checkpoint_fixture(self):
+        # Independent expected spelling of the path advertised for this fixture
+        # workspace/session; no real native session or task state is modified.
+        workspace_hash = hashlib.sha256(str(self.project).encode()).hexdigest()[:12]
+        target = self.home / "task-state" / ("project-" + workspace_hash) / "fixture-native/current.md"
+        target.parent.mkdir(parents=True, mode=0o700)
+        target.write_text("original checkpoint\n")
+        target.chmod(0o600)
+        return target
+
+    def checkpoint_command(self, target, *, cat=False, body=None):
+        note = "python3 /example/skills/commit/scripts/commit_transaction.py implement-status; recorded only"
+        if cat:
+            return "/bin/cat > " + str(target) + " <<'NOTE'\n" + note + "\nNOTE\n"
+        if body is None:
+            body = (
+                "from pathlib import Path\n"
+                + "note = " + repr(note) + "\n"
+                + "Path(" + repr(str(target)) + ").write_text(note)\n"
+            )
+        return str(Path(sys.executable).resolve()) + " -I -B - <<'NOTE'\n" + body + "NOTE\n"
+
+    def test_inert_checkpoint_helper_text_is_not_an_implement_invocation(self):
+        self.complete_root()
+        target = self.checkpoint_fixture()
+        for retained in (False, True):
+            for cat in (False, True):
+                with self.subTest(retained=retained, cat=cat):
+                    command = self.checkpoint_command(target, cat=cat)
+                    payload = self.payload("Bash", cwd=self.project, values={"command": command})
+                    payload.update(session_id="fixture-native", agent_type="root")
+                    if retained:
+                        self.assertEqual(PRE.evaluate(payload), {})
+                    else:
+                        with (
+                            mock.patch.object(PRE, "local_context", return_value=None),
+                            mock.patch.object(PRE, "load_active_state", return_value=(None, None, {}, None)),
+                        ):
+                            self.assertEqual(PRE.evaluate(payload), {})
+        self.assertEqual(target.read_text(), "original checkpoint\n")
+
+    def test_checkpoint_helper_text_does_not_authorize_other_targets_or_sessions(self):
+        self.complete_root()
+        target = self.checkpoint_fixture()
+        for destination in (self.project / "other.md", target.parent / "other.md",
+                            target.parent.parent / "other-session/current.md",
+                            self.home / "commit-transactions/task.json"):
+            for cat in (False, True):
+                with self.subTest(destination=destination, cat=cat):
+                    payload = self.payload("Bash", cwd=self.project, values={
+                        "command": self.checkpoint_command(destination, cat=cat),
+                    })
+                    payload.update(session_id="fixture-native", agent_type="root")
+                    self.denied(PRE.evaluate(payload))
+        payload = self.payload("Bash", cwd=self.project, values={
+            "command": self.checkpoint_command(target),
+        })
+        for session in (None, "different-session"):
+            self.denied(PRE.evaluate({**payload, "session_id": session}))
+        for identity in ({"is_subagent": True}, {"agent_type": "worker"}):
+            self.denied(PRE.evaluate({**payload, "session_id": "fixture-native", **identity}))
+        target.unlink()
+        target.symlink_to(self.project / "other.md")
+        self.denied(PRE.evaluate({**payload, "session_id": "fixture-native"}))
+
+    def test_checkpoint_accepts_only_closed_literal_writer_variants(self):
+        self.complete_root()
+        target = self.checkpoint_fixture()
+        literal = repr("helper commit_transaction.py implement-status; $inert <data> `text`")
+        bodies = (
+            "import pathlib\npathlib.Path(" + repr(str(target)) + ").write_text(" + literal + ")\n",
+            "from pathlib import Path\nPath(" + repr(str(target)) + ").write_text(" + literal + ", encoding='utf-8')\n",
+        )
+        for body in bodies:
+            payload = self.payload("Bash", cwd=self.project, values={
+                "command": self.checkpoint_command(target, body=body),
+            })
+            payload.update(session_id="fixture-native", agent_type="root")
+            self.assertEqual(PRE.evaluate(payload), {})
+        # A live retained worker prevents Implement publication, not the lead's
+        # current checkpoint. Use the real fixture owner, not a fake role grant.
+        with closing(sqlite3.connect(self.store.path)) as connection, connection:
+            connection.execute("UPDATE operations SET state='unknown' WHERE operation_id='stage'")
+        self.assertFalse(CONTEXT.lookup(self.project).quiescent)
+        self.assertEqual(PRE.evaluate(payload), {})
+
+    def test_checkpoint_python_cannot_import_ambient_shadow_pathlib(self):
+        self.complete_root()
+        target = self.checkpoint_fixture()
+        # Classification must not assume this import is the standard library.
+        # The fixture is never executed; it demonstrates the unsafe lookup site.
+        (self.project / "pathlib.py").write_text("raise AssertionError('ambient import')\n")
+        command = self.checkpoint_command(target).replace(" -I -B", " -B", 1)
+        payload = self.payload("Bash", cwd=self.project, values={"command": command})
+        payload.update(session_id="fixture-native", agent_type="root")
+        self.denied(PRE.evaluate(payload))
+
+    def test_checkpoint_does_not_trust_workspace_wrappers_or_path_names(self):
+        self.complete_root()
+        target = self.checkpoint_fixture()
+        for name in ("python3", "cat"):
+            wrapper = self.project / name
+            wrapper.write_text("#!/bin/sh\nexit 97\n")
+            wrapper.chmod(0o700)
+        # These are classifier inputs only: neither wrapper is ever launched.
+        python = self.checkpoint_command(target)
+        cat = self.checkpoint_command(target, cat=True)
+        trusted_python = str(Path(sys.executable).resolve())
+        commands = (
+            python.replace(trusted_python, "python3", 1),
+            python.replace(trusted_python, str(self.project / "python3"), 1),
+            cat.replace("/bin/cat >", "cat >", 1),
+            cat.replace("/bin/cat >", str(self.project / "cat") + " >", 1),
+        )
+        with mock.patch.dict(os.environ, {"PATH": str(self.project) + os.pathsep + os.environ["PATH"]}):
+            for command in commands:
+                with self.subTest(executable=command.split()[0]):
+                    payload = self.payload("Bash", cwd=self.project, values={"command": command})
+                    payload.update(session_id="fixture-native", agent_type="root")
+                    result = PRE.evaluate(payload)
+                    self.assertEqual(result.get("hookSpecificOutput", {}).get("permissionDecision"), "deny")
+
+    def test_checkpoint_subset_does_not_hide_indirect_execution(self):
+        self.complete_root()
+        target = self.checkpoint_fixture()
+        literal = repr("python3 /example/commit_transaction.py implement-status")
+        bodies = (
+            "import subprocess\nsubprocess.run(" + literal + ", shell=True)\n",
+            "import os\nos.system(" + literal + ")\n",
+            "exec(" + literal + ")\n",
+            "eval(" + literal + ")\n",
+            "from pathlib import Path as P\nP(" + repr(str(target)) + ").write_text(" + literal + ")\n",
+            "from pathlib import Path\nPath = print\nPath(" + literal + ")\n",
+            "from pathlib import Path\nPath.write_text = print\nPath(" + repr(str(target)) + ").write_text(" + literal + ")\n",
+            "from pathlib import Path\nPath(" + repr(str(target)) + ").write_text(str(" + literal + "))\n",
+            "from pathlib import Path\nPath(" + repr(str(target)) + ").write_text(f" + literal + ")\n",
+            "from pathlib import Path\nPath(" + repr(str(target)) + ").write_text(b" + literal + ")\n",
+            "from pathlib import Path\nPath(" + repr(str(target)) + ").write_text(" + literal + " 'combined')\n",
+            "from pathlib import Path\nPath(" + repr(str(target)) + ").write_text(" + literal + ")\nprint('unsupported')\n",
+        )
+        for body in bodies:
+            with self.subTest(body=body):
+                payload = self.payload("Bash", cwd=self.project, values={
+                    "command": self.checkpoint_command(target, body=body),
+                })
+                payload.update(session_id="fixture-native", agent_type="root")
+                self.denied(PRE.evaluate(payload))
+        command = self.checkpoint_command(target, cat=True) + "python3 /example/commit_transaction.py implement-status\n"
+        self.denied(PRE.evaluate(self.payload("Bash", cwd=self.project, values={"command": command})))
+
+    def test_checkpoint_still_checks_retained_destination_and_original_secret_text(self):
+        self.complete_root()
+        target = self.checkpoint_fixture()
+        command = self.checkpoint_command(target)
+        payload = self.payload("Bash", cwd=self.project, values={"command": command})
+        payload.update(session_id="fixture-native", agent_type="root")
+        with mock.patch.object(PRE, "write_target_reason", return_value="target denied") as guard:
+            result = PRE.evaluate(payload)
+            self.denied(result)
+            self.assertEqual(result["hookSpecificOutput"]["permissionDecisionReason"], "target denied")
+            self.assertIn([target], [call.args[1] for call in guard.call_args_list])
+        with mock.patch.object(PRE, "secret_finding", return_value={"kind": "fixture"}) as guard:
+            result = PRE.evaluate(payload)
+            self.denied(result)
+            self.assertIn("secret", result["hookSpecificOutput"]["permissionDecisionReason"])
+            guard.assert_called_with(command)
+
     def test_implement_control_record_file_write_is_denied(self):
         self.complete_root()
         self.denied(PRE.evaluate(self.payload("Write", cwd=self.project, values={

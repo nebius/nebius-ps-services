@@ -48,7 +48,7 @@ repository changes in owned worktrees and all handoff content outside Git.
    bytes, identity, permissions and discovery from the intended next-session
    project. Repeated identical saves are no-ops. A changed predecessor digest
    requires reconciliation, never overwriting another writer.
-6. Report fresh host time/zone, progress, zero or unresolved owned workers/jobs,
+6. Report concise progress, zero or unresolved owned workers/jobs,
    handoff path and the exact resume instruction. Stop; wait for a subsequent
    continue request rather than filling newly freed implementation slots.
 

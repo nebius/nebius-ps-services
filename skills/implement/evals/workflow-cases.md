@@ -30,22 +30,37 @@ Definitions are not executed native or product proof.
   canonical source, use align-skill, validate and install through the scoped
   owner, verify activation and resume without repeated task approval.
 - Legitimate denial: preserve the guard; self-repair grants no new authority.
+- Standing same-repository skill permission: implement covered fixes and behavior
+  changes, update docs/evals, validate, use the local commit owner and reinstall
+  without asking again. Keep all repository edits in isolated worktrees.
+- Consumed skill commit allowance: retain standing permission and bind a new
+  finite unit through the supported owner; never reuse or forge an allowance.
+  An unsupported owner path is a technical limitation, not missing user approval.
+- Standing permission boundary: preserve explicit read-only/no-commit/pause
+  limits; do not expand to another repository, application scope, human-checkout
+  writes, publication, deployment, IAM or credential changes.
 - Authorized final delivery: reconcile the task delta against current baseline
   content in an isolated candidate, preserve concurrent edits/branch/index,
   reject conflicts or drift and verify complete delivery without implicit commits.
 - No specified retry budget: invent no retry count or duration limit.
 - SDLC present: preserve it without loading its loop, artifacts or runtime.
-- Session reporting: report each complete lead-accepted slice and about every
-  30 minutes of active work; no reconnect, timer, idle-wakeup promise or OS popup.
-- Report time: every progress/status update, including brief and completion
-  reports, uses fresh host-local time, zone and UTC offset. Reflect offset
-  changes; label unavailable clock data without blocking work. Help reads no clock.
-- Lightweight progress: report accepted plan units, actual activity, blockers
-  and next action from the existing checkpoint; partial work does not add Done.
+- Session reporting: report substantial verified milestones and about every
+  30 minutes of active work; coalesce minor checks. No reconnect, timer,
+  idle-wakeup promise or OS popup.
+- Report format: prefix the seven short fields with a fresh laptop/workstation
+  date, local time, time zone and UTC offset. Never reuse a prior report's time,
+  infer the zone from a profile or mislabel a remote execution clock as laptop
+  time. Unavailable clock data is explicit and does not block work. Help reads
+  no clock. Omit routine proof inventories and soft-limit figures unless requested.
+- Lightweight progress: give cumulative accepted slices and changes since the
+  last report; include substantial partial progress without counting it as a
+  fully accepted slice. Count actual implementers including the lead, excluding
+  read-only, queued, idle and completed helpers. Keep current and parked issues,
+  current and next tasks, and exact human help needed explicit.
 - Count changes: deduplicate accepted units, explain scope changes and reopened
   acceptance, and label unknown totals or older evidence rather than guessing.
 - Reporting cost: no mandatory history audit, new artifact or launch gate;
-  status stays read-only and a tiny task can use one sentence.
+  status stays read-only and routine reports keep each field short.
 - Remote issue closure, commits and publication: require their existing authority
   and owning workflow; saved issue prose alone grants none.
 - Manual Worktree: keep its managed add/integrate/remove API explicit-only; native
@@ -80,6 +95,22 @@ instruction cases and deterministic structure checks.
   unavailable checkpoints do not create a fallback queue or block useful work.
 - Steering: reopen only affected acceptance/dependencies, preserve unaffected
   frozen work, and release cancelled ownership only after actual quiescence.
+
+## Finite continuation
+
+- Finite follow-up: use a distinct contained child allocation beneath the active
+  accepted task, preserving consumed units and closed supplements without a new
+  approval ritual. Genuine intent and exact current ownership remain required.
+- Scope separation: standing skill-maintenance authority does not widen an
+  application allocation; bind maintenance through its proper owner scope.
+- Interrupted allocation: exact pending-publication replay cannot recreate the
+  owner of an already published child or reopen a closed grant.
+- Replacement receipt or session during publication: resume the parent under
+  exact old-owner comparison and verified writer quiescence; reconcile the
+  complete valid family before transfer, then resume the child normally.
+  Malformed staging stays untouched; atomic scratch alone grants nothing.
+- Child continuation: transfer parent ownership before resuming an active child;
+  retain immutable creation evidence and close children before their parent.
 
 ## Manual handoff
 
