@@ -9,6 +9,7 @@ from tests.integration.backend.test_credential_connections import ObservedDataba
 from tests.integration.backend.test_model_catalog_admission import check
 from tests.integration.backend.test_model_catalog_admission import trial as trial
 from tests.integration.backend.test_model_connection_drafts import protocol as protocol
+from tests.integration.migration_support import migration_module
 
 pytestmark = pytest.mark.local_network
 owner = importlib.import_module("ai_support.db.migrate")
@@ -17,9 +18,15 @@ owner = importlib.import_module("ai_support.db.migrate")
 @pytest.fixture
 def database(monkeypatch, record_testsuite_property):
     # M53 stays excluded while the inner context restores the M52 under test.
-    monkeypatch.setattr(owner, "migrate_original_database", lambda *_: None)
+    monkeypatch.setattr(
+        migration_module("migrate_original_database"), "migrate_original_database", lambda *_: None
+    )
     with monkeypatch.context() as patch:
-        patch.setattr(owner, "migrate_model_catalog_checks", lambda *_: None)
+        patch.setattr(
+            migration_module("migrate_model_catalog_checks"),
+            "migrate_model_catalog_checks",
+            lambda *_: None,
+        )
         result = ObservedDatabase().__enter__()
     record_testsuite_property("catalog_database_container", result.container_id)
     record_testsuite_property("catalog_fixture_directory", str(result.directory))

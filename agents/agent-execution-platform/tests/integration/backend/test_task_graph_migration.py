@@ -7,6 +7,7 @@ from psycopg import errors
 from tests.integration.backend.test_agent_tool_setup import draft, put, value
 from tests.integration.backend.test_agent_tool_setup import protocol as protocol
 from tests.integration.backend.test_credential_connections import ObservedDatabase
+from tests.integration.migration_support import migration_module
 
 pytestmark = pytest.mark.local_network
 owner = importlib.import_module("ai_support.db.migrate")
@@ -14,10 +15,18 @@ owner = importlib.import_module("ai_support.db.migrate")
 
 @pytest.fixture
 def database(monkeypatch, record_testsuite_property):
-    monkeypatch.setattr(owner, "migrate_model_catalog_checks", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_original_database", lambda *_: None)
+    monkeypatch.setattr(
+        migration_module("migrate_model_catalog_checks"),
+        "migrate_model_catalog_checks",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_original_database"), "migrate_original_database", lambda *_: None
+    )
     with monkeypatch.context() as patch:
-        patch.setattr(owner, "migrate_task_graphs", lambda *_: None)
+        patch.setattr(
+            migration_module("migrate_task_graphs"), "migrate_task_graphs", lambda *_: None
+        )
         result = ObservedDatabase().__enter__()
     record_testsuite_property("graph_fixture_directory", str(result.directory))
     record_testsuite_property("graph_database_container", result.container_id)

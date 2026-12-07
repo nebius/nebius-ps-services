@@ -5,6 +5,7 @@ import importlib
 import pytest
 from psycopg import sql
 from tests.integration.backend.test_agent_drafts import fixture
+from tests.integration.migration_support import migration_module
 
 from ai_support.extensions.upload_migration import migrate_extension_uploads
 
@@ -13,16 +14,35 @@ pytestmark = pytest.mark.local_network
 
 @pytest.fixture
 def database(monkeypatch, record_testsuite_property):
-    owner = importlib.import_module("ai_support.db.migrate")
-    monkeypatch.setattr(owner, "migrate_agent_tool_setup", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_task_graphs", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_model_catalog_checks", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_original_database", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_retained_workspace_lifecycle", lambda *_: None)
+    monkeypatch.setattr(
+        migration_module("migrate_agent_tool_setup"), "migrate_agent_tool_setup", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_task_graphs"), "migrate_task_graphs", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_model_catalog_checks"),
+        "migrate_model_catalog_checks",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_original_database"), "migrate_original_database", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_retained_workspace_lifecycle"),
+        "migrate_retained_workspace_lifecycle",
+        lambda *_: None,
+    )
     # Current HTTPS setup keeps independent session-activity migration 49.
     # This trial qualifies the target-table predecessor, not an old release.
-    monkeypatch.setattr(owner, "migrate_extension_uploads", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_resource_reservations", lambda *_: None)
+    monkeypatch.setattr(
+        migration_module("migrate_extension_uploads"), "migrate_extension_uploads", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_resource_reservations"),
+        "migrate_resource_reservations",
+        lambda *_: None,
+    )
     with fixture.DatabaseFixture() as result:
         record_testsuite_property("extension_fixture_directory", str(result.directory))
         record_testsuite_property("extension_database_container", result.container_id)
@@ -54,7 +74,7 @@ def test_m46_atomic_migration_and_idempotent_retry(database, monkeypatch, fault)
 
     if fault:
         monkeypatch.setattr(
-            owner,
+            migration_module("migrate_extension_uploads"),
             "migrate_extension_uploads",
             lambda db, ledger, runtime: migrate_extension_uploads(Fault(db), ledger, runtime),
         )
@@ -69,7 +89,11 @@ def test_m46_atomic_migration_and_idempotent_retry(database, monkeypatch, fault)
         assert database.observe(
             "SELECT to_regclass('aep.extension_uploads'),to_regprocedure('aep.extension_quarantine_account()')"
         ) == [(None, None)]
-    monkeypatch.setattr(owner, "migrate_extension_uploads", migrate_extension_uploads)
+    monkeypatch.setattr(
+        migration_module("migrate_extension_uploads"),
+        "migrate_extension_uploads",
+        migrate_extension_uploads,
+    )
     owner.migrate(database.migration_urls, database.bindings)
     installed = database.observe(
         "SELECT version,applied_at FROM aep.application_migrations ORDER BY version"

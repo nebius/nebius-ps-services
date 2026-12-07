@@ -13,6 +13,7 @@ from tests.integration import test_tenant_assignment_migration as assignments
 from tests.integration import test_tenant_catalog_migration as catalog
 from tests.integration import test_tenant_group_membership as membership
 from tests.integration import test_user_session_migration as sessions
+from tests.integration.migration_support import migration_function, migration_module
 
 pytestmark = pytest.mark.local_network
 database = membership.database
@@ -22,16 +23,52 @@ world = membership.world
 @pytest.mark.parametrize("fault", [False, True])
 def test_upgrade_preserves_group_assignment_and_null_group_session_events(monkeypatch, fault):
     owner = importlib.import_module("ai_support.db.migrate")
-    original = owner.migrate_custom_roles
+    original = migration_function("migrate_custom_roles")
     with monkeypatch.context() as patch:
-        patch.setattr(owner, "migrate_custom_roles", lambda *_: None)
-        patch.setattr(owner, "migrate_model_disablement", lambda *_: None)
-        patch.setattr(owner, "migrate_native_profile_disablement", lambda *_: None)
-        patch.setattr(owner, "migrate_connection_disconnection", lambda *_: None)
-        patch.setattr(owner, "migrate_model_connection_disablement", lambda *_: None)
-        patch.setattr(owner, "migrate_workspace_lifecycle", lambda *_: None)
-        patch.setattr(owner, "migrate_case_cancellation", lambda *_: None)
-        patch.setattr(owner, "migrate_extension_uploads", lambda *_: None)
+        patch.setattr(
+            migration_module("migrate_custom_roles"), "migrate_custom_roles", lambda *_: None
+        )
+        patch.setattr(
+            migration_module("migrate_model_disablement"),
+            "migrate_model_disablement",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_native_profile_disablement"),
+            "migrate_native_profile_disablement",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_connection_disconnection"),
+            "migrate_connection_disconnection",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_model_connection_disablement"),
+            "migrate_model_connection_disablement",
+            lambda *_: None,
+        )
+        # M48 cannot run while its M44 predecessor is omitted by this fixture.
+        patch.setattr(
+            migration_module("migrate_retained_workspace_lifecycle"),
+            "migrate_retained_workspace_lifecycle",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_workspace_lifecycle"),
+            "migrate_workspace_lifecycle",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_case_cancellation"),
+            "migrate_case_cancellation",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_extension_uploads"),
+            "migrate_extension_uploads",
+            lambda *_: None,
+        )
         with membership.fixture.foundation.DatabaseFixture() as database:
             sessions.populate(database)
             with membership.fixture.World(database) as world:
@@ -58,7 +95,7 @@ def test_upgrade_preserves_group_assignment_and_null_group_session_events(monkey
 
             if fault:
                 patch.setattr(
-                    owner,
+                    migration_module("migrate_custom_roles"),
                     "migrate_custom_roles",
                     lambda db, ledger, runtime: original(Fault(db), ledger, runtime),
                 )
@@ -68,7 +105,9 @@ def test_upgrade_preserves_group_assignment_and_null_group_session_events(monkey
                 assert database.observe("SELECT to_regclass('aep.custom_access_roles')") == [
                     (None,)
                 ]
-            patch.setattr(owner, "migrate_custom_roles", original)
+            patch.setattr(
+                migration_module("migrate_custom_roles"), "migrate_custom_roles", original
+            )
             owner.migrate(database.migration_urls, database.bindings)
             owner.migrate(database.migration_urls, database.bindings)
             assert catalog.histories(database) == before

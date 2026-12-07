@@ -13,6 +13,7 @@ from psycopg.errors import CheckViolation, ForeignKeyViolation, InsufficientPriv
 from tests.integration.backend.test_credential_connections import ObservedDatabase
 from tests.integration.backend.test_project_model_configurations import create, scoped
 from tests.integration.backend.test_project_model_configurations import protocol as protocol
+from tests.integration.migration_support import migration_module
 
 from ai_support.model_gateway.migration import migrate_model_gateway
 
@@ -21,11 +22,12 @@ pytestmark = pytest.mark.local_network
 
 @pytest.fixture(scope="module")
 def database(request):
-    from ai_support.db import migrate as migrations
 
     with pytest.MonkeyPatch.context() as patch:
         if getattr(request, "param", None) == "pre-gateway":
-            patch.setattr(migrations, "migrate_model_gateway", lambda *_: None)
+            patch.setattr(
+                migration_module("migrate_model_gateway"), "migrate_model_gateway", lambda *_: None
+            )
         with ObservedDatabase() as value:
             yield value
 

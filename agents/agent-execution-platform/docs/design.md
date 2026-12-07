@@ -411,7 +411,6 @@ PostgreSQL row locking requires UPDATE on one column. Grant only connection_id
 and install an unconditional UPDATE/DELETE immutability trigger before that grant;
 prove both runtime and owner writes remain rejected while row locking succeeds.
 
-
 #### Never-enrolled disconnect local implementation evidence
 
 Migration 42 and the mounted consumer now implement this selected contribution.
@@ -3205,7 +3204,6 @@ Native profile attachment must also honor the never-enrolled connection disconne
 fence selected in FEAT-001, at both service and SQL revision admission. Serialize
 against disconnect and reject a disconnected reservation without modifying earlier
 configuration or connection history. This does not qualify active native execution.
-
 
 The implemented migration-42 reservation fence is verified through service and
 SQL attachment races in both winner orders. A frozen local browser trial also
@@ -6161,7 +6159,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=21 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=23 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -6981,6 +6979,122 @@ it does not establish authentication or enrollment. These local results do not
 qualify operational custodian issuance, live deployment, retention, recovery,
 enrollment or admission opening. FEAT-017 and S024 remain incomplete; the accepted
 190-slice denominator is unchanged.
+
+#### Authenticated migration payload selection — 2026-12-07
+
+Establish a private non-SQL preparation boundary before the later fresh-schema
+operation. Build an ordinary application wheel, produce a deterministic RFC8785
+migration sidecar from its exact bytes, authenticate both through the existing
+signed release chain, capture the complete first-party package in protected
+operation custody, then describe its canonical migration sequence in a fixed
+fresh child. A caller-created verification record or digest of ambient installed
+code is never authority. This contribution grants no SQL dispatch, schema
+creation, original anchor, enrollment, activation or whole-installation acceptance.
+
+Use a distinct release artifact instance under catalog `schema:aep-schema`, kind
+`schema`, with explicit wheel and migration artifact selectors and distinct
+coordinates. Preserve existing workload/model schema instances. The closed
+`aep.application-migrations.v1` sidecar contains `format`, `domain=application_db`,
+`predecessor=absent`, `target_version=53`, `runner=aep.application-schema.v1`,
+`wheel={artifact_id,sha256}`, `runtime_lock_sha256`, `files`, `units` and
+`postconditions_version=1`. Files contain path, bytes and SHA256 in ASCII order;
+units contain version, fixed entrypoint, sorted source paths and checksum. Each
+checksum hashes canonical version, entrypoint and exact selected file records.
+The complete authenticated wheel closure separately binds executable helpers.
+Identical wheel inputs yield identical sidecars; independent wheel-build
+reproducibility is not claimed. No timestamps or absolute paths enter the artifact.
+
+One checked-in declarative inventory under `ai_support/data/` owns application
+migration order and execution through version53. Extract inline versions1/4 and
+one application runner into the database owner. Preserve all existing SQL,
+transaction, role, preflight and knowledge/memory behavior. The three-domain
+development orchestrator and later schema operation share this runner. Normalize
+private callable signatures at their owners; update historical test patch targets
+without compatibility aliases. Ordinary wheels and sdists include the inventory;
+no application/migration import occurs during isolated builds.
+
+Validate bounded archive/member sizes, paths and installation layout before
+capture. Include every regular first-party package/data file and generated
+runtime lock; reject duplicate/case-colliding paths, traversal, links, encrypted
+entries, bytecode, native extensions and unsupported layouts. Measure an ordinary
+wheel before finalizing explicit limits. Bind exact sidecar and wheel artifact
+instances to the genuinely authenticated manifest; never re-open mutable input
+paths after capture or accept unrelated same-catalog artifacts.
+
+Use a fresh trusted interpreter with `-I -B -S`, a fixed bootstrap and closed
+request/reply. Reject preloaded first-party modules, verify the captured package
+inventory immediately before importing it, and import only that captured package.
+The child describes the fixed inventory without SQL, credentials, pip, hooks,
+`.pth` execution, arbitrary entrypoints or child processes. The full locked
+third-party environment, interpreter and native libraries remain independently
+trusted prerequisites. Private workspace custody and read-only captured files
+exclude concurrent product writers; ordinary imports do not defend against a
+malicious same-UID or privileged writer.
+
+Extract only protected attempt custody, nonblocking owner serialization, bounded
+receive, exact direct-child join and retryable retained cleanup from the existing
+database child owner. Concrete owners retain commands, environments, descriptors
+and protocol validation. Preserve the database child command/environment,
+1024-byte reply limit and observation semantics. Expose no generic caller-selected
+command, environment, import or cleanup interface. Never release custody or return
+success until the exact child and protected workspace cleanup are confirmed.
+
+Verify real ordinary-wheel/sidecar production through genuine release signatures
+and the actual captured child in source and ordinary installed-package trials.
+Independently observe origin and exact cleanup. Exercise wrong artifact instances,
+wheel/member/manifest tamper, missing closure, unsupported archive layouts,
+captured drift, ambient-package shadowing, cancellation, spawn failure,
+malformed/oversize replies, unreaped children and failed cleanup. Retain database
+descriptor isolation and retained-workspace regressions and original failed trials.
+Existing preview fixtures remain explicitly synthetic until actually replaced.
+
+The subsequent SQL unit still requires separate fresh-only schema authority,
+exact checksum/provenance rows and catalog predicates, a single acknowledged
+dispatch permission, fresh readback after ambiguous COMMIT, and no automatic
+resend after dispatch even after known rollback. Partial/restored/missing state
+remains unresolved. Anchor creation must itself verify completed schema authority
+and fresh SQL state; this description contribution does not satisfy that gate.
+FEAT-017/S024 and the full190-slice objective remain open.
+
+Packaging and child startup semantics were checked against the official
+[wheel specification](https://packaging.python.org/en/latest/specifications/binary-distribution-format/),
+[Python3.13 startup options](https://docs.python.org/3.13/using/cmdline.html) and
+[setuptools package data](https://setuptools.pypa.io/en/latest/userguide/datafiles.html).
+
+#### Authenticated migration payload implementation evidence
+
+The ordinary application sequence now consumes its packaged 53-unit inventory;
+inline foundation SQL and later application SQL retain their original owners and
+transaction behavior. The deterministic sidecar authenticates the complete
+first-party package and runtime lock, and the concrete non-SQL child imports
+only its protected captured package after pre-import inventory verification.
+The shared custody extraction preserves the database transport protocol.
+
+A real ordinary sdist-to-wheel build and installed-wheel smoke pass. The measured
+wheel is 1,016,194 bytes; its 313 package files total 4,552,213 bytes. The canonical
+sidecar is 57,791 bytes. Every installed first-party file matches those wheel
+bytes. The fixed archive ceilings remain independent hard limits.
+
+Focused inventory, archive, custody, runtime-binding and package checks pass
+238 cases. The frozen PostgreSQL migration selection passes all 77 cases.
+Source and ordinary installed-package trials each pass 10 cases through genuine
+signed originals and the actual captured child. They verify import origin,
+artifact refusal, drift, cancellation, spawn failure and exact child/workspace
+cleanup. Recorded database resources are independently absent after the trial;
+the other foundation fixtures verify their exact cleanup through their owner.
+All declared source inputs remain unchanged during their corresponding trials.
+
+Review exposed a successful-result race with cancellation or expiry during
+cleanup. Its negative controls fail before repair; the final owner checks again
+after joining cleanup. Historical setup fixes restore defining migration
+functions and suppress dependent units only while their prerequisites are absent.
+The earlier failed trials remain evidence, not successful product qualification.
+
+This verifies the local authenticated non-SQL preparation contribution. It does
+not grant schema dispatch, original-anchor creation, enrollment or activation,
+and does not qualify the preview fixture's synthetic images or compatibility
+evidence as a published release. Fresh schema authority and one-shot SQL work
+remain next; FEAT-017, S024 and the full 190-slice objective remain incomplete.
 
 <!-- /FEATURE: FEAT-017 -->
 

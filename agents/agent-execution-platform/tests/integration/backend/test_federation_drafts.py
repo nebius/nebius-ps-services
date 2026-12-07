@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from psycopg.errors import InsufficientPrivilege
 from psycopg.types.json import Jsonb
+from tests.integration.migration_support import migration_function, migration_module
 
 from ai_support.contracts import DATA, ContractRegistry
 from ai_support.federation_drafts.policy import approved_profiles
@@ -385,20 +386,53 @@ def test_bounded_listing_and_invalid_input(protocol):
 
 def test_migration_preserves_active_snapshot_and_fails_atomically(monkeypatch):
     migration = importlib.import_module("ai_support.db.migrate")
-    original = migration.migrate_federation
-    original_credentials = migration.migrate_federation_credentials
-    original_tests = migration.migrate_federation_tests
-    original_activation = migration.migrate_federation_activation
-    monkeypatch.setattr(migration, "migrate_federation", lambda *_: None)
-    monkeypatch.setattr(migration, "migrate_federation_credentials", lambda *_: None)
+    original = migration_function("migrate_federation")
+    original_credentials = migration_function("migrate_federation_credentials")
+    original_tests = migration_function("migrate_federation_tests")
+    original_activation = migration_function("migrate_federation_activation")
+    original_disablement = migration_function("migrate_federation_disablement")
+    monkeypatch.setattr(
+        migration_module("migrate_federation"), "migrate_federation", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_federation_credentials"),
+        "migrate_federation_credentials",
+        lambda *_: None,
+    )
     # These later owners reference the omitted revision/audit/test tables.
-    monkeypatch.setattr(migration, "migrate_federation_tests", lambda *_: None)
-    monkeypatch.setattr(migration, "migrate_federation_activation", lambda *_: None)
+    monkeypatch.setattr(
+        migration_module("migrate_federation_tests"), "migrate_federation_tests", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_federation_activation"),
+        "migrate_federation_activation",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_federation_disablement"),
+        "migrate_federation_disablement",
+        lambda *_: None,
+    )
     with fixture.DatabaseFixture() as database, fixture.ProtocolFixture(database) as protocol:
-        monkeypatch.setattr(migration, "migrate_federation", original)
-        monkeypatch.setattr(migration, "migrate_federation_credentials", original_credentials)
-        monkeypatch.setattr(migration, "migrate_federation_tests", original_tests)
-        monkeypatch.setattr(migration, "migrate_federation_activation", original_activation)
+        monkeypatch.setattr(migration_module("migrate_federation"), "migrate_federation", original)
+        monkeypatch.setattr(
+            migration_module("migrate_federation_credentials"),
+            "migrate_federation_credentials",
+            original_credentials,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_federation_tests"), "migrate_federation_tests", original_tests
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_federation_activation"),
+            "migrate_federation_activation",
+            original_activation,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_federation_disablement"),
+            "migrate_federation_disablement",
+            original_disablement,
+        )
         before = database.observe(
             "SELECT tenant_id,identity_provider_id,state,revision,connection,profile,credential_location FROM aep.identity_providers"
         )

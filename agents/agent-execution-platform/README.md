@@ -54,6 +54,12 @@ cannot grant another send. The private
 extends this lifecycle with separately authorized pin/genesis creates and an
 independently retained locator. Source and installed-package trials verify its
 creation, replay, interruption and unchanged-consumer attachment paths.
+The private [migration payload preparation](docs/development/installation-migration-payload.md)
+binds an ordinary wheel and deterministic migration sidecar to authenticated
+release artifact instances. It captures and describes the complete first-party
+package in a fresh child. Schema creation and original-anchor schema authority
+remain separate work; description grants no database or installation permission.
+
 The private [database initializer](docs/development/installation-database-initialization.md)
 creates the original platform anchor and exact journal attachment atomically under
 a separate one-use dispatch permission. Read-only reconciliation preserves

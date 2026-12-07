@@ -65,7 +65,12 @@ class SignedProductPreviewFixture:
 
 
 def produce(
-    root: Path, *, configuration_repository=None, configuration_service=None, journal_service=None
+    root: Path,
+    *,
+    configuration_repository=None,
+    configuration_service=None,
+    journal_service=None,
+    application_wheel=None,
 ) -> SignedProductPreviewFixture:
     """Produce originals only; actual product verifiers remain the test consumers."""
     artifacts_root, evidence_root = root / "artifacts", root / "evidence"
@@ -221,12 +226,34 @@ print(json.dumps(dict(profile=r['profile'], manifest=json.loads(r['raw_manifest'
     registry_raw = canonical_json(registry)
     blobs = {
         "schema:aep-schema": schema,
-        "wheel:aep-python": b"synthetic unexecuted wheel bytes",
+        "wheel:aep-python": application_wheel
+        if application_wheel is not None
+        else b"synthetic unexecuted wheel bytes",
         "registry-v2": registry_raw,
         "human-permissions": permission,
         "tenant-budget": budget_raw,
         **model_contents,
     }
+    if application_wheel is not None:
+        from ai_support.migration_artifacts import produce_migration_artifact
+
+        migration = copy.deepcopy(
+            next(row for row in manifest["artifacts"] if row["artifact_id"] == "schema:aep-schema")
+        )
+        migration.update(
+            artifact_id="schema:application-migrations",
+            repository="https://example.invalid/application-migrations",
+            version="0.0.53",
+            dependencies=["wheel:aep-python"],
+        )
+        manifest["artifacts"].append(migration)
+        backend = next(
+            row for row in manifest["artifacts"] if row["artifact_id"] == "image:aep-backend"
+        )
+        backend["dependencies"].append(migration["artifact_id"])
+        blobs[migration["artifact_id"]] = produce_migration_artifact(
+            application_wheel, "wheel:aep-python"
+        )
     for row in manifest["artifacts"]:
         if row["kind"] not in {"image", "chart"}:
             raw = blobs.get(

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Add a canonical application migration inventory and deterministic sidecar for
+  ordinary wheels. A private preparation owner authenticates exact release
+  artifact instances, captures the complete first-party package and describes
+  its migrations in a fresh isolated child with retained cleanup custody.
+  Preserve existing migration SQL and three-domain development behavior.
+  This preparation does not authorize schema creation or complete installation.
+
 - Add private original database initialization after the actual reservation
   and journal chain, with a bound TLS target, independently consumed dispatch
   permission and atomic platform-anchor/journal attachment. Read-only replay

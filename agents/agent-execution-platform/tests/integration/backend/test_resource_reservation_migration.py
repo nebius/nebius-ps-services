@@ -5,6 +5,7 @@ import importlib
 import pytest
 from psycopg import sql
 from tests.integration.backend.test_agent_drafts import fixture
+from tests.integration.migration_support import migration_module
 
 from ai_support.resource_reservations.migration import TABLES, migrate_resource_reservations
 
@@ -14,14 +15,32 @@ pytestmark = pytest.mark.local_network
 @pytest.mark.parametrize("fault", [False, True])
 def test_m47_atomic_empty_migration_and_retry(monkeypatch, record_testsuite_property, fault):
     owner = importlib.import_module("ai_support.db.migrate")
-    monkeypatch.setattr(owner, "migrate_retained_workspace_lifecycle", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_agent_tool_setup", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_task_graphs", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_model_catalog_checks", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_original_database", lambda *_: None)
+    monkeypatch.setattr(
+        migration_module("migrate_retained_workspace_lifecycle"),
+        "migrate_retained_workspace_lifecycle",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_agent_tool_setup"), "migrate_agent_tool_setup", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_task_graphs"), "migrate_task_graphs", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_model_catalog_checks"),
+        "migrate_model_catalog_checks",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_original_database"), "migrate_original_database", lambda *_: None
+    )
     # Current HTTPS setup keeps independent session-activity migration 49.
     # This trial qualifies the target-table predecessor, not an old release.
-    monkeypatch.setattr(owner, "migrate_resource_reservations", lambda *_: None)
+    monkeypatch.setattr(
+        migration_module("migrate_resource_reservations"),
+        "migrate_resource_reservations",
+        lambda *_: None,
+    )
     with fixture.DatabaseFixture() as database:
         record_testsuite_property("resource_fixture_directory", str(database.directory))
         record_testsuite_property("resource_database_container", database.container_id)
@@ -48,7 +67,7 @@ def test_m47_atomic_empty_migration_and_retry(monkeypatch, record_testsuite_prop
 
         if fault:
             monkeypatch.setattr(
-                owner,
+                migration_module("migrate_resource_reservations"),
                 "migrate_resource_reservations",
                 lambda db, ledger, runtime: migrate_resource_reservations(
                     Fault(db), ledger, runtime
@@ -65,7 +84,11 @@ def test_m47_atomic_empty_migration_and_retry(monkeypatch, record_testsuite_prop
             assert database.observe(
                 "SELECT to_regclass('aep.resource_pools'),to_regprocedure('aep.resource_identity(text[])')"
             ) == [(None, None)]
-        monkeypatch.setattr(owner, "migrate_resource_reservations", migrate_resource_reservations)
+        monkeypatch.setattr(
+            migration_module("migrate_resource_reservations"),
+            "migrate_resource_reservations",
+            migrate_resource_reservations,
+        )
         owner.migrate(database.migration_urls, database.bindings)
         installed = database.observe(
             "SELECT version,applied_at FROM aep.application_migrations ORDER BY version"

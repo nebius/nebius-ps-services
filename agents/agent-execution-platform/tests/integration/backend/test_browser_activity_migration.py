@@ -12,6 +12,7 @@ from tests.integration.backend.test_credential_connections import (
     observe_owned,
 )
 from tests.integration.backend.test_credential_connections import database as database
+from tests.integration.migration_support import migration_module
 
 pytestmark = pytest.mark.local_network
 owner = importlib.import_module("ai_support.db.migrate")
@@ -20,12 +21,26 @@ owner = importlib.import_module("ai_support.db.migrate")
 @pytest.fixture
 def predecessor(monkeypatch):
     # Preserve the exact M48 -> M49 upgrade trial as later migrations arrive.
-    monkeypatch.setattr(owner, "migrate_agent_tool_setup", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_task_graphs", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_model_catalog_checks", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_original_database", lambda *_: None)
+    monkeypatch.setattr(
+        migration_module("migrate_agent_tool_setup"), "migrate_agent_tool_setup", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_task_graphs"), "migrate_task_graphs", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_model_catalog_checks"),
+        "migrate_model_catalog_checks",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_original_database"), "migrate_original_database", lambda *_: None
+    )
     with monkeypatch.context() as patch:
-        patch.setattr(owner, "migrate_session_activity", lambda *_: None)
+        patch.setattr(
+            migration_module("migrate_session_activity"),
+            "migrate_session_activity",
+            lambda *_: None,
+        )
         db = ObservedDatabase().__enter__()
     try:
         with ObservedProtocol(db) as value:

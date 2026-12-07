@@ -21,6 +21,7 @@ PACKAGE = "ai_support"
 RUNTIME_LOCK = "data/agent-runtime.uv.lock"
 RESOURCES: tuple[str, ...] = (
     RUNTIME_LOCK,
+    "data/application-migrations.json",
     "data/human-access.json",
     "data/agent-templates.json",
     "data/schemas/capabilities.schema.json",

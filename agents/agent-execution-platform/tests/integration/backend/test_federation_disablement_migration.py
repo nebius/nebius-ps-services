@@ -8,40 +8,86 @@ from tests.integration.backend.test_federation_activation import activate, passe
 from tests.integration.backend.test_federation_disablement import disable
 from tests.integration.backend.test_federation_drafts import fixture
 from tests.integration.backend.test_federation_testing import trial as trial
+from tests.integration.migration_support import migration_module
+
+from ai_support.federation_drafts.disablement_migration import migrate_federation_disablement
 
 pytestmark = pytest.mark.local_network
 
 
 @pytest.fixture
 def database(monkeypatch):
-    owner = importlib.import_module("ai_support.db.migrate")
-    monkeypatch.setattr(owner, "migrate_agent_tool_setup", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_task_graphs", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_model_catalog_checks", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_original_database", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_retained_workspace_lifecycle", lambda *_: None)
+    monkeypatch.setattr(
+        migration_module("migrate_agent_tool_setup"), "migrate_agent_tool_setup", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_task_graphs"), "migrate_task_graphs", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_model_catalog_checks"),
+        "migrate_model_catalog_checks",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_original_database"), "migrate_original_database", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_retained_workspace_lifecycle"),
+        "migrate_retained_workspace_lifecycle",
+        lambda *_: None,
+    )
     # Current HTTPS setup keeps independent session-activity migration 49.
     # This trial qualifies the target-table predecessor, not an old release.
-    monkeypatch.setattr(owner, "migrate_resource_reservations", lambda *_: None)
+    monkeypatch.setattr(
+        migration_module("migrate_resource_reservations"),
+        "migrate_resource_reservations",
+        lambda *_: None,
+    )
     # The test restores M38 through this same monkeypatch owner. A nested
     # context would restore first, then leak its saved no-op at test teardown.
-    monkeypatch.setattr(owner, "migrate_federation_disablement", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_custom_roles", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_model_disablement", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_native_profile_disablement", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_connection_disconnection", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_model_connection_disablement", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_workspace_lifecycle", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_case_cancellation", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_extension_uploads", lambda *_: None)
+    monkeypatch.setattr(
+        migration_module("migrate_federation_disablement"),
+        "migrate_federation_disablement",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_custom_roles"), "migrate_custom_roles", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_model_disablement"), "migrate_model_disablement", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_native_profile_disablement"),
+        "migrate_native_profile_disablement",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_connection_disconnection"),
+        "migrate_connection_disconnection",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_model_connection_disablement"),
+        "migrate_model_connection_disablement",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_workspace_lifecycle"),
+        "migrate_workspace_lifecycle",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_case_cancellation"), "migrate_case_cancellation", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_extension_uploads"), "migrate_extension_uploads", lambda *_: None
+    )
     with fixture.DatabaseFixture() as result:
         yield result
 
 
 @pytest.mark.parametrize("fault", [False, True])
 def test_populated_upgrade_atomic_repeatable_and_preserves_activation(trial, monkeypatch, fault):
-    from ai_support.federation_drafts.disablement_migration import migrate_federation_disablement
-
     t = trial
     assert activate(t, passed(t)).status_code == 200
     before = snapshot(t)
@@ -62,7 +108,7 @@ def test_populated_upgrade_atomic_repeatable_and_preserves_activation(trial, mon
 
     if fault:
         monkeypatch.setattr(
-            owner,
+            migration_module("migrate_federation_disablement"),
             "migrate_federation_disablement",
             lambda db, ledger, runtime: migrate_federation_disablement(Fault(db), ledger, runtime),
         )
@@ -79,7 +125,11 @@ def test_populated_upgrade_atomic_repeatable_and_preserves_activation(trial, mon
         assert t.p.database.observe(
             "SELECT count(*) FROM pg_proc WHERE pronamespace='aep'::regnamespace AND proname='check_federation_disablement'"
         ) == [(0,)]
-    monkeypatch.setattr(owner, "migrate_federation_disablement", migrate_federation_disablement)
+    monkeypatch.setattr(
+        migration_module("migrate_federation_disablement"),
+        "migrate_federation_disablement",
+        migrate_federation_disablement,
+    )
     owner.migrate(t.p.database.migration_urls, t.p.database.bindings)
     owner.migrate(t.p.database.migration_urls, t.p.database.bindings)
     assert snapshot(t) == before

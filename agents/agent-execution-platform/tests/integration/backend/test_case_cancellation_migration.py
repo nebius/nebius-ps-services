@@ -5,6 +5,7 @@ import importlib
 import pytest
 from psycopg import sql
 from tests.integration.backend import test_case_cancellation as cancellation
+from tests.integration.migration_support import migration_module
 
 from ai_support.cases.cancellation_migration import migrate_case_cancellation
 
@@ -15,17 +16,38 @@ protocol = cancellation.protocol
 
 @pytest.fixture
 def database(monkeypatch):
-    owner = importlib.import_module("ai_support.db.migrate")
-    monkeypatch.setattr(owner, "migrate_agent_tool_setup", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_task_graphs", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_model_catalog_checks", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_original_database", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_retained_workspace_lifecycle", lambda *_: None)
+    monkeypatch.setattr(
+        migration_module("migrate_agent_tool_setup"), "migrate_agent_tool_setup", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_task_graphs"), "migrate_task_graphs", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_model_catalog_checks"),
+        "migrate_model_catalog_checks",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_original_database"), "migrate_original_database", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_retained_workspace_lifecycle"),
+        "migrate_retained_workspace_lifecycle",
+        lambda *_: None,
+    )
     # Current HTTPS setup keeps independent session-activity migration 49.
     # This trial qualifies the target-table predecessor, not an old release.
-    monkeypatch.setattr(owner, "migrate_resource_reservations", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_case_cancellation", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_extension_uploads", lambda *_: None)
+    monkeypatch.setattr(
+        migration_module("migrate_resource_reservations"),
+        "migrate_resource_reservations",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_case_cancellation"), "migrate_case_cancellation", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_extension_uploads"), "migrate_extension_uploads", lambda *_: None
+    )
     with cancellation.intake.connections.fixture.DatabaseFixture() as result:
         yield result
 
@@ -77,7 +99,7 @@ def test_known_case_upgrade_and_ddl_rollback_preserve_unrelated_fences(
 
     if fault:
         monkeypatch.setattr(
-            owner,
+            migration_module("migrate_case_cancellation"),
             "migrate_case_cancellation",
             lambda db, ledger, runtime: migrate_case_cancellation(Fault(db), ledger, runtime),
         )
@@ -85,7 +107,11 @@ def test_known_case_upgrade_and_ddl_rollback_preserve_unrelated_fences(
             owner.migrate(database.migration_urls, database.bindings)
         assert snapshot(database) == before
         assert database.observe("SELECT to_regclass('aep.case_cancellations')") == [(None,)]
-    monkeypatch.setattr(owner, "migrate_case_cancellation", migrate_case_cancellation)
+    monkeypatch.setattr(
+        migration_module("migrate_case_cancellation"),
+        "migrate_case_cancellation",
+        migrate_case_cancellation,
+    )
     owner.migrate(database.migration_urls, database.bindings)
     owner.migrate(database.migration_urls, database.bindings)
     after = snapshot(database)
@@ -121,7 +147,11 @@ def test_unknown_hidden_case_fence_rolls_back_before_new_authority(protocol, dat
         )
     before = snapshot(database)
     owner = importlib.import_module("ai_support.db.migrate")
-    monkeypatch.setattr(owner, "migrate_case_cancellation", migrate_case_cancellation)
+    monkeypatch.setattr(
+        migration_module("migrate_case_cancellation"),
+        "migrate_case_cancellation",
+        migrate_case_cancellation,
+    )
     with pytest.raises(ValueError, match="Unrecognized Case cancellation predecessor"):
         owner.migrate(database.migration_urls, database.bindings)
     assert snapshot(database) == before

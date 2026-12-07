@@ -18,6 +18,7 @@ from tests.integration.backend.test_credential_connections import ObservedDataba
 from tests.integration.backend.test_model_connection_drafts import grant, revoke
 from tests.integration.backend.test_model_connection_drafts import protocol as protocol
 from tests.integration.backend.test_model_connection_drafts import settings as model_settings
+from tests.integration.migration_support import migration_function, migration_module
 from tests.unit.test_model_credential_custody import RawBody
 from tests.unit.test_model_credential_policy import startup
 
@@ -708,42 +709,94 @@ def test_expiry_after_new_stage_write_rolls_back_success(trial, monkeypatch):
 def test_migration14_requires13_and_replays_without_rewriting(monkeypatch):
     from psycopg import sql
 
-    from ai_support.db import migrate as migrations
-
-    migrate14 = migrations.migrate_model_credentials
-    migrate15 = migrations.migrate_deployment_identity
-    migrate31 = migrations.migrate_configuration_evidence
-    migrate32 = migrations.migrate_case_messages
-    migrate33 = migrations.migrate_case_message_application
-    migrate34 = migrations.migrate_configuration_publication
-    migrate35 = migrations.migrate_model_qualifications
-    migrate36 = migrations.migrate_model_gateway
-    migrate37 = migrations.migrate_user_sessions
-    migrate38 = migrations.migrate_federation_disablement
-    migrate39 = migrations.migrate_custom_roles
-    migrate40 = migrations.migrate_model_disablement
-    migrate41 = migrations.migrate_native_profile_disablement
-    migrate42 = migrations.migrate_connection_disconnection
-    migrate43 = migrations.migrate_model_connection_disablement
-    migrate44 = migrations.migrate_workspace_lifecycle
-    migrate45 = migrations.migrate_case_cancellation
-    monkeypatch.setattr(migrations, "migrate_model_credentials", lambda *_: None)
-    monkeypatch.setattr(migrations, "migrate_deployment_identity", lambda *_: None)
-    monkeypatch.setattr(migrations, "migrate_configuration_evidence", lambda *_: None)
-    monkeypatch.setattr(migrations, "migrate_case_messages", lambda *_: None)
-    monkeypatch.setattr(migrations, "migrate_case_message_application", lambda *_: None)
-    monkeypatch.setattr(migrations, "migrate_configuration_publication", lambda *_: None)
-    monkeypatch.setattr(migrations, "migrate_model_qualifications", lambda *_: None)
-    monkeypatch.setattr(migrations, "migrate_model_gateway", lambda *_: None)
-    monkeypatch.setattr(migrations, "migrate_user_sessions", lambda *_: None)
-    monkeypatch.setattr(migrations, "migrate_federation_disablement", lambda *_: None)
-    monkeypatch.setattr(migrations, "migrate_custom_roles", lambda *_: None)
-    monkeypatch.setattr(migrations, "migrate_model_disablement", lambda *_: None)
-    monkeypatch.setattr(migrations, "migrate_native_profile_disablement", lambda *_: None)
-    monkeypatch.setattr(migrations, "migrate_connection_disconnection", lambda *_: None)
-    monkeypatch.setattr(migrations, "migrate_model_connection_disablement", lambda *_: None)
-    monkeypatch.setattr(migrations, "migrate_workspace_lifecycle", lambda *_: None)
-    monkeypatch.setattr(migrations, "migrate_case_cancellation", lambda *_: None)
+    migrate14 = migration_function("migrate_model_credentials")
+    migrate15 = migration_function("migrate_deployment_identity")
+    migrate31 = migration_function("migrate_configuration_evidence")
+    migrate32 = migration_function("migrate_case_messages")
+    migrate33 = migration_function("migrate_case_message_application")
+    migrate34 = migration_function("migrate_configuration_publication")
+    migrate35 = migration_function("migrate_model_qualifications")
+    migrate36 = migration_function("migrate_model_gateway")
+    migrate37 = migration_function("migrate_user_sessions")
+    migrate38 = migration_function("migrate_federation_disablement")
+    migrate39 = migration_function("migrate_custom_roles")
+    migrate40 = migration_function("migrate_model_disablement")
+    migrate41 = migration_function("migrate_native_profile_disablement")
+    migrate42 = migration_function("migrate_connection_disconnection")
+    migrate43 = migration_function("migrate_model_connection_disablement")
+    migrate44 = migration_function("migrate_workspace_lifecycle")
+    migrate45 = migration_function("migrate_case_cancellation")
+    monkeypatch.setattr(
+        migration_module("migrate_model_credentials"), "migrate_model_credentials", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_deployment_identity"),
+        "migrate_deployment_identity",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_configuration_evidence"),
+        "migrate_configuration_evidence",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_case_messages"), "migrate_case_messages", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_case_message_application"),
+        "migrate_case_message_application",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_configuration_publication"),
+        "migrate_configuration_publication",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_model_qualifications"),
+        "migrate_model_qualifications",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_model_gateway"), "migrate_model_gateway", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_user_sessions"), "migrate_user_sessions", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_federation_disablement"),
+        "migrate_federation_disablement",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_custom_roles"), "migrate_custom_roles", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_model_disablement"), "migrate_model_disablement", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_native_profile_disablement"),
+        "migrate_native_profile_disablement",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_connection_disconnection"),
+        "migrate_connection_disconnection",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_model_connection_disablement"),
+        "migrate_model_connection_disablement",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_workspace_lifecycle"),
+        "migrate_workspace_lifecycle",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_case_cancellation"), "migrate_case_cancellation", lambda *_: None
+    )
     # This historical M14 fixture does not bootstrap later dependent owners.
     for name in (
         "migrate_extension_uploads",
@@ -755,25 +808,79 @@ def test_migration14_requires13_and_replays_without_rewriting(monkeypatch):
         "migrate_model_catalog_checks",
         "migrate_original_database",
     ):
-        monkeypatch.setattr(migrations, name, lambda *_: None)
+        monkeypatch.setattr(migration_module(name), name, lambda *_: None)
     with ObservedDatabase() as database:
-        monkeypatch.setattr(migrations, "migrate_model_credentials", migrate14)
-        monkeypatch.setattr(migrations, "migrate_deployment_identity", migrate15)
-        monkeypatch.setattr(migrations, "migrate_configuration_evidence", migrate31)
-        monkeypatch.setattr(migrations, "migrate_case_messages", migrate32)
-        monkeypatch.setattr(migrations, "migrate_case_message_application", migrate33)
-        monkeypatch.setattr(migrations, "migrate_configuration_publication", migrate34)
-        monkeypatch.setattr(migrations, "migrate_model_qualifications", migrate35)
-        monkeypatch.setattr(migrations, "migrate_model_gateway", migrate36)
-        monkeypatch.setattr(migrations, "migrate_user_sessions", migrate37)
-        monkeypatch.setattr(migrations, "migrate_federation_disablement", migrate38)
-        monkeypatch.setattr(migrations, "migrate_custom_roles", migrate39)
-        monkeypatch.setattr(migrations, "migrate_model_disablement", migrate40)
-        monkeypatch.setattr(migrations, "migrate_native_profile_disablement", migrate41)
-        monkeypatch.setattr(migrations, "migrate_connection_disconnection", migrate42)
-        monkeypatch.setattr(migrations, "migrate_model_connection_disablement", migrate43)
-        monkeypatch.setattr(migrations, "migrate_workspace_lifecycle", migrate44)
-        monkeypatch.setattr(migrations, "migrate_case_cancellation", migrate45)
+        monkeypatch.setattr(
+            migration_module("migrate_model_credentials"), "migrate_model_credentials", migrate14
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_deployment_identity"),
+            "migrate_deployment_identity",
+            migrate15,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_configuration_evidence"),
+            "migrate_configuration_evidence",
+            migrate31,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_case_messages"), "migrate_case_messages", migrate32
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_case_message_application"),
+            "migrate_case_message_application",
+            migrate33,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_configuration_publication"),
+            "migrate_configuration_publication",
+            migrate34,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_model_qualifications"),
+            "migrate_model_qualifications",
+            migrate35,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_model_gateway"), "migrate_model_gateway", migrate36
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_user_sessions"), "migrate_user_sessions", migrate37
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_federation_disablement"),
+            "migrate_federation_disablement",
+            migrate38,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_custom_roles"), "migrate_custom_roles", migrate39
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_model_disablement"), "migrate_model_disablement", migrate40
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_native_profile_disablement"),
+            "migrate_native_profile_disablement",
+            migrate41,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_connection_disconnection"),
+            "migrate_connection_disconnection",
+            migrate42,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_model_connection_disablement"),
+            "migrate_model_connection_disablement",
+            migrate43,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_workspace_lifecycle"),
+            "migrate_workspace_lifecycle",
+            migrate44,
+        )
+        monkeypatch.setattr(
+            migration_module("migrate_case_cancellation"), "migrate_case_cancellation", migrate45
+        )
         binding = database.bindings["application"]
         ledger = sql.Identifier("aep", binding["migration_ledger"].split(".")[-1])
         runtime = binding["runtime_role"]

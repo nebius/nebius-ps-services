@@ -6,6 +6,7 @@ import pytest
 from psycopg import sql
 from tests.integration.backend import test_model_qualification as operations
 from tests.integration.backend import test_project_model_configurations as drafts
+from tests.integration.migration_support import migration_module
 
 from ai_support.model_configurations.disablement_migration import migrate_model_disablement
 
@@ -15,22 +16,61 @@ protocol = drafts.protocol
 
 @pytest.fixture
 def database(monkeypatch):
-    owner = importlib.import_module("ai_support.db.migrate")
-    monkeypatch.setattr(owner, "migrate_agent_tool_setup", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_task_graphs", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_model_catalog_checks", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_original_database", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_retained_workspace_lifecycle", lambda *_: None)
+    monkeypatch.setattr(
+        migration_module("migrate_agent_tool_setup"), "migrate_agent_tool_setup", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_task_graphs"), "migrate_task_graphs", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_model_catalog_checks"),
+        "migrate_model_catalog_checks",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_original_database"), "migrate_original_database", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_retained_workspace_lifecycle"),
+        "migrate_retained_workspace_lifecycle",
+        lambda *_: None,
+    )
     # Current HTTPS setup keeps independent session-activity migration 49.
     # This trial qualifies the target-table predecessor, not an old release.
-    monkeypatch.setattr(owner, "migrate_resource_reservations", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_model_disablement", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_native_profile_disablement", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_connection_disconnection", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_model_connection_disablement", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_workspace_lifecycle", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_case_cancellation", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_extension_uploads", lambda *_: None)
+    monkeypatch.setattr(
+        migration_module("migrate_resource_reservations"),
+        "migrate_resource_reservations",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_model_disablement"), "migrate_model_disablement", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_native_profile_disablement"),
+        "migrate_native_profile_disablement",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_connection_disconnection"),
+        "migrate_connection_disconnection",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_model_connection_disablement"),
+        "migrate_model_connection_disablement",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_workspace_lifecycle"),
+        "migrate_workspace_lifecycle",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_case_cancellation"), "migrate_case_cancellation", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_extension_uploads"), "migrate_extension_uploads", lambda *_: None
+    )
     with drafts.fixture.DatabaseFixture() as database:
         yield database
 
@@ -84,7 +124,7 @@ def test_populated_upgrade_preserves_exact_history_and_rolls_back_ddl(
 
     if fault:
         monkeypatch.setattr(
-            owner,
+            migration_module("migrate_model_disablement"),
             "migrate_model_disablement",
             lambda db, ledger, runtime: migrate_model_disablement(Fault(db), ledger, runtime),
         )
@@ -97,7 +137,11 @@ def test_populated_upgrade_preserves_exact_history_and_rolls_back_ddl(
         assert database.observe("SELECT to_regprocedure('aep.complete_model_disablement()')") == [
             (None,)
         ]
-    monkeypatch.setattr(owner, "migrate_model_disablement", migrate_model_disablement)
+    monkeypatch.setattr(
+        migration_module("migrate_model_disablement"),
+        "migrate_model_disablement",
+        migrate_model_disablement,
+    )
     owner.migrate(database.migration_urls, database.bindings)
     owner.migrate(database.migration_urls, database.bindings)
     after = snapshot(database, protocol)

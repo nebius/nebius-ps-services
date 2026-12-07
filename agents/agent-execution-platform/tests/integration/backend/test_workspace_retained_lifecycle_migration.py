@@ -8,6 +8,7 @@ from tests.integration.backend import test_workspace_lifecycle as lifecycle
 from tests.integration.backend.test_workspace_retained_lifecycle_native import children
 from tests.integration.backend.test_workspace_upload_storage import QUOTA, manifest, ready, store
 from tests.integration.backend.test_workspace_upload_storage import workspace as workspace
+from tests.integration.migration_support import migration_module
 
 from ai_support.cloud_workspaces.retained_lifecycle_migration import (
     migrate_retained_workspace_lifecycle,
@@ -20,12 +21,25 @@ protocol = lifecycle.protocol
 
 @pytest.fixture
 def database(monkeypatch, record_testsuite_property):
-    owner = importlib.import_module("ai_support.db.migrate")
-    monkeypatch.setattr(owner, "migrate_agent_tool_setup", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_task_graphs", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_model_catalog_checks", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_original_database", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_retained_workspace_lifecycle", lambda *_: None)
+    monkeypatch.setattr(
+        migration_module("migrate_agent_tool_setup"), "migrate_agent_tool_setup", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_task_graphs"), "migrate_task_graphs", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_model_catalog_checks"),
+        "migrate_model_catalog_checks",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_original_database"), "migrate_original_database", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_retained_workspace_lifecycle"),
+        "migrate_retained_workspace_lifecycle",
+        lambda *_: None,
+    )
     # Current HTTPS setup keeps independent session-activity migration 49.
     # This trial qualifies the target-table predecessor, not an old release.
     with lifecycle.workspace_tests.fixture.DatabaseFixture() as result:
@@ -85,7 +99,7 @@ def test_m48_populated_upgrade_rollback_idempotency_and_current_admission(
 
     if fault:
         monkeypatch.setattr(
-            owner,
+            migration_module("migrate_retained_workspace_lifecycle"),
             "migrate_retained_workspace_lifecycle",
             lambda db, ledger, runtime: migrate_retained_workspace_lifecycle(
                 Fault(db), ledger, runtime
@@ -95,7 +109,9 @@ def test_m48_populated_upgrade_rollback_idempotency_and_current_admission(
             owner.migrate(workspace.database.migration_urls, workspace.database.bindings)
         assert snapshot(workspace) == before
     monkeypatch.setattr(
-        owner, "migrate_retained_workspace_lifecycle", migrate_retained_workspace_lifecycle
+        migration_module("migrate_retained_workspace_lifecycle"),
+        "migrate_retained_workspace_lifecycle",
+        migrate_retained_workspace_lifecycle,
     )
     owner.migrate(workspace.database.migration_urls, workspace.database.bindings)
     after = snapshot(workspace)

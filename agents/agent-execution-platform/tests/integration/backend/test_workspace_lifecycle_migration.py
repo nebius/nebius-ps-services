@@ -5,6 +5,7 @@ import importlib
 import pytest
 from psycopg import sql
 from tests.integration.backend import test_workspace_lifecycle as lifecycle
+from tests.integration.migration_support import migration_module
 
 from ai_support.cloud_workspaces.lifecycle_migration import migrate_workspace_lifecycle
 
@@ -15,18 +16,43 @@ protocol = lifecycle.protocol
 
 @pytest.fixture
 def database(monkeypatch):
-    owner = importlib.import_module("ai_support.db.migrate")
-    monkeypatch.setattr(owner, "migrate_agent_tool_setup", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_task_graphs", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_model_catalog_checks", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_original_database", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_retained_workspace_lifecycle", lambda *_: None)
+    monkeypatch.setattr(
+        migration_module("migrate_agent_tool_setup"), "migrate_agent_tool_setup", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_task_graphs"), "migrate_task_graphs", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_model_catalog_checks"),
+        "migrate_model_catalog_checks",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_original_database"), "migrate_original_database", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_retained_workspace_lifecycle"),
+        "migrate_retained_workspace_lifecycle",
+        lambda *_: None,
+    )
     # Current HTTPS setup keeps independent session-activity migration 49.
     # This trial qualifies the target-table predecessor, not an old release.
-    monkeypatch.setattr(owner, "migrate_resource_reservations", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_workspace_lifecycle", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_case_cancellation", lambda *_: None)
-    monkeypatch.setattr(owner, "migrate_extension_uploads", lambda *_: None)
+    monkeypatch.setattr(
+        migration_module("migrate_resource_reservations"),
+        "migrate_resource_reservations",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_workspace_lifecycle"),
+        "migrate_workspace_lifecycle",
+        lambda *_: None,
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_case_cancellation"), "migrate_case_cancellation", lambda *_: None
+    )
+    monkeypatch.setattr(
+        migration_module("migrate_extension_uploads"), "migrate_extension_uploads", lambda *_: None
+    )
     with lifecycle.workspace_tests.fixture.DatabaseFixture() as result:
         yield result
 
@@ -71,7 +97,7 @@ def test_populated_upgrade_preserves_metadata_and_failed_ddl_rolls_back(
 
     if fault:
         monkeypatch.setattr(
-            owner,
+            migration_module("migrate_workspace_lifecycle"),
             "migrate_workspace_lifecycle",
             lambda db, ledger, runtime: migrate_workspace_lifecycle(Fault(db), ledger, runtime),
         )
@@ -79,7 +105,11 @@ def test_populated_upgrade_preserves_metadata_and_failed_ddl_rolls_back(
             owner.migrate(database.migration_urls, database.bindings)
         assert snapshot(database) == before
         assert database.observe("SELECT to_regclass('aep.workspace_suspensions')") == [(None,)]
-    monkeypatch.setattr(owner, "migrate_workspace_lifecycle", migrate_workspace_lifecycle)
+    monkeypatch.setattr(
+        migration_module("migrate_workspace_lifecycle"),
+        "migrate_workspace_lifecycle",
+        migrate_workspace_lifecycle,
+    )
     owner.migrate(database.migration_urls, database.bindings)
     owner.migrate(database.migration_urls, database.bindings)
     after = snapshot(database)
@@ -101,7 +131,11 @@ def test_unrecognized_predecessor_fails_closed_in_other_tenant(protocol, databas
         db.execute("ALTER TABLE aep.cloud_workspaces ENABLE TRIGGER workspace_only_head")
     before = snapshot(database)
     owner = importlib.import_module("ai_support.db.migrate")
-    monkeypatch.setattr(owner, "migrate_workspace_lifecycle", migrate_workspace_lifecycle)
+    monkeypatch.setattr(
+        migration_module("migrate_workspace_lifecycle"),
+        "migrate_workspace_lifecycle",
+        migrate_workspace_lifecycle,
+    )
     with pytest.raises(ValueError, match="unrecognized lifecycle"):
         owner.migrate(database.migration_urls, database.bindings)
     assert snapshot(database) == before

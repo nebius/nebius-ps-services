@@ -84,7 +84,7 @@ def session():
 
 def test_project_access_journal_composite_ownership_and_append_only(session, connection):
     connection.execute.return_value.fetchone.return_value = None
-    migrate_access(connection, "application_runtime", sql.Identifier("aep", "schema_migrations"))
+    migrate_access(connection, sql.Identifier("aep", "schema_migrations"), "application_runtime")
     statements = [
         query.args[0].as_string() if isinstance(query.args[0], sql.Composable) else query.args[0]
         for query in connection.execute.call_args_list
@@ -377,7 +377,7 @@ def test_project_access_foreign_group_rejected_before_membership_write(session, 
 @pytest.mark.parametrize("ledger", ["application_migrations", "custom_application_migrations"])
 def test_project_access_migration_replay_preserves_prior_versions(connection, ledger):
     connection.execute.return_value.fetchone.return_value = (3,)
-    migrate_access(connection, "application_runtime", sql.Identifier("aep", ledger))
+    migrate_access(connection, sql.Identifier("aep", ledger), "application_runtime")
     connection.execute.assert_called_once()
     statement = connection.execute.call_args.args[0].as_string()
     assert statement == f'SELECT version FROM "aep"."{ledger}" WHERE version=3'

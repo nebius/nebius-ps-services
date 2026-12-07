@@ -20,6 +20,7 @@ import pytest
 from psycopg import sql
 from psycopg.errors import ForeignKeyViolation, InsufficientPrivilege, RaiseException
 from psycopg.types.json import Jsonb
+from tests.integration.migration_support import migration_module
 
 from ai_support.access.audience_migration import migrate_case_audiences
 from ai_support.access.audiences import AudiencePublicationError, publish_case_audience
@@ -207,23 +208,87 @@ def test_prior27_populated_upgrade_rollback_repeat_and_group_delete():
     # is first requested. Only initial provisioning omits the new migration.
     module = __import__("ai_support.db.migrate", fromlist=["migrate"])
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(module, "migrate_case_audiences", lambda *_: None)
-        patch.setattr(module, "migrate_case_application", lambda *_: None)
-        patch.setattr(module, "migrate_configuration_evidence", lambda *_: None)
-        patch.setattr(module, "migrate_case_messages", lambda *_: None)
-        patch.setattr(module, "migrate_case_message_application", lambda *_: None)
-        patch.setattr(module, "migrate_configuration_publication", lambda *_: None)
-        patch.setattr(module, "migrate_model_qualifications", lambda *_: None)
-        patch.setattr(module, "migrate_model_gateway", lambda *_: None)
-        patch.setattr(module, "migrate_user_sessions", lambda *_: None)
-        patch.setattr(module, "migrate_federation_disablement", lambda *_: None)
-        patch.setattr(module, "migrate_custom_roles", lambda *_: None)
-        patch.setattr(module, "migrate_model_disablement", lambda *_: None)
-        patch.setattr(module, "migrate_native_profile_disablement", lambda *_: None)
-        patch.setattr(module, "migrate_connection_disconnection", lambda *_: None)
-        patch.setattr(module, "migrate_model_connection_disablement", lambda *_: None)
-        patch.setattr(module, "migrate_workspace_lifecycle", lambda *_: None)
-        patch.setattr(module, "migrate_case_cancellation", lambda *_: None)
+        patch.setattr(
+            migration_module("migrate_case_audiences"), "migrate_case_audiences", lambda *_: None
+        )
+        patch.setattr(
+            migration_module("migrate_case_application"),
+            "migrate_case_application",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_configuration_evidence"),
+            "migrate_configuration_evidence",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_case_messages"), "migrate_case_messages", lambda *_: None
+        )
+        patch.setattr(
+            migration_module("migrate_case_message_application"),
+            "migrate_case_message_application",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_configuration_publication"),
+            "migrate_configuration_publication",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_model_qualifications"),
+            "migrate_model_qualifications",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_model_gateway"), "migrate_model_gateway", lambda *_: None
+        )
+        patch.setattr(
+            migration_module("migrate_user_sessions"), "migrate_user_sessions", lambda *_: None
+        )
+        patch.setattr(
+            migration_module("migrate_federation_disablement"),
+            "migrate_federation_disablement",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_custom_roles"), "migrate_custom_roles", lambda *_: None
+        )
+        patch.setattr(
+            migration_module("migrate_model_disablement"),
+            "migrate_model_disablement",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_native_profile_disablement"),
+            "migrate_native_profile_disablement",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_connection_disconnection"),
+            "migrate_connection_disconnection",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_model_connection_disablement"),
+            "migrate_model_connection_disablement",
+            lambda *_: None,
+        )
+        # M48 cannot run while its M44 predecessor is omitted by this fixture.
+        patch.setattr(
+            migration_module("migrate_retained_workspace_lifecycle"),
+            "migrate_retained_workspace_lifecycle",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_workspace_lifecycle"),
+            "migrate_workspace_lifecycle",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_case_cancellation"),
+            "migrate_case_cancellation",
+            lambda *_: None,
+        )
         database = fixture.foundation.DatabaseFixture().__enter__()
     try:
         with fixture.World(database) as world:
@@ -258,26 +323,9 @@ def test_prior27_populated_upgrade_rollback_repeat_and_group_delete():
             module.migrate(database.migration_urls, database.bindings)
             new = lifecycle_catalog(database)
             # The unrelated journal migration stays present and unchanged.
-            assert new["ledger"] == [
-                *old["ledger"],
-                (29,),
-                (30,),
-                (31,),
-                (32,),
-                (33,),
-                (34,),
-                (35,),
-                (36,),
-                (37,),
-                (38,),
-                (39,),
-                (40,),
-                (41,),
-                (42,),
-                (43,),
-                (44,),
-                (45,),
-            ]
+            assert new["ledger"] == sorted(
+                [*old["ledger"], *((version,) for version in range(29, 46)), (48,)]
+            )
             assert (28,) in new["ledger"]
             removed = [row for row in old["constraints"] if row not in new["constraints"]]
             assert (
