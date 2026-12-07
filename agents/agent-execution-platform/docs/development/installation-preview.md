@@ -6,6 +6,11 @@ chart and resource normalizer. It previews one selected first-party release from
 a complete installation candidate. It performs no Kubernetes, database, admission
 or release-delivery mutation. `apply_installation` remains unavailable.
 
+The [reviewed-original preflight](installation-originals.md) uses the same
+original-content verifier and separately observes repository review. Preview
+does not call that remote reader and continues to use only local original inputs
+and tools.
+
 ## Inputs and custody
 
 Supply immutable `InstallationOriginalInputs`, `ProductPreviewSelection`, local

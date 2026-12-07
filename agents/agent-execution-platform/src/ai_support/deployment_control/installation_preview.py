@@ -4,22 +4,21 @@ from __future__ import annotations
 
 import asyncio
 import re
-import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from time import monotonic
 from types import MappingProxyType
 
-from ai_support._protected_key import _CleanupPending, check_cancelled
+from ai_support._protected_key import check_cancelled
 from ai_support.contracts import canonical_json, strict_json
 from ai_support.release_archives import _chart_metadata
 
 from .chart_preview import ChartPreviewProcess, _private_directory, _write
-from .installation_inputs import MAX_BYTES, _capture, _digest, _read_regular
+from .installation_inputs import MAX_BYTES, InstallationVerifier, _capture, _digest, _read_regular
+from .installation_originals import _copy_verifier, _joined_verification
 from .installation_parsing import parse_render
 from .installation_verification import (
     MAX_PREVIEW_VALUES_BYTES,
-    _prepare_product_preview,
     _selection,
 )
 
@@ -40,18 +39,6 @@ class ProductPreviewCleanupPending(RuntimeError):
         super().__init__("installation_preview_cleanup_unconfirmed")
         self.process = process
         self.directory = process.root
-
-
-def _raise_verifier_custody(error):
-    pending, seen = [error], set()
-    while pending:
-        value = pending.pop()
-        if value is None or id(value) in seen:
-            continue
-        seen.add(id(value))
-        if isinstance(value, _CleanupPending):
-            raise value
-        pending.extend((value.__cause__, value.__context__))
 
 
 def _immutable(value):
@@ -114,42 +101,6 @@ def _tool_inputs(tools):
         or re.fullmatch(r"[1-9][0-9]*\.[0-9]+\.[0-9]+", tools.kubernetes_version) is None
     ):
         raise ValueError("installation_preview_tools")
-
-
-async def _joined_verification(original, selection, cosign, external_cancel, deadline):
-    """Cancellation retains the worker until its original-byte owners have stopped."""
-    local_cancel = threading.Event()
-    task = asyncio.create_task(
-        asyncio.to_thread(
-            _prepare_product_preview, original, selection, cosign, cancel_event=local_cancel
-        )
-    )
-    try:
-        while not task.done():
-            check_cancelled(external_cancel)
-            if monotonic() >= deadline:
-                raise ValueError("installation_preview_deadline")
-            await asyncio.sleep(0.025)
-        check_cancelled(external_cancel)
-        if monotonic() >= deadline:
-            raise ValueError("installation_preview_deadline")
-        return task.result()
-    finally:
-        if not task.done():
-            local_cancel.set()
-        cancelled = False
-        while not task.done():
-            try:
-                await asyncio.shield(task)
-            except asyncio.CancelledError:
-                cancelled = True
-            except Exception:
-                break
-        # Retrieve a failed worker even when cancellation/timeout is the outward result.
-        if task.done() and not task.cancelled():
-            _raise_verifier_custody(task.exception())
-        if cancelled:
-            raise asyncio.CancelledError
 
 
 def _normalize(prepared, objects):
@@ -221,16 +172,17 @@ async def preview_product_release(
     original_inputs, selection = _capture(original_inputs), _selection(selection)
     _tool_inputs(tools)
     _private_directory(private_directory)
-    for name, path, expected in (
-        ("helm", tools.helm_path, tools.helm_sha256),
-        ("cosign", tools.cosign_path, tools.cosign_sha256),
-    ):
-        check_cancelled(cancel_event)
-        content = _read_regular(path, 256 * MAX_BYTES)
-        if _digest(content) != expected:
-            raise ValueError("installation_preview_tool_digest")
-        _write(private_directory, name, content, 0o500)
-        del content
+    check_cancelled(cancel_event)
+    content = _read_regular(tools.helm_path, 256 * MAX_BYTES)
+    if _digest(content) != tools.helm_sha256:
+        raise ValueError("installation_preview_tool_digest")
+    _write(private_directory, "helm", content, 0o500)
+    del content
+    _copy_verifier(
+        InstallationVerifier(tools.cosign_path, tools.cosign_sha256),
+        private_directory,
+        cancel_event,
+    )
     prepared = await _joined_verification(
         original_inputs, selection, private_directory / "cosign", cancel_event, deadline
     )

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Add a private reviewed-original installation preflight that joins actual
+  signature and composition verification with independently observed repository
+  review. Share the content path with local preview and the comparison rules
+  with configuration evidence; retain actual verifier and network-client cleanup
+  ownership on cancellation. Target approval, original issuance and installation
+  authority remain separate.
+
 - Require an external conditional dispatch witness for the private installation
   reservation consumer. Bind its exact recovery-store location in the canonical
   v2 original record; reject earlier records without inferring or migrating

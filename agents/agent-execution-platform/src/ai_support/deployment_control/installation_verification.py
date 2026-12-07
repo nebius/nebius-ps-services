@@ -1,4 +1,4 @@
-"""Original-byte verification for a local product-chart preview, never apply authority."""
+"""Shared original-byte and product-chart observations, never apply authority."""
 
 from __future__ import annotations
 
@@ -114,7 +114,7 @@ def _chart_equivalence(raw, *, cancel_event):
 
 
 @dataclass(frozen=True, slots=True, repr=False)
-class _PreparedProductPreview:
+class VerifiedInstallationOriginals:
     profile: bytes
     plan: bytes
     catalog: bytes
@@ -126,9 +126,10 @@ class _PreparedProductPreview:
     artifact_id: str
     configuration_sha256: str
     manifest_sha256: str
+    assembly: configuration_artifacts.VerifiedConfigurationAssembly
 
 
-def _prepare_product_preview(original, selection, cosign, *, cancel_event):
+def _verify_installation_originals(original, selection, cosign, *, cancel_event):
     """Always run the real original-input owners; no caller verification record."""
     from aep_deployment.instance_bindings import DATA
     from aep_deployment.instance_graph import compile_candidate_graph
@@ -262,7 +263,7 @@ def _prepare_product_preview(original, selection, cosign, *, cancel_event):
     if metadata != charts[0].metadata_json:
         raise ValueError("installation_preview_archive_join")
     check_cancelled(cancel_event)
-    return _PreparedProductPreview(
+    return VerifiedInstallationOriginals(
         verified.assembly.profile_bytes,
         original.raw_plan,
         original.deployment_catalog_bytes,
@@ -274,4 +275,5 @@ def _prepare_product_preview(original, selection, cosign, *, cancel_event):
         artifact_id,
         verified.assembly.configuration.payload_sha256,
         manifest_digest,
+        verified.assembly,
     )

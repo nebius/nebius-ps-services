@@ -181,6 +181,13 @@ archive and values, and runs local Helm rendering followed by resource ownership
 checks. It previews one first-party release without querying or changing a target.
 Its result does not qualify upstream dependencies, installation or activation.
 
+The private [reviewed-original preflight](docs/development/installation-originals.md)
+shares that content-verification path and independently observes the approved
+repository source. It requires the signed configuration, compiled source, release
+manifest and review scope to agree. Its immutable observations grant no
+installation or runtime authority; original issuance and target/recovery binding
+remain separate prerequisites.
+
 The former standalone foundation/worker charts and private foundation writer have
 been retired. Their focused and native results remain predecessor evidence.
 The current [installation admission](docs/development/foundation-apply.md) refuses

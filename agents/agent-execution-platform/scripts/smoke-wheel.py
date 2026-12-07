@@ -74,9 +74,14 @@ from ai_support.release_inventory import verify_release_inventory
 from ai_support.deployment_control.installation_intent import reserve_intent
 from ai_support.deployment_control import installation_git, installation_intent_state
 from ai_support.deployment_control import _installation_git_child
+from ai_support.deployment_control import installation_originals
 assert callable(reserve_intent) and callable(installation_git.InstallationGit)
 assert callable(installation_intent_state.original_state)
-for installed in (installation_git, installation_intent_state, _installation_git_child):
+assert callable(installation_originals.review_installation_originals)
+for installed in (
+    installation_git, installation_intent_state, _installation_git_child,
+    installation_originals,
+):
     assert pathlib.Path(installed.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())
 from ai_support.federation_drafts.service import install_routes as install_federation_routes
 from ai_support.federation_drafts.migration import migrate_federation

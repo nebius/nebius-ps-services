@@ -20,6 +20,7 @@ from ai_support.configuration_review_evidence import read_configuration_review_e
 from ai_support.contracts import canonical_json, strict_json
 
 from .configuration_evidence_migration import BLOB_LIMITS, INPUT_LIMITS, RETAINED_LIMIT
+from .configuration_review_join import join_configuration_review
 from .inputs import identity
 from .registry import _binding, _bounds, _clock, _deadline, _guard, _owner
 
@@ -271,43 +272,24 @@ def _prior(connection, scope, request_sha256):
 
 
 def _join(assembly, observed, semantic, blobs):
-    revision = strict_json(blobs["raw_revision"])
-    intent = strict_json(observed.intent_bytes)
-    provenance = strict_json(observed.evidence_bytes, max_bytes=BLOB_LIMITS["merged_review"])
-    _require(canonical_json(intent) == observed.intent_bytes)
-    _require(_sha(observed.intent_bytes) == observed.candidate_digest)
-    _require(_sha(observed.evidence_bytes) == observed.evidence_digest)
-    _require(revision["review_evidence_id"] == semantic["review_evidence_id"])
-    _require(revision["commit_sha"] == observed.merge_commit_sha)
-    _require(
-        assembly.configuration.payload_sha256
-        == intent["configuration_digest"]
-        == revision["configuration_digest"]
+    intent = join_configuration_review(
+        assembly,
+        observed,
+        raw_revision=blobs["raw_revision"],
+        raw_manifest=blobs["raw_manifest"],
+        raw_expected_review_scope=blobs["raw_expected_review_scope"],
+        expected={
+            name: semantic[name]
+            for name in (
+                "review_evidence_id",
+                "repository_binding_id",
+                "deployment_id",
+                "environment_id",
+                "application_directory",
+                "review_request_id",
+            )
+        },
     )
-    _require(
-        assembly.release.manifest.manifest_sha256
-        == observed.release_manifest_digest
-        == intent["release_manifest_digest"]
-        == _sha(blobs["raw_manifest"])
-    )
-    _require(assembly.schema_sha256 == observed.schema_sha256 == provenance["schema_sha256"])
-    for name in (
-        "repository_binding_id",
-        "deployment_id",
-        "environment_id",
-        "application_directory",
-        "review_request_id",
-    ):
-        _require(intent[name] == semantic[name])
-    _require(intent["source"] == "direct_git")
-    _require(intent["review_scope"] == strict_json(blobs["raw_expected_review_scope"]))
-    _require(
-        intent["review_policy_digest"]
-        == observed.review_policy_digest
-        == provenance["review_policy_digest"]
-    )
-    _require(provenance["candidate_digest"] == observed.candidate_digest)
-    _require(intent["review_head_commit_sha"] == observed.review_head_commit_sha)
     evidence = {
         "review_evidence_id": semantic["review_evidence_id"],
         "repository_binding_id": semantic["repository_binding_id"],

@@ -13,6 +13,7 @@ from tests.fixtures.product_preview_originals import produce
 
 from ai_support._protected_key import _CleanupPending
 from ai_support.contracts import canonical_json, strict_json
+from ai_support.deployment_control import installation_originals as originals_owner
 from ai_support.deployment_control import installation_preview as owner
 from ai_support.deployment_control import installation_verification as verification
 from ai_support.deployment_control.installation_inputs import _digest
@@ -33,7 +34,7 @@ def prepared(originals):
     chart = next(row for row in manifest["artifacts"] if row["catalog_id"] == "chart:aep")
     archive = (source.artifact_root / chart["archive_digest"]).read_bytes()
     installed, metadata = verification._chart_equivalence(archive, cancel_event=threading.Event())
-    return verification._PreparedProductPreview(
+    return verification.VerifiedInstallationOriginals(
         canonical_json(originals.profile),
         source.raw_plan,
         source.deployment_catalog_bytes,
@@ -45,6 +46,7 @@ def prepared(originals):
         chart["artifact_id"],
         plan["configuration_digest"],
         plan["release_manifest_digest"],
+        None,  # Explicit unit observation; no verification claim.
     )
 
 
@@ -89,7 +91,9 @@ def test_tool_drift_rejects_before_verifier_or_renderer(
     originals, unit_tools, tmp_path, monkeypatch
 ):
     calls = []
-    monkeypatch.setattr(owner, "_prepare_product_preview", lambda *a, **k: calls.append(1))
+    monkeypatch.setattr(
+        originals_owner, "_verify_installation_originals", lambda *a, **k: calls.append(1)
+    )
     tools = dataclasses.replace(unit_tools, helm_sha256="0" * 64)
     target = workspace(tmp_path)
     with pytest.raises(ValueError, match="tool_digest"):
@@ -120,7 +124,7 @@ def test_verifier_custody_survives_cancellation_and_wrapped_errors(tmp_path, mon
                 raise ValueError("wrapper") from exc
         raise pending
 
-    monkeypatch.setattr(owner, "_prepare_product_preview", verifier)
+    monkeypatch.setattr(originals_owner, "_verify_installation_originals", verifier)
 
     async def run():
         task = asyncio.create_task(
@@ -145,7 +149,7 @@ def test_verifier_cancellation_joins_worker_before_return(monkeypatch):
         stopped.set()
         raise RuntimeError("verification_cancelled")
 
-    monkeypatch.setattr(owner, "_prepare_product_preview", verifier)
+    monkeypatch.setattr(originals_owner, "_verify_installation_originals", verifier)
 
     async def run():
         task = asyncio.create_task(

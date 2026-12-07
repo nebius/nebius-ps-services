@@ -6161,7 +6161,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=9 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=11 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -6400,6 +6400,84 @@ the canonical installed-wheel smoke check passes. These are local fixture and
 installed-artifact results. Nebius recovery-store qualification, genuine approved
 bootstrap issuance, immutable cluster identity, recovery authorization and
 combined installation remain open. FEAT-017 and S024 are not fully accepted.
+
+#### Reviewed original installation inputs — 2026-12-06
+
+Select a private, side-effect-free reviewed-original preflight in the existing
+product deployment lifecycle. It consumes immutable original configuration,
+release, artifact and plan bytes; selected values, retained builds and release
+owners; pinned verifier inputs; and bounded original repository-review inputs.
+It always invokes the actual content, reference, compatibility, archive and
+composition owners. Caller-created verification objects, booleans and retained
+receipts cannot replace those observations.
+
+Share the existing original-verification path with product preview; preserve
+its canonical plan, complete retained history, configuration digest, selected
+product archive and installed-chart equivalence checks. Preview keeps its current
+local-only behavior and Helm renderer; it does not acquire a new repository
+network dependency. Share verifier cancellation, deadline and cleanup custody
+rather than adding a second detached verifier worker.
+
+The reviewed-original path additionally calls the existing concrete repository
+review reader with its closed provider profile, independently selected scope and
+pinned TLS inputs. Require the exact deployment/environment scope and original
+identity selectors before local tool or repository I/O; a project-scoped review
+cannot satisfy this boundary. Reuse one canonical comparison of signed configuration against
+observed review: merged commit, reviewed source/compiled payload, release manifest,
+schema, repository/environment/deployment scope, directory, review request,
+review-policy digest and reviewed head must all agree. Keep persistence-specific
+receipt construction with the configuration-evidence owner. The new path neither
+opens a database connection nor retains evidence through that owner's SQL API.
+
+Return immutable content and a review projection with exact source digests and
+observation times. Omit full review-evidence bytes and the raw reader-secret
+reference from that projection; retain the original evidence digest and observed
+semantics. Keep reader credentials transient and excluded from results,
+representations and errors. Pin and copy the actual verifier into the owned
+private execution directory; bound all inputs and elapsed work. Cancellation
+joins actual verifier/client owners, including repeated cancellation and uncertain
+cleanup. Retain one original client-close task: an unfinished task can later prove
+quiescence, but a failed or cancelled close cannot be retried into an assertion
+that detached connections stopped. No caller-supplied transport or verifier
+callback establishes proof.
+
+This establishes authenticated content plus observed review correspondence;
+it does not authorize installation, import, activation or runtime access.
+Independent authorization of trust/target/recovery selections, immutable target
+identity and once-only original issuance remain required. Referenced release
+qualification artifacts remain subject to their existing authenticity limits.
+Do not write Git reservations, external witnesses, Kubernetes resources or SQL
+from this preflight, and do not enable combined apply.
+
+Validate exact positive originals and mismatched signed/observed commits,
+configuration payloads, manifests, schemas, scopes, directories and review heads.
+Use real pinned signature verification and authenticated TLS repository fixtures;
+preserve preview regressions, installed-artifact identity and resource cleanup.
+Fixture results do not qualify a hosted repository or full installation.
+
+#### Reviewed-original delivery evidence — 2026-12-06
+
+The private preflight, shared original verification and canonical review comparison
+are implemented. The deployment-only input boundary rejects mismatched selectors
+before observation. Client cleanup retains its original task and unresolved owners;
+a failing actual connection-pool regression established the false-quiescence defect
+before the repair. The focused reader/preflight suite passes 191 checks, including
+sanitization and cleanup custody through the public reader and persistence wrappers.
+
+All 23 source-native and 23 installed-wheel cases pass with actual pinned signature
+verification, authenticated TLS repository observations and local Helm preview.
+The installed replay uses packaged schemas, permissions and runtime lock without
+source resource substitution. Eighteen existing PostgreSQL retention and TLS-reader
+regressions pass. The source archive and wheel preserve the authored package bytes;
+the canonical installed-wheel smoke check also passes. Independent checks establish
+cleanup of the owned children, listeners, verifier directories, trial directories,
+database container and volume. Earlier failed trials remain retained separately.
+
+These results verify this component and its existing consumers. They do not
+establish hosted repository qualification, authenticity of every referenced release
+qualification artifact, approved original bootstrap issuance, immutable target or
+recovery binding, installation, activation or runtime qualification. FEAT-017 and
+S024 remain incomplete.
 
 <!-- /FEATURE: FEAT-017 -->
 

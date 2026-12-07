@@ -61,9 +61,12 @@ class SignedProductPreviewFixture:
     profile: dict
     artifact_count: int
     release_count: int
+    source_files: tuple[tuple[str, bytes], ...]
 
 
-def produce(root: Path) -> SignedProductPreviewFixture:
+def produce(
+    root: Path, *, configuration_repository=None, configuration_service=None
+) -> SignedProductPreviewFixture:
     """Produce originals only; actual product verifiers remain the test consumers."""
     artifacts_root, evidence_root = root / "artifacts", root / "evidence"
     artifacts_root.mkdir(mode=0o700)
@@ -117,6 +120,16 @@ print(json.dumps(dict(profile=r['profile'], manifest=json.loads(r['raw_manifest'
     spec = profile["spec"]
     for name in ("installation", "namespace_bindings", "services", "integration_profiles"):
         spec[name] = copy.deepcopy(blueprint["profile"]["spec"][name])
+    if configuration_repository is not None:
+        spec["configuration_repositories"] = [copy.deepcopy(configuration_repository)]
+    if configuration_service is not None:
+        matches = [
+            index
+            for index, service in enumerate(spec["services"])
+            if service["binding_id"] == configuration_service["binding_id"]
+        ]
+        assert len(matches) == 1
+        spec["services"][matches[0]] = copy.deepcopy(configuration_service)
     manifest["configuration_schema_digest"] = digest(schema)
     manifest["packaging_catalog_digest"] = digest(packaging)
     manifest["deployment_catalog_digest"] = digest(catalog)
@@ -267,11 +280,12 @@ print(json.dumps(dict(profile=r['profile'], manifest=json.loads(r['raw_manifest'
     )
     for key in ("configuration_digest", "release_manifest_digest"):
         del spec[key]
+    source_files = (
+        ("application.yaml", canonical_json(profile)),
+        ("release.yaml", canonical_json({"release_manifest_digest": digest(raw_manifest)})),
+    )
     compiled = compile_configuration_source(
-        files=(
-            ("application.yaml", canonical_json(profile)),
-            ("release.yaml", canonical_json({"release_manifest_digest": digest(raw_manifest)})),
-        ),
+        files=source_files,
         raw_manifest=raw_manifest,
         **expected,
     )
@@ -356,5 +370,10 @@ print(json.dumps(dict(profile=r['profile'], manifest=json.loads(r['raw_manifest'
         raw_plan=canonical_json(plan),
     )
     return SignedProductPreviewFixture(
-        original, selection, assembled, len(manifest["artifacts"]), len(plan["releases"])
+        original,
+        selection,
+        assembled,
+        len(manifest["artifacts"]),
+        len(plan["releases"]),
+        source_files,
     )

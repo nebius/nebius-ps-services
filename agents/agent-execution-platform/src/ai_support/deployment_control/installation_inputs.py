@@ -65,6 +65,33 @@ class InstallationOriginalInputs:
     raw_plan: bytes
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class InstallationVerifier:
+    cosign_path: Path
+    cosign_sha256: str
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class InstallationReviewInputs:
+    """Original reader inputs; credentials are transient and never result fields."""
+
+    raw_policy: bytes
+    raw_repository_binding: bytes
+    raw_service_binding: bytes
+    raw_reader_secret_ref: bytes
+    raw_expected_review_scope: bytes
+    tls_ca_pem: bytes
+    reader_credential: bytes
+    expected_repository_binding_id: str
+    expected_environment_id: str
+    expected_deployment_id: str
+    review_request_id: str
+    application_directory: str
+    expected_tls_ca_sha256: str
+    prior_desired_commit_sha: str | None
+    review_evidence_id: str
+
+
 def _pairs(value, value_type, maximum=2048) -> dict:
     if type(value) is not tuple or len(value) > maximum:
         raise ValueError("installation_input_map")
@@ -78,6 +105,8 @@ def _pairs(value, value_type, maximum=2048) -> dict:
             or row[0] in result
             or type(row[1]) is not value_type
         ):
+            raise ValueError("installation_input_map")
+        if value_type is str and not 0 < len(row[1].encode("utf-8", "strict")) <= 4096:
             raise ValueError("installation_input_map")
         result[row[0]] = row[1]
     return result
