@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+- Add private original database initialization after the actual reservation
+  and journal chain, with a bound TLS target, independently consumed dispatch
+  permission and atomic platform-anchor/journal attachment. Read-only replay
+  preserves progressed state and leaves missing or partial originals unresolved.
+  Migration 53 protects immutable original provenance; a fixed isolated SQL child
+  performs database access under retained process and credential custody.
+  Verify the same 46 cases from source and ordinary installed packages: 24 full
+  producer compositions and 22 SQL cases, with frozen inputs and independent
+  cleanup. Synthetic progressed-state setup does not qualify authentication or
+  enrollment; live deployment and combined installation remain pending.
+
 - Add private original journal initialization after the actual reservation
   issuer, with distinct conditional permissions for pin and genesis creation,
   independently retained original UID/version evidence, and exclusive locator

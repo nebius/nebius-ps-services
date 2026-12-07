@@ -72,7 +72,7 @@ record retains acknowledged identities before claiming durable establishment.
 ## Interrupted operations and publication
 
 A lost response or cancellation before the actual UID/version is established can
-leave a dispatched operation unresolved. Repeating the command does not recreate
+leave a dispatched operation unresolved. Repeating the invocation does not recreate
 the resource or generate another identity. A separate recovery procedure would
 need independently retained original evidence; this entry point supplies none of
 that recovery authority.
@@ -88,6 +88,13 @@ original resources without another create.
 The existing [journal attachment consumer](../contracts/behavior/local-operator-journal.md)
 reads that file and checks the originals before attaching its secondary database
 record. It remains unable to initialize or replace the pin/genesis itself.
+The private [original database initializer](installation-database-initialization.md)
+composes this producer with atomic anchor and attachment creation under its own
+independent dispatch permission. It invokes this journal entry under a shared
+lifecycle deadline; the standalone journal entry remains available. The database
+composition's 46-case source and ordinary installed-package trials pass, including
+24 full producer compositions and 22 SQL cases, with frozen inputs and independent
+cleanup.
 
 ## Verification boundary
 

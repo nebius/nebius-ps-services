@@ -753,6 +753,7 @@ def test_migration14_requires13_and_replays_without_rewriting(monkeypatch):
         "migrate_agent_tool_setup",
         "migrate_task_graphs",
         "migrate_model_catalog_checks",
+        "migrate_original_database",
     ):
         monkeypatch.setattr(migrations, name, lambda *_: None)
     with ObservedDatabase() as database:

@@ -1414,8 +1414,8 @@
     },
     {
       "active": "contracts/behavior/product-installation.md",
-      "origin": "Selected combined product installation contract; private original reservation issuer and external dispatch witness implemented and tested against installed local fixtures. Journal initialization, combined delivery and provider qualification remain open.",
-      "active_sha256": "e10899928ee886298e626144c162450ffc9c81f05e93cee4ac9bd8ea463fcd7f"
+      "origin": "Selected combined installation contract; private original reservation, journal and database producers verified in source and ordinary installed local trials. Operational custodian, retention, recovery and combined installation qualification remain open.",
+      "active_sha256": "c522c5fb0f4a4dbe47e5747e7c5ee43769faee36fc8d333b22dc832d7aed3018"
     },
     {
       "active": "contracts/research/product-installation-2026-12-05.md",
@@ -1634,7 +1634,7 @@
     ]
   },
   "canonical_pair": {
-    "docs/design.md": "4666fa731e9de762d2c5a91ba64ce5c025547ace8f5f99feaa5945015394f09a",
+    "docs/design.md": "75ccefed456dae201e95629f5b115b65b256e8b4035a11cdb69febd5a3e4c050",
     "docs/requirements.md": "005fb8be49aa518bc9dacb0ffab324392630d7dc9a81beb2d5a6e4369701c9b2"
   }
 }

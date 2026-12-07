@@ -34,6 +34,7 @@ from .inputs import (
     revision,
     text,
 )
+from .installation import insert_journal_pin, lock_platform, read_journal_pin, read_platform
 from .journal_storage import RECORD_BYTES, JournalStorage, deadline, opaque, version
 
 ZERO = "0" * 64
@@ -508,14 +509,8 @@ class LocalJournal:
                     if not self.pool:
                         _owner(connection, self.db_binding)
                     connection.row_factory = dict_row
-                    connection.execute(
-                        "SELECT pg_advisory_xact_lock(hashtextextended(%s,0))",
-                        (canonical_json(["aep.local", *self.scope.key()]).decode(),),
-                    )
-                    anchor = connection.execute(
-                        "SELECT recovery_generation FROM aep.local_platforms WHERE deployment_id=%s AND environment_id=%s",
-                        self.scope.key(),
-                    ).fetchone()
+                    lock_platform(connection, self.scope.key())
+                    anchor = read_platform(connection, self.scope.key(), generation_only=True)
                     require(
                         anchor is not None
                         and anchor["recovery_generation"] == self.scope.recovery_generation
@@ -531,10 +526,7 @@ class LocalJournal:
         return {"pin": pin, "installation": self.locator.values()}
 
     def _db_pin(self, connection, expected=None):
-        row = connection.execute(
-            "SELECT record FROM aep.local_journal_pins WHERE deployment_id=%s AND environment_id=%s AND recovery_generation=%s",
-            (*self.scope.key(), self.scope.recovery_generation),
-        ).fetchone()
+        row = read_journal_pin(connection, self.scope.key(), self.scope.recovery_generation)
         require(row is not None and row["record"]["installation"] == self.locator.values())
         validate_pin(canonical_json(row["record"]["pin"]), self.scope, self.binding)
         require(expected is None or row["record"] == expected)
@@ -644,9 +636,12 @@ class LocalJournal:
             observed = self._head(storage, pin, expires)
             record = self._pin_record(pin)
             with self._transaction(end) as connection:
-                connection.execute(
-                    "INSERT INTO aep.local_journal_pins(deployment_id,environment_id,recovery_generation,record) VALUES(%s,%s,%s,%s) ON CONFLICT DO NOTHING",
-                    (*self.scope.key(), self.scope.recovery_generation, Jsonb(record)),
+                insert_journal_pin(
+                    connection,
+                    self.scope.key(),
+                    self.scope.recovery_generation,
+                    record,
+                    component=True,
                 )
                 self._db_pin(connection, record)
             return observed

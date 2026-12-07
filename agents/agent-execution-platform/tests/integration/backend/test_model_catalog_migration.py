@@ -16,6 +16,8 @@ owner = importlib.import_module("ai_support.db.migrate")
 
 @pytest.fixture
 def database(monkeypatch, record_testsuite_property):
+    # M53 stays excluded while the inner context restores the M52 under test.
+    monkeypatch.setattr(owner, "migrate_original_database", lambda *_: None)
     with monkeypatch.context() as patch:
         patch.setattr(owner, "migrate_model_catalog_checks", lambda *_: None)
         result = ObservedDatabase().__enter__()

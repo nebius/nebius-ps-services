@@ -18,6 +18,7 @@ def test_m47_atomic_empty_migration_and_retry(monkeypatch, record_testsuite_prop
     monkeypatch.setattr(owner, "migrate_agent_tool_setup", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_task_graphs", lambda *_: None)
     monkeypatch.setattr(owner, "migrate_model_catalog_checks", lambda *_: None)
+    monkeypatch.setattr(owner, "migrate_original_database", lambda *_: None)
     # Current HTTPS setup keeps independent session-activity migration 49.
     # This trial qualifies the target-table predecessor, not an old release.
     monkeypatch.setattr(owner, "migrate_resource_reservations", lambda *_: None)

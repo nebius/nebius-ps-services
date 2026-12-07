@@ -54,6 +54,11 @@ cannot grant another send. The private
 extends this lifecycle with separately authorized pin/genesis creates and an
 independently retained locator. Source and installed-package trials verify its
 creation, replay, interruption and unchanged-consumer attachment paths.
+The private [database initializer](docs/development/installation-database-initialization.md)
+creates the original platform anchor and exact journal attachment atomically under
+a separate one-use dispatch permission. Read-only reconciliation preserves
+progressed state. The same 46 cases pass from source and ordinary installed
+packages, with frozen inputs and independent cleanup verification.
 Custodian and recovery-store qualification and combined installation remain
 unfinished; origin admission stays unavailable.
 

@@ -128,8 +128,8 @@ can preserve these values; matching them is neither physical uniqueness nor
 old-writer exclusion. Missing or changed originals are unresolved continuity, not
 a fresh installation. Observation creates no bootstrap resources or authority.
 
-The existing product deployment lifecycle owns the required once-only installation
-producer; this is a missing implementation boundary, not a new service. Before
+The existing product deployment lifecycle owns the once-only installation
+producer through private reservation, journal and database entries. Before
 protected initialization/migration/activation effects, reserve the unique
 installation and operation intent in protected customer
 Git through an exact-head update. Bind approved target, source/release identity,
@@ -214,6 +214,21 @@ replacement but cannot atomically fence a name-addressed Kubernetes create.
 The completed record plus fresh original resource readbacks can reconstruct the
 fixed local locator without recreating either resource. This producer does not
 change the attachment consumer, grant recovery authority or open admission.
+
+The private [database initializer](../../development/installation-database-initialization.md)
+extends that actual reservation and journal chain with one atomic creation of
+the original platform anchor and its exact journal attachment. A separate
+custodian authority binds the approved logical database and captured TLS target.
+Schema and migration prerequisites are checked read-only; only the invocation
+that wins a fresh conditional dispatch transition may send one creation attempt.
+After dispatch, matching replay observes the exact original pair without
+resetting progressed counters. Missing, partial or unproven rows remain
+unresolved, including an empty restored database. This step grants no enrollment,
+recovery authority, configuration activation or admission opening. The same 46
+cases pass from source and ordinary installed packages: 24 full producer
+compositions and 22 SQL cases, with frozen inputs and independent cleanup.
+Synthetic progressed head setup tests preservation, not authentication or
+enrollment. Live deployment and combined installation acceptance remain pending.
 
 ## Upgrades, retention and uninstall
 

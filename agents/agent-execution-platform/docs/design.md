@@ -6161,7 +6161,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=19 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=21 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -6820,6 +6820,167 @@ This verifies the selected local composition, not live Kubernetes or Nebius,
 custodian authority or retention qualification, abrupt-crash recovery, database
 anchor creation, enrollment, admission opening or whole-system installation.
 FEAT-017 and S024 remain incomplete.
+
+#### Original database initialization selection — 2026-12-06
+
+The existing deployment lifecycle owns a private original application-database
+initializer after the actual original reservation and journal producers. It
+invokes `initialize_installation_journal` itself; a caller locator, boolean,
+database URL or constructed observation cannot authorize SQL creation. This
+unit creates the original platform anchor and its exact journal attachment in
+one transaction. It grants no enrollment, restored-generation authority,
+configuration activation, public installation route or admission opening.
+
+The same explicitly entrusted installation/recovery custodian independently
+retains a fixed protected `database-authority.json` before product use. Its
+closed canonical format is `aep.installation-database-authority.v1`: `format`,
+`original_authority_sha256`, `journal_authority_sha256`, `identity`,
+`operation_id`, `profile_sha256`, `binding_sha256` and `target`. Identity is the
+existing JournalIdentity; the stable original operation ID differs from both
+reservation and journal operation IDs. The binding digest covers the exact
+approved profile's application DomainDatabaseBinding. Target contains exactly
+`hostname`, `port` and `ca_sha256`. It selects one validated ASCII DNS hostname
+and one integer TCP port, never a URL, address list or socket. The fixed
+protected `database-ca.pem` supplies matching captured CA bytes. The fixed
+protected `database-password` supplies the declared migration-secret-reference
+credential: these bytes are transient, nonempty and bounded, with no value or
+secret-derived digest in provenance, diagnostics, Git or evidence. This is an
+explicit local custody projection of the approved secret reference, not a new
+credential store. The product neither issues nor rotates these custodian roots.
+Missing, changed or conflicting originals fail closed; file mode alone does
+not establish the custodian's authority.
+
+Validate the logical binding with the existing database owner and require
+`application_db`. Reuse the captured journal authority, approved profile,
+original target/control Namespace identities and exact produced locator.
+Verify the genuine completed journal chain and freshly observe its original
+target, pin UID/body and exact genesis version before the first SQL dispatch.
+Require the current journal head still equals that original genesis before
+creating an absent anchor; legitimate journal writers require the anchor.
+Matching replay may observe an advanced journal and anchor without resetting
+either. These observations establish original lineage, not restored-database
+freshness, denial completeness, physical instance identity or old-writer
+exclusion. Privileged out-of-band replacement remains outside this trust model.
+
+A separate deterministic record at the existing independently fixed witness
+location uses `database_initializations/<JournalIdentity SHA-256>`, below its
+original namespace. It binds the original authority digests, exact logical and
+physical target projection, operation ID, original target/control Namespace
+UIDs, journal pin UID/body digest and exact genesis ObjectVersion. It has only
+`prepared`, `sql_dispatched` and `complete` phases. Its expected immutable SQL
+origin and attachment are fixed before dispatch. This is another operation in
+the existing retained witness, not a new registry or service. The existing
+versioning, conditional-write, independent retention and no-reset assumptions
+apply unchanged. A GET, 404, stale version, restored local state or an absent
+database never grants SQL creation. Only a fresh successful conditional
+prepared-to-sql_dispatched transition grants one creation attempt. Ambiguous
+dispatch CAS grants no send, even if a later read observes dispatched state.
+
+Before consuming that transition, a bounded read-only connection preflight
+checks TLS, connected migration role, database ownership, required schema and
+absence of both rows. It cannot create or adopt rows. After dispatch, the fixed
+SQL child performs one transaction under the existing platform advisory lock.
+It rechecks the binding and requires both anchor and attachment absent, then
+inserts both or commits neither. Refactor transaction-local helpers from the
+existing LocalOperators and LocalJournal owners; do not instantiate enrollment
+or Argon owners and do not create a second platform registry. The original
+anchor begins at the existing zero counters and unenrolled state. A new
+migration adds immutable original-installation provenance to local_platforms;
+the closed provenance shape and update/delete guards are enforced in SQL.
+Existing component-level anchors without this provenance remain explicitly
+unproven and cannot be upgraded or adopted by this producer. The existing
+component initialization/attachment operations are not installation authority.
+The exact existing local_journal_pins record grammar remains unchanged.
+
+After any sql_dispatched observation, including an unknown commit result,
+only read-only reconciliation is allowed. Under the same platform lock it must
+observe both rows with exact planned original provenance and attachment, while
+preserving any progressed enrollment, epoch, sequence and head values. A missing
+row, incomplete pair, unproven anchor or mismatch stays unresolved. It never
+resends creation, recreates an empty restored database or resets counters,
+even if an earlier rollback is known. A separately selected recovery protocol
+is required for unresolved dispatched work. Exact row observation can establish
+an acknowledged lost COMMIT outcome; child termination alone cannot prove
+rollback. Complete witness publication follows independent exact SQL readback.
+Matching replay requires the completed original journal chain and fresh exact
+SQL checks. No durable local success file or supplied receipt can replace them.
+
+Run all SQL in one fixed product-owned subprocess per bounded request with a
+closed input protocol, isolated Python startup and explicit minimal environment.
+Do not mutate the parent's environment. No inherited PG, TLS, dynamic-loader or
+Python override can influence connection setup; private empty home/service/
+password-file locations prevent default-file lookup. Pass the transient
+password through an owned protected descriptor, never argv or environment.
+Use a protected captured CA snapshot, not a reopened mutable original path.
+No caller-supplied conninfo, arbitrary options or injectable child command is
+accepted. Keep the entire creation transaction in a single child invocation.
+
+Select the installed binary Psycopg implementation and qualify libpq 18.x;
+record the actual nonsecret implementation and libpq version. Use fixed
+parameters: one approved host/port, application database and migration role,
+explicit password, `sslmode=verify-full`, captured `sslrootcert`,
+`sslcertmode=disable`, `sslnegotiation=postgres`, `gssencmode=disable`,
+`require_auth=scram-sha-256`, `channel_binding=require`, `connect_timeout=5`,
+`target_session_attrs=read-write`, `load_balance_hosts=disable`, fixed empty
+search path and fixed application name. Keep generic DSN validation unchanged;
+this private closed constructor supplies no caller options. The existing
+checked role/database/owner, SQL timeouts and transaction bounds still apply.
+TLS authenticates the selected hostname through the captured CA; it does not
+prove a unique physical PostgreSQL incarnation or exclude a restored clone.
+
+One aggregate 420-second deadline and cancellation owner covers the actual
+issuer/journal chain, fresh observations, witness operations, SQL children and
+cleanup. Internal composition may pass a stricter deadline to existing owners;
+it never extends their budget. Join all work before return. Reuse concrete
+child/HTTP/SDK custody patterns, retaining owners and protected workspaces when
+cleanup is uncertain. A nonsecret produced outcome is returned only after
+fresh readback, complete witness persistence and confirmed cleanup; it is not
+authority for admission. No asynchronous background job survives untracked.
+
+Source and ordinary installed-package trials use real PostgreSQL 18.6 with
+server TLS and SCRAM credentials, the actual journal initializer, HTTPS target
+and custody owners, and conditional retained storage. Fixture setup may provision
+schema and custodian roots but must not precreate either product-owned SQL row.
+Cover atomic rollback between inserts, concurrent contenders, stale witness
+versions, wrong role/database/binding, wrong CA/hostname/password and plaintext,
+hostile ambient service/password/client-certificate settings, lost commit
+replies, cancellation, retained cleanup uncertainty, missing/partial/restored
+rows, changed original resources and preservation of advanced anchor state.
+Independently verify SQL, remote identities and cleanup after writers quiesce.
+These local trials do not qualify live Nebius/Kubernetes, operational custodian
+provisioning, retention, recovery or the combined installation. FEAT-017 and
+S024 remain incomplete and the accepted 190-slice denominator is unchanged.
+
+PostgreSQL 18 connection, TLS and environment semantics were verified against
+official documentation. Transaction-scoped advisory locks release on transaction
+end; Psycopg connection contexts commit on success and roll back on exception.
+Sources: [libpq connection parameters](https://www.postgresql.org/docs/18/libpq-connect.html),
+[environment defaults](https://www.postgresql.org/docs/18/libpq-envars.html),
+[TLS verification](https://www.postgresql.org/docs/18/libpq-ssl.html),
+[transaction locks](https://www.postgresql.org/docs/18/explicit-locking.html),
+[Psycopg transactions](https://www.psycopg.org/psycopg3/docs/basic/transactions.html)
+and [libpq version observation](https://www.psycopg.org/psycopg3/docs/api/pq.html).
+
+#### Original database implementation and local verification
+
+Delivered the private original application-database initializer and migration
+53. The lifecycle owner invokes the actual reservation/journal chain, binds the
+independently retained database authority and TLS target, consumes one conditional
+dispatch permission, and atomically creates the original platform anchor with its
+exact journal attachment. Source and ordinary installed-package trials each
+passed all 46 declared cases: 24 full-producer cases and 22 SQL cases. They
+verified guarded creation, rollback, contention, connection isolation, interrupted
+outcomes and read-only reconciliation without recreating or resetting originals.
+Independent checks verified all 73 SQL children in each trial, unchanged frozen
+inputs and resource cleanup. The ordinary sdist-to-wheel package retained exact
+runtime source parity; current external frozen tests exercised that installed
+runtime. The separately retained 109-case backend regression also passed.
+
+Progressed-head preservation uses explicitly synthetic guarded journal setup;
+it does not establish authentication or enrollment. These local results do not
+qualify operational custodian issuance, live deployment, retention, recovery,
+enrollment or admission opening. FEAT-017 and S024 remain incomplete; the accepted
+190-slice denominator is unchanged.
 
 <!-- /FEATURE: FEAT-017 -->
 

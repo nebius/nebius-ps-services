@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import math
+from contextvars import ContextVar
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -28,6 +30,19 @@ from .installation_journal_authority import _existing, _load, _publish, _recheck
 from .installation_journal_custody import InstallationJournalCleanupPending, _Owners
 from .installation_journal_witness import _Witness
 from .installation_target import observe_installation_target
+
+_PARENT_DEADLINE = ContextVar("installation_journal_parent_deadline", default=None)
+
+
+async def _initialize_installation_journal_by(end, **arguments):
+    """Compose the actual initializer under a tighter owning lifecycle deadline."""
+    require(type(end) is float and math.isfinite(end) and monotonic() < end)
+    parent = _PARENT_DEADLINE.get()
+    token = _PARENT_DEADLINE.set(min(parent, end) if parent is not None else end)
+    try:
+        return await initialize_installation_journal(**arguments)
+    finally:
+        _PARENT_DEADLINE.reset(token)
 
 
 class InstallationJournalError(ValueError):
@@ -247,6 +262,10 @@ async def initialize_installation_journal(
     try:
         check_cancelled(cancel_event)
         end = monotonic() + 420
+        parent = _PARENT_DEADLINE.get()
+        if parent is not None:
+            end = min(parent, end)
+        require(monotonic() < end)
         originals, original, selection = _load(
             environment_root, runtime, witness, original_inputs, selection, review_inputs, verifier
         )

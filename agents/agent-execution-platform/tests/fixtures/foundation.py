@@ -690,6 +690,30 @@ class DatabaseFixture:
             self.close()
             raise
 
+    def server_arguments(self):
+        """Optional native fixture server setup; existing callers stay unchanged."""
+        return (), ()
+
+    def connection_parameters(self, parameters):
+        return parameters
+
+    def domain_binding(self, domain, prefix):
+        name = domain.removesuffix("_db")
+        return {
+            "database_name": domain,
+            "cluster_binding_id": "disposable-domain-cluster",
+            "owner_role": prefix + "_owner",
+            "runtime_role": prefix + "_runtime",
+            "migration_role": prefix + "_migration",
+            "pool_limit": 2,
+            "migration_ledger": "aep." + name + "_migrations",
+            "object_namespace": name + "-artifacts",
+            "runtime_secret_ref": name + "-runtime",
+            "migration_secret_ref": name + "-migration",
+            "runtime_database_access": [domain],
+            "migration_database_access": [domain],
+        }
+
     def _start(self):
         # Missing implementation is expected initial TDD feedback. Resolve it
         # before allocating a container or importing its future dependencies.
@@ -712,6 +736,7 @@ class DatabaseFixture:
             environment,
             ("POSTGRES_USER=fixture_admin\nPOSTGRES_PASSWORD=" + password + "\n").encode(),
         )
+        server_options, server_command = self.server_arguments()
         started = docker(
             "run",
             "--detach",
@@ -730,7 +755,9 @@ class DatabaseFixture:
             "127.0.0.1::5432",
             "--env-file",
             str(environment),
+            *server_options,
             POSTGRES_IMAGE,
+            *server_command,
         )
         candidate_id = started.stdout.strip()
         if re.fullmatch(r"[a-f0-9]{64}", candidate_id) is None:
@@ -752,14 +779,16 @@ class DatabaseFixture:
             ).stdout
         )
         assert len(ports) == 1 and ports[0]["HostIp"] == "127.0.0.1"
-        connection = {
-            "host": "127.0.0.1",
-            "port": ports[0]["HostPort"],
-            "user": "fixture_admin",
-            "password": password,
-            "dbname": "fixture_admin",
-            "connect_timeout": 2,
-        }
+        connection = self.connection_parameters(
+            {
+                "host": "127.0.0.1",
+                "port": ports[0]["HostPort"],
+                "user": "fixture_admin",
+                "password": password,
+                "dbname": "fixture_admin",
+                "connect_timeout": 2,
+            }
+        )
         deadline = time.monotonic() + 45
         while True:
             try:
@@ -783,21 +812,8 @@ class DatabaseFixture:
             self.admin_url = make_conninfo(**connection)
             for domain, prefix in DOMAINS.items():
                 name = domain.removesuffix("_db")
-                runtime, migration = prefix + "_runtime", prefix + "_migration"
-                binding = {
-                    "database_name": domain,
-                    "cluster_binding_id": "disposable-domain-cluster",
-                    "owner_role": prefix + "_owner",
-                    "runtime_role": runtime,
-                    "migration_role": migration,
-                    "pool_limit": 2,
-                    "migration_ledger": "aep." + name + "_migrations",
-                    "object_namespace": name + "-artifacts",
-                    "runtime_secret_ref": name + "-runtime",
-                    "migration_secret_ref": name + "-migration",
-                    "runtime_database_access": [domain],
-                    "migration_database_access": [domain],
-                }
+                binding = self.domain_binding(domain, prefix)
+                runtime, migration = binding["runtime_role"], binding["migration_role"]
                 self.bindings[name] = binding
                 credentials = {
                     runtime: secrets.token_urlsafe(32),

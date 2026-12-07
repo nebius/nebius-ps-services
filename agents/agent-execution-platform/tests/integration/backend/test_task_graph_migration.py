@@ -15,6 +15,7 @@ owner = importlib.import_module("ai_support.db.migrate")
 @pytest.fixture
 def database(monkeypatch, record_testsuite_property):
     monkeypatch.setattr(owner, "migrate_model_catalog_checks", lambda *_: None)
+    monkeypatch.setattr(owner, "migrate_original_database", lambda *_: None)
     with monkeypatch.context() as patch:
         patch.setattr(owner, "migrate_task_graphs", lambda *_: None)
         result = ObservedDatabase().__enter__()

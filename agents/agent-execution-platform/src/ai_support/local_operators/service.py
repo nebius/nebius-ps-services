@@ -16,7 +16,6 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from ai_support import local_factors as factors
-from ai_support.contracts import canonical_json
 from ai_support.db.binding import validate_binding, validate_connection
 from ai_support.deployment_control.registry import _bounds, _owner
 
@@ -35,6 +34,7 @@ from .inputs import (
     text,
     timestamp,
 )
+from .installation import insert_platform, lock_platform, read_platform
 
 
 class LocalOperators(PlatformPrimitives):
@@ -79,19 +79,12 @@ class LocalOperators(PlatformPrimitives):
                 _bounds(connection)
                 _owner(connection, self.binding)
                 connection.row_factory = dict_row
-                connection.execute(
-                    "SELECT pg_advisory_xact_lock(hashtextextended(%s,0))",
-                    (canonical_json(["aep.local", *self.scope.key()]).decode(),),
-                )
+                lock_platform(connection, self.scope.key())
                 if initialize:
-                    connection.execute(
-                        "INSERT INTO aep.local_platforms(deployment_id,environment_id,recovery_generation,head_sha256) VALUES(%s,%s,%s,%s) ON CONFLICT DO NOTHING",
-                        (*self.scope.key(), self.scope.recovery_generation, "0" * 64),
+                    insert_platform(
+                        connection, self.scope.key(), self.scope.recovery_generation, component=True
                     )
-                anchor = connection.execute(
-                    "SELECT * FROM aep.local_platforms WHERE deployment_id=%s AND environment_id=%s FOR UPDATE",
-                    self.scope.key(),
-                ).fetchone()
+                anchor = read_platform(connection, self.scope.key(), for_update=True)
                 require(
                     anchor is not None
                     and anchor["recovery_generation"] == self.scope.recovery_generation

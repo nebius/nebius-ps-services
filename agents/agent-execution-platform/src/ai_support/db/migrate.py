@@ -51,6 +51,7 @@ from ai_support.federation_drafts.migration import migrate_federation
 from ai_support.federation_drafts.test_migration import migrate_federation_tests
 from ai_support.integration_identities.migration import migrate_integration_identities
 from ai_support.local_operators.authentication_migration import migrate_local_authentication
+from ai_support.local_operators.installation_migration import migrate_original_database
 from ai_support.local_operators.journal_migration import migrate_local_journal
 from ai_support.local_operators.migration import migrate_local_operators
 from ai_support.model_configurations.disablement_migration import migrate_model_disablement
@@ -257,3 +258,4 @@ def migrate(database_urls, bindings):
                 migrate_agent_tool_setup(connection, ledger, runtime)
                 migrate_task_graphs(connection, ledger, runtime)
                 migrate_model_catalog_checks(connection, ledger, runtime)
+                migrate_original_database(connection, ledger, runtime)
