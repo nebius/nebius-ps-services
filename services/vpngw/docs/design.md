@@ -15356,7 +15356,7 @@ customer deployment and release publication remain outside this focused scope.
 
 <!-- /FEATURE: FEAT-049 -->
 
-<!-- FEATURE: FEAT-050 reqs=REQ-048,REQ-049 status=ready delivery=implemented priority=P1 version=3 -->
+<!-- FEATURE: FEAT-050 reqs=REQ-048,REQ-049 status=ready delivery=implemented priority=P1 version=4 -->
 ### FEAT-050: Cross-project workload subnets on one Nebius VPC read layer
 
 #### Requirements Covered
@@ -15873,6 +15873,12 @@ moves them. VM-HA approvals bind `vm_ha_approval_view`, which leaves out the liv
 owner's BGP churn and retained-table rows.
 
 #### Verification Evidence
+
+A live wrong-region admission check exposed a diagnostic gap: public apply
+reported an unknown failure after refusing the configuration. Provider identity
+contradictions now have a typed value error, which apply and repair map to
+`configuration-invalid`. Public CLI regressions verify that guidance and rejection
+before artifact staging or mutations; validate-config retains the precise cause.
 
 The contributor reported the following evidence for the earlier PR revision;
 it does not qualify the current opt-in or same-region pair revision. Locally,

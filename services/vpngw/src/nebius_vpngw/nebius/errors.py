@@ -23,6 +23,10 @@ def nebius_request_error_code_is(error: BaseException, code_name: str) -> bool:
     return nebius_request_error_code(error) == code_name
 
 
+class WorkloadProjectError(ValueError):
+    """A configured workload scope contradicts verified provider identity."""
+
+
 class NebiusReadUnavailable(RuntimeError):
     """A Nebius read failed in a way that does not prove the object is absent.
 

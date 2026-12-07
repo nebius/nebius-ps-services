@@ -17,6 +17,8 @@ All notable changes to this project are tracked here. This changelog follows
   authenticated same-tenant/common-region validation before network mutations;
   opt-in `validate-config` checks cloud identity while ordinary validation stays
   offline. Region proof correlates resource IDs with default-region lookups.
+  `apply` and `apply --repair` classify rejected workload scope as a configuration
+  error with corrective guidance before any mutation.
 - Support same-region pairs with two explicit distinct VPC IDs.
 - Limit universal private-table conversion to cross-project opt-in. Preserve
   ordinary selected-only custom-table sharing and no-route-delta behavior;

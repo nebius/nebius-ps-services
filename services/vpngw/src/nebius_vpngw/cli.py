@@ -7863,6 +7863,8 @@ def _apply_impl(
     )
     region_id = effective_region
     if local_cfg.get("gateway_group", {}).get("additional_workload_project_ids"):
+        from .deploy.recovery import ConfigurationFailure
+        from .nebius.errors import WorkloadProjectError
         from .nebius.vpc import get_network, verify_workload_projects
 
         preflight = _own_vm_manager(
@@ -7877,14 +7879,17 @@ def _apply_impl(
         sdk = preflight._get_client()
         if sdk is None:
             raise RuntimeError("Cross-project apply requires the Nebius SDK")
-        verify_workload_projects(
-            sdk,
-            gateway_project=proj_id or "",
-            additional_project_ids=local_cfg["gateway_group"]["additional_workload_project_ids"],
-            tenant_id=tenant_id or "",
-            region_id=region_id or "",
-            network=get_network(sdk, network_id=local_cfg["gateway_group"]["network_id"]),
-        )
+        try:
+            verify_workload_projects(
+                sdk,
+                gateway_project=proj_id or "",
+                additional_project_ids=local_cfg["gateway_group"]["additional_workload_project_ids"],
+                tenant_id=tenant_id or "",
+                region_id=region_id or "",
+                network=get_network(sdk, network_id=local_cfg["gateway_group"]["network_id"]),
+            )
+        except WorkloadProjectError as error:
+            raise ConfigurationFailure(str(error)) from error
     vm_spec = (local_cfg.get("gateway_group") or {}).get("vm_spec", {})
     raw_management_key = vm_spec.get("ssh_private_key_path") or os.environ.get("VPNGW_SSH_KEY")
     management_key_path = Path(raw_management_key).expanduser() if raw_management_key else None

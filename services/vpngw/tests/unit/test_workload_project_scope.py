@@ -240,9 +240,10 @@ def test_validate_config_checks_cloud_only_for_opt_in(
         assert "configured common default region" in result.output
 
 
+@pytest.mark.parametrize("public_command", [False, True])
 @pytest.mark.parametrize("repair", [False, True])
 def test_apply_and_repair_refuse_wrong_region_before_artifacts_or_mutation(
-    tmp_path, monkeypatch, cloud, repair
+    tmp_path, monkeypatch, cloud, repair, public_command
 ):
     from nebius_vpngw import cli
     from nebius_vpngw.deploy import ordinary_apply
@@ -285,19 +286,36 @@ def test_apply_and_repair_refuse_wrong_region_before_artifacts_or_mutation(
     monkeypatch.setattr(cli, "VMManager", Manager)
     monkeypatch.setattr(vpc, "get_network", lambda *a, **kw: cloud.network)
     cloud.projects["project-b"].spec.region = "eu-west1"
-    with pytest.raises(ValueError, match="configured common default region"):
-        cli._apply_impl(
-            local_config_file=tmp_path / "gateway.config.yaml",
-            recreate_gw=False,
-            sa=None,
-            project_id=None,
-            region=None,
-            dry_run=False,
-            prepare_vm_ha_peer_rotation=False,
-            approve_vm_ha_migration=None,
-            recover_vm_ha_migration=None,
-            replace_failed_vm_ha_passive=None,
-            repair=repair,
-        )
+    if public_command:
+        import json
+
+        from typer.testing import CliRunner
+
+        path = tmp_path / "gateway.config.yaml"
+        path.write_text("version: 1\n")
+        monkeypatch.setattr(cli, "load_local_config", lambda *a, **kw: config)
+        command = ["apply", "-c", str(path), "--output-format", "json"]
+        if repair:
+            command.append("--repair")
+        result = CliRunner().invoke(cli.app, command)
+        assert result.exit_code == 1
+        report = json.loads(result.stdout.strip().splitlines()[-1])
+        assert report["recovery"]["reason_code"] == "configuration-invalid"
+        assert report["latest_failure"]["predicate"] == "configuration-invalid"
+    else:
+        with pytest.raises(ValueError, match="configured common default region"):
+            cli._apply_impl(
+                local_config_file=tmp_path / "gateway.config.yaml",
+                recreate_gw=False,
+                sa=None,
+                project_id=None,
+                region=None,
+                dry_run=False,
+                prepare_vm_ha_peer_rotation=False,
+                approve_vm_ha_migration=None,
+                recover_vm_ha_migration=None,
+                replace_failed_vm_ha_passive=None,
+                repair=repair,
+            )
     assert events == ["closed"]
     assert cloud.calls == ["project-a", "project-b"]

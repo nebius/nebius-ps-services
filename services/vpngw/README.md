@@ -1111,6 +1111,8 @@ correlate exact VPC and workload-subnet IDs with default-region name lookups, so
 matching project defaults cannot hide resources in a different region. Preview
 multi-regional projects are supported only for resources in that common default
 region. Unreadable or mismatched evidence blocks admission before mutations.
+An `apply` or `apply --repair` scope mismatch reports `configuration-invalid`;
+use `validate-config` to identify the tenant, region or VPC mismatch.
 Without the opt-in field, `validate-config` remains offline. The gateway's runtime
 identity needs no new IAM grants. This CLI provisions through the Nebius Python
 SDK; it does not run or depend on Terraform.

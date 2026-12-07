@@ -27,6 +27,7 @@ from .errors import (
     NebiusIdentityError,
     NebiusReadUnavailable,
     NetworkResolutionError,
+    WorkloadProjectError,
     nebius_request_error_code_is,
 )
 from .policy import WORKSTATION_READ, ReadPolicy
@@ -595,11 +596,13 @@ def verify_workload_projects(
     if not additional:
         return
     if not gateway_project or not tenant_id or not region_id:
-        raise ValueError("Cross-project workloads require an exact tenant, project and region")
+        raise WorkloadProjectError(
+            "Cross-project workloads require an exact tenant, project and region"
+        )
     scope = Scope(gateway_project, tuple(sorted(additional)))
     network_id = nebius_resource_id(network)
     if not network_id or not scope.owns(network):
-        raise ValueError("Gateway VPC must belong to project_id")
+        raise WorkloadProjectError("Gateway VPC must belong to project_id")
     projects = ProjectServiceClient(sdk)
     for project_id in sorted({gateway_project, *additional}):
         project = get_by_id(
@@ -610,9 +613,11 @@ def verify_workload_projects(
             policy=policy,
         )
         if _metadata_text(project, "parent_id") != tenant_id:
-            raise ValueError("Workload projects must belong to the configured tenant")
+            raise WorkloadProjectError("Workload projects must belong to the configured tenant")
         if _text(getattr(project, "spec", None), "region") != region_id:
-            raise ValueError("Workload projects must use the configured common default region")
+            raise WorkloadProjectError(
+                "Workload projects must use the configured common default region"
+            )
     regional_network = get_network_by_name(
         sdk,
         project_id=gateway_project,
@@ -622,7 +627,7 @@ def verify_workload_projects(
     if regional_network is None or nebius_resource_id(regional_network) != nebius_resource_id(
         network
     ):
-        raise ValueError("Gateway VPC is not in the configured region")
+        raise WorkloadProjectError("Gateway VPC is not in the configured region")
     if subnets is None:
         subnets = tuple(
             s
@@ -638,7 +643,7 @@ def verify_workload_projects(
         if not scope.selects_subnet(subnet) or _subnet_network_id(subnet) != nebius_resource_id(
             network
         ):
-            raise ValueError("Workload subnet is outside the configured projects or VPC")
+            raise WorkloadProjectError("Workload subnet is outside the configured projects or VPC")
         if scope.owns(subnet):
             continue
         regional_subnet = get_subnet_by_name(
@@ -650,7 +655,7 @@ def verify_workload_projects(
         if regional_subnet is None or nebius_resource_id(regional_subnet) != nebius_resource_id(
             subnet
         ):
-            raise ValueError("Workload subnet is not in the configured region")
+            raise WorkloadProjectError("Workload subnet is not in the configured region")
 
 
 @dataclass(frozen=True)
