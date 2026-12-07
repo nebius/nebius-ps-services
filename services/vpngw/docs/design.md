@@ -10792,7 +10792,7 @@ No live re-run of the race has been recorded.
 
 <!-- /FEATURE: FEAT-035 -->
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=implemented priority=P1 version=22 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=implemented priority=P1 version=23 -->
 ### FEAT-036: Paired regional configuration and resumable deployment
 
 #### Requirements Covered
@@ -10813,7 +10813,14 @@ identity remain unchanged. Within one project and region, the gateway subnet
 names must also differ. Network preparation resolves each exact VPC through
 its existing regional owner. The two VPCs ensure traffic uses the VPN rather
 than intra-VPC routing. Different-region existing pairs keep their behavior.
-New same-region and opt-in acceptance awaits the current live campaign.
+The 2026-12-07 live campaign qualified an ordinary Single-VM pair in two
+projects in one tenant and region, using two distinct VPCs and reciprocal
+cross-project workload subnets. Interactive pair creation, cold pair apply,
+standalone apply and software repair on each side, authenticated validation,
+and public status passed. Independent workload ICMP and HTTP passed in both
+directions with increasing encrypted IPsec counters, including after each
+repair. VM and disk identities were retained. This evidence does not qualify
+same-region VM-HA, enforced routing or failover; delivery remains implemented.
 
 Add a pair CLI group backed by a typed secret-free manifest containing two ordinary
 configuration references, stable assignments and child operation identities. Validate
@@ -15356,7 +15363,7 @@ customer deployment and release publication remain outside this focused scope.
 
 <!-- /FEATURE: FEAT-049 -->
 
-<!-- FEATURE: FEAT-050 reqs=REQ-048,REQ-049 status=ready delivery=implemented priority=P1 version=4 -->
+<!-- FEATURE: FEAT-050 reqs=REQ-048,REQ-049 status=ready delivery=implemented priority=P1 version=5 -->
 ### FEAT-050: Cross-project workload subnets on one Nebius VPC read layer
 
 #### Requirements Covered
@@ -15879,6 +15886,29 @@ reported an unknown failure after refusing the configuration. Provider identity
 contradictions now have a typed value error, which apply and repair map to
 `configuration-invalid`. Public CLI regressions verify that guidance and rejection
 before artifact staging or mutations; validate-config retains the precise cause.
+
+The 2026-12-07 ordinary-mode live campaign used runtime source revision
+`8a23db50b2733905219a42b92f5db68d1e947a1c`. Two distinct VPCs in the same tenant
+and region each hosted a gateway, while the opposite project owned its workload
+subnet and private test VM. Interactive `pair create-config`, authenticated
+`validate-config`, cold `pair apply`, standalone `apply`, `apply --repair` on
+each side, and public `status` passed. Independent provider reads proved each
+foreign subnet's network-owned route table and exact gateway next-hop allocation.
+Bidirectional private ICMP and HTTP traffic passed, with installed IPsec SAs and
+increasing encrypted-byte counters, after deployment and after each repair.
+Both repairs retained the original gateway VM, disk and private address.
+Wrong-tenant and wrong-region configurations were refused; omitted opt-in kept
+validation offline. Public status correctly kept its workload-connectivity claim
+separate from the independent traffic test.
+
+An earlier fixture trial used peer prefixes inside both VPCs' default private
+pools; the route policy correctly excluded those overlapping destinations.
+A fresh trial used disjoint custom ranges. The controller also needed its `uv`
+prerequisite installed. These were fixture corrections, not product fixes, and
+the earlier failed trial was retained. The successful trial used only the
+product workflow for gateway configuration, services and cloud routes.
+No new live VM-HA, enforced-routing, failover or upgrade qualification is claimed.
+Delivery remains implemented because this campaign covers ordinary mode only.
 
 The contributor reported the following evidence for the earlier PR revision;
 it does not qualify the current opt-in or same-region pair revision. Locally,
