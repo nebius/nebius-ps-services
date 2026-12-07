@@ -250,6 +250,20 @@ Cancellation and cleanup uncertainty withhold success; custody is rechecked afte
 owned cleanup. Local Git/workspace writes and SQL locks make this unsuitable as a
 non-intervening observer of concurrent contention, despite its read-only SQL mode.
 
+The private [local binding-key borrower](../../development/installation-local-key.md)
+authenticates original release/configuration and profile identity, observes the
+existing reservation, and reads the exact independently retained immutable Secret
+UID under the original target identities. The required
+`human_access.local_binding_key_ref` is independent of the bootstrap reference.
+The custodian supplies exactly 32 random bytes in one selected Secret field.
+The bounded redacted handle preserves the existing deployment/environment HMAC
+domain; it neither creates state nor grants enrollment or authentication admission.
+Refresh disables use until its complete target/Secret checks succeed, and never
+extends the original caller deadline. Cleanup owns only this invocation's actual
+HTTP/target clients, not a separately acquired witness. Key retention and original
+identity must survive bootstrap removal. Mandatory consumer wiring, recovery
+succession and live custodian/cluster qualification remain unfinished.
+
 ## Upgrades, retention and uninstall
 
 The lifecycle compiler computes the union of candidate and required retained

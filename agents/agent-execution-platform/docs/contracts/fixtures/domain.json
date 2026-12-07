@@ -2573,7 +2573,13 @@
                 "metadata_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
                 "client_assertion_algorithm": "PS256"
               }
-            ]
+            ],
+            "local_binding_key_ref": {
+              "namespace_ref": "control",
+              "secret_name": "local-binding-key",
+              "key": "key",
+              "consumer_id": "local-authentication"
+            }
           },
           "project_execution": {
             "namespace_prefix": "aep-project",
@@ -3749,7 +3755,13 @@
                 "metadata_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
                 "client_assertion_algorithm": "PS256"
               }
-            ]
+            ],
+            "local_binding_key_ref": {
+              "namespace_ref": "control",
+              "secret_name": "local-binding-key",
+              "key": "key",
+              "consumer_id": "local-authentication"
+            }
           },
           "project_execution": {
             "namespace_prefix": "aep-project",
@@ -15888,7 +15900,13 @@
                 "metadata_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
                 "client_assertion_algorithm": "PS256"
               }
-            ]
+            ],
+            "local_binding_key_ref": {
+              "namespace_ref": "control",
+              "secret_name": "local-binding-key",
+              "key": "key",
+              "consumer_id": "local-authentication"
+            }
           },
           "project_execution": {
             "namespace_prefix": "aep-project",
@@ -18533,7 +18551,13 @@
             "metadata_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "client_assertion_algorithm": "PS256"
           }
-        ]
+        ],
+        "local_binding_key_ref": {
+          "namespace_ref": "control",
+          "secret_name": "local-binding-key",
+          "key": "key",
+          "consumer_id": "local-authentication"
+        }
       }
     },
     {
@@ -18562,7 +18586,13 @@
             "metadata_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "client_assertion_algorithm": "PS256"
           }
-        ]
+        ],
+        "local_binding_key_ref": {
+          "namespace_ref": "control",
+          "secret_name": "local-binding-key",
+          "key": "key",
+          "consumer_id": "local-authentication"
+        }
       }
     },
     {
@@ -18712,7 +18742,13 @@
             "metadata_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "client_assertion_algorithm": "PS256"
           }
-        ]
+        ],
+        "local_binding_key_ref": {
+          "namespace_ref": "control",
+          "secret_name": "local-binding-key",
+          "key": "key",
+          "consumer_id": "local-authentication"
+        }
       }
     },
     {
@@ -23315,7 +23351,13 @@
                 "metadata_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
                 "client_assertion_algorithm": "PS256"
               }
-            ]
+            ],
+            "local_binding_key_ref": {
+              "namespace_ref": "control",
+              "secret_name": "local-binding-key",
+              "key": "key",
+              "consumer_id": "local-authentication"
+            }
           },
           "project_execution": {
             "namespace_prefix": "aep-project",
@@ -24580,7 +24622,13 @@
                 "metadata_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
                 "client_assertion_algorithm": "PS256"
               }
-            ]
+            ],
+            "local_binding_key_ref": {
+              "namespace_ref": "control",
+              "secret_name": "local-binding-key",
+              "key": "key",
+              "consumer_id": "local-authentication"
+            }
           },
           "project_execution": {
             "namespace_prefix": "aep-project",

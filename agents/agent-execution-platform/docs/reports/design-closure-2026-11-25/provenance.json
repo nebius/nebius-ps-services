@@ -326,7 +326,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/human-access-and-federation.md",
       "active": "contracts/behavior/human-access-and-federation.md",
       "source_sha256": "44ff463666a7a5b0626982cfc58601f2db2b09b0b739845660c02a49b1bd4257",
-      "active_sha256": "294ee41031e3bfaf6a635211bbca6f916308fe5f92bfc6879f54a2969bd6e229"
+      "active_sha256": "f622e6905d4537aa500fdca93e3e8da1ba90debde234d8712e633c6f82ef2d16"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/troubleshooting-method.md",
@@ -608,7 +608,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/domain.schema.json",
       "active": "contracts/schemas/domain.schema.json",
       "source_sha256": "6f191d54137dbf830847f32504e93b8f5f7899993c35f270c4508cb1d1e15c81",
-      "active_sha256": "2cce7cdbe9702d6d40f4a6bd13c672ce1ed7d472072dc7f984993ae35fab3764"
+      "active_sha256": "b65861a45a6e83ee9901326e17b0c1e85a641494572b8bb89f7d9f49763717f1"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/observability.schema.json",
@@ -656,7 +656,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/domain.json",
       "active": "contracts/fixtures/domain.json",
       "source_sha256": "0f73515cdff4177354546af9fb1f65d22dbc9836da5570571e13ffb90ebe04b2",
-      "active_sha256": "fb3e4da9af693933adfb7ff9d2b4db2a4817db0e58a2acdaff92e8a70cd152e1"
+      "active_sha256": "c5ee50f71c2bf8dd7e389e9dbca05d868ae5e85603624a7705513193ee6e8b48"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/iam.json",
@@ -1415,7 +1415,7 @@
     {
       "active": "contracts/behavior/product-installation.md",
       "origin": "Selected combined installation contract; private original reservation, journal, authenticated fresh schema and database producers verified in source and ordinary installed local trials. Operational custodian, retention, recovery, enrollment and combined installation qualification remain open.",
-      "active_sha256": "26965abd4167fdd7584cc1e479a56ddda93dd5d7a017cf550d70bd4cc8e2d6eb"
+      "active_sha256": "db597f918db3cabd73ce543b6f2c1e095711c8d4fb8e263310084366a7a37fb9"
     },
     {
       "active": "contracts/research/product-installation-2026-12-05.md",
@@ -1634,7 +1634,7 @@
     ]
   },
   "canonical_pair": {
-    "docs/design.md": "3680aefd8ab76fa0f09b4fffe8c4c54e1c21652cb1a33af27f97f32cf429469e",
+    "docs/design.md": "3c40bf14928fdfce811bb77ee7f756bcdb74f898ca863f287b53c7fa1a8083fa",
     "docs/requirements.md": "005fb8be49aa518bc9dacb0ffab324392630d7dc9a81beb2d5a6e4369701c9b2"
   }
 }

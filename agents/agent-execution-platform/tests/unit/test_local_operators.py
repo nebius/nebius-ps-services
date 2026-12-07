@@ -345,7 +345,8 @@ def test_material_redaction_release_and_serialization():
 
 
 @pytest.mark.parametrize(
-    "mutation", [None, "uid", "namespace", "mutable", "key", "encoding", "status", "oversize"]
+    "mutation",
+    [None, "uid", "namespace", "mutable", "key", "encoding", "status", "oversize", "deleting"],
 )
 def test_custody_exact_identity_and_bounded_response(tmp_path, mutation):
     token_file = tmp_path / "token"
@@ -366,6 +367,8 @@ def test_custody_exact_identity_and_bounded_response(tmp_path, mutation):
         value["metadata"]["namespace"] = "other"
     if mutation == "mutable":
         value["immutable"] = False
+    if mutation == "deleting":
+        value["metadata"]["deletionTimestamp"] = "2026-12-07T00:00:00Z"
     if mutation == "key":
         value["data"]["extra"] = "AA=="
     observed = []

@@ -66,6 +66,12 @@ def policy(profiles):
     return {
         "identity_max_age_seconds": 3600,
         "bootstrap_secret_ref": None,
+        "local_binding_key_ref": {
+            "namespace_ref": "control",
+            "secret_name": "local-binding-key",
+            "key": "key",
+            "consumer_id": "local-authentication",
+        },
         "permission_catalog_digest": hashlib.sha256(
             (DATA / "human-access.json").read_bytes()
         ).hexdigest(),

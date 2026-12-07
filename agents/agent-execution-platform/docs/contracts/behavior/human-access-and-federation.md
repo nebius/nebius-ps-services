@@ -86,6 +86,17 @@ The portal's local login is explicit and independent of Entra availability. A sa
 
 Local operator sessions expire after one hour, with a 15-minute idle limit. Require password plus MFA reauthentication within five minutes for platform recovery or federation activation. A recovery-code login is restricted to second-factor recovery until MFA is re-enrolled through the protected ceremony; consume the code atomically and revoke other sessions. There is no email-only reset. Protect backup availability of MFA custody and the independent recovery authority; document and qualify recovery without Entra. Tenant SSO admins use organization-enforced MFA/Conditional Access and recent OIDC reauthentication for sensitive changes; a client-supplied MFA claim is not evidence.
 
+The deployment profile requires `human_access.local_binding_key_ref` separately
+from `bootstrap_secret_ref`. Its control-namespace Secret belongs to the
+`local-authentication` consumer and retains exactly 32 random bytes beyond
+bootstrap removal. Preserve the existing deployment/environment-scoped HMAC
+identity through ordinary operation; replacement, rotation or same-name Secret
+adoption is not authorized by an observation. The
+[original key borrower](../../development/installation-local-key.md) verifies
+original profile and Secret/Namespace identities before exposing a bounded HMAC
+handle. This private prerequisite does not yet configure workload permissions,
+wire the raw-key enrollment/authentication consumers or qualify recovery.
+
 ## Sensitive authentication proof
 
 Federation activation (tenant or platform route) and protected platform recovery

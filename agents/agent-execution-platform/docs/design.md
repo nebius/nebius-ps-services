@@ -6159,7 +6159,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=27 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=29 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -7338,6 +7338,162 @@ versioned object storage establish only this bounded native composition. Live
 Kubernetes/Nebius, custodian issuance, independent retention, recovery, first
 enrollment and complete installation remain unqualified. FEAT-017 stays
 ready/unassessed and S024 remains incomplete.
+
+#### Original local binding-key custody
+
+Add required `human_access.local_binding_key_ref` to DeploymentProfile using the
+existing SecretRef shape. It is independent of the removable bootstrap reference,
+uses the control namespace and the local-authentication consumer. The credential
+owner provisions an immutable Opaque Secret with exactly one selected field of
+32 random bytes. Values never enter profiles, authorities, receipts or hashes in
+documentation. Preserve the existing aep.local.v1 HMAC domain: deployment,
+environment, purpose and value. Do not add profile or recovery generation to it.
+
+A protected `local-key-authority.json` binds format, original-authority digest,
+authenticated profile digest, exact reference and original Secret UID. Existing
+original authority supplies approved API/CA and original cluster/control
+Namespace identities. Custodian provisioning of these originals is a prerequisite,
+not something that matching live names or an observer result can invent.
+
+Implement one private `borrow_original_local_key` async context manager. It loads
+actual protected originals, verifies release/configuration signatures and review,
+joins the authenticated profile and current target identities, and observes the
+existing reserved intent without preparation or push. It does not accept a
+caller-created verified observation. No schema, SQL, enrollment, locator, witness
+transition, Secret creation, repair or public route belongs to this borrower.
+
+Use the existing concrete HTTP/target/reservation cleanup owners and LocalCustody
+immutable single-field GET with expected UID. Reject deleting objects as well as
+wrong namespace/name/UID/type/immutability/key shape and non-32-byte material.
+Bracket key reads with actual target observations. The live redacted,
+nonserializable handle exposes only scoped HMAC binding and an explicit concrete
+refresh; it cannot export raw key bytes or become a durable permission receipt.
+Each refresh rereads the exact original Secret and compares bytes in memory,
+without extending the original deadline. HMAC use checks local protected
+authority, cancellation, expiry and handle lifetime; it performs no remote I/O
+inside a future SQL transaction. Fresh remote checks detect drift, not an atomic
+fence against deletion, SQL commit or disclosure.
+
+One fixed caller deadline of at most 420 seconds limits usable handle lifetime.
+Every use also requires a current target-observation expiry. Explicit refresh
+may renew target observations within that fixed deadline; the durable original
+reservation has no expiry and refresh cannot extend the caller deadline.
+Refresh disables HMAC use until the complete target/Secret sequence succeeds.
+Each context permits at most 128 target observations. Cancellation and errors
+invalidate material before concrete HTTP/target cleanup. The reservation observer
+owns its witness acquisition and release; key-context cleanup must never close an
+independently acquired witness. Uncertain cleanup retains the actual owner and
+prevents success; final custody/deadline checks follow cleanup. Dropping references
+is not memory zeroization. Borrowed material is never process-wide cached or
+serializable.
+
+The key outlives bootstrap. Keep the key and independently protected original
+binding through ordinary operation. No routine replacement, rotation, per-recovery
+rekey or same-name adoption is supported here: persisted HMAC identities include
+enrollments, sessions and failure budgets. Loss or replacement remains unresolved.
+Cross-cluster recovery cannot preserve object UIDs; a separate selected succession
+protocol must establish authorized continuity, even when key bytes are retained.
+
+##### Existing boundaries and alternatives
+
+Raw-key LocalOperators/LocalAuthentication constructors and the current private
+CLI remain an explicit integration gap in this prerequisite. The next cohesive
+unit must replace those actual entry boundaries with mandatory operation-scoped
+custody, fresh checks before subsequent transactions/effects and the original SQL
+authority guards. An async factory alone does not make existing callers safe.
+Keep additional/replacement enrollment and ordinary lifecycle actions legitimate.
+
+Baseline arbitrary protected local bytes provides file custody but cannot prove
+original key identity. Adopting the first Secret by name fails replacement
+continuity. Per-recovery new keys invalidate persisted bindings and denial
+budgets. A broad authentication refactor first mixes unqualified custody with
+irreversible enrollment effects. The selected prerequisite is independently
+testable and will be immediately followed by consumer integration.
+
+Fixed Python/PostgreSQL/Kubernetes stack and AI behavior are unchanged. No new
+provider-specific behavior, IAM, cloud operation or organizational question is
+introduced. Design/security review covers secret lifetime, source authority,
+identity continuity, expiry, uncertain outcomes, cleanup and recovery limits.
+
+##### Validation and alignment
+
+Update
+active schema/profile fixtures and owned generated schema resources; preserve
+immutable historical extraction and historical runtime fixtures. Missing new
+required configuration fails fast; add no default or legacy alias.
+
+Units cover closed authority/profile/ref parsing, redaction/serialization,
+released/expired/cancelled handle, exact HMAC domain, deleting Secret refusal and
+existing LocalCustody regressions. Genuine native trials use actual signed
+originals and reservation/journal producer fixtures, real TLS Git/Secret peers and
+versioned witness storage. Custodian key provisioning is declared fixture setup.
+The borrower must perform the GETs and preserve protected roots, Git remote refs,
+witness/object versions and Secret writes. No SQL criterion is inferred from this
+key-only proof. Repeat with the ordinary installed wheel and frozen external
+test bundle; immediate-return cleanup must precede fixture teardown.
+
+Exercise wrong/missing key metadata, replaced original Namespace/Secret UID,
+mutable/deleting/malformed/oversized Secret, data drift under the same mock UID,
+changed authority, cancellation, expiry/deadline and uncertain HTTP cleanup.
+Compare secret values only in memory with --assert=plain. Preserve failed trials.
+Run affected schema/preview/ownership fixtures, package smoke, static design,
+Ruff/Markdown, code/security review and align. Reconcile README, CHANGELOG,
+development/install/human-access contracts, canonical delivery and provenance.
+Commit exact scope, promote clean baseline, retire every lane, close child, then
+continue consumer/enrollment integration under the unchanged full objective.
+
+##### Current primary evidence
+
+Kubernetes documents immutable Secret data and distinguishes same-name object
+recreation using lifetime UIDs. These are API semantics, not proof of retention,
+independent custody, server honesty or a live cluster qualification:
+[Immutable Secrets](https://kubernetes.io/docs/concepts/configuration/secret/) and
+[object names and UIDs](https://kubernetes.io/docs/concepts/overview/working-with-objects/names/).
+
+Existing Python3.13 cancellation and Psycopg3.3.9 transaction evidence remains
+applicable. Actual cancellation/cleanup must still pass native trials. No new
+cryptographic algorithm or key derivation is selected.
+
+##### Partial local delivery: original key custody
+
+Implemented the private borrower, independent required profile reference,
+protected original key metadata and scoped HMAC handle. Refresh withholds use
+until the complete reread succeeds; cleanup owns only actual HTTP/target clients
+and preserves a separately acquired witness. Secret deletion is rejected by
+shared LocalCustody. No raw-key consumer entry point is replaced by this step.
+
+The 548 focused checks passed with the actual signature verifier. After refreshing
+the deployment package to the changed schema, four current-schema/signature
+regressions, 15 ownership-fixture cases and 13 federation-draft integration cases
+passed. The initial native attempt stopped during fixture setup because that
+package still contained its older schema; it is retained separately. The source
+product and tests were unchanged during the successful 22-case native run.
+
+A separate 22-case run passed against the ordinary noneditable installed wheel.
+Each origin ran all cases without skips. Source and installed input manifests
+remained unchanged through their respective joined trials; package origins were
+checked independently. These are local component trials, not live deployment
+qualification.
+
+The ordinary source-distribution build and installed-wheel smoke passed. All 323
+installed application files match the retained wheel. Of these, 322 match source
+bytes (including the generated runtime lock's locked input); the generated version
+module differs only in the source archive's absent Git commit ID, with identical
+version text. The signed fixture payloads are synthetic and do not qualify a
+product release. The ordinary wheel supplies the borrower implementation tested.
+
+Cases cover original metadata/identity conflicts, malformed and replaced Secrets,
+HMAC-domain continuity, refresh races/data drift, lifetime/custody cutoffs, actual
+Task cancellation during the first Secret GET, and immediate HTTP cleanup before
+fixture teardown. Cleanup-confirmation loss is deliberately injected after actual
+cleanup; it is not evidence of a naturally failing transport close. No claim is
+made for cancellation during refresh of an already yielded handle, memory
+zeroization, live Kubernetes/custodian retention or recovery succession.
+
+Mandatory enrollment/authentication/CLI integration, transaction-local original
+lineage guards, actual first enrollment/publication and admission remain open.
+This contribution does not qualify whole installation or advance FEAT-017 beyond
+ready/unassessed; S024 remains incomplete.
 
 <!-- /FEATURE: FEAT-017 -->
 

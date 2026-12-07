@@ -108,6 +108,7 @@ class LocalCustody:
                         and set(value["data"]) == {key}
                         and value["metadata"]["namespace"] == config.namespace
                         and value["metadata"]["name"] == name
+                        and value["metadata"].get("deletionTimestamp") is None
                     )
                     uid = text(value["metadata"]["uid"])
                     require(expected_uid is None or uid == expected_uid)

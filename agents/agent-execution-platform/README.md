@@ -69,6 +69,10 @@ The private [original-installation observer](docs/development/installation-obser
 authenticates retained originals and checks existing reservation, journal, schema
 and database lineage through a separate read path. Missing or changed originals
 remain unresolved; successful observation grants no enrollment or activation authority.
+The private [local binding-key borrower](docs/development/installation-local-key.md)
+authenticates the original profile and immutable Secret identity, exposing a
+short-lived scoped HMAC handle. The key survives bootstrap removal; connecting
+this custody to enrollment and authentication remains unfinished.
 Custodian and recovery-store qualification and combined installation remain
 unfinished; origin admission stays unavailable.
 

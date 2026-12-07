@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Add an original local binding-key borrower with authenticated profile selection,
+  exact immutable Secret and Namespace identities, bounded redacted handles and
+  cleanup confined to its actual HTTP owners. Profiles require an independent
+  local key reference; mandatory enrollment/authentication integration remains open.
+
 - Add private authenticated observation of existing installation lineage, with
   read-only reservation and SQL paths, exact retained witness/pin/genesis joins
   and final custody checks after cleanup. Missing originals are never recreated;
