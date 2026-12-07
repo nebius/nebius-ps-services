@@ -65,7 +65,7 @@ class SignedProductPreviewFixture:
 
 
 def produce(
-    root: Path, *, configuration_repository=None, configuration_service=None
+    root: Path, *, configuration_repository=None, configuration_service=None, journal_service=None
 ) -> SignedProductPreviewFixture:
     """Produce originals only; actual product verifiers remain the test consumers."""
     artifacts_root, evidence_root = root / "artifacts", root / "evidence"
@@ -130,6 +130,12 @@ print(json.dumps(dict(profile=r['profile'], manifest=json.loads(r['raw_manifest'
         ]
         assert len(matches) == 1
         spec["services"][matches[0]] = copy.deepcopy(configuration_service)
+    if journal_service is not None:
+        assert journal_service["binding_id"] not in {
+            service["binding_id"] for service in spec["services"]
+        }
+        spec["services"].append(copy.deepcopy(journal_service))
+        spec["recovery"]["journal_binding_id"] = journal_service["binding_id"]
     manifest["configuration_schema_digest"] = digest(schema)
     manifest["packaging_catalog_digest"] = digest(packaging)
     manifest["deployment_catalog_digest"] = digest(catalog)

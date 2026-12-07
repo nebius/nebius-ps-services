@@ -110,7 +110,7 @@ def observed_children(monkeypatch, *, stop_verifier=False):
 
 
 class ReviewedOriginals:
-    def __init__(self, directory):
+    def __init__(self, directory, *, journal_service=None):
         self.directory = directory
         self.server = self.thread = None
         self.calls, self.errors = [], []
@@ -229,7 +229,10 @@ class ReviewedOriginals:
             source = directory / "originals"
             source.mkdir(mode=0o700)
             self.signed = produce(
-                source, configuration_repository=repository, configuration_service=service
+                source,
+                configuration_repository=repository,
+                configuration_service=service,
+                journal_service=journal_service,
             )
             self.original = resign_revision(
                 self.signed.original, commit_sha=M, review_evidence_id="reviewed-original-fixture"

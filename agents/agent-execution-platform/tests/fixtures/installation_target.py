@@ -139,6 +139,10 @@ class TargetPeer:
     def write_expectations(self):
         protected(self.expected_file, encode(self.expected))
 
+    def serve_extension(self, handler):
+        """Additional fixture protocols may share this exact authenticated origin."""
+        return False
+
     def redirect_to_other_origin(self, status):
         self.status = status
         self.redirect_origin = self._start(redirect=True)
@@ -175,6 +179,8 @@ class TargetPeer:
                 )
                 if not authenticated:
                     self.send(401, b"{}")
+                    return
+                if not redirect and peer.serve_extension(self):
                     return
                 if self.command != "GET" or self.path not in peer.objects:
                     self.send(405, b"{}")

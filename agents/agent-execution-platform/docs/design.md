@@ -6161,7 +6161,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=17 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=19 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -6672,6 +6672,154 @@ synthetic explicitly trusted custodian. It does not qualify real custodian
 provisioning/retention, a hosted review provider, Nebius storage, live Kubernetes
 installation, journal pin/genesis, recovery or public opening. FEAT-017 and S024
 remain incomplete.
+
+#### Original journal initialization selection — 2026-12-06
+
+The existing product deployment lifecycle owns a private once-only initializer
+for the local operator journal. It invokes the actual original reservation issuer
+and requires its observed reservation, then creates the original immutable pin
+and exact genesis before publishing the InstallationLocator. No caller-provided
+observation or boolean grants an effect. This unit creates no database anchor,
+enrollment, restored generation, public installation route or admission opening.
+
+The same explicitly entrusted installation/recovery custodian provisions and
+independently retains two additional fixed protected inputs before product use:
+`journal-authority.json` and `journal-binding.json`. The authority is closed
+canonical `aep.installation-journal-authority.v1` with fields `format`,
+`original_authority_sha256`, `identity`, `initialization_id`, `operation_id`,
+`profile_sha256` and `binding_sha256`. Identity is the existing JournalIdentity;
+the two operation identities are stable originals, never generated on retry.
+The authority binds the exact original authority file, canonical approved profile
+and existing closed JournalBinding bytes. Original reservation and journal
+operation IDs are distinct. The original target, runtime namespace and independent
+witness location remain inherited from the original installation authority.
+The product cannot issue, replace or rotate these custodian inputs. Modes protect
+custody; they do not establish the role's authority. Missing or conflicting roots
+remain unresolved. Privileged out-of-band replacement is outside this trust model.
+
+Reuse RuntimeScope, JournalBinding.from_profile, validate_pin and validate_head.
+Derive the one pin name and head key from the original JournalIdentity, not a
+candidate profile or binding digest. Construct the exact canonical pin with the
+original initialization ID and the existing genesis grammar: publishing,
+revision 1, sequence 0, zero event hash, null entry and null freeze ID. Capture and
+validate all originals before remote effects and recheck them before dispatch.
+No candidate field can redirect the API, namespace, credential Secret, storage
+binding, bucket, prefix or independent witness.
+
+Use the existing concrete LocalCustody and JournalStorage owners. Borrow the
+journal credential from its declared immutable Secret with the original pinned
+UID; do not accept ambient credentials or caller-supplied storage observations.
+Construct the initializer's HTTP client from the exact approved captured CA bytes,
+without reopening a mutable CA path. Its cleanup uses the existing
+AsyncClientOwner, retaining the original close task and uncertainty after failure
+or cancellation. Keep source-compatible consumers unchanged except narrowly
+shared credential-borrowing or custody extraction required to avoid duplication.
+Capture and verify the actual S3 CA bytes through JournalStorage as before.
+
+A separate record at the independently fixed witness location tracks this
+operation. Its deterministic key is `journal_initializations/<JournalIdentity
+SHA-256>` below the original witness namespace. It is not a new registry or
+service and does not reuse the reservation dispatch record as journal permission.
+The canonical record binds both authority digests, exact pin/genesis digests and
+the sole identity/location. Its irreversible phases are `prepared`,
+`pin_dispatched`, `pin_observed`, `genesis_dispatched`, and `complete`. It records
+the actual original pin UID and exact genesis ObjectVersion once established.
+Every accepted observation verifies the exact non-null stored object version.
+
+Only a fresh successful prepared-to-pin_dispatched conditional write permits one
+Secret POST. Only a fresh successful pin_observed-to-genesis_dispatched
+conditional write permits one create-only genesis PUT. A GET, restored local
+state, missing local artifact, stale prepared version, or 404 cannot grant either
+send. Conditional initialization and updates must use enabled versioning and a
+qualified regular bucket with independent retention and no deletion, rollback or
+unconditional-writer authority over these records. Phases and bodies never cycle;
+the product has no delete/reset/replacement operation. Versioning alone is not
+retention or provider qualification. A failed or ambiguous dispatch CAS grants
+no effect, even if later reads observe its dispatched state.
+
+Before pin dispatch, observe the original cluster and control Namespace UIDs
+through the existing target observer. Check target freshness, cancellation and
+the aggregate deadline immediately before each dispatch. Compare the POST reply
+to the exact planned canonical pin bytes, retain its actual UID, and independently
+GET the same UID/body. Bracket creation with fresh namespace observations before
+advancing pin_observed or authorizing genesis. Kubernetes Secret addressing uses
+namespace names: these checks detect replacement but cannot atomically fence a
+concurrent namespace deletion/recreation. Any mismatch leaves the possible effect
+unresolved and withholds the locator; it never establishes continuity.
+
+After a successful genesis creation reply, retain the exact non-null version ID,
+then GET that specific version and compare bytes with the planned genesis. Never
+adopt the latest matching body, a same-name Secret with another UID or an unknown
+original object version. Persist acknowledged effect identities in the external
+operation record before reporting their durable establishment. Cancellation or
+process interruption before that persistence may leave a dispatched operation
+unresolved; it does not justify a resend, new identity or automatic adoption.
+An unknown outcome can therefore require independently retained original evidence
+and a separately selected recovery procedure; this unit has no manual override.
+
+The complete witness retains the nonsecret InstallationLocator independently of
+the application database and local files. Before local publication or matching
+replay, freshly verify the original target, exact pin UID/body and exact genesis
+version. Publish only the fixed protected `journal-installation.json` in the
+original environment custody directory, exclusively and durably. Matching
+existing bytes are replayable; partial or conflicting files are not overwritten.
+A missing local locator may be reconstructed only from the completed independent
+record plus those original resource readbacks. The unchanged LocalJournal
+attachment consumer must validate the produced locator; attachment evidence does
+not authorize enrollment or opening.
+
+All remote work is bounded, cancellation-aware and joined before return, outside
+database guards. Uncertain HTTP, SDK or Git cleanup retains its concrete owner.
+No credential values enter operation records, diagnostics, Git or test evidence.
+Source and ordinary installed-package trials must cover real transport owners,
+concurrent initializers, stale reads, lost replies, interruption boundaries,
+conflicting or replaced originals, cancellation/cleanup, exclusive publication
+and attachment through the unchanged consumer. Fixture setup and independent
+observation must not pre-satisfy product-owned transitions. Local HTTPS/MinIO
+tests do not qualify live Kubernetes or Nebius storage, custodian provisioning,
+retention policies or recovery without the original cluster. FEAT-017 and S024
+remain incomplete until their broader acceptance is proven.
+
+Official provider documentation rechecked through Nebius documentation MCP on
+2026-12-06 confirms conditional PutObject headers, the filesystem-bucket
+atomicity limitation and unique version IDs. For an existing bucket, first-time
+versioning enablement can take up to 15 minutes; deployment qualification must
+account for that before writes. This initializer does not enable versioning.
+Sources: [S3 compatibility](https://docs.nebius.com/object-storage/interfaces/s3-api-compatibility)
+and [object versioning](https://docs.nebius.com/object-storage/buckets/versioning).
+
+#### Original journal initialization delivery — 2026-12-06
+
+The private `installation_journal.initialize_installation_journal` entry point
+now implements this selection. Its authority, witness and custody modules reuse
+the actual reservation issuer, target observer, LocalCustody and JournalStorage.
+The shared canonical profile projection and credential-to-storage construction
+remain the same paths used by existing consumers. Cleanup retains concrete nested
+owners and the original HTTP close task; SDK expiry cannot outlive the observed
+target deadline. Locator publication follows cleanup and final original checks.
+
+Forty-four focused unit tests pass. The same 33 integration cases pass from source
+and ordinary installed wheels, using actual signed configuration/review/Git,
+one authenticated TLS Namespace/Secret peer, versioned MinIO and a separate SQL
+fixture prerequisite. The product creates the pin, genesis, external witness and
+locator. Trials cover competing initializers, fresh-process reconstruction,
+response loss, stale conditional versions, replaced originals, conflicting local
+files, cancellation and uncertain cleanup. The unchanged attachment consumer then
+uses product-created originals; initializer execution leaves its SQL baseline
+unchanged. Nine existing attachment regression cases also pass, separately from
+initializer provisioning proof.
+
+Both native trials retain unchanged source, dependency and tool inputs. Independent
+audits verify recorded children, listeners, containers, volumes and credential
+directories are absent. Installed parent and child origins resolve to the ordinary
+wheel installation, with all 294 authored application and 23 deployment package
+files matching their source archives and wheels. The runtime lock matches source,
+source archive and installed package; the canonical installed-wheel smoke passes.
+
+This verifies the selected local composition, not live Kubernetes or Nebius,
+custodian authority or retention qualification, abrupt-crash recovery, database
+anchor creation, enrollment, admission opening or whole-system installation.
+FEAT-017 and S024 remain incomplete.
 
 <!-- /FEATURE: FEAT-017 -->
 

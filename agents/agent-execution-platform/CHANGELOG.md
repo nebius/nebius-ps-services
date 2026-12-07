@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Add private original journal initialization after the actual reservation
+  issuer, with distinct conditional permissions for pin and genesis creation,
+  independently retained original UID/version evidence, and exclusive locator
+  publication. Lost acknowledgements never authorize another create.
+  Source and ordinary installed-package trials verify creation, interrupted
+  outcomes and attachment through the unchanged journal consumer.
+
 - Add a private original installation-state issuer under an explicitly entrusted
   out-of-cluster custodian. Pin the complete target/release tuple, original inputs,
   repository and recovery location; join actual verification and observations

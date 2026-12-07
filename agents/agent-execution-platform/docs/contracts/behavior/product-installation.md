@@ -198,6 +198,23 @@ old-writer exclusion and a qualified successor-generation handoff. Missing recor
 never mean fresh installation. Validate recovery without the original cluster or
 corporate identity provider; do not erase current denials to make a restore pass.
 
+The private [journal initializer](../../development/installation-journal-initialization.md)
+owns first provisioning of that pin and genesis under the same original
+custodian. Its separate fixed journal authority binds the original installation,
+JournalIdentity, stable initialization/operation IDs and exact profile/binding.
+Only a fresh successful conditional transition at the independently fixed witness
+location permits each single create. Reservation observation alone grants neither
+create; local state restoration and historical witness reads cannot re-grant it.
+
+Retain the actual pin UID and exact genesis object version in the independent
+operation record. Lost acknowledgements without established original identities
+remain unresolved. Matching names or bodies cannot prove continuity. Fresh target
+checks bracket pin creation and precede locator publication; these detect namespace
+replacement but cannot atomically fence a name-addressed Kubernetes create.
+The completed record plus fresh original resource readbacks can reconstruct the
+fixed local locator without recreating either resource. This producer does not
+change the attachment consumer, grant recovery authority or open admission.
+
 ## Upgrades, retention and uninstall
 
 The lifecycle compiler computes the union of candidate and required retained

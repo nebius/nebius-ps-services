@@ -559,6 +559,14 @@ def _verify_configuration_references(
     )
 
 
+def _profile_projection(raw_payload, configuration_digest, release_manifest_digest):
+    """Project content only; the caller retains signature and schema admission."""
+    profile = strict_json(raw_payload)
+    profile["spec"]["configuration_digest"] = configuration_digest
+    profile["spec"]["release_manifest_digest"] = release_manifest_digest
+    return profile
+
+
 def _assemble_configuration(
     *,
     raw_revision: bytes,
@@ -635,9 +643,9 @@ def _assemble_configuration(
     schema_digest = _digest(snapshot[2])
     if not (schema_digest == configuration.schema_sha256 == release.configuration_schema_sha256):
         raise ValueError("configuration_assembly_schema")
-    profile = strict_json(configuration.payload_bytes)
-    profile["spec"]["configuration_digest"] = configuration.payload_sha256
-    profile["spec"]["release_manifest_digest"] = release.manifest.manifest_sha256
+    profile = _profile_projection(
+        configuration.payload_bytes, configuration.payload_sha256, release.manifest.manifest_sha256
+    )
     try:
         Draft202012Validator(
             {**snapshot[0], "$ref": "#/$defs/DeploymentProfile"},

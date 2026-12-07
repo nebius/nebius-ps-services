@@ -1400,7 +1400,7 @@
     {
       "active": "contracts/behavior/local-operator-journal.md",
       "origin": "Selected private local journal attachment, conditional publication and frozen-prefix contract; implementation and provider qualification remain pending.",
-      "active_sha256": "f9e39cd1cf91d1520642a0d60847a84c13ab51420756e5b60b65eef7b3a1cd69"
+      "active_sha256": "643c5e00f55813c48542c06a89d721fc316c26c6aeeee2fa16e372b17fc10f49"
     },
     {
       "active": "contracts/behavior/repository-workspaces.md",
@@ -1415,7 +1415,7 @@
     {
       "active": "contracts/behavior/product-installation.md",
       "origin": "Selected combined product installation contract; private original reservation issuer and external dispatch witness implemented and tested against installed local fixtures. Journal initialization, combined delivery and provider qualification remain open.",
-      "active_sha256": "22de4ed0ef90c613cfc9779b8f74cd20dad733d8df7a59b2800da72acca1faaf"
+      "active_sha256": "e10899928ee886298e626144c162450ffc9c81f05e93cee4ac9bd8ea463fcd7f"
     },
     {
       "active": "contracts/research/product-installation-2026-12-05.md",
@@ -1634,7 +1634,7 @@
     ]
   },
   "canonical_pair": {
-    "docs/design.md": "48b3efff918ab1fb6ee377773a08a161996cda848323ee4ee17e23ed15b251a0",
+    "docs/design.md": "4666fa731e9de762d2c5a91ba64ce5c025547ace8f5f99feaa5945015394f09a",
     "docs/requirements.md": "005fb8be49aa518bc9dacb0ffab324392630d7dc9a81beb2d5a6e4369701c9b2"
   }
 }

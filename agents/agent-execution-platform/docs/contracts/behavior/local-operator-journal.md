@@ -144,8 +144,11 @@ the exact genesis version and the current head at the pinned location before
 attaching or publishing. No ambient alternate runtime or namespace fallback.
 
 The original installation/recovery authority supplies and independently retains
-this locator and provisioned pin/genesis. Its once-only first-provisioning owner
-for those journal artifacts remains an explicit implementation prerequisite.
+this locator and provisioned pin/genesis. The private
+[first-provisioning owner](../../development/installation-journal-initialization.md)
+creates those originals through separately authorized conditional dispatches and
+retains their actual UID/version in independent recovery custody. This journal
+consumer still cannot create or replace either original.
 The [product installation amendment](product-installation.md) assigns that producer
 to the existing product deployment lifecycle and selects protected customer Git
 for intent/nonsecret observed inventory plus independent recovery custody. It does

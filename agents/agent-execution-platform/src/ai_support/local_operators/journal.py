@@ -441,6 +441,21 @@ class FrozenPublishedPrefix:
     observed_head: ObservedHead
 
 
+def _storage_from_material(binding, material, ca):
+    """Borrow one exact credential body; retain no material in the returned owner."""
+    values = binding.values()
+    credentials = closed(material.reveal(), {"access_key_id", "secret_access_key", "session_token"})
+    transport = ObjectStoreBinding(
+        storage_binding_id=values["service_binding_id"],
+        endpoint_url=binding.endpoint,
+        region=values["region"],
+        bucket=values["bucket"],
+        namespace=values["key_prefix"],
+        **credentials,
+    )
+    return JournalStorage(transport, ca, values["ca_sha256"])
+
+
 class LocalJournal:
     def __init__(
         self,
@@ -547,19 +562,8 @@ class LocalJournal:
             expected_uid=values["credential_secret_uid"],
             create=None,
         ) as material:
-            credentials = closed(
-                material.reveal(), {"access_key_id", "secret_access_key", "session_token"}
-            )
-            transport = ObjectStoreBinding(
-                storage_binding_id=values["service_binding_id"],
-                endpoint_url=self.binding.endpoint,
-                region=values["region"],
-                bucket=values["bucket"],
-                namespace=values["key_prefix"],
-                **credentials,
-            )
             ca = protected_read(Path(values["ca_file"]), PROFILE_BYTES)
-            storage = JournalStorage(transport, ca, values["ca_sha256"])
+            storage = _storage_from_material(self.binding, material, ca)
             try:
                 self._verified(storage.versioning(expires))
                 genesis_version = ObjectVersion.parse(

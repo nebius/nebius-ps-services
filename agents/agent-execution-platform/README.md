@@ -49,9 +49,13 @@ observations before creating reservation state. Its
 [consumer](docs/development/installation-intent.md) reserves an exact customer-Git
 head with an external conditional dispatch record. Only the invocation that wins
 the dispatch transition may push; restored local state and ambiguous outcomes
-cannot grant another send. Custodian and recovery-store qualification, journal
-issuance and combined installation remain unfinished; origin admission stays
-unavailable.
+cannot grant another send. The private
+[journal initializer](docs/development/installation-journal-initialization.md)
+extends this lifecycle with separately authorized pin/genesis creates and an
+independently retained locator. Source and installed-package trials verify its
+creation, replay, interruption and unchanged-consumer attachment paths.
+Custodian and recovery-store qualification and combined installation remain
+unfinished; origin admission stays unavailable.
 
 The [local composition repair](docs/development/local-composition.md) synchronizes
 packaged schemas with the canonical disconnected-reservation contract and keeps
