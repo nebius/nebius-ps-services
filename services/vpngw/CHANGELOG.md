@@ -11,13 +11,17 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
-- Require one non-default route table per managed workload subnet when `apply`
-  plans ordinary (non-HA) routing (VM-HA and enforced routing: see below). An
-  already isolated table is used in place; otherwise a private copy is made, now
-  also for a custom table shared only by selected subnets and for static
-  deployments with no route changes, which need interactive approval. Running
-  gateways and publication keep the previous rule until the reviewed `apply`
-  converts them.
+- Add optional `gateway_group.additional_workload_project_ids` for explicit
+  shared-VPC workload selection. Empty/omitted values preserve existing YAML
+  fingerprints and project-only selection. Require explicit VPC identity and
+  authenticated same-tenant/common-region validation before network mutations;
+  opt-in `validate-config` checks cloud identity while ordinary validation stays
+  offline. Region proof correlates resource IDs with default-region lookups.
+- Support same-region pairs with two explicit distinct VPC IDs.
+- Limit universal private-table conversion to cross-project opt-in. Preserve
+  ordinary selected-only custom-table sharing and no-route-delta behavior;
+  plain VM-HA may retain a singleton default table. Full VPC consumer safety
+  checks and enforced-routing isolation remain mandatory.
 - Retire vpngw-owned routes from a source table left with no consumers after a
   conversion (the table and unowned routes are kept); `--swap-route-table` never
   retires. Redistributed routes are never copied or retired.
@@ -28,9 +32,8 @@ All notable changes to this project are tracked here. This changelog follows
   without the source's redistributed routes is not attached yet); created copies
   stay unused and the next `apply` resumes. Document `ignore_changes` on workload
   `route_table_id` for Terraform.
-- Apply the same one-table-per-subnet rule to VM-HA, plain and with enforced
-  routing: a target on the VPC default or on a table another subnet uses gets a
-  private copy, made while traffic flows and attached inside the existing
+- In cross-project mode, apply one non-default table per subnet to VM-HA.
+  A VM-HA target on a table another subnet uses gets a private copy, made while traffic flows and attached inside the existing
   coordinated stopped-pair window together with the new route binding. A subnet
   is attached only once its copy holds the source's redistributed routes,
   checked before any writer stops. After ACTIVE, vpngw's routes are retired from
@@ -74,7 +77,7 @@ All notable changes to this project are tracked here. This changelog follows
   `approval-state-changed`. The approval now leaves retained tables out; the
   apply rereads the same tables and refuses if a managed route appeared there
   since the review.
-- Select workload subnets of other projects in the same tenant in every mode.
+- Select opted-in workload projects in the same tenant and region in every mode.
   The CLI verifies both project parents through IAM before admitting a subnet
   attached to the gateway VPC and covered by `gateway.local_prefixes`. A different
   tenant or unreadable project stops admission. Redeploy installations of the

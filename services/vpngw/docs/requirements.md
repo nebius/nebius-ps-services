@@ -4224,6 +4224,10 @@ configurations and existing deployment owners, without a new runtime daemon.
 
 #### Acceptance Criteria
 
+- Support same-region pairs only with two explicit distinct VPC IDs; retain
+  project/gateway writer identity, disjoint workload prefixes, distinct endpoints
+  and ordinary regional owners. In one project and region, gateway subnet names
+  must also differ because names are project-region scoped. A shared VPC cannot qualify VPN traffic tests.
 - Add pair create-config, pair apply and observational pair status. Generate two
   ordinary deployment files plus a pair manifest for Single-Single, Single-HA,
   HA-Single and HA-HA. Validate reciprocal prefixes, distinct private regional ASNs, mirrored
@@ -5375,11 +5379,26 @@ resources in separate workload projects, so the VPC is not duplicated. vpngw
 assumed that the VPC, subnets and gateway share one project. Operators must be
 able to keep the VPC, route tables and gateway in the network project and route
 workload subnets of other projects within the same tenant in every gateway mode.
-Single-project deployments keep their behavior except where the route-table
-isolation below is extended.
+Cross-project selection is explicit opt-in. Single-project deployments retain
+their existing safe route plans and configuration fingerprints.
 
 #### Acceptance Criteria
 
+- `gateway_group.additional_workload_project_ids` is the only new configuration
+  key. It is an optional list of distinct project IDs excluding `project_id`.
+  Omitted and empty lists select gateway-project workloads only and serialize
+  identically to existing configurations. Nonempty lists require explicit
+  `gateway_group.network_id`. Existing top-level fields retain their meaning.
+- Before mutations, validate every configured additional project against the
+  configured tenant and region through exact IAM reads. Prove the selected VPC
+  and foreign workload subnets belong to that region using default-region
+  name lookups correlated to their exact IDs; matching project defaults alone
+  do not prove resource region in multi-regional projects. This release supports
+  the configured common default region only. Unreadable, missing or mismatched
+  identity fails closed. No region is inferred from an ID prefix.
+- `validate-config` performs these read-only cloud checks for opt-in configs;
+  existing project-only configs retain offline validation. Apply repeats
+  admission with fresh evidence, including before network preparation.
 - A workload subnet must be attached to the gateway VPC and belong to a project
   in the gateway project's tenant. The CLI uses the operator's credentials to
   verify a cross-project candidate before admitting it as a route target or
@@ -5409,25 +5428,17 @@ isolation below is extended.
   re-observing a frozen binding or intent selects only the subnets of other
   projects it names, so state frozen before this change keeps matching. Enforced
   routing may use a selected subnet of another project as a source, in every mode.
-- Route-table isolation is extended to every mode: each managed workload subnet
-  uses its own non-default route table that no other subnet uses, so the gateway
-  never steers another team's subnet. Ordinary mode and enforced routing (REQ-046)
-  already copied a default or shared table per selected subnet. The extension
-  covers VM-HA without enforced routing, which accepted the VPC default table only
-  when the subnet was its only user and did not check an explicitly attached
-  table for other users, and an ordinary table shared only by selected subnets,
-  which was used as-is. An already isolated table is used in place. Otherwise the
-  existing reviewed `apply` path copies the table and moves only that subnet, then
-  retires owned routes from a source table left with no consumers.
-  `apply --dry-run` shows each conversion and the quota needed.
-  Route-table or route quota (`route-table-quota`, `route-quota`) refuses before
-  any effect. A missing subnet-update permission cannot be read beforehand: the
-  attach stops with the typed cause `subnet-update-permission` before any
-  forwarding change, copies may exist unused, and the next `apply` resumes. An
-  attachment that infrastructure as code reverts cannot be detected beforehand:
-  the README requires `ignore_changes` on the workload `route_table_id`, and a
-  reverted attachment fails closed as a changed attachment. Running gateways keep
-  reconciling.
+- Cross-project opt-in requires private non-default route tables per selected
+  subnet, reusing existing reviewed copy/attachment transactions. Without opt-in,
+  ordinary mode retains its prior conversion rule and does not require work for
+  a conversion-only no-route-delta plan. Plain VM-HA may retain a default table
+  with exactly one selected consumer; shared tables remain unsafe for its
+  independently bound route owners and require reviewed isolation. Enforced
+  routing retains its safety isolation. Full VPC consumer inventory always
+  includes unselected projects; no opt-out authorizes steering their traffic.
+  Quota and permission failures retain typed causes and resumable journals.
+  A denied VM-HA attachment can leave the pair stopped until permission is
+  restored and apply resumes; do not claim nondisruptive recovery.
 - Once a target passes the tenant check at admission, VM-HA verifies it before
   every route write by reading only the gateway-owned route table. The table
   must be on the VPC and list exactly the verified subnet in
@@ -5446,8 +5457,8 @@ isolation below is extended.
 
 #### Negative Criteria
 
-- No new command or configuration key, persisted-format change, or legacy reader,
-  alias or migration shim.
+- No new command, persisted journal/runtime format, Terraform dependency, legacy
+  reader, alias or migration shim. The sole YAML addition is the opt-in list.
 - No partial inventory may authorize an effect, and no route table or route that
   vpngw does not own is deleted or modified.
 
@@ -5517,8 +5528,8 @@ still live in feature modules.
 
 #### Negative Criteria
 
-- No new command or configuration key, persisted-format change, or legacy reader,
-  alias or migration shim.
+- No new command, persisted journal/runtime format, Terraform dependency, legacy
+  reader, alias or migration shim. The sole YAML addition is the opt-in list.
 - No write is retried where it was not before, and no in-flight journal stops
   replaying.
 

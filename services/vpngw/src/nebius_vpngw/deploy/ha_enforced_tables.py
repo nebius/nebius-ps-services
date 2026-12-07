@@ -270,6 +270,7 @@ def freeze(
     ordinary: dict | None = None,
     static_prefixes: frozenset[str] = frozenset(),
     default_tables: frozenset[str] = frozenset(),
+    isolate_tables: bool = True,
 ) -> dict | None:
     """Build immutable copy requests. No cloud mutation or implicit route adoption.
 
@@ -349,9 +350,11 @@ def freeze(
         change = desired.get(subnet, []) != old.get(subnet, []) or bool(
             ordinary_rows and (desired or old)
         )
-        if not change and route_table_isolated(
+        isolated = route_table_isolated(
             subnet, table_is_default=table in default_tables, consumers=consumers[table]
-        ):
+        )
+        safe_plain = not isolate_tables and not (desired or old) and consumers[table] == {subnet}
+        if not change and (isolated or safe_plain):
             continue
         source = subnets[subnet]
         if len({r.spec.destination.cidr for r in current}) != len(current):
@@ -655,7 +658,9 @@ class Transition:
                 .wait()
             )
             verify_workload_tenants(
-                self.sdk, self.plan["project"], (actual,),
+                self.sdk,
+                self.plan["project"],
+                (actual,),
                 policy=ReadPolicy(request_kwargs=vm_ha_request_kwargs),
             )
             original = resolve(self.plan["requests"]["attach-" + subnet], {}, {})

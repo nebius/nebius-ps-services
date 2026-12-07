@@ -440,19 +440,23 @@ def inspect(
         configuration_sha256=apply_approval.digest(local),
         artifact_sha256=artifact,
         bootstraps=bootstraps,
-        retained_disks=provisioning_retirement.retained_disks(resource_owner, manager._get_client()),
+        retained_disks=provisioning_retirement.retained_disks(
+            resource_owner, manager._get_client()
+        ),
     )
     if provisioning_retirement.receipt(resource_owner, retired_resources) is not None:
-        provisioning_retirement.require_successor(resource_owner, resources, state=retired_resources)
+        provisioning_retirement.require_successor(
+            resource_owner, resources, state=retired_resources
+        )
     discovery = Discovery(
         manager,
         deployment,
         local,
         RouteJournal(journal.project, journal.gateway),
         RouteManager(manager.project_id, auth_token=manager.auth_token, ssh_policy=ssh_policy),
-        # Workstation planning: the stage-4a one-table-per-subnet rule, and
-        # every workload subnet of another project on the VPC (REQ-048).
-        isolate_tables=True,
+        # Workstation planning: private tables and foreign workload selection
+        # only for explicit cross-project opt-in (REQ-048).
+        isolate_tables=bool(local.get("gateway_group", {}).get("additional_workload_project_ids")),
         admitted_foreign=None,
     )
     routes, selected = provisioning_routes.select(discovery, resources)

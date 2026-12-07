@@ -23,7 +23,13 @@ def workload_iam(monkeypatch):
         tenant = parents.get(request.id, "tenant-a")
         if isinstance(tenant, Exception):
             raise tenant
-        project = v2.Project(metadata=ResourceMetadata(id=request.id, parent_id=tenant))
+        region = "eu-north1"
+        if isinstance(tenant, tuple):
+            tenant, region = tenant
+        project = v2.Project(
+            metadata=ResourceMetadata(id=request.id, parent_id=tenant),
+            spec=v2.ProjectSpec(region=region),
+        )
         return SimpleNamespace(wait=lambda: project)
 
     monkeypatch.setattr(v2, "ProjectServiceClient", lambda sdk: SimpleNamespace(get=get))

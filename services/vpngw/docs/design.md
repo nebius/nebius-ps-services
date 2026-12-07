@@ -10792,7 +10792,7 @@ No live re-run of the race has been recorded.
 
 <!-- /FEATURE: FEAT-035 -->
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=implemented priority=P1 version=20 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=implemented priority=P1 version=22 -->
 ### FEAT-036: Paired regional configuration and resumable deployment
 
 #### Requirements Covered
@@ -10806,6 +10806,14 @@ preparation leaves both members fenced and apply-locked; sequential complete app
 cannot bootstrap two peers whose required prefixes depend on mutual origination.
 
 #### Design Details
+
+Same-region pairs require explicit distinct network IDs. Creation and subsequent
+manifest loading enforce the same predicate; project/gateway locks and side
+identity remain unchanged. Within one project and region, the gateway subnet
+names must also differ. Network preparation resolves each exact VPC through
+its existing regional owner. The two VPCs ensure traffic uses the VPN rather
+than intra-VPC routing. Different-region existing pairs keep their behavior.
+New same-region and opt-in acceptance awaits the current live campaign.
 
 Add a pair CLI group backed by a typed secret-free manifest containing two ordinary
 configuration references, stable assignments and child operation identities. Validate
@@ -15348,16 +15356,13 @@ customer deployment and release publication remain outside this focused scope.
 
 <!-- /FEATURE: FEAT-049 -->
 
-<!-- FEATURE: FEAT-050 reqs=REQ-048,REQ-049 status=ready delivery=verified priority=P1 version=1 -->
+<!-- FEATURE: FEAT-050 reqs=REQ-048,REQ-049 status=ready delivery=implemented priority=P1 version=3 -->
 ### FEAT-050: Cross-project workload subnets on one Nebius VPC read layer
 
 #### Requirements Covered
 
 - REQ-048: Support workload subnets in a different project from the VPC.
-- REQ-049, in part: the VPC topology reads, one gateway-network resolver and
-  caller-owned request options, which every workload-subnet selection path now
-  shares. The remaining reads, every write submission, SDK construction and
-  operation settling (stages 5 and 6 of the plan) are left to a later feature.
+- REQ-049: Shared VPC reads and gateway-network resolution.
 
 #### Context Evidence
 
@@ -15411,7 +15416,7 @@ NOT_FOUND means absent.
 
 Delivered in the second step: exact reads of pools, subnets, route tables and
 routes; complete subnet-by-VPC and route-by-table listings that reject foreign
-items; `Scope` (gateway project only for now); and `VpcObservation`, one fresh
+items; `Scope` (gateway ownership, separate from opt-in workload selection); and `VpcObservation`, one fresh
 read of a VPC's subnets per command or tick, never cached. Its effective route
 table is the subnet's settled `status.route_table.id`, else the VPC default when
 nothing is attached; a pending or disagreeing attachment fails closed, so table
@@ -15426,8 +15431,9 @@ read errors reach the caller unwrapped, because VM-HA callers and pair readiness
 classify raw SDK errors; list-page errors stay wrapped by the paginator. Ordinary
 discovery fails closed on a pending or disagreeing attachment only when it can
 involve an observed route table; a pending detachment is accepted as before.
-Expected table consumers still come from gateway-project subnets, so a VPC shared
-with other projects still fails closed until cross-project support lands. A
+Table consumer inventory covers all attached subnets, including projects outside
+the selection allowlist, so unselected consumers cannot receive an unsafe shared
+table update. A
 source-audit test lists the files that still build VPC read requests outside the
 package, each with the step that removes it.
 
@@ -15438,8 +15444,9 @@ construction, operation settling and write submission. Each step moves calls
 only; journals and receipts keep their formats.
 
 Delivered in the fourth step (4a-i, ordinary non-HA mode; VM-HA and enforced
-routing are the second part, 4a-ii, below): workstation `apply` planning applies one rule,
-`nebius.vpc.route_table_isolated`: every selected workload subnet must use a table
+routing are the second part, 4a-ii, below): explicitly opted-in cross-project
+workstation `apply` planning uses `nebius.vpc.route_table_isolated`: every selected
+workload subnet must use a table
 that is not the VPC default and that no other subnet uses
 (`Discovery.isolate_tables=True`). An already isolated table is used in place,
 whatever its name, Terraform-precreated tables included. Otherwise a per-subnet
@@ -15450,8 +15457,9 @@ makes the plan required, with interactive approval. Running gateways (agent
 previous rule, so a gateway bound before this change keeps reconciling until the
 reviewed `apply` converts it; an unstarted route intent frozen by an older release
 (a provisioning route intent included) resumes under the rule it was frozen with
-and selects as that release did (release, never retirement), and the next `apply`
-plans the conversion. A source table left with no consumers has its vpngw-owned
+and selects as that release did (release, never retirement). A subsequent
+explicitly opted-in `apply` plans the conversion; a project-only no-route-delta
+plan remains unchanged. A source table left with no consumers has its vpngw-owned
 routes retired (delete requests with reason `conversion-source-emptied`, after
 every subnet has moved); such a plan lists the source in the plan option
 `emptied_sources`, which an older release refuses to resume before any effect. The
@@ -15486,16 +15494,19 @@ plain VM-HA reuses the HA enforced table plan with empty `desired`. The HA
 inventory reads each target table's `status.default` and its consumers on the VPC,
 every listed subnet counting whatever its project, and `freeze` keeps a target's
 table only when its enforced intent is unchanged and `route_table_isolated` holds:
-not the VPC default and used by no other subnet. Every other target, including
+not the VPC default and used by no other subnet. Without cross-project opt-in,
+plain VM-HA may also retain an unchanged singleton default table. Every other
+target, including
 selected subnets that share one table, gets its own private copy; a plain
 deployment whose tables are already isolated gets no plan and an unchanged
 observation. A copy's name digests the cluster, subnet, source table, enforced
 intent and the subnet's exact revision: vpngw never deletes a copy and names are
 unique per project, so a subnet moved back to its source (for example by
 Terraform reverting `route_table_id`) is copied again under a new name, while the
-dry run, the approved apply and every replay of one plan share one name. Enforced routing keeps the rule that every subnet on the VPC is in the
-gateway project; plain VM-HA tolerates other projects' subnets and defers a
-selected foreign subnet to its own target verification. Copies are created and
+dry run, the approved apply and every replay of one plan share one name. Enforced
+routing and plain VM-HA admit selected workload projects through the same explicit
+allowlist and operator-side project proof. Unselected subnets count as consumers
+but do not become route targets or enforced sources. Copies are created and
 populated at activation entry while traffic flows. The subnet compare-and-swap
 switch and the binding install happen inside the existing coordinated stopped-pair
 window, the same interruption any VM-HA apply that changes route targets already
@@ -15609,8 +15620,9 @@ gateway NIC subnet and allocations must belong to `project_id`. Ordinary discove
 lists every subnet on the VPC; a table's expected consumers are all of them, any
 project, and must equal its `status.assignment`. Candidates for selection are the
 gateway project's subnets plus the subnets of other projects that
-`Discovery.admitted_foreign` admits: every one (`None`) for workstation planning of
-a new intent or binding; for re-observing a frozen binding or intent (the agent's
+`Discovery.admitted_foreign` admits: when `None`, only projects explicitly named
+in `additional_workload_project_ids` for workstation planning of a new intent or
+binding; for re-observing a frozen binding or intent (the agent's
 `RuntimeDiscovery`, pair readiness, a pending transaction, predecessor and
 replacement routes, and a lost release reply's recheck) only those its targets
 name (`bound_subnets`); with no runtime owner, pair readiness admits those of the
@@ -15618,7 +15630,7 @@ last route intent; none by default. A binding or intent frozen before 4b names
 none, so it re-observes exactly as it was frozen, and `_frozen_rule` resumes an
 unstarted pre-4b intent the same way. Selection carves only the candidates'
 explicit CIDRs out of an inheriting candidate: an unselected subnet's explicit
-CIDRs never overlap the local prefixes, so the workstation (admitting all) and the
+CIDRs do not participate in the frozen selection, so the workstation and the
 agent (admitting the selected ones) agree, and an unadmitted subnet attached later
 never changes a frozen selection. Selection carves by identity, since projects
 may share subnet names, and skips a subnet named like the gateway subnet only when
@@ -15761,18 +15773,32 @@ retirement:
 The same release with unchanged desired state still resumes the frozen plan and
 stays refused: the replan runs only for a changed configuration or artifact.
 
-Every managed workload subnet gets its own non-default route table in all modes. One
-isolation predicate serves ordinary, VM-HA and enforced routing, reusing the
-existing ordinary conversion and the HA table plan. Existing deployments convert
-through the reviewed `apply`, with owned routes retired from a source table left
-with no consumers and typed pre-effect refusals. Workload subnets may belong to
-another project in the same tenant when they are attached to the VPC. `project_id` still
-names the gateway and network owner, so the VM-HA route target, ordinary journal,
-route labels and `route_runtime_id` do not change. Target verification proves a
-workload subnet from its gateway-owned route table's subnet list and never reads
-the subnet. In ordinary mode a release-capability gate, in the REQ-043 pattern,
-refuses route effects on a VPC with subnets of other projects while any gateway
-runs an older agent; VM-HA installs changed targets only with the selected release.
+Cross-project admission is explicit through the optional
+`gateway_group.additional_workload_project_ids` list. Empty lists are omitted
+from normalized configuration so existing generations and journals retain their
+fingerprints. The resolved gateway spec carries an immutable tuple. A separate
+`Scope.selects_subnet` predicate limits fresh target selection, while inventory
+continues to include every VPC subnet for consumer safety. Frozen target IDs
+remain authoritative for replay and cleanup after a configuration change.
+
+Operator-side preflight verifies every configured project against configured
+`tenant_id` and `region_id`. IAM `Project.spec.region` binds the supported common
+default region. Exact default-region name lookup of the network and selected
+foreign subnets must return their current IDs, proving actual regional identity
+also for preview multi-regional projects. Missing metadata or failed reads deny
+admission. These checks run at apply entry, including repair and replacement,
+before network writes, in opt-in validate-config, and before new route bindings. Agents continue using previously admitted subnet
+IDs and never acquire IAM permissions in workload projects.
+
+Ordinary planning enables universal private-table conversion only for explicit
+cross-project opt-in. Existing project-only plans preserve the prior conversion
+rule and no-route-delta behavior. Plain VM-HA retains a singleton default table;
+shared consumers still require isolation because its route authority is per
+subnet. Enforced routing keeps its existing isolation. No unsafe shared write is
+restored. Cross-project private copies, quota checks, runtime capability checks,
+attachment recovery and source retirement reuse the existing SDK transaction
+owners. Denied HA attachment may require permission repair and resume while the
+pair is stopped; this limitation remains explicit.
 
 #### Selected Option
 
@@ -15783,16 +15809,15 @@ persisted formats stay unchanged and cross-project support is gated by capabilit
 
 Fixing each resolver in place keeps four divergent behaviors. Persisting the
 workload-subnet project would change the binding, journal and route-label
-fingerprints, and would require migration readers. A config key for allowed
-projects adds an operator-maintained list that duplicates the cloud's own
-subnet-to-VPC attachment.
+fingerprints, and would require migration readers. Implicit admission of every attached project was rejected: a rare architecture
+needs explicit user intent and must not widen existing deployments.
 
 #### Implementation Boundaries
 
 The package owns Nebius requests, timeouts, pagination and typed errors. Features
 keep plans, journals, receipts, compare-and-swap decisions and operator messages.
-Deploy, agent and CLI code import the package, never the reverse. No new command,
-config key or persisted format.
+Deploy, agent and CLI code import the package, never the reverse. No new command
+or persisted runtime format; one optional YAML key controls fresh selection.
 
 #### Test-First Success Criteria
 
@@ -15839,17 +15864,20 @@ Stages 1 to 4 are delivered. `src/nebius_vpngw/nebius/` (`vpc`, `policy`, `error
 `quotas`) holds one gateway-network resolver, `VpcObservation` and `Scope`.
 Ordinary discovery, VM-HA target selection and verification, the HA table
 inventory, `list-routes-local`, provisioning inventory and the support bundle read
-the VPC through it. Every mode keeps one route table per managed subnet (4a), and
-workload subnets of other projects are selected in every mode behind a
-release-capability gate (4b). A source-audit test refuses a VPC read request built
+the VPC through it. Cross-project opt-in uses one route table per managed subnet
+(4a); project-only paths retain the safe behavior described above. Workload
+subnets in explicitly configured projects are selected in every mode behind
+operator admission and a release-capability gate (4b). A source-audit test refuses a VPC read request built
 outside the package, except allowlisted files that each name the REQ-049 stage that
 moves them. VM-HA approvals bind `vm_ha_approval_view`, which leaves out the live
 owner's BGP churn and retained-table rows.
 
 #### Verification Evidence
 
-Locally, make check passed with 10,360 unit tests, ruff and mypy, and 161
-integration tests passed. Live, on a landing-zone lab (VPC, route tables and
+The contributor reported the following evidence for the earlier PR revision;
+it does not qualify the current opt-in or same-region pair revision. Locally,
+make check passed with 10,360 unit tests, ruff and mypy, and 161 integration tests
+passed. Live, on a landing-zone lab (VPC, route tables and
 gateway in one project, workload subnets in another), from 2026-12-02 to
 2026-12-04: an ordinary gateway upgraded from main converted its shared tables,
 enabled enforced routing and was destroyed; a VM-HA pair was applied, failed over

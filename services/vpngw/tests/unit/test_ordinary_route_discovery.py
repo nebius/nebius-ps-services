@@ -790,10 +790,14 @@ def _stage4a_discovery(
     deployment = NS(
         iter_instance_configs=lambda: iter([NS(hostname="gateway-0", instance_index=0)])
     )
+    local = _local(prefixes)
+    if admitted_foreign is None:
+        local.update(tenant_id="tenant-a", region_id="eu-north1")
+        local["gateway_group"]["additional_workload_project_ids"] = ["project-b"]
     return Discovery(
         manager,
         deployment,
-        _local(prefixes),
+        local,
         journal or _Journal(),
         RouteManager(PROJECT),
         isolate_tables=isolate_tables,
@@ -904,12 +908,15 @@ def _covered_default_table(cloud):
     ]
 
 
+@pytest.mark.usefixtures("workload_iam")
 def test_static_policy_on_the_inherited_default_table_without_route_deltas_converts(monkeypatch):
     from nebius_vpngw.deploy import ordinary_route_command
     from nebius_vpngw.deploy.ordinary_route_conversion import table_label
 
     cloud = _stage4a(monkeypatch, _covered_default_table)
-    discovery = _stage4a_discovery(cloud, ("10.0.2.0/24",), isolate_tables=True)
+    discovery = _stage4a_discovery(
+        cloud, ("10.0.2.0/24",), isolate_tables=True, admitted_foreign=None
+    )
     plan, unknown = ordinary_route_command._observe_plan(
         discovery, discovery.observe(), defer_bgp=False
     )
@@ -1180,6 +1187,7 @@ def test_only_admitted_subnets_carve_an_inheriting_candidate(monkeypatch):
     assert set(_targets(before_4b)) == {"wl-4"}
 
 
+@pytest.mark.usefixtures("workload_iam")
 def test_a_later_subnet_of_another_project_never_carves_a_bound_candidate(monkeypatch):
     """An unadmitted explicit subnet inside an inheriting candidate changes nothing."""
     from nebius_vpngw.deploy.ordinary_route_discovery import bound_subnets

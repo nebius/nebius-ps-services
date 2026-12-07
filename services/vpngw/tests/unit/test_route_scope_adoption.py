@@ -60,9 +60,7 @@ class TestRouteScopeTransition:
         state = active_state(("subnet-a",))
         record = route_scope_transition(state, observation(("subnet-a", "subnet-b")))
         assert record is not None
-        assert [json.loads(item)["workload_subnet_id"] for item in record["added"]] == [
-            "subnet-b"
-        ]
+        assert [json.loads(item)["workload_subnet_id"] for item in record["added"]] == ["subnet-b"]
         assert record["removed"] == []
         assert record["predecessor_sha256"] == state.record_sha256
         assert record["predecessor_route_runtime_id"] == state.route_runtime_id
@@ -259,9 +257,7 @@ class TestAdoptionSuccessor:
             transaction=replace(
                 successor.transaction,
                 resource_bindings=tuple(
-                    item
-                    for item in successor.transaction.resource_bindings
-                    if item[0] != ADOPTION
+                    item for item in successor.transaction.resource_bindings if item[0] != ADOPTION
                 ),
             ),
         )
@@ -489,6 +485,7 @@ def test_destroyed_lifecycle_table_journal_is_history_not_authority(monkeypatch)
     manifests = SimpleNamespace(static_routes_json="[]", bgp_policy_json="[]")
     spec = SimpleNamespace(
         name="gw",
+        additional_workload_project_ids=(),
         vm_ha=SimpleNamespace(
             cluster_id="cluster",
             generation=SimpleNamespace(logical_manifests=manifests),
@@ -531,7 +528,6 @@ def test_nebius_route_next_hop_admits_only_allocation_variants():
     variants = {
         match.group(1)
         for name in vars(NextHop)
-        if (match := _re.fullmatch(r"__OneOfClass_next_hop_(\w+?)__", name))
-        and match.group(1)
+        if (match := _re.fullmatch(r"__OneOfClass_next_hop_(\w+?)__", name)) and match.group(1)
     }
     assert variants == {"allocation", "default_egress_gateway"}

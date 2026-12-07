@@ -367,7 +367,7 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
         or (retained_plan is not None and retained_plan.get("desired"))
     )
     _, network, _, _ = manager._resolve_gateway_network(client, spec)
-    scope = Scope(manager.project_id)
+    scope = Scope(manager.project_id, spec.additional_workload_project_ids)
     try:
         raw_subnets: tuple | None = list_subnets_on(
             client,
@@ -387,7 +387,7 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
     # target resolution does (inherited pools are sanitized against all
     # explicit CIDRs).
     selected, _ = route_manager._select_local_prefix_subnets(
-        subnets,
+        tuple(s for s in subnets if scope.selects_subnet(s)),
         [ipaddress.IPv4Network(p) for p in local_prefixes],
         target_network_id=network,
         gateway_subnet_name=gateway_name,
@@ -510,6 +510,7 @@ def observe(manager, client, spec, local_prefixes, *, allocation: str) -> dict |
                 spec.vm_ha.generation
             ).prefixes,
             default_tables=frozenset(default_tables),
+            isolate_tables=bool(spec.additional_workload_project_ids),
         )
     audit = plan if plan is not None else transaction["plan"] if transaction else None
     return {"targets": targets, "plan": plan, "audit": audit, "sources": sources}

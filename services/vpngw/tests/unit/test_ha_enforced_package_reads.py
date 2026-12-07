@@ -168,6 +168,7 @@ def _spec(sources: tuple[str, ...] = ("10.0.1.0/24",)) -> SimpleNamespace:
     manifests = SimpleNamespace(static_routes_json=json.dumps(rows), bgp_policy_json="[]")
     return SimpleNamespace(
         name="gw",
+        additional_workload_project_ids=("project-other",),
         network_id=NETWORK,
         vm_ha=SimpleNamespace(
             cluster_id="cluster-1", generation=SimpleNamespace(logical_manifests=manifests)

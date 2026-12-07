@@ -41,7 +41,8 @@ from tests.unit.test_ordinary_route_emptied_source import (
     _world,
     as_selected_by_e0ddd8ba,
 )
-from tests.unit.test_ordinary_route_infrastructure_identity import PROJECT, _local
+from tests.unit.test_ordinary_route_infrastructure_identity import PROJECT
+from tests.unit.test_ordinary_route_infrastructure_identity import _local as _base_local
 from tests.unit.test_ordinary_route_plan import world  # noqa: F401
 
 from nebius_vpngw import cli
@@ -55,6 +56,19 @@ from nebius_vpngw.deploy.recovery import Invocation, RouteConversionBlocked, adv
 from nebius_vpngw.deploy.replacement_cloud import Cloud, CloudOperationRejected
 
 APPROVAL = "2" * 64
+
+
+@pytest.fixture(autouse=True)
+def opted_in_projects(workload_iam):
+    parents, _calls = workload_iam
+    parents.update({PROJECT: (TENANT, REGION), "project-b": (TENANT, REGION)})
+
+
+def _local(prefixes):
+    config = _base_local(prefixes)
+    config.update(tenant_id=TENANT, region_id=REGION)
+    config["gateway_group"]["additional_workload_project_ids"] = ["project-b"]
+    return config
 
 
 class _Rejecting(_Platform):

@@ -77,6 +77,7 @@ def _network(
     group = config["gateway_group"]
     name, count, vm_spec, matrix = cli._validate_network_preparation_gateway_group(group)
     spec = cli.GatewayGroupSpec(
+        additional_workload_project_ids=tuple(group.get("additional_workload_project_ids") or ()),
         name=name,
         instance_count=count,
         region=config["region_id"],

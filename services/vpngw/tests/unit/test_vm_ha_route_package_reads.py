@@ -257,7 +257,7 @@ class _SubnetService:
         return SimpleNamespace(wait=lambda: page)
 
 
-def _resolve(monkeypatch: pytest.MonkeyPatch, listing: list[Any]):
+def _resolve(monkeypatch: pytest.MonkeyPatch, listing: list[Any], *, additional=()):
     service = _SubnetService(listing)
     monkeypatch.setattr(v1, "SubnetServiceClient", lambda _sdk: service)
     manager = VMManager(project_id=PROJECT, region="eu-north1")
@@ -267,7 +267,9 @@ def _resolve(monkeypatch: pytest.MonkeyPatch, listing: list[Any]):
         lambda _client, _spec: (object(), NETWORK, "default-network", service),
     )
     monkeypatch.setattr(manager, "_gateway_subnet_settings", lambda _spec: {"name": "vpngw-subnet"})
-    targets = manager._resolve_vm_ha_route_targets(object(), object(), ["10.20.0.0/16"])
+    targets = manager._resolve_vm_ha_route_targets(
+        object(), SimpleNamespace(additional_workload_project_ids=additional), ["10.20.0.0/16"]
+    )
     return targets, service
 
 
@@ -302,16 +304,16 @@ def test_a_foreign_project_subnet_that_does_not_match_leaves_the_targets_identic
 
 
 @pytest.mark.usefixtures("workload_iam")
-def test_a_matching_foreign_project_subnet_still_fails_closed_at_verification(
+def test_an_opted_in_foreign_target_requires_exact_table_membership(
     monkeypatch,
 ) -> None:
-    # Unchanged from before stage 3: target selection sees every subnet on
-    # the VPC (no Scope filter, which would silently drop this one) and stamps
-    # the gateway project on each target; verify_target then rejects the
-    # foreign subnet's target, so a cross-project VPC still fails closed.
+    # Fresh selection admits only explicitly configured workload projects.
+    # Runtime verification still refuses a table without exact membership.
     foreign = _subnet("subnet-f", "foreign-work", "10.20.3.0/24", "rt-f", project="project-other")
 
-    targets, _ = _resolve(monkeypatch, [GATEWAY, LOCAL_A, foreign, LOCAL_B])
+    targets, _ = _resolve(
+        monkeypatch, [GATEWAY, LOCAL_A, foreign, LOCAL_B], additional=("project-other",)
+    )
 
     foreign_target = VMHARouteTarget(
         project_id=PROJECT, network_id=NETWORK, workload_subnet_id="subnet-f", route_table_id="rt-f"

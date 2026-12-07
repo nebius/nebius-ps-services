@@ -15,8 +15,10 @@ from tests.unit.test_ordinary_route_emptied_source import (
     PREFIXES,
     _discovery,
     _plan,
-    _prepare,
     _world,
+)
+from tests.unit.test_ordinary_route_emptied_source import (
+    _prepare as _prepare_routes,
 )
 from tests.unit.test_ordinary_route_infrastructure_identity import _subnet
 
@@ -26,6 +28,12 @@ from nebius_vpngw.deploy.recovery import CrossProjectAgentRequired
 
 FOREIGN_PROJECT = "project-b"
 CROSS_PREFIXES = (*PREFIXES, "10.0.7.0/25")
+
+
+def _prepare(discovery, **kwargs):
+    discovery.local.update(tenant_id="tenant-a", region_id="eu-north1")
+    discovery.local["gateway_group"]["additional_workload_project_ids"] = [FOREIGN_PROJECT]
+    return _prepare_routes(discovery, **kwargs)
 
 
 def _scene(tmp_path, monkeypatch, *, capable=True):
@@ -163,7 +171,7 @@ def test_a_single_project_vpc_never_contacts_a_gateway_for_the_gate(tmp_path, mo
     monkeypatch.setattr(
         Discovery, "require_cross_project_agents", lambda self, ids: probes.append(ids)
     )
-    prepared = _prepare(_discovery(scene.cloud, scene.journal, isolate_tables=True))
+    prepared = _prepare_routes(_discovery(scene.cloud, scene.journal, isolate_tables=False))
     assert prepared.cross_project == ()
     prepared.begin("2" * 64)
 

@@ -135,8 +135,9 @@ def _frozen_rule(
     rules = []
     if discovery.admitted_foreign != bound:
         rules.append(replace(discovery, admitted_foreign=bound))
-    if discovery.isolate_tables:
-        rules.append(replace(discovery, isolate_tables=False, admitted_foreign=bound))
+    rules.append(
+        replace(discovery, isolate_tables=not discovery.isolate_tables, admitted_foreign=bound)
+    )
     for earlier in rules:
         observation = earlier.observe()
         selected, unknown = _observe_plan(earlier, observation, defer_bgp=defer_bgp)
@@ -402,9 +403,9 @@ def prepare(
         summarize=summarize,
         force_copy=force_copy,
         # Workstation planning (this preview and the post-activation selection
-        # in ``finish``): the stage-4a one-table-per-subnet rule.
-        isolate_tables=True,
-        # Every workload subnet of another project on the VPC (REQ-048), but
+        # in ``finish``): private tables for explicit cross-project opt-in.
+        isolate_tables=bool(local.get("gateway_group", {}).get("additional_workload_project_ids")),
+        # Explicit workload projects on the VPC (REQ-048), but
         # pending work resumes with exactly the ones its intent names.
         admitted_foreign=bound_subnets(pending["intent"]["infrastructure"]) if pending else None,
     )

@@ -2139,7 +2139,9 @@ class VMManager:
             )
         targeted = {target.workload_subnet_id for target in route_targets}
         verify_workload_tenants(
-            client, self.project_id or "", (s for s in subnets if s.metadata.id in targeted),
+            client,
+            self.project_id or "",
+            (s for s in subnets if s.metadata.id in targeted),
             policy=ReadPolicy(request_kwargs=vm_ha_request_kwargs),
         )
         manager = RouteManager(project_id=self.project_id)
@@ -2188,8 +2190,9 @@ class VMManager:
                 raise NebiusPaginationError(
                     "VM HA route subnet inventory is unavailable"
                 ) from error
+            scope = Scope(self.project_id or "", spec.additional_workload_project_ids)
             targets = route_manager.resolve_vm_ha_route_targets(
-                subnets,
+                tuple(s for s in subnets if scope.selects_subnet(s)),
                 local_prefixes,
                 project_id=self.project_id or "",
                 target_network_id=network_id,
@@ -2198,8 +2201,10 @@ class VMManager:
 
             selected = {target.workload_subnet_id for target in targets}
             verify_workload_tenants(
-                client, self.project_id or "",
-                (s for s in subnets if s.metadata.id in selected), policy=policy,
+                client,
+                self.project_id or "",
+                (s for s in subnets if s.metadata.id in selected),
+                policy=policy,
             )
             return targets
 
@@ -7667,6 +7672,18 @@ class VMManager:
                     f"[VMManager] Found single custom network: {selection.name}, using it"
                 )
 
+        if spec.additional_workload_project_ids:
+            from ..nebius.vpc import verify_workload_projects
+
+            verify_workload_projects(
+                client,
+                gateway_project=self.project_id or "",
+                additional_project_ids=spec.additional_workload_project_ids,
+                tenant_id=self.tenant_id or "",
+                region_id=spec.region,
+                network=selection.network,
+                policy=WORKSTATION_READ,
+            )
         subnet_client = SubnetServiceClient(client)  # type: ignore
         return (
             selection.network,

@@ -551,67 +551,15 @@ def test_list_routes_lists_a_subnet_of_another_project_on_the_same_vpc(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    import nebius.api.nebius.vpc.v1 as vpc_v1
-
-    class Request:
-        def __init__(self, response: object) -> None:
-            self.response = response
-
-        def wait(self) -> object:
-            return self.response
-
-    def run(subnets: list[SimpleNamespace]) -> tuple[str, list[str]]:
-        route_tables_read: list[str] = []
-
-        class AllocationClient:
-            def list(self, _request: object) -> Request:
-                return Request(SimpleNamespace(items=[], next_page_token=""))
-
-        class SubnetClient:
-            def list_by_network(self, request: t.Any, **_options: object) -> Request:
-                assert request.network_id == "network-1"
-                return Request(SimpleNamespace(items=subnets, next_page_token=""))
-
-        class RouteClient:
-            def list(self, request: object, **_options: object) -> Request:
-                parent_id = str(getattr(request, "parent_id", "") or "")
-                route_tables_read.append(parent_id)
-                return Request(
-                    SimpleNamespace(
-                        items=[
-                            _fake_route(
-                                route_id="route-one",
-                                name="route-one",
-                                cidr="10.50.0.0/16",
-                                allocation_id="allocation-one",
-                                parent_id=parent_id,
-                            )
-                        ],
-                        next_page_token="",
-                    )
-                )
-
-        route_manager = RouteManager(project_id="project-test", auth_token="token-test")
-        monkeypatch.setattr(
-            route_manager, "_create_read_sdk", lambda: SimpleNamespace(sync_close=Mock())
+    def run(subnets):
+        result = _run_list_routes(
+            monkeypatch,
+            capsys,
+            subnets,
+            local_prefixes=["10.20.0.0/16"],
+            additional_workload_project_ids=("other-project",),
         )
-        monkeypatch.setattr(
-            route_manager,
-            "_resolve_target_network_id_with_sdk",
-            lambda *_args, **_kwargs: "network-1",
-        )
-        monkeypatch.setattr(route_manager, "_list_bgp_advertised_routes", Mock())
-        monkeypatch.setattr(vpc_v1, "AllocationServiceClient", lambda _sdk: AllocationClient())
-        monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _sdk: SubnetClient())
-        monkeypatch.setattr(vpc_v1, "RouteServiceClient", lambda _sdk: RouteClient())
-        route_manager.list_routes(
-            _three_vm_plan(),
-            {
-                "gateway": {"local_prefixes": ["10.20.0.0/16"]},
-                "gateway_group": {"subnet": {"name": "vpngw-subnet"}},
-            },
-        )
-        return capsys.readouterr().out, route_tables_read
+        return result.output, result.tables_read
 
     own = _fake_subnet(name="workload-one", network_id="network-1", explicit_cidrs=["10.20.0.0/16"])
     own.status.route_table = SimpleNamespace(id="route-table-1", default=False)
@@ -644,6 +592,7 @@ def test_list_routes_refuses_a_matching_subnet_of_another_tenant(monkeypatch, ca
             monkeypatch,
             capsys,
             [foreign],
+            additional_workload_project_ids=("other-project",),
             local_prefixes=["10.20.0.0/16"],
             route_parent=lambda table: pytest.fail(f"Read routes before verifying tenant: {table}"),
         )
@@ -663,6 +612,7 @@ def _run_list_routes(
     *,
     local_prefixes: list[str],
     route_parent: t.Callable[[str], str] = lambda table: table,
+    additional_workload_project_ids: tuple[str, ...] = (),
 ) -> _ListRoutesRun:
     """Run ``list_routes`` on network-1 with fake subnet/route services.
 
@@ -719,12 +669,33 @@ def _run_list_routes(
     monkeypatch.setattr(vpc_v1, "AllocationServiceClient", lambda _sdk: AllocationClient())
     monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _sdk: SubnetClient())
     monkeypatch.setattr(vpc_v1, "RouteServiceClient", lambda _sdk: RouteClient())
+    if additional_workload_project_ids:
+        from nebius_vpngw.deploy import route_manager as route_module
+        from nebius_vpngw.nebius import vpc as reads
+
+        network = SimpleNamespace(
+            metadata=SimpleNamespace(id="network-1", parent_id="project-test", name="shared")
+        )
+        monkeypatch.setattr(route_module, "get_network", lambda *a, **kw: network)
+        monkeypatch.setattr(reads, "get_network_by_name", lambda *a, **kw: network)
+        monkeypatch.setattr(
+            reads,
+            "get_subnet_by_name",
+            lambda sdk, project_id, name, **kw: next(
+                s for s in subnets if s.metadata.parent_id == project_id and s.metadata.name == name
+            ),
+        )
     try:
         route_manager.list_routes(
             _three_vm_plan(),
             {
+                "tenant_id": "tenant-a",
+                "region_id": "eu-north1",
                 "gateway": {"local_prefixes": local_prefixes},
-                "gateway_group": {"subnet": {"name": "vpngw-subnet"}},
+                "gateway_group": {
+                    "subnet": {"name": "vpngw-subnet"},
+                    "additional_workload_project_ids": list(additional_workload_project_ids),
+                },
             },
         )
     finally:
@@ -801,7 +772,11 @@ def test_list_routes_carves_another_projects_explicit_cidr_from_inherited_pools(
         monkeypatch, capsys, [inherited, own], local_prefixes=["10.48.0.0/13"]
     )
     with_foreign = _run_list_routes(
-        monkeypatch, capsys, [foreign, inherited, own], local_prefixes=["10.48.0.0/13"]
+        monkeypatch,
+        capsys,
+        [foreign, inherited, own],
+        local_prefixes=["10.48.0.0/13"],
+        additional_workload_project_ids=("other-project",),
     )
 
     assert "Subnet: default-subnet" in baseline.output

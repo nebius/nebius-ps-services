@@ -4112,8 +4112,14 @@ class RouteManager:
                 raise NebiusPaginationError(
                     "VPC route resource inventory is unavailable"
                 ) from error
+            scope = Scope(
+                self.project_id or "",
+                tuple(
+                    local_cfg.get("gateway_group", {}).get("additional_workload_project_ids") or ()
+                ),
+            )
             selected_subnets, subnet_selection_diagnostics = self._select_local_prefix_subnets(
-                subnets,
+                tuple(s for s in subnets if scope.selects_subnet(s)),
                 gateway_prefixes,
                 target_network_id=target_network_id,
                 gateway_subnet_name=gateway_subnet_name,
@@ -4125,6 +4131,19 @@ class RouteManager:
                 (s for s, _ in selected_subnets),
                 policy=WORKSTATION_READ,
             )
+            if scope.additional_project_ids:
+                from ..nebius.vpc import verify_workload_projects
+
+                verify_workload_projects(
+                    sdk,
+                    gateway_project=self.project_id or "",
+                    additional_project_ids=scope.additional_project_ids,
+                    tenant_id=str(local_cfg.get("tenant_id") or ""),
+                    region_id=str(local_cfg.get("region_id") or ""),
+                    network=get_network(sdk, network_id=target_network_id),
+                    subnets=(s for s, _ in selected_subnets),
+                    policy=WORKSTATION_READ,
+                )
 
             route_inventories: list[
                 tuple[

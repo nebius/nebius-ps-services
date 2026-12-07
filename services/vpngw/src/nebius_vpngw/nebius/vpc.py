@@ -511,6 +511,13 @@ class Scope:
     """
 
     project_id: str
+    additional_project_ids: tuple[str, ...] = ()
+
+    def selects_subnet(self, subnet: Any) -> bool:
+        """Fresh selection authority; never use this to narrow consumer inventory."""
+        return (
+            self.owns(subnet) or _metadata_text(subnet, "parent_id") in self.additional_project_ids
+        )
 
     def owns(self, resource: Any) -> bool:
         """True when ``resource.metadata.parent_id`` is this scope's project."""
@@ -562,6 +569,88 @@ def verify_workload_tenants(
     for project in sorted(workload_projects):
         if tenant_of(project) != gateway_tenant:
             raise ValueError(f"Workload project {project} belongs to a different tenant")
+
+
+def verify_workload_projects(
+    sdk: Any,
+    *,
+    gateway_project: str,
+    additional_project_ids: Iterable[str],
+    tenant_id: str,
+    region_id: str,
+    network: Any,
+    subnets: Iterable[Any] | None = None,
+    policy: ReadPolicy = WORKSTATION_READ,
+) -> None:
+    """Admit opt-in projects and exact resources in their common default region.
+
+    Project.region is only a default for preview multi-regional projects.
+    Get-by-name without a region searches that default region. Correlating its
+    ID with the selected resource proves actual location without guessing from
+    IDs or widening gateway runtime IAM. Called only by the operator.
+    """
+    from nebius.api.nebius.iam.v2 import GetProjectRequest, ProjectServiceClient
+
+    additional = frozenset(additional_project_ids)
+    if not additional:
+        return
+    if not gateway_project or not tenant_id or not region_id:
+        raise ValueError("Cross-project workloads require an exact tenant, project and region")
+    scope = Scope(gateway_project, tuple(sorted(additional)))
+    network_id = nebius_resource_id(network)
+    if not network_id or not scope.owns(network):
+        raise ValueError("Gateway VPC must belong to project_id")
+    projects = ProjectServiceClient(sdk)
+    for project_id in sorted({gateway_project, *additional}):
+        project = get_by_id(
+            projects,
+            GetProjectRequest(id=project_id),
+            kind="Project",
+            expected_id=project_id,
+            policy=policy,
+        )
+        if _metadata_text(project, "parent_id") != tenant_id:
+            raise ValueError("Workload projects must belong to the configured tenant")
+        if _text(getattr(project, "spec", None), "region") != region_id:
+            raise ValueError("Workload projects must use the configured common default region")
+    regional_network = get_network_by_name(
+        sdk,
+        project_id=gateway_project,
+        name=_metadata_text(network, "name"),
+        policy=policy,
+    )
+    if regional_network is None or nebius_resource_id(regional_network) != nebius_resource_id(
+        network
+    ):
+        raise ValueError("Gateway VPC is not in the configured region")
+    if subnets is None:
+        subnets = tuple(
+            s
+            for s in list_subnets_on(
+                sdk,
+                network_id=network_id,
+                policy=policy,
+                list_context="Cross-project workload preflight",
+            )
+            if scope.selects_subnet(s)
+        )
+    for subnet in subnets:
+        if not scope.selects_subnet(subnet) or _subnet_network_id(subnet) != nebius_resource_id(
+            network
+        ):
+            raise ValueError("Workload subnet is outside the configured projects or VPC")
+        if scope.owns(subnet):
+            continue
+        regional_subnet = get_subnet_by_name(
+            sdk,
+            project_id=_metadata_text(subnet, "parent_id"),
+            name=_metadata_text(subnet, "name"),
+            policy=policy,
+        )
+        if regional_subnet is None or nebius_resource_id(regional_subnet) != nebius_resource_id(
+            subnet
+        ):
+            raise ValueError("Workload subnet is not in the configured region")
 
 
 @dataclass(frozen=True)

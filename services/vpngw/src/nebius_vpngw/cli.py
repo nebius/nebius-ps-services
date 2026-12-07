@@ -7862,6 +7862,29 @@ def _apply_impl(
         or None
     )
     region_id = effective_region
+    if local_cfg.get("gateway_group", {}).get("additional_workload_project_ids"):
+        from .nebius.vpc import get_network, verify_workload_projects
+
+        preflight = _own_vm_manager(
+            VMManager(
+                project_id=proj_id,
+                region=effective_region,
+                tenant_id=tenant_id,
+                region_id=region_id,
+                auth_token=_apply_operator_auth_token(),
+            )
+        )
+        sdk = preflight._get_client()
+        if sdk is None:
+            raise RuntimeError("Cross-project apply requires the Nebius SDK")
+        verify_workload_projects(
+            sdk,
+            gateway_project=proj_id or "",
+            additional_project_ids=local_cfg["gateway_group"]["additional_workload_project_ids"],
+            tenant_id=tenant_id or "",
+            region_id=region_id or "",
+            network=get_network(sdk, network_id=local_cfg["gateway_group"]["network_id"]),
+        )
     vm_spec = (local_cfg.get("gateway_group") or {}).get("vm_spec", {})
     raw_management_key = vm_spec.get("ssh_private_key_path") or os.environ.get("VPNGW_SSH_KEY")
     management_key_path = Path(raw_management_key).expanduser() if raw_management_key else None
@@ -14816,6 +14839,7 @@ def validate_config(
     - Field constraints (IP addresses, CIDRs, ASN ranges)
     - Logical consistency (BGP mode requires remote_asn, etc.)
     - Resource quotas (connections, tunnels within limits)
+    - With additional workload projects: authenticated tenant, region and VPC checks
 
     """
     from rich.console import Console
@@ -14830,6 +14854,34 @@ def validate_config(
 
         # Load and validate (this will trigger schema validation)
         local_cfg = load_local_config(config_file)
+
+        additional = local_cfg["gateway_group"].get("additional_workload_project_ids") or ()
+        if additional:
+            from .nebius.vpc import get_network, verify_workload_projects
+
+            token = _ensure_authentication(required=True, show_progress=True)
+            manager = VMManager(
+                project_id=local_cfg["project_id"],
+                region=local_cfg["region_id"],
+                tenant_id=local_cfg["tenant_id"],
+                region_id=local_cfg["region_id"],
+                auth_token=token,
+            )
+            try:
+                sdk = manager._get_client()
+                if sdk is None:
+                    raise RuntimeError("Cross-project validation requires the Nebius SDK")
+                verify_workload_projects(
+                    sdk,
+                    gateway_project=local_cfg["project_id"],
+                    additional_project_ids=additional,
+                    tenant_id=local_cfg["tenant_id"],
+                    region_id=local_cfg["region_id"],
+                    network=get_network(sdk, network_id=local_cfg["gateway_group"]["network_id"]),
+                )
+            finally:
+                manager.close()
+            console.print("Cross-project tenant, region and VPC checks passed.")
 
         # Extract key metrics for summary
         connections_count = len(local_cfg.get("connections", []))
@@ -15284,6 +15336,7 @@ def _reserve_vm_ha_passive_public_ip(
         group.get("network_id"), field="gateway_group.network_id", required=False
     )
     spec = GatewayGroupSpec(
+        additional_workload_project_ids=tuple(group.get("additional_workload_project_ids") or ()),
         name=str(group["name"]),
         instance_count=2,
         region=effective_region,
@@ -15683,6 +15736,7 @@ def _prepare_network_config(
     except ValueError as error:
         raise _NetworkPreparationFailure("region", str(error)) from error
     spec = GatewayGroupSpec(
+        additional_workload_project_ids=tuple(gg.get("additional_workload_project_ids") or ()),
         name=name,
         instance_count=instance_count,
         region=effective_region,

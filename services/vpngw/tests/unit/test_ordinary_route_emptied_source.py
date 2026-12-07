@@ -353,10 +353,18 @@ def _reconcile(discovery: Discovery, approval: str) -> dict:
 
 
 def _prepare(discovery: Discovery, *, prefixes: tuple[str, ...] = PREFIXES, enforced=False):
+    local = _local(prefixes, enforced=enforced)
+    local.update(
+        {key: discovery.local[key] for key in ("tenant_id", "region_id") if key in discovery.local}
+    )
+    if "additional_workload_project_ids" in discovery.local["gateway_group"]:
+        local["gateway_group"]["additional_workload_project_ids"] = discovery.local[
+            "gateway_group"
+        ]["additional_workload_project_ids"]
     return ordinary_route_command.prepare(
         discovery.manager,
         discovery.deployment,
-        _local(prefixes, enforced=enforced),
+        local,
         ssh_policy=None,
         runtime_changes=False,
         journal=discovery.journal,
@@ -824,8 +832,8 @@ def _freeze_unstarted(scene: NS, approval: str) -> dict:
     return frozen
 
 
-def test_an_unstarted_pre_4a_intent_resumes_under_its_rule_then_the_next_apply_converts(
-    tmp_path, monkeypatch
+def test_an_unstarted_pre_4a_intent_resumes_under_its_rule_then_opt_in_converts(
+    tmp_path, monkeypatch, workload_iam
 ):
     scene = _world(tmp_path, monkeypatch.setattr, applied=False)
     frozen = _freeze_unstarted(scene, "1" * 64)
@@ -846,7 +854,11 @@ def test_an_unstarted_pre_4a_intent_resumes_under_its_rule_then_the_next_apply_c
     owned = sorted(scene.journal.inventory())
     assert {scene.journal.inventory()[i]["snapshot"]["parent_id"] for i in owned} == {SHARED}
 
-    # The operator's next apply plans the private copies and the retirement.
+    # Only explicit opt-in makes the next apply require private copies.
+    unchanged = _prepare(workstation)
+    assert not unchanged.required and unchanged.intent["conversions"] == {}
+    workstation.local.update(tenant_id="tenant-a", region_id="eu-north1")
+    workstation.local["gateway_group"]["additional_workload_project_ids"] = ["project-b"]
     following = _prepare(workstation)
     assert following.pending is None and following.required
     assert following.discovery.isolate_tables is True

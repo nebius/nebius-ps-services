@@ -1089,16 +1089,31 @@ the same gateway and verifies summary coverage before retiring working specifics
 
 #### Workload subnets in other projects (landing zones)
 
-In a landing zone the VPC, its route tables and the gateway live in one project
-(`project_id`) while workload subnets belong to other projects. In every mode
-(ordinary or VM-HA, with or without enforced routing), `apply` selects workload
-subnets covered by `gateway.local_prefixes` on the gateway VPC. For a subnet in
-another project the CLI verifies that both projects belong to the same tenant
-before selecting it or using it as an enforced-routing source. The operator
-needs IAM read access to both projects. An unreadable or different tenant
-stops admission. Deployments of the unreleased cross-project lab build require
-a fresh deployment. Everything else vpngw manages stays in `project_id`; set
-`gateway_group.network_id` explicitly.
+In a landing zone the VPC, its route tables and the gateway live in the network
+project (`project_id`), while workload subnets belong to other projects. Enable
+this uncommon topology explicitly with one optional field:
+
+```yaml
+gateway_group:
+  network_id: vpc-network-example
+  additional_workload_project_ids:
+    - project-workloads-example
+```
+
+Keep the rest of your YAML unchanged. Omit the field or use `[]` for existing
+project-only selection. `gateway.local_prefixes` still limits the workload
+prefixes. This supports separation of resource ownership; subnets on one VPC
+still have direct intra-VPC routing.
+
+`validate-config` and `apply` authenticate and verify every named project belongs
+to the configured tenant and has the configured region as its default. They also
+correlate exact VPC and workload-subnet IDs with default-region name lookups, so
+matching project defaults cannot hide resources in a different region. Preview
+multi-regional projects are supported only for resources in that common default
+region. Unreadable or mismatched evidence blocks admission before mutations.
+Without the opt-in field, `validate-config` remains offline. The gateway's runtime
+identity needs no new IAM grants. This CLI provisions through the Nebius Python
+SDK; it does not run or depend on Terraform.
 
 - Every route table of a selected subnet must belong to `project_id`. A subnet on
   the VPC default table, or on a table another subnet uses, gets a private copy in
@@ -1125,16 +1140,18 @@ a fresh deployment. Everything else vpngw manages stays in `project_id`; set
 
 #### One route table per managed subnet
 
-In ordinary, VM-HA and enforced routing modes, `apply` requires every selected
-workload subnet to use a route table that is not the VPC default and that no other
-subnet uses. A table that already meets this rule,
-including one pre-created in Terraform, is used in place whatever its name.
-Otherwise `apply` creates a private copy per subnet, even for a custom table shared
-only by selected subnets or a static deployment with no route changes; the plan is
-then required and needs your approval, and `--dry-run` shows each conversion. A
-gateway installed before this change keeps reconciling until you run that reviewed
-`apply`. `add-routes-local --swap-route-table` never retires the old table, so it
-stays available for rollback.
+With cross-project opt-in, `apply` requires each selected workload subnet to use
+its own non-default route table. Already isolated tables are reused. Otherwise
+the reviewed plan copies the table and moves only that subnet; `--dry-run` shows
+the conversions, including when no route value changes.
+
+Without opt-in, ordinary deployments retain their prior safe conversion rule,
+including sharing a custom table among selected subnets. Plain VM-HA retains a
+default table only when its target is the sole consumer. Enforced routing keeps
+its isolation requirements. All modes count every VPC consumer, including
+unselected projects, so preserving existing behavior never permits changing an
+unselected subnet's routing. `add-routes-local --swap-route-table` never retires
+the old table, which remains available for rollback.
 
 If workload subnets are managed by Terraform, set
 `lifecycle { ignore_changes = [route_table_id] }` on them. A reverted attachment
@@ -3950,6 +3967,11 @@ Create and deploy both ends in two commands:
 nebius-vpngw pair create-config --name regional
 nebius-vpngw pair apply regional/pair.json
 ```
+
+A pair may use the same region when both sides specify distinct VPC IDs.
+Workload prefixes and public endpoints must remain disjoint. Each side is still
+managed by its own project/gateway deployment owner. If both sides use one
+project, their gateway subnet names must also differ.
 
 The offline wizard asks shared routing and VM defaults once, then each region's
 project, optional CLI profile, network/subnet, workload prefixes and explicit

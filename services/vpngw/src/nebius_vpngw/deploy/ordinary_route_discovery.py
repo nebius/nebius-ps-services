@@ -135,7 +135,24 @@ class Discovery:
     )
 
     def verify_workload_owners(self, sdk: Any, subnets: Iterable[Any], policy: ReadPolicy) -> None:
+        subnets = tuple(subnets)
         verify_workload_tenants(sdk, self.manager.project_id, subnets, policy=policy)
+        if self.admitted_foreign is None:
+            from ..nebius.vpc import verify_workload_projects
+
+            group = self.local.get("gateway_group", {})
+            additional = tuple(group.get("additional_workload_project_ids") or ())
+            if additional:
+                verify_workload_projects(
+                    sdk,
+                    gateway_project=self.manager.project_id,
+                    additional_project_ids=additional,
+                    tenant_id=str(self.local.get("tenant_id") or ""),
+                    region_id=str(self.local.get("region_id") or ""),
+                    network=get_network(sdk, network_id=group["network_id"], policy=policy),
+                    subnets=subnets,
+                    policy=policy,
+                )
 
     def routing_admission(self) -> dict[str, str]:
         """Reprove installed guest protection before workstation cloud effects.
@@ -275,7 +292,10 @@ class Discovery:
         if sdk is None or not self.manager.project_id:
             raise RuntimeError("Ordinary route discovery requires an exact project and SDK")
         project = self.manager.project_id
-        scope = Scope(project)
+        scope = Scope(
+            project,
+            tuple(self.local.get("gateway_group", {}).get("additional_workload_project_ids") or ()),
+        )
         reads = ReadPolicy(request_kwargs=vm_ha_request_kwargs)
         network_id = str(self.local.get("gateway_group", {}).get("network_id") or "")
         if not network_id:
@@ -333,8 +353,11 @@ class Discovery:
             subnet
             for subnet in attached
             if scope.owns(subnet)
-            or self.admitted_foreign is None
-            or resource_id(subnet) in self.admitted_foreign
+            or (
+                scope.selects_subnet(subnet)
+                if self.admitted_foreign is None
+                else resource_id(subnet) in self.admitted_foreign
+            )
         )
         prefixes: set[str] = set()
         for reference in network.spec.ipv4_private_pools.pools:

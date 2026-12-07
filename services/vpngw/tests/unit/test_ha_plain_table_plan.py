@@ -1327,6 +1327,7 @@ def _spec(enforced: bool = False):
     return NS(
         name=GATEWAY,
         region="eu-north1",
+        additional_workload_project_ids=(FOREIGN,),
         network_id=NETWORK,
         vm_ha=NS(
             cluster_id=CLUSTER,
