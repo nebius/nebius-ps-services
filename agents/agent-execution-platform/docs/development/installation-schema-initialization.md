@@ -1,0 +1,85 @@
+# Fresh application schema initialization
+
+The private original-database initializer creates the application schema before
+creating the platform anchor and journal attachment. Schema creation has separate
+custodian authority and a separate retained dispatch witness. No enrollment,
+activation, public installer command or admission permission follows.
+
+## Original inputs
+
+The existing protected original, journal and database authorities still apply.
+The custodian also retains canonical `application-schema-authority.json` with:
+
+- `format`: `aep.installation-schema-authority.v1`.
+- `database_authority_sha256`: the exact retained database authority.
+- `operation_id`: distinct from reservation, journal and database operations.
+- `release_manifest_sha256`: the original signed release manifest.
+- `migration_artifact_id` and `migration_manifest_sha256`: the exact migration
+  sidecar instance and its captured bytes.
+- `wheel_artifact_id` and `wheel_sha256`: the exact ordinary application wheel.
+
+These inputs authorize only creation from an absent `aep` schema. Existing
+credentials alone grant no creation permission. Passwords stay in protected
+runtime files and inherited descriptors; neither values nor secret-derived
+hashes enter the schema records. Custodian issuance remains an operational
+prerequisite, not an effect of this initializer.
+
+The ordinary wheel and sidecar must belong to the same authenticated release
+and selected dependency closure as the issuer and journal inputs. Each invocation
+verifies those original signatures and captures their exact bytes. A fixed
+isolated child verifies every captured first-party file before importing the
+schema runner. The trusted interpreter, full locked third-party environment and
+native libraries remain separate prerequisites.
+
+## Dispatch and reconciliation
+
+The retained `schema_initializations/<JournalIdentity SHA-256>` record has three
+phases. The record binds the complete planned schema projection and original
+journal lineage.
+
+| Phase | Permitted behavior |
+| --- | --- |
+| `prepared` | Read-only absence preflight and a conditional dispatch transition. |
+| `sql_dispatched` | Read-only reconciliation; no second creation attempt. |
+| `complete` | Fresh read-only verification on every replay. |
+
+Only the invocation receiving an acknowledged conditional transition to
+`sql_dispatched` may send one create. A lost transition reply grants no send.
+After dispatch, even a known rollback cannot restore permission. Missing,
+partial, different or restored state remains unresolved for separately selected
+recovery. A local success receipt is never accepted as authority.
+
+The create transaction checks the migration role and database owner, takes the
+foundation migration advisory lock, requires schema absence, and runs all 53
+canonical application migrations. It writes the exact version/checksum pairs
+and singleton provenance in the same transaction. Runtime roles and PUBLIC
+receive no privileges on these metadata tables; mutation triggers preserve them.
+The operation does not backfill or adopt development databases.
+
+A separate child must read back the exact migration ledger, all checksums and
+provenance, with fixed catalog predicates. The lifecycle then publishes complete
+witness state. Every original-anchor transaction independently repeats the schema
+checks under the foundation lock before taking the platform lock. The existing
+anchor origin grammar remains unchanged.
+
+## Limits and evidence
+
+The operation uses the original 420-second aggregate deadline, 10-second SQL
+transaction bound, explicit TLS/SCRAM connection parameters, protected CA and
+credential descriptors, and retained child cleanup. An uncertain cleanup blocks
+success and retains the actual owner. Cancellation and expiry are checked again
+after cleanup.
+
+Catalog checks cover the required owners, columns, RLS flags, guards and privilege
+exclusions. They are not a full catalog fingerprint or a proof of physical
+PostgreSQL incarnation. Cooperative advisory locking cannot fence arbitrary
+privileged writers; hostname TLS cannot distinguish a restored clone. The
+existing trusted-host and independently retained witness assumptions still apply.
+
+Fresh-schema trials provision only roles, databases and TLS before product use.
+They leave application schema and anchor rows absent and pass a real ordinary
+wheel through the actual signed issuer/journal chain. SQL-component tests may
+establish synthetic prerequisites explicitly, but do not prove authenticated
+schema creation. Source and ordinary installed-package results are separate.
+Operational custodian issuance, live Kubernetes/Nebius, retention, recovery,
+enrollment and combined installation remain outside these local proofs.

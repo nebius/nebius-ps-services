@@ -7,15 +7,14 @@ import math
 import os
 import subprocess
 import sys
-import sysconfig
 import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from ai_support.contracts import canonical_json, strict_json
-from ai_support.migration_artifacts import describe_migration_wheel
+from ai_support.contracts import canonical_json
 
+from ._installation_capture import write_capture
 from ._installation_child import _Attempt, _ChildCustody
 from .installation_migration_bootstrap import BOOTSTRAP
 from .installation_migration_inputs import capture_application_migrations
@@ -74,40 +73,9 @@ class MigrationChildOwner(_ChildCustody):
             )
             if end <= time.monotonic() or cancel_event.is_set():
                 raise ValueError("migration_description_cancelled")
-            manifest = strict_json(captured.manifest, max_bytes=2 * 1024**2)
-            if captured.manifest != describe_migration_wheel(
-                captured.wheel, manifest["wheel"]["artifact_id"]
-            ):
-                raise ValueError("migration_description_input")
             attempt = _Attempt(Path(tempfile.mkdtemp(prefix="migration-", dir=self.directory)))
             self._pending.append(attempt)
-            package = attempt.root / "package"
-            package.mkdir(mode=0o700)
-            for relative, raw in captured.wheel.files:
-                if end <= time.monotonic() or cancel_event.is_set():
-                    raise ValueError("migration_description_cancelled")
-                destination = package / relative
-                # Captured records originate in the wheel validator. Recheck the
-                # component boundary before writes even for direct component use.
-                parts = relative.split("/")
-                if (
-                    parts[0] != "ai_support"
-                    or any(p in {"", ".", ".."} for p in parts)
-                    or "\\" in relative
-                ):
-                    raise ValueError("migration_description_path")
-                destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-                descriptor = os.open(
-                    destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o400
-                )
-                with os.fdopen(descriptor, "wb") as stream:
-                    stream.write(raw)
-            libraries = sorted(
-                {
-                    str(Path(sysconfig.get_path(key)).resolve(strict=True))
-                    for key in ("purelib", "platlib")
-                }
-            )
+            manifest, libraries = write_capture(attempt.root, captured, end, cancel_event)
             with tempfile.TemporaryFile(dir=attempt.root) as request:
                 request.write(
                     canonical_json({"manifest": manifest, "libraries": libraries, "end": end})

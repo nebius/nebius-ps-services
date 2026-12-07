@@ -1,0 +1,174 @@
+"""Declared SQL-component setup and catalog drift; no signed-producer proof."""
+
+import threading
+from time import monotonic
+
+import pytest
+from psycopg import sql
+from tests.fixtures.installation_database import TLSDatabaseFixture, synthetic_payload
+
+from ai_support.db.installation_schema import create_schema, lock_schema
+from ai_support.deployment_control.installation_database_io import DatabaseChildOwner
+
+pytestmark = pytest.mark.local_network
+
+
+@pytest.fixture
+def schema(record_property):
+    with TLSDatabaseFixture(migrate_schemas=False) as database:
+        payload = synthetic_payload(database)
+        with database.connect() as connection:
+            lock_schema(connection)
+            create_schema(connection, payload["binding"], payload["schema"])
+        rows = database.observe(
+            "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
+            "WHERE n.nspname='aep' AND c.relrowsecurity ORDER BY c.relname"
+        )
+        record_property("expected_rls_reference_observation", ",".join(row[0] for row in rows))
+        yield database, payload
+
+
+def observe_anchor(schema, tmp_path):
+    database, payload = schema
+    root = tmp_path / "child"
+    root.mkdir(mode=0o700)
+    child = DatabaseChildOwner(root)
+    try:
+        result = child.run(
+            "preflight",
+            payload,
+            database.credential_files[
+                database.bindings["application"]["migration_secret_ref"]
+            ].read_bytes(),
+            database.ca_file.read_bytes(),
+            monotonic() + 20,
+            threading.Event(),
+        )
+        assert result.local_quiescent and child.close() and not any(root.iterdir())
+        return result.state
+    finally:
+        assert child.close()
+
+
+def test_pristine_schema_allows_anchor_preflight(schema, tmp_path):
+    assert observe_anchor(schema, tmp_path) == "absent"
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "disabled_rls",
+        "unforced_rls",
+        "conditional_guard",
+        "disabled_guard",
+        "replica_guard",
+        "foreign_guard",
+        "extra_ledger",
+        "missing_checksum",
+        "checksum_mismatch",
+        "wrong_provenance",
+        "runtime_metadata_grant",
+        "runtime_metadata_maintain",
+        "public_schema_grant",
+    ],
+)
+def test_schema_catalog_drift_blocks_anchor(schema, tmp_path, fault):
+    database, payload = schema
+    # Declared privileged out-of-band drift after setup, before product observation.
+    with database.connect() as connection:
+        if fault == "disabled_rls":
+            connection.execute("ALTER TABLE aep.identity_providers DISABLE ROW LEVEL SECURITY")
+        elif fault == "unforced_rls":
+            connection.execute("ALTER TABLE aep.identity_providers NO FORCE ROW LEVEL SECURITY")
+        elif fault in {"conditional_guard", "foreign_guard"}:
+            connection.execute(
+                "DROP TRIGGER immutable_schema_origin ON aep.application_schema_origin"
+            )
+            if fault == "conditional_guard":
+                connection.execute("""CREATE TRIGGER immutable_schema_origin BEFORE INSERT OR UPDATE OR DELETE
+                    OR TRUNCATE ON aep.application_schema_origin FOR EACH STATEMENT WHEN (false)
+                    EXECUTE FUNCTION aep.immutable_schema_origin()""")
+            else:
+                connection.execute("""CREATE FUNCTION public.immutable_schema_origin() RETURNS trigger
+                    LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$ BEGIN RETURN NULL; END $$""")
+                connection.execute("""CREATE TRIGGER immutable_schema_origin BEFORE INSERT OR UPDATE OR DELETE
+                    OR TRUNCATE ON aep.application_schema_origin FOR EACH STATEMENT
+                    EXECUTE FUNCTION public.immutable_schema_origin()""")
+        elif fault in {"disabled_guard", "replica_guard"}:
+            command = "DISABLE" if fault == "disabled_guard" else "ENABLE REPLICA"
+            connection.execute(
+                "ALTER TABLE aep.application_schema_origin "
+                + command
+                + " TRIGGER immutable_schema_origin"
+            )
+        elif fault == "extra_ledger":
+            ledger = sql.Identifier(*payload["binding"]["migration_ledger"].split("."))
+            connection.execute(sql.SQL("INSERT INTO {} (version) VALUES (54)").format(ledger))
+        elif fault in {"missing_checksum", "checksum_mismatch"}:
+            connection.execute(
+                "ALTER TABLE aep.application_migration_checksums DISABLE TRIGGER immutable_schema_origin"
+            )
+            if fault == "missing_checksum":
+                connection.execute(
+                    "DELETE FROM aep.application_migration_checksums WHERE version=1"
+                )
+            else:
+                connection.execute(
+                    "UPDATE aep.application_migration_checksums SET checksum=repeat('f',64) WHERE version=1"
+                )
+            connection.execute(
+                "ALTER TABLE aep.application_migration_checksums ENABLE TRIGGER immutable_schema_origin"
+            )
+        elif fault == "wrong_provenance":
+            connection.execute(
+                "ALTER TABLE aep.application_schema_origin DISABLE TRIGGER immutable_schema_origin"
+            )
+            connection.execute("UPDATE aep.application_schema_origin SET origin='{}'::jsonb")
+            connection.execute(
+                "ALTER TABLE aep.application_schema_origin ENABLE TRIGGER immutable_schema_origin"
+            )
+        elif fault in {"runtime_metadata_grant", "runtime_metadata_maintain"}:
+            privilege = sql.SQL("SELECT" if fault == "runtime_metadata_grant" else "MAINTAIN")
+            connection.execute(
+                sql.SQL("GRANT {} ON aep.application_schema_origin TO {}").format(
+                    privilege, sql.Identifier(payload["binding"]["runtime_role"])
+                )
+            )
+        else:
+            assert fault == "public_schema_grant"
+            connection.execute("GRANT USAGE ON SCHEMA aep TO PUBLIC")
+    assert observe_anchor(schema, tmp_path) == "unresolved"
+
+
+@pytest.mark.parametrize("recipient", ["runtime", "public"])
+@pytest.mark.parametrize("metadata", ["origin", "checksum", "ledger"])
+def test_column_privileges_on_metadata_block_anchor(schema, tmp_path, recipient, metadata):
+    database, payload = schema
+    table, column = {
+        "origin": ("aep.application_schema_origin", "origin"),
+        "checksum": ("aep.application_migration_checksums", "checksum"),
+        "ledger": (payload["binding"]["migration_ledger"], "version"),
+    }[metadata]
+    grantee = (
+        sql.Identifier(payload["binding"]["runtime_role"])
+        if recipient == "runtime"
+        else sql.SQL("PUBLIC")
+    )
+    # A column grant is independent of the table ACL. Confirm it took effect.
+    with database.connect() as connection:
+        connection.execute(
+            sql.SQL("GRANT SELECT ({}) ON {} TO {}").format(
+                sql.Identifier(column), sql.Identifier(*table.split(".")), grantee
+            )
+        )
+        assert connection.execute(
+            "SELECT has_column_privilege(%s,%s,%s,'SELECT'),has_table_privilege(%s,%s,'SELECT')",
+            (
+                payload["binding"]["runtime_role"],
+                table,
+                column,
+                payload["binding"]["runtime_role"],
+                table,
+            ),
+        ).fetchone() == (True, False)
+    assert observe_anchor(schema, tmp_path) == "unresolved"

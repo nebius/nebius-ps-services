@@ -15,7 +15,9 @@ class _DatabaseOwners(_Owners):
     def __init__(self, witness):
         super().__init__(witness)
         self.sql = None
+        self.schema = None
         self._sql_close = None
+        self._schema_close = None
 
     def __repr__(self):
         return "<PrivateInstallationDatabaseOwners>"
@@ -40,6 +42,9 @@ class _DatabaseOwners(_Owners):
         clean, cancelled = True, False
         if self.sql is not None:
             clean, cancelled = await self._close_thread("_sql_close", self.sql.close)
+        if self.schema is not None:
+            quiet, interrupted = await self._close_thread("_schema_close", self.schema.close)
+            clean, cancelled = quiet and clean, interrupted or cancelled
         try:
             clean = await super().close() and clean
         except asyncio.CancelledError:

@@ -10,7 +10,7 @@ from threading import Event
 from time import monotonic
 
 from ai_support._protected_key import check_cancelled
-from ai_support.contracts import strict_json
+from ai_support.contracts import canonical_json, strict_json
 from ai_support.local_operators.journal import InstallationLocator, ObjectVersion
 
 from .chart_preview import _private_directory
@@ -21,6 +21,9 @@ from .installation_intent_state import require
 from .installation_issuer import _CUSTODY, _custody, _joined
 from .installation_journal import _Initialization, _initialize_installation_journal_by
 from .installation_journal_custody import InstallationJournalCleanupPending
+from .installation_migration_inputs import capture_application_migrations
+from .installation_schema_authority import _load as _load_schema
+from .installation_schema_witness import _SchemaWitness
 
 
 class InstallationDatabaseError(ValueError):
@@ -42,6 +45,12 @@ def _sql_owner(directory):
     return DatabaseChildOwner(directory)
 
 
+def _schema_owner(directory):
+    from .installation_schema_io import SchemaChildOwner
+
+    return SchemaChildOwner(directory)
+
+
 def _sql_observation(value):
     from .installation_database_io import DatabaseObservation
 
@@ -50,19 +59,26 @@ def _sql_observation(value):
 
 
 class _DatabaseInitialization:
-    def __init__(self, originals, locator, runtime, witness, directory, cancel, end):
+    def __init__(
+        self, originals, locator, runtime, witness, directory, cancel, end, *, schema, captured
+    ):
         self.originals = originals
-        self.payload_raw = originals.payload(locator)
+        self.schema, self.captured = schema, captured
+        payload = strict_json(originals.payload(locator))
+        payload["schema"] = schema.projection(payload["origin"], captured)
+        self.payload_raw = canonical_json(payload)
         self.journal = _Initialization(originals.journal, runtime, witness, directory, cancel, end)
         self.journal.owners = _DatabaseOwners(witness)
         self.owners = self.journal.owners
         self.record = _Witness(originals, self.payload_raw, self.journal)
+        self.schema_record = _SchemaWitness(originals, self.payload_raw, self.journal)
         self.runtime, self.witness, self.end = runtime, witness, end
         self.journal.pin_uid = locator.values()["pin_uid"]
         self.journal.genesis_head = locator.values()["genesis_head"]
 
     def before_effect(self):
         _recheck(self.originals, self.runtime, self.witness)
+        self.schema.recheck()
         self.journal.gate(effect=True)
 
     async def readback(self, *, current_genesis=False):
@@ -108,15 +124,27 @@ class _DatabaseInitialization:
 
     def sql(self, mode):
         self.before_effect()
+        completed = self.schema_record.read()
+        require(completed is not None and completed.phase == "complete")
+        return self._run_sql(mode, schema=False)
+
+    def schema_sql(self, mode):
+        return self._run_sql(mode, schema=True)
+
+    def _run_sql(self, mode, *, schema):
+        self.before_effect()
         sql_end = min(
             self.end,
             monotonic() + (self.journal.target.expires_at - datetime.now(UTC)).total_seconds(),
         )
         require(monotonic() < sql_end)
+        owner = self.owners.schema if schema else self.owners.sql
+        captured = (self.captured,) if schema else ()
         observed = _sql_observation(
-            self.owners.sql.run(
+            owner.run(
                 mode,
                 strict_json(self.payload_raw),
+                *captured,
                 self.originals.password,
                 self.originals.ca,
                 sql_end,
@@ -127,6 +155,31 @@ class _DatabaseInitialization:
             raise InstallationDatabaseCleanupPending(self.owners)
         self.journal.gate()
         return observed
+
+    def schema_transition(self, current, phase):
+        self.before_effect()
+        return self.schema_record.transition(current, phase)
+
+    async def initialize_schema(self):
+        journal = self.journal
+        current = await journal.threaded(self.schema_record.read)
+        if current is None:
+            self.before_effect()
+            current = await journal.threaded(self.schema_record.prepare)
+        if current.phase == "prepared":
+            await self.readback(current_genesis=True)
+            preflight = await journal.threaded(self.schema_sql, "preflight")
+            require(preflight.state == "absent")
+            await self.readback(current_genesis=True)
+            current = await journal.threaded(self.schema_transition, current, "sql_dispatched")
+            await journal.threaded(self.schema_sql, "create")
+        require(current.phase in {"sql_dispatched", "complete"})
+        observed = await journal.threaded(self.schema_sql, "observe")
+        require(observed.state == "present" and observed.implementation == "binary")
+        require(type(observed.libpq_version) is int and 180000 <= observed.libpq_version < 190000)
+        await self.readback()
+        if current.phase == "sql_dispatched":
+            await journal.threaded(self.schema_transition, current, "complete")
 
     async def run(self):
         journal = self.journal
@@ -139,6 +192,7 @@ class _DatabaseInitialization:
         await journal.borrow()
         await journal.threaded(journal.record.ready)
         await self.readback()
+        await self.initialize_schema()
         current = await journal.threaded(self.record.read)
         if current is None:
             self.before_effect()
@@ -180,7 +234,7 @@ async def initialize_original_database(
     verifier,
     cancel_event: Event,
 ) -> OriginalDatabaseObservation:
-    """Create only the fixed original anchor/attachment, never enrollment or opening.
+    """Create separately authorized fresh schema and originals; never open admission.
 
     The caller retains its protected workspace and all concrete cleanup owners
     while any outcome is unresolved. No durable local success record is accepted.
@@ -191,7 +245,24 @@ async def initialize_original_database(
         originals, original, selection = _load(
             environment_root, runtime, witness, original_inputs, selection, review_inputs, verifier
         )
+        schema = _load_schema(originals)
         _private_directory(private_directory)
+        capture_cancel = Event()
+        captured = await _joined(
+            asyncio.to_thread(
+                capture_application_migrations,
+                original,
+                selection,
+                schema.value["migration_artifact_id"],
+                schema.value["wheel_artifact_id"],
+                verifier.cosign_path,
+                cancel_event=capture_cancel,
+            ),
+            cancel_event,
+            end,
+            capture_cancel,
+        )
+        schema.recheck()
         journal_directory = private_directory / "journal"
         journal_directory.mkdir(mode=0o700)
         # Await the real public journal initializer under its tighter internal
@@ -213,13 +284,24 @@ async def initialize_original_database(
         check_cancelled(cancel_event)
         require(monotonic() < end)
         session = _DatabaseInitialization(
-            originals, locator, runtime, witness, private_directory, cancel_event, end
+            originals,
+            locator,
+            runtime,
+            witness,
+            private_directory,
+            cancel_event,
+            end,
+            schema=schema,
+            captured=captured,
         )
         witness._acquire()
         try:
             sql_directory = private_directory / "sql"
             sql_directory.mkdir(mode=0o700)
             session.owners.sql = _sql_owner(sql_directory)
+            schema_directory = private_directory / "schema"
+            schema_directory.mkdir(mode=0o700)
+            session.owners.schema = _schema_owner(schema_directory)
             result = await session.run()
         except BaseException as error:
             session.journal.stop.set()

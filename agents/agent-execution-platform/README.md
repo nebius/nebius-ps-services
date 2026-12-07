@@ -57,14 +57,14 @@ creation, replay, interruption and unchanged-consumer attachment paths.
 The private [migration payload preparation](docs/development/installation-migration-payload.md)
 binds an ordinary wheel and deterministic migration sidecar to authenticated
 release artifact instances. It captures and describes the complete first-party
-package in a fresh child. Schema creation and original-anchor schema authority
-remain separate work; description grants no database or installation permission.
+package in a fresh child. Description grants no database or installation permission.
 
 The private [database initializer](docs/development/installation-database-initialization.md)
-creates the original platform anchor and exact journal attachment atomically under
-a separate one-use dispatch permission. Read-only reconciliation preserves
-progressed state. The same 46 cases pass from source and ordinary installed
-packages, with frozen inputs and independent cleanup verification.
+now composes [fresh application schema creation](docs/development/installation-schema-initialization.md)
+with the original platform anchor and exact journal attachment. Separate retained
+authority and dispatch witnesses govern schema and anchor creation. Every anchor
+transaction rechecks authenticated schema provenance and catalog predicates;
+read-only reconciliation preserves progressed state without resending creation.
 Custodian and recovery-store qualification and combined installation remain
 unfinished; origin admission stays unavailable.
 

@@ -216,19 +216,27 @@ fixed local locator without recreating either resource. This producer does not
 change the attachment consumer, grant recovery authority or open admission.
 
 The private [database initializer](../../development/installation-database-initialization.md)
-extends that actual reservation and journal chain with one atomic creation of
-the original platform anchor and its exact journal attachment. A separate
-custodian authority binds the approved logical database and captured TLS target.
-Schema and migration prerequisites are checked read-only; only the invocation
-that wins a fresh conditional dispatch transition may send one creation attempt.
-After dispatch, matching replay observes the exact original pair without
-resetting progressed counters. Missing, partial or unproven rows remain
-unresolved, including an empty restored database. This step grants no enrollment,
-recovery authority, configuration activation or admission opening. The same 46
-cases pass from source and ordinary installed packages: 24 full producer
-compositions and 22 SQL cases, with frozen inputs and independent cleanup.
-Synthetic progressed head setup tests preservation, not authentication or
-enrollment. Live deployment and combined installation acceptance remain pending.
+extends that actual reservation and journal chain with separately authorized
+[fresh application schema creation](../../development/installation-schema-initialization.md),
+then atomic creation of the original platform anchor and its exact journal
+attachment. Database authority binds the approved logical database and captured
+TLS target; schema authority separately binds the authenticated release, ordinary
+wheel and migration sidecar. The product requires an absent application schema,
+runs all 53 canonical migrations, and writes exact checksums and provenance in
+one transaction. Schema and anchor each have their own retained dispatch witness;
+only an acknowledged conditional transition permits that operation's one create.
+
+Schema completion requires independent readback. Every anchor SQL transaction
+rechecks schema rows and catalog predicates under the foundation lock before
+taking the platform lock. After dispatch, matching replay reads without
+resetting progressed counters or resending creation, including after known
+rollback. Missing, partial or unproven state remains unresolved. Fresh producer
+trials leave schema and anchor creation to the product; SQL component fixtures
+establish synthetic prerequisites explicitly. Synthetic progressed head setup
+tests preservation, not authentication or enrollment. Source, ordinary installed
+package, live deployment and complete installation are separate proof boundaries.
+This step grants no enrollment, recovery authority, configuration activation or
+admission opening. Live deployment and combined acceptance remain pending.
 
 ## Upgrades, retention and uninstall
 

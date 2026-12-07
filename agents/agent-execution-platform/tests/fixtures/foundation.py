@@ -670,7 +670,8 @@ def docker(*arguments: str, check: bool = True) -> subprocess.CompletedProcess:
 class DatabaseFixture:
     """One exactly owned resource; credentials have no printable representation."""
 
-    def __init__(self):
+    def __init__(self, *, migrate_schemas=True):
+        self.migrate_schemas = migrate_schemas
         self.owner = "aep-foundation-" + uuid.uuid4().hex
         self.container_id = None
         self.volume_ids = []
@@ -857,7 +858,8 @@ class DatabaseFixture:
                         sql.Identifier(domain)
                     )
                 )
-        migrate(self.migration_urls, self.bindings)
+        if self.migrate_schemas:
+            migrate(self.migration_urls, self.bindings)
         self.identity = {
             "image": POSTGRES_IMAGE,
             "image_id": docker(

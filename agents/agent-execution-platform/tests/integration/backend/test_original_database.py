@@ -34,6 +34,8 @@ from tests.fixtures.lifecycle_identity import Issuer
 from tests.fixtures.local_journal import JournalWorld, expires
 
 from ai_support.contracts import canonical_json
+from ai_support.db.installation_schema import create_schema, lock_schema
+from ai_support.db.migrate import migrate
 from ai_support.deployment_control import installation_database_child
 from ai_support.deployment_control.installation_database_io import DatabaseChildOwner
 from ai_support.local_operators.common import PlatformPrimitives
@@ -50,8 +52,25 @@ def database(monkeypatch, record_property):
     record_property(
         "database_child_product_origin", str(Path(installation_database_child.__file__).resolve())
     )
-    with observed_database_children(monkeypatch), TLSDatabaseFixture() as trial:
+    with (
+        observed_database_children(monkeypatch),
+        TLSDatabaseFixture(migrate_schemas=False) as trial,
+    ):
         yield trial
+
+
+def prepare_schema(database, payload):
+    # Declared SQL-component prerequisite: synthetic provenance, no issuer or
+    # authenticated release claim. The anchor trial begins after this setup.
+    with database.connect() as connection:
+        lock_schema(connection)
+        create_schema(connection, payload["binding"], payload["schema"])
+
+
+def prepared_payload(database):
+    payload = synthetic_payload(database)
+    prepare_schema(database, payload)
+    return payload
 
 
 def invoke(database, tmp_path, mode, payload, *, password=None, ca=None, cancel=None):
@@ -94,7 +113,7 @@ def pair(database, payload):
 
 
 def test_real_binary_child_atomic_pair_and_independent_observation(database, tmp_path):
-    payload = synthetic_payload(database)
+    payload = prepared_payload(database)
     assert pair(database, payload) == ([], [])
     assert invoke(database, tmp_path, "preflight", payload).state == "absent"
     observed = invoke(database, tmp_path, "create", payload)
@@ -119,7 +138,7 @@ def test_real_binary_child_atomic_pair_and_independent_observation(database, tmp
 
 
 def test_real_trigger_failure_rolls_back_both_inserts(database, tmp_path):
-    payload = synthetic_payload(database)
+    payload = prepared_payload(database)
     with database.connect() as connection:
         connection.execute(
             "CREATE FUNCTION aep.fixture_reject_pin() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'declared fixture rollback'; END $$"
@@ -132,7 +151,7 @@ def test_real_trigger_failure_rolls_back_both_inserts(database, tmp_path):
 
 
 def test_two_real_create_children_have_one_atomic_winner(database, tmp_path):
-    payload = synthetic_payload(database)
+    payload = prepared_payload(database)
     with ThreadPoolExecutor(max_workers=2) as workers:
         results = list(
             workers.map(lambda _: invoke(database, tmp_path, "create", payload), range(2))
@@ -145,7 +164,7 @@ def test_two_real_create_children_have_one_atomic_winner(database, tmp_path):
     "fault", ["password", "foreign_ca", "wrong_role", "wrong_database", "runtime_password"]
 )
 def test_transport_and_restricted_identity_refusals_leave_no_pair(database, tmp_path, fault):
-    payload = synthetic_payload(database)
+    payload = prepared_payload(database)
     options = {}
     if fault == "password":
         options["password"] = b"synthetic-wrong-password"
@@ -169,7 +188,7 @@ def test_transport_and_restricted_identity_refusals_leave_no_pair(database, tmp_
 def test_hostile_pg_environment_and_default_client_identity_are_ignored(
     database, tmp_path, monkeypatch
 ):
-    payload = synthetic_payload(database)
+    payload = prepared_payload(database)
     for name, value in {
         "PGHOST": "invalid.example",
         "PGPORT": "1",
@@ -201,7 +220,7 @@ def test_hostile_pg_environment_and_default_client_identity_are_ignored(
 
 
 def test_cancel_blocked_real_child_joins_and_rolls_back(database, tmp_path):
-    payload, cancel = synthetic_payload(database), threading.Event()
+    payload, cancel = prepared_payload(database), threading.Event()
     key = tuple(payload["origin"]["identity"][name] for name in ("deployment_id", "environment_id"))
     with database.connect() as blocker:
         lock_platform(blocker, key)
@@ -226,6 +245,10 @@ def test_declared_lost_commit_reply_has_actual_pair_and_no_second_insert(databas
         payload = synthetic_payload(database)
         payload["target"] = {**payload["target"], "port": proxy.port}
         payload["origin"]["target"] = payload["target"]
+        payload["schema"]["origin"]["database_origin_sha256"] = digest(
+            canonical_json(payload["origin"])
+        )
+        prepare_schema(database, payload)
         assert invoke(database, tmp_path, "create", payload).state == "unresolved"
         assert proxy.committed.is_set() and proxy.create_commits == proxy.dropped == 1
         anchor, pin = pair(database, payload)
@@ -238,7 +261,7 @@ def test_declared_lost_commit_reply_has_actual_pair_and_no_second_insert(databas
     "fault", ["missing_pair", "anchor_only", "legacy_anchor", "changed_origin"]
 )
 def test_declared_restore_or_foreign_rows_are_never_adopted(database, tmp_path, fault):
-    payload = synthetic_payload(database)
+    payload = prepared_payload(database)
     assert invoke(database, tmp_path, "create", payload).state == "present"
     identity = payload["origin"]["identity"]
     key = identity["deployment_id"], identity["environment_id"]
@@ -274,7 +297,7 @@ def test_declared_restore_or_foreign_rows_are_never_adopted(database, tmp_path, 
 
 
 def test_progressed_original_is_observed_without_counter_reset(database, tmp_path):
-    payload = synthetic_payload(database)
+    payload = prepared_payload(database)
     assert invoke(database, tmp_path, "create", payload).state == "present"
     identity = payload["origin"]["identity"]
     # Declared synthetic journal setup, not authentication or enrollment proof.
@@ -319,6 +342,7 @@ def predecessor(database):
 
 
 def test_populated_m53_upgrade_and_transaction_rollback(database):
+    migrate(database.migration_urls, database.bindings)
     ledger, runtime = predecessor(database)
     with pytest.raises(RuntimeError, match="declared rollback"), database.connect() as connection:
         migrate_original_database(connection, ledger, runtime)
@@ -342,7 +366,7 @@ def test_populated_m53_upgrade_and_transaction_rollback(database):
 
 
 def test_runtime_cannot_read_or_change_original_provenance(database, tmp_path):
-    payload = synthetic_payload(database)
+    payload = prepared_payload(database)
     assert invoke(database, tmp_path, "create", payload).state == "present"
     for statement in (
         "SELECT original_installation FROM aep.local_platforms",
@@ -355,6 +379,7 @@ def test_runtime_cannot_read_or_change_original_provenance(database, tmp_path):
 
 
 def test_m53_runtime_domain_pool_publish_and_reconcile_remain_usable(database, tmp_path):
+    migrate(database.migration_urls, database.bindings)
     # Existing JournalWorld is explicitly a component regression with a protocol
     # storage double. It does not stand in for the full producer fixture below.
     world = JournalWorld(database, tmp_path)
@@ -376,7 +401,7 @@ def test_m53_runtime_domain_pool_publish_and_reconcile_remain_usable(database, t
 
 @pytest.mark.parametrize("mutation", ["null", "different", "delete"])
 def test_owner_cannot_rewrite_or_delete_committed_original(database, tmp_path, mutation):
-    payload = synthetic_payload(database)
+    payload = prepared_payload(database)
     assert invoke(database, tmp_path, "create", payload).state == "present"
     before = pair(database, payload)
     identity = payload["origin"]["identity"]

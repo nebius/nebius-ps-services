@@ -14,10 +14,11 @@ import time
 from pathlib import Path
 
 import psycopg
-from psycopg import pq, sql
+from psycopg import pq
 from psycopg.rows import dict_row
 
 from ai_support.contracts import canonical_json, strict_json
+from ai_support.db.installation_schema import lock_schema, verify_schema
 from ai_support.local_operators.installation import (
     insert_journal_pin,
     insert_platform,
@@ -64,29 +65,6 @@ def connection_parameters(payload, password, ca_path):
     }
 
 
-def _schema(connection, binding):
-    owner = binding["owner_role"]
-    if connection.execute(
-        "SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname='aep'"
-    ).fetchone() != (owner,):
-        raise ValueError("installation_database_schema")
-    for table in (
-        "local_platforms",
-        "local_journal_pins",
-        binding["migration_ledger"].split(".")[-1],
-    ):
-        if connection.execute(
-            "SELECT c.relkind,pg_get_userbyid(c.relowner) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='aep' AND c.relname=%s",
-            (table,),
-        ).fetchone() != ("r", owner):
-            raise ValueError("installation_database_schema")
-    ledger = sql.Identifier("aep", binding["migration_ledger"].split(".")[-1])
-    if connection.execute(
-        sql.SQL("SELECT version FROM {} WHERE version=53").format(ledger)
-    ).fetchone() != (53,):
-        raise ValueError("installation_database_schema")
-
-
 def _pair(connection, payload):
     origin = payload["origin"]
     identity = origin["identity"]
@@ -120,7 +98,8 @@ def transaction(connection, mode, payload, end):
             connection.execute("SET TRANSACTION READ ONLY")
         _bounds(connection)
         _owner(connection, payload["binding"])
-        _schema(connection, payload["binding"])
+        lock_schema(connection)
+        verify_schema(connection, payload["binding"], payload["schema"])
         connection.row_factory = dict_row
         identity = payload["origin"]["identity"]
         key = identity["deployment_id"], identity["environment_id"]

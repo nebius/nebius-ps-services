@@ -62,7 +62,7 @@ def _identity(value):
 
 def validate_payload(payload):
     """Structural binding only; a payload is never proof of dispatch authority."""
-    shape(payload, {"binding", "target", "origin", "pin_record"})
+    shape(payload, {"binding", "target", "origin", "pin_record", "schema"})
     # Canonical JSON would turn an integral float into an integer; validate
     # this exact caller type before taking the detached canonical snapshot.
     validate_target(payload["target"])
@@ -166,6 +166,9 @@ def validate_payload(payload):
         or len(canonical_json(record)) > 16384
     ):
         raise ValueError("installation_database_attachment")
+    from .installation_schema_authority import validate_projection
+
+    validate_projection(value["schema"], origin)
     return value
 
 

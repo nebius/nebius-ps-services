@@ -8,6 +8,7 @@ from time import monotonic
 from types import SimpleNamespace
 
 import pytest
+from tests.fixtures.installation_schema import schema_authority, synthetic_capture
 from tests.fixtures.lifecycle_identity import protected
 from tests.unit.test_installation_issuer import issuance as issuance
 from tests.unit.test_installation_journal import journal as journal
@@ -75,6 +76,18 @@ class SqlModel:
         return DatabaseObservation(state, self.quiet, "binary", 180006)
 
 
+class SchemaModel(SqlModel):
+    def run(self, mode, payload, captured, password, ca, end, cancel_event):
+        return super().run(
+            mode,
+            {"origin": payload["schema"]["origin"], "pin_record": payload["schema"]["units"]},
+            password,
+            ca,
+            end,
+            cancel_event,
+        )
+
+
 @pytest.fixture
 def database(journal, monkeypatch):
     w = journal
@@ -97,6 +110,14 @@ def database(journal, monkeypatch):
     protected(w.root / "database-ca.pem", w.originals.ca)
     protected(w.root / "database-password", b"unit-only-password")
     w.sql = SqlModel()
+    w.schema_sql = SchemaModel()
+    w.captured = synthetic_capture(w.originals.installation.value["intent"]["release_sha256"])
+    w.schema_authority = schema_authority(
+        w.database_authority, w.captured.release_manifest_sha256, w.captured.manifest
+    )
+    protected(w.root / "application-schema-authority.json", canonical_json(w.schema_authority))
+    monkeypatch.setattr(owner, "capture_application_migrations", lambda *args, **kwargs: w.captured)
+    monkeypatch.setattr(owner, "_schema_owner", lambda directory: w.schema_sql)
 
     def child(directory):
         assert directory.name == "sql" and not any(directory.iterdir())
@@ -156,7 +177,8 @@ def test_complete_replay_preserves_progressed_anchor_and_advanced_journal(databa
 
 def test_lost_dispatch_cas_never_sends_sql_and_replay_observes_only(database):
     w = database
-    w.store.drop_phase = "sql_dispatched"
+    # Target the anchor boundary after the schema's own dispatch has completed.
+    w.schema_sql.after_create = lambda: setattr(w.store, "drop_phase", "sql_dispatched")
     with pytest.raises(owner.InstallationDatabaseError):
         run(w)
     assert w.sql.calls == ["preflight"]
@@ -304,7 +326,10 @@ def test_changed_current_journal_head_refuses_first_database_create(database, mo
     monkeypatch.setattr(owner, "_initialize_installation_journal_by", changed)
     with pytest.raises(owner.InstallationDatabaseError):
         run(w)
-    assert not w.sql.calls and records(w)[-1]["phase"] == "prepared"
+    assert not w.sql.calls and not records(w)
+    assert [v["phase"] for key, v in w.store.writes if "/schema_initializations/" in key] == [
+        "prepared"
+    ]
 
 
 @pytest.mark.parametrize(
@@ -465,6 +490,8 @@ def witness_session(w):
         w.kwargs["private_directory"],
         w.kwargs["cancel_event"],
         monotonic() + 60,
+        schema=owner._load_schema(originals),
+        captured=w.captured,
     )
     session.journal.target = SimpleNamespace(expires_at=datetime.now(UTC) + timedelta(seconds=55))
     return session
@@ -553,3 +580,112 @@ def test_expiry_during_final_cleanup_withholds_success(database, monkeypatch):
         run(database)
     assert records(database)[-1]["phase"] == "complete"
     assert database.sql.rows is not None and database.sql.calls.count("create") == 1
+
+
+def schema_records(w):
+    return [value for key, value in w.store.writes if "/schema_initializations/" in key]
+
+
+def test_schema_dispatch_is_independent_and_precedes_anchor(database):
+    w = database
+    assert run(w).state == "present"
+    assert w.schema_sql.calls == ["preflight", "create", "observe"]
+    assert [v["phase"] for v in schema_records(w)] == ["prepared", "sql_dispatched", "complete"]
+    writes = [(key, value["phase"]) for key, value in w.store.writes if "initializations/" in key]
+    schema_complete = next(
+        i
+        for i, (key, phase) in enumerate(writes)
+        if "/schema_initializations/" in key and phase == "complete"
+    )
+    anchor_prepare = next(
+        i
+        for i, (key, phase) in enumerate(writes)
+        if "/database_initializations/" in key and phase == "prepared"
+    )
+    assert schema_complete < anchor_prepare
+
+
+def test_lost_schema_dispatch_reply_never_sends_create(database):
+    w = database
+    w.store.drop_phase = "sql_dispatched"
+    with pytest.raises(owner.InstallationDatabaseError):
+        run(w)
+    assert w.schema_sql.calls == ["preflight"] and not w.sql.calls and not records(w)
+    with pytest.raises(owner.InstallationDatabaseError):
+        replay(w)
+    assert w.schema_sql.calls == ["preflight", "observe"] and not records(w)
+
+
+def test_schema_known_rollback_never_restores_dispatch(database):
+    w = database
+    w.schema_sql.commit = False
+    with pytest.raises(owner.InstallationDatabaseError):
+        run(w)
+    w.schema_sql.commit = True
+    with pytest.raises(owner.InstallationDatabaseError):
+        replay(w)
+    assert w.schema_sql.calls == ["preflight", "create", "observe", "observe"]
+    assert schema_records(w)[-1]["phase"] == "sql_dispatched" and not w.sql.calls
+
+
+def test_lost_schema_commit_reply_requires_independent_observation(database):
+    w = database
+    w.schema_sql.lost_reply = True
+    assert run(w).state == "present"
+    assert w.schema_sql.calls == ["preflight", "create", "observe"]
+    assert schema_records(w)[-1]["phase"] == "complete"
+
+
+@pytest.mark.parametrize("fault", ["missing", "checksum", "origin"])
+def test_schema_drift_blocks_even_complete_anchor_replay(database, fault):
+    w = database
+    run(w)
+    anchor_calls = w.sql.calls.copy()
+    if fault == "missing":
+        w.schema_sql.rows = None
+    elif fault == "checksum":
+        w.schema_sql.rows["pin_record"][0]["checksum"] = "f" * 64
+    else:
+        w.schema_sql.rows["origin"]["authority_sha256"] = "f" * 64
+    with pytest.raises(owner.InstallationDatabaseError):
+        replay(w)
+    assert w.sql.calls == anchor_calls and w.schema_sql.calls.count("create") == 1
+
+
+@pytest.mark.parametrize("fault", ["missing", "database", "release", "manifest", "operation"])
+def test_schema_authority_is_required_before_any_producer_effect(database, fault):
+    w = database
+    path = w.root / "application-schema-authority.json"
+    if fault == "missing":
+        path.unlink()
+    else:
+        value = copy.deepcopy(w.schema_authority)
+        field = {
+            "database": "database_authority_sha256",
+            "release": "release_manifest_sha256",
+            "manifest": "migration_manifest_sha256",
+            "operation": "operation_id",
+        }[fault]
+        value[field] = w.database_authority["operation_id"] if fault == "operation" else "f" * 64
+        protected(path, canonical_json(value))
+    with pytest.raises(owner.InstallationDatabaseError):
+        run(w)
+    assert not w.sql.calls and not w.schema_sql.calls
+    # The authenticated projection mismatch is detected before schema dispatch;
+    # structural authority failures also precede the issuer/journal producer.
+    assert not records(w) and not schema_records(w)
+    if fault != "manifest":
+        assert not w.calls and not w.store.writes
+
+
+def test_schema_cleanup_uncertainty_retains_owner_and_withholds_anchor(database):
+    w = database
+    w.schema_sql.after_create = lambda: setattr(w.schema_sql, "quiet", False)
+    with pytest.raises(InstallationDatabaseCleanupPending) as error:
+        run(w)
+    assert error.value.owner.schema is w.schema_sql and not w.sql.calls
+    assert not asyncio.run(error.value.owner.close())
+    w.schema_sql.quiet = True
+    assert asyncio.run(error.value.owner.close())
+    assert replay(w).state == "present"
+    assert w.schema_sql.calls == ["preflight", "create", "observe"]

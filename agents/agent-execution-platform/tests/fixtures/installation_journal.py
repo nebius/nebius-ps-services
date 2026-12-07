@@ -434,7 +434,9 @@ class JournalFixture(IssuerFixture):
 
 
 @contextmanager
-def journal_fixture(tmp_path, objects, monkeypatch, record_property, verifier):
+def journal_fixture(
+    tmp_path, objects, monkeypatch, record_property, verifier, *, application_wheel=None
+):
     directory = None
     try:
         with TemporaryDirectory(prefix="installation-journal-", dir=tmp_path) as value:
@@ -468,7 +470,11 @@ def journal_fixture(tmp_path, objects, monkeypatch, record_property, verifier):
                     "capability_profile_id": "regular-versioned",
                     "residency": "local-fixture",
                 }
-                review = IssuerReview(directory / "review", journal_service=service)
+                review = IssuerReview(
+                    directory / "review",
+                    journal_service=service,
+                    application_wheel=application_wheel,
+                )
                 owners.callback(review.close)
                 trial = JournalFixture(directory, git, review, target, storage, verifier, service)
                 record_property(

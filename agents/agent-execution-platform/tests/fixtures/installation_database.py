@@ -24,8 +24,8 @@ from ai_support.contracts import canonical_json
 class TLSDatabaseFixture(DatabaseFixture):
     """Opt-in real PostgreSQL TLS; base fixture defaults stay unchanged."""
 
-    def __init__(self, *, bindings=None, owner=None):
-        super().__init__()
+    def __init__(self, *, bindings=None, owner=None, migrate_schemas=True):
+        super().__init__(migrate_schemas=migrate_schemas)
         if owner is not None:
             assert (
                 owner.startswith("aep-foundation-")
@@ -209,7 +209,7 @@ exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/run/aep-fixture-t
 
 
 class OriginalDatabaseFixture:
-    def __init__(self, journal, database):
+    def __init__(self, journal, database, application_wheel):
         self.journal, self.database = journal, database
         self.binding = json.loads(journal.profile)["spec"]["domain_databases"]["application"]
         assert database.bindings["application"] == self.binding
@@ -228,6 +228,22 @@ class OriginalDatabaseFixture:
             + "/database_initializations/"
             + journal.identity_hash
         )
+        self.schema_witness_key = (
+            journal.witness_peer.binding.namespace
+            + "/schema_initializations/"
+            + journal.identity_hash
+        )
+        from ai_support.migration_artifacts import produce_migration_artifact
+
+        self.migration_manifest = produce_migration_artifact(application_wheel, "wheel:aep-python")
+
+    @property
+    def schema_authority(self):
+        from tests.fixtures.installation_schema import schema_authority
+
+        return schema_authority(
+            self.authority, digest(self.journal.original.raw_manifest), self.migration_manifest
+        )
 
     def provision(self, name="host-one", *, authority=None, password=None):
         root = self.journal.provision(name)
@@ -238,7 +254,10 @@ class OriginalDatabaseFixture:
         protected_file(root / "database-ca.pem", self.database.ca_file.read_bytes())
         secret = self.database.credential_files[self.binding["migration_secret_ref"]].read_bytes()
         protected_file(root / "database-password", secret if password is None else password)
-        assert len(list(root.iterdir())) == 7
+        protected_file(
+            root / "application-schema-authority.json", canonical_json(self.schema_authority)
+        )
+        assert len(list(root.iterdir())) == 8
         return root
 
     def arguments(self, root, **changes):
@@ -247,7 +266,12 @@ class OriginalDatabaseFixture:
     def versions(self):
         return versions(self.journal.witness_peer, self.witness_key)
 
+    def schema_versions(self):
+        return versions(self.journal.witness_peer, self.schema_witness_key)
+
     def rows(self):
+        if self.schema_absent():
+            raise AssertionError("Schema is absent; empty rows are not a schema observation")
         return {
             table: self.database.observe(
                 "SELECT row_to_json(t)::text FROM aep."
@@ -264,6 +288,9 @@ class OriginalDatabaseFixture:
                 "local_outbox",
             )
         }
+
+    def schema_absent(self):
+        return self.database.observe("SELECT 1 FROM pg_namespace WHERE nspname='aep'") == []
 
     def expected_origin(self, locator):
         return {
@@ -282,15 +309,25 @@ class OriginalDatabaseFixture:
 
 
 @contextmanager
-def original_database_fixture(tmp_path, objects, monkeypatch, record_property, verifier):
+def original_database_fixture(
+    tmp_path, objects, monkeypatch, record_property, verifier, *, application_wheel
+):
     with (
-        journal_fixture(tmp_path, objects, monkeypatch, record_property, verifier) as journal,
+        journal_fixture(
+            tmp_path,
+            objects,
+            monkeypatch,
+            record_property,
+            verifier,
+            application_wheel=application_wheel,
+        ) as journal,
         TLSDatabaseFixture(
-            bindings=json.loads(journal.profile)["spec"]["domain_databases"]
+            bindings=json.loads(journal.profile)["spec"]["domain_databases"],
+            migrate_schemas=False,
         ) as database,
     ):
-        trial = OriginalDatabaseFixture(journal, database)
-        assert all(not rows for rows in trial.rows().values())
+        trial = OriginalDatabaseFixture(journal, database, application_wheel)
+        assert trial.schema_absent()
         yield trial
 
 
@@ -304,20 +341,34 @@ def observed_database_children(monkeypatch):
 
     original, children, lock = subprocess.Popen, [], threading.Lock()
     module = "ai_support.deployment_control.installation_database_child"
+    from ai_support.deployment_control.installation_schema_bootstrap import BOOTSTRAP
 
     def launch(*args, **kwargs):
         child = original(*args, **kwargs)
         argv = args[0] if args else kwargs.get("args", ())
-        if type(argv) in (list, tuple) and module in argv:
+        schema = type(argv) in (list, tuple) and BOOTSTRAP in argv
+        if type(argv) in (list, tuple) and (module in argv or schema):
             directory = str(kwargs["cwd"])
             with lock:
                 children.append((child, directory))
-            assert len(argv) == 7 and argv[:5] == [sys.executable, "-I", "-B", "-m", module]
+            if schema:
+                assert len(argv) == 8 and argv[:6] == [
+                    sys.executable,
+                    "-I",
+                    "-B",
+                    "-S",
+                    "-c",
+                    BOOTSTRAP,
+                ]
+            else:
+                assert len(argv) == 7 and argv[:5] == [sys.executable, "-I", "-B", "-m", module]
             observe_owned(
                 "database-child-created",
                 pid=child.pid,
                 executable=argv[0],
-                module=module,
+                module="ai_support.deployment_control.installation_schema_child"
+                if schema
+                else module,
                 isolated=True,
                 cwd=directory,
             )
@@ -400,11 +451,14 @@ def synthetic_payload(database):
         original_target=target,
         installation=locator,
     )
+    from tests.fixtures.installation_schema import synthetic_projection
+
     return dict(
         binding=binding,
         target=database_target,
         origin=origin,
         pin_record=dict(pin=pin, installation=locator),
+        schema=synthetic_projection(origin),
     )
 
 
@@ -416,11 +470,16 @@ class CommitReplyProxy:
     This proxy is not used to qualify ordinary direct transport.
     """
 
-    def __init__(self, database):
+    def __init__(self, database, *, operation="anchor"):
         import socket
         import ssl
         import threading
 
+        assert operation in {"anchor", "schema"}
+        self.insert_targets = {
+            "anchor": (b"LOCAL_PLATFORMS", b"LOCAL_JOURNAL_PINS"),
+            "schema": (b"APPLICATION_MIGRATION_CHECKSUMS", b"APPLICATION_SCHEMA_ORIGIN"),
+        }[operation]
         self.database = database
         self.stop, self.committed = threading.Event(), threading.Event()
         self.lock = threading.Lock()
@@ -540,7 +599,7 @@ class CommitReplyProxy:
                         else:
                             statement = b""
                         normalized = statement.upper()
-                        for table in (b"LOCAL_PLATFORMS", b"LOCAL_JOURNAL_PINS"):
+                        for table in self.insert_targets:
                             if b"INSERT INTO AEP." + table in normalized:
                                 inserted.add(table)
                         server.sendall(kind + header + body)

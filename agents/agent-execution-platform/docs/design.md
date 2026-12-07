@@ -6159,7 +6159,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=23 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=25 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -7095,6 +7095,145 @@ not grant schema dispatch, original-anchor creation, enrollment or activation,
 and does not qualify the preview fixture's synthetic images or compatibility
 evidence as a published release. Fresh schema authority and one-shot SQL work
 remain next; FEAT-017, S024 and the full 190-slice objective remain incomplete.
+
+#### Fresh application schema selection — 2026-12-07
+
+Compose authenticated migration capture with separately entrusted fresh-schema
+authority before original-anchor creation. Keep this a private deterministic
+operation in the existing installation lifecycle. Neither credentials, anchor
+permission, an ambient migration module, ledger version53 nor a caller-supplied
+observation authorizes schema creation. No new service, generic executor, public
+route, compatibility bypass, enrollment or admission operation is introduced.
+
+The custodian retains protected canonical `application-schema-authority.json`,
+format `aep.installation-schema-authority.v1`, with exactly `format`,
+`database_authority_sha256`, `operation_id`, `release_manifest_sha256`,
+`migration_artifact_id`, `migration_manifest_sha256`, `wheel_artifact_id` and
+`wheel_sha256`. Join the existing database authority and original signed release;
+require a distinct operation ID and exact artifact instances. The database root
+already binds identity, approved profile/binding, TLS target and journal lineage.
+Recheck the original authority bytes before effects; no secret-derived digest
+enters provenance. Authenticate and capture the complete ordinary wheel and
+sidecar from that same original release before SQL dispatch.
+
+A separate retained `schema_initializations/<JournalIdentity SHA-256>` witness
+binds the planned schema projection and original lineage. Reuse the exact-version
+read and conditional phase semantics: `prepared`, `sql_dispatched`, `complete`.
+Only an acknowledged conditional prepared-to-dispatched transition permits one
+create. An ambiguous CAS sends nothing; any later dispatched observation permits
+only readback. Known rollback, missing/partial metadata, changed provenance or
+restored empty state never permits automatic resend. Recovery is separately
+selected. Completion requires fresh independent SQL readback and retained witness
+publication; no local success receipt substitutes for them.
+
+Preflight uses the existing strict TLS/SCRAM, role and database checks and
+requires the `aep` schema absent. The create child repeats absence under the
+transaction-scoped `aep.foundation.migration` advisory lock, creates schema and
+ledger without `IF NOT EXISTS`, runs the canonical53 application units, then
+writes exact version/checksum rows and singleton nonsecret schema provenance in
+that same transaction. Metadata belongs to this installation operation, not a
+new numbered migration or a development-database backfill. Runtime roles and
+PUBLIC receive no metadata privileges; mutation guards preserve those records.
+The complete transaction commits or rolls back together. Child exit or COMMIT
+acknowledgment alone is insufficient evidence.
+
+The schema projection binds the authority, existing database-origin digest,
+release manifest, sidecar, wheel, complete package closure, runtime lock, target53
+and fixed postconditions version1, plus the exact53 version/checksum pairs.
+Fixed catalog predicates check schema and relation ownership, required ledger,
+metadata and anchor columns, unconditional original/metadata guards bound to
+exact functions, and all 101 expected tenant tables with enabled/forced RLS and
+policies. Metadata excludes effective runtime privileges (including column grants
+and MAINTAIN) and PUBLIC table/column privileges. These are targeted predicates,
+not an entire catalog fingerprint, physical instance identity or restored-clone defense.
+The existing trusted-host and privileged-writer limitations remain explicit.
+
+Use a separate fixed SQL bootstrap with `-I -B -S`. Verify every captured
+first-party file before import, then call only the product-owned schema runner.
+Keep the non-SQL description boundary unchanged. Narrow private capture/custody
+factoring may be shared; SQL and description commands, protocols and permissions
+remain concrete. The trusted complete dependency environment, interpreter and
+native libraries remain prerequisites. Reuse protected credential descriptors,
+captured CA, minimal environment, bounded replies and retained cleanup custody.
+One aggregate420-second deadline and existing10-second SQL transaction limits
+cover the composition; check cancellation/deadline again after cleanup.
+
+Original database initialization composes schema completion before preparing its
+anchor witness. Its closed SQL payload requires a schema projection joined to
+the existing unchanged original-origin grammar. Every anchor preflight, create
+and observe transaction independently verifies exact schema rows and catalog
+predicates under foundation lock before taking platform lock. The lifecycle
+freshly verifies completed schema witness before anchor effects. No optional
+legacy payload, old-schema adoption or precomputed caller receipt is accepted.
+
+Native trials must route a genuine ordinary wheel and sidecar through the same
+signed issuer/journal producer chain. Fixture setup provisions roles, databases
+and TLS but leaves application schema and anchors absent. Independently verify
+all53 ledger/checksum rows, exact provenance, original rows and owned-resource
+cleanup after writers join. Cover authority changes, wrong artifact joins,
+existing schemas, contention, lost CAS/COMMIT responses, rollback without resend,
+missing/partial/restored rows, catalog drift, connection failures, ambient input,
+captured drift, cancellation and uncertain cleanup. Anchor component fixtures
+may explicitly establish prerequisites but cannot prove fresh-schema creation.
+Run separate source and ordinary installed-package trials, relevant migration,
+capture and child regressions, packaging parity and static design checks.
+
+The design review retains separate authority, cooperative lock ordering and
+non-intervened fixture setup as required boundaries. The fixed application stack,
+AI design and provider choices are unchanged; no unresolved organizational
+question requires internal retrieval. PostgreSQL18 behavior was verified on
+2026-12-07: [BEGIN](https://www.postgresql.org/docs/18/sql-begin.html) delimits the
+transaction, [advisory locks](https://www.postgresql.org/docs/18/explicit-locking.html)
+release at transaction end and require cooperating writers, while
+[CREATE TABLE](https://www.postgresql.org/docs/18/sql-createtable.html) explicitly
+states that `IF NOT EXISTS` does not validate an existing relation. Operational
+custodian issuance, live deployment, recovery, enrollment, admission and combined
+installation remain unverified; FEAT-017/S024 and the190-slice objective stay open.
+
+#### Fresh application schema implementation evidence
+
+The private schema authority, retained witness, captured SQL child and database
+schema owner now implement this selection. The original database lifecycle
+composes authenticated capture, schema completion and original-anchor creation;
+every anchor SQL operation verifies the same schema projection under the required
+lock order. The 53 canonical migration bodies and dependency locks are unchanged.
+See [schema initialization](development/installation-schema-initialization.md).
+
+Both full producer suites pass 36 cases: one from source and one against the
+ordinary installed wheel. Each starts with absent application schema and routes
+the actual wheel through the signed original issuer/journal chain. Separate
+focused runs pass three cases per origin, including actual lost COMMIT replies
+for schema and anchor creation and the existing SQL-component proxy regression.
+Together these cover 37 distinct producer/payload cases per origin, not one
+contiguous 37-case run. All corresponding frozen inputs remain unchanged.
+
+The focused unit suite passes 142 cases, and the final PostgreSQL 18.6 component
+and migration regression selection passes 42 cases. The catalog selection passes
+20 cases after three review findings were repaired: disabled RLS hidden by a
+current-state filter, conditional or foreign-function mutation guards, and
+metadata column privileges or MAINTAIN omitted by table-only checks. Real negative
+controls reproduce each finding before repair. Fixed checks enumerate all 101
+required tenant tables, bind unconditional guards to their exact functions and
+exclude effective runtime and PUBLIC table/column privileges. These remain
+targeted predicates, not a complete catalog fingerprint. PostgreSQL 18 documents
+[column ACLs](https://www.postgresql.org/docs/18/catalog-pg-attribute.html) and
+[privilege inquiry](https://www.postgresql.org/docs/18/functions-info.html).
+
+The ordinary source-archive-to-wheel-to-installed smoke passes. All 320 authored
+application/deployment package files match the qualified ordinary wheel; its
+sidecar and runtime lock are bound to the actual trials. Independent postflight
+checks find all recorded resources absent: 54 containers, 52 volumes and 984
+directories for the two full trials; eight containers, six volumes and 122
+directories for the focused COMMIT-loss trials. These counts exclude unrecorded
+resources and do not independently prove process, listener or thread absence.
+Failed observer/setup trials are retained and are not counted as qualification.
+
+This verifies only the selected local authenticated schema/anchor composition.
+Custodian issuance and independent retention qualification, live Kubernetes or
+Nebius deployment, physical clone detection, recovery, enrollment, activation,
+admission and complete installation remain open. The preview fixture does not
+qualify a published release. FEAT-017 stays ready with unassessed full delivery;
+S024 and the full accepted implementation objective remain incomplete.
 
 <!-- /FEATURE: FEAT-017 -->
 

@@ -11,6 +11,7 @@ from time import monotonic
 from types import SimpleNamespace
 
 import pytest
+from tests.fixtures.installation_schema import synthetic_projection
 
 from ai_support.contracts import canonical_json, strict_json
 from ai_support.deployment_control import installation_database_child as child
@@ -93,6 +94,7 @@ def payload():
         "target": target,
         "origin": origin,
         "pin_record": {"pin": pin, "installation": locator},
+        "schema": synthetic_projection(origin),
     }
 
 
@@ -214,7 +216,7 @@ class Database:
 
 @pytest.fixture
 def database(monkeypatch):
-    for name in ("_bounds", "_owner", "_schema"):
+    for name in ("_bounds", "_owner", "lock_schema", "verify_schema"):
         monkeypatch.setattr(child, name, lambda *_args: None)
     return Database()
 

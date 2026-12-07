@@ -1,0 +1,358 @@
+"""Fresh-only authenticated application schema and fixed version-one predicates.
+
+The private lifecycle owns dispatch. These transaction-local functions never
+adopt, repair, upgrade or authorize an existing schema.
+"""
+
+from psycopg import sql
+from psycopg.pq import TransactionStatus
+from psycopg.types.json import Jsonb
+
+from ai_support.db.application_migrations import migrate_application
+
+CHECKSUMS = "application_migration_checksums"
+PROVENANCE = "application_schema_origin"
+
+# Fixed postconditions v1: M1-M53 source-owned RLS relations, including the
+# M7 replacement and the task-permission helper callers. Non-application
+# domain_records and deployment-authority tables are deliberately excluded.
+RLS_TABLES = (
+    "access_audit",
+    "access_denials",
+    "access_membership_revisions",
+    "access_outbox",
+    "access_projects",
+    "agent_definition_heads",
+    "agent_definitions",
+    "agent_tool_setup",
+    "approvals",
+    "case_application_heads",
+    "case_audience_projections",
+    "case_cancellations",
+    "case_events",
+    "case_fences",
+    "case_intakes",
+    "case_messages",
+    "case_projections",
+    "case_registration_heads",
+    "case_registration_observations",
+    "case_source_bindings",
+    "case_source_grants",
+    "case_transitions",
+    "cases",
+    "cloud_workspaces",
+    "command_handoffs",
+    "command_inputs",
+    "command_receipts",
+    "commands",
+    "connection_disconnections",
+    "credential_connections",
+    "custom_access_roles",
+    "extension_quarantine_pool",
+    "extension_upload_attempts",
+    "extension_uploads",
+    "federation_activations",
+    "federation_audit",
+    "federation_credentials",
+    "federation_disablements",
+    "federation_outbox",
+    "federation_revisions",
+    "federation_tests",
+    "group_memberships",
+    "groups",
+    "idempotency_requests",
+    "identity_providers",
+    "integration_identities",
+    "model_catalog_checks",
+    "model_catalog_claims",
+    "model_connection_revisions",
+    "model_connections",
+    "model_credential_audit",
+    "model_credential_outbox",
+    "model_credentials",
+    "native_profile_disablements",
+    "native_profile_heads",
+    "native_profile_revisions",
+    "oidc_transactions",
+    "principals",
+    "project_model_configurations",
+    "project_model_connection_disablements",
+    "project_model_disablement_audit",
+    "project_model_disablement_outbox",
+    "project_model_operations",
+    "project_model_qualifications",
+    "project_model_revisions",
+    "project_provisioning_receipts",
+    "resource_journal",
+    "resource_outbox",
+    "resource_pools",
+    "resource_project_allocations",
+    "resource_release_evidence",
+    "resource_reservations",
+    "resource_tenant_allocations",
+    "resource_vectors",
+    "role_assignments",
+    "session_activity",
+    "sessions",
+    "task_graph_contexts",
+    "task_graph_revisions",
+    "task_permission_authorities",
+    "task_permission_heads",
+    "task_permission_records",
+    "tenant_access_audit",
+    "tenant_access_denials",
+    "tenant_access_membership_revisions",
+    "tenant_access_outbox",
+    "tenant_budget_policies",
+    "tenants",
+    "workflow_bindings",
+    "workspace_capability_selections",
+    "workspace_memberships",
+    "workspace_revision_files",
+    "workspace_revisions",
+    "workspace_specification_acceptances",
+    "workspace_specification_assessments",
+    "workspace_specifications",
+    "workspace_suspensions",
+    "workspace_upload_attempts",
+    "workspace_upload_capacity",
+    "workspace_upload_quota",
+    "workspace_uploads",
+)
+
+
+def _require(condition):
+    if not condition:
+        raise ValueError("installation_schema_unresolved")
+
+
+def lock_schema(connection):
+    connection.execute(
+        "SELECT pg_advisory_xact_lock(hashtextextended('aep.foundation.migration', 0))"
+    )
+
+
+def require_absent(connection):
+    _require(
+        connection.execute("SELECT 1 FROM pg_namespace WHERE nspname='aep'").fetchone() is None
+    )
+
+
+def _columns(connection, table):
+    return connection.execute(
+        "SELECT a.attname,t.typname,a.attnotnull FROM pg_attribute a "
+        "JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace "
+        "JOIN pg_type t ON t.oid=a.atttypid WHERE n.nspname='aep' AND c.relname=%s "
+        "AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum",
+        (table,),
+    ).fetchall()
+
+
+def _guard(connection, table, trigger, function, event_mask):
+    row = connection.execute(
+        "SELECT t.tgenabled,t.tgtype,p.proname,pg_get_userbyid(p.proowner),p.prosecdef,"
+        "p.proconfig,t.tgqual,t.tgnargs,t.tgattr::text FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid "
+        "JOIN pg_namespace n ON n.oid=c.relnamespace JOIN pg_proc p ON p.oid=t.tgfoid "
+        "WHERE n.nspname='aep' AND c.relname=%s AND t.tgname=%s AND NOT t.tgisinternal "
+        "AND p.pronamespace=n.oid AND p.oid=to_regprocedure(%s)",
+        (table, trigger, "aep." + function + "()"),
+    ).fetchone()
+    _require(row is not None and row[0] in {"O", "A"} and row[1:3] == (event_mask, function))
+    _require(row[3] == connection.execute("SELECT current_user").fetchone()[0])
+    _require(row[4] is False and row[5] == ["search_path=pg_catalog"])
+    _require(row[6:] == (None, 0, ""))
+
+
+def verify_schema(connection, binding, projection):
+    """Exact records plus targeted catalogs; caller holds foundation lock."""
+    owner, runtime = binding["owner_role"], binding["runtime_role"]
+    _require(
+        connection.execute(
+            "SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname='aep'"
+        ).fetchone()
+        == (owner,)
+    )
+    _require(
+        connection.execute(
+            "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
+            "WHERE n.nspname='aep' AND pg_get_userbyid(c.relowner)<>%s",
+            (owner,),
+        ).fetchone()
+        == (0,)
+    )
+    _require(
+        connection.execute(
+            "SELECT count(*) FROM pg_namespace n, LATERAL aclexplode("
+            "coalesce(n.nspacl,acldefault('n',n.nspowner))) a "
+            "WHERE n.nspname='aep' AND a.grantee=0"
+        ).fetchone()
+        == (0,)
+    )
+    _require(
+        connection.execute(
+            "SELECT has_schema_privilege(%s,'aep','USAGE'),has_schema_privilege(%s,'aep','CREATE')",
+            (runtime, runtime),
+        ).fetchone()
+        == (True, False)
+    )
+    _require(
+        connection.execute(
+            "SELECT c.relname,c.relrowsecurity,c.relforcerowsecurity,"
+            "EXISTS(SELECT 1 FROM pg_policy p WHERE p.polrelid=c.oid) "
+            "FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
+            "WHERE n.nspname='aep' AND c.relname=ANY(%s) ORDER BY c.relname",
+            (list(RLS_TABLES),),
+        ).fetchall()
+        == [(name, True, True, True) for name in RLS_TABLES]
+    )
+    ledger_name = binding["migration_ledger"].split(".")[-1]
+    for name in (ledger_name, CHECKSUMS, PROVENANCE, "local_platforms", "local_journal_pins"):
+        _require(
+            connection.execute(
+                "SELECT c.relkind,c.relpersistence FROM pg_class c JOIN pg_namespace n "
+                "ON n.oid=c.relnamespace WHERE n.nspname='aep' AND c.relname=%s",
+                (name,),
+            ).fetchone()
+            == ("r", "p")
+        )
+    _require(
+        _columns(connection, ledger_name)
+        == [
+            ("version", "int4", True),
+            ("applied_at", "timestamptz", True),
+        ]
+    )
+    _require(
+        _columns(connection, CHECKSUMS)
+        == [
+            ("version", "int4", True),
+            ("checksum", "text", True),
+        ]
+    )
+    _require(
+        _columns(connection, PROVENANCE)
+        == [
+            ("singleton", "bool", True),
+            ("origin", "jsonb", True),
+        ]
+    )
+    _require(
+        {
+            ("deployment_id", "text", True),
+            ("environment_id", "text", True),
+            ("recovery_generation", "text", True),
+            ("original_installation", "jsonb", False),
+        }
+        <= set(_columns(connection, "local_platforms"))
+    )
+    _require(
+        _columns(connection, "local_journal_pins")
+        == [
+            ("deployment_id", "text", True),
+            ("environment_id", "text", True),
+            ("recovery_generation", "text", True),
+            ("record", "jsonb", True),
+        ]
+    )
+    for name in (ledger_name, CHECKSUMS, PROVENANCE):
+        _require(
+            connection.execute(
+                "SELECT has_table_privilege(%s,%s,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),"
+                "has_any_column_privilege(%s,%s,'SELECT,INSERT,UPDATE,REFERENCES')",
+                (runtime, "aep." + name, runtime, "aep." + name),
+            ).fetchone()
+            == (False, False)
+        )
+        _require(
+            connection.execute(
+                "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace, "
+                "LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) a "
+                "WHERE n.nspname='aep' AND c.relname=%s AND a.grantee=0",
+                (name,),
+            ).fetchone()
+            == (0,)
+        )
+        _require(
+            connection.execute(
+                "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
+                "JOIN pg_attribute col ON col.attrelid=c.oid, LATERAL aclexplode(col.attacl) a "
+                "WHERE n.nspname='aep' AND c.relname=%s AND col.attnum>0 "
+                "AND NOT col.attisdropped AND a.grantee=0",
+                (name,),
+            ).fetchone()
+            == (0,)
+        )
+    ledger = sql.Identifier("aep", ledger_name)
+    _require(
+        connection.execute(
+            sql.SQL("SELECT version FROM {} ORDER BY version").format(ledger)
+        ).fetchall()
+        == [(unit["version"],) for unit in projection["units"]]
+    )
+    _require(
+        connection.execute(
+            "SELECT version,checksum FROM aep.application_migration_checksums ORDER BY version"
+        ).fetchall()
+        == [(unit["version"], unit["checksum"]) for unit in projection["units"]]
+    )
+    _require(
+        connection.execute("SELECT singleton,origin FROM aep.application_schema_origin").fetchall()
+        == [(True, projection["origin"])]
+    )
+    # tgtype bits: ROW=1, BEFORE=2, INSERT=4, DELETE=8, UPDATE=16, TRUNCATE=32.
+    _guard(connection, "local_platforms", "original_installation", "local_original_guard", 31)
+    _guard(connection, "local_journal_pins", "original_installation", "local_original_guard", 7)
+    for name in (CHECKSUMS, PROVENANCE):
+        _guard(connection, name, "immutable_schema_origin", "immutable_schema_origin", 62)
+
+
+def create_schema(connection, binding, projection):
+    """Single fresh transaction only; no existing-schema path or internal commit."""
+    _require(connection.info.transaction_status == TransactionStatus.INTRANS)
+    require_absent(connection)
+    runtime = sql.Identifier(binding["runtime_role"])
+    ledger = sql.Identifier("aep", binding["migration_ledger"].split(".")[-1])
+    connection.execute("CREATE SCHEMA aep")
+    connection.execute("REVOKE ALL ON SCHEMA public FROM PUBLIC")
+    connection.execute("REVOKE ALL ON SCHEMA aep FROM PUBLIC")
+    connection.execute(sql.SQL("GRANT USAGE ON SCHEMA aep TO {}").format(runtime))
+    connection.execute(
+        sql.SQL(
+            "CREATE TABLE {} (version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
+        ).format(ledger)
+    )
+    migrate_application(connection, ledger, binding["runtime_role"])
+    connection.execute(
+        "CREATE TABLE aep.application_migration_checksums ("
+        "version integer PRIMARY KEY CHECK(version BETWEEN 1 AND 53), "
+        "checksum text NOT NULL CHECK(checksum ~ '^[a-f0-9]{64}$'))"
+    )
+    connection.execute(
+        "CREATE TABLE aep.application_schema_origin ("
+        "singleton boolean PRIMARY KEY CHECK(singleton), origin jsonb NOT NULL "
+        "CHECK(jsonb_typeof(origin)='object' AND octet_length(origin::text)<=16384))"
+    )
+    with connection.cursor() as cursor:
+        cursor.executemany(
+            "INSERT INTO aep.application_migration_checksums VALUES (%s,%s)",
+            [(unit["version"], unit["checksum"]) for unit in projection["units"]],
+        )
+    connection.execute(
+        "INSERT INTO aep.application_schema_origin VALUES (true,%s)", (Jsonb(projection["origin"]),)
+    )
+    connection.execute("""CREATE FUNCTION aep.immutable_schema_origin() RETURNS trigger
+      LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+      BEGIN RAISE EXCEPTION 'Immutable schema provenance'; END $$""")
+    connection.execute("REVOKE ALL ON FUNCTION aep.immutable_schema_origin() FROM PUBLIC")
+    for name in (CHECKSUMS, PROVENANCE):
+        connection.execute(
+            sql.SQL("REVOKE ALL ON {} FROM PUBLIC, {}").format(sql.Identifier("aep", name), runtime)
+        )
+        connection.execute(
+            sql.SQL(
+                "CREATE TRIGGER immutable_schema_origin BEFORE INSERT OR UPDATE "
+                "OR DELETE OR TRUNCATE ON {} FOR EACH STATEMENT "
+                "EXECUTE FUNCTION aep.immutable_schema_origin()"
+            ).format(sql.Identifier("aep", name))
+        )
+    verify_schema(connection, binding, projection)

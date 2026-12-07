@@ -19,7 +19,7 @@ Migration callables have one private signature: connection, ledger, runtime role
 Historical fixtures patch the defining module resolved from the inventory;
 there are no dispatcher compatibility aliases. The inventory is included in
 ordinary wheels and source distributions without importing migration code during
-the build. Later schema execution must use this same database owner.
+the build. Fresh schema execution uses this same database owner.
 
 ## Artifact production and authentication
 
@@ -94,8 +94,9 @@ actual captured imports, ambient package shadowing, captured drift, cancellation
 spawn failures, malformed/oversized replies and retained cleanup. Historical
 migration regressions and ordinary wheel smoke remain required checks.
 
-The next schema operation needs separate fresh-only authority, exact provenance
-and postcondition checks, one acknowledged dispatch permission and fresh readback
-after an ambiguous commit. No automatic resend follows a dispatched observation.
-The original anchor must verify completed schema authority and fresh SQL state.
+The separate [schema operation](installation-schema-initialization.md) requires
+fresh-only authority, exact provenance and postcondition checks, one acknowledged
+dispatch permission and fresh readback after an ambiguous commit. No automatic
+resend follows a dispatched observation. The original anchor verifies completed
+schema authority and fresh SQL state.
 FEAT-017, S024 and combined installation acceptance remain open.

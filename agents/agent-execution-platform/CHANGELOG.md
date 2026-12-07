@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Compose authenticated fresh application-schema creation before original anchor
+  initialization, with separate custodian authority, retained one-use dispatch,
+  exact migration checksums/provenance and fresh catalog verification. Dispatched
+  operations reconcile read-only and never resend creation after rollback.
+
 - Add a canonical application migration inventory and deterministic sidecar for
   ordinary wheels. A private preparation owner authenticates exact release
   artifact instances, captures the complete first-party package and describes

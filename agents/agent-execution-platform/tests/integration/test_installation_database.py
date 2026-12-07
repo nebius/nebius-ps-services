@@ -9,11 +9,13 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import os
 import threading
 from pathlib import Path
 
 import psycopg
 import pytest
+from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
 from tests.fixtures.foundation import protected_file
 from tests.fixtures.installation_database import (
@@ -29,19 +31,23 @@ from tests.unit.test_installation_preview import (
     current_package_resources as current_package_resources,
 )
 
-from ai_support.contracts import canonical_json
+from ai_support.contracts import canonical_json, strict_json
 from ai_support.deployment_control import installation_database
 from ai_support.deployment_control.installation_database import (
     InstallationDatabaseError,
     initialize_original_database,
 )
-from ai_support.local_operators.journal import InstallationLocator
+from ai_support.local_operators.journal import InstallationLocator, digest
 
 pytestmark = pytest.mark.local_network
 
 
 @pytest.fixture
 def trial(tmp_path, monkeypatch, record_property, request):
+    wheel_path = os.environ.get("AEP_TEST_MIGRATION_WHEEL")
+    if not wheel_path:
+        pytest.skip("Explicit ordinary application wheel required")
+    wheel = Path(wheel_path).resolve(strict=True).read_bytes()
     tools = request.getfixturevalue("verifier")
     request.getfixturevalue("package_resources")
     storage = request.getfixturevalue("objects")
@@ -50,7 +56,9 @@ def trial(tmp_path, monkeypatch, record_property, request):
     )
     with (
         observed_database_children(monkeypatch),
-        original_database_fixture(tmp_path, storage, monkeypatch, record_property, tools) as value,
+        original_database_fixture(
+            tmp_path, storage, monkeypatch, record_property, tools, application_wheel=wheel
+        ) as value,
     ):
         yield value
 
@@ -87,6 +95,44 @@ def verify_complete(trial, root, result):
     locator = InstallationLocator((root / "journal-installation.json").read_bytes())
     trial.journal.observed_journal(root, locator)
     origin = trial.expected_origin(locator.values())
+    manifest = strict_json(trial.migration_manifest)
+    expected_schema_origin = {
+        "format": "aep.installation-schema-origin.v1",
+        "authority_sha256": digest(canonical_json(trial.schema_authority)),
+        "database_origin_sha256": digest(canonical_json(origin)),
+        **{
+            key: trial.schema_authority[key]
+            for key in (
+                "operation_id",
+                "release_manifest_sha256",
+                "migration_artifact_id",
+                "migration_manifest_sha256",
+                "wheel_artifact_id",
+                "wheel_sha256",
+            )
+        },
+        "package_files_sha256": digest(canonical_json(manifest["files"])),
+        "runtime_lock_sha256": manifest["runtime_lock_sha256"],
+        "target_version": 53,
+        "postconditions_version": 1,
+    }
+    assert trial.database.observe("SELECT singleton,origin FROM aep.application_schema_origin") == [
+        (True, expected_schema_origin)
+    ]
+    assert trial.database.observe(
+        "SELECT version,checksum FROM aep.application_migration_checksums ORDER BY version"
+    ) == [(unit["version"], unit["checksum"]) for unit in manifest["units"]]
+    ledger = sql.Identifier("aep", trial.binding["migration_ledger"].split(".")[-1])
+    assert trial.database.observe(
+        sql.SQL("SELECT version FROM {} ORDER BY version").format(ledger).as_string()
+    ) == [(i,) for i in range(1, 54)]
+    schema_versions = trial.schema_versions()
+    assert len(schema_versions) == 3 and {v[1]["phase"] for v in schema_versions} == {
+        "prepared",
+        "sql_dispatched",
+        "complete",
+    }
+    assert all(v[1]["schema"]["origin"] == expected_schema_origin for v in schema_versions)
     pin = {"pin": trial.journal.planned_pin, "installation": locator.values()}
     rows = trial.rows()
     anchor = json.loads(rows["local_platforms"][0][0])
@@ -125,11 +171,17 @@ def verify_complete(trial, root, result):
 
 def test_real_chain_creates_only_original_pair_and_exact_replay(trial):
     root = trial.provision()
+    assert trial.schema_absent()
     first = run(trial, root)
     before = verify_complete(trial, root, first)
     assert run(trial, root) == first
     assert verify_complete(trial, root, first) == before
     assert len(db_puts(trial)) == 3
+    for domain in ("knowledge_db", "memory_db"):
+        assert (
+            trial.database.observe("SELECT 1 FROM pg_namespace WHERE nspname='aep'", domain=domain)
+            == []
+        )
 
 
 def test_two_independent_roots_share_one_actual_original_pair(trial):
@@ -190,28 +242,46 @@ def test_contradictory_custodian_input_refuses_before_any_effect(trial, fault):
         authority["extra"] = True
     root = trial.provision(authority=authority)
     refused(trial, root)
-    assert all(not rows for rows in trial.rows().values())
+    assert trial.schema_absent()
     assert not trial.versions() and not trial.journal.pin_posts() and trial.journal.git.pushes == 0
 
 
 def test_wrong_database_password_never_consumes_sql_dispatch(trial):
     root = trial.provision(password=b"synthetic-wrong-password")
     refused(trial, root)
-    assert all(not rows for rows in trial.rows().values())
+    assert trial.schema_absent()
     assert {row[1]["phase"] for row in trial.versions()} <= {"prepared"}
     assert not any(row.phase == "sql_dispatched" for row in db_puts(trial))
 
 
 def test_actual_sql_rollback_consumes_dispatch_and_is_never_resent(trial):
     root = trial.provision()
-    with trial.database.connect() as connection:
-        connection.execute(
-            "CREATE FUNCTION aep.fixture_reject_pin() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'declared rollback'; END $$"
-        )
-        connection.execute(
-            "CREATE TRIGGER fixture_reject_pin BEFORE INSERT ON aep.local_journal_pins FOR EACH ROW EXECUTE FUNCTION aep.fixture_reject_pin()"
-        )
+    injected = False
+
+    def inject_after_schema(request, response):
+        nonlocal injected
+        if (
+            request.key == trial.schema_witness_key
+            and request.method == "PUT"
+            and request.phase == "complete"
+        ):
+            assert response.status == 200 and not injected
+            # Declared negative anchor trial: product creates the schema first,
+            # then the fixture injects a rejecting trigger before anchor dispatch.
+            with trial.database.connect() as connection:
+                connection.execute(
+                    "CREATE FUNCTION aep.fixture_reject_pin() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'declared rollback'; END $$"
+                )
+                connection.execute(
+                    "CREATE TRIGGER fixture_reject_pin BEFORE INSERT ON aep.local_journal_pins FOR EACH ROW EXECUTE FUNCTION aep.fixture_reject_pin()"
+                )
+            injected = True
+        return response
+
+    trial.journal.witness_peer.after_response = inject_after_schema
     refused(trial, root)
+    assert injected
+    trial.journal.witness_peer.after_response = None
     assert all(not rows for rows in trial.rows().values())
     assert {row[1]["phase"] for row in trial.versions()} == {"prepared", "sql_dispatched"}
     with trial.database.connect() as connection:
@@ -253,8 +323,9 @@ def test_lost_actual_witness_write_reply_reconciles_without_resend(trial, phase)
     assert trial.versions() == before
 
 
-def test_lost_actual_commit_reply_uses_fresh_readback_and_never_resends(trial):
-    with CommitReplyProxy(trial.database) as proxy:
+@pytest.mark.parametrize("operation", ["schema", "anchor"])
+def test_lost_actual_commit_reply_uses_fresh_readback_and_never_resends(trial, operation):
+    with CommitReplyProxy(trial.database, operation=operation) as proxy:
         # Explicit endpoint selection precedes writing the custodian original.
         trial.authority["target"]["port"] = proxy.port
         root = trial.provision()
@@ -358,7 +429,7 @@ def test_replaced_namespace_after_journal_creation_prevents_database_dispatch(tr
     refused(trial, root)
     assert replacement_applied
     assert target.objects[namespace_path]["metadata"]["uid"] == replacement_uid
-    assert not trial.versions() and all(not rows for rows in trial.rows().values())
+    assert not trial.versions() and trial.schema_absent()
 
 
 def test_exact_database_witness_version_unavailable_refuses_readback(trial):
@@ -470,7 +541,7 @@ def test_changed_authority_during_actual_verification_never_reaches_sql(trial):
 
     peer.after_response = mutate
     refused(trial, root)
-    assert changed and not trial.versions() and all(not rows for rows in trial.rows().values())
+    assert changed and not trial.versions() and trial.schema_absent()
 
 
 def test_partial_local_journal_locator_is_not_overwritten_or_adopted(trial):
@@ -478,4 +549,59 @@ def test_partial_local_journal_locator_is_not_overwritten_or_adopted(trial):
     protected_file(root / "journal-installation.json", b"{partial")
     refused(trial, root)
     assert (root / "journal-installation.json").read_bytes() == b"{partial"
-    assert not trial.versions() and all(not rows for rows in trial.rows().values())
+    assert not trial.versions() and trial.schema_absent()
+
+
+def test_lost_schema_dispatch_ack_never_sends_creation(trial):
+    root = trial.provision()
+    dropped = False
+
+    def lose(request, response):
+        nonlocal dropped
+        if (
+            request.key == trial.schema_witness_key
+            and request.method == "PUT"
+            and request.phase == "sql_dispatched"
+            and not dropped
+        ):
+            assert response.status == 200
+            dropped = True
+            return False
+        return response
+
+    trial.journal.witness_peer.after_response = lose
+    refused(trial, root)
+    assert dropped and trial.schema_absent() and not trial.versions()
+    before = trial.schema_versions()
+    assert len(before) == 2 and {v[1]["phase"] for v in before} == {"prepared", "sql_dispatched"}
+    trial.journal.witness_peer.after_response = None
+    refused(trial, root)
+    assert trial.schema_absent() and trial.schema_versions() == before and not trial.versions()
+
+
+def test_actual_schema_ddl_rollback_never_retries_after_fault_removed(trial):
+    # Explicit negative fixture: reject one product-owned DDL statement near
+    # transaction completion. No application schema/table is created by setup.
+    options = conninfo_to_dict(trial.database.admin_url)
+    options["dbname"] = "application_db"
+    with psycopg.connect(**options) as connection:
+        connection.execute("""CREATE FUNCTION public.fixture_schema_failure() RETURNS event_trigger
+          LANGUAGE plpgsql AS $$ BEGIN
+          IF EXISTS(SELECT 1 FROM pg_event_trigger_ddl_commands()
+                    WHERE object_identity='aep.application_schema_origin') THEN
+            RAISE EXCEPTION 'declared schema rollback';
+          END IF; END $$""")
+        connection.execute(
+            "CREATE EVENT TRIGGER fixture_schema_failure ON ddl_command_end WHEN TAG IN ('CREATE TABLE') EXECUTE FUNCTION public.fixture_schema_failure()"
+        )
+    assert trial.schema_absent()
+    root = trial.provision()
+    refused(trial, root)
+    assert trial.schema_absent() and not trial.versions()
+    before = trial.schema_versions()
+    assert len(before) == 2 and {v[1]["phase"] for v in before} == {"prepared", "sql_dispatched"}
+    with psycopg.connect(**options) as connection:
+        connection.execute("DROP EVENT TRIGGER fixture_schema_failure")
+        connection.execute("DROP FUNCTION public.fixture_schema_failure()")
+    refused(trial, root)
+    assert trial.schema_absent() and trial.schema_versions() == before and not trial.versions()

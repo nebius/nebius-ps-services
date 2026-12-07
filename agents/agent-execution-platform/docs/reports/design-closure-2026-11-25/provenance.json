@@ -1414,8 +1414,8 @@
     },
     {
       "active": "contracts/behavior/product-installation.md",
-      "origin": "Selected combined installation contract; private original reservation, journal and database producers verified in source and ordinary installed local trials. Operational custodian, retention, recovery and combined installation qualification remain open.",
-      "active_sha256": "c522c5fb0f4a4dbe47e5747e7c5ee43769faee36fc8d333b22dc832d7aed3018"
+      "origin": "Selected combined installation contract; private original reservation, journal, authenticated fresh schema and database producers verified in source and ordinary installed local trials. Operational custodian, retention, recovery, enrollment and combined installation qualification remain open.",
+      "active_sha256": "ca1cacda2bddea50e8d18710248edc08b655e174c25c2f1926b60c02f995dde2"
     },
     {
       "active": "contracts/research/product-installation-2026-12-05.md",
@@ -1634,7 +1634,7 @@
     ]
   },
   "canonical_pair": {
-    "docs/design.md": "76b00f5e3b8fc9c6848b523a7c4780ecfb35917cdfa5fec89455049aa6c66851",
+    "docs/design.md": "41e3a76d2f129793de346f014168ddc7f8be2efd00627ddbb48396c246d84c9d",
     "docs/requirements.md": "005fb8be49aa518bc9dacb0ffab324392630d7dc9a81beb2d5a6e4369701c9b2"
   }
 }

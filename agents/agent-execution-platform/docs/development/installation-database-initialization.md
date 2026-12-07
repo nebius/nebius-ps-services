@@ -2,22 +2,24 @@
 
 The private deployment lifecycle entry point
 `installation_database.initialize_original_database` composes original reservation
-and journal creation with one atomic application-database initialization. It
-creates the platform anchor and attaches the exact original journal in the same
-transaction. Source and ordinary installed-package trials pass at the local
-verification boundary below. It has no public command or HTTP route and grants
+and journal creation with fresh application schema initialization, followed by
+one atomic anchor transaction. It creates the platform anchor and attaches the
+exact original journal in that transaction. Schema and anchor creation have
+separate retained dispatch permissions. It has no public command or HTTP route and grants
 no enrollment, configuration activation, recovery or admission opening.
 
 ## Original custody and connection
 
 The same entrusted installation/recovery custodian independently retains the
 existing [issuer](installation-issuer.md) and
-[journal](installation-journal-initialization.md) originals, plus three fixed
+[journal](installation-journal-initialization.md) originals, plus four fixed
 protected files in the environment custody directory:
 
 - `database-authority.json`: closed canonical original database authority.
 - `database-ca.pem`: the exact approved PostgreSQL trust root bytes.
 - `database-password`: the credential for the approved migration secret reference.
+- `application-schema-authority.json`: separate fresh-schema authority binding
+  the exact database authority, signed release, migration sidecar and wheel.
 
 The authority format is `aep.installation-database-authority.v1`. Its exact fields
 are `format`, `original_authority_sha256`, `journal_authority_sha256`, `identity`,
@@ -46,8 +48,11 @@ the binary Psycopg implementation and libpq 18.x before opening a connection.
 The initializer invokes the actual journal initializer, including its original
 reservation issuer. Supplied locators or constructed observations cannot grant
 database creation. Fresh original target, pin and exact genesis observations
-precede the first SQL dispatch. Its initial current journal head must still be
-that original genesis.
+precede creation. Its initial current journal head must still be that original
+genesis. The [fresh-schema owner](installation-schema-initialization.md) first
+authenticates the ordinary wheel and sidecar, creates all 53 application
+migrations, and independently verifies their checksums and provenance. It
+requires an absent schema and cannot adopt a development database.
 
 A separate deterministic record under the existing independent witness binds
 the exact authority, database target, original target and journal identities.
@@ -57,17 +62,20 @@ attempt. Missing state, restored local files, historical reads and ambiguous
 conditional writes never grant another attempt. Existing independent retention
 and conditional-write qualification requirements still apply.
 
-A read-only preflight checks the database, schema ownership and migration 53
-before consuming dispatch permission. The initializer does not run migrations.
-The creation transaction takes the existing platform
-advisory lock, requires both rows absent, then creates the unenrolled zero-state
+A read-only preflight checks the database and exact completed schema before
+consuming anchor dispatch permission. Every anchor SQL transaction first takes
+the foundation migration advisory lock and verifies the complete schema
+projection, then takes the existing platform advisory lock. Creation requires
+both rows absent, then creates the unenrolled zero-state
 platform anchor with immutable original provenance and its exact journal pin
 attachment. It commits both or neither. Existing component-level anchors without
 that provenance cannot be adopted as original installations.
 
 ## Interrupted outcomes and replay
 
-After dispatch, reconciliation only reads. Both rows must match the planned
+After each owner's dispatch, its reconciliation only reads. A complete schema
+witness and fresh SQL verification remain prerequisites for every anchor SQL
+attempt. Both anchor rows must match the planned
 immutable provenance and attachment; progressed enrollment, epoch, sequence and
 head values are preserved. A lost COMMIT response can be resolved by observing
 that exact pair. Killing a child does not establish whether COMMIT happened.
@@ -102,17 +110,18 @@ own concrete owners and must not be discarded or replaced by a success result.
 
 ## Qualification boundary
 
-The same 46 cases pass from source and ordinary installed packages: 24 full
-producer compositions and 22 SQL cases. They use real TLS PostgreSQL, the actual
+Full producer compositions use real TLS PostgreSQL, the actual signed
 journal/issuer chain, authenticated HTTPS fixtures and conditional versioned
-storage. Setup supplies schema and custodian roots without precreating the SQL
-rows whose creation is under test. Cases cover atomicity, contention, connection
+storage. Setup supplies roles, databases, TLS and custodian roots, leaving all
+application schema and anchor creation to the product. Separate SQL component
+tests explicitly establish synthetic schema prerequisites. Cases cover atomicity, contention, connection
 isolation, original identity changes, lost replies, cancellation, restored/partial
 state and preservation of progressed anchors.
 
-Frozen inputs remain unchanged. Independent postflight verifies cleanup of
-recorded children, listeners, containers, volumes and protected credential
-workspaces. Earlier failed trials remain separate evidence. Synthetic progressed
+Trials freeze their inputs and record source versus ordinary installed-package
+origins separately. Cleanup checks cover recorded children, listeners,
+containers, volumes and protected credential workspaces. Earlier failed trials
+remain separate evidence. Synthetic progressed
 head state in replay fixtures tests preservation and reconciliation; it does not
 prove authentication, enrollment or genuine journal history.
 
