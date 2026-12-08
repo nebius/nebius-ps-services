@@ -13,8 +13,11 @@ export const MAX_MANIFEST_BYTES = 1024 * 1024;
 export const MAX_INSTALL_BODY_BYTES = 2 * MAX_MANIFEST_BYTES;
 export type ExtensionPackage = components["schemas"]["ExtensionPackage"];
 export type Installation = components["schemas"]["ExtensionInstallation"];
+export type QualificationEvidence =
+  components["schemas"]["ExtensionQualificationEvidence"];
 type InstallRequest = components["schemas"]["ExtensionInstallRequest"];
 type Lifecycle = components["schemas"]["ExtensionLifecycleCommand"];
+type RevisionCommand = components["schemas"]["ExtensionRevisionCommand"];
 type Page = components["schemas"]["ExtensionInstallationPage"];
 type ScopeView = components["schemas"]["ExtensionScopeView"];
 export type ToolsScope = Readonly<{
@@ -25,7 +28,7 @@ export type ToolsScope = Readonly<{
 export type ExtensionCommand = Readonly<{
   scope: ToolsScope;
   path: string;
-  body: InstallRequest | Lifecycle;
+  body: InstallRequest | Lifecycle | RevisionCommand;
   action: ExtensionAttempt["action"];
   installationId: string | null;
   expectedRevision: number;
@@ -47,6 +50,10 @@ const compile = <T>(name: string) =>
 const packageValidator = compile<ExtensionPackage>("ExtensionPackage");
 const requestValidator = compile<InstallRequest>("ExtensionInstallRequest");
 const lifecycleValidator = compile<Lifecycle>("ExtensionLifecycleCommand");
+const revisionValidator = compile<RevisionCommand>("ExtensionRevisionCommand");
+const evidenceValidator = compile<QualificationEvidence>(
+  "ExtensionQualificationEvidence",
+);
 const installationValidator = compile<Installation>("ExtensionInstallation");
 const pageValidator = compile<Page>("ExtensionInstallationPage");
 const scopeValidator = compile<ScopeView>("ExtensionScopeView");
@@ -300,6 +307,8 @@ export function installation(
       "uploaded",
       "validating",
       "validated",
+      "testing",
+      "ready_to_activate",
       "validation_failed",
       "configuration_required",
       "policy_denied",
@@ -309,14 +318,62 @@ export function installation(
     ].includes(value.state) ||
     !["skill", "plugin"].includes(value.kind) ||
     value.source.kind !== "upload" ||
-    value.bundle_digest !== null ||
-    value.evidence_ids.length !== 0 ||
+    (value.bundle_digest === null
+      ? value.evidence_ids.length !== 0
+      : !["ready_to_activate", "disabled", "removed"].includes(value.state) ||
+        value.bundle_digest !== value.source.digest ||
+        value.package_digest === null ||
+        value.component_ids.length === 0 ||
+        value.evidence_ids.length !== 1 ||
+        !opaqueIdentity(value.evidence_ids[0]!)) ||
     value.access.execution_profile_id !== "instruction-only-v1" ||
     value.access.credential_connection_ids.length !== 0 ||
     value.access.destination_binding_ids.length !== 0
   )
     throw new Error("Invalid instruction-only installation response.");
   return freeze(value);
+}
+export function qualificationEvidence(
+  value: unknown,
+  scope: ToolsScope,
+  record: Installation,
+  evidenceId: string,
+): QualificationEvidence {
+  installation(record, scope);
+  if (
+    !evidenceValidator(value) ||
+    record.bundle_digest === null ||
+    record.evidence_ids.length !== 1 ||
+    record.evidence_ids[0] !== evidenceId ||
+    value.evidence_id !== evidenceId ||
+    value.tenant_id !== scope.tenant ||
+    value.application_project_id !== scope.project ||
+    value.installation_id !== record.installation_id ||
+    value.package_digest !== record.package_digest ||
+    value.bundle_digest !== record.bundle_digest ||
+    value.bundle_digest !== record.source.digest ||
+    value.policy_revision !== record.policy_revision ||
+    !revision(value.validated_revision, 1) ||
+    !revision(value.testing_revision, 1) ||
+    !revision(value.qualified_revision, 1) ||
+    value.testing_revision !== value.validated_revision + 1 ||
+    value.qualified_revision !== value.testing_revision + 1 ||
+    value.qualified_revision > record.revision ||
+    (record.state === "ready_to_activate" &&
+      value.qualified_revision !== record.revision) ||
+    value.skill_count !== record.component_ids.length ||
+    value.file_count < value.skill_count
+  )
+    throw new Error("Invalid instruction-only qualification evidence.");
+  return freeze(value);
+}
+export function evidencePath(scope: ToolsScope, record: Installation): string {
+  installation(record, scope);
+  if (record.bundle_digest === null || record.evidence_ids.length !== 1)
+    throw new Error(
+      "Refresh the candidate before reading qualification evidence.",
+    );
+  return `${toolsPath(scope, record.installation_id)}/evidence/${segment(record.evidence_ids[0]!)}`;
 }
 export function installationPage(value: unknown, scope: ToolsScope): Page {
   if (!pageValidator(value) || !revision(value.scope_revision))
@@ -432,6 +489,7 @@ export function lifecycleCommand(
         ? [
             "uploaded",
             "validated",
+            "ready_to_activate",
             "validation_failed",
             "configuration_required",
             "policy_denied",
@@ -440,6 +498,7 @@ export function lifecycleCommand(
         : [
             "uploaded",
             "validated",
+            "ready_to_activate",
             "validation_failed",
             "configuration_required",
             "policy_denied",
@@ -456,6 +515,29 @@ export function lifecycleCommand(
     throw new Error("Invalid installation revision.");
   return command(scope, action, body, record);
 }
+export function testCommand(
+  scope: ToolsScope,
+  record: Installation,
+): ExtensionCommand {
+  installation(record, scope);
+  if (
+    record.state !== "validated" ||
+    record.package_digest === null ||
+    record.revision >= Number.MAX_SAFE_INTEGER - 1 ||
+    record.scope_revision >= Number.MAX_SAFE_INTEGER - 1
+  )
+    throw new Error(
+      "Refresh a structurally validated candidate before testing.",
+    );
+  const body: RevisionCommand = {
+    expected_revision: record.revision,
+    package_digest: record.package_digest,
+    policy_revision: record.policy_revision,
+  };
+  if (!revisionValidator(body))
+    throw new Error("Invalid qualification revision.");
+  return command(scope, "test", body, record);
+}
 export function commandReceipt(
   response: ResponseResult<unknown>,
   original: ExtensionCommand,
@@ -468,13 +550,15 @@ export function commandReceipt(
   const expectedState = {
     install: "uploaded",
     validate: "validating",
+    test: "testing",
     disable: "disabled",
     remove: "removed",
   }[original.action];
   const expectedRevision =
     original.action === "install" ? 1 : original.expectedRevision + 1;
   if (
-    result.reason_code !== null ||
+    result.reason_code !==
+      (original.action === "test" ? "instruction_only_testing" : null) ||
     response.status !== (original.action === "install" ? 201 : 202) ||
     response.actions.location !==
       toolsPath(original.scope, result.installation_id) ||
@@ -521,5 +605,13 @@ export function commandReceipt(
   ) {
     throw new Error("The installation receipt identity changed.");
   }
+  if (
+    original.action === "disable" || original.action === "remove"
+      ? result.bundle_digest !== original.previous!.bundle_digest ||
+        canonicalJSON(result.evidence_ids) !==
+          canonicalJSON(original.previous!.evidence_ids)
+      : result.bundle_digest !== null || result.evidence_ids.length !== 0
+  )
+    throw new Error("The installation receipt qualification identity changed.");
   return result;
 }

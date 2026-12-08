@@ -2443,6 +2443,16 @@
       "permission_match": "all"
     },
     {
+      "path": "/v1/tenants/{tenant_id}/foundation/{id}/evidence/{evidence_id}",
+      "method": "get",
+      "operation_id": "get_tenant_extension_qualification_evidence",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.tools.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
       "path": "/v1/tenants/{tenant_id}/foundation/{id}/validate",
       "method": "post",
       "operation_id": "validate_tenant_extension",
@@ -2558,6 +2568,16 @@
       "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}",
       "method": "get",
       "operation_id": "get_project_extension",
+      "scope": "project",
+      "permissions": [
+        "project.tools.read"
+      ],
+      "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}/evidence/{evidence_id}",
+      "method": "get",
+      "operation_id": "get_project_extension_qualification_evidence",
       "scope": "project",
       "permissions": [
         "project.tools.read"

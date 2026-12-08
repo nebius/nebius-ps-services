@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- Add explicit instruction-only qualification of retained extension ZIPs, scoped
+  historical evidence and project Tools test/refresh/evidence controls. Preserve
+  original receipt identities, current permission checks, exact custody and
+  physical cleanup ownership. Migration 55 and fresh-schema postconditions 5 bind
+  immutable claims and observations without changing migrations 1–54. Fresh-schema
+  verification rejects changed or additional qualification scope policies. Activation,
+  runtime execution and effective publication remain unavailable.
+- Install JSON Schema format dependencies so declared date-time validation runs
+  in ordinary application environments as well as browser contracts.
 - Add inert uploaded-extension candidates at the existing project Tools and tenant
   Foundation APIs, with separate external manifests, structural validation and
   scoped revision receipts. The project Tools UI supports explicit manifest

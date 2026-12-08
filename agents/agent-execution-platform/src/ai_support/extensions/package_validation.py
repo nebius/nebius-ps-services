@@ -305,6 +305,44 @@ def _content(archive: bytes, member: _Member, remaining: int) -> bytes:
     return bytes(output)
 
 
+def _manifest(manifest_bytes: bytes) -> tuple[dict, bytes]:
+    _require(type(manifest_bytes) is bytes, "input")
+    _require(len(manifest_bytes) <= _MANIFEST_BYTES, "input_limit")
+    try:
+        manifest = strict_json(manifest_bytes, max_bytes=_MANIFEST_BYTES)
+        ContractRegistry().validate("ExtensionPackage", manifest)
+        _require(type(manifest["schema_version"]) is int, "manifest")
+        encoded = canonical_json(manifest)
+    except (ValueError, TypeError, UnicodeError, RecursionError):
+        raise ValueError("extension_manifest") from None
+    _metadata(manifest)
+    return manifest, encoded
+
+
+def project_instruction_inventory(
+    manifest_bytes: bytes, file_sizes: list[int], carrier_digest: str
+) -> tuple[list[dict], list[str]]:
+    """Reconstruct the manifest-bound projection, never qualification authority.
+
+    The caller must compare its digests with independent byte inspection. Sizes
+    arrive in path order from that bounded inspection; raw bodies stay in the child.
+    """
+    manifest, encoded = _manifest(manifest_bytes)
+    _require(encoded == manifest_bytes, "manifest")
+    inventory, order = _inventory(manifest, carrier_digest)
+    _require(type(file_sizes) is list and len(file_sizes) == len(inventory), "inventory")
+    _require(
+        all(type(size) is int and 0 <= size <= _FILE_BYTES for size in file_sizes)
+        and sum(file_sizes) <= _EXPANDED_BYTES,
+        "file_limit",
+    )
+    files = [
+        {"path": path, "skill_id": inventory[path][0], "sha256": inventory[path][1], "size": size}
+        for path, size in zip(sorted(inventory), file_sizes, strict=True)
+    ]
+    return files, list(order)
+
+
 def inspect_upload_package(
     manifest_bytes: bytes, archive_bytes: bytes
 ) -> InspectedExtensionPackage:
@@ -316,14 +354,7 @@ def inspect_upload_package(
     _require(
         len(manifest_bytes) <= _MANIFEST_BYTES and len(archive_bytes) <= _ZIP_BYTES, "input_limit"
     )
-    try:
-        manifest = strict_json(manifest_bytes, max_bytes=_MANIFEST_BYTES)
-        ContractRegistry().validate("ExtensionPackage", manifest)
-        _require(type(manifest["schema_version"]) is int, "manifest")
-        encoded = canonical_json(manifest)
-    except (ValueError, TypeError, UnicodeError, RecursionError):
-        raise ValueError("extension_manifest") from None
-    _metadata(manifest)
+    manifest, encoded = _manifest(manifest_bytes)
     digest = hashlib.sha256(archive_bytes).hexdigest()
     inventory, order = _inventory(manifest, digest)
     members = _members(archive_bytes)

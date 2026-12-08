@@ -68,5 +68,29 @@
     "external_effects": "domain-owner-only"
   },
   "workspace_contract": "behavior/workspace-tools-and-sandboxes.md",
-  "workspace_selection": "Restricting configuration over project installations: explicit agent/workspace/attachment intersection, reviewed complete dependency closure, current principal eligibility and immutable WorkspaceCapabilityBinding. Edition 1.41 minimum authoring/start wires are materialized; runtime qualification remains not-run. Agent creation uses AgentToolSetupContext and existing project installation receipts without creating a workspace."
+  "workspace_selection": "Restricting configuration over project installations: explicit agent/workspace/attachment intersection, reviewed complete dependency closure, current principal eligibility and immutable WorkspaceCapabilityBinding. Edition 1.41 minimum authoring/start wires are materialized; runtime qualification remains not-run. Agent creation uses AgentToolSetupContext and existing project installation receipts without creating a workspace.",
+  "instruction_only_qualification": {
+    "profile": "instruction-only-v1",
+    "scope": "instruction-only-content-qualification",
+    "bundle": "exact retained immutable ZIP; no transformation or extra object",
+    "package_digest": "canonical external-manifest SHA-256",
+    "bundle_digest": "server-reobserved raw ZIP SHA-256",
+    "test_seconds": 300,
+    "success_state": "ready_to_activate",
+    "qualified_for_runtime": false,
+    "evidence": "immutable scoped installation/revision/custody/policy/inventory/order join; historical, not current retention",
+    "checks": [
+      "carrier_custody",
+      "archive_structure",
+      "complete_inventory",
+      "instruction_text",
+      "entrypoints",
+      "dependency_order"
+    ],
+    "not_applicable_checks": [
+      "mcp_discovery",
+      "script_execution",
+      "hook_events"
+    ]
+  }
 }

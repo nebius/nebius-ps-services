@@ -55,6 +55,59 @@ def test_pristine_schema_allows_anchor_preflight(schema, tmp_path):
 
 
 @pytest.mark.parametrize(
+    "table", ["extension_qualification_claims", "extension_qualification_observations"]
+)
+@pytest.mark.parametrize(
+    "fault",
+    ["predicates", "using", "check", "extra", "name", "command", "roles", "restrictive", "missing"],
+)
+def test_qualification_policy_drift_blocks_anchor(schema, tmp_path, table, fault):
+    database, payload = schema
+    relation = sql.Identifier("aep", table)
+    # Declared privileged catalog fault after fresh product schema creation.
+    with database.connect() as connection:
+        if fault in {"predicates", "using", "check"}:
+            clause = {
+                "predicates": "USING (true) WITH CHECK (true)",
+                "using": "USING (true)",
+                "check": "WITH CHECK (true)",
+            }[fault]
+            connection.execute(
+                sql.SQL("ALTER POLICY owned ON {} {}").format(relation, sql.SQL(clause))
+            )
+        elif fault == "extra":
+            connection.execute(
+                sql.SQL("CREATE POLICY extra_read ON {} FOR SELECT USING (true)").format(relation)
+            )
+        elif fault == "name":
+            connection.execute(
+                sql.SQL("ALTER POLICY owned ON {} RENAME TO renamed").format(relation)
+            )
+        elif fault == "roles":
+            connection.execute(
+                sql.SQL("ALTER POLICY owned ON {} TO {}").format(
+                    relation, sql.Identifier(payload["binding"]["runtime_role"])
+                )
+            )
+        else:
+            assert fault in {"command", "restrictive", "missing"}
+            connection.execute(sql.SQL("DROP POLICY owned ON {}").format(relation))
+            if fault != "missing":
+                predicate = sql.SQL(
+                    "tenant_id=nullif(current_setting('aep.tenant_id',true),'') AND "
+                    "application_project_id IS NOT DISTINCT FROM "
+                    "nullif(current_setting('aep.project_id',true),'')"
+                )
+                attributes = "FOR UPDATE" if fault == "command" else "AS RESTRICTIVE"
+                connection.execute(
+                    sql.SQL("CREATE POLICY owned ON {} {} USING ({}) WITH CHECK ({})").format(
+                        relation, sql.SQL(attributes), predicate, predicate
+                    )
+                )
+    assert observe_anchor(schema, tmp_path) == "unresolved"
+
+
+@pytest.mark.parametrize(
     "fault",
     [
         "disabled_rls",
@@ -85,6 +138,22 @@ def test_pristine_schema_allows_anchor_preflight(schema, tmp_path):
         "extension_guard_body",
         "extension_consistency_body",
         "extension_public_function",
+        "qualification_claim_rls",
+        "qualification_observation_unforced",
+        "qualification_claim_write",
+        "qualification_observation_write",
+        "qualification_select_grant_option",
+        "qualification_worker_grant_option",
+        "qualification_column_select_grant_option",
+        "qualification_column_insert_grant_option",
+        "qualification_column_references",
+        "qualification_guard_body",
+        "qualification_consistency_body",
+        "qualification_guard_disabled",
+        "qualification_consistency_disabled",
+        "qualification_transfer_consistency_disabled",
+        "qualification_public_function",
+        "qualification_definer",
     ],
 )
 def test_schema_catalog_drift_blocks_anchor(schema, tmp_path, fault):
@@ -118,7 +187,7 @@ def test_schema_catalog_drift_blocks_anchor(schema, tmp_path, fault):
             )
         elif fault == "extra_ledger":
             ledger = sql.Identifier(*payload["binding"]["migration_ledger"].split("."))
-            connection.execute(sql.SQL("INSERT INTO {} (version) VALUES (55)").format(ledger))
+            connection.execute(sql.SQL("INSERT INTO {} (version) VALUES (56)").format(ledger))
         elif fault in {"missing_checksum", "checksum_mismatch"}:
             connection.execute(
                 "ALTER TABLE aep.application_migration_checksums DISABLE TRIGGER immutable_schema_origin"
@@ -207,6 +276,82 @@ def test_schema_catalog_drift_blocks_anchor(schema, tmp_path, fault):
         elif fault == "extension_public_function":
             connection.execute(
                 "GRANT EXECUTE ON FUNCTION aep.extension_reference_derive() TO PUBLIC"
+            )
+        elif fault == "qualification_claim_rls":
+            connection.execute(
+                "ALTER TABLE aep.extension_qualification_claims DISABLE ROW LEVEL SECURITY"
+            )
+        elif fault == "qualification_observation_unforced":
+            connection.execute(
+                "ALTER TABLE aep.extension_qualification_observations NO FORCE ROW LEVEL SECURITY"
+            )
+        elif fault == "qualification_claim_write":
+            connection.execute(
+                sql.SQL(
+                    "GRANT UPDATE(policy_revision) ON aep.extension_qualification_claims TO {}"
+                ).format(sql.Identifier(payload["binding"]["runtime_role"]))
+            )
+        elif fault == "qualification_observation_write":
+            connection.execute(
+                sql.SQL("GRANT UPDATE ON aep.extension_qualification_observations TO {}").format(
+                    sql.Identifier(payload["binding"]["runtime_role"])
+                )
+            )
+        elif fault in {"qualification_select_grant_option", "qualification_worker_grant_option"}:
+            grant = "SELECT" if fault == "qualification_select_grant_option" else "UPDATE(worker)"
+            connection.execute(
+                sql.SQL(
+                    "GRANT {} ON aep.extension_qualification_claims TO {} WITH GRANT OPTION"
+                ).format(sql.SQL(grant), sql.Identifier(payload["binding"]["runtime_role"]))
+            )
+        elif fault in {
+            "qualification_column_select_grant_option",
+            "qualification_column_insert_grant_option",
+            "qualification_column_references",
+        }:
+            grant = {
+                "qualification_column_select_grant_option": "SELECT(summary)",
+                "qualification_column_insert_grant_option": "INSERT(summary)",
+                "qualification_column_references": "REFERENCES(worker)",
+            }[fault]
+            option = "" if fault == "qualification_column_references" else " WITH GRANT OPTION"
+            connection.execute(
+                sql.SQL("GRANT {} ON aep.extension_qualification_observations TO {}{}").format(
+                    sql.SQL(grant),
+                    sql.Identifier(payload["binding"]["runtime_role"]),
+                    sql.SQL(option),
+                )
+            )
+        elif fault in {"qualification_guard_body", "qualification_consistency_body"}:
+            function = (
+                "extension_qualification_guard"
+                if fault == "qualification_guard_body"
+                else "extension_qualification_consistency"
+            )
+            connection.execute(
+                sql.SQL(
+                    "CREATE OR REPLACE FUNCTION aep.{}() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS 'BEGIN RETURN NEW; END;'"
+                ).format(sql.Identifier(function))
+            )
+        elif fault == "qualification_guard_disabled":
+            connection.execute(
+                "ALTER TABLE aep.extension_qualification_observations DISABLE TRIGGER qualification_guard"
+            )
+        elif fault == "qualification_consistency_disabled":
+            connection.execute(
+                "ALTER TABLE aep.extension_qualification_claims DISABLE TRIGGER qualification_consistency"
+            )
+        elif fault == "qualification_transfer_consistency_disabled":
+            connection.execute(
+                "ALTER TABLE aep.extension_upload_attempts DISABLE TRIGGER qualification_consistency"
+            )
+        elif fault == "qualification_public_function":
+            connection.execute(
+                "GRANT EXECUTE ON FUNCTION aep.extension_qualification_guard() TO PUBLIC"
+            )
+        elif fault == "qualification_definer":
+            connection.execute(
+                "ALTER FUNCTION aep.extension_qualification_guard() SECURITY DEFINER"
             )
         else:
             assert fault == "public_schema_grant"

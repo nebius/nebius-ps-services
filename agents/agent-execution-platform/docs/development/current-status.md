@@ -5,15 +5,26 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
-## Inert extension installation — 2026-12-08
+## Instruction-only extension qualification — 2026-12-08
 
-The [installation increment](extension-installation.md) connects actual uploaded
+Instruction-only content qualification tests the exact retained ZIP and publishes
+immutable scoped evidence through project Tools. The same 830 selected cases pass
+from source and ordinary sdist-built wheels, with exact input/import parity and
+independent resource audits. A separate frozen browser journey passes upload,
+admission, validation, testing, evidence inspection, reload, disable and removal,
+with independent checks while the API is alive. Migration 55 and fresh-schema
+postconditions 5 extend custody and enforce exact policy definitions. The frontend
+suite passes 2,918 tests. These are local instruction-content checks; activation,
+effective bundles, runtime consumption and provider qualification remain unfinished.
+Full S015 acceptance remains open and full-slice progress stays 12/190.
+
+The preceding [installation increment](extension-installation.md) connects uploaded
 versions to external manifests, durable candidates, explicit structural validation
 and scoped lifecycle operations. The project Tools UI supports explicit manifest
 admission, validation, refresh and inert disable/remove. The same 482 selected
-cases pass from source and ordinary installed wheels, with exact input and import
+cases passed from source and ordinary installed wheels, with exact input and import
 checks and independent resource audits. Separately, 2,885 frontend tests and the
-local Playwright journey pass. Migration 54 and fresh-schema postconditions
+local Playwright journey passed. Migration 54 and fresh-schema postconditions
 version 4 preserve historical migrations and independently owned cleanup. Mandatory
 inheritance, effective bundles, activation, execution and provider qualification
 remain unfinished; full S015 acceptance remains open and the count stays 12/190.

@@ -28,7 +28,16 @@ from ai_support.extensions.installation_types import (
     PackageObservation,
     check_summary,
 )
-from ai_support.extensions.package_validation import inspect_upload_package
+from ai_support.extensions.package_validation import (
+    inspect_upload_package,
+    project_instruction_inventory,
+)
+from ai_support.extensions.qualification_types import (
+    QUALIFICATION_RESPONSE_BYTES,
+    QUALIFICATION_SCOPE,
+    QualificationObservation,
+    check_qualification_summary,
+)
 from ai_support.extensions.upload_types import (
     IO_CHUNK_BYTES,
     MAX_BYTES,
@@ -72,11 +81,11 @@ def validate_version(version):
         raise CustodyError("Invalid extension object version")
 
 
-def deadline_end(deadline):
+def deadline_end(deadline, *, maximum=TRANSFER_SECONDS):
     if type(deadline) is not datetime or deadline.tzinfo is None:
         raise CustodyError("Invalid extension deadline")
     remaining = (deadline - datetime.now(UTC)).total_seconds()
-    if not 0 < remaining <= TRANSFER_SECONDS:
+    if not 0 < remaining <= maximum:
         raise CustodyError("Invalid extension deadline")
     return time.monotonic() + remaining
 
@@ -124,6 +133,25 @@ class Source(io.RawIOBase):
         value = os.pread(self.spool.fd, size, self.position)
         self.position += len(value)
         return value
+
+
+def read_manifest(manifest, end):
+    """Read the bounded sealed descriptor without taking its cleanup ownership."""
+    if type(manifest) is not VerifiedSpool or not 1 <= manifest.bytes <= MANIFEST_BYTES:
+        raise CustodyError("Invalid manifest custody")
+    before = fingerprint(manifest.fd)
+    source, raw = Source(manifest, end), bytearray()
+    while chunk := source.read():
+        raw.extend(chunk)
+        if len(raw) > MANIFEST_BYTES:
+            raise CustodyError("Invalid manifest size")
+    if (
+        len(raw) != manifest.bytes
+        or hashlib.sha256(raw).hexdigest() != manifest.sha256
+        or before != fingerprint(manifest.fd)
+    ):
+        raise CustodyError("Manifest custody changed")
+    return bytes(raw), before
 
 
 class Storage(S3IO):
@@ -239,7 +267,7 @@ class Storage(S3IO):
             raise
         return Observation()
 
-    def inspect_package(self, intent, version, manifest):
+    def _inspect_package(self, intent, version, manifest):
         """Read one exact immutable carrier and inspect in this finite child."""
         validate_version(version)
         if (
@@ -248,18 +276,7 @@ class Storage(S3IO):
             or not 1 <= intent.size_bytes <= CARRIER_BYTES
         ):
             return PackageObservation(code="extension_invalid_package")
-        before = fingerprint(manifest.fd)
-        source, raw_manifest = Source(manifest, self.deadline), bytearray()
-        while chunk := source.read():
-            raw_manifest.extend(chunk)
-            if len(raw_manifest) > MANIFEST_BYTES:
-                raise CustodyError("Invalid manifest size")
-        if (
-            len(raw_manifest) != manifest.bytes
-            or hashlib.sha256(raw_manifest).hexdigest() != manifest.sha256
-            or before != fingerprint(manifest.fd)
-        ):
-            raise CustodyError("Manifest custody changed")
+        raw_manifest, before = read_manifest(manifest, self.deadline)
         response = self.call("get_object", Key=self.key(intent), VersionId=version)
         body = response["Body"]
         carrier = bytearray()
@@ -298,6 +315,12 @@ class Storage(S3IO):
         _remaining(self.deadline)
         if before != fingerprint(manifest.fd):
             raise CustodyError("Manifest custody changed")
+        return inspected
+
+    def inspect_package(self, intent, version, manifest):
+        inspected = self._inspect_package(intent, version, manifest)
+        if type(inspected) is PackageObservation:
+            return inspected
         return PackageObservation(
             summary={
                 "manifest_digest": inspected.manifest_digest,
@@ -312,6 +335,35 @@ class Storage(S3IO):
                 "skill_count": len(inspected.skill_order),
                 "scope": inspected.scope,
                 "qualified_for_runtime": inspected.qualified_for_runtime,
+            }
+        )
+
+    def qualify_package(self, intent, version, manifest):
+        inspected = self._inspect_package(intent, version, manifest)
+        if type(inspected) is PackageObservation:
+            return QualificationObservation(code=inspected.code)
+        actual = [asdict(row) for row in inspected.files]
+        sizes = [row.size for row in inspected.files]
+        files, order = project_instruction_inventory(
+            inspected.manifest_json, sizes, inspected.carrier_digest
+        )
+        if files != actual or order != list(inspected.skill_order):
+            raise CustodyError("Qualification projection changed")
+        _remaining(self.deadline)
+        return QualificationObservation(
+            summary={
+                "manifest_digest": inspected.manifest_digest,
+                "carrier_digest": inspected.carrier_digest,
+                "inventory_digest": hashlib.sha256(canonical_json(actual)).hexdigest(),
+                "order_digest": hashlib.sha256(
+                    canonical_json(list(inspected.skill_order))
+                ).hexdigest(),
+                "file_count": len(actual),
+                "skill_count": len(order),
+                "scope": QUALIFICATION_SCOPE,
+                "qualified_for_runtime": False,
+                "profile": "instruction-only-v1",
+                "file_sizes": sizes,
             }
         )
 
@@ -376,6 +428,93 @@ class ExtensionCustody:
             pass
         return replace(observed, local_quiescent=result.local_quiescent)
 
+    def qualify_package(self, intent, deadline, *, manifest, version):
+        unavailable = QualificationObservation(code="extension_custody_unavailable")
+        try:
+            validate_intent(intent)
+            validate_version(version)
+            end = deadline_end(deadline, maximum=300)
+            raw_manifest, before = read_manifest(manifest, end)
+            if intent.size_bytes > CARRIER_BYTES:
+                return QualificationObservation(
+                    code="extension_invalid_package", local_quiescent=True
+                )
+        except (CustodyError, OSError):
+            return replace(unavailable, local_quiescent=True)
+        result = self.children.run(
+            "ai_support.extensions.upload_custody",
+            {
+                "operation": "qualify",
+                "binding": asdict(self.binding),
+                "intent": asdict(intent),
+                "deadline": deadline.isoformat(),
+                "spool": asdict(manifest),
+                "version": version,
+            },
+            end,
+            (manifest.fd,),
+        )
+        # The child-provided flag is never physical proof. Preserve an unquiet
+        # owner's hold without returning a success report to any consumer.
+        if not result.local_quiescent:
+            return unavailable
+        observed = unavailable
+        try:
+            _remaining(end)
+            if before != fingerprint(manifest.fd):
+                raise CustodyError("Manifest custody changed")
+            value = (
+                strict_json(result.output, max_bytes=QUALIFICATION_RESPONSE_BYTES)
+                if result.output is not None
+                else None
+            )
+            if type(value) is not dict or set(value) != {"summary", "code", "local_quiescent"}:
+                raise ValueError("Invalid qualification observation")
+            if type(value["local_quiescent"]) is not bool:
+                raise ValueError("Invalid qualification observation")
+            compact = value["summary"]
+            if compact is None:
+                if value["code"] not in {
+                    "extension_invalid_package",
+                    "extension_secret",
+                    "extension_custody_unavailable",
+                }:
+                    raise ValueError("Invalid qualification outcome")
+                observed = QualificationObservation(code=value["code"])
+            else:
+                if (
+                    value["code"] is not None
+                    or type(compact) is not dict
+                    or set(compact)
+                    != {
+                        "manifest_digest",
+                        "carrier_digest",
+                        "inventory_digest",
+                        "order_digest",
+                        "file_count",
+                        "skill_count",
+                        "scope",
+                        "qualified_for_runtime",
+                        "profile",
+                        "file_sizes",
+                    }
+                ):
+                    raise ValueError("Invalid qualification summary")
+                files, order = project_instruction_inventory(
+                    raw_manifest, compact["file_sizes"], intent.sha256
+                )
+                summary = {key: item for key, item in compact.items() if key != "file_sizes"}
+                summary.update(files=files, skill_order=order)
+                if not check_qualification_summary(summary, manifest.sha256, intent.sha256):
+                    raise ValueError("Invalid qualification summary")
+                _remaining(end)
+                if before != fingerprint(manifest.fd):
+                    raise CustodyError("Manifest custody changed")
+                observed = QualificationObservation(summary=summary)
+        except (CustodyError, OSError, ValueError, TypeError, UnicodeError, RecursionError):
+            pass
+        return replace(observed, local_quiescent=True)
+
     def run(self, operation, intent, deadline, *, spool=None, version=None):
         try:
             validate_intent(intent)
@@ -431,7 +570,10 @@ def child():
     if len(raw) > 32 * 1024:
         return
     value = json.loads(raw)
-    end = deadline_end(datetime.fromisoformat(value["deadline"]))
+    end = deadline_end(
+        datetime.fromisoformat(value["deadline"]),
+        maximum=300 if value["operation"] == "qualify" else TRANSFER_SECONDS,
+    )
     signal.setitimer(signal.ITIMER_REAL, _remaining(end))
     binding = ObjectStoreBinding.from_mapping(value["binding"])
     intent = UploadIntent(**value["intent"])
@@ -447,6 +589,8 @@ def child():
             result = sdk.delete(intent, value["version"])
         elif value["operation"] == "inspect":
             result = sdk.inspect_package(intent, value["version"], VerifiedSpool(**value["spool"]))
+        elif value["operation"] == "qualify":
+            result = sdk.qualify_package(intent, value["version"], VerifiedSpool(**value["spool"]))
     except Exception:
         # No exception content crosses this private process boundary. SDK sent
         # counts include preflight reads: conservatively retain any uncertainty.
@@ -455,7 +599,10 @@ def child():
     finally:
         if sdk is not None:
             sdk.client.close()
-    sys.stdout.buffer.write(json.dumps(asdict(result), separators=(",", ":")).encode())
+    output = json.dumps(asdict(result), separators=(",", ":")).encode()
+    if value["operation"] == "qualify" and len(output) > QUALIFICATION_RESPONSE_BYTES:
+        return
+    sys.stdout.buffer.write(output)
     sys.stdout.buffer.flush()
 
 

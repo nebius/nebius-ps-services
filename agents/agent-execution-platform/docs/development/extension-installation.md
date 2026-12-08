@@ -1,13 +1,16 @@
-# Inert extension installation
+# Instruction-only extension installation
 
 This increment connects quarantine uploads to the existing project Tools and
 tenant Foundation installation resources. An installation retains one exact
 uploaded object version and a separately supplied external manifest. Explicit
-validation reads those bytes and records structural results. It does not activate
-an extension, execute its contents, create an effective bundle or grant credentials.
+validation reads those bytes and records structural results. A separate test
+qualifies the retained content and publishes historical evidence. Neither step
+activates an extension, executes its contents, creates an effective bundle or
+grants credentials.
 
-Local source, ordinary installed-package and browser qualification have passed.
-Provider and full-slice acceptance remain separate.
+Structural installation and the instruction-only content-test path pass local
+source, ordinary installed-package and browser checks. Provider, activation,
+runtime consumption and full-slice acceptance remain separate.
 
 ## API and permissions
 
@@ -22,6 +25,8 @@ The tenant base is `/v1/tenants/{tenant_id}/foundation`.
 | `GET /{id}` | `200 ExtensionInstallation` | `project.tools.read` |
 | `POST` | `201 ExtensionInstallation` | `project.tools.install` |
 | `POST /{id}/validate` | Original `202` validating receipt | `project.tools.install` |
+| `POST /{id}/test` | Original `202` testing receipt | `project.tools.install` |
+| `GET /{id}/evidence/{evidence_id}` | `200 ExtensionQualificationEvidence` | `project.tools.read` |
 | `POST /{id}/disable` | `202` disabled revision | `project.tools.manage` |
 | `POST /{id}/remove` | `202` removed tombstone | `project.tools.manage` |
 
@@ -43,11 +48,13 @@ authorization. Metadata reads do not inspect object contents.
 
 ## Project Tools interface
 
-The project Tools panel exposes explicit refresh, admission, validation and
+The project Tools panel exposes explicit refresh, admission, validation, testing and
 lifecycle actions according to the current independent permissions. Upload a ZIP,
 select its separate external JSON manifest, enter agent-role intent IDs and
 review the candidate before admission. Refresh the candidate after validation
-admission to observe its current structural result. Successful admission and
+admission to observe its current structural result. Then choose the instruction
+test, refresh its current result and view qualification evidence with current read
+permission. Successful admission and
 lifecycle receipts remain available without granting inventory read permission.
 
 Read permission exposes the bounded inventory and candidate details. Install-only
@@ -134,13 +141,63 @@ permits observation only before transfer release. Cancellation joins owned work,
 attempts bounded settlement and cleanup, then propagates. Elapsed time is never
 proof that a worker has stopped.
 
+## Instruction-only content qualification
+
+Testing requires a current `validated` candidate and an
+`ExtensionRevisionCommand` containing its exact revision, canonical package digest
+and server-owned policy revision. Admission atomically records `testing`, its
+original worker and a shared transfer claim. The maximum deadline is 300 seconds;
+it never enables another worker to take ownership or release a running transfer.
+
+The retained immutable ZIP is the content bundle for this no-transform profile.
+The finite storage child re-reads its exact version and verifies metadata, media
+type, length, raw SHA-256, complete inventory, instruction text, entrypoints and
+dependency order. No extraction, executable build, repacking, additional object,
+quota reservation or collector is introduced. The parent reconstructs the full
+inventory from the sealed manifest and bounded size vector and checks the
+independent child digests before accepting it. Full private reports are limited
+to 2 MiB; the compact child result is limited to 16 KiB.
+
+Success appends `ready_to_activate` with reason `instruction_only_qualified`,
+the canonical manifest digest as `package_digest`, the reobserved raw ZIP SHA-256
+as `bundle_digest`, and exactly one server-owned evidence ID. This state records
+instruction-only content qualification. Activation, effective configuration and
+trusted runtime consumption remain unavailable. Different manifests over the
+same ZIP have different qualification identities even when their bundle digests
+match. The original validated and testing receipts remain immutable.
+
+Evidence binds the exact tenant/project, installation, validated/testing/qualified
+revisions, manifest/carrier/inventory/order digests, counts, policy and profile.
+It reports the six performed checks and explicitly lists MCP discovery, script
+execution and hook events as not applicable. `qualified_for_runtime` remains
+false. Public evidence excludes provider locations and versions, raw content,
+original worker/principal and the full private inventory. Its scoped GET accepts
+no query parameters, requires current read authority and returns `no-store`.
+
+Content failures become `validation_failed`, current authority loss becomes
+`policy_denied`, and custody or operational failures become `deployment_failed`.
+Failed current revisions have null bundle digests and empty evidence IDs; private
+failure observations remain immutable. Revalidation is the predecessor for a new
+test attempt. Exact same-key retries return the original historical `202 testing`
+receipt without new I/O, worker ownership or deadline extension.
+
+Success requires current authority, original-claim identity, an unexpired
+deadline, exact retained-reference/upload/transfer joins and actual child
+quiescence. Transfer release additionally requires spool cleanup. Unknown
+physical or COMMIT outcomes retain the existing owners and holds. Disabling
+preserves evidence and the retained reference; removal waits for quiescence and
+releases only its own reference. Historical evidence may remain readable after
+removal and does not assert that the artifact is still retained.
+
 ## Retention, removal and schema ownership
 
 Migration 54 adds six scoped, forced-RLS relations for scope heads, candidate
 heads, immutable revisions, references, validation claims and observations.
-Candidate heads are not active extension heads. Historical migrations 1–53 remain
-unchanged. Fresh-schema postconditions version 4 checks the new relations, narrow
-grants, exact function definitions and enabled deferred guards.
+Candidate heads are not active extension heads. Forward migration 55 adds
+immutable qualification claims and observations, with exact scope and custody
+joins. Historical migrations 1–54 remain unchanged. Fresh-schema postconditions
+version 5 check the relations, narrow grants, exact function definitions and
+enabled deferred guards, including qualification consistency on transfer attempts.
 
 Initial admission requires an unexpired retained upload. Once an exact candidate
 reference is committed, validation may consume that retained version after the
@@ -167,13 +224,14 @@ introduced.
 
 ## Verification boundaries
 
-Focused tests live in `test_extension_installation.py`,
+Focused structural tests live in `test_extension_installation.py`,
 `test_extension_installation_migration.py` and
 `test_extension_inspection_custody.py`. Native trials use actual TLS HTTP,
 PostgreSQL and versioned local S3 storage. Identity/catalog setup and controlled
 failure injections are declared separately from product transitions.
 
-The same 482 selected cases pass from source and ordinary sdist-built wheels, with
+For the earlier structural contribution, the same 482 selected cases passed from
+source and ordinary sdist-built wheels, with
 exact case identities, import origins, frozen input checks and independent resource
 audits. The selection includes 392 component, 35 native installation, 20 upload and
 35 schema cases. Separately, all 2,885 frontend tests and the frozen local Playwright
@@ -181,6 +239,25 @@ journey pass. The browser exercises upload, candidate admission, structural
 validation, refresh, navigation/reload and inert disable/remove, with independent
 state and resource-return observations. The SQL guard cases deliberately retaining
 a claim prove their declared guards, not cleanup or recovery.
+
+The content-qualification contribution passes the same 830 selected cases from
+source and ordinary sdist-built wheels: 639 component, 35 native installation,
+20 upload, 69 schema and 67 native qualification cases. Exact case identities,
+input/import parity and independent resource audits pass in both modes. The
+frontend suite passes 2,918 tests. A separately frozen browser journey exercises
+all six UI mutations and seven installation revisions, including instruction
+testing, current-result refresh and bounded evidence reads before and after reload
+and removal. Independent observations verify exact retained bytes, manifest,
+inventory, dependency order, policy and original-worker identity, reference
+accounting and physical resource return while the API is alive.
+
+The browser uses the actual TLS API and PostgreSQL with a versioned local S3
+fixture. Its exact ZIP bytes enter the file input through Playwright's buffered
+fixture carrier; prior disk-backed inspector-cache and selector failures remain
+preserved separately. No response interception, mutation retry or cache-policy
+change supplies the passing result. Python wire validation installs JSON Schema's
+`format-nongpl` extra so declared date-time formats are actually checked; these
+fresh source and ordinary installed trials include that dependency change.
 
 These checks retain separate bound inputs and results. Local S3 fixtures do not
 establish Nebius qualification. Mandatory tenant inheritance, effective bundle

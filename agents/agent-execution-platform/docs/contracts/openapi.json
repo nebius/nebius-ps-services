@@ -33196,7 +33196,7 @@
     "/v1/tenants/{tenant_id}/foundation/{id}/test": {
       "post": {
         "operationId": "test_tenant_extension",
-        "summary": "test tenant extension",
+        "summary": "Qualify tenant instruction-only extension content",
         "security": [
           {
             "session": []
@@ -33302,7 +33302,7 @@
             "$ref": "#/components/responses/Problem503"
           },
           "202": {
-            "description": "Committed resource; subsequent work progresses durably. Current authorization required.",
+            "description": "Original committed testing revision; read the installation for its current result. Current authorization is required for every retry.",
             "content": {
               "application/json": {
                 "schema": {
@@ -33384,7 +33384,8 @@
           "tenant.tools.manage"
         ],
         "x-access-match": "all",
-        "x-status-operation": "get_tenant_extension"
+        "x-status-operation": "get_tenant_extension",
+        "description": "Require the exact current validated candidate, manifest digest and server policy revision. Admit one original-worker testing claim with a maximum 300-second deadline. Independently re-read the retained ZIP without transformation; successful qualification appends ready_to_activate with one scoped evidence ID and the raw ZIP digest. No activation or execution occurs. Same-key retries return the original historical 202 testing receipt without new inspection or deadline extension."
       }
     },
     "/v1/tenants/{tenant_id}/foundation/{id}/activate": {
@@ -35182,7 +35183,7 @@
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}/test": {
       "post": {
         "operationId": "test_project_extension",
-        "summary": "test project extension",
+        "summary": "Qualify project instruction-only extension content",
         "security": [
           {
             "session": []
@@ -35299,7 +35300,7 @@
             "$ref": "#/components/responses/Problem503"
           },
           "202": {
-            "description": "Committed resource; subsequent work progresses durably. Current authorization required.",
+            "description": "Original committed testing revision; read the installation for its current result. Current authorization is required for every retry.",
             "content": {
               "application/json": {
                 "schema": {
@@ -35382,7 +35383,8 @@
           "project.tools.install"
         ],
         "x-access-match": "all",
-        "x-status-operation": "get_project_extension"
+        "x-status-operation": "get_project_extension",
+        "description": "Require the exact current validated candidate, manifest digest and server policy revision. Admit one original-worker testing claim with a maximum 300-second deadline. Independently re-read the retained ZIP without transformation; successful qualification appends ready_to_activate with one scoped evidence ID and the raw ZIP digest. No activation or execution occurs. Same-key retries return the original historical 202 testing receipt without new inspection or deadline extension."
       }
     },
     "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}/activate": {
@@ -64898,6 +64900,269 @@
           "tenant.tools.manage"
         ],
         "x-access-match": "all"
+      }
+    },
+    "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}/evidence/{evidence_id}": {
+      "get": {
+        "operationId": "get_project_extension_qualification_evidence",
+        "summary": "Get project instruction-only extension qualification evidence",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "application_project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "evidence_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "200": {
+            "description": "Authorized historical instruction-only qualification metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/ExtensionQualificationEvidence"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              }
+            }
+          }
+        },
+        "x-authorization": "RUN / EXTENSION-INSTALL: current scoped permission, tenant/project binding and revision. Installation grants no credential or effect authority. Object and artifact visibility is checked on every read and retry.",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "project",
+        "x-access-permissions": [
+          "project.tools.read"
+        ],
+        "x-access-match": "all",
+        "description": "Read bounded historical evidence for this exact installation under current scoped authorization. No query parameters. Evidence grants no activation, runtime or current-retention authority and exposes no storage location, provider version, content or private inventory."
+      }
+    },
+    "/v1/tenants/{tenant_id}/foundation/{id}/evidence/{evidence_id}": {
+      "get": {
+        "operationId": "get_tenant_extension_qualification_evidence",
+        "summary": "Get tenant instruction-only extension qualification evidence",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "evidence_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Problem405"
+          },
+          "406": {
+            "$ref": "#/components/responses/Problem406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          },
+          "200": {
+            "description": "Authorized historical instruction-only qualification metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schemas/domain.schema.json#/$defs/ExtensionQualificationEvidence"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": "Server-issued correlation; no credential, raw path identifier or payload."
+              }
+            }
+          }
+        },
+        "x-authorization": "RUN / EXTENSION-INSTALL: current scoped permission, tenant/project binding and revision. Installation grants no credential or effect authority. Object and artifact visibility is checked on every read and retry.",
+        "x-surface": "public",
+        "x-owner": "api",
+        "x-allowed-callers": [
+          "browser"
+        ],
+        "servers": [
+          {
+            "url": "https://aep.example.com"
+          }
+        ],
+        "x-access-scope": "tenant",
+        "x-access-permissions": [
+          "tenant.tools.manage"
+        ],
+        "x-access-match": "all",
+        "description": "Read bounded historical evidence for this exact installation under current scoped authorization. No query parameters. Evidence grants no activation, runtime or current-retention authority and exposes no storage location, provider version, content or private inventory."
       }
     }
   },

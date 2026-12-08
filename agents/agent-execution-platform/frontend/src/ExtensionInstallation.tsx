@@ -10,17 +10,21 @@ import {
 import type { ExtensionAttempt } from "./lib/session-outcomes";
 import {
   commandReceipt,
+  evidencePath,
   installCommand,
   installation,
   installationPage,
   lifecycleCommand,
+  qualificationEvidence,
   readManifestFile,
   scopeView,
   toolsPath,
   toolsScope,
+  testCommand,
   type ExtensionCommand,
   type ExtensionPackage,
   type Installation,
+  type QualificationEvidence,
   type ToolsScope,
 } from "./lib/extension-installation";
 
@@ -83,6 +87,7 @@ function ToolsPanel({
   const [items, setItems] = useState<Installation[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [selected, setSelected] = useState<Installation | null>(null);
+  const [evidence, setEvidence] = useState<QualificationEvidence | null>(null);
   const [manifest, setManifest] = useState<ExtensionPackage | null>(null);
   const [kind, setKind] = useState<"skill" | "plugin">("skill");
   const [roles, setRoles] = useState("");
@@ -128,6 +133,7 @@ function ToolsPanel({
   }, [pending]);
   useEffect(() => {
     setReview(null);
+    setEvidence(null);
   }, [receipt]);
   function beginRead() {
     if (working.current) return null;
@@ -201,6 +207,7 @@ function ToolsPanel({
       return;
     const job = beginRead();
     if (!job) return;
+    setEvidence(null);
     try {
       const result = await client.query(
         ["extensions", projectId, "detail", id],
@@ -222,6 +229,52 @@ function ToolsPanel({
         setSelected(null);
         setMessage("The candidate could not be refreshed.");
       }
+    } finally {
+      finish(job.epoch);
+    }
+  }
+  async function readEvidence() {
+    if (
+      !selected ||
+      !client.hasExtensionAccess(session, projectId, "project.tools.read")
+    )
+      return;
+    const record = selected;
+    const job = beginRead();
+    if (!job) return;
+    setEvidence(null);
+    try {
+      const result = await client.query(
+        [
+          "extensions",
+          projectId,
+          "evidence",
+          record.installation_id,
+          record.evidence_ids[0],
+        ],
+        evidencePath(scope, record),
+        job.controller.signal,
+      );
+      if (
+        job.epoch !== lifetime.current ||
+        !client.hasExtensionAccess(session, projectId, "project.tools.read")
+      )
+        return;
+      if (result.status !== 200) throw new Error();
+      setEvidence(
+        qualificationEvidence(
+          result.value,
+          scope,
+          record,
+          record.evidence_ids[0]!,
+        ),
+      );
+      setMessage("Historical instruction-only qualification evidence loaded.");
+    } catch {
+      if (job.epoch === lifetime.current)
+        setMessage(
+          "Qualification evidence could not be verified for this candidate. Refresh current access and try again.",
+        );
     } finally {
       finish(job.epoch);
     }
@@ -290,7 +343,9 @@ function ToolsPanel({
   async function submit(command: ExtensionCommand, retry = false) {
     if (working.current) return;
     const permission =
-      command.action === "install" || command.action === "validate"
+      command.action === "install" ||
+      command.action === "validate" ||
+      command.action === "test"
         ? canInstall
         : canManage;
     if (
@@ -298,7 +353,9 @@ function ToolsPanel({
       !client.hasExtensionAccess(
         session,
         projectId,
-        command.action === "install" || command.action === "validate"
+        command.action === "install" ||
+          command.action === "validate" ||
+          command.action === "test"
           ? "project.tools.install"
           : "project.tools.manage",
       )
@@ -335,6 +392,7 @@ function ToolsPanel({
     working.current = true;
     setBusy(true);
     setMessage("");
+    setEvidence(null);
     setPending({ command, attempt, window: null });
     try {
       // Retain the original immutable body and key only in this mounted editor/in-flight request.
@@ -374,7 +432,9 @@ function ToolsPanel({
       setMessage(
         command.action === "validate"
           ? "Validation was admitted. Refresh the candidate to observe its current structural result."
-          : "The candidate command was confirmed.",
+          : command.action === "test"
+            ? "Instruction testing was admitted. Refresh the candidate to observe its current qualification result."
+            : "The candidate command was confirmed.",
       );
     } catch (error) {
       const definite =
@@ -418,6 +478,14 @@ function ToolsPanel({
       setMessage("Refresh the candidate before changing its state.");
     }
   }
+  function testCandidate() {
+    if (!selected) return;
+    try {
+      void submit(testCommand(scope, selected));
+    } catch {
+      setMessage("Refresh a structurally validated candidate before testing.");
+    }
+  }
   const blocked = busy || !!unresolved;
   const retryAvailable =
     pending &&
@@ -432,14 +500,14 @@ function ToolsPanel({
       "deployment_failed",
     ].includes(selected.state);
   const canChangeState =
-    selected && !["validating", "removed"].includes(selected.state);
+    selected && !["validating", "testing", "removed"].includes(selected.state);
   return (
     <section aria-label="Project Tools installations">
       <h3>Project Tools</h3>
       <p>
         Admit uploaded instruction-only skills or skill-only plugins for
-        structural validation. Validated candidates have no runtime authority.
-        Activation is unavailable.
+        structural validation and instruction-only content testing. Qualified
+        candidates have no runtime authority. Activation is unavailable.
       </p>
       <button type="button" disabled={busy} onClick={() => void refresh()}>
         Refresh Tools
@@ -580,6 +648,18 @@ function ToolsPanel({
               not runtime qualification or activation.
             </p>
           )}
+          {selected.state === "testing" && (
+            <p>
+              Instruction-only content testing was admitted. Refresh to see its
+              result.
+            </p>
+          )}
+          {selected.state === "ready_to_activate" && (
+            <p>
+              Instruction-only content qualification passed. Activation is
+              unavailable and no runtime authority was granted.
+            </p>
+          )}
           {canRead && (
             <button
               type="button"
@@ -590,13 +670,57 @@ function ToolsPanel({
             </button>
           )}
           {canInstall && (
+            <>
+              <button
+                type="button"
+                disabled={blocked || !canValidateState}
+                onClick={() => lifecycle("validate")}
+              >
+                Validate candidate
+              </button>
+              <button
+                type="button"
+                disabled={blocked || selected.state !== "validated"}
+                onClick={testCandidate}
+              >
+                Test instruction-only content
+              </button>
+            </>
+          )}
+          {canRead && selected.evidence_ids.length === 1 && (
             <button
               type="button"
-              disabled={blocked || !canValidateState}
-              onClick={() => lifecycle("validate")}
+              disabled={busy}
+              onClick={() => void readEvidence()}
             >
-              Validate candidate
+              View qualification evidence
             </button>
+          )}
+          {canRead && evidence && (
+            <div aria-label="Instruction-only qualification evidence">
+              <h5>Instruction-only content verified</h5>
+              <p>
+                Historical evidence for candidate revision{" "}
+                {evidence.qualified_revision}. It does not assert current
+                artifact retention or activation.
+              </p>
+              <dl>
+                <dt>Files verified</dt>
+                <dd>{evidence.file_count}</dd>
+                <dt>Skills verified</dt>
+                <dd>{evidence.skill_count}</dd>
+                <dt>Qualified at</dt>
+                <dd>{evidence.created_at}</dd>
+              </dl>
+              <p>
+                Passed: retained archive identity, archive structure, complete
+                file inventory, instruction text, entrypoints and dependency
+                order.
+              </p>
+              <p>
+                Not applicable: MCP discovery, script execution and hook events.
+              </p>
+            </div>
           )}
           {canManage && (
             <>

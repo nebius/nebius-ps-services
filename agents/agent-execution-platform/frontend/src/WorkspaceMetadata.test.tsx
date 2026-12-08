@@ -1038,7 +1038,11 @@ it("passes independent specification permissions without requiring workspace wri
   expect(
     screen.queryByRole("button", { name: "New specification draft" }),
   ).toBeNull();
-  expect(t.calls.some((path) => path.includes("/specifications?"))).toBe(true);
+  await waitFor(() =>
+    expect(t.calls.some((path) => path.includes("/specifications?"))).toBe(
+      true,
+    ),
+  );
 });
 
 it("does not discover workspaces from specification permission alone", async () => {

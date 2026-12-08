@@ -131,6 +131,8 @@ const names = new Set([
   "ExtensionInstallationPage",
   "ExtensionScopeView",
   "ExtensionLifecycleCommand",
+  "ExtensionRevisionCommand",
+  "ExtensionQualificationEvidence",
   "UploadAdmission",
   "UploadComplete",
   "WorkspaceRevisionCreate",

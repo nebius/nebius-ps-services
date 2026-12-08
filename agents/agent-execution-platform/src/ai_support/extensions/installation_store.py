@@ -1,4 +1,4 @@
-"""Short, current-authority transactions for inert extension installations."""
+"""Short installation transactions and shared original-worker custody ownership."""
 
 from __future__ import annotations
 
@@ -46,6 +46,10 @@ def location(scope, installation_id):
 
 
 class InstallationStore:
+    purpose = "validate"
+    claim_table = "extension_validation_claims"
+    observation_table = "extension_validation_observations"
+
     def __init__(self, domain, origin, configuration):
         self.domain, self.origin = domain, origin
         self.uploads = UploadStore(domain, origin, configuration)
@@ -268,7 +272,16 @@ class InstallationStore:
                 self.retained(db, scope, head, upload)
                 claim = self.uploads.claim(db, pool, scope, upload, "validate", now, worker)
                 admitted = self.append(
-                    db, scope, head, {"state": "validating", "reason_code": None}, now
+                    db,
+                    scope,
+                    head,
+                    {
+                        "state": "validating",
+                        "reason_code": None,
+                        "bundle_digest": None,
+                        "evidence_ids": [],
+                    },
+                    now,
                 )
                 db.execute(
                     "INSERT INTO aep.extension_validation_claims VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
@@ -309,12 +322,12 @@ class InstallationStore:
 
     def observed_admission(self, request, scope, installation_id, value, worker):
         """Reconcile this owner's ambiguous admission; never adopt another worker."""
-        with self.authorized(request, scope, "validate") as (db, session, key):
+        with self.authorized(request, scope, self.purpose) as (db, session, key):
             _, previous = self.domain.lookup_admission(
                 db,
                 session,
                 key,
-                "validate_" + ("tenant" if scope[1] is None else "project") + "_extension",
+                self.purpose + "_" + ("tenant" if scope[1] is None else "project") + "_extension",
                 request.url.path,
                 value,
                 validate_after_lock=lambda: self.fresh(db, session),
@@ -325,7 +338,7 @@ class InstallationStore:
             del pool
             claim = one(
                 db,
-                "SELECT * FROM aep.extension_validation_claims WHERE tenant_id=%s AND application_project_id IS NOT DISTINCT FROM %s AND worker=%s",
+                f"SELECT * FROM aep.{self.claim_table} WHERE tenant_id=%s AND application_project_id IS NOT DISTINCT FROM %s AND worker=%s",
                 (*scope, worker),
             )
             if claim is None:
@@ -345,7 +358,7 @@ class InstallationStore:
                 "row": upload,
                 "worker": worker,
                 "deadline": claim["deadline"],
-                "purpose": "validate",
+                "purpose": self.purpose,
                 "installation_id": installation_id,
                 "revision": claim["revision"],
                 "manifest_bytes": bytes(head["manifest_bytes"]),
@@ -357,7 +370,7 @@ class InstallationStore:
         _, upload, head = self.locked(db, scope, work["installation_id"])
         claim = one(
             db,
-            "SELECT * FROM aep.extension_validation_claims WHERE tenant_id=%s AND application_project_id IS NOT DISTINCT FROM %s AND worker=%s FOR UPDATE",
+            f"SELECT * FROM aep.{self.claim_table} WHERE tenant_id=%s AND application_project_id IS NOT DISTINCT FROM %s AND worker=%s FOR UPDATE",
             (*scope, work["worker"]),
         )
         if (
@@ -379,7 +392,7 @@ class InstallationStore:
         return upload, head, claim
 
     def spooled(self, request, scope, work, binding):
-        with self.authorized(request, scope, "validate") as (db, session, _):
+        with self.authorized(request, scope, self.purpose) as (db, session, _):
             upload, head, claim = self.checked_claim(db, scope, work)
             now = self.fresh(db, session)
             if (
@@ -497,7 +510,7 @@ class InstallationStore:
         with self.owned(scope, work) as (db, _, _, _):
             return one(
                 db,
-                "SELECT * FROM aep.extension_validation_observations WHERE tenant_id=%s AND worker=%s",
+                f"SELECT * FROM aep.{self.observation_table} WHERE tenant_id=%s AND worker=%s",
                 (scope[0], work["worker"]),
             )
 
@@ -506,7 +519,7 @@ class InstallationStore:
             return False
         with self.owned(scope, work) as (db, _, _, _):
             observed = db.execute(
-                "SELECT 1 FROM aep.extension_validation_observations WHERE tenant_id=%s AND worker=%s",
+                f"SELECT 1 FROM aep.{self.observation_table} WHERE tenant_id=%s AND worker=%s",
                 (scope[0], work["worker"]),
             ).fetchone()
             if observed is None:
@@ -518,7 +531,7 @@ class InstallationStore:
             )
             if (
                 attempt is None
-                or attempt["purpose"] != "validate"
+                or attempt["purpose"] != self.purpose
                 or attempt["artifact_id"] != work["row"]["artifact_id"]
             ):
                 fail(409)
@@ -534,8 +547,8 @@ class InstallationStore:
         with self.owned(scope, work) as (db, _, _, _):
             row = db.execute(
                 "SELECT released FROM aep.extension_upload_attempts WHERE tenant_id=%s "
-                "AND worker=%s AND artifact_id=%s AND purpose='validate'",
-                (scope[0], work["worker"], work["row"]["artifact_id"]),
+                "AND worker=%s AND artifact_id=%s AND purpose=%s",
+                (scope[0], work["worker"], work["row"]["artifact_id"], self.purpose),
             ).fetchone()
             return row is not None and row[0] is True
 
@@ -548,7 +561,7 @@ class InstallationStore:
                 current = self.record(db, head)
                 if (
                     head["revision"] != value["expected_revision"]
-                    or current["state"] in {"validating", "removed"}
+                    or current["state"] in {"validating", "testing", "removed"}
                     or (action == "disable" and current["state"] == "disabled")
                 ):
                     fail(409)

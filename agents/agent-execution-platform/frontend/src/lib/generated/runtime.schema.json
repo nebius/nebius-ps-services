@@ -4338,6 +4338,67 @@
               "component_ids": { "minItems": 1 }
             }
           }
+        },
+        {
+          "if": { "properties": { "state": { "const": "testing" } } },
+          "then": {
+            "properties": {
+              "package_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "bundle_digest": { "type": "null" },
+              "evidence_ids": { "maxItems": 0 },
+              "reason_code": { "const": "instruction_only_testing" },
+              "component_ids": { "minItems": 1 }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "state": { "const": "ready_to_activate" } } },
+          "then": {
+            "properties": {
+              "package_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "bundle_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "evidence_ids": {
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512,
+                  "pattern": "^[A-Za-z0-9_-]+$"
+                }
+              },
+              "reason_code": { "const": "instruction_only_qualified" },
+              "component_ids": { "minItems": 1 }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "validation_failed",
+                  "policy_denied",
+                  "deployment_failed"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "bundle_digest": { "type": "null" },
+              "evidence_ids": { "maxItems": 0 }
+            }
+          }
         }
       ]
     },
@@ -4424,6 +4485,127 @@
         "dependency_inventory_artifact_id",
         "components"
       ],
+      "additionalProperties": false
+    },
+    "ExtensionQualificationEvidence": {
+      "description": "Historical server-owned qualification of one scoped instruction-only candidate and retained ZIP. This is not runtime, activation or current-retention authority.",
+      "type": "object",
+      "properties": {
+        "evidence_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "application_project_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            { "type": "null" }
+          ]
+        },
+        "installation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "validated_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "testing_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "qualified_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "package_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "bundle_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "inventory_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "order_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "file_count": { "type": "integer", "minimum": 1, "maximum": 500 },
+        "skill_count": { "type": "integer", "minimum": 1, "maximum": 500 },
+        "policy_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "profile": { "const": "instruction-only-v1" },
+        "scope": { "const": "instruction-only-content-qualification" },
+        "qualified_for_runtime": { "const": false },
+        "checks": {
+          "type": "array",
+          "const": [
+            "carrier_custody",
+            "archive_structure",
+            "complete_inventory",
+            "instruction_text",
+            "entrypoints",
+            "dependency_order"
+          ]
+        },
+        "not_applicable_checks": {
+          "type": "array",
+          "const": ["mcp_discovery", "script_execution", "hook_events"]
+        },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "evidence_id",
+        "tenant_id",
+        "application_project_id",
+        "installation_id",
+        "validated_revision",
+        "testing_revision",
+        "qualified_revision",
+        "package_digest",
+        "bundle_digest",
+        "inventory_digest",
+        "order_digest",
+        "file_count",
+        "skill_count",
+        "policy_revision",
+        "profile",
+        "scope",
+        "qualified_for_runtime",
+        "checks",
+        "not_applicable_checks",
+        "created_at"
+      ],
+      "additionalProperties": false
+    },
+    "ExtensionRevisionCommand": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "package_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "policy_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["expected_revision", "package_digest", "policy_revision"],
       "additionalProperties": false
     },
     "ExtensionScopeView": {

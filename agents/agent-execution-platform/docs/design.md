@@ -3214,7 +3214,7 @@ selected local draft owner; it does not qualify active Git consumers or W-07.
 <!-- /FEATURE: FEAT-012 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-013 reqs=REQ-013 status=ready delivery=unassessed priority=P0 version=13 -->
+<!-- FEATURE: FEAT-013 reqs=REQ-013 status=ready delivery=unassessed priority=P0 version=14 -->
 ### FEAT-013: Hosted extensions
 
 #### Requirements Covered
@@ -3587,8 +3587,9 @@ lifecycle receipts, current permission, session, CSRF, contract identity and exa
 principal/operation/target/key retry ownership. Project reads use tools.read,
 installation and validation use tools.install, and lifecycle uses tools.manage.
 Tenant foundations retain tenant.tools.manage with no project-content inheritance.
-Unsupported source/component/execution, test, activation, revocation, rollback
-and upgrade paths remain unavailable. Expected scope and candidate revisions are
+Unsupported source/component/execution, activation, revocation, rollback
+and upgrade paths remain unavailable. The content qualification selection below
+owns the next instruction-only test operation. Expected scope and candidate revisions are
 safe bounded integers and compare-and-set inputs. Use existing bounded pagination
 with reader/scope/authorization-bound cursors.
 
@@ -3688,6 +3689,123 @@ requires fresh pagination. The UI consumes these values and never asks a user to
 supply internal revisions. Ordinary list/detail retain their independent read
 permission. This closes a discovered contract gap; it is not a second candidate
 or validation resource.
+
+#### Instruction-only content qualification selection
+
+Extend the existing installation lifecycle through its project and tenant foundation
+test operations. Keep ExtensionRevisionCommand unchanged: expected_revision,
+package_digest and policy_revision must match the current validated candidate.
+Project testing requires current tools.install; foundation testing requires current
+tenant.tools.manage. Recheck the original principal, scope and authority before
+dispatch and successful settlement. Admit one testing revision, original-worker
+claim and shared transfer attempt atomically. Its deadline is at most 300 seconds;
+other transfer purposes retain their existing limits. Deadline expiry alone never
+permits takeover, capacity release or a claim that physical work stopped.
+
+Select a no-transform instruction-only profile. Its exact retained, versioned ZIP
+is the installation content bundle; no executable build, repacking, copied object,
+new storage reservation or new collector is needed. The existing joined storage
+child re-reads that exact version and verifies metadata, content type, length and
+raw SHA-256 before bounded parsing. Preserve the complete verified file inventory,
+entrypoints and closed dependency order. The existing retained reference owns the
+carrier lifetime; qualification neither resets upload expiry nor duplicates its
+charge. There is no unverified alias from an uploader provenance field.
+
+Keep package_digest as canonical external-manifest SHA-256. On qualification
+success, bundle_digest is the independently reobserved raw ZIP SHA-256. It identifies
+stored artifact bytes only. The authoritative qualification also binds the exact
+tenant/project, installation, validated predecessor and testing revision, original
+worker and principal, retained artifact ID/version/size, manifest digest, complete
+inventory and order, fixed policy/profile and server-generated evidence identity.
+Equal ZIP digests never allow qualification to transfer between manifests,
+installations, projects or tenants. This content bundle is not an
+EffectiveExtensionBundle and grants no activation, execution or content-consumption
+authority. Keep agent-role resolution and current activation bindings separate.
+
+Preserve bounded custody transport: the existing read-only manifest spool remains
+at most 1 MiB and the carrier at most 8 MiB, with the existing 16 MiB expanded,
+1 MiB per-file and 500-file parser limits. The child returns a closed qualification
+summary and a path-sorted file-size vector, never raw bodies or large path arrays.
+Bound that response to 16 KiB within the existing 32 KiB child envelope. A shared
+pure projection reconstructs complete inventory and dependency order from the
+immutable canonical manifest and verified size vector; the parent verifies exact
+inventory/order digests against the child's independent byte inspection. Bound the
+private immutable qualification report to 2 MiB. Validation retains its existing
+compact structural response and remains a distinct operation.
+
+Forward migration 55 adds immutable qualification claims and observations with
+FORCE RLS, exact nullable-project joins and narrow runtime grants. Preserve the
+historical migration 1-54 implementations. Extend current revision and transfer
+guards through the new migration, including a distinct test transfer purpose under
+the existing global counter and one-unreleased-attempt-per-artifact constraint.
+Testing cannot commit without its exact claim. Success cannot commit without its
+successful immutable observation, original validated predecessor, exact testing
+head, retained installation reference, matching charged upload/version and original
+unreleased test attempt. Require typed closed report fields before comparisons;
+missing/null/wrong-type values must not pass SQL three-valued checks.
+
+Successful qualification appends ready_to_activate with the verified carrier digest
+and exactly one owned evidence ID. This means instruction content qualification
+passed, not that activation is currently authorized or implemented. Invalid content,
+authority loss and custody/operational failure append validation_failed,
+policy_denied and deployment_failed with finite reasons; their current bundle and
+evidence fields remain empty. Revalidation explicitly clears current qualification
+fields and supplies the validated predecessor for a new attempt. Keep old revisions
+and original 202 testing receipts byte-for-byte immutable. Exact retries return the
+original receipt without new I/O, workers, deadlines or claims; changed requests
+conflict. Lost admission/terminal/release replies use the original worker's durable
+observations, never a replacement attempt. Join actual child return before success;
+keep ownership until spools and physical resources are returned, including after
+client cancellation. Unknown outcomes retain holds. Disable carries prior evidence
+and keeps its reference. Removal releases only its own reference after real
+quiescence; existing expiry collection remains the sole artifact-deletion owner.
+
+Expose successful historical evidence through scoped installation-owned evidence
+reads with current tools.read or tenant.tools.manage and exact evidence/install
+ownership. ExtensionQualificationEvidence is closed and bounded: identifiers,
+validated/testing/qualified revisions, package/carrier/inventory/order digests,
+file/skill counts, policy/profile, timestamp, qualification scope and performed
+checks. Do not expose storage endpoints, provider versions, raw content or the full
+private inventory. The profile is instruction-only-v1 and the scope is
+instruction-only-content-qualification. qualified_for_runtime remains false.
+Record carrier_custody, archive_structure, complete_inventory, instruction_text,
+entrypoints and dependency_order only after those checks run. MCP discovery,
+script execution and hook-event tests are explicitly not applicable, not passed.
+Historical evidence never asserts current artifact retention after removal.
+
+The project Tools UI adds explicit instruction testing, refresh and evidence
+inspection through the existing session and uncertain-command owners. Derive
+revision/digest/policy fields from the selected candidate; never ask users to enter
+internal concurrency values. Preserve independent read/install/manage permissions,
+scope-change fencing, exact retries and unknown outcomes. Show qualified content
+separately from runtime activation and expose no activation control. Foundation UI,
+executable profiles, effective publication and mandatory context consumption remain
+later work.
+
+Verify actual source and ordinary installed packages against local TLS API,
+PostgreSQL and versioned object storage, then a separate Playwright project journey.
+Cover full qualification identity, manifest substitution over identical carrier
+bytes, cross-scope/evidence substitution, SQL forgery/orphans, revision CAS,
+300-second admission, current permission loss, real COMMIT response loss,
+cancellation, retained expiry and competing lifecycle/collection operations.
+Independent observers must join the new claim/evidence/resource owners rather than
+waive their old inert-state assertions. Preserve failed trials, exact input/package
+bindings and fixture boundaries.
+
+The instruction-only qualification increment passes the same 830 selected cases
+from source and ordinary sdist-built wheels, with exact input/import parity and
+independent resource audits. A separate frozen local browser journey verifies
+upload, installation, validation, instruction testing, current-result refresh,
+scoped evidence inspection, disable and removal through the actual TLS API,
+PostgreSQL and versioned object store. Independent observations verify exact
+carrier and evidence identity, retained-reference accounting and physical resource
+return. The frontend suite passes 2,918 tests. Earlier failed trials remain
+preserved separately from the successful qualification.
+
+ready_to_activate denotes qualified instruction content only. Activation,
+effective bundles, runtime consumption, executable profiles and full S015 remain
+unqualified. Full FEAT-013 delivery remains unassessed and full-slice progress
+remains 12/190.
 
 <!-- /FEATURE: FEAT-013 -->
 

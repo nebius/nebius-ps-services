@@ -643,6 +643,13 @@ operations preserve durable revisions and artifact references. Local source,
 ordinary installed-package and browser checks pass; full-slice qualification
 remains open. Structural success grants no activation or execution authority.
 
+Instruction-only content qualification extends that path with an explicit test
+and scoped historical evidence. It re-reads the retained ZIP without repacking,
+binds the complete manifest inventory and dependency order, and exposes
+test/refresh/evidence controls in Tools. The installation guide records the
+qualification evidence and supported profile. Activation, trusted runtime
+consumption and executable profiles remain separate work.
+
 The Agent Execution project view now provides a ZIP upload panel for users with
 current tool-install permission. Selected files survive navigation within the
 application; access changes discard their bytes. An uncertain result retains its

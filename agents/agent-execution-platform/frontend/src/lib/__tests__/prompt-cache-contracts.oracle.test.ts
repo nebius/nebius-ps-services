@@ -78,9 +78,9 @@ const CORPUS_PATH = join(PROJECT, "tests/fixtures/prompt_cache_contracts.json");
 const FROZEN_CORPUS_SHA256 =
   "80650873639d44d187c31746c89fe64a052443337c45b70a738f8b35545bfa8e";
 const FROZEN_OPENAPI_SHA256 =
-  "faac4536c9f79485ea96267bcfcf7cbd876d51fde4163bbb9207e57bb9629408";
+  "fffcf268205dbd52396a87c195467628988d712c4795ff0ebb490827e9e266e2";
 const FROZEN_DOMAIN_SHA256 =
-  "390207f8049899258a1200a9b204aa1452401a699d5dbb92b7ba6846ba872271";
+  "19f2194cd9e7c5d0552b305677da53db8ff99ac71530bafc63a2eaeaad48345a";
 const GENERATED = [
   "frontend/src/lib/generated/api.ts",
   "frontend/src/lib/generated/runtime.schema.json",
@@ -1067,6 +1067,8 @@ describe("PC20 deterministic client generation", () => {
       "ExtensionInstallationPage",
       "ExtensionScopeView",
       "ExtensionLifecycleCommand",
+      "ExtensionQualificationEvidence",
+      "ExtensionRevisionCommand",
     ]);
     expect(
       extensionClosure.filter((name) => !toolSetupClosure.includes(name)),
@@ -1078,6 +1080,8 @@ describe("PC20 deterministic client generation", () => {
       "ExtensionInstallationPage",
       "ExtensionLifecycleCommand",
       "ExtensionPackage",
+      "ExtensionQualificationEvidence",
+      "ExtensionRevisionCommand",
       "ExtensionScopeView",
       "ExtensionSource",
       "HookManifest",
@@ -1085,7 +1089,7 @@ describe("PC20 deterministic client generation", () => {
       "SkillDefinition",
       "SkillFile",
     ]);
-    expect(extensionClosure).toHaveLength(205);
+    expect(extensionClosure).toHaveLength(207);
     const generated = object(runtimeSchema.$defs);
     expect(Object.keys(generated).sort()).toEqual(extensionClosure);
     expect(runtimeSchema.$schema).toBe(canonical.$schema);

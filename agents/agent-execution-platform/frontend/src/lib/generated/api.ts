@@ -3803,7 +3803,10 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** test tenant extension */
+    /**
+     * Qualify tenant instruction-only extension content
+     * @description Require the exact current validated candidate, manifest digest and server policy revision. Admit one original-worker testing claim with a maximum 300-second deadline. Independently re-read the retained ZIP without transformation; successful qualification appends ready_to_activate with one scoped evidence ID and the raw ZIP digest. No activation or execution occurs. Same-key retries return the original historical 202 testing receipt without new inspection or deadline extension.
+     */
     post: operations["test_tenant_extension"];
     delete?: never;
     options?: never;
@@ -3977,7 +3980,10 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** test project extension */
+    /**
+     * Qualify project instruction-only extension content
+     * @description Require the exact current validated candidate, manifest digest and server policy revision. Admit one original-worker testing claim with a maximum 300-second deadline. Independently re-read the retained ZIP without transformation; successful qualification appends ready_to_activate with one scoped evidence ID and the raw ZIP digest. No activation or execution occurs. Same-key retries return the original historical 202 testing receipt without new inspection or deadline extension.
+     */
     post: operations["test_project_extension"];
     delete?: never;
     options?: never;
@@ -6926,6 +6932,46 @@ export interface paths {
     };
     /** Read current extension scope revision */
     get: operations["get_tenant_extension_scope"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}/evidence/{evidence_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get project instruction-only extension qualification evidence
+     * @description Read bounded historical evidence for this exact installation under current scoped authorization. No query parameters. Evidence grants no activation, runtime or current-retention authority and exposes no storage location, provider version, content or private inventory.
+     */
+    get: operations["get_project_extension_qualification_evidence"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/foundation/{id}/evidence/{evidence_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get tenant instruction-only extension qualification evidence
+     * @description Read bounded historical evidence for this exact installation under current scoped authorization. No query parameters. Evidence grants no activation, runtime or current-retention authority and exposes no storage location, provider version, content or private inventory.
+     */
+    get: operations["get_tenant_extension_qualification_evidence"];
     put?: never;
     post?: never;
     delete?: never;
@@ -11260,7 +11306,7 @@ export interface components {
       display_name: string;
       version: string | null;
       component_ids: string[];
-    } & (unknown & unknown & unknown);
+    } & (unknown & unknown & unknown & unknown & unknown & unknown);
     ExtensionInstallationPage: {
       items: components["schemas"]["ExtensionInstallation"][];
       next_cursor: string | null;
@@ -13577,6 +13623,46 @@ export interface components {
       tenant_id: string;
       application_project_id: string | null;
       scope_revision: number;
+    };
+    /** @description Historical server-owned qualification of one scoped instruction-only candidate and retained ZIP. This is not runtime, activation or current-retention authority. */
+    ExtensionQualificationEvidence: {
+      evidence_id: string;
+      tenant_id: string;
+      application_project_id: string | null;
+      installation_id: string;
+      validated_revision: number;
+      testing_revision: number;
+      qualified_revision: number;
+      package_digest: string;
+      bundle_digest: string;
+      inventory_digest: string;
+      order_digest: string;
+      file_count: number;
+      skill_count: number;
+      policy_revision: number;
+      /** @constant */
+      profile: "instruction-only-v1";
+      /** @constant */
+      scope: "instruction-only-content-qualification";
+      /** @constant */
+      qualified_for_runtime: false;
+      /** @constant */
+      checks: [
+        "carrier_custody",
+        "archive_structure",
+        "complete_inventory",
+        "instruction_text",
+        "entrypoints",
+        "dependency_order",
+      ];
+      /** @constant */
+      not_applicable_checks: [
+        "mcp_discovery",
+        "script_execution",
+        "hook_events",
+      ];
+      /** Format: date-time */
+      created_at: string;
     };
     RepositoryManifestEntry: {
       selection: components["schemas"]["RunRepositorySelection"];
@@ -24551,7 +24637,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description Committed resource; subsequent work progresses durably. Current authorization required. */
+      /** @description Original committed testing revision; read the installation for its current result. Current authorization is required for every retry. */
       202: {
         headers: {
           "Cache-Control"?: "no-store";
@@ -25136,7 +25222,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description Committed resource; subsequent work progresses durably. Current authorization required. */
+      /** @description Original committed testing revision; read the installation for its current result. Current authorization is required for every retry. */
       202: {
         headers: {
           "Cache-Control"?: "no-store";
@@ -33934,6 +34020,85 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ExtensionScopeView"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  get_project_extension_qualification_evidence: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenant_id: string;
+        application_project_id: string;
+        id: string;
+        evidence_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Authorized historical instruction-only qualification metadata */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExtensionQualificationEvidence"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  get_tenant_extension_qualification_evidence: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenant_id: string;
+        id: string;
+        evidence_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Authorized historical instruction-only qualification metadata */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExtensionQualificationEvidence"];
         };
       };
       400: components["responses"]["Problem400"];

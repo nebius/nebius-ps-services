@@ -503,6 +503,9 @@ class CommitReplyProxy:
             "extension_admit",
             "extension_settle",
             "extension_release",
+            "qualification_admit",
+            "qualification_settle",
+            "qualification_release",
         }
         self.transaction_markers = {
             "anchor": (b"INSERT INTO AEP.LOCAL_PLATFORMS", b"INSERT INTO AEP.LOCAL_JOURNAL_PINS"),
@@ -517,6 +520,12 @@ class CommitReplyProxy:
             "extension_admit": (b"INSERT INTO AEP.EXTENSION_VALIDATION_CLAIMS",),
             "extension_settle": (b"INSERT INTO AEP.EXTENSION_VALIDATION_OBSERVATIONS",),
             "extension_release": (b"UPDATE AEP.EXTENSION_UPLOAD_ATTEMPTS SET RELEASED=TRUE",),
+            "qualification_admit": (b"INSERT INTO AEP.EXTENSION_QUALIFICATION_CLAIMS",),
+            "qualification_settle": (b"INSERT INTO AEP.EXTENSION_QUALIFICATION_OBSERVATIONS",),
+            "qualification_release": (
+                b"FROM AEP.EXTENSION_QUALIFICATION_CLAIMS",
+                b"UPDATE AEP.EXTENSION_UPLOAD_ATTEMPTS SET RELEASED=TRUE",
+            ),
         }[operation]
         self.database = database
         self.stop, self.committed = threading.Event(), threading.Event()

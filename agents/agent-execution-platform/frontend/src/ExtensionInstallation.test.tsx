@@ -179,6 +179,64 @@ function defaultRead(input: RequestInfo | URL) {
       })
     : json({ items: [], next_cursor: null, scope_revision: 3 });
 }
+function validatedCandidate(): Installation {
+  return {
+    ...record("validated", 3, 6),
+    package_digest: "b".repeat(64),
+    component_ids: ["skill-one"],
+    reason_code: "instruction_only_structure",
+  };
+}
+function qualifiedCandidate(): Installation {
+  return {
+    ...validatedCandidate(),
+    state: "ready_to_activate",
+    revision: 5,
+    scope_revision: 8,
+    bundle_digest: source.digest,
+    evidence_ids: ["evidence-one"],
+    reason_code: "instruction_only_qualified",
+  };
+}
+function qualification() {
+  return {
+    evidence_id: "evidence-one",
+    tenant_id: "tenant-one",
+    application_project_id: "project-one",
+    installation_id: "installation-one",
+    validated_revision: 3,
+    testing_revision: 4,
+    qualified_revision: 5,
+    package_digest: "b".repeat(64),
+    bundle_digest: source.digest,
+    inventory_digest: "c".repeat(64),
+    order_digest: "d".repeat(64),
+    file_count: 2,
+    skill_count: 1,
+    policy_revision: 1,
+    profile: "instruction-only-v1",
+    scope: "instruction-only-content-qualification",
+    qualified_for_runtime: false,
+    checks: [
+      "carrier_custody",
+      "archive_structure",
+      "complete_inventory",
+      "instruction_text",
+      "entrypoints",
+      "dependency_order",
+    ],
+    not_applicable_checks: ["mcp_discovery", "script_execution", "hook_events"],
+    created_at: "2026-12-08T00:00:01Z",
+  };
+}
+async function selectListedCandidate() {
+  fireEvent.click(screen.getByRole("button", { name: "Refresh Tools" }));
+  await screen.findByText("Tools metadata refreshed.");
+  fireEvent.click(
+    screen.getByRole("button", { name: /hostile metadata.*\(.*\)/ }),
+  );
+  await screen.findByText(/Candidate metadata refreshed/);
+}
 async function review() {
   fireEvent.click(screen.getByRole("button", { name: "Refresh Tools" }));
   await screen.findByText("Tools metadata refreshed.");
@@ -198,6 +256,226 @@ afterEach(() => {
   clients.splice(0).forEach((c) => c.dispose());
   caches.splice(0).forEach((c) => c.clear());
   vi.useRealTimers();
+});
+
+it("explicitly tests the validated candidate, refreshes current state and reads scoped historical evidence", async () => {
+  let current = validatedCandidate();
+  const fetcher = vi.fn<typeof fetch>(async (input, init) => {
+    const path = String(input);
+    if (path.endsWith("/test") && init?.method === "POST") {
+      const historical = {
+        ...current,
+        state: "testing",
+        revision: 4,
+        scope_revision: 7,
+        reason_code: "instruction_only_testing",
+      };
+      current = qualifiedCandidate();
+      return json(historical, 202, base + "/installation-one");
+    }
+    if (path.endsWith("/evidence/evidence-one")) return json(qualification());
+    if (path === base + "/installation-one") return json(current);
+    return json({
+      items: [current],
+      scope_revision: current.scope_revision,
+      next_cursor: null,
+    });
+  });
+  const { element, client } = await setup(fetcher);
+  render(element);
+  await selectListedCandidate();
+  expect(fetcher.mock.calls.some(([, init]) => init?.method === "POST")).toBe(
+    false,
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Test instruction-only content" }),
+  );
+  await screen.findByText(/Instruction testing was admitted/);
+  expect(client.extensionAttempt("project-one")).toBeNull();
+  const [, request] = fetcher.mock.calls.find(([path]) =>
+    String(path).endsWith("/test"),
+  )!;
+  expect(JSON.parse(String(request!.body))).toEqual({
+    expected_revision: 3,
+    package_digest: "b".repeat(64),
+    policy_revision: 1,
+  });
+  expect(
+    screen.getByRole("button", { name: "Test instruction-only content" }),
+  ).toBeDisabled();
+  expect(
+    screen.getByRole("button", { name: "Remove candidate" }),
+  ).toBeDisabled();
+  expect(
+    screen.queryByRole("button", { name: "View qualification evidence" }),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Refresh candidate" }));
+  await screen.findByText(/Instruction-only content qualification passed/);
+  expect(
+    fetcher.mock.calls.some(([path]) => String(path).includes("/evidence/")),
+  ).toBe(false);
+  fireEvent.click(
+    screen.getByRole("button", { name: "View qualification evidence" }),
+  );
+  await screen.findByText("Instruction-only content verified");
+  expect(screen.getByText(/Not applicable: MCP discovery/)).toBeVisible();
+  expect(
+    screen.getByText(/Historical evidence for candidate revision 5/),
+  ).toBeVisible();
+  expect(screen.queryByRole("button", { name: /^activate/i })).toBeNull();
+  expect(
+    fetcher.mock.calls.filter(([, init]) => init?.method === "POST"),
+  ).toHaveLength(1);
+});
+
+it("keeps an uncertain test barrier across current-state refresh and retries only its original command", async () => {
+  let current = validatedCandidate(),
+    submissions = 0;
+  const historical = {
+    ...current,
+    state: "testing",
+    revision: 4,
+    scope_revision: 7,
+    reason_code: "instruction_only_testing",
+  };
+  const fetcher = vi.fn<typeof fetch>(async (input, init) => {
+    if (init?.method === "POST") {
+      current = qualifiedCandidate();
+      return ++submissions === 1
+        ? json(current, 202, base + "/installation-one")
+        : json(historical, 202, base + "/installation-one");
+    }
+    if (String(input) === base + "/installation-one") return json(current);
+    return json({
+      items: [current],
+      scope_revision: current.scope_revision,
+      next_cursor: null,
+    });
+  });
+  const { element, client } = await setup(fetcher);
+  render(element);
+  await selectListedCandidate();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Test instruction-only content" }),
+  );
+  await screen.findByText(/response could not be attributed/);
+  const original = client.extensionAttempt("project-one")!;
+  expect(original.action).toBe("test");
+  fireEvent.click(screen.getByRole("button", { name: "Refresh candidate" }));
+  await screen.findByText(/Instruction-only content qualification passed/);
+  expect(client.extensionAttempt("project-one")).toBe(original);
+  expect(
+    screen.getByRole("button", { name: "Remove candidate" }),
+  ).toBeDisabled();
+  expect(submissions).toBe(1);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Retry original Tools command" }),
+  );
+  await screen.findByText(/Instruction testing was admitted/);
+  const posts = fetcher.mock.calls.filter(
+    ([, init]) => init?.method === "POST",
+  );
+  expect(posts).toHaveLength(2);
+  expect(posts[0]![0]).toBe(posts[1]![0]);
+  expect(posts[0]![1]!.body).toBe(posts[1]![1]!.body);
+  expect(new Headers(posts[1]![1]!.headers).get("Idempotency-Key")).toBe(
+    original.operationKey,
+  );
+  expect(client.extensionAttempt("project-one")).toBeNull();
+});
+
+it.each(["project.tools.read", "project.tools.manage"] as const)(
+  "does not expose test authority to %s",
+  async (permission) => {
+    const current = qualifiedCandidate();
+    const fetcher = vi.fn<typeof fetch>(async (input) =>
+      String(input) === base + "/installation-one"
+        ? json(current)
+        : permission === "project.tools.read"
+          ? json({ items: [current], next_cursor: null, scope_revision: 8 })
+          : defaultRead(input),
+    );
+    const { element } = await setup(fetcher, [permission]);
+    render(element);
+    if (permission === "project.tools.read") {
+      await selectListedCandidate();
+      expect(
+        screen.getByRole("button", { name: "View qualification evidence" }),
+      ).toBeEnabled();
+    }
+    expect(
+      screen.queryByRole("button", { name: "Test instruction-only content" }),
+    ).toBeNull();
+    expect(fetcher.mock.calls.some(([, init]) => init?.method === "POST")).toBe(
+      false,
+    );
+  },
+);
+
+it("rejects foreign evidence without rendering its contents", async () => {
+  const current = qualifiedCandidate();
+  const fetcher = vi.fn<typeof fetch>(async (input) =>
+    String(input).includes("/evidence/")
+      ? json({
+          ...qualification(),
+          application_project_id: "foreign-project",
+          created_at: "2099-01-01T00:00:00Z",
+        })
+      : String(input) === base + "/installation-one"
+        ? json(current)
+        : json({ items: [current], scope_revision: 8, next_cursor: null }),
+  );
+  const { element } = await setup(fetcher);
+  render(element);
+  await selectListedCandidate();
+  fireEvent.click(
+    screen.getByRole("button", { name: "View qualification evidence" }),
+  );
+  await screen.findByText(/Qualification evidence could not be verified/);
+  expect(
+    screen.queryByLabelText("Instruction-only qualification evidence"),
+  ).toBeNull();
+  expect(screen.queryByText("2099-01-01T00:00:00Z")).toBeNull();
+});
+
+it("discards late evidence after read permission is removed", async () => {
+  const current = qualifiedCandidate();
+  let complete!: (response: Response) => void;
+  const late = new Promise<Response>((resolve) => {
+    complete = resolve;
+  });
+  const fetcher = vi.fn<typeof fetch>(async (input) =>
+    String(input).includes("/evidence/")
+      ? late
+      : String(input) === base + "/installation-one"
+        ? json(current)
+        : json({ items: [current], scope_revision: 8, next_cursor: null }),
+  );
+  const { element, view, client } = await setup(fetcher);
+  render(element);
+  await selectListedCandidate();
+  fireEvent.click(
+    screen.getByRole("button", { name: "View qualification evidence" }),
+  );
+  await waitFor(() =>
+    expect(
+      fetcher.mock.calls.some(([path]) => String(path).includes("/evidence/")),
+    ).toBe(true),
+  );
+  await act(async () => {
+    view.project_permissions!.permissions = ["project.tools.install"];
+    view.project_permissions!.authorization_revision++;
+    await client.bootstrap("project-one");
+    complete(json(qualification()));
+    await late;
+  });
+  expect(
+    screen.queryByLabelText("Instruction-only qualification evidence"),
+  ).toBeNull();
+  expect(screen.queryByText("Instruction-only content verified")).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "View qualification evidence" }),
+  ).toBeNull();
 });
 
 it("requires explicit admission and completes structural validation, detail, disable and removal", async () => {

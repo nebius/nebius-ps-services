@@ -90,7 +90,7 @@ export type TenantRoleAttempt = Readonly<{
 export type ExtensionAttempt = Readonly<{
   operation: symbol;
   operationKey: string;
-  action: "install" | "validate" | "disable" | "remove";
+  action: "install" | "validate" | "test" | "disable" | "remove";
   installationId: string | null;
   expectedRevision: number;
   requestDigest: string;
@@ -321,7 +321,9 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
     ): ExtensionAttempt {
       const scope = extensionScope(project);
       const permission =
-        input.action === "install" || input.action === "validate"
+        input.action === "install" ||
+        input.action === "validate" ||
+        input.action === "test"
           ? "project.tools.install"
           : "project.tools.manage";
       if (
@@ -332,7 +334,9 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
           .length >= 32 ||
         !opaqueKey(input.operationKey) ||
         !digest(input.requestDigest) ||
-        !["install", "validate", "disable", "remove"].includes(input.action) ||
+        !["install", "validate", "test", "disable", "remove"].includes(
+          input.action,
+        ) ||
         !Number.isSafeInteger(input.expectedRevision) ||
         input.expectedRevision < 0 ||
         input.expectedRevision >= Number.MAX_SAFE_INTEGER ||

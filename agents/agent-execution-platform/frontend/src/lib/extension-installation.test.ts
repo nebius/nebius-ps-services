@@ -6,16 +6,21 @@ import {
   MAX_MANIFEST_BYTES,
   canonicalJSON,
   commandReceipt,
+  evidencePath,
   installCommand,
+  installation,
   installationPage,
   lifecycleCommand,
   parseManifest,
   parseManifestJSON,
   readManifestFile,
+  qualificationEvidence,
   scopeView,
   toolsScope,
+  testCommand,
   type ExtensionPackage,
   type Installation,
+  type QualificationEvidence,
 } from "./extension-installation";
 
 const scope = {
@@ -106,6 +111,232 @@ function record(): Installation {
 }
 const path =
   "/v1/tenants/tenant-one/projects/project-one/tools/installation-one";
+
+function validatedRecord(): Installation {
+  return {
+    ...record(),
+    state: "validated",
+    revision: 3,
+    scope_revision: 6,
+    package_digest: "c".repeat(64),
+    component_ids: ["skill-one"],
+    reason_code: "instruction_only_structure",
+  };
+}
+function qualifiedRecord(): Installation {
+  return {
+    ...validatedRecord(),
+    state: "ready_to_activate",
+    revision: 5,
+    scope_revision: 8,
+    bundle_digest: source.digest,
+    evidence_ids: ["evidence-one"],
+    reason_code: "instruction_only_qualified",
+  };
+}
+function evidence(): QualificationEvidence {
+  return {
+    evidence_id: "evidence-one",
+    tenant_id: scope.tenant,
+    application_project_id: scope.project,
+    installation_id: "installation-one",
+    validated_revision: 3,
+    testing_revision: 4,
+    qualified_revision: 5,
+    package_digest: "c".repeat(64),
+    bundle_digest: source.digest,
+    inventory_digest: "d".repeat(64),
+    order_digest: "e".repeat(64),
+    file_count: 2,
+    skill_count: 1,
+    policy_revision: 1,
+    profile: "instruction-only-v1",
+    scope: "instruction-only-content-qualification",
+    qualified_for_runtime: false,
+    checks: [
+      "carrier_custody",
+      "archive_structure",
+      "complete_inventory",
+      "instruction_text",
+      "entrypoints",
+      "dependency_order",
+    ],
+    not_applicable_checks: ["mcp_discovery", "script_execution", "hook_events"],
+    created_at: "2026-12-08T00:00:01Z",
+  };
+}
+
+describe("instruction-only qualification", () => {
+  it("binds the test command to the current validated revision, manifest and policy", () => {
+    const command = testCommand(scope, validatedRecord());
+    expect(command.path).toBe(path + "/test");
+    expect(command.body).toEqual({
+      expected_revision: 3,
+      package_digest: "c".repeat(64),
+      policy_revision: 1,
+    });
+    expect(Object.isFrozen(command.body)).toBe(true);
+    for (const state of [
+      "uploaded",
+      "testing",
+      "ready_to_activate",
+      "disabled",
+      "removed",
+    ] as const)
+      expect(() =>
+        testCommand(scope, { ...validatedRecord(), state }),
+      ).toThrow();
+    expect(() =>
+      testCommand(scope, {
+        ...validatedRecord(),
+        revision: Number.MAX_SAFE_INTEGER - 1,
+      }),
+    ).toThrow();
+  });
+  it("accepts only the original testing receipt, never the current terminal result", () => {
+    const command = testCommand(scope, validatedRecord());
+    const result = {
+      ...validatedRecord(),
+      state: "testing" as const,
+      revision: 4,
+      scope_revision: 7,
+      reason_code: "instruction_only_testing",
+    };
+    const response = {
+      status: 202,
+      value: result,
+      actions: { location: path },
+      retryWindow: null,
+    };
+    expect(commandReceipt(response, command)).toEqual(result);
+    for (const change of [
+      { reason_code: null },
+      { package_digest: "f".repeat(64) },
+      { policy_revision: 2 },
+      { revision: 5 },
+      { bundle_digest: source.digest },
+      { evidence_ids: ["evidence-one"] },
+      { state: "ready_to_activate" },
+    ])
+      expect(() =>
+        commandReceipt(
+          { ...response, value: { ...result, ...change } },
+          command,
+        ),
+      ).toThrow();
+    expect(() =>
+      commandReceipt({ ...response, value: qualifiedRecord() }, command),
+    ).toThrow();
+  });
+  it("reads exact historical evidence and preserves it through disable and removal receipts", () => {
+    const current = qualifiedRecord();
+    expect(installation(current, scope)).toEqual(current);
+    expect(evidencePath(scope, current)).toBe(path + "/evidence/evidence-one");
+    expect(
+      qualificationEvidence(evidence(), scope, current, "evidence-one"),
+    ).toEqual(evidence());
+    expect(
+      Object.isFrozen(
+        qualificationEvidence(evidence(), scope, current, "evidence-one"),
+      ),
+    ).toBe(true);
+    for (const action of ["disable", "remove"] as const) {
+      const command = lifecycleCommand(scope, current, action);
+      const next = {
+        ...current,
+        state:
+          action === "disable" ? ("disabled" as const) : ("removed" as const),
+        revision: 6,
+        scope_revision: 9,
+        reason_code: null,
+      };
+      const response = {
+        status: 202,
+        value: next,
+        actions: { location: path },
+        retryWindow: null,
+      };
+      expect(commandReceipt(response, command)).toEqual(next);
+      expect(
+        qualificationEvidence(evidence(), scope, next, "evidence-one"),
+      ).toEqual(evidence());
+      expect(() =>
+        commandReceipt(
+          {
+            ...response,
+            value: { ...next, bundle_digest: null, evidence_ids: [] },
+          },
+          command,
+        ),
+      ).toThrow();
+    }
+  });
+  it.each([
+    { tenant_id: "other" },
+    { application_project_id: "other" },
+    { application_project_id: null },
+    { installation_id: "other" },
+    { evidence_id: "other" },
+    { package_digest: "f".repeat(64) },
+    { bundle_digest: "f".repeat(64) },
+    { inventory_digest: "not-a-digest" },
+    { order_digest: "not-a-digest" },
+    { validated_revision: 2 },
+    { testing_revision: 3 },
+    { qualified_revision: 6 },
+    { qualified_revision: Number.MAX_SAFE_INTEGER + 1 },
+    { skill_count: 2 },
+    { file_count: 0 },
+    { policy_revision: 2 },
+    { qualified_for_runtime: true },
+    { profile: "executable" },
+    { checks: ["mcp_discovery"] },
+    { not_applicable_checks: [] },
+    { storage_version: "private" },
+    { created_at: "not-a-time" },
+  ])("rejects substituted or incomplete evidence: %j", (change) => {
+    expect(() =>
+      qualificationEvidence(
+        { ...evidence(), ...change },
+        scope,
+        qualifiedRecord(),
+        "evidence-one",
+      ),
+    ).toThrow();
+  });
+  it("rejects qualification fields on prequalification records and mismatched archive identity", () => {
+    expect(() =>
+      installation(
+        {
+          ...record(),
+          bundle_digest: source.digest,
+          evidence_ids: ["evidence-one"],
+        },
+        scope,
+      ),
+    ).toThrow();
+    expect(() =>
+      installation(
+        { ...qualifiedRecord(), bundle_digest: "f".repeat(64) },
+        scope,
+      ),
+    ).toThrow();
+    expect(() => evidencePath(scope, validatedRecord())).toThrow();
+    expect(() =>
+      qualificationEvidence(
+        evidence(),
+        scope,
+        { ...qualifiedRecord(), evidence_ids: ["different"] },
+        "evidence-one",
+      ),
+    ).toThrow();
+    const missing = { ...evidence() } as Partial<QualificationEvidence>;
+    delete missing.order_digest;
+    expect(() =>
+      qualificationEvidence(missing, scope, qualifiedRecord(), "evidence-one"),
+    ).toThrow();
+  });
+});
 
 describe("strict bounded manifest parsing", () => {
   it.each([

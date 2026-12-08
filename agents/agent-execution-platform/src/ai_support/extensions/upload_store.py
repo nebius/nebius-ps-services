@@ -12,7 +12,12 @@ from psycopg.types.json import Jsonb
 
 from ai_support.db.transaction import tenant_transaction
 from ai_support.domain import fail, identifier
-from ai_support.extensions.upload_types import EXPIRY_SECONDS, MAX_BYTES, TRANSFER_SECONDS
+from ai_support.extensions.upload_types import (
+    EXPIRY_SECONDS,
+    MAX_BYTES,
+    QUALIFICATION_SECONDS,
+    TRANSFER_SECONDS,
+)
 
 
 def scope_digest(scope, artifact_id):
@@ -108,7 +113,14 @@ class UploadStore:
             fail(409)
         if pool["transfers"] >= pool["transfer_limit"]:
             fail(429)
-        deadline = now + timedelta(seconds=TRANSFER_SECONDS if purpose != "collect" else 60)
+        seconds = (
+            60
+            if purpose == "collect"
+            else QUALIFICATION_SECONDS
+            if purpose == "test"
+            else TRANSFER_SECONDS
+        )
+        deadline = now + timedelta(seconds=seconds)
         db.execute(
             "INSERT INTO aep.extension_upload_attempts "
             "(tenant_id,application_project_id,artifact_id,worker,purpose,created_at,deadline) "

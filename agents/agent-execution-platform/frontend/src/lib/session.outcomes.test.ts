@@ -48,6 +48,36 @@ const project: ModelCredentialTarget = {
 };
 const key = "original-operation-key";
 
+it("keeps the exact qualification attempt across permission loss without granting test authority to readers or managers", async () => {
+  const { client, view } = await setup();
+  const input = {
+    operationKey: key,
+    action: "test" as const,
+    installationId: "candidate-one",
+    expectedRevision: 3,
+    requestDigest: "a".repeat(64),
+  };
+  for (const permission of [
+    "project.tools.read",
+    "project.tools.manage",
+  ] as const) {
+    view.project_permissions!.permissions = [permission];
+    await client.bootstrap("project-one");
+    expect(() => client.beginExtension("project-one", input)).toThrow();
+  }
+  view.project_permissions!.permissions = ["project.tools.install"];
+  await client.bootstrap("project-one");
+  const attempt = client.beginExtension("project-one", input);
+  expect(attempt.action).toBe("test");
+  view.project_permissions!.permissions = ["project.tools.read"];
+  await client.bootstrap("project-one");
+  expect(client.extensionAttempt("project-one")).toBe(attempt);
+  client.resolveExtension(Symbol());
+  expect(client.extensionAttempt("project-one")).toBe(attempt);
+  client.resolveExtension(attempt.operation);
+  expect(client.extensionAttempt("project-one")).toBeNull();
+});
+
 it("keeps only scoped lifecycle metadata across refresh and permission loss", async () => {
   const { client, view } = await setup();
   view.project_permissions!.permissions.push("project.lifecycle.manage");

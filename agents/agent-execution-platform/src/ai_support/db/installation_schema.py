@@ -1,4 +1,4 @@
-"""Fresh-only authenticated application schema and fixed version-four predicates.
+"""Fresh-only authenticated application schema and fixed version-five predicates.
 
 The private lifecycle owns dispatch. These transaction-local functions never
 adopt, repair, upgrade or authorize an existing schema.
@@ -14,7 +14,7 @@ from ai_support.db.mutation_seal import create_seal, verify_seal
 CHECKSUMS = "application_migration_checksums"
 PROVENANCE = "application_schema_origin"
 
-# Fixed postconditions v4: M1-M54 source-owned RLS relations, including the
+# Fixed postconditions v5: M1-M55 source-owned RLS relations, including the
 # M7 replacement and the task-permission helper callers. Non-application
 # domain_records and deployment-authority tables are deliberately excluded.
 RLS_TABLES = (
@@ -52,6 +52,8 @@ RLS_TABLES = (
     "extension_installation_heads",
     "extension_installation_references",
     "extension_installation_revisions",
+    "extension_qualification_claims",
+    "extension_qualification_observations",
     "extension_quarantine_pool",
     "extension_scope_heads",
     "extension_upload_attempts",
@@ -217,6 +219,26 @@ def _public_excluded(connection, table):
     )
 
 
+def _qualification_policy(connection, table):
+    """The sole M55 policy, including PostgreSQL's non-pretty scope expression."""
+    predicate = (
+        "((tenant_id = NULLIF(current_setting('aep.tenant_id'::text, true), ''::text)) "
+        "AND (NOT (application_project_id IS DISTINCT FROM "
+        "NULLIF(current_setting('aep.project_id'::text, true), ''::text))))"
+    )
+    _require(
+        connection.execute(
+            "SELECT p.polname,p.polcmd,p.polpermissive,p.polroles,"
+            "pg_catalog.pg_get_expr(p.polqual,p.polrelid,false),"
+            "pg_catalog.pg_get_expr(p.polwithcheck,p.polrelid,false) "
+            "FROM pg_catalog.pg_policy p WHERE p.polrelid=pg_catalog.to_regclass(%s) "
+            "ORDER BY p.polname",
+            ("aep." + table,),
+        ).fetchall()
+        == [("owned", "*", True, [0], predicate, predicate)]
+    )
+
+
 def verify_schema(connection, binding, projection):
     """Exact records plus targeted catalogs; caller holds foundation lock."""
     owner, runtime = binding["owner_role"], binding["runtime_role"]
@@ -273,10 +295,14 @@ def verify_schema(connection, binding, projection):
         ).fetchone()
         == (False, True)
     )
-    from ai_support.extensions.installation_migration import FUNCTION_SQL
+    from ai_support.extensions.installation_migration import FUNCTION_SQL as installation_functions
     from ai_support.extensions.installation_migration import TABLES as installation_tables
+    from ai_support.extensions.qualification_migration import (
+        FUNCTION_SQL as qualification_functions,
+    )
+    from ai_support.extensions.qualification_migration import TABLES as qualification_tables
 
-    for name, statement in FUNCTION_SQL.items():
+    for name, statement in (installation_functions | qualification_functions).items():
         body = statement.split("AS $$", 1)[1].rsplit("$$", 1)[0]
         _require(
             connection.execute(
@@ -299,7 +325,7 @@ def verify_schema(connection, binding, projection):
             )
         )
 
-    for name in installation_tables:
+    for name in (*installation_tables, *qualification_tables):
         _require(
             connection.execute(
                 "SELECT has_table_privilege(%s,%s,'SELECT'),has_table_privilege(%s,%s,'INSERT'),"
@@ -308,6 +334,53 @@ def verify_schema(connection, binding, projection):
             ).fetchone()
             == (True, True, False, False)
         )
+    for name in qualification_tables:
+        _qualification_policy(connection, name)
+        _require(
+            connection.execute(
+                "SELECT has_table_privilege(%s,%s,'TRUNCATE'),has_table_privilege(%s,%s,'REFERENCES'),"
+                "has_table_privilege(%s,%s,'TRIGGER'),has_table_privilege(%s,%s,'MAINTAIN'),"
+                "has_table_privilege(%s,%s,'SELECT WITH GRANT OPTION'),"
+                "has_table_privilege(%s,%s,'INSERT WITH GRANT OPTION')",
+                (runtime, "aep." + name) * 6,
+            ).fetchone()
+            == (False, False, False, False, False, False)
+        )
+        _require(
+            connection.execute(
+                "SELECT coalesce(array_agg(a.attname ORDER BY a.attname) FILTER "
+                "(WHERE has_column_privilege(%s,%s,a.attname,'UPDATE')),ARRAY[]::name[]),"
+                "bool_or(has_column_privilege(%s,%s,a.attname,'UPDATE WITH GRANT OPTION') OR "
+                "has_column_privilege(%s,%s,a.attname,'SELECT WITH GRANT OPTION') OR "
+                "has_column_privilege(%s,%s,a.attname,'INSERT WITH GRANT OPTION') OR "
+                "has_column_privilege(%s,%s,a.attname,'REFERENCES')) "
+                "FROM pg_attribute a WHERE a.attrelid=%s::regclass AND a.attnum>0 "
+                "AND NOT a.attisdropped",
+                (runtime, "aep." + name) * 5 + ("aep." + name,),
+            ).fetchone()
+            == (["worker"] if name == "extension_qualification_claims" else [], False)
+        )
+        _require(
+            connection.execute(
+                "SELECT t.tgenabled,t.tgfoid='aep.extension_qualification_guard()'::regprocedure,"
+                "t.tgtype,t.tgqual IS NULL,t.tgattr::text='' FROM pg_trigger t "
+                "WHERE t.tgrelid=%s::regclass AND t.tgname='qualification_guard' AND NOT t.tgisinternal",
+                ("aep." + name,),
+            ).fetchone()
+            == ("O", True, 23, True, True)
+        )
+    for name in (*qualification_tables, "extension_upload_attempts"):
+        _require(
+            connection.execute(
+                "SELECT t.tgenabled,t.tgdeferrable,t.tginitdeferred,"
+                "t.tgfoid='aep.extension_qualification_consistency()'::regprocedure,"
+                "t.tgtype,t.tgqual IS NULL,t.tgattr::text='' FROM pg_trigger t "
+                "WHERE t.tgrelid=%s::regclass AND t.tgname='qualification_consistency'",
+                ("aep." + name,),
+            ).fetchone()
+            == ("O", True, True, True, 21, True, True)
+        )
+    for name in installation_tables:
         _require(
             connection.execute(
                 "SELECT t.tgenabled,t.tgfoid='aep.extension_installation_guard()'::regprocedure,"
@@ -466,7 +539,7 @@ def create_schema(connection, binding, projection):
     migrate_application(connection, ledger, binding["runtime_role"])
     connection.execute(
         "CREATE TABLE aep.application_migration_checksums ("
-        "version integer PRIMARY KEY CHECK(version BETWEEN 1 AND 54), "
+        "version integer PRIMARY KEY CHECK(version BETWEEN 1 AND 55), "
         "checksum text NOT NULL CHECK(checksum ~ '^[a-f0-9]{64}$'))"
     )
     connection.execute(
@@ -497,7 +570,7 @@ def create_schema(connection, binding, projection):
                 "EXECUTE FUNCTION aep.immutable_schema_origin()"
             ).format(sql.Identifier("aep", name))
         )
-    # Fresh-only postconditions v4; historical migration source stays immutable.
+    # Fresh-only postconditions v5; historical migration source stays immutable.
     create_seal(connection, binding["runtime_role"])
     for table, columns in (
         (ledger, ("version",)),
