@@ -6159,7 +6159,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=37 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=39 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -7897,6 +7897,91 @@ report-format warnings do not replace the passing testcase or resource evidence.
 These are local fixture and package checks, not production release, deployment,
 key/authentication composition, public admission or whole-installation acceptance.
 FEAT-017 stays ready/unassessed; S024 and the full 190-slice objective remain open.
+
+### Original-bound runtime authentication selection
+
+Replace the component constructor with one concrete private owner composing the
+retained original runtime and original local key under a single bounded lifetime.
+Join their installation authority, deployment/environment scope and profile.
+All challenge, password, second-factor and current-session operations are async,
+and each context admits one action. There is no raw-key or arbitrary-pool
+constructor, migration credential, bootstrap dependency or compatibility path.
+
+Move authentication SQL into a fixed runtime-only child using protected inherited
+request, credential and result descriptors. Each transaction verifies the exact
+runtime original before dependent SQL under foundation/schema/platform locks.
+The parent derives browser, account, IP and session bindings with the live original
+key and retains the session token. A TOTP seed and code cross only the protected
+request descriptor so matching uses the authoritative database clock inside the
+factor-consumption and session-issuance transaction; the HMAC key never crosses.
+Closed bounded replies are validated before selecting a dependent effect.
+
+Preserve immutable challenge/account binding, including its commit after a known
+capacity refusal, deadline checks, account/enrollment revalidation, and atomic
+factor consumption, revocation, session insertion, audit and attempt settlement.
+Split completion actions join the pending attempt to its exact challenge, account
+and factor kind. Only definite unstarted factor work may settle a reservation as
+failed; cancellation and uncertain outcomes never authorize refunds or retries.
+Session refresh checks the original idle/sensitive deadline before commit.
+
+Fresh original/key checks precede every SQL dispatch and actual factor GET.
+Retain SQL, HTTP and Argon cleanup owners through cancellation and deadlines.
+Existing backend fixtures explicitly exercise the shared algorithms and
+orchestration without claiming original admission. Separate genuine signed
+producer/key trials must prove complete login/recovery/session flows, custody
+drift between phases, bounded cleanup before fixture teardown, and ordinary
+installed-package replay with exact source, fixture and package identity.
+This selection grants no public API opening, migration or privilege change,
+production qualification, or full FEAT-017/S024 acceptance. Implementation and local
+verification evidence is recorded below; full feature delivery remains unassessed.
+
+#### Partial local delivery: original-bound runtime authentication
+
+The concrete runtime/key operation owner and fixed runtime SQL child are
+implemented. The production facade accepts only that owner; all four operations
+are async and each context admits one action. Transaction-local original checks
+precede dependent SQL. The parent retains the binding key and session token,
+refreshes original/key custody before SQL and factor GET, and joins actual SQL,
+HTTP and Argon cleanup. The runtime needs neither migration credentials nor the
+bootstrap Secret after the declared custodian handoff.
+
+All 126 focused source component and unit cases pass. Five separate genuine
+producer trials pass complete TOTP login, recovery and session refresh, key and
+runtime-password drift after reservation, schema drift after parent freshness,
+and cancellation during an independently observed SQL lock wait. These trials
+start with actual original schema, enrollment and key producers; component
+fixtures do not substitute for original admission. Return-boundary assertions
+inspect actual children, attempt directories, clients and witness ownership
+before fallback cleanup, fixture teardown or event-loop shutdown. Independent
+post-run audits confirm recorded source and installed processes, owned groups,
+directories, listeners, containers and volumes are absent.
+
+Review found and corrected a denial-only settlement check that incorrectly
+required a still-live challenge. Known unstarted work now joins the exact
+attempt, challenge, account and kind without granting authority; focused cases
+cover expiry, stage advance and account revision. The first expiry fixture
+violated its own timestamp constraint; that failure is retained and the corrected
+setup passes. The earlier component pass lacked independent resource identities;
+a fresh 126-case replay records them and passes the independent cleanup audit.
+Neither failure is relabeled as completed proof.
+
+Ordinary source distributions and wheels match all 335 nongenerated application
+and 23 deployment package files. Generated version metadata differs only in the
+expected absence of Git commit metadata from wheels built through their sdists.
+The pretrial application artifacts precede the genuine source run and preserve
+its tested inputs. The ordinary noneditable installed replay passes all 131 cases,
+with exactly the same identities as the disjoint 126-case source component/unit
+replay and five genuine source trials. Post-run checks confirm unchanged bytes,
+modes and complete file inventories for 360 source package inputs, 958 source
+fixture inputs and 1,109 external installed fixture inputs. All 337 application
+and 24 deployment installed product files match their wheels. Actual loaded
+product modules resolve inside the installed environment before and after tests;
+reviewed import-path files are unchanged and editable links are absent.
+
+Local fixture and package evidence does not establish a published release,
+production deployment, public admission, independent recovery or complete
+installation. FEAT-017 remains ready/unassessed; S024 and the full accepted
+190-slice implementation objective remain incomplete.
 
 <!-- /FEATURE: FEAT-017 -->
 

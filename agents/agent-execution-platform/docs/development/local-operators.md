@@ -4,8 +4,8 @@
 the existing protected migration/operator authority. Migration 25 creates
 accounts, enrollment operations, attempts, challenges, private sessions and
 metadata-only audit/denial outbox records. No row uses a tenant sentinel.
-Migration 26 adds private authentication through the existing checked application
-runtime pool. Named-column grants expose authentication state while keeping
+Migration 26 adds private authentication through the checked application runtime
+role. Named-column grants expose authentication state while keeping
 bootstrap, disclosure and operator lifecycle changes migration-authorized.
 
 This is a private persistence and enrollment boundary. It adds no public login
@@ -30,10 +30,12 @@ bootstrap reference changes that digest and does not rebind existing enrollment,
 journal or opening evidence. The existing digest and generation checks still
 apply. Parsing runtime inputs supplies no opening receipt, permission or session.
 
-`LocalAuthentication(scope, pool, custody, protected_key)` borrows the existing
-application `DomainPool`, custody resolver and protected key. Its `close()` releases
-only its process-wide Argon borrower; the caller still owns the pool and resolver.
-It never opens a migration connection or changes database roles. Protected
+`runtime_authentication.original_local_authentication` composes the authenticated
+original runtime with the original local key, joining installation authority,
+scope and profile. Only its concrete live owner constructs `LocalAuthentication`.
+Each bounded context admits one async operation and owns its SQL, HTTP and Argon
+cleanup. There is no raw-key/pool constructor. It never opens a migration
+connection or changes database roles. Protected
 `LocalOperators` accepts only the concrete live owner yielded by
 `original_local_operators`. It owns enrollment and lifecycle only; it exposes no
 raw-key, database-URL or component-initialization route.
@@ -50,11 +52,16 @@ reading the migration password. Parsed inputs confer no effect authority.
 `runtime_observation.observe_original_runtime` now authenticates signed originals
 and retained remote lineage, then verifies schema, anchor and pin through a
 fixed runtime-role SQL child. Its result is diagnostic only; the private scoped
-owner becomes unusable after context exit. Original-key composition, dependent
-authentication transactions and integration into `LocalAuthentication` remain
-unfinished.
+owner becomes unusable after context exit. Runtime authentication borrows that
+owner and the original key, refreshes both before each SQL dispatch and actual
+factor GET, and checks the runtime original again inside every transaction.
+The fixed runtime child carries credentials, requests and replies on protected
+inherited file descriptors. Session tokens and the HMAC key stay in the parent;
+TOTP material crosses only the protected request descriptor so matching uses
+the database clock inside the factor/session transaction. No SQL lock spans
+remote custody or Argon work.
 
-Create a challenge with `challenge(browser, purpose="login", prior_session=None)`.
+Await `challenge(browser, purpose="login", prior_session=None)` in a fresh context.
 No username is captured until `password(challenge_id, browser, username, password,
 trusted_ip=...)`. The first valid submission permanently binds the keyed username
 and observed nullable account/enrollment tuple. An unknown account cannot adopt a
@@ -70,6 +77,13 @@ not promote a request field into that authority. No HTTP adapter is supplied her
 Authentication and protected confirmation share one actual Argon future per
 process, without a queue. Known no-start refusals settle reservations; canceled or
 ambiguous actual work remains durably counted.
+Definite unstarted attempts may settle as failed after their challenge expires,
+advances or loses current account validity. This denial-only operation retains
+the original browser and exact attempt/challenge/account/factor bindings. Each
+completion checks those bindings; a reservation cannot authorize another action.
+All four operations are async, including `current_session`, which updates idle
+expiry and checks the original deadline before commit. Component fixtures exercise
+the shared algorithms explicitly and do not qualify original admission.
 
 Invoker guards constrain counters, recovery-slot append order, challenge binding
 and stage transitions, attempt settlement, bucket deletion and session lifetimes.
@@ -219,7 +233,8 @@ predecessor and challenge deadlines are checked again before commit.
 
 All private platform transactions lock the platform before account/session/
 challenge rows. Enrollment uses the migration-role identity check; authentication
-uses the checked runtime pool. Both retain bounded PostgreSQL transactions.
+uses the checked runtime identity in its fixed SQL child. Both retain bounded
+PostgreSQL transactions.
 Audit sequence/hash linkage, denial facts,
 revision changes and session fencing commit together. Records contain no
 password, seed, recovery code, output nonce, browser token or session token.

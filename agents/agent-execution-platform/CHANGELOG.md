@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Require original runtime and key custody for private local authentication.
+  Replace the raw-key/pool constructor with a bounded async context and fixed
+  runtime-only transaction child. Preserve challenge binding, atomic factor
+  consumption/session issuance and definite-refusal settlement across stale
+  challenges; reject cross-challenge/account/factor attempt completion.
+  Public login integration and complete runtime qualification remain open.
 - Add authenticated original runtime observation using the fixed runtime
   credential handoff, signed release/schema inputs, retained original lineage
   and an isolated runtime-only SQL child. Preserve read-only state and concrete

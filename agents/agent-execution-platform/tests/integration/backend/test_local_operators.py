@@ -30,6 +30,7 @@ import pytest
 from cryptography.hazmat.primitives.hashes import SHA256
 from cryptography.hazmat.primitives.twofactor.hotp import HOTP
 from psycopg import sql
+from tests.fixtures.component_authentication import ComponentAuthentication
 from tests.fixtures.component_operators import ComponentEnrollment, ComponentOperators
 from tests.fixtures.foundation import DatabaseFixture, protected_file
 from tests.fixtures.lifecycle_identity import Issuer
@@ -38,7 +39,6 @@ from ai_support.contracts import canonical_json
 from ai_support.db.migrate import migrate
 from ai_support.db.pool import DomainPool
 from ai_support.local_operators import service
-from ai_support.local_operators.authentication import LocalAuthentication
 from ai_support.local_operators.custody import CustodyUnknown, LocalCustody
 from ai_support.local_operators.inputs import (
     LocalOperatorError,
@@ -74,7 +74,7 @@ def reserve_in_process(path):
     count = 0
     try:
         pool.open()
-        owner = LocalAuthentication(
+        owner = ComponentAuthentication(
             RuntimeScope(**values["scope"]),
             pool,
             LocalCustody(resolver),
@@ -297,7 +297,7 @@ class World:
                 database.bindings["application"], database.runtime_urls["application_db"]
             )
             self.pool.open()
-            self.auth = LocalAuthentication(self.scope, self.pool, self.owner.custody, self.key)
+            self.auth = ComponentAuthentication(self.scope, self.pool, self.owner.custody, self.key)
         except BaseException:
             self.close()
             raise
@@ -373,7 +373,7 @@ class World:
     ):
         owner = owner or self.auth
         browser = browser or secrets.token_urlsafe(32)
-        challenge = owner.challenge(browser, purpose=purpose, prior_session=prior_session)
+        challenge = self.run(owner.challenge(browser, purpose=purpose, prior_session=prior_session))
         self.run(
             owner.password(
                 challenge["challenge_id"], browser, username, self.password, trusted_ip="192.0.2.20"
@@ -438,7 +438,7 @@ def test_enroll_password_totp_session_and_metadata_only_chain(world):
         world.auth.second_factor(challenge, browser, world.token(output), trusted_ip="192.0.2.20")
     )
     try:
-        observation = world.auth.current_session(session.reveal(), sensitive=True)
+        observation = world.run(world.auth.current_session(session.reveal(), sensitive=True))
         assert observation["authority"] == "authenticated" and observation["revision"] == 2
         assert world.count("local_sessions") == 1
     finally:
@@ -600,7 +600,7 @@ def test_finite_state_capacity_rejects_without_new_work(world, bound):
             )
     if bound == "challenges":
         with pytest.raises(LocalOperatorError):
-            world.auth.challenge(secrets.token_urlsafe(32))
+            world.run(world.auth.challenge(secrets.token_urlsafe(32)))
         assert world.count("local_challenges") == 1024
     else:
         with pytest.raises(LocalOperatorError), world.owner._transaction() as (connection, _):
@@ -629,7 +629,7 @@ def test_factor_consumption_has_one_concurrent_winner(world, recovery):
     def consume(identity, binding):
         async def perform():
             resolver = KubernetesCredentialResolver(world.runtime)
-            owner = LocalAuthentication(
+            owner = ComponentAuthentication(
                 world.scope,
                 world.pool,
                 LocalCustody(resolver),
@@ -658,7 +658,7 @@ def test_factor_consumption_has_one_concurrent_winner(world, recovery):
     assert len(winners) == 1
     result = winners[0]
     try:
-        assert world.auth.current_session(result.reveal())["authority"] == (
+        assert world.run(world.auth.current_session(result.reveal()))["authority"] == (
             "recovery_only" if recovery else "authenticated"
         )
         assert world.rows(
@@ -666,9 +666,9 @@ def test_factor_consumption_has_one_concurrent_winner(world, recovery):
         ) == [(int(recovery),)]
         if recovery:
             with pytest.raises(LocalOperatorError):
-                world.auth.current_session(initial.reveal())
+                world.run(world.auth.current_session(initial.reveal()))
             with pytest.raises(LocalOperatorError):
-                world.auth.current_session(result.reveal(), sensitive=True)
+                world.run(world.auth.current_session(result.reveal(), sensitive=True))
             assert world.count("local_denials") == 1
     finally:
         if initial is not None:
@@ -685,13 +685,13 @@ def test_replacement_keeps_old_operator_until_confirmation_and_fences_sessions(w
     replacement, replacement_output, _ = world.prepare(
         operator_id=original["operator_id"], expected_revision=2
     )
-    assert world.auth.current_session(prior.reveal())["revision"] == 2
+    assert world.run(world.auth.current_session(prior.reveal()))["revision"] == 2
     with pytest.raises(LocalOperatorError):
         world.owner.disable(original["operator_id"], expected_revision=2)
     confirmed = world.confirm(replacement, replacement_output)
     assert confirmed["revision"] == 3
     with pytest.raises(LocalOperatorError):
-        world.auth.current_session(prior.reveal())
+        world.run(world.auth.current_session(prior.reveal()))
     prior.release()
     assert world.count("local_denials") == 1
 
@@ -736,7 +736,7 @@ def test_five_confirmation_failures_require_abandonment_without_extra_custody(wo
 def test_new_challenges_do_not_reset_account_and_ip_failure_windows(world):
     for index in range(20):
         browser = secrets.token_urlsafe(32)
-        challenge = world.auth.challenge(browser)
+        challenge = world.run(world.auth.challenge(browser))
         with pytest.raises(LocalOperatorError):
             world.run(
                 world.auth.password(
@@ -750,7 +750,7 @@ def test_new_challenges_do_not_reset_account_and_ip_failure_windows(world):
     attempts = world.count("local_attempts")
     for username, ip in (("unknown-0", "192.0.2.21"), ("unknown-new", "192.0.2.20")):
         browser = secrets.token_urlsafe(32)
-        challenge = world.auth.challenge(browser)
+        challenge = world.run(world.auth.challenge(browser))
         with pytest.raises(LocalOperatorError):
             world.run(
                 world.auth.password(
@@ -880,7 +880,7 @@ def test_definite_argon_refusal_settles_but_canceled_started_work_stays_pending(
 
     async def scenario():
         browser = secrets.token_urlsafe(32)
-        challenge = world.auth.challenge(browser)
+        challenge = await world.auth.challenge(browser)
         task = asyncio.create_task(
             world.auth.password(
                 challenge["challenge_id"],
@@ -895,7 +895,7 @@ def test_definite_argon_refusal_settles_but_canceled_started_work_stays_pending(
                 await asyncio.sleep(0.001)
             for _ in range(4):
                 new_browser = secrets.token_urlsafe(32)
-                new = world.auth.challenge(new_browser)
+                new = await world.auth.challenge(new_browser)
                 with pytest.raises(service.ArgonNotStarted):
                     await world.auth.password(
                         new["challenge_id"],
@@ -928,7 +928,7 @@ def test_definite_argon_refusal_settles_but_canceled_started_work_stays_pending(
                 world.scope.key(),
             )
         new_browser = secrets.token_urlsafe(32)
-        new = world.auth.challenge(new_browser)
+        new = await world.auth.challenge(new_browser)
         result = await world.auth.password(
             new["challenge_id"], new_browser, "operator", world.password, trusted_ip="192.0.2.20"
         )
@@ -947,10 +947,10 @@ def test_idle_refresh_rejects_original_deadline_crossed_before_commit(world, mon
         "SELECT idle_expires_at,expires_at FROM aep.local_sessions WHERE deployment_id=%s AND environment_id=%s"
     )[0]
     times = iter([row[0] - timedelta(seconds=1), row[0] - timedelta(milliseconds=1), row[0]])
-    monkeypatch.setattr(world.auth, "_now", lambda _connection: next(times))
+    monkeypatch.setattr(world.auth.algorithms, "_now", lambda _connection: next(times))
     try:
         with pytest.raises(LocalOperatorError):
-            world.auth.current_session(session.reveal())
+            world.run(world.auth.current_session(session.reveal()))
         assert world.rows(
             "SELECT idle_expires_at,expires_at FROM aep.local_sessions WHERE deployment_id=%s AND environment_id=%s"
         ) == [row]
@@ -972,7 +972,7 @@ def test_sensitive_predecessor_expiry_rolls_back_new_session_and_recovery_slot(w
             "UPDATE aep.local_sessions SET idle_expires_at=%s WHERE deployment_id=%s AND environment_id=%s",
             (now + timedelta(seconds=30), *world.scope.key()),
         )
-    original_event = world.auth._event
+    original_event = world.auth.algorithms._event
     crossed = False
 
     def event(
@@ -983,9 +983,11 @@ def test_sensitive_predecessor_expiry_rolls_back_new_session_and_recovery_slot(w
         if operation == "factor.result":
             crossed = True
 
-    monkeypatch.setattr(world.auth, "_event", event)
+    monkeypatch.setattr(world.auth.algorithms, "_event", event)
     monkeypatch.setattr(
-        world.auth, "_now", lambda _connection: now + timedelta(seconds=30) if crossed else now
+        world.auth.algorithms,
+        "_now",
+        lambda _connection: now + timedelta(seconds=30) if crossed else now,
     )
     try:
         with pytest.raises(LocalOperatorError):
@@ -1091,7 +1093,9 @@ def test_session_deadlines_checked_against_server_time(world, column):
                     world.scope.key(),
                 )
         with pytest.raises(LocalOperatorError):
-            world.auth.current_session(session.reveal(), sensitive=column == "sensitive_until")
+            world.run(
+                world.auth.current_session(session.reveal(), sensitive=column == "sensitive_until")
+            )
     finally:
         session.release()
 
@@ -1191,7 +1195,7 @@ def test_sensitive_proof_expiring_inside_update_cannot_be_returned(world):
 
     def check():
         with pytest.raises(LocalOperatorError, match="^Local operator request rejected$"):
-            world.auth.current_session(session.reveal(), sensitive=True)
+            asyncio.run(world.auth.current_session(session.reveal(), sensitive=True))
 
     try:
         with ThreadPoolExecutor(max_workers=1) as pool:

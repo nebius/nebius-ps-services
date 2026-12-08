@@ -1,6 +1,7 @@
 """Private runtime ownership, projection and authoritative replay-fact controls."""
 
 import hashlib
+import inspect
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -45,9 +46,13 @@ def test_runtime_is_composed_without_installer_inheritance_or_lifecycle_surface(
         assert not hasattr(LocalOperators, name)
 
 
-def test_runtime_refuses_arbitrary_pool_before_credentials_or_queries():
+def test_runtime_refuses_arbitrary_owner_before_credentials_or_queries():
     with pytest.raises(LocalOperatorError):
+        LocalAuthentication(SimpleNamespace())
+    with pytest.raises(TypeError):
         LocalAuthentication(SimpleNamespace(), SimpleNamespace(), SimpleNamespace(), bytes(32))
+    for name in ("challenge", "password", "second_factor", "current_session"):
+        assert inspect.iscoroutinefunction(getattr(LocalAuthentication, name))
 
 
 def test_authentication_projection_excludes_installer_material():

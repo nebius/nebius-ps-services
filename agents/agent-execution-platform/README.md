@@ -80,8 +80,10 @@ reader binds a fixed credential handoff to the original database, profile and
 runtime reference without loading migration credentials. The concrete runtime
 observer authenticates signed originals and retained lineage, then uses a fixed
 runtime-role SQL child to verify the original schema, anchor and journal pin.
-It preserves durable state and returns diagnostics only. Original-key composition
-and integration into runtime authentication remain unfinished.
+It preserves durable state and returns diagnostics only. Private runtime
+authentication now requires a retained original runtime and key context, with
+fixed runtime-only SQL children and async challenge, password, factor and session
+operations. Public login integration and full runtime qualification remain open.
 Custodian and recovery-store qualification and combined installation remain
 unfinished; origin admission stays unavailable.
 
