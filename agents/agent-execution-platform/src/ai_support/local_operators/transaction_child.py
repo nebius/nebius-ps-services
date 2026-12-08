@@ -53,7 +53,7 @@ def transaction(connection, payload, action, data, end):
         lock_platform(connection, owner.scope.key())
         require(_pair(connection, payload) == "present")
         anchor = read_platform(connection, owner.scope.key(), for_update=True)
-        require(anchor is not None)
+        require(anchor is not None and anchor["mutation_seal"] is None)
         result = owner.execute(connection, anchor, action, data)
         require(type(result) is dict and len(canonical_json(result)) <= RESULT_BYTES)
         _remaining(end)

@@ -68,7 +68,8 @@ every transaction. No database lock spans remote I/O or Argon work. Private
 `LocalAuthentication` now requires the original runtime and key context too.
 It has no raw-key/pool constructor, reads only the fixed runtime credential and
 uses a dedicated runtime child. Each transaction checks original schema, anchor
-and journal pin under fresh schema postconditions version 2. The parent retains
+and journal pin under fresh schema postconditions version 3 and refuses mutations
+after the [local source seal](installation-mutation-seal.md). The parent retains
 the HMAC key and session token; a diagnostic predicate result alone supplies no
 authority. Public login integration and whole-system qualification remain open.
 

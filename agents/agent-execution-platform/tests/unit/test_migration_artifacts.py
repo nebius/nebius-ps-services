@@ -26,7 +26,7 @@ def test_exact_complete_package_join_and_deterministic_sidecar():
     }
     assert [row["path"] for row in manifest["files"]] == sorted(package_files())
     assert len(manifest["units"]) == 53
-    assert manifest["postconditions_version"] == 2
+    assert manifest["postconditions_version"] == 3
     assert (
         dict(validate_migration_artifact(first, raw, "wheel:aep-python").files) == package_files()
     )
@@ -67,7 +67,7 @@ def test_sidecar_tamper_is_rejected(fault):
     elif fault == "checksum":
         value["units"][0]["checksum"] = "0" * 64
     elif fault == "old_postconditions":
-        value["postconditions_version"] = 1
+        value["postconditions_version"] = 2
     encoded = canonical_json(value) + (b"\n" if fault == "encoding" else b"")
     with pytest.raises(ValueError, match="migration_manifest_join"):
         validate_migration_artifact(encoded, raw, "wheel:aep-python")

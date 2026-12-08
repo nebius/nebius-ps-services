@@ -5,6 +5,19 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
+## Original local mutation seal — 2026-12-08
+
+The [mutation-seal contribution](installation-mutation-seal.md) adds fresh-only
+schema postconditions version 3, exact source/receipt guards, independent observation and
+protected CLI commands. Component and protocol checks cover concurrent writers,
+stale snapshots, immutable seal state and runtime permissions. The same 228 cases
+pass from source and ordinary installed wheels: 217 component/protocol cases and
+11 genuine original-installation cases. Frozen artifact/input checks, independent
+resource audits and static design validation pass. This qualifies the local
+persisted-mutation boundary; full S024 and the 190-slice objective remain
+incomplete. Physical-source uniqueness, wider old-writer exclusion, replay,
+successor fencing, recovery opening and provider qualification remain pending.
+
 ## ASA and AEP API boundary — 2026-12-04
 
 The pending-only [worker process](case-worker-target.md),

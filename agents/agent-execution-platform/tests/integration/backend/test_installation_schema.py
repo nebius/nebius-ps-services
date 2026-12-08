@@ -70,6 +70,16 @@ def test_pristine_schema_allows_anchor_preflight(schema, tmp_path):
         "runtime_metadata_grant",
         "runtime_metadata_maintain",
         "public_schema_grant",
+        "seal_default",
+        "seal_disabled",
+        "seal_body",
+        "seal_definer",
+        "seal_runtime_write",
+        "seal_public_read",
+        "seal_truncate_missing",
+        "drain_guard_disabled",
+        "drain_guard_body",
+        "drain_version_body",
     ],
 )
 def test_schema_catalog_drift_blocks_anchor(schema, tmp_path, fault):
@@ -133,6 +143,40 @@ def test_schema_catalog_drift_blocks_anchor(schema, tmp_path, fault):
                 sql.SQL("GRANT {} ON aep.application_schema_origin TO {}").format(
                     privilege, sql.Identifier(payload["binding"]["runtime_role"])
                 )
+            )
+        elif fault == "seal_default":
+            connection.execute(
+                "ALTER TABLE aep.local_platforms ALTER COLUMN mutation_seal SET DEFAULT '{}'::jsonb"
+            )
+        elif fault == "seal_disabled":
+            connection.execute("ALTER TABLE aep.local_sessions DISABLE TRIGGER mutation_seal")
+        elif fault == "seal_body":
+            connection.execute(
+                "CREATE OR REPLACE FUNCTION aep.local_mutation_guard() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS 'BEGIN RETURN NEW; END;'"
+            )
+        elif fault == "seal_definer":
+            connection.execute("ALTER FUNCTION aep.local_mutation_guard() SECURITY DEFINER")
+        elif fault == "seal_runtime_write":
+            connection.execute(
+                sql.SQL("GRANT UPDATE(mutation_seal) ON aep.local_platforms TO {}").format(
+                    sql.Identifier(payload["binding"]["runtime_role"])
+                )
+            )
+        elif fault == "seal_public_read":
+            connection.execute("GRANT SELECT(mutation_seal) ON aep.local_platforms TO PUBLIC")
+        elif fault == "seal_truncate_missing":
+            connection.execute("DROP TRIGGER mutation_seal_truncate ON aep.local_audit")
+        elif fault == "drain_guard_disabled":
+            connection.execute(
+                "ALTER TABLE aep.local_journal_operations DISABLE TRIGGER journal_publication"
+            )
+        elif fault == "drain_guard_body":
+            connection.execute(
+                "CREATE OR REPLACE FUNCTION aep.local_journal_guard() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS 'BEGIN RETURN NEW; END;'"
+            )
+        elif fault == "drain_version_body":
+            connection.execute(
+                "CREATE OR REPLACE FUNCTION aep.local_journal_object_version(value jsonb, expected_key text) RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS 'SELECT true'"
             )
         else:
             assert fault == "public_schema_grant"

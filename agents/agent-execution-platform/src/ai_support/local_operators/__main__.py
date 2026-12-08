@@ -29,7 +29,7 @@ async def _execute(args):
         return await _journal_publish(args)
     if args.action in {"journal-read", "journal-reconcile", "journal-verify-prefix"}:
         return await _journal_observe(args)
-    if args.action.startswith("journal-"):
+    if args.action.startswith("journal-") or args.action in {"source-seal", "source-seal-observe"}:
         return await _journal_execute(args)
     from ai_support.deployment_control.installation_local_operators import original_local_operators
 
@@ -196,15 +196,23 @@ async def _journal_execute(args):
     from ai_support.deployment_control.migration_journal import (
         original_journal_attachment,
         original_journal_freeze,
+        original_mutation_seal,
+        original_mutation_seal_observation,
     )
 
     from .journal import FrozenPublishedPrefix, PublicationObservation
     from .original_inputs import load_journal_migration_inputs
 
-    fields = set() if args.action == "journal-attach" else {"expected_head", "freeze_id"}
+    fields = {"expected_head", "freeze_id"} if args.action == "journal-freeze" else set()
     command = closed(protected_read(Path(args.command_file)), fields)
     arguments = load_journal_migration_inputs(Path(args.installation_inputs_file))
     try:
+        if args.action == "source-seal":
+            async with original_mutation_seal(**arguments) as owner:
+                return await owner.seal_source()
+        if args.action == "source-seal-observe":
+            async with original_mutation_seal_observation(**arguments) as owner:
+                return await owner.observe_seal()
         if args.action == "journal-attach":
             async with original_journal_attachment(**arguments) as owner:
                 result = await owner.attach_journal()
@@ -338,7 +346,7 @@ def main(argv=None):
             help="Protected original runtime journal-observation input manifest",
         )
         command.add_argument("--command-file", required=True, help="Protected action input")
-    for action in ("journal-attach", "journal-freeze"):
+    for action in ("journal-attach", "journal-freeze", "source-seal", "source-seal-observe"):
         command = actions.add_parser(action)
         command.add_argument(
             "--installation-inputs-file",

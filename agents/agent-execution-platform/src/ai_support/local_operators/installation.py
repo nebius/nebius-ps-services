@@ -8,6 +8,8 @@ from psycopg.types.json import Jsonb
 
 from ai_support.contracts import canonical_json
 
+from .inputs import require
+
 
 def lock_platform(connection, key):
     connection.execute(
@@ -33,6 +35,16 @@ def insert_platform(connection, key, generation, *, origin):
         "INSERT INTO aep.local_platforms(deployment_id,environment_id,recovery_generation,head_sha256,original_installation) VALUES(%s,%s,%s,%s,%s)",
         (*key, generation, "0" * 64, Jsonb(origin)),
     )
+
+
+def require_mutable(connection, key):
+    """Separate projection preserves historical runtime grants and migration inputs."""
+    row = connection.execute(
+        "SELECT mutation_seal FROM aep.local_platforms WHERE deployment_id=%s "
+        "AND environment_id=%s FOR UPDATE",
+        key,
+    ).fetchone()
+    require(row is not None and row["mutation_seal"] is None)
 
 
 def read_journal_pin(connection, key, generation):

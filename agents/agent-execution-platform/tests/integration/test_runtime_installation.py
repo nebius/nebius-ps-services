@@ -47,7 +47,7 @@ def test_genuine_original_schema_is_verified_by_runtime_without_migration_creden
             ],
         },
     }
-    assert schema_origin["postconditions_version"] == 2
+    assert schema_origin["postconditions_version"] == 3
     # The SQL verifier gets neither root nor the migration password. Actual
     # connection uses the separately provisioned runtime identity only.
     with trial.database.connect(runtime=True) as connection:

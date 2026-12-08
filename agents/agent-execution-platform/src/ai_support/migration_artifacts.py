@@ -179,7 +179,7 @@ def describe_migration_wheel(captured: CapturedMigrationWheel, wheel_artifact_id
             "runtime_lock_sha256": _digest(contents[RUNTIME_LOCK]),
             "files": list(records.values()),
             "units": units,
-            "postconditions_version": 2,
+            "postconditions_version": 3,
         }
     )
     if len(result) > MANIFEST_LIMIT:

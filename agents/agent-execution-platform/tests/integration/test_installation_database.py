@@ -114,7 +114,7 @@ def verify_complete(trial, root, result):
         "package_files_sha256": digest(canonical_json(manifest["files"])),
         "runtime_lock_sha256": manifest["runtime_lock_sha256"],
         "target_version": 53,
-        "postconditions_version": 2,
+        "postconditions_version": 3,
     }
     assert trial.database.observe("SELECT singleton,origin FROM aep.application_schema_origin") == [
         (True, expected_schema_origin)

@@ -6159,7 +6159,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=47 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=49 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -8444,6 +8444,115 @@ frozen published-prefix diagnostic and affected regressions. It does not establi
 source-tail completeness, old-writer exclusion, replay, successor handoff, recovery
 opening, provider qualification, a published release or complete FEAT-017/S024
 acceptance. The full 190-slice objective remains incomplete.
+
+#### Selected irreversible original-bound local mutation seal
+
+Add an irreversible local source-mutation seal to the existing original platform
+anchor. This is a prerequisite for proving a stable source tail, not recovery
+authorization or a unique physical-source guarantee. Keep the current Python,
+PostgreSQL18, fixed-child and retained-original custody owners. No new service,
+public API, compatibility layer or historical migration rewrite is selected.
+
+Fresh-only schema postconditions3 adds nullable JSONB mutation_seal after immutable
+M1-M53. Old artifacts and schemas fail exact admission. An initial anchor must
+have SQL NULL seal. One seal-only update derives the closed format, complete
+original-installation projection, completed_enrollment, epoch, sequence and
+head_sha256 from the locked OLD row. Original authority must exist; no caller
+record, timestamp, reset, replacement, thaw or repeat-seal update is accepted.
+Every later anchor update or deletion is refused, including a no-op update.
+
+Invoker triggers serialize operator/authentication source mutations against the
+same anchor with FOR UPDATE. Refuse missing or sealed anchors and changed OLD/NEW
+scope for operators, enrollments, challenges, buckets, attempts, sessions, audit,
+denials and outbox source insertion. Reject protected TRUNCATE. Preserve journal
+pin/operation/publication processing under its existing exact guards. The only
+outbox update exception is the exact pending-to-verified acknowledgment joined
+to its verified publication receipt in the same original generation. Verify the
+dependent journal receipt guards, not just the new seal trigger. Catalog admission
+checks exact new columns/defaults, function bodies, trigger events/enabled state,
+invoker/search-path properties and grants. Runtime gains only seal SELECT;
+historical AUTH_COLUMNS and migration26 remain unchanged. Invoker guards read
+only the explicitly granted anchor projection.
+
+Original operator and runtime-authentication children check mutability under the
+anchor lock before action dispatch. This includes idle expiry, denied/capacity
+settlement and not-started paths. A pre-seal pending attempt can remain pending
+after a rejected late completion; cleanup cannot mutate a sealed source.
+Supported transactions keep schema, platform, then anchor lock order. Arbitrary
+direct SQL with another lock order may deadlock and abort; no automatic retry.
+PostgreSQL18 [row-lock behavior](https://www.postgresql.org/docs/18/explicit-locking.html)
+returns the updated row after a Read Committed wait and rejects a changed locked
+row under a stale Repeatable Read or Serializable snapshot. Row and statement
+[trigger boundaries](https://www.postgresql.org/docs/18/sql-createtrigger.html)
+support source-write fencing and explicit TRUNCATE refusal.
+
+Reuse the fixed migration journal SQL child and finite custody owner with separate
+seal and seal-observation purposes. Both accept an empty closed body. Neither
+exposes attach, reserve, settle or remote head-freeze capabilities. Seal dispatch
+occurs at most once per owner and is followed by a separate persisted readback.
+An ambiguous COMMIT reply remains unresolved until a new observation; never retry
+the write to discover its outcome. Observation is explicitly read-only, uses a
+plain anchor projection under existing advisory serialization, and never creates
+or repairs state. Keep existing 60-second action, 420-second whole-admission,
+target-expiry, protected descriptor and actual child-joining boundaries. Distinct
+protected CLI commands consume the current migration manifest and no caller seal.
+
+The seal excludes future persisted local source writes. It cannot retract an
+already-dispatched Secret POST, file disclosure or remote journal request; nor
+does it protect against privileged DDL, restore or cloning. Wider quiescence,
+independent source authority, replay, successor fencing and recovery opening remain
+required. Read-only observation and exact journal drain remain available.
+
+Required local proof covers genuine original seal plus independent observation,
+repeat/reset/scope-change refusal, writer-wins and seal-wins races, stale snapshots,
+all authentication/operator source paths, direct-role SQL, exact journal drain,
+lost COMMIT followed by fresh observation, and actual SQL-lock cancellation with
+resource cleanup. Retain genuine bootstrap/local-key/migration custody only as
+explicit test prerequisites; do not pre-satisfy product transitions. Freeze the
+harness before matching source and ordinary sdist-to-wheel installed trials and
+independently audit table/object/original deltas and return-boundary resources.
+
+#### Delivered local mutation-seal qualification
+
+The selected seal, fixed-child commands, independent observation, exact catalog
+guards and early operator/authentication admission checks are implemented. The
+same 228 distinct cases pass from source and ordinary installed packages:
+217 component/protocol cases and 11 genuine original-installation cases. The six
+new genuine cases cover CLI seal/readback/repeat refusal, late operator
+confirmation, post-seal authentication refusal with exact journal draining,
+lost real COMMIT reply with fresh observation, a late password result after a
+concurrent product seal, and cancellation of an actually waiting SQL child.
+Affected original schema, operator, authentication, freeze and replay regressions
+also pass. Synthetic SQL originals remain component evidence, distinct from
+genuine signed installation producers and explicitly declared fixture custody.
+
+Ordinary wheels are built from their sdists and installed without editable or
+source injection. All 371 nongenerated product files match source/sdist/wheel;
+the two generated version modules differ only in the declared absent Git commit
+metadata in the wheel. The generated runtime lock matches its source exactly.
+All 407 application test sources match the sdist, and 1,129 copied fixture files
+remain unchanged. Both distributions execute the exact same case identities.
+All 12 harness inputs were bound before every final trial and remain unchanged;
+post-trial checks also verify source, fixture, distribution and installed bytes.
+
+Each distribution records seven migration-boundary and three authentication-boundary
+cases, with 30 records before fixture fallback and event-loop shutdown. Independent
+post-trial audits find no holds for recorded processes/groups, 847 directories,
+52 database-owner volumes and 59 container identities per distribution. Recorded
+ports are absent; three installed numeric PIDs are independently identified as
+later reuse. These audits perform no cleanup. Earlier diagnostic setup errors
+remain recorded separately; a separate current-resource audit does not reconstruct
+missing historical return-boundary evidence. It excludes only exact unrelated
+volumes whose creation predates this work and leaves them untouched.
+
+Static design validation passes 19,215 assertions. Changed-scope lint, formatting,
+CLI help and source/security reviews pass. This is local source and ordinary-package
+qualification for persisted mutation fencing. It does not retract already
+dispatched external effects or establish privileged restore/clone resistance,
+physical-source uniqueness, wider old-writer exclusion, replay, successor fencing,
+recovery opening, cloud-provider qualification or a published release. FEAT-017
+remains ready/unassessed; S024 and the full accepted 190-slice objective remain
+incomplete.
 
 <!-- /FEATURE: FEAT-017 -->
 

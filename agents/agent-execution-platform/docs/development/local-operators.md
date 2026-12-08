@@ -42,7 +42,7 @@ raw-key, database-URL or component-initialization route.
 
 The separate private `verify_runtime_original(connection, payload)` predicate
 checks original schema, anchor, generation and journal pin under the actual
-runtime login and effective role. Fresh schema postconditions version 2 provide
+runtime login and effective role. Fresh schema postconditions version 3 provide
 only its named metadata reads; excess grants and role memberships reject. It
 preserves the caller's row factory and locks foundation before platform within
 the caller's active transaction. The supplied projection is data, not authority.
@@ -55,6 +55,9 @@ fixed runtime-role SQL child. Its result is diagnostic only; the private scoped
 owner becomes unusable after context exit. Runtime authentication borrows that
 owner and the original key, refreshes both before each SQL dispatch and actual
 factor GET, and checks the runtime original again inside every transaction.
+Each operator and authentication child also checks the persisted
+[mutation seal](installation-mutation-seal.md) before dispatching its SQL action.
+Late factor results cannot settle pending state after that boundary.
 The fixed runtime child carries credentials, requests and replies on protected
 inherited file descriptors. Session tokens and the HMAC key stay in the parent;
 TOTP material crosses only the protected request descriptor so matching uses

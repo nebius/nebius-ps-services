@@ -21,7 +21,7 @@ from .journal_owner import OriginalJournalCleanupPending, _FiniteJournalOwner
 
 class _MigrationJournalOwner(_FiniteJournalOwner):
     def __init__(self, lineage, directory, cancel, expires, purpose):
-        require(purpose in {"attachment", "freeze"})
+        require(purpose in {"attachment", "freeze", "seal", "seal-observation"})
         self._purpose = purpose
         super().__init__(lineage, cancel, expires)
         sql_directory = directory / (purpose + "-sql")
@@ -29,6 +29,7 @@ class _MigrationJournalOwner(_FiniteJournalOwner):
         self.sql = MigrationJournalChildOwner(sql_directory)
         self._attachment_attempted = self._reservation_attempted = False
         self._freeze_dispatched = False
+        self._seal_attempted = False
         self._reserved = None
 
     @property
@@ -64,8 +65,16 @@ class _MigrationJournalOwner(_FiniteJournalOwner):
         require(self._action_started)
         require(
             action
-            in ({"attach", "pin"} if self.purpose == "attachment" else {"pin", "reserve", "settle"})
+            in {
+                "attachment": {"attach", "pin"},
+                "freeze": {"pin", "reserve", "settle"},
+                "seal": {"seal", "seal-observe"},
+                "seal-observation": {"seal-observe"},
+            }[self.purpose]
         )
+        if action == "seal":
+            require(not self._seal_attempted)
+            self._seal_attempted = True
         if action == "attach":
             require(not self._attachment_attempted)
             self._attachment_attempted = True
@@ -124,12 +133,12 @@ async def _original_migration_journal(
     expires_at: datetime,
 ):
     _private_directory(private_directory)
-    require(purpose in {"attachment", "freeze"})
+    require(purpose in {"attachment", "freeze", "seal", "seal-observation"})
     require(type(expires_at) is datetime and expires_at.tzinfo is not None)
     require(0 < (expires_at - datetime.now(UTC)).total_seconds() <= 420)
     lineage_directory = private_directory / "lineage"
     lineage_directory.mkdir(mode=0o700)
-    borrow = _borrow_original_custody if purpose == "attachment" else _borrow_original_lineage
+    borrow = _borrow_original_lineage if purpose == "freeze" else _borrow_original_custody
     async with borrow(
         environment_root=environment_root,
         private_directory=lineage_directory,
@@ -142,7 +151,7 @@ async def _original_migration_journal(
         cancel_event=cancel_event,
         expires_at=expires_at,
     ) as borrowed:
-        lineage = borrowed if purpose == "attachment" else borrowed[0]
+        lineage = borrowed[0] if purpose == "freeze" else borrowed
         owner = _MigrationJournalOwner(
             lineage, private_directory, cancel_event, expires_at, purpose
         )
@@ -173,3 +182,21 @@ async def original_journal_freeze(**arguments):
 
     async with _original_migration_journal(purpose="freeze", **arguments) as owner:
         yield LocalJournalFreeze(owner)
+
+
+@asynccontextmanager
+async def original_mutation_seal(**arguments):
+    """One irreversible local source seal, then independent persisted readback."""
+    from ai_support.local_operators.mutation_seal import LocalMutationSeal
+
+    async with _original_migration_journal(purpose="seal", **arguments) as owner:
+        yield LocalMutationSeal(owner)
+
+
+@asynccontextmanager
+async def original_mutation_seal_observation(**arguments):
+    """Read an existing original anchor; never create or repair a seal."""
+    from ai_support.local_operators.mutation_seal import LocalMutationSealObservation
+
+    async with _original_migration_journal(purpose="seal-observation", **arguments) as owner:
+        yield LocalMutationSealObservation(owner)

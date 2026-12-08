@@ -6,8 +6,12 @@ from .inputs import require, text
 from .installation import insert_journal_pin, read_platform
 from .journal import shape
 from .journal_transactions import DATA_BYTES, RESULT_BYTES, JournalTransactions
+from .mutation_seal import execute as execute_seal
+from .mutation_seal import validate_observation
 
 ACTION_FIELDS = {
+    "seal": set(),
+    "seal-observe": set(),
     "attachment-admit": set(),
     "attach": set(),
     "pin": set(),
@@ -53,6 +57,8 @@ def original_pin_state(connection, payload):
 def execute(connection, payload, action, data):
     """Caller holds schema/platform locks and has checked fixed migration identity."""
     validate_action(action, data)
+    if action in {"seal", "seal-observe"}:
+        return execute_seal(connection, payload, action)
     state = original_pin_state(connection, payload)
     owner = JournalTransactions.from_payload(payload)
     pin_record = payload["pin_record"]
@@ -85,6 +91,11 @@ def execute(connection, payload, action, data):
 def validate_result(payload, action, data, result):
     validate_action(action, data)
     require(type(result) is dict and len(canonical_json(result)) <= RESULT_BYTES)
+    if action in {"seal", "seal-observe"}:
+        validate_observation(payload, result)
+        if action == "seal":
+            require(result["state"] == "sealed")
+        return result
     owner = JournalTransactions.from_payload(payload)
     pin = payload["pin_record"]["pin"]
     if action == "attachment-admit":

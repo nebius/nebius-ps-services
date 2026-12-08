@@ -1,4 +1,4 @@
-"""Fresh-only authenticated application schema and fixed version-two predicates.
+"""Fresh-only authenticated application schema and fixed version-three predicates.
 
 The private lifecycle owns dispatch. These transaction-local functions never
 adopt, repair, upgrade or authorize an existing schema.
@@ -9,11 +9,12 @@ from psycopg.pq import TransactionStatus
 from psycopg.types.json import Jsonb
 
 from ai_support.db.application_migrations import migrate_application
+from ai_support.db.mutation_seal import create_seal, verify_seal
 
 CHECKSUMS = "application_migration_checksums"
 PROVENANCE = "application_schema_origin"
 
-# Fixed postconditions v2: M1-M53 source-owned RLS relations, including the
+# Fixed postconditions v3: M1-M53 source-owned RLS relations, including the
 # M7 replacement and the task-permission helper callers. Non-application
 # domain_records and deployment-authority tables are deliberately excluded.
 RLS_TABLES = (
@@ -290,13 +291,18 @@ def verify_schema(connection, binding, projection):
         ]
     )
     _require(
-        {
+        _columns(connection, "local_platforms")
+        == [
             ("deployment_id", "text", True),
             ("environment_id", "text", True),
             ("recovery_generation", "text", True),
+            ("completed_enrollment", "bool", True),
+            ("epoch", "int8", True),
+            ("sequence", "int8", True),
+            ("head_sha256", "text", True),
             ("original_installation", "jsonb", False),
-        }
-        <= set(_columns(connection, "local_platforms"))
+            ("mutation_seal", "jsonb", False),
+        ]
     )
     _require(
         _columns(connection, "local_journal_pins")
@@ -351,6 +357,7 @@ def verify_schema(connection, binding, projection):
     )
     for name in (CHECKSUMS, PROVENANCE):
         _guard(connection, name, "immutable_schema_origin", "immutable_schema_origin", 62, owner)
+    verify_seal(connection, owner, runtime)
 
 
 def create_schema(connection, binding, projection):
@@ -402,7 +409,8 @@ def create_schema(connection, binding, projection):
                 "EXECUTE FUNCTION aep.immutable_schema_origin()"
             ).format(sql.Identifier("aep", name))
         )
-    # Fresh-only postconditions v2; historical migration source stays immutable.
+    # Fresh-only postconditions v3; historical migration source stays immutable.
+    create_seal(connection, binding["runtime_role"])
     for table, columns in (
         (ledger, ("version",)),
         (sql.Identifier("aep", CHECKSUMS), ("version", "checksum")),

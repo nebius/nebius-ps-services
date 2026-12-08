@@ -53,12 +53,15 @@ The create transaction checks the migration role and database owner, takes the
 foundation migration advisory lock, requires schema absence, and runs all 53
 canonical application migrations. It writes the exact version/checksum pairs
 and singleton provenance in the same transaction. Fresh schema postconditions
-version 2 grant the runtime role SELECT only on ledger `version`, checksum
+version 3 grant the runtime role SELECT only on ledger `version`, checksum
 `version`/`checksum`, schema-origin `singleton`/`origin`, and platform
-`original_installation`. Existing authentication column grants remain unchanged.
+`original_installation` and `mutation_seal`. Existing authentication column grants
+remain unchanged. The nullable seal and exact source-mutation guards enforce the
+[irreversible local mutation boundary](installation-mutation-seal.md), including
+verified journal acknowledgment draining after sealing.
 Runtime receives no table-wide metadata privilege, metadata mutation, DDL or
 grant option; PUBLIC remains excluded. Mutation triggers preserve the records.
-Historical migrations 1–53 are unchanged. Version 1 projections are rejected;
+Historical migrations 1–53 are unchanged. Earlier projections are rejected;
 this operation does not upgrade, backfill or adopt existing databases.
 
 A separate child must read back the exact migration ledger, all checksums and

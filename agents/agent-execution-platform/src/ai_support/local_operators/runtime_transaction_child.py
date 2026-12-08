@@ -28,6 +28,7 @@ from ai_support.deployment_control.installation_database_io import (
 
 from .common import CapacityRefused
 from .inputs import require
+from .installation import require_mutable
 from .journal import digest, shape
 from .runtime_installation import verify_runtime_original
 from .runtime_transactions import (
@@ -59,6 +60,7 @@ def transaction(connection, payload, action, data, end):
         verify_runtime_original(connection, payload)
         connection.row_factory = dict_row
         owner = RuntimeAuthenticationTransactions(payload)
+        require_mutable(connection, owner.scope.key())
         anchor = owner._row(connection, "local_platforms", None, None)
         require(anchor is not None)
         result = owner.execute(connection, anchor, action, data)

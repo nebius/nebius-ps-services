@@ -346,6 +346,22 @@ after attachment. Head mutation is only checked append CAS or freeze CAS.
 
 ## Recovery boundary that remains closed
 
+Fresh schema postconditions3 now provide a local persisted-source mutation seal.
+The original migration owner derives its immutable record from the locked original
+anchor: original installation, completed enrollment, epoch, sequence and head
+hash. Source-table triggers lock that anchor and reject later operator/auth writes,
+scope changes and protected truncation. This covers late factor/custody settlement,
+capacity denial and session idle updates. Pending pre-seal work remains retained
+when its later settlement is refused. Only exact receipt-bound outbox acknowledgment
+and existing journal processing remain writable. Separate read-only seal observation
+never retries an uncertain seal write or manufactures original authority.
+
+This local fence does not revoke already-dispatched external effects or establish
+unique physical-source custody across privileged restore/clones. Full original
+source authority, complete drain, external freeze and successor exclusion still
+belong to the recovery/deployment owner. See the
+[mutation-seal contract and commands](../../development/installation-mutation-seal.md).
+
 The existing design commits local denial plus pending outbox before external
 acknowledgment. Loss of that database can lose an unacknowledged tail. Therefore
 the frozen published prefix is not proof that all relevant local facts exist
@@ -359,7 +375,7 @@ the external head at that cut. A normal database max query or restored database
 cannot supply the original-source/fence authority. Pending out-of-lock custody or
 factor work must be unable to commit afterwards. This requires concrete source
 lineage and old-writer fencing/quiescence evidence from the recovery/deployment
-owner; current lifecycle registrations do not implement that fence.
+owner; the local seal alone does not establish that wider authority.
 
 If the original source/tail is unavailable, keep the scope quarantined. A verified
 published prefix, older planned checkpoint, successful PITR or current Secret is

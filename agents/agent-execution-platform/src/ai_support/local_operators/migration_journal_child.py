@@ -59,7 +59,7 @@ def transaction(connection, payload, action, data, end):
     _remaining(end)
     started = time.monotonic()
     with connection.transaction():
-        if action in {"pin", "attachment-admit"}:
+        if action in {"pin", "attachment-admit", "seal-observe"}:
             connection.execute("SET TRANSACTION READ ONLY")
         _bounds(connection)
         _owner(connection, payload["binding"])

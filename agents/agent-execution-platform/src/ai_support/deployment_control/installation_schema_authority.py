@@ -39,7 +39,7 @@ def validate_projection(value, database_origin):
     require(origin["database_origin_sha256"] == digest(canonical_json(database_origin)))
     require(origin["operation_id"] != database_origin["operation_id"])
     require(type(origin["target_version"]) is int and origin["target_version"] == 53)
-    require(type(origin["postconditions_version"]) is int and origin["postconditions_version"] == 2)
+    require(type(origin["postconditions_version"]) is int and origin["postconditions_version"] == 3)
     units = value["units"]
     require(type(units) is list and len(units) == 53)
     for version, unit in enumerate(units, 1):

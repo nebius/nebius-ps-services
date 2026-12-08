@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Add an irreversible original-bound local source mutation seal, with separate
+  protected `source-seal` and read-only `source-seal-observe` commands. Fresh schema
+  postconditions version 3 fence operator/authentication writes while preserving exact
+  journal drain. Verify seal and receipt guards and reject old schema projections;
+  retain immutable historical migrations1–53. Recovery opening remains unavailable.
 - Add original-bound, read-only verification of a complete frozen published
   journal prefix through the library and protected `journal-verify-prefix` CLI.
   Bound entry count and verified payload, check every exact-version link and
@@ -42,12 +47,12 @@
   profile and runtime reference, with drift checks and no migration-password
   fallback. These inputs confer no runtime authentication or effect authority.
 
-- Add fresh schema postconditions version 2 with named runtime metadata reads and
+- Add named runtime metadata reads under fresh schema postconditions and
   a private transaction-local original schema/anchor/journal-pin predicate.
   Require the exact runtime login and effective role, preserve caller row factories,
   and reject privilege drift, role memberships and old projections. Historical
   migrations 1–53 remain unchanged; no existing database adoption or upgrade is
-  added. Runtime authentication and protected credential integration remain open.
+  added. Public login integration and complete runtime qualification remain open.
 
 - Require authenticated original installation custody for protected local-operator
   actions and the file-only CLI. Verify schema, original anchor and journal pin

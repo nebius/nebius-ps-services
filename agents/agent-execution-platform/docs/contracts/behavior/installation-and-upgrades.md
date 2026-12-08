@@ -281,11 +281,13 @@ After I-01 establishes the coordination lock and approved namespace ownership, `
 
 ## Domain schema ownership
 
-Fresh original application-schema postconditions version 2 add only the named
+Fresh original application-schema postconditions version 3 provide the named
 runtime SELECT columns needed for exact ledger, checksum, schema-origin and
-platform-origin readback. Historical migrations 1–53 remain unchanged. The shared
+platform-origin and mutation-seal readback. The irreversible local source seal
+and exact mutation guards follow the [local operator journal contract](local-operator-journal.md).
+Historical migrations 1–53 remain unchanged. The shared
 schema verifier rejects missing or excessive grants, grant options, PUBLIC access,
-runtime role memberships and wrong guard ownership. Version 1 projections reject
+runtime role memberships and wrong guard ownership. Earlier projections reject
 without adoption or upgrade. The private runtime predicate takes the foundation
 lock before the platform lock and checks the exact original anchor and journal
 pin in its caller's active transaction. It supplies no original-input authority,

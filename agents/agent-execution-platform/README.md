@@ -74,7 +74,7 @@ authenticates the original profile and immutable Secret identity, exposing a
 short-lived scoped HMAC handle. The key survives bootstrap removal. The protected
 [operator lifecycle](docs/development/installation-local-operators.md) now requires
 this custody and transaction-local original lineage checks. Fresh schema
-postconditions version 2 now permit named runtime metadata reads and a private
+postconditions version 3 permit named runtime metadata reads and a private
 runtime-role original-lineage predicate. A separate protected runtime input
 reader binds a fixed credential handoff to the original database, profile and
 runtime reference without loading migration credentials. The concrete runtime
@@ -102,6 +102,11 @@ authenticate originals with fixed migration credentials for attachment and freez
 Attachment may rebuild only a missing secondary SQL pin under the exact original
 anchor and schema. Freeze requires the existing pin and performs one conditional
 head write from an acknowledged reservation; it never implicitly attaches.
+The [local mutation seal](docs/development/installation-mutation-seal.md) uses a
+separate original migration context to stop further persisted operator and
+authentication writes. Fresh schema postconditions3 enforce the irreversible
+anchor seal; exact journal drain and read-only observation remain available.
+An uncertain seal reply requires separate readback. This does not authorize recovery.
 Custodian and recovery-store qualification and combined installation remain
 unfinished; origin admission stays unavailable.
 

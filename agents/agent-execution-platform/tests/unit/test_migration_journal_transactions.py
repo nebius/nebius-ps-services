@@ -88,7 +88,9 @@ def test_migration_reserve_cannot_accept_a_publication_request(records, monkeypa
         transactions.execute(None, payload, "reserve", {"request": request})
 
 
-@pytest.mark.parametrize("action", ["attachment-admit", "pin", "attach", "reserve", "settle"])
+@pytest.mark.parametrize(
+    "action", ["attachment-admit", "pin", "attach", "reserve", "settle", "seal", "seal-observe"]
+)
 def test_fixed_child_guards_identity_schema_and_platform_in_same_transaction(
     payload, monkeypatch, action
 ):
@@ -112,14 +114,18 @@ def test_fixed_child_guards_identity_schema_and_platform_in_same_transaction(
         return {}
 
     monkeypatch.setattr(child, "execute_transaction", effect)
-    data = {} if action in {"attachment-admit", "pin", "attach"} else {"request": {}}
+    data = (
+        {}
+        if action in {"attachment-admit", "pin", "attach", "seal", "seal-observe"}
+        else {"request": {}}
+    )
     if action == "settle":
         data.update(operation_id="freeze-inert", receipt={})
     from time import monotonic
 
     assert child.transaction(Connection(), payload, action, data, monotonic() + 5) == {}
     expected = ["begin"]
-    if action in {"attachment-admit", "pin"}:
+    if action in {"attachment-admit", "pin", "seal-observe"}:
         expected.append("SET TRANSACTION READ ONLY")
     assert events == expected + [
         "_bounds",
