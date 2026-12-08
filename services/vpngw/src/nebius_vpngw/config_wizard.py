@@ -315,8 +315,21 @@ def _network_settings(candidate: dict[str, t.Any], prompt: _Prompter) -> None:
     )
     if network_id:
         group["network_id"] = network_id
+        additional = _csv_values(
+            prompt,
+            "Additional workload project IDs (optional, comma-separated)",
+            default=group.get("additional_workload_project_ids") or [],
+            help_text="Rare shared-VPC setup only. Blank keeps workload selection in this project. Projects must share the configured tenant and region.",
+            required=False,
+            validator=lambda value: GatewayGroup.validate_workload_projects([value])[0],
+        )
+        if additional:
+            group["additional_workload_project_ids"] = additional
+        else:
+            group.pop("additional_workload_project_ids", None)
     else:
         group.pop("network_id", None)
+        group.pop("additional_workload_project_ids", None)
     subnet = t.cast(dict[str, t.Any], group["subnet"])
     subnet["name"] = prompt.ask(
         "Gateway subnet name",

@@ -3,7 +3,8 @@
 The Single-VM agent drives ``execute`` inside a bounded tick. When a resumed
 plan re-observed every already verified request, the work before the next new
 request grew with progress until it no longer fit the tick, and the plan never
-finished. Verified requests are re-proved once, by the resume admission.
+finished. Verified requests are re-proved once, by the resume admission, and
+each new effect costs one admission, which also admits the next request.
 """
 
 import pytest
@@ -60,11 +61,11 @@ def test_resume_reaches_the_next_request_in_constant_observations(world, monkeyp
 
     execute(object(), journal, approved, approval=APPROVAL, observe=observe)
 
-    # Two resume admissions, then the next request's own admission. The count
-    # no longer grows with the number of already verified requests.
-    assert marks.count(verified) == 3
-    remaining = len(LEARNED) - verified
-    assert len(marks) == 2 + 2 * remaining + 1
+    # One resume admission, which also admits the next request; then one
+    # admission after each new effect, which also admits the one after it.
+    # The count neither grows with the number of already verified requests
+    # nor spends more than one discovery pass per new effect.
+    assert marks == list(range(verified, len(LEARNED) + 1))
     assert len(state.effects) == len(LEARNED)
     assert set(journal.inventory()) == set(state.routes)
     assert journal.state["transaction"]["phase"] == "complete"

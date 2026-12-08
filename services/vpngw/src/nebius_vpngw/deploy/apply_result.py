@@ -20,6 +20,10 @@ class OutputFormat(str, Enum):
 class ApplyReport:
     dry_run: bool = False
     ha: dict | None = None
+    # Text-only review detail printed under the HA impact (a route table
+    # conversion and its quota reading). Never serialized: like the impact's
+    # own review, it is not part of the approval or any stored review.
+    ha_review: tuple[str, ...] = ()
     review: dict | None = None
     journal: CommandJournal | None = None
     resumed: bool = False

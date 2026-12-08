@@ -2,6 +2,8 @@ from copy import deepcopy
 from types import SimpleNamespace as NS
 
 import pytest
+from grpc import StatusCode
+from nebius.aio.service_error import RequestError
 from nebius.api.nebius.common import v1 as common
 from nebius.api.nebius.vpc import v1 as vpc
 
@@ -12,9 +14,22 @@ from nebius_vpngw.deploy.ordinary_route_policy import Connection, Policy
 from nebius_vpngw.deploy.vm_ha_cloud import clone_nebius_sdk_message
 
 
+def listed_operations(operations, request):
+    """The platform's completed operations on one resource, as ListOperations returns them."""
+    rows = []
+    for op in operations:
+        if op.resource_id == request.resource_id:
+            raw = common.Operation().__pb2_message__
+            raw.id, raw.resource_id = op.id, op.resource_id
+            raw.request.Pack(op.request.__pb2_message__)
+            raw.status.code = 0
+            rows.append(common.Operation(raw))
+    return NS(wait=lambda: NS(operations=rows, next_page_token=""))
+
+
 @pytest.fixture
 def world(tmp_path, monkeypatch):
-    state = NS(routes={}, operations={}, effects=[], lost=False)
+    state = NS(routes={}, operations={}, effects=[], lost=False, listed=[], replay_conflict=False)
     journal = RouteJournal("project", "gateway", root=tmp_path / "routes")
     policy = Policy(
         (Connection("peer", "bgp", 0, ("169.254.1.2",), ("192.168.0.0/16",), 10),), ("10.0.0.0/16",)
@@ -22,6 +37,11 @@ def world(tmp_path, monkeypatch):
 
     def mutate(request, **kwargs):
         key = dict(kwargs["metadata"])["x-idempotency-key"]
+        if key in state.operations and state.replay_conflict:
+            # As observed live: a same-key replay of a creation whose reply was
+            # lost is answered ALREADY_EXISTS, not with the original operation.
+            error = RequestError(NS(code=StatusCode.ALREADY_EXISTS))  # type: ignore[arg-type]
+            return NS(wait=lambda: (_ for _ in ()).throw(error))
         if key not in state.operations:
             state.effects.append((type(request).__name__, key))
             if isinstance(request, vpc.CreateRouteRequest):
@@ -46,6 +66,7 @@ def world(tmp_path, monkeypatch):
             state.operations[key] = NS(
                 id="operation-" + str(len(state.effects)),
                 resource_id=identifier,
+                request=request,
                 successful=lambda: True,
                 sync_wait=lambda **kwargs: None,
             )
@@ -58,6 +79,10 @@ def world(tmp_path, monkeypatch):
 
         return NS(wait=wait)
 
+    def listed(request, **kwargs):
+        state.listed.append(request.resource_id)
+        return listed_operations(state.operations.values(), request)
+
     monkeypatch.setattr(
         vpc,
         "RouteServiceClient",
@@ -67,7 +92,8 @@ def world(tmp_path, monkeypatch):
             operation_service=lambda: NS(
                 get=lambda request, **kwargs: NS(
                     wait=lambda: next(op for op in state.operations.values() if op.id == request.id)
-                )
+                ),
+                list=listed,
             ),
         ),
     )
