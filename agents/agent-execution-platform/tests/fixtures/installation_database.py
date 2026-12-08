@@ -493,7 +493,14 @@ class CommitReplyProxy:
         import ssl
         import threading
 
-        assert operation in {"anchor", "schema", "factor_stage", "disclosure_claim"}
+        assert operation in {
+            "anchor",
+            "schema",
+            "factor_stage",
+            "disclosure_claim",
+            "journal_reserve",
+            "journal_settle",
+        }
         self.transaction_markers = {
             "anchor": (b"INSERT INTO AEP.LOCAL_PLATFORMS", b"INSERT INTO AEP.LOCAL_JOURNAL_PINS"),
             "schema": (
@@ -502,6 +509,8 @@ class CommitReplyProxy:
             ),
             "factor_stage": (b"UPDATE AEP.LOCAL_ENROLLMENTS SET STATE='UNKNOWN'",),
             "disclosure_claim": (b"UPDATE AEP.LOCAL_ENROLLMENTS SET DISCLOSURE_CLAIMED=TRUE",),
+            "journal_reserve": (b"INSERT INTO AEP.LOCAL_JOURNAL_OPERATIONS",),
+            "journal_settle": (b"UPDATE AEP.LOCAL_JOURNAL_OPERATIONS SET STATE='VERIFIED'",),
         }[operation]
         self.database = database
         self.stop, self.committed = threading.Event(), threading.Event()

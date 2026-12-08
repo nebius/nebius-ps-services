@@ -181,6 +181,18 @@ The separate TLS fixture comparison establishes its fixture correction only.
 No provider qualification, original-source completeness, recovery barrier or
 recovery reopening follows from the published prefix.
 
+The [runtime journal publication owner](installation-runtime-journal.md) now
+requires retained authenticated originals and a dedicated protected CLI manifest.
+It uses fixed runtime-only SQL children, separate custody refresh before each
+conditional write, exact receipt settlement and joined storage cleanup. The raw
+runtime-pool construction path is removed. All 152 focused component/protocol
+cases and ten genuine producer cases pass in source and ordinary installed
+packages with identical case identities and unchanged frozen inputs. Genuine
+cases cover the CLI entry point, custody drift, lost SQL/storage replies and
+actual SQL/storage cancellation; return-boundary and independent post-run audits
+confirm cleanup. This local evidence does not qualify a provider or complete the
+installation. Migration journal admission and recovery opening remain unfinished.
+
 One affected native API/PostgreSQL criterion now verifies saved capability
 revision and exact replay, including all five edited fields, preservation of other
 capabilities and immutable predecessors. Independent database and cleanup checks
@@ -926,7 +938,8 @@ cleanup checks and exact source/runtime bindings. Actual lock-wait expiry and
 injected-clock rollback evidence are distinguished. The private file-only command
 path is exercised; installed CLI, public login, deployed Kubernetes RBAC, external
 denial acknowledgment and restore reopening remain unqualified. The next private
-runtime-authentication owner uses migration 26 and the existing runtime pool;
+runtime-authentication owner now uses a retained original runtime/key context and
+fixed runtime-only SQL children under the existing migration contract;
 public routes remain closed pending independent recovery opening.
 
 The [historical login caller](login-historical-qualification.md) is qualified

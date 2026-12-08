@@ -198,7 +198,8 @@ def test_confirmation_reads_only_new_input_after_readiness(tmp_path, capsys, can
     asyncio.run(execute())
 
 
-def test_manifest_envelope_uses_its_megabyte_limit(tmp_path, monkeypatch):
+@pytest.mark.parametrize("publication", [False, True])
+def test_manifest_envelope_uses_its_megabyte_limit(tmp_path, monkeypatch, publication):
     from datetime import UTC, datetime, timedelta
 
     from ai_support.local_operators import original_inputs as loader
@@ -216,7 +217,9 @@ def test_manifest_envelope_uses_its_megabyte_limit(tmp_path, monkeypatch):
         )
     }
     manifest.update(
-        format="aep.original-local-operators-inputs.v1",
+        format="aep.original-local-journal-publication-inputs.v1"
+        if publication
+        else "aep.original-local-operators-inputs.v1",
         environment_root="/root",
         private_directory="/private",
         expires_at=(datetime.now(UTC) + timedelta(seconds=120)).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -240,7 +243,13 @@ def test_manifest_envelope_uses_its_megabyte_limit(tmp_path, monkeypatch):
 
     monkeypatch.setattr(loader, "_carrier", carrier)
     with pytest.raises(ReachedCarrier):
-        loader.load_operator_inputs(path)
+        selected = (
+            loader.load_journal_publication_inputs if publication else loader.load_operator_inputs
+        )
+        selected(path)
+    other = loader.load_operator_inputs if publication else loader.load_journal_publication_inputs
+    with pytest.raises(LocalOperatorError):
+        other(path)
 
 
 @pytest.mark.parametrize("cutoff", [None, "cancel", "deadline"])

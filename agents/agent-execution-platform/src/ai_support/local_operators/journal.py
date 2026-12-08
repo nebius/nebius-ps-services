@@ -15,11 +15,9 @@ from pathlib import Path
 
 import psycopg
 from psycopg.rows import dict_row
-from psycopg.types.json import Jsonb
 
 from ai_support.contracts import ContractRegistry, canonical_json, strict_json
 from ai_support.db.binding import validate_binding, validate_connection
-from ai_support.db.pool import DomainPool
 from ai_support.deployment_control.registry import _bounds, _owner
 from ai_support.s3_io import ObjectStoreBinding, _remaining
 
@@ -34,7 +32,7 @@ from .inputs import (
     revision,
     text,
 )
-from .installation import insert_journal_pin, lock_platform, read_journal_pin, read_platform
+from .installation import insert_journal_pin, lock_platform, read_platform
 from .journal_storage import RECORD_BYTES, JournalStorage, deadline, opaque, version
 
 ZERO = "0" * 64
@@ -442,8 +440,8 @@ class FrozenPublishedPrefix:
     observed_head: ObservedHead
 
 
-def _storage_from_material(binding, material, ca):
-    """Borrow one exact credential body; retain no material in the returned owner."""
+def _binding_from_material(binding, material):
+    """Parse the pinned credential without constructing or replacing a storage owner."""
     values = binding.values()
     credentials = closed(material.reveal(), {"access_key_id", "secret_access_key", "session_token"})
     transport = ObjectStoreBinding(
@@ -454,126 +452,19 @@ def _storage_from_material(binding, material, ca):
         namespace=values["key_prefix"],
         **credentials,
     )
-    return JournalStorage(transport, ca, values["ca_sha256"])
+    transport.validate()
+    return transport
 
 
-class LocalJournal:
-    def __init__(
-        self,
-        scope,
-        raw_profile,
-        raw_binding,
-        installation_file,
-        custody,
-        *,
-        pool=None,
-        migration_binding=None,
-        migration_url=None,
-    ):
-        require(type(custody) is LocalCustody)
-        self.scope = scope
-        self.binding = JournalBinding.from_profile(raw_profile, scope, raw_binding)
-        self.custody = custody
-        self.locator = InstallationLocator.from_file(
-            installation_file, scope, self.binding, custody
-        )
-        require((pool is None) != (migration_url is None))
-        if pool is not None:
-            require(type(pool) is DomainPool and migration_binding is None)
-            require(pool.binding["database_name"] == "application_db")
-            self.db_binding = pool.binding
-        else:
-            self.db_binding = validate_binding(migration_binding)
-            require(self.db_binding["database_name"] == "application_db")
-            validate_connection(self.db_binding, migration_url, "migration")
-        self.pool, self.migration_url = pool, migration_url
-        self._unsettled: list[JournalStorage] = []
+def _storage_from_material(binding, material, ca):
+    """Borrow one exact credential body into the concrete storage owner."""
+    return JournalStorage(
+        _binding_from_material(binding, material), ca, binding.values()["ca_sha256"]
+    )
 
-    def close(self):
-        self._unsettled[:] = [owner for owner in self._unsettled if not owner.close()]
-        return not self._unsettled
 
-    @contextmanager
-    def _transaction(self, end):
-        _remaining(end)
-        context = (
-            self.pool.connection(timeout=min(5, _remaining(end)))
-            if self.pool
-            else psycopg.connect(self.migration_url, autocommit=True, connect_timeout=5)
-        )
-        try:
-            with context as connection, connection.transaction():
-                original = connection.row_factory
-                try:
-                    _bounds(connection)
-                    if not self.pool:
-                        _owner(connection, self.db_binding)
-                    connection.row_factory = dict_row
-                    lock_platform(connection, self.scope.key())
-                    anchor = read_platform(connection, self.scope.key(), generation_only=True)
-                    require(
-                        anchor is not None
-                        and anchor["recovery_generation"] == self.scope.recovery_generation
-                    )
-                    yield connection
-                    _remaining(end)
-                finally:
-                    connection.row_factory = original
-        except psycopg.Error:
-            raise LocalOperatorError("Journal transaction rejected") from None
-
-    def _pin_record(self, pin):
-        return {"pin": pin, "installation": self.locator.values()}
-
-    def _db_pin(self, connection, expected=None):
-        row = read_journal_pin(connection, self.scope.key(), self.scope.recovery_generation)
-        require(row is not None and row["record"]["installation"] == self.locator.values())
-        validate_pin(canonical_json(row["record"]["pin"]), self.scope, self.binding)
-        require(expected is None or row["record"] == expected)
-        return row["record"]
-
-    @asynccontextmanager
-    async def _storage(self, expires, end):
-        require(not self._unsettled)
-        _remaining(end)
-        values, locator = self.binding.values(), self.locator.values()
-        async with self.custody.observe(
-            pin_name(self.scope),
-            "initialization.json",
-            expected_uid=locator["pin_uid"],
-            create=None,
-        ) as material:
-            pin_raw = material.reveal()
-            require(digest(pin_raw) == locator["pin_sha256"])
-            pin = validate_pin(pin_raw, self.scope, self.binding)
-        _remaining(end)
-        ref = values["credential_secret_ref"]
-        async with self.custody.observe(
-            ref["secret_name"],
-            ref["key"],
-            expected_uid=values["credential_secret_uid"],
-            create=None,
-        ) as material:
-            ca = protected_read(Path(values["ca_file"]), PROFILE_BYTES)
-            storage = _storage_from_material(self.binding, material, ca)
-            try:
-                self._verified(storage.versioning(expires))
-                genesis_version = ObjectVersion.parse(
-                    locator["genesis_head"], self.binding.head_key(self.scope)
-                )
-                genesis_raw, _ = self._exact(storage, genesis_version, expires)
-                genesis = validate_head(genesis_raw, self.scope, self.binding, pin)
-                require(
-                    genesis["sequence"] == 0
-                    and genesis["revision"] == 1
-                    and genesis["phase"] == "publishing"
-                )
-                _remaining(end)
-                yield storage, pin
-            finally:
-                self._unsettled.append(storage)
-                if storage.close():
-                    self._unsettled.remove(storage)
+class JournalReader:
+    """One canonical exact-version/head reader for migration and runtime owners."""
 
     @staticmethod
     def _verified(observation):
@@ -627,9 +518,113 @@ class LocalJournal:
             require(record["event_sha256"] == value["previous_sha256"])
         return value
 
+
+class LocalJournal(JournalReader):
+    """Separate migration attachment/freeze/read owner; no runtime publication."""
+
+    def __init__(
+        self,
+        scope,
+        raw_profile,
+        raw_binding,
+        installation_file,
+        custody,
+        *,
+        migration_binding,
+        migration_url,
+    ):
+        require(type(custody) is LocalCustody)
+        self.scope = scope
+        self.binding = JournalBinding.from_profile(raw_profile, scope, raw_binding)
+        self.custody = custody
+        self.locator = InstallationLocator.from_file(
+            installation_file, scope, self.binding, custody
+        )
+        self.db_binding = validate_binding(migration_binding)
+        require(self.db_binding["database_name"] == "application_db")
+        validate_connection(self.db_binding, migration_url, "migration")
+        self.migration_url = migration_url
+        self._unsettled: list[JournalStorage] = []
+
+    def close(self):
+        self._unsettled[:] = [owner for owner in self._unsettled if not owner.close()]
+        return not self._unsettled
+
+    @contextmanager
+    def _transaction(self, end):
+        _remaining(end)
+        context = psycopg.connect(self.migration_url, autocommit=True, connect_timeout=5)
+        try:
+            with context as connection, connection.transaction():
+                original = connection.row_factory
+                try:
+                    _bounds(connection)
+                    _owner(connection, self.db_binding)
+                    connection.row_factory = dict_row
+                    lock_platform(connection, self.scope.key())
+                    anchor = read_platform(connection, self.scope.key(), generation_only=True)
+                    require(
+                        anchor is not None
+                        and anchor["recovery_generation"] == self.scope.recovery_generation
+                    )
+                    yield connection
+                    _remaining(end)
+                finally:
+                    connection.row_factory = original
+        except psycopg.Error:
+            raise LocalOperatorError("Journal transaction rejected") from None
+
+    def _pin_record(self, pin):
+        return {"pin": pin, "installation": self.locator.values()}
+
+    def _db_pin(self, connection, expected=None):
+        return self._algorithms().pin(connection, expected)
+
+    @asynccontextmanager
+    async def _storage(self, expires, end):
+        require(not self._unsettled)
+        _remaining(end)
+        values, locator = self.binding.values(), self.locator.values()
+        async with self.custody.observe(
+            pin_name(self.scope),
+            "initialization.json",
+            expected_uid=locator["pin_uid"],
+            create=None,
+        ) as material:
+            pin_raw = material.reveal()
+            require(digest(pin_raw) == locator["pin_sha256"])
+            pin = validate_pin(pin_raw, self.scope, self.binding)
+        _remaining(end)
+        ref = values["credential_secret_ref"]
+        async with self.custody.observe(
+            ref["secret_name"],
+            ref["key"],
+            expected_uid=values["credential_secret_uid"],
+            create=None,
+        ) as material:
+            ca = protected_read(Path(values["ca_file"]), PROFILE_BYTES)
+            storage = _storage_from_material(self.binding, material, ca)
+            try:
+                self._verified(storage.versioning(expires))
+                genesis_version = ObjectVersion.parse(
+                    locator["genesis_head"], self.binding.head_key(self.scope)
+                )
+                genesis_raw, _ = self._exact(storage, genesis_version, expires)
+                genesis = validate_head(genesis_raw, self.scope, self.binding, pin)
+                require(
+                    genesis["sequence"] == 0
+                    and genesis["revision"] == 1
+                    and genesis["phase"] == "publishing"
+                )
+                _remaining(end)
+                yield storage, pin
+            finally:
+                self._unsettled.append(storage)
+                if storage.close():
+                    self._unsettled.remove(storage)
+
     async def attach_journal(self, expires):
         end = deadline(expires)
-        require(self.pool is None)
         with self._transaction(end):
             pass
         async with self._storage(expires, end) as (storage, pin):
@@ -646,153 +641,22 @@ class LocalJournal:
                 self._db_pin(connection, record)
             return observed
 
-    def _source(self, connection, sequence):
-        row = connection.execute(
-            "SELECT a.sequence,a.previous_sha256,a.event_sha256,a.record FROM aep.local_audit a JOIN aep.local_outbox o USING(deployment_id,environment_id,sequence,event_sha256) WHERE a.deployment_id=%s AND a.environment_id=%s AND a.sequence=%s",
-            (*self.scope.key(), sequence),
-        ).fetchone()
-        require(row is not None)
-        validate_record(row["record"], self.scope, sequence)
-        require(
-            row["event_sha256"] == digest(canonical_json([row["previous_sha256"], row["record"]]))
-        )
-        return row
+    def _algorithms(self):
+        from .journal_transactions import JournalTransactions
+
+        return JournalTransactions(self.scope, self.binding, self.locator)
 
     def _claim(self, connection, operation_id, kind, request):
-        raw = canonical_json(request)
-        require(len(raw) <= RECORD_BYTES)
-        row = connection.execute(
-            "INSERT INTO aep.local_journal_operations(deployment_id,environment_id,recovery_generation,operation_id,kind,request,request_sha256) VALUES(%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING operation_id",
-            (
-                *self.scope.key(),
-                self.scope.recovery_generation,
-                operation_id,
-                kind,
-                Jsonb(request),
-                digest(raw),
-            ),
-        ).fetchone()
-        return row is not None
+        return self._algorithms().claim(connection, operation_id, kind, request)
 
     def _settle(self, operation_id, receipt, end):
         with self._transaction(end) as connection:
             self._db_pin(connection)
-            row = connection.execute(
-                "SELECT kind,request,state,receipt FROM aep.local_journal_operations WHERE deployment_id=%s AND environment_id=%s AND recovery_generation=%s AND operation_id=%s FOR UPDATE",
-                (*self.scope.key(), self.scope.recovery_generation, operation_id),
-            ).fetchone()
-            require(row is not None)
-            if row["kind"] == "publish":
-                source = self._source(connection, row["request"]["entry"]["sequence"])
-                require(source["event_sha256"] == receipt["event_sha256"])
-            if row["state"] == "verified":
-                require(row["receipt"] == receipt)
-            else:
-                connection.execute(
-                    "UPDATE aep.local_journal_operations SET state='verified',receipt=%s WHERE deployment_id=%s AND environment_id=%s AND recovery_generation=%s AND operation_id=%s",
-                    (
-                        Jsonb(receipt),
-                        *self.scope.key(),
-                        self.scope.recovery_generation,
-                        operation_id,
-                    ),
-                )
-            if row["kind"] == "publish":
-                connection.execute(
-                    "UPDATE aep.local_outbox SET external_acknowledgment='verified' WHERE deployment_id=%s AND environment_id=%s AND sequence=%s AND external_acknowledgment='pending'",
-                    (*self.scope.key(), receipt["sequence"]),
-                )
-
-    async def publish_next(self, expires):
-        end = deadline(expires)
-        require(self.pool is not None)
-        operation_id = None
-        try:
-            with self._transaction(end) as connection:
-                self._db_pin(connection)
-            async with self._storage(expires, end) as (storage, pin):
-                previous = self._head(storage, pin, expires)
-                head = previous.values()
-                require(head["phase"] == "publishing")
-                sequence = revision(head["sequence"] + 1)
-                operation_id = "publish-" + str(sequence)
-                with self._transaction(end) as connection:
-                    self._db_pin(connection, self._pin_record(pin))
-                    row = self._source(connection, sequence)
-                    require(row["previous_sha256"] == head["event_sha256"])
-                    entry = {
-                        "format": "aep.local-journal-entry.v1",
-                        "scope": full_scope(self.scope),
-                        **row,
-                        "previous_entry": head["entry"],
-                    }
-                    raw = canonical_json(entry)
-                    validate_entry(raw, self.scope, self.binding, sequence)
-                    require(
-                        self._claim(
-                            connection,
-                            operation_id,
-                            "publish",
-                            {
-                                "entry": entry,
-                                "entry_sha256": digest(raw),
-                                "entry_bytes": len(raw),
-                                "predecessor": previous.record(),
-                            },
-                        )
-                    )
-                target_key = self.binding.entry_key(self.scope, sequence)
-                put = storage.put(target_key, raw, expires, create=True)
-                if put.state == "conflict" and put.local_quiescent:
-                    current = self._verified(storage.get(target_key, expires))
-                    require(current.raw == raw)
-                    entry_version = ObjectVersion(
-                        target_key, version(current.version_id), digest(raw), len(raw)
-                    )
-                else:
-                    self._verified(put)
-                    entry_version = ObjectVersion(
-                        target_key, version(put.version_id), digest(raw), len(raw)
-                    )
-                self._exact(storage, entry_version, expires)
-                target = {
-                    **head,
-                    "revision": revision(head["revision"] + 1),
-                    "sequence": sequence,
-                    "event_sha256": entry["event_sha256"],
-                    "entry": asdict(entry_version),
-                }
-                written = storage.put(
-                    self.binding.head_key(self.scope),
-                    canonical_json(target),
-                    expires,
-                    etag=previous.etag,
-                )
-                if written.state == "conflict" and written.local_quiescent:
-                    return PublicationObservation("conflict", True, operation_id)
-                self._verified(written)
-                observed = self._head(storage, pin, expires)
-                require(
-                    observed.values() == target
-                    and observed.object_version.version_id == written.version_id
-                )
-                receipt = {
-                    "scope": full_scope(self.scope),
-                    "sequence": sequence,
-                    "event_sha256": entry["event_sha256"],
-                    "entry": asdict(entry_version),
-                    "observed_head": observed.record(),
-                }
-                self._settle(operation_id, receipt, end)
-                return PublicationObservation(
-                    "verified", True, operation_id, canonical_json(receipt)
-                )
-        except (ValueError, TypeError, KeyError, OSError):
-            return PublicationObservation("unknown", not self._unsettled, operation_id)
+            self._algorithms().settle(connection, operation_id, receipt)
 
     async def freeze_published(self, expected_head, freeze_id, expires):
         end = deadline(expires)
-        require(self.pool is None and type(expected_head) is ObservedHead)
+        require(type(expected_head) is ObservedHead)
         text(freeze_id)
         expected_head.values()
         operation_id = "freeze-" + digest(canonical_json(freeze_id))
@@ -856,7 +720,7 @@ class LocalJournal:
                 "SELECT kind,request,state,receipt FROM aep.local_journal_operations WHERE deployment_id=%s AND environment_id=%s AND recovery_generation=%s AND operation_id=%s",
                 (*self.scope.key(), self.scope.recovery_generation, operation_id),
             ).fetchone()
-            require(row is not None and (self.pool is None or row["kind"] == "publish"))
+            require(row is not None)
         async with self._storage(expires, end) as (storage, pin):
             observed = self._head(storage, pin, expires)
             head = observed.values()

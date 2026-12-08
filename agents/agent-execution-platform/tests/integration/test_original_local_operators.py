@@ -325,38 +325,68 @@ def test_original_cli_prepares_confirms_and_preserves_original_provenance(
 
 
 def publish_first(trial, root):
-    from tests.fixtures.installation_journal import versions
+    from ai_support.deployment_control.runtime_journal import original_runtime_journal
+    from ai_support.local_operators.journal import digest
 
-    from ai_support.db.pool import DomainPool
-    from ai_support.local_operators.custody import LocalCustody
-    from ai_support.local_operators.journal import LocalJournal
-    from ai_support.login_credentials import KubernetesCredentialResolver
-
-    journal = trial.journal
-    pool = DomainPool(trial.binding, trial.database.runtime_urls["application_db"])
-    resolver = KubernetesCredentialResolver(journal.target.runtime)
-    owner = LocalJournal(
-        journal.scope,
-        journal.profile,
-        journal.binding_raw,
-        root / "journal-installation.json",
-        LocalCustody(resolver),
-        pool=pool,
+    # Declared custodian handoff after genuine enrollment; no SQL setup here.
+    protected(
+        root / "runtime-database-custody.json",
+        canonical_json(
+            {
+                "format": "aep.runtime-database-custody.v1",
+                "database_authority_sha256": digest(
+                    (root / "database-authority.json").read_bytes()
+                ),
+                "profile_sha256": trial.authority["profile_sha256"],
+                "runtime_secret_ref": trial.binding["runtime_secret_ref"],
+            }
+        ),
     )
+    protected(
+        root / "runtime-database-password",
+        trial.database.credential_files[trial.binding["runtime_secret_ref"]].read_bytes(),
+    )
+    (root / "database-password").unlink()
+    values = arguments(trial, root)
 
     async def execute():
+        owner = None
         try:
-            pool.open()
-            result = await owner.publish_next(datetime.now(UTC) + timedelta(seconds=55))
-            assert result.state == "verified" and result.local_quiescent
-            assert not owner._unsettled
+            try:
+                async with original_runtime_journal(**values) as service:
+                    owner = service._owner
+                    result = await service.publish_next()
+                    assert result.state == "verified" and result.local_quiescent
+            finally:
+                if owner is not None:
+                    assert not owner.active and not owner._workers and owner.quiet()
+                    assert owner._sql_close.done() and not owner.lineage.active
+                    assert not owner.lineage.journal.owners.storage._children._unreaped
+                    retained = owner.lineage.owners
+                    assert retained.client.quiet and retained.resolver._client.is_closed
+                    for task in (
+                        owner._sql_close,
+                        retained._sql_close,
+                        retained._storage_close,
+                        retained._witness_close,
+                    ):
+                        assert task.done() and not task.cancelled() and task.exception() is None
+                        assert task.result() is True
+                assert not values["witness"]._active
+                assert not values["witness"]._storage._children._unreaped
             return json.loads(result.receipt)
         finally:
-            assert owner.close()
-            pool.close()
-            await resolver.close()
+            if owner is not None:
+                assert await owner.close()
+            assert values["witness"].close()
 
-    receipt = asyncio.run(execute())
+    assert_publication(trial, asyncio.run(execute()))
+
+
+def assert_publication(trial, receipt):
+    from tests.fixtures.installation_journal import versions
+
+    journal = trial.journal
     assert receipt["sequence"] == 1
     rows = trial.database.observe(
         "SELECT sequence,event_sha256,external_acknowledgment FROM aep.local_outbox WHERE deployment_id=%s AND environment_id=%s ORDER BY sequence",

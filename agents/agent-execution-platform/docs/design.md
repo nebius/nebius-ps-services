@@ -6159,7 +6159,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=39 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=41 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -7982,6 +7982,121 @@ Local fixture and package evidence does not establish a published release,
 production deployment, public admission, independent recovery or complete
 installation. FEAT-017 remains ready/unassessed; S024 and the full accepted
 190-slice implementation objective remain incomplete.
+
+### Original-bound runtime journal-publication selection
+
+The production journal publisher must enter through one concrete retained-original
+runtime owner. Derive its scope, profile, binding, locator, pin and storage from
+that owner; accept neither an arbitrary runtime pool nor caller-selected journal
+records. The owner requires the runtime credential handoff, without a migration
+password, bootstrap Secret or local binding key. Each context admits one action.
+Migration attachment, freeze, read and observation-only reconciliation remain
+separate operations; their original-admission composition is not delivered here.
+
+Reuse the actual storage and HTTP owners borrowed during original admission.
+Refresh retained original and terminal witness observations before every SQL phase
+and each storage PUT separately. Reobserve the pinned storage credential UID and
+material before writes and settlement, rejecting changes within the operation.
+Gate again in the dispatched worker immediately before a storage effect. These
+observations detect drift; they cannot atomically fence remote custody changes.
+
+Extract shared journal SQL into one implementation. Fixed protected-descriptor
+children admit only closed pin/read, reservation and settlement actions using the
+runtime credential. Each transaction verifies original identity, schema, anchor
+and pin under foundation/schema/platform lock ordering before dependent SQL.
+No SQL lock spans HTTP or storage. Require the acknowledged committed reservation
+for the exact authoritative audit/outbox entry, predecessor and publish-sequence
+operation before any PUT. An uncertain reservation permits neither write nor
+resend. Create the entry conditionally and verify its exact version, then refresh
+authority independently before head CAS. Verify the exact resulting head/version
+and atomically settle its receipt with the outbox acknowledgment. Receipts join
+the stored request and authoritative source; uncertainty never authorizes retries.
+
+Retain and join the actual storage thread task through cancellation before owner
+cleanup. SDK child tracking alone does not prove an in-flight call is finished.
+Bound each call by the remaining operation and target lifetime. Keep remote
+outcome uncertainty distinct from unconfirmed local cleanup, retaining concrete
+cleanup owners and the CLI's signal and cleanup-only behavior.
+
+The actual journal-publish CLI accepts only --installation-inputs-file with the
+closed aep.original-local-journal-publication-inputs.v1 manifest. Share protected
+structural loading with existing operator inputs, preserving their own format.
+Reject former raw credential flags before loading them. Total admission lifetime
+is at most 420 seconds; the publication window starts after admission and lasts
+at most 60 seconds, bounded by remaining original and target lifetime. No command
+file, caller SQL or compatibility alias is selected. Other journal actions retain
+their distinct migration interface. Shared head/entry checks remain canonical;
+component adapters live only in tests and confer no original admission.
+
+The fixed Python/PostgreSQL/S3 stack is unchanged. Official
+[S3 conditional-write documentation](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html)
+and [Psycopg asynchronous documentation](https://www.psycopg.org/psycopg3/docs/advanced/async.html)
+support conditional effects and conservative unknown outcomes, not provider
+qualification or automatic resend. Design review covered ownership, transactions,
+least privilege, secrets, integration, cancellation and recovery. A CLI-only check
+leaves a library bypass; retaining raw runtime construction fails original
+admission; a whole-operation child duplicates nested custody. Select the concrete
+owner with fixed transaction children and separately joined storage effects.
+
+Required proof includes focused closed-protocol and component SQL/S3 regressions,
+genuine signed producers followed by runtime handoff with migration credentials
+absent, and exact CLI/library publication. Negative trials cover drift after
+reservation and between PUTs, lost reservation/head/settlement replies, actual SQL
+lock-wait cancellation and actual SDK-write cancellation. Check cleanup at the
+return boundary before fallback or fixture teardown. Compare ordinary installed
+replay with frozen source cases, bytes, modes, imports and independent resource
+observations. No public admission, recovery opening, migration/grant change,
+provider or whole-installation acceptance is selected. The partial implementation
+and local verification below leave FEAT-017 ready/unassessed.
+
+#### Partial local delivery: original-bound runtime journal publication
+
+The concrete retained-original owner, one-action async publisher and dedicated
+protected CLI manifest are implemented. Shared journal SQL and record validation
+remain canonical. Runtime publication uses fixed protected-descriptor SQL
+children, verifies the original predicate inside each transaction, acknowledges
+the exact reservation before writing, refreshes custody separately before entry
+creation and head CAS, verifies exact versions and atomically settles the receipt.
+Actual storage threads and SQL children remain owned through cancellation and
+cleanup. The production raw-pool publisher and former CLI flags are removed.
+Migration attachment, freeze, reading and reconciliation remain distinct paths.
+
+All 152 focused component and protocol cases pass. Ten separate genuine producer
+cases pass the CLI entry point and existing enrollment-to-publication flow,
+runtime-password drift after reservation, storage material and namespace drift
+between writes, lost actual reservation/head/settlement replies, independently
+observed SQL lock-wait cancellation and cancellation of an actual storage write.
+Signed schema and enrollment producers precede the declared runtime handoff;
+migration-password, bootstrap and local-key custody are absent during the new
+publication trials. Component adapters do not establish original admission.
+Return-boundary assertions inspect actual process groups, attempt directories,
+joined work, successful close futures, HTTP clients and witness owners before
+fallback cleanup, fixture teardown or event-loop shutdown.
+
+Ordinary source distributions and wheels match 340 nongenerated application and
+23 deployment package files, with 396 packaged test-source files matching source.
+Generated version metadata differs only in the expected Git commit field after
+building wheels through their source distributions. Frozen source and installed
+runs pass exactly the same 162 disjoint case identities. Post-run checks confirm
+unchanged bytes, modes and complete inventories for 374 source package inputs,
+963 source fixture inputs and 1,115 external installed fixture inputs; all 342
+application and 24 deployment installed files match their wheels. Actual product
+imports resolve inside the ordinary noneditable environment before and after
+each group. The private execution harness remains unchanged; its separate hash
+record was captured during the first source groups and before installed trials,
+so that record alone is not independent pretrial timestamp evidence.
+
+Independent source and installed audits each cover 29,087 recorded events,
+5,408 processes, 1,270 process groups, 660 directories, 80 listener ports,
+14 container identities and 11 volumes/owner labels. All recorded resources are
+absent, with no unresolved identity reuse. Earlier fixture-import failures and
+an early smoke run without complete independent resource metadata remain
+retained; completed proof comes from the corrected frozen trials.
+
+This is local fixture and package evidence. It does not qualify a provider,
+published release, public authentication, recovery opening, complete installation,
+FEAT-017, S024 or the full accepted 190-slice objective. Migration journal original
+admission and recovery composition remain unfinished.
 
 <!-- /FEATURE: FEAT-017 -->
 

@@ -289,7 +289,7 @@ The existing file-only CLI adds these finite actions:
 
 - `journal-attach`: protected migration identity; verify pin, genesis and current
   head, then record only a secondary immutable database association.
-- `journal-publish`: checked application runtime identity; reserve one exact
+- `journal-publish`: authenticated retained original runtime owner; reserve one exact
   source entry, publish it create-only and advance the head with its observed
   ETag. Verify exact versions before recording publication and acknowledging the
   matching outbox row.
@@ -300,12 +300,21 @@ The existing file-only CLI adds these finite actions:
 - `journal-read`: protected exact-version entry read; one predecessor check
   does not claim whole-prefix verification.
 
-Journal actions require `--journal-binding-file` and
+`journal-publish` requires only `--installation-inputs-file`, containing the
+dedicated protected
+`aep.original-local-journal-publication-inputs.v1` manifest. The concrete owner
+derives journal inputs from authenticated originals and uses only the fixed
+runtime credential handoff. Its publication window starts after original
+admission and lasts at most 60 seconds within the remaining owner lifetime.
+It requires no migration password, local binding key or bootstrap Secret.
+See [runtime journal publication](installation-runtime-journal.md).
+
+Other journal actions require `--journal-binding-file` and
 `--journal-installation-file`, along with the existing profile, recovery,
 Kubernetes-runtime, database-binding, database and command files. They reject
-factor/output/key inputs. The publish database file contains runtime credentials;
-other journal actions use the checked migration identity. There is no role
-fallback. Commands include an explicit aware UTC deadline at most 60 seconds
+factor/output/key inputs and use the checked migration identity. Their retained
+original-admission composition remains unfinished. There is no role fallback.
+These commands include an explicit aware UTC deadline at most 60 seconds
 from dispatch; waits and transactions recheck it. This is a finite private
 operation bound, not a public HTTP or measured capacity guarantee.
 
@@ -324,7 +333,9 @@ deadline; the child's timer is not exit evidence. The CLI exits unsuccessfully
 even if a delayed reap succeeds. Its temporary SIGINT/SIGTERM handlers retain
 the first interruption through cleanup, ignore repeated cancellation requests,
 restore the prior handlers, and exit 130/143. Library callers retain their own
-cancellation policy and must keep the journal owner until `close()` succeeds.
+cancellation policy and must retain concrete cleanup owners until closure succeeds.
+The runtime publisher joins the actual storage thread before its borrowed storage
+owner closes; an SDK child timer or a canceled awaiter alone proves no quiescence.
 
 The head's conditional freeze fences earlier head updates under this protocol.
 Late immutable entry writes can leave orphans but cannot extend that frozen

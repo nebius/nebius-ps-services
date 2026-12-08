@@ -101,7 +101,7 @@ def _carrier(kind, value):
     return kind(**result)
 
 
-def load_operator_inputs(path: Path):
+def _load_inputs(path: Path, expected_format):
     """Load protected references; the concrete context authenticates every original."""
     value = closed(
         protected_read(path, MAX_BYTES),
@@ -119,7 +119,7 @@ def load_operator_inputs(path: Path):
         },
         limit=MAX_BYTES,
     )
-    require(value["format"] == "aep.original-local-operators-inputs.v1")
+    require(value["format"] == expected_format)
     expires = timestamp(value["expires_at"])
     require(0 < (expires - datetime.now(UTC)).total_seconds() <= 420)
     original = _capture(_carrier(InstallationOriginalInputs, value["original_inputs"]))
@@ -189,3 +189,13 @@ def load_operator_inputs(path: Path):
         JournalStorage(binding, _file(witness["ca_file"]), witness["ca_sha256"])
     )
     return arguments
+
+
+def load_operator_inputs(path: Path):
+    """Protected enrollment inputs; authentication remains with the concrete owner."""
+    return _load_inputs(path, "aep.original-local-operators-inputs.v1")
+
+
+def load_journal_publication_inputs(path: Path):
+    """Protected runtime publication inputs; no raw journal or database selectors."""
+    return _load_inputs(path, "aep.original-local-journal-publication-inputs.v1")

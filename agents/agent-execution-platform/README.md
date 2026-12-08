@@ -84,6 +84,12 @@ It preserves durable state and returns diagnostics only. Private runtime
 authentication now requires a retained original runtime and key context, with
 fixed runtime-only SQL children and async challenge, password, factor and session
 operations. Public login integration and full runtime qualification remain open.
+The [runtime journal publisher](docs/development/installation-runtime-journal.md)
+also requires retained original runtime custody. Its dedicated protected manifest
+replaces raw runtime database and journal CLI inputs. Each operation reserves one
+exact audit entry before conditional storage writes and atomic SQL acknowledgment;
+uncertain outcomes remain reserved without automatic resend. Publication needs
+neither the migration password nor local binding-key or bootstrap custody.
 Custodian and recovery-store qualification and combined installation remain
 unfinished; origin admission stays unavailable.
 

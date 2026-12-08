@@ -357,8 +357,10 @@ def test_read_rejects_tampered_exact_entry_after_publication(world):
 
 
 def test_generation_change_cannot_reuse_original_locator(world):
+    from tests.fixtures.component_journal import ComponentJournal
+
     with pytest.raises(ValueError):
-        LocalJournal(
+        ComponentJournal(
             replace(world.scope, recovery_generation="other-generation"),
             world.profile,
             world.binding_raw,
@@ -403,8 +405,10 @@ def test_two_product_append_owners_share_one_durable_dispatch_claim(world):
     barrier = threading.Barrier(2)
 
     def append(_):
+        from tests.fixtures.component_journal import ComponentJournal
+
         resolver = KubernetesCredentialResolver(world.base.runtime)
-        owner = LocalJournal(
+        owner = ComponentJournal(
             world.scope,
             world.profile,
             world.binding_raw,

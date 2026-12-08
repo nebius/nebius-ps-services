@@ -302,7 +302,9 @@ class JournalWorld:
                 migration_binding=database.bindings["application"],
                 migration_url=database.migration_urls["application_db"],
             )
-            self.runtime = LocalJournal(
+            from tests.fixtures.component_journal import ComponentJournal
+
+            self.runtime = ComponentJournal(
                 self.scope,
                 self.profile,
                 self.binding_raw,

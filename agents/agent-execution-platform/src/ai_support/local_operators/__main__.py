@@ -14,7 +14,6 @@ from time import monotonic
 import psycopg
 
 from ai_support.contracts import strict_json
-from ai_support.db.pool import DomainPool
 from ai_support.login_credentials import KubernetesCredentialResolver, KubernetesRuntime
 from ai_support.login_freshness import load_recovery_generation
 
@@ -32,6 +31,8 @@ from .inputs import (
 
 
 async def _execute(args):
+    if args.action == "journal-publish":
+        return await _journal_publish(args)
     if args.action.startswith("journal-"):
         return await _journal_execute(args)
     from ai_support.deployment_control.installation_local_operators import original_local_operators
@@ -173,6 +174,26 @@ async def _retain_operator_cleanup(original, witness):
         raise cancellation
 
 
+async def _journal_publish(args):
+    from ai_support.deployment_control.runtime_journal import original_runtime_journal
+
+    from .original_inputs import load_journal_publication_inputs
+
+    arguments = load_journal_publication_inputs(Path(args.installation_inputs_file))
+    try:
+        async with original_runtime_journal(**arguments) as publisher:
+            result = await publisher.publish_next()
+        return {
+            "state": result.state,
+            "local_quiescent": result.local_quiescent,
+            "operation_id": result.operation_id,
+            "receipt": None if result.receipt is None else strict_json(result.receipt),
+        }
+    finally:
+        arguments["cancel_event"].set()
+        await _retain_operator_cleanup(sys.exception(), arguments["witness"])
+
+
 async def _journal_execute(args):
     from .journal import FrozenPublishedPrefix, LocalJournal, PublicationObservation
     from .journal_storage import deadline
@@ -180,7 +201,6 @@ async def _journal_execute(args):
     common = {"deployment_id", "environment_id", "deadline"}
     extra = {
         "journal-attach": set(),
-        "journal-publish": set(),
         "journal-reconcile": {"operation_id"},
         "journal-freeze": {"expected_head", "freeze_id"},
         "journal-read": {"object_version", "sequence"},
@@ -202,29 +222,22 @@ async def _journal_execute(args):
         {"api_origin", "namespace", "ca_file", "token_file"},
     )
     resolver = KubernetesCredentialResolver(KubernetesRuntime(**runtime))
-    owner = pool = None
+    owner = None
     try:
         binding = strict_json(protected_read(Path(args.binding_file)))
         url = protected_read(Path(args.database_file)).decode("utf-8")
-        if args.action == "journal-publish":
-            pool = DomainPool(binding, url)
-            pool.open()
-            authority = {"pool": pool}
-        else:
-            authority = {"migration_binding": binding, "migration_url": url}
         owner = LocalJournal(
             scope,
             profile,
             protected_read(Path(args.journal_binding_file)),
             Path(args.journal_installation_file),
             LocalCustody(resolver),
-            **authority,
+            migration_binding=binding,
+            migration_url=url,
         )
         if args.action == "journal-attach":
             return (await owner.attach_journal(expires)).record()
-        if args.action == "journal-publish":
-            result = await owner.publish_next(expires)
-        elif args.action == "journal-freeze":
+        if args.action == "journal-freeze":
             observed = await owner.attach_journal(expires)
             require(observed.record() == command["expected_head"])
             result = await owner.freeze_published(observed, command["freeze_id"], expires)
@@ -251,7 +264,7 @@ async def _journal_execute(args):
         }
     finally:
         original = sys.exception()
-        cleanup = asyncio.create_task(_journal_cleanup(owner, pool, resolver))
+        cleanup = asyncio.create_task(_journal_cleanup(owner, resolver))
         cancellation = None
         while not cleanup.done():
             try:
@@ -269,14 +282,9 @@ async def _journal_execute(args):
             raise cancellation
 
 
-async def _journal_cleanup(owner, pool, resolver):
+async def _journal_cleanup(owner, resolver):
     """Keep exact child ownership until observed reap; never resume product work."""
     failed = False
-    try:
-        if pool is not None:
-            pool.close()
-    except Exception:
-        failed = True
     try:
         await resolver.close()
     except Exception:
@@ -355,9 +363,14 @@ def main(argv=None):
             command.add_argument(
                 "--output-file", required=True, help="New exclusive0600 enrollment output"
             )
+    publication = actions.add_parser("journal-publish")
+    publication.add_argument(
+        "--installation-inputs-file",
+        required=True,
+        help="Protected original runtime journal-publication input manifest",
+    )
     for action in (
         "journal-attach",
-        "journal-publish",
         "journal-reconcile",
         "journal-freeze",
         "journal-read",

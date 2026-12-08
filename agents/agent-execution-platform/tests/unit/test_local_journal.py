@@ -244,23 +244,17 @@ def test_cli_retains_exact_unreaped_owner_and_refuses_result(inputs, monkeypatch
     assert capsys.readouterr().out == ""
 
 
-@pytest.mark.parametrize("failed_close", ["pool", "resolver", "both", "diagnostic"])
+@pytest.mark.parametrize("failed_close", ["resolver", "diagnostic"])
 def test_cli_unrelated_close_failure_cannot_drop_child_owner(failed_close, capsys, monkeypatch):
     from ai_support.local_operators import __main__ as cli
     from ai_support.local_operators.__main__ import _journal_cleanup
 
     events = []
 
-    class Pool:
-        def close(self):
-            events.append("pool")
-            if failed_close in {"pool", "both"}:
-                raise OSError("inert pool close failure")
-
     class Resolver:
         async def close(self):
             events.append("resolver")
-            if failed_close in {"resolver", "both"}:
+            if failed_close == "resolver":
                 raise OSError("inert resolver close failure")
 
     class Owner:
@@ -276,8 +270,8 @@ def test_cli_unrelated_close_failure_cannot_drop_child_owner(failed_close, capsy
         monkeypatch.setattr(cli, "print", failed_print, raising=False)
 
     with pytest.raises(LocalOperatorError):
-        asyncio.run(_journal_cleanup(Owner(), Pool(), Resolver()))
-    assert events == ["pool", "resolver", "child", "child", "child"]
+        asyncio.run(_journal_cleanup(Owner(), Resolver()))
+    assert events == ["resolver", "child", "child", "child"]
     output = capsys.readouterr()
     assert output.out == ""
     assert output.err == (
@@ -313,7 +307,7 @@ def test_one_shot_cli_signals_retain_cleanup_and_restore_handlers(signum):
                 await asyncio.Event().wait()
             finally:
                 try:
-                    await cli._journal_cleanup(Owner(), None, Resolver())
+                    await cli._journal_cleanup(Owner(), Resolver())
                 except ValueError:
                     pass
         cli._execute = execute
@@ -403,7 +397,7 @@ def test_cli_closed_text_diagnostic_stream_still_reaps_exact_owner(monkeypatch):
     with monkeypatch.context() as patch:
         patch.setattr(cli.sys, "stderr", stream)
         with pytest.raises(LocalOperatorError):
-            asyncio.run(cli._journal_cleanup(Owner(), None, Resolver()))
+            asyncio.run(cli._journal_cleanup(Owner(), Resolver()))
     assert attempts == ["reap", "reap", "reap"]
 
 

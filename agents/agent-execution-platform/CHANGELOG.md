@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Require retained original runtime custody for journal publication and its
+  actual file-only CLI. Replace raw runtime database/journal flags with a
+  dedicated protected manifest, fixed original-checked SQL children and separate
+  freshness checks for entry creation, head CAS and settlement. Join actual
+  storage work through cancellation; preserve exact reservations and unknown
+  outcomes without resend. Migration journal admission and recovery remain open.
 - Require original runtime and key custody for private local authentication.
   Replace the raw-key/pool constructor with a bounded async context and fixed
   runtime-only transaction child. Preserve challenge binding, atomic factor
