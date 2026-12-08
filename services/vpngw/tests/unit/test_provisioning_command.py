@@ -1,7 +1,9 @@
 from contextlib import ExitStack
 from copy import deepcopy
 from types import SimpleNamespace as NS
+from typing import Any
 
+import grpc
 import pytest
 from test_provisioning_execute import cloud_fixture
 from test_provisioning_journal import plan as resource_plan
@@ -58,7 +60,9 @@ def scope(tmp_path, monkeypatch):
 
     monkeypatch.setattr(owner.provisioning_discovery, "resources", resources)
     monkeypatch.setattr(
-        owner.provisioning_routes, "prepare", lambda d, p: {"provisioning": digest(p), "routes": {}}
+        owner.provisioning_routes,
+        "select",
+        lambda d, p: ({"provisioning": digest(p), "routes": {}}, {"requests": {}}),
     )
     journal = CommandJournal("project-a", "gateway", root=tmp_path / "command")
     local = {"tenant_id": "tenant", "project_id": "project-a", "region_id": "region"}
@@ -129,6 +133,80 @@ def test_fresh_cli_plan_freezes_every_owner_before_approval_and_does_not_publish
     assert scope.discoveries == [(0,)] and scope.submissions == []
     assert scope.journal.snapshot() is None
     assert not list(scope.journal.root.parent.rglob("*.key"))
+
+
+@pytest.mark.parametrize("quota", ["exceeded", "fits", "unreadable"])
+def test_fresh_provisioning_checks_route_quota_before_approval_and_any_vm(
+    scope, monkeypatch, capsys, quota
+):
+    from test_nebius_quotas import ROUTES, TABLES, FakeQuotas
+
+    from nebius_vpngw.deploy.apply_diagnostics import first_failure
+    from nebius_vpngw.deploy.recovery import RouteConversionBlocked
+
+    # The frozen route plan creates one private table and three routes.
+    requests = {"table": {"type": "CreateRouteTableRequest"}}
+    requests.update({f"route-{i}": {"type": "CreateRouteRequest"} for i in range(3)})
+    monkeypatch.setattr(
+        owner.provisioning_routes,
+        "select",
+        lambda d, p: ({"provisioning": digest(p), "routes": {}}, {"requests": requests}),
+    )
+    fake = FakeQuotas()
+    fake.install(monkeypatch.setattr)
+    if quota == "unreadable":
+        fake.fail("tenant", TABLES, grpc.StatusCode.PERMISSION_DENIED)
+    else:
+        fake.set("tenant", TABLES, limit=60 if quota == "fits" else 17, usage=17, region="region")
+    fake.set("tenant", ROUTES, limit=500, usage=40, region="region")
+    monkeypatch.setattr(cli, "_ordinary_ssh_trust_scope", lambda *a, **kw: scope.trust)
+    seen = []
+    monkeypatch.setattr(
+        cli, "_approve_disruption", lambda approval, **kw: seen.append(approval) or False
+    )
+
+    def prepare() -> Any:
+        with ExitStack() as stack:
+            token = cli._VM_MANAGER_LIFETIMES.set(stack)
+            try:
+                return cli._prepare_ordinary_apply(
+                    scope.manager,
+                    NS(_ssh_policy=scope.policy),
+                    (scope.instance,),
+                    scope.local,
+                    supplied=None,
+                    dry_run=True,
+                    recreate=False,
+                    command_journal=scope.journal,
+                    artifact_sha256="b" * 64,
+                    deployment=scope.deployment,
+                )
+            finally:
+                cli._VM_MANAGER_LIFETIMES.reset(token)
+
+    if quota == "exceeded":
+        with pytest.raises(RouteConversionBlocked) as refused:
+            prepare()
+        assert (first_failure(refused.value).phase, first_failure(refused.value).predicate) == (
+            "planning",
+            "route-table-quota",
+        )
+        assert seen == []  # Before the approval prompt.
+    else:
+        _plans, _targets, approved, command = prepare()
+        assert not approved and seen == [command.approval]
+    # Before any VM, disk or key is created, and before the command journal exists.
+    assert scope.submissions == [] and scope.journal.snapshot() is None
+    output = " ".join(capsys.readouterr().out.split())
+    assert "routes: +3 (tenant quota vpc.route.count in region: 40 of 500 used)" in output
+    if quota == "unreadable":
+        assert "route tables: +1 (quota not readable)" in output
+    else:
+        assert (
+            "route tables: +1 (tenant quota vpc.routetable.count in region: 17 of "
+            + ("60" if quota == "fits" else "17")
+            + " used)"
+        ) in output
 
 
 def test_fresh_command_resumes_published_keys_without_discovering_a_new_image(scope, monkeypatch):

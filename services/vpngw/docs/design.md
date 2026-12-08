@@ -10402,7 +10402,9 @@ creation bindings and select a fresh plan. Never mark unexecuted deletion comple
 or discard an intent or accepted-operation receipt. Regression coverage exercises
 publication interruption, route return, preserved cloud objects, archived history
 and subsequent HA handoff admission; live qualification is separate. Default/shared tables are copied per selected subnet before
-exact revision-bound attachment; source and unrelated routes stay intact.
+exact revision-bound attachment; unrelated routes stay intact, and since the
+fourth step (4a-i) the source keeps its routes only while another subnet uses it
+(a source left with no consumers has its vpngw-owned routes retired).
 The same reviewed conversion runs when BGP has not learned any prefixes yet;
 private runtime-table ownership must not depend on peer startup ordering.
 The empty-selection regression covers deferred preview and fresh selection,
@@ -10790,7 +10792,7 @@ No live re-run of the race has been recorded.
 
 <!-- /FEATURE: FEAT-035 -->
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=implemented priority=P1 version=20 -->
+<!-- FEATURE: FEAT-036 reqs=REQ-036 status=ready delivery=implemented priority=P1 version=23 -->
 ### FEAT-036: Paired regional configuration and resumable deployment
 
 #### Requirements Covered
@@ -10804,6 +10806,21 @@ preparation leaves both members fenced and apply-locked; sequential complete app
 cannot bootstrap two peers whose required prefixes depend on mutual origination.
 
 #### Design Details
+
+Same-region pairs require explicit distinct network IDs. Creation and subsequent
+manifest loading enforce the same predicate; project/gateway locks and side
+identity remain unchanged. Within one project and region, the gateway subnet
+names must also differ. Network preparation resolves each exact VPC through
+its existing regional owner. The two VPCs ensure traffic uses the VPN rather
+than intra-VPC routing. Different-region existing pairs keep their behavior.
+The 2026-12-07 live campaign qualified an ordinary Single-VM pair in two
+projects in one tenant and region, using two distinct VPCs and reciprocal
+cross-project workload subnets. Interactive pair creation, cold pair apply,
+standalone apply and software repair on each side, authenticated validation,
+and public status passed. Independent workload ICMP and HTTP passed in both
+directions with increasing encrypted IPsec counters, including after each
+repair. VM and disk identities were retained. This evidence does not qualify
+same-region VM-HA, enforced routing or failover; delivery remains implemented.
 
 Add a pair CLI group backed by a typed secret-free manifest containing two ordinary
 configuration references, stable assignments and child operation identities. Validate
@@ -13206,7 +13223,13 @@ under a budget of at most ninety seconds from the remaining total, preserving
 twenty seconds for archive finalization; cancellation cannot leave a second
 worker-owned status process running. Parent projection, redaction and final export checks apply
 before exclusive mode-0600 ZIP publication. Reports and journal text views track
-only the final retained evidence after trimming.
+only the final retained evidence after trimming. Text redaction is line-bounded
+(`LINE_LIMIT`, 64 KiB): a longer line is dropped and its stream is
+`source-limit`. A JSON probe (`nft -j`, `ip -j`) prints one document on one line,
+so a large ruleset or route table would lose its whole text view although the
+document parsed completely; when that happens the guest probe renders the parsed
+document indented (`json.dumps(indent=1)`) and redacts that instead. Other text
+keeps the limit.
 
 Live verification exposed and repaired two additional collector defects. SSH
 collection now drains stdout through EOF before accepting remote exit status.
@@ -15339,6 +15362,568 @@ the corrected systemd artifact. Full topology/native release qualification,
 customer deployment and release publication remain outside this focused scope.
 
 <!-- /FEATURE: FEAT-049 -->
+
+<!-- FEATURE: FEAT-050 reqs=REQ-048,REQ-049 status=ready delivery=implemented priority=P1 version=5 -->
+### FEAT-050: Cross-project workload subnets on one Nebius VPC read layer
+
+#### Requirements Covered
+
+- REQ-048: Support workload subnets in a different project from the VPC.
+- REQ-049: Shared VPC reads and gateway-network resolution.
+
+#### Context Evidence
+
+Nebius VPC topology is read from many modules in three client styles: raw gRPC,
+SDK defaults and bounded VM-HA reads. Four resolvers decide which VPC the gateway
+uses, and subnets are scoped by project in some paths and by VPC in others. The
+project-ownership check is copied inline in about a dozen places. In a landing
+zone, where the VPC and route tables belong to one project and workload subnets to
+others, each gateway mode therefore fails differently.
+
+#### Design Details
+
+The package `nebius_vpngw.nebius` owns every Nebius API call. `policy.py` holds the
+per-request timeout constants and `ReadPolicy`. `vpc.py` holds exact single-object
+reads, exact-name lookups and the gateway-network resolver. `errors.py` holds typed
+read errors and the NOT_FOUND classifier. The package imports only the SDK and
+`nebius_pagination`; it never imports deploy, agent or CLI modules, so all three
+can use it. SDK imports are absolute and made at call time. Because the package
+name matches the SDK's top-level name, no entry point may put
+`src/nebius_vpngw/` on `sys.path`.
+
+`resolve_gateway_network` is the only place that chooses the gateway VPC. It reads
+an explicit `network_id`, else `default-network`, else the only project VPC, and
+reports an ambiguous or empty project as a typed error. When no `network_id` is
+given and the caller passes a gateway subnet name, it also fails closed if a subnet
+of that name exists on another VPC. Route listing and ordinary route discovery pass
+the name. VM creation does not: its existing `_find_gateway_subnet` enforces the same
+rule later, with the message `Gateway subnet '<name>' returned an inexact identity.`
+The callers are VM creation and provisioning, route listing and ordinary route
+discovery. Each maps the typed reason to its own messages. Messages for situations
+that already existed are preserved; the subnet-on-another-VPC case and the warning
+below are new messages. When `default-network` is chosen, VM creation's report line
+warns if the project has other VPCs and names them, and says so if that list cannot
+be read; the warning never fails resolution. The extra list is read only when the
+line is printed, so silent resolutions keep their call counts. Only VM creation
+prints the warning; route listing and ordinary discovery select silently.
+Landing-zone configurations should set `network_id`.
+
+The caller owns the deadline: an agent tick, a VM-HA controller action or a CLI
+command. Delivered so far: `ReadPolicy` forwards the caller's per-request options,
+recomputed for every request and every page, so a bounded caller's timeout shrinks
+as its deadline is consumed; a caller may instead supply a runner such as
+`read_vm_ha_cloud`, which then owns retries inside its deadline for that one
+request or page. An expired deadline (`TimeoutError`) propagates unwrapped.
+Planned for a later stage: deriving each request's
+timeout from the time left inside the package, and retrying only inside that
+deadline. Workstation commands set no deadline. Composite reads run in sequence
+under it, return a complete result or raise, and are never cached. Collection uses
+`collect_nebius_pages`; exact-name lookups validate id, name and parent; only typed
+NOT_FOUND means absent.
+
+Delivered in the second step: exact reads of pools, subnets, route tables and
+routes; complete subnet-by-VPC and route-by-table listings that reject foreign
+items; `Scope` (gateway ownership, separate from opt-in workload selection); and `VpcObservation`, one fresh
+read of a VPC's subnets per command or tick, never cached. Its effective route
+table is the subnet's settled `status.route_table.id`, else the VPC default when
+nothing is attached; a pending or disagreeing attachment fails closed, so table
+consumers are computed VPC-wide or not at all. Route listing, provisioning
+inventory and the support bundle's subnet, route-table and network reads use it.
+
+Delivered in the third step: ordinary route discovery (also run by the gateway
+agent each tick), VM-HA target selection, `verify_target` and its route reads, and
+the HA enforced inventory and sources read through the package. When a policy has
+a runner (`read_vm_ha_cloud`, or the pass-through `VM_HA_EXACT_READ`), single-object
+read errors reach the caller unwrapped, because VM-HA callers and pair readiness
+classify raw SDK errors; list-page errors stay wrapped by the paginator. Ordinary
+discovery fails closed on a pending or disagreeing attachment only when it can
+involve an observed route table; a pending detachment is accepted as before.
+Table consumer inventory covers all attached subnets, including projects outside
+the selection allowlist, so unselected consumers cannot receive an unsafe shared
+table update. A
+source-audit test lists the files that still build VPC read requests outside the
+package, each with the step that removes it.
+
+Later delivery steps extend the same package without changing this contract: the
+route table per managed subnet and cross-project workload subnets, the remaining
+reads (allocations, security groups, compute, IAM, operations), and SDK
+construction, operation settling and write submission. Each step moves calls
+only; journals and receipts keep their formats.
+
+Delivered in the fourth step (4a-i, ordinary non-HA mode; VM-HA and enforced
+routing are the second part, 4a-ii, below): explicitly opted-in cross-project
+workstation `apply` planning uses `nebius.vpc.route_table_isolated`: every selected
+workload subnet must use a table
+that is not the VPC default and that no other subnet uses
+(`Discovery.isolate_tables=True`). An already isolated table is used in place,
+whatever its name, Terraform-precreated tables included. Otherwise a per-subnet
+private copy is made, which now also covers a custom table shared only by selected
+subnets and a static deployment with no route changes: a pending conversion alone
+makes the plan required, with interactive approval. Running gateways (agent
+`RuntimeDiscovery`, `isolate_tables=False`) and binding publication keep the
+previous rule, so a gateway bound before this change keeps reconciling until the
+reviewed `apply` converts it; an unstarted route intent frozen by an older release
+(a provisioning route intent included) resumes under the rule it was frozen with
+and selects as that release did (release, never retirement). A subsequent
+explicitly opted-in `apply` plans the conversion; a project-only no-route-delta
+plan remains unchanged. A source table left with no consumers has its vpngw-owned
+routes retired (delete requests with reason `conversion-source-emptied`, after
+every subnet has moved); such a plan lists the source in the plan option
+`emptied_sources`, which an older release refuses to resume before any effect. The
+table is kept and routes vpngw does not own are untouched. A source that keeps
+other consumers is released as before, and `--swap-route-table`
+plans never retire because the old table stays for rollback. Redistributed routes
+(`status.type == REDISTRIBUTED`, added to every table by the platform) are never
+copied or retired, and a subnet is attached to its copy only once the copy holds
+the source's redistributed routes (else `private-copy-incomplete`, nothing
+attached, rerun). Before approval, `apply` reads the tenant's
+`vpc.routetable.count` and `vpc.route.count` allowances for the region (and the
+project's, when set) and refuses before any effect with the typed cause
+`route-table-quota` or `route-quota` when usage plus need exceeds the limit; an
+unreadable quota never refuses and the review says "quota not readable". Dry-run
+shows the quota lines; fresh provisioning runs the same check before approval and
+before any VM. Routes needed is the peak: creations less the replacement deletes
+that run before them. During execution a denied attach fails with
+`subnet-update-permission`, and a create's first submission rejected with
+`RESOURCE_EXHAUSTED` (quota or rate limit) fails with `route-table-quota` or
+`route-quota`; a replay after an uncertain submission stays uncertain. A private
+copy's first creation rejected with `ALREADY_EXISTS` fails with
+`route-table-name-taken` (route table names are unique per project, and the name
+is held by a table the plan never observed, for example one an interrupted apply
+left from another workstation), naming the table; when the plan observed the
+holder (a plan frozen before per-conversion copy names, refused for the subnet's
+own earlier copy), or the holder cannot be read, the terminal receipt is kept so
+the next `apply` archives the plan and replans. Created copies stay journaled and
+unused, forwarding is unchanged, and the next `apply` resumes.
+
+Delivered in the fourth step, second part (4a-ii, VM-HA and enforced routing):
+plain VM-HA reuses the HA enforced table plan with empty `desired`. The HA
+inventory reads each target table's `status.default` and its consumers on the VPC,
+every listed subnet counting whatever its project, and `freeze` keeps a target's
+table only when its enforced intent is unchanged and `route_table_isolated` holds:
+not the VPC default and used by no other subnet. Without cross-project opt-in,
+plain VM-HA may also retain an unchanged singleton default table. Every other
+target, including
+selected subnets that share one table, gets its own private copy; a plain
+deployment whose tables are already isolated gets no plan and an unchanged
+observation. A copy's name digests the cluster, subnet, source table, enforced
+intent and the subnet's exact revision: vpngw never deletes a copy and names are
+unique per project, so a subnet moved back to its source (for example by
+Terraform reverting `route_table_id`) is copied again under a new name, while the
+dry run, the approved apply and every replay of one plan share one name. Enforced
+routing and plain VM-HA admit selected workload projects through the same explicit
+allowlist and operator-side project proof. Unselected subnets count as consumers
+but do not become route targets or enforced sources. Copies are created and
+populated at activation entry while traffic flows. The subnet compare-and-swap
+switch and the binding install happen inside the existing coordinated stopped-pair
+window, the same interruption any VM-HA apply that changes route targets already
+has, and a pending plan makes the impact `resource_creation`, so the plan needs
+interactive approval and never takes automatic or rolling admission. As in 4a-i, a
+table or route create's first submission rejected with `RESOURCE_EXHAUSTED`
+during preparation fails with `route-table-quota` or `route-quota`, and an
+attachment's first submission denied with `PERMISSION_DENIED` fails with
+`subnet-update-permission`, and a copy's first creation rejected with
+`ALREADY_EXISTS` fails with `route-table-name-taken`
+(`replacement_cloud.typed_conversion_rejection`, shared with ordinary execution):
+the receipt is dropped, never settled, and the next
+`apply` resubmits it from the same plan; any other rejection, or one after an
+uncertain submission, stays terminal. The denied attachment happens inside the
+stopped-pair window, so the pair stays stopped until the permission is granted and
+`apply` is rerun; the README advises granting subnet update permission, in each
+subnet's own project, before the first VM-HA `apply` that converts, and the review
+names the subnets that need it and their projects.
+Redistributed routes are never copied, snapshotted or compared. Before any lock or
+writer stop, activation checks that each unattached copy holds the source's
+redistributed routes (else `private-copy-incomplete`, nothing fenced or journaled,
+rerun); the cutover repeats the check as its guard. Until both writers stop, the
+live owner may add and remove its own BGP-kind routes (its authority labels and the
+shared allocation) in the source table; the transition's source verification and the
+resume admission ignore those, the copy keeps the approval-time ones relabelled
+for its target, and every other source route still compares exactly. Those changes
+advance the shared allocation's revision, which the resume admission accepts (never
+a decrease); while the plan is preparing or prepared, the admission before each
+effect records the churn as the existing preparation successor
+(`enforced-route-allocation-revision`, same checkpoint and proof keys), so a rerun
+compares against it. Any other non-route difference (owner, aliases, members) still
+refuses. A redistributed route is recognized from observation rows only when it
+equals one the trusted observation held in every field but its id, table,
+revision and id-bound snapshot digest. The binding barrier is installed only after the copies are checked again.
+
+VM-HA approvals leave out the same churn (`vm_ha_approval_view.approval_view`).
+Without that, one BGP flap between `apply --dry-run` and `apply` made the approval
+stale: the prefix was relearned under a new route id, which also changed the
+frozen table plan. That happened live (lab evidence 90-92). The view covers the
+migration and recovery documents behind the apply's engine digest, the missing
+standby replacement approval and the automatic upgrade admission's resource
+digest. The failed-passive replacement approval, corrective release and
+predecessor settlement still bind the full observation; the failed-passive
+replacement already refuses any route drift from its PROVISIONING checkpoint. The
+approval drops three things:
+
+- the observation rows of the live owner's BGP routes, matched by BGP-kind authority
+  labels for an observed target's table, this cluster and the shared allocation,
+  with that allocation as next hop;
+- the shared allocation's `resource_revision`. Its identity, owner and presence
+  stay bound, and HA table resume still refuses a revision that goes backward;
+- in the table plan, those routes' source snapshots and copy requests
+  (`ha_enforced_tables.plan_without_owner_bgp`).
+
+The rule matches AC-007: a BGP approval binds the peers and the destination policy,
+not the destinations learned under them. Everything else in the target tables
+stays bound exactly, including the owner's static and enforced routes, other
+clusters' and unlabelled routes, and the allocation's identity and owner. Only
+approval digests use the view.
+
+The view also leaves out the rows of retained route tables: tables the ACTIVE
+lifecycle still binds but the current scope no longer selects. Review reads them
+only so `route_scope_transition` can prove that no managed route lingers in a
+table a route-scope adoption removes. No later observation reads them, so an
+approval that bound them could never match the apply's reread: a scope removal
+whose old table still held any route, even its default egress, stopped with
+`approval-state-changed`. Apply now rereads exactly the tables the review read
+(`cli._vm_ha_apply_observation`), recomputes the adoption and refuses unless it
+equals the approved one, so a managed route written there since the review
+refuses with `managed-route-scope-changed`. It then drops those rows
+(`vm_ha_approval_view.without_retained_rows`) before the observation is stored,
+so the new transaction compares byte-stably with every later observation. The apply still freezes and executes the plan it
+observes, and the stored observation, bindings, current-state digest and effect
+guards are unchanged. The view changes these digests, so a preview or a pending
+VM-HA command written by an earlier release no longer matches and is refused as
+stale or with `package-parent-changed`. VM-HA is pre-adoption, so there is no
+compatibility reader.
+
+After the lifecycle commits ACTIVE,
+`retire_after_active` retires vpngw's routes from each plan source that is no
+current target and that a fresh read shows no subnet uses: the routes `commit`
+recorded, only while each still equals its snapshot, and the old target's later
+VM-HA authority routes with the shared allocation as next hop. It is driven by
+observation of the completed transaction only, with no new journal key, phase or
+receipt, so no persisted format changes; each delete is admitted by fresh reads
+and proved by a typed NOT_FOUND. A source with a consumer is released untouched,
+the table is kept, `destroy` still removes recorded routes, and a failure is the
+typed `source-retirement-incomplete` after ACTIVE without reopening the
+conversion. Review, dry-run and approval list each pending subnet (its table, why
+the table is not isolated, routes copied) and each source table (vpngw routes to
+retire after activation, or left in place while other subnets use it), and the
+4a-i quota check runs on the plan's remaining creations before approval, with the
+same typed refusals; the review also names the subnets the attachments need
+permission to update, reads each source table's `status.default` to explain a
+table that is the VPC default, and a destructive apply that also converts shows it
+too. Review lines stay out of the approval digest. Limitations: if allocation
+ownership changes while copies exist but are unattached, the apply refuses as
+enforced routing already does; only a later apply that activates the gateway (one
+with a configuration or release change) retries a failed retirement, never an
+unchanged apply, which has no effects without approval; and once a newer
+conversion completes, an older plan's sources are no longer retried (`destroy`
+still removes every recorded route).
+
+Delivered in the fifth step (4b-i, ordinary non-HA mode; VM-HA, enforced routing
+and `verify_target` are 4b-ii). Inventory covers every attached subnet so all table
+consumers count. After prefix selection the CLI reads the IAM parent of each
+distinct selected workload project and the gateway project, and requires the
+same tenant. Gateway reconciliation uses the exact subnet IDs admitted by the
+operator. Ownership is unchanged: the network, pools, route tables, gateway subnet,
+gateway NIC subnet and allocations must belong to `project_id`. Ordinary discovery
+lists every subnet on the VPC; a table's expected consumers are all of them, any
+project, and must equal its `status.assignment`. Candidates for selection are the
+gateway project's subnets plus the subnets of other projects that
+`Discovery.admitted_foreign` admits: when `None`, only projects explicitly named
+in `additional_workload_project_ids` for workstation planning of a new intent or
+binding; for re-observing a frozen binding or intent (the agent's
+`RuntimeDiscovery`, pair readiness, a pending transaction, predecessor and
+replacement routes, and a lost release reply's recheck) only those its targets
+name (`bound_subnets`); with no runtime owner, pair readiness admits those of the
+last route intent; none by default. A binding or intent frozen before 4b names
+none, so it re-observes exactly as it was frozen, and `_frozen_rule` resumes an
+unstarted pre-4b intent the same way. Selection carves only the candidates'
+explicit CIDRs out of an inheriting candidate: an unselected subnet's explicit
+CIDRs do not participate in the frozen selection, so the workstation and the
+agent (admitting the selected ones) agree, and an unadmitted subnet attached later
+never changes a frozen selection. Selection carves by identity, since projects
+may share subnet names, and skips a subnet named like the gateway subnet only when
+it is not provably in another project; on a single-project VPC this is the rule
+selection always had. Address exclusions and enforced sources come from the
+gateway project's subnets, as before, plus the selected subnets of other projects,
+so an unselected one never changes the persisted infrastructure or policy. A selected
+subnet whose route table belongs to another project is `ForeignRouteTable`
+(`foreign-route-table`) before any read of that table's routes. The conversion's
+`UpdateSubnetRequest` keeps the subnet's own metadata, so the attachment runs in
+its project; every other write stays in `project_id`. Version skew: an
+observation lists the VPC's subnets of other projects (`cross_project_subnets`,
+not persisted); when there are any, `Discovery.require_cross_project_agents` reads
+every gateway's `--agent-capabilities` over SSH and refuses with
+`CrossProjectAgentRequired` (`cross-project-agent-required`) unless each advertises
+`same-tenant-workload-subnets-v1`. `add-routes-local`, which upgrades no
+gateway, gates before its command begins (no credential enrollment or writer
+reservation); `PreparedRoutes.finish` gates before any route effect and again on
+a post-activation observation, and `Publication.finish` gates on the binding's
+own observation before install. `apply` upgrades gateways before its route step,
+so its gates pass; `add-routes-local` against an older gateway on such a VPC is
+refused until `apply` runs. The support bundle
+still exports only gateway-project subnets (REQ-041).
+
+Delivered in the sixth step (4b-ii, VM-HA with and without enforced routing):
+`NebiusSDKRouteBackend.verify_target`, which the controller runs before every route
+write, makes one fresh read of the target's route table and never reads the
+workload subnet, whose project the gateway's identity cannot read. The table must
+belong to the gateway project, be on the target network and list exactly the
+bound subnet in `status.assignment.subnets`. If another subnet begins using the
+table after operator admission, the next route write is refused. For a default
+table or a reply missing its kind, a network read also proves it is the VPC
+default. The same rule serves every subnet, so a target costs one read
+(two on the default table) instead of two (three). VM-HA target resolution and the
+HA table inventory (`ha_enforced_inventory.observe`) select over every subnet on
+the VPC with the shared selection rule; the target's `project_id` stays the gateway
+project. The inventory no longer refuses a VPC with subnets of other projects,
+plans a private copy in the gateway project for an admitted same-tenant subnet,
+and refuses a selected subnet on another project's table as `ForeignRouteTable`.
+Enforced sources (`observe`, `VMManager._vm_ha_enforced_source_bindings`) are the
+gateway project's subnets plus the targeted subnets of other projects, and the
+gateway subnet is the gateway project's. The HA plan's `UpdateSubnetRequest`
+keeps the subnet's own `parent_id` (`validate_plan` binds only its id), and enforced
+destroy restoration accepts a source subnet of another project whose table is the
+gateway project's (this also covers ordinary enforced sources from 4b-i). VM-HA
+needs no capability gate: a changed target set is a generation change, which
+`apply` installs only together with the selected release on both members. The
+support bundle uses the operator's credentials to verify the recorded subnet's
+tenant and its assignment to the gateway-owned table before exporting workload
+routes. It omits the subnet data of other projects (REQ-041). When subnet or IAM
+access is denied, it records the workload route evidence as unavailable.
+
+Found by the live landing-zone run of 4b (ordinary, 16 BGP route creations over
+two private tables): the agent's 4-second tick timed out a creation the platform
+had accepted. The next tick's same-key replay was answered `ALREADY_EXISTS`
+instead of with the original operation, `Cloud._submit` recorded it as a terminal
+rejection, and every later tick stopped at "Unsettled route operation blocks a new
+effect" with the route present. The workstation could not take over either: the
+gateway refuses a reservation while the runtime transaction is pending, and
+`prepare` reported that as an unknown failure. The route's operation list still
+holds the creation, whose request unpacks to the exact recorded bytes
+(`request_sha256`). Three changes follow, none to a persisted format:
+
+- `recover_lost_creations` runs after the uncertain resume admission and before
+  any replay, in `execute` and in predecessor settlement. A lost creation is a
+  `CreateRouteRequest` receipt at `intent` after a submission, or `rejected` with
+  request-kind `ALREADY_EXISTS` after a replay (never a first submission's). It
+  settles only when exactly one route in the admission, absent from the reviewed
+  `observed`, reads back as the request, and the route's listed operations hold
+  exactly one creation, on that route, with the recorded digest and status `OK`.
+  The receipt then names that operation, so the ledger binding's
+  `creation_operation` is the real one. A creation without status refuses the pass
+  without replay. Other evidence leaves the receipt as it was: an intent replays and
+  a rejection stays terminal. The uncertain admission admits such a rejection like
+  an uncertain creation; the strict admission still refuses it.
+- Fewer discovery passes. `execute` reuses its latest admission: after the resume
+  admission, and after each submission, that admission also admits the next
+  request and is the final one, since only local journal writes come between.
+  When settlement changes no receipt, the strict post-settle admission uses the
+  resume admission's observation. The agent's `admit_request` uses the latest
+  observation once, if the journal's submission count has not changed since it was
+  taken (the receipt owner counts a submission after admission, before transport),
+  and otherwise observes again. `_BoundManager` reads the gateway's Compute once
+  per pass. A tick costs two passes plus one per change, each with one fewer
+  Compute read (9 calls instead of 10 on the lab's two tables). Before, it cost
+  four passes plus three per change, which at about 0.5 s a pass left room for
+  one change per tick.
+- `prepare` refuses a pending transaction the agent owns (intent options name
+  `runtime_binding`) with `RuntimeRoutesPending` (`runtime-routes-pending`)
+  before any read, instead of "changed desired policy".
+
+Found by the same run's enforced-routing step: enabling enforced `0.0.0.0/0` on the
+ordinary gateway, whose workload subnet already used a private copy, failed before
+any effect. The first conversion had copied the VPC default table's default egress
+into the copy without route ownership, so the enforced rule (an unowned route to a
+mandatory destination converts) copied that private copy again. Ordinary copies
+were named `vpngw-private-` plus `digest([gateway, copy])`, the same for every
+conversion of a subnet, and route table names are unique per project: the creation
+was rejected `ALREADY_EXISTS` on its first submission. `copy_name` now also digests
+the source table and the exact revision of each subnet the copy is attached to (the
+HA table plan already names its copies by source). Every completed conversion
+updates the subnet, so another conversion of it (its own copy as the source,
+`--swap-route-table`, or after the subnet was moved back to its original table)
+gets a new name, while the dry run, the approved apply and any replay share one.
+Names confer no authority and the frozen intent holds no request, so a plan
+approved before this change keeps the name it recorded.
+
+A gateway already stopped by that rejection cannot resume it, because its frozen
+plan keeps the old name. Rerunning `apply` with a new release changes the artifact
+and reaches the apply-level replan (`ordinary_replan.inspect`). Before, that also
+refused: route settlement keeps a partial private-table conversion with its
+infrastructure owner (`require_original`), and `require_child_settled` accepts
+settled receipts only. The replan now archives, after review, a route child the
+cloud refused outright, through the same `archive-settled-ordinary-predecessor`
+retirement:
+
+- `ordinary_route_settlement.refused`: the transaction is pending with a selected
+  plan, nothing is verified, and every receipt is a request-kind rejection of its
+  first and only submission (the count is persisted before transport). The code
+  must prove the request changed nothing: `INVALID_ARGUMENT`, `PERMISSION_DENIED`,
+  `UNAUTHENTICATED`, `UNIMPLEMENTED` or `OUT_OF_RANGE`. `ALREADY_EXISTS`,
+  `NOT_FOUND`, `FAILED_PRECONDITION` and `ABORTED` do not count, because an
+  earlier hidden success of the same request leaves exactly those, as the lost
+  route creation above did.
+- The one exception is a private-table creation refused `ALREADY_EXISTS`.
+  `name_held_before` reads the table by the refused name
+  (`nebius.vpc.get_route_table_by_name`) and requires a table the plan observed
+  before its first submission (an active table, an infrastructure table or a
+  conversion source). Names are unique per project, so the creation never made a
+  table. A free name, or a table the plan never saw, proves nothing and keeps the
+  refusal.
+- `require_child_settled(..., refused=True)` and `RouteJournal.retire_settled`
+  accept such a child only while the parent's `ordinary-routes` effect is bound to
+  its intent. The proof runs on review and again on the fresh inspection, and
+  `Settlement.retire` refuses if the two differ. A resumed retirement trusts its
+  approved record, which was written only after the proof.
+- The receipts move to the route journal's history and are never deleted. No
+  persisted format changes: the retirement record keeps its action and keys.
+
+The same release with unchanged desired state still resumes the frozen plan and
+stays refused: the replan runs only for a changed configuration or artifact.
+
+Cross-project admission is explicit through the optional
+`gateway_group.additional_workload_project_ids` list. Empty lists are omitted
+from normalized configuration so existing generations and journals retain their
+fingerprints. The resolved gateway spec carries an immutable tuple. A separate
+`Scope.selects_subnet` predicate limits fresh target selection, while inventory
+continues to include every VPC subnet for consumer safety. Frozen target IDs
+remain authoritative for replay and cleanup after a configuration change.
+
+Operator-side preflight verifies every configured project against configured
+`tenant_id` and `region_id`. IAM `Project.spec.region` binds the supported common
+default region. Exact default-region name lookup of the network and selected
+foreign subnets must return their current IDs, proving actual regional identity
+also for preview multi-regional projects. Missing metadata or failed reads deny
+admission. These checks run at apply entry, including repair and replacement,
+before network writes, in opt-in validate-config, and before new route bindings. Agents continue using previously admitted subnet
+IDs and never acquire IAM permissions in workload projects.
+
+Ordinary planning enables universal private-table conversion only for explicit
+cross-project opt-in. Existing project-only plans preserve the prior conversion
+rule and no-route-delta behavior. Plain VM-HA retains a singleton default table;
+shared consumers still require isolation because its route authority is per
+subnet. Enforced routing keeps its existing isolation. No unsafe shared write is
+restored. Cross-project private copies, quota checks, runtime capability checks,
+attachment recovery and source retirement reuse the existing SDK transaction
+owners. Denied HA attachment may require permission repair and resume while the
+pair is stopped; this limitation remains explicit.
+
+#### Selected Option
+
+One top-level package under source-audit tests, one resolver and one scope rule;
+persisted formats stay unchanged and cross-project support is gated by capability.
+
+#### Alternatives Considered
+
+Fixing each resolver in place keeps four divergent behaviors. Persisting the
+workload-subnet project would change the binding, journal and route-label
+fingerprints, and would require migration readers. Implicit admission of every attached project was rejected: a rare architecture
+needs explicit user intent and must not widen existing deployments.
+
+#### Implementation Boundaries
+
+The package owns Nebius requests, timeouts, pagination and typed errors. Features
+keep plans, journals, receipts, compare-and-swap decisions and operator messages.
+Deploy, agent and CLI code import the package, never the reverse. No new command
+or persisted runtime format; one optional YAML key controls fresh selection.
+
+#### Test-First Success Criteria
+
+- Resolver order, exact-name and typed-error cases fail before the shared resolver
+  exists. Source-audit tests fail while a module outside the package builds a
+  covered request, and single-project journals and bindings load unchanged.
+
+#### Validation Plan
+
+Focused unit tests, make check, integration tests, CI including the systemd lane,
+code review, and read-only then live landing-zone lab runs with operator approval.
+
+#### Test Plan
+
+Resolver matrix including `default-network` plus another VPC, exact-name mismatch,
+typed and untyped errors, pagination failure, call-count and budget assertions,
+route-table isolation fixtures, upgrade and mixed-version cases, and AST audits.
+
+#### Evaluation Plan
+
+Compare plans, routes and persisted state before and after on single-project
+fixtures; observe workload-project traffic in each mode and VM-HA failover.
+
+#### Risks and Mitigations
+
+Fail-closed VPC checks are touched, so reviews are independent. Larger lists and
+more targets use the agent tick and VM-HA budgets; both are measured. Version skew
+is blocked by the capability gate, and table conversion is previewed by dry run.
+
+#### Rollout And Rollback
+
+Delivered in reviewed stages on one feature branch and merged once. Installed
+gateways upgrade through normal apply; cross-project selection is allowed only
+after every gateway advertises the capability.
+
+#### Done Definition
+
+Implemented behavior, passing local checks, live landing-zone evidence in each
+mode, and aligned requirements, design, README and changelog.
+
+#### Implementation Evidence
+
+Stages 1 to 4 are delivered. `src/nebius_vpngw/nebius/` (`vpc`, `policy`, `errors`,
+`quotas`) holds one gateway-network resolver, `VpcObservation` and `Scope`.
+Ordinary discovery, VM-HA target selection and verification, the HA table
+inventory, `list-routes-local`, provisioning inventory and the support bundle read
+the VPC through it. Cross-project opt-in uses one route table per managed subnet
+(4a); project-only paths retain the safe behavior described above. Workload
+subnets in explicitly configured projects are selected in every mode behind
+operator admission and a release-capability gate (4b). A source-audit test refuses a VPC read request built
+outside the package, except allowlisted files that each name the REQ-049 stage that
+moves them. VM-HA approvals bind `vm_ha_approval_view`, which leaves out the live
+owner's BGP churn and retained-table rows.
+
+#### Verification Evidence
+
+A live wrong-region admission check exposed a diagnostic gap: public apply
+reported an unknown failure after refusing the configuration. Provider identity
+contradictions now have a typed value error, which apply and repair map to
+`configuration-invalid`. Public CLI regressions verify that guidance and rejection
+before artifact staging or mutations; validate-config retains the precise cause.
+
+The 2026-12-07 ordinary-mode live campaign used runtime source revision
+`8a23db50b2733905219a42b92f5db68d1e947a1c`. Two distinct VPCs in the same tenant
+and region each hosted a gateway, while the opposite project owned its workload
+subnet and private test VM. Interactive `pair create-config`, authenticated
+`validate-config`, cold `pair apply`, standalone `apply`, `apply --repair` on
+each side, and public `status` passed. Independent provider reads proved each
+foreign subnet's network-owned route table and exact gateway next-hop allocation.
+Bidirectional private ICMP and HTTP traffic passed, with installed IPsec SAs and
+increasing encrypted-byte counters, after deployment and after each repair.
+Both repairs retained the original gateway VM, disk and private address.
+Wrong-tenant and wrong-region configurations were refused; omitted opt-in kept
+validation offline. Public status correctly kept its workload-connectivity claim
+separate from the independent traffic test.
+
+An earlier fixture trial used peer prefixes inside both VPCs' default private
+pools; the route policy correctly excluded those overlapping destinations.
+A fresh trial used disjoint custom ranges. The controller also needed its `uv`
+prerequisite installed. These were fixture corrections, not product fixes, and
+the earlier failed trial was retained. The successful trial used only the
+product workflow for gateway configuration, services and cloud routes.
+No new live VM-HA, enforced-routing, failover or upgrade qualification is claimed.
+Delivery remains implemented because this campaign covers ordinary mode only.
+
+The contributor reported the following evidence for the earlier PR revision;
+it does not qualify the current opt-in or same-region pair revision. Locally,
+make check passed with 10,360 unit tests, ruff and mypy, and 161 integration tests
+passed. Live, on a landing-zone lab (VPC, route tables and
+gateway in one project, workload subnets in another), from 2026-12-02 to
+2026-12-04: an ordinary gateway upgraded from main converted its shared tables,
+enabled enforced routing and was destroyed; a VM-HA pair was applied, failed over
+(84.9-second cutover), exported a support bundle, converted to enforced routing
+while traffic flowed and was destroyed. Workload-project traffic crossed the tunnel
+in each mode. Each lab finding was fixed with regression tests and is listed in the
+changelog. The route-scope removal and missing-standby approval fixes have local
+evidence only.
+
+<!-- /FEATURE: FEAT-050 -->
 
 <!-- maintain-project-specs:design:end -->
 <!-- markdownlint-enable MD001 MD024 -->

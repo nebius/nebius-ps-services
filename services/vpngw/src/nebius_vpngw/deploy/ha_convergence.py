@@ -1303,6 +1303,7 @@ def _project(api: Any, report: Any, result: Any, *, specialized: bool = False) -
         "approval": result.approval.to_dict() if result.approval else None,
         "next_action": result.next_action,
     }
+    report.ha_review = result.impact.review if result.impact else ()
     report.review = {
         "planner": "ha-convergence",
         "kind": result.approval.kind if result.approval else "unchanged",
@@ -1491,6 +1492,7 @@ def render(report: Any) -> str:
         lines.append("HA health: " + details["health"])
     if details.get("impact"):
         lines.append("Impact: " + details["impact"]["summary"])
+        lines.extend("  - " + line for line in report.ha_review)
     if details.get("next_action"):
         lines.append("Next action: " + details["next_action"])
     return "\n".join(lines)

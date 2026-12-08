@@ -9,6 +9,34 @@ import pytest
 
 
 @pytest.fixture
+def workload_iam(monkeypatch):
+    """Model a shared tenant by default. Tests can override each project or deny its lookup."""
+    from nebius.api.nebius.common.v1 import ResourceMetadata
+    from nebius.api.nebius.iam import v2
+
+    parents = {}
+    calls = []
+
+    def get(request, **options):
+        assert isinstance(request, v2.GetProjectRequest)
+        calls.append(request.id)
+        tenant = parents.get(request.id, "tenant-a")
+        if isinstance(tenant, Exception):
+            raise tenant
+        region = "eu-north1"
+        if isinstance(tenant, tuple):
+            tenant, region = tenant
+        project = v2.Project(
+            metadata=ResourceMetadata(id=request.id, parent_id=tenant),
+            spec=v2.ProjectSpec(region=region),
+        )
+        return SimpleNamespace(wait=lambda: project)
+
+    monkeypatch.setattr(v2, "ProjectServiceClient", lambda sdk: SimpleNamespace(get=get))
+    return parents, calls
+
+
+@pytest.fixture
 def cached_managed_key_validation(monkeypatch):
     """Reuse real parsing of identical bytes within one credential workflow test.
 

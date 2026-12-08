@@ -266,3 +266,39 @@ def test_pair_seed_does_not_reuse_probes_for_replaced_tunnel_identities(tmp_path
         p.name: (p.read_bytes() if p.is_file() else None) for p in path.parent.iterdir()
     } == before
     assert (left, right) == original
+
+
+@pytest.mark.parametrize("a,b", [(False, False), (False, True), (True, False), (True, True)])
+def test_same_region_pair_uses_two_explicit_vpcs(tmp_path, a, b):
+    left, right = seed("a", a), seed("b", b)
+    right["region_id"] = left["region_id"]
+    left["gateway_group"]["network_id"] = "network-a"
+    right["gateway_group"]["network_id"] = "network-b"
+    path = pair.create(tmp_path / "same-region", "regional", left, right, mode="bgp")
+    manifest, configs = pair.load(path)
+    assert manifest["deployments"]["a"]["region"] == manifest["deployments"]["b"]["region"]
+    assert (
+        configs["a"]["gateway_group"]["network_id"] != configs["b"]["gateway_group"]["network_id"]
+    )
+
+
+@pytest.mark.parametrize("network", [None, "network-a"])
+def test_same_region_pair_rejects_missing_or_shared_network(tmp_path, network):
+    left, right = seed("a", False), seed("b", False)
+    right["region_id"] = left["region_id"]
+    left["gateway_group"]["network_id"] = "network-a"
+    right["gateway_group"]["network_id"] = network
+    with pytest.raises(ValueError, match="distinct VPC"):
+        pair.create(tmp_path / "same-region", "regional", left, right, mode="bgp")
+
+
+def test_same_project_same_region_pair_requires_distinct_subnet_names(tmp_path):
+    left, right = seed("a", False), seed("b", False)
+    right.update(project_id=left["project_id"], region_id=left["region_id"])
+    left["gateway_group"]["network_id"] = "network-a"
+    right["gateway_group"]["network_id"] = "network-b"
+    with pytest.raises(ValueError, match="distinct gateway subnet"):
+        pair.create(tmp_path / "pair", "regional", left, right, mode="bgp")
+    right["gateway_group"]["subnet"]["name"] = "vpngw-b-subnet"
+    path = pair.create(tmp_path / "pair", "regional", left, right, mode="bgp")
+    assert pair.load(path)[0]["name"] == "regional"

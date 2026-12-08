@@ -11,6 +11,123 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Add optional `gateway_group.additional_workload_project_ids` for explicit
+  shared-VPC workload selection. Empty/omitted values preserve existing YAML
+  fingerprints and project-only selection. Require explicit VPC identity and
+  authenticated same-tenant/common-region validation before network mutations;
+  opt-in `validate-config` checks cloud identity while ordinary validation stays
+  offline. Region proof correlates resource IDs with default-region lookups.
+  `apply` and `apply --repair` classify rejected workload scope as a configuration
+  error with corrective guidance before any mutation.
+- Support same-region pairs with two explicit distinct VPC IDs.
+- Limit universal private-table conversion to cross-project opt-in. Preserve
+  ordinary selected-only custom-table sharing and no-route-delta behavior;
+  plain VM-HA may retain a singleton default table. Full VPC consumer safety
+  checks and enforced-routing isolation remain mandatory.
+- Retire vpngw-owned routes from a source table left with no consumers after a
+  conversion (the table and unowned routes are kept); `--swap-route-table` never
+  retires. Redistributed routes are never copied or retired.
+- Check route-table and route quota before approval and refuse before any effect
+  with typed causes `route-table-quota` and `route-quota` (unreadable quota does
+  not refuse; dry-run shows the lines), fresh provisioning included. Execution
+  failures add `subnet-update-permission` and `private-copy-incomplete` (a copy
+  without the source's redistributed routes is not attached yet); created copies
+  stay unused and the next `apply` resumes. Document `ignore_changes` on workload
+  `route_table_id` for Terraform.
+- In cross-project mode, apply one non-default table per subnet to VM-HA.
+  A VM-HA target on a table another subnet uses gets a private copy, made while traffic flows and attached inside the existing
+  coordinated stopped-pair window together with the new route binding. A subnet
+  is attached only once its copy holds the source's redistributed routes,
+  checked before any writer stops. After ACTIVE, vpngw's routes are retired from
+  a source table no subnet uses any more (`source-retirement-incomplete` if that
+  cannot finish; forwarding is unchanged). Dry-run and approval list each
+  conversion, each source table, the subnets the conversion needs permission to
+  update and the quota lines, and a short quota refuses before approval. A quota
+  rejection while the copies are created and a denied subnet attachment are typed
+  (`route-table-quota`, `route-quota`, `subnet-update-permission`) and the next
+  `apply` resumes; a denied attachment leaves the pair stopped until then, so grant
+  subnet update permission first, in each subnet's own project (the review names
+  it). The owner's BGP route changes while traffic flows (and the allocation
+  revision they advance) do not refuse the conversion. A later activating `apply` (with a configuration or
+  release change), not an unchanged one, retries a failed retirement.
+- Name each VM-HA private route table copy per conversion (the subnet's exact
+  revision is part of the name), so a subnet moved back to its source table, for
+  example by Terraform reverting `route_table_id`, gets a new copy instead of
+  failing on the earlier copy's name. A copy name the gateway project already
+  uses, in any mode, now fails with the typed cause `route-table-name-taken`
+  naming the table (for example a copy left by an interrupted `apply` from
+  another workstation); remove the unused table and the next `apply` resumes.
+- Skip the five-minute `fix-routes` cycle on a VM-HA member while a standby
+  restoration or auto-healing transaction is active, as for a held writer lock,
+  instead of failing the service after a failover.
+- Keep a VM-HA approval valid when the live owner's BGP routes change between
+  `apply --dry-run` and `apply`. Previously a single BGP flap, a prefix
+  withdrawn and relearned under a new route id, made the digest stale with
+  `approval-mismatch`, for conversions and for any other VM-HA apply.
+  The migration, recovery and missing standby replacement approvals, and
+  automatic upgrade admission, now leave out the owner's BGP routes and the
+  shared allocation revision they advance. The apply still plans and copies
+  the routes it observes. Any other route or resource change still requires a
+  fresh preview. Upgrading: a VM-HA preview from an earlier release no longer
+  matches, so preview again; a VM-HA apply interrupted under an earlier
+  release may refuse to resume with this one, so finish it with the release
+  that started it before upgrading.
+- Apply a VM-HA route-scope removal whose old route table still holds routes.
+  The review read that retained table to check for lingering managed routes
+  and bound its routes into the approval, but the apply's reread skipped it, so
+  any route there, even default egress, stopped the apply with
+  `approval-state-changed`. The approval now leaves retained tables out; the
+  apply rereads the same tables and refuses if a managed route appeared there
+  since the review.
+- Select opted-in workload projects in the same tenant and region in every mode.
+  The CLI verifies both project parents through IAM before admitting a subnet
+  attached to the gateway VPC and covered by `gateway.local_prefixes`. A different
+  tenant or unreadable project stops admission. Redeploy installations of the
+  unreleased cross-project lab build. Route tables, the gateway subnet and
+  every other managed object must still belong to `project_id`; a selected subnet
+  on another project's route table refuses before any change with
+  `foreign-route-table`. Attaching the subnet to its private copy is the only
+  change in its project. The VM-HA controller now proves each route target from
+  its route table's subnet list. If another subnet starts using that table,
+  the controller refuses the route write. On a VPC with subnets of
+  other projects, ordinary route changes wait until every gateway runs this
+  release (`cross-project-agent-required`); `apply` upgrades the gateways first.
+  Running gateways and pending commands from before this change keep matching
+  until the reviewed `apply`. `list-routes-local` lists those subnets too, and
+  destroy restores enforced routes for them. VM-HA selection now uses the same
+  rule as ordinary routing on a VPC shared with other projects: subnets that
+  share a name no longer hide each other's CIDRs, and a subnet of another project
+  named like the gateway subnet can be selected. The next `apply` may therefore
+  change a VM-HA deployment's workload subnets there; review its dry run, and
+  narrow `gateway.local_prefixes` to keep a subnet out. The support bundle exports
+  the workload routes of a VM-HA target whose subnet is in another project and
+  records that subnet, which it never exports, as `not-applicable`, so the bundle
+  is not `partial` for it.
+- Keep the support bundle's text view of a gateway's firewall ruleset when
+  `nft -j list ruleset` prints more than 64 KiB on its single line (a gateway
+  with a few hundred rules): the view is the parsed ruleset, indented, so the
+  bundle is no longer `partial` for it. The same applies to any JSON probe.
+- Fix Single-VM BGP route reconciliation that stopped for good after a lost
+  reply. When the agent's 4-second tick timed out a route creation the platform
+  had accepted, the next tick's resend was answered `ALREADY_EXISTS`, recorded
+  as a terminal rejection, and no further route was created. vpngw now settles
+  such a creation from the route's own operation history (the exact recorded
+  request, completed successfully) before resending anything, and recovers a
+  creation an earlier release already recorded as rejected. A tick also spends
+  one route-inventory observation per change instead of three, so more changes
+  fit in it. While the agent has an unfinished route change, `apply` now refuses
+  with `runtime-routes-pending` instead of an unknown failure; rerun it once the
+  agent has finished.
+- Fix enabling enforced routing on a Single-VM gateway whose workload subnet
+  already uses a vpngw private route table. `apply` failed with an unknown
+  failure before any change: the new private copy reused the first copy's name,
+  and route table names are unique per project. Each private copy is now named
+  from its source table and the subnet's revision, which also covers
+  `--swap-route-table` and a subnet moved back to its original table. Existing
+  tables keep their names. A gateway whose `apply` already failed this way
+  recovers on its next `apply` with this release: after you review the
+  predecessor retirement, the refused plan is archived (the cloud created
+  nothing for it) and the fresh plan names the copy anew.
 - Keep the VM-HA owner forwarding through BGP-learned route changes (#307). The
   active owner now publishes a withdrawn or newly learned prefix in place
   (withdrawal still after three consistent absence observations) instead of

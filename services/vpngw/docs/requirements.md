@@ -4224,6 +4224,10 @@ configurations and existing deployment owners, without a new runtime daemon.
 
 #### Acceptance Criteria
 
+- Support same-region pairs only with two explicit distinct VPC IDs; retain
+  project/gateway writer identity, disjoint workload prefixes, distinct endpoints
+  and ordinary regional owners. In one project and region, gateway subnet names
+  must also differ because names are project-region scoped. A shared VPC cannot qualify VPN traffic tests.
 - Add pair create-config, pair apply and observational pair status. Generate two
   ordinary deployment files plus a pair manifest for Single-Single, Single-HA,
   HA-Single and HA-HA. Validate reciprocal prefixes, distinct private regional ASNs, mirrored
@@ -5363,6 +5367,192 @@ Require passing local checks and exact candidate artifact evidence; report runti
 and customer deployment outcomes separately from implementation evidence.
 
 <!-- /REQUIREMENT: REQ-047 -->
+
+<!-- REQUIREMENT: REQ-048 status=active priority=P1 type=feature -->
+### REQ-048: Support workload subnets in a different project from the VPC
+
+#### User Story
+
+In some tenant hierarchies, such as a single-region landing zone, a network team
+keeps the VPC in a network project and workload teams create their subnets and
+resources in separate workload projects, so the VPC is not duplicated. vpngw
+assumed that the VPC, subnets and gateway share one project. Operators must be
+able to keep the VPC, route tables and gateway in the network project and route
+workload subnets of other projects within the same tenant in every gateway mode.
+Cross-project selection is explicit opt-in. Single-project deployments retain
+their existing safe route plans and configuration fingerprints.
+
+#### Acceptance Criteria
+
+- `gateway_group.additional_workload_project_ids` is the only new configuration
+  key. It is an optional list of distinct project IDs excluding `project_id`.
+  Omitted and empty lists select gateway-project workloads only and serialize
+  identically to existing configurations. Nonempty lists require explicit
+  `gateway_group.network_id`. Existing top-level fields retain their meaning.
+- Before mutations, validate every configured additional project against the
+  configured tenant and region through exact IAM reads. Prove the selected VPC
+  and foreign workload subnets belong to that region using default-region
+  name lookups correlated to their exact IDs; matching project defaults alone
+  do not prove resource region in multi-regional projects. This release supports
+  the configured common default region only. Unreadable, missing or mismatched
+  identity fails closed. No region is inferred from an ID prefix.
+- `validate-config` performs these read-only cloud checks for opt-in configs;
+  existing project-only configs retain offline validation. Apply repeats
+  admission with fresh evidence, including before network preparation.
+- A workload subnet must be attached to the gateway VPC and belong to a project
+  in the gateway project's tenant. The CLI uses the operator's credentials to
+  verify a cross-project candidate before admitting it as a route target or
+  enforced-routing source. It must be able to discover the subnet on the VPC
+  and read the owning project's tenant through IAM.
+  The subnet's `metadata.parent_id` identifies its project. The IAM v2 project's
+  `metadata.parent_id` identifies its tenant. A subnet in the gateway project
+  already shares its tenant.
+- If a candidate belongs to a different tenant or its ownership cannot be
+  verified, refuse it before making any route, attachment or runtime binding
+  change for it. The same eligibility rule applies to ordinary discovery on the
+  workstation and the agent, VM-HA target selection, enforced routing,
+  `list-routes-local`, destroy and the support bundle. VPC-wide inventory must
+  still account for all attached subnets when checking who shares a route table.
+  Destroy verifies the current consumers of a managed route's table at preflight
+  and before deleting the route, including when resuming.
+- At runtime the gateway may act only on cross-project subnet IDs the CLI has
+  verified and bound. Ordinary mode still lists subnets on the gateway VPC.
+  Tenant verification must require no IAM project lookup by the gateway service
+  account and no new grant in a workload project. Upgrades from published releases
+  retain their gateway-project bindings. Deployments of the unreleased build
+  that admitted cross-project subnets by VPC attachment alone must be redeployed.
+- Every other managed object stays in `project_id`, including every route table
+  vpngw reads routes from or writes to: a selected subnet on another project's
+  route table is refused before any effect (`foreign-route-table`). Only subnet
+  attachment updates may run in a workload subnet's project. A route owner
+  re-observing a frozen binding or intent selects only the subnets of other
+  projects it names, so state frozen before this change keeps matching. Enforced
+  routing may use a selected subnet of another project as a source, in every mode.
+- Cross-project opt-in requires private non-default route tables per selected
+  subnet, reusing existing reviewed copy/attachment transactions. Without opt-in,
+  ordinary mode retains its prior conversion rule and does not require work for
+  a conversion-only no-route-delta plan. Plain VM-HA may retain a default table
+  with exactly one selected consumer; shared tables remain unsafe for its
+  independently bound route owners and require reviewed isolation. Enforced
+  routing retains its safety isolation. Full VPC consumer inventory always
+  includes unselected projects; no opt-out authorizes steering their traffic.
+  Quota and permission failures retain typed causes and resumable journals.
+  A denied VM-HA attachment can leave the pair stopped until permission is
+  restored and apply resumes; do not claim nondisruptive recovery.
+- Once a target passes the tenant check at admission, VM-HA verifies it before
+  every route write by reading only the gateway-owned route table. The table
+  must be on the VPC and list exactly the verified subnet in
+  `status.assignment.subnets`. Any additional consumer stops the write. For a
+  default table, also verify it is the network's default. The gateway's identity
+  needs no access in workload projects.
+- `project_id` keeps its meaning (gateway and network owner). Journal paths,
+  runtime bindings, `route_runtime_id` and route labels are unchanged for
+  single-project deployments. Workload-subnet projects are never persisted.
+- In ordinary mode a release-capability gate refuses route commands on a VPC
+  that has subnets of other projects (`cross-project-agent-required`), before any
+  route or runtime binding effect, while any gateway runs an older agent. `apply`
+  upgrades the gateways before its route step, so it passes. VM-HA installs a
+  changed route target set only with the selected release on both members, so it
+  needs no separate gate.
+
+#### Negative Criteria
+
+- No new command, persisted journal/runtime format, Terraform dependency, legacy
+  reader, alias or migration shim. The sole YAML addition is the opt-in list.
+- No partial inventory may authorize an effect, and no route table or route that
+  vpngw does not own is deleted or modified.
+
+#### Validation Method
+
+Run focused unit tests, make check, relevant integration tests, alignment and
+code review. Simulate different IAM tenant parents and denied project reads
+with the same attached subnet and local prefix. Use the landing-zone lab for
+same-tenant routing. Report simulated and live results separately.
+
+#### Test Method
+
+Shared, inherited and isolated route-table fixtures in each mode, workload subnets
+of other projects, pre-change journals and bindings, and mixed-version refusal.
+With the VPC and local prefix held constant, cover a second project in the same
+tenant, a project in another tenant, and missing or unreadable project metadata.
+Verify that only the same-tenant candidate can be admitted, including when
+the CLI resumes an operation. Exercise CLI admission with and without access to the
+workload project's IAM metadata, then reconcile an admitted target with a
+gateway identity restricted to the gateway project.
+
+#### Evaluation Method
+
+Compare plans, routes and persisted state before and after on single-project
+fixtures, and observe workload-project traffic through the gateway in each mode,
+including VM-HA failover. Report local and live evidence separately.
+
+<!-- /REQUIREMENT: REQ-048 -->
+
+<!-- REQUIREMENT: REQ-049 status=active priority=P1 type=feature -->
+### REQ-049: Consolidate Nebius API access in one package
+
+#### User Story
+
+Maintainers must be able to tell where vpngw calls Nebius. VPC reads were spread
+over many modules in three client styles, with four gateway-network resolvers and
+two subnet-scoping rules. The VPC topology reads, one resolver and caller-owned
+request options are in `src/nebius_vpngw/nebius/`, delivered with REQ-048. The
+remaining reads, every write submission, SDK construction and operation settling
+still live in feature modules.
+
+#### Acceptance Criteria
+
+- All Nebius API calls (SDK construction, reads, write submission and operation
+  settling) live in `src/nebius_vpngw/nebius/`; source-audit tests enforce this.
+  The only allowlist entry left is the support bundle's single-page route
+  evidence (REQ-041). Plans, journals and receipts stay with their features and
+  call into the package. The package imports no deploy, agent or CLI module.
+- One gateway-network resolver serves every caller and keeps REQ-009's order:
+  explicit `network_id`, then `default-network`, then the only VPC, otherwise an
+  ambiguous error. It fails closed when an existing gateway subnet is on a
+  different VPC and warns when `default-network` is chosen while other VPCs exist.
+- Exact-name lookups validate id, name and parent. Reads stay uncached and never
+  return a partial inventory.
+- One SDK factory replaces the workstation, credentials-file, read and agent
+  constructions, and one submit, wait and settle implementation replaces the
+  separate operation helpers.
+- The caller owns the time budget: the package forwards the caller's per-request
+  options, recomputed for every request and page, or runs each request through a
+  caller-supplied runner such as `read_vm_ha_cloud`. The package derives each
+  request timeout from its default and the time left, and retries only inside
+  that deadline.
+- Behavior is unchanged: journal and receipt formats, recorded request bytes,
+  idempotency keys, operation timeouts and poll intervals, and error
+  classification. REQ-009, REQ-017, REQ-026 and REQ-041 semantics are preserved,
+  and mutation settlement never enters the read-retry path.
+
+#### Negative Criteria
+
+- No new command, persisted journal/runtime format, Terraform dependency, legacy
+  reader, alias or migration shim. The sole YAML addition is the opt-in list.
+- No write is retried where it was not before, and no in-flight journal stops
+  replaying.
+
+#### Validation Method
+
+Source-audit and focused unit tests per service family, make check, integration
+tests including the systemd lane, and code review, then live runs.
+
+#### Test Method
+
+Resolver order matrix, exact-name and typed-error cases, call-count and budget
+assertions, an equivalence table per replaced operation helper (timeouts, poll
+interval, retries, success and error mapping), and recovery tests that replay
+in-flight journals.
+
+#### Evaluation Method
+
+Compare plans, journals and recorded requests before and after on fixtures, then
+run ordinary apply and destroy, VM-HA planned failover and failback, and an
+interrupted-apply recovery in a scratch project. Report local and live evidence
+separately.
+
+<!-- /REQUIREMENT: REQ-049 -->
 
 <!-- maintain-project-specs:requirements:end -->
 <!-- markdownlint-enable MD001 MD013 MD024 MD041 -->

@@ -45,6 +45,7 @@ class GatewayGroupSpec:
     vm_ha: VMHAProvisioningSpec | None = None
     ingress_policies: dict[int, dict[str, t.Any]] = field(default_factory=dict)
     security_group_ids: tuple[str, ...] = ()
+    additional_workload_project_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -1034,6 +1035,7 @@ def merge_with_peer_configs(local_cfg: dict, peer_files: list[Path]) -> Resolved
 
     gateway_group = GatewayGroupSpec(
         security_group_ids=tuple(sorted(gg.get("security_group_ids") or ())),
+        additional_workload_project_ids=tuple(gg.get("additional_workload_project_ids") or ()),
         name=name,
         instance_count=instance_count,
         region=region,

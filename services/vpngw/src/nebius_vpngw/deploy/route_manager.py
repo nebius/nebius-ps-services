@@ -17,7 +17,19 @@ if t.TYPE_CHECKING:
     from nebius.api.nebius.vpc.v1 import Route, Subnet
 
 from ..config_loader import ResolvedDeploymentPlan, connection_static_remote_prefixes
-from ..nebius_pagination import collect_nebius_pages, nebius_resource_id
+from ..nebius.errors import NebiusIdentityError, NetworkResolutionError
+from ..nebius.policy import WORKSTATION_READ, ReadPolicy
+from ..nebius.vpc import (
+    Scope,
+    exact_or_none,
+    get_network,
+    get_route_table,
+    list_routes_in,
+    observe_vpc_subnets,
+    resolve_gateway_network,
+    verify_workload_tenants,
+)
+from ..nebius_pagination import NebiusPaginationError, collect_nebius_pages, nebius_resource_id
 from ..schema import VMHAMigrationRouteBinding, VMHARouteTarget
 from .ssh_client_auth import SSHClientAuth, operator_identity, resolve_ssh_client_auth
 from .ssh_policy import SSHTrustPolicy, build_openssh_base_command
@@ -49,6 +61,14 @@ from .vm_ha_routes import (
     owned_route_snapshots,
     route_observation_snapshots,
 )
+
+# VM-HA route-authority reads (verify_target, _raw_routes) run every request,
+# and every list page, through read_vm_ha_cloud inside the caller's
+# vm_ha_observation_budget(): it retries transient failures, raises
+# TimeoutError when the budget runs out, and re-raises everything else
+# unchanged, which reaches the caller as raised. The lambda looks the runner
+# up at call time.
+_VM_HA_ROUTE_READ = ReadPolicy(runner=lambda call: read_vm_ha_cloud(call))
 
 
 class BGPAdvertisementState(str, Enum):
@@ -319,7 +339,6 @@ class NebiusSDKRouteBackend:
             CreateRouteRequest,
             DeleteRouteRequest,
             DestinationMatch,
-            ListRoutesRequest,
             NextHop,
             RouteServiceClient,
             RouteSpec,
@@ -327,7 +346,6 @@ class NebiusSDKRouteBackend:
 
         return (
             RouteServiceClient,
-            ListRoutesRequest,
             CreateRouteRequest,
             DeleteRouteRequest,
             ResourceMetadata,
@@ -338,103 +356,83 @@ class NebiusSDKRouteBackend:
         )
 
     def _raw_routes(self, route_table_id: str) -> tuple[Route, ...]:
-        client_type, list_request, *_rest = self._client_types()
-        client = client_type(self.sdk)
+        """Every route of one table, each page read through ``read_vm_ha_cloud``.
+
+        A page failure, the runner's ``TimeoutError`` included, is a
+        ``NebiusPaginationError("VM HA route inventory is unavailable")``
+        chained from it; so is a listed route whose parent is not this table.
+        Only the budget itself (entered or left expired) raises a bare
+        ``TimeoutError``.
+        """
+
         with vm_ha_observation_budget():
-            return t.cast(
-                "tuple[Route, ...]",
-                collect_nebius_pages(
-                    lambda page_token: read_vm_ha_cloud(
-                        lambda kwargs: client.list(
-                            list_request(
-                                parent_id=route_table_id,
-                                page_size=1000,
-                                page_token=page_token,
-                            ),
-                            **kwargs,
-                        ).wait()
-                    ),
-                    context="VM HA route",
-                    item_identity=nebius_resource_id,
-                ),
-            )
+            try:
+                return list_routes_in(
+                    self.sdk,
+                    route_table_id=route_table_id,
+                    policy=_VM_HA_ROUTE_READ,
+                    list_context="VM HA route",
+                )
+            except NebiusIdentityError as error:
+                raise NebiusPaginationError("VM HA route inventory is unavailable") from error
 
     def verify_target(self, target: VMHARouteTarget) -> None:
-        """Freshly prove the full declared parent chain before route authority is used."""
+        """Freshly prove the target's route table still serves its workload subnet.
 
-        from nebius.api.nebius.vpc.v1 import (
-            GetNetworkRequest,
-            GetRouteTableRequest,
-            GetSubnetRequest,
-            NetworkServiceClient,
-            RouteTableServiceClient,
-            SubnetServiceClient,
-        )
+        REQ-048: one fresh read of the gateway-owned route table. It must belong
+        to ``target.project_id``, be on ``target.network_id`` and list exactly the
+        bound workload subnet in ``status.assignment.subnets``. An extra consumer
+        could be outside the verified tenant. The VPC default table also needs
+        a network read to verify its identity. The workload subnet itself may belong to
+        another project, which the gateway's identity cannot read, and the same
+        rule applies to every subnet. The platform keeps the assignment in step
+        with each subnet's effective table and only attaches a subnet to a
+        table of its own network.
 
+        Every mismatch, including a read that returns another object's id, is
+        ``RuntimeError("VM-HA route target membership changed")``. A failed
+        read raises what ``read_vm_ha_cloud`` raised, unchanged.
+        """
+
+        scope = Scope(target.project_id)
         with vm_ha_observation_budget():
-            subnet = read_vm_ha_cloud(
-                lambda kwargs: (
-                    SubnetServiceClient(self.sdk)
-                    .get(
-                        GetSubnetRequest(id=target.workload_subnet_id),
-                        **kwargs,
-                    )
-                    .wait()
-                )
+            route_table = exact_or_none(
+                get_route_table,
+                self.sdk,
+                policy=_VM_HA_ROUTE_READ,
+                route_table_id=target.route_table_id,
             )
-            route_table = read_vm_ha_cloud(
-                lambda kwargs: (
-                    RouteTableServiceClient(self.sdk)
-                    .get(
-                        GetRouteTableRequest(id=target.route_table_id),
-                        **kwargs,
-                    )
-                    .wait()
-                )
-            )
-            subnet_metadata = getattr(subnet, "metadata", None)
-            subnet_spec = getattr(subnet, "spec", None)
-            table_metadata = getattr(route_table, "metadata", None)
+            if route_table is None:
+                raise RuntimeError("VM-HA route target membership changed")
             table_spec = getattr(route_table, "spec", None)
-            effective = getattr(getattr(subnet, "status", None), "route_table", None)
-            explicit_table = str(getattr(subnet_spec, "route_table_id", "") or "")
-            observed = VMHARouteTarget(
-                project_id=str(getattr(subnet_metadata, "parent_id", "") or ""),
-                network_id=str(getattr(subnet_spec, "network_id", "") or ""),
-                workload_subnet_id=str(getattr(subnet_metadata, "id", "") or ""),
-                route_table_id=str(getattr(table_metadata, "id", "") or ""),
-            )
+            status = getattr(route_table, "status", None)
+            assigned = set(getattr(getattr(status, "assignment", None), "subnets", ()) or ())
             if (
-                observed != target
-                or str(getattr(effective, "id", "") or "") != target.route_table_id
-                or (explicit_table and explicit_table != target.route_table_id)
-                or str(getattr(table_metadata, "parent_id", "") or "") != target.project_id
+                not scope.owns(route_table)
                 or str(getattr(table_spec, "network_id", "") or "") != target.network_id
+                or assigned != {target.workload_subnet_id}
             ):
                 raise RuntimeError("VM-HA route target membership changed")
 
-            if not explicit_table:
-                # An inherited attachment has no spec.route_table_id. Prove its
-                # effective table against the owning network instead of treating
-                # an empty specification as drift or trusting status alone.
-                assignment = getattr(getattr(route_table, "status", None), "assignment", None)
-                if getattr(effective, "default", None) is not True or set(
-                    getattr(assignment, "subnets", ()) or ()
-                ) != {target.workload_subnet_id}:
-                    raise RuntimeError("VM-HA route target membership changed")
-                network = read_vm_ha_cloud(
-                    lambda kwargs: (
-                        NetworkServiceClient(self.sdk)
-                        .get(GetNetworkRequest(id=target.network_id), **kwargs)
-                        .wait()
-                    )
+            if getattr(status, "default", None) is not False:
+                # The VPC default table serves every subnet without its own
+                # table: it may route effects only while the target's subnet is
+                # its sole consumer, proven against the owning network. The
+                # platform always sets ``status.default``; a reply without it is
+                # held to this stricter rule rather than trusted as private.
+                network = exact_or_none(
+                    get_network,
+                    self.sdk,
+                    policy=_VM_HA_ROUTE_READ,
+                    network_id=target.network_id,
                 )
-                metadata = getattr(network, "metadata", None)
-                status = getattr(network, "status", None)
                 if (
-                    str(getattr(metadata, "id", "") or "") != target.network_id
-                    or str(getattr(metadata, "parent_id", "") or "") != target.project_id
-                    or str(getattr(status, "default_route_table_id", "") or "")
+                    network is None
+                    or not scope.owns(network)
+                    or str(
+                        getattr(getattr(network, "status", None), "default_route_table_id", "")
+                        or ""
+                    )
                     != target.route_table_id
                 ):
                     raise RuntimeError("VM-HA route target membership changed")
@@ -850,7 +848,6 @@ class NebiusSDKRouteBackend:
     ) -> tuple[t.Any, AcceptedRouteOperation | None]:
         (
             client_type,
-            _list_request,
             create_request,
             _delete_request,
             metadata_type,
@@ -919,7 +916,6 @@ class NebiusSDKRouteBackend:
 
         (
             client_type,
-            _list,
             create_request,
             _delete,
             metadata_type,
@@ -1050,7 +1046,7 @@ class NebiusSDKRouteBackend:
     def _delete_exact_route(self, mutation: RouteMutation) -> None:
         if not mutation.route_id:
             raise ValueError("VM-HA route deletion requires an exact route identity")
-        client_type, _list, _create, delete_request, *_rest = self._client_types()
+        client_type, _create, delete_request, *_rest = self._client_types()
 
         action_operation_id = self._action_operation_id("delete", mutation.operation_id)
         operation, accepted = self._accepted_operation(
@@ -1414,12 +1410,6 @@ class RouteManager:
         self,
         sdk: t.Any,
         local_cfg: dict,
-        *,
-        subnet_client: t.Any,
-        get_subnet_by_name_request: t.Any,
-        network_client_type: t.Any,
-        get_network_by_name_request: t.Any,
-        list_networks_request: t.Any,
     ) -> str | None:
         """Resolve the configured or uniquely discoverable VPC through SDK clients."""
         gateway_group = local_cfg.get("gateway_group", {}) or {}
@@ -1427,71 +1417,50 @@ class RouteManager:
         if explicit_network_id:
             return explicit_network_id
 
-        subnet_name = self._gateway_subnet_name(local_cfg)
+        # D1: default-network is chosen first; the gateway subnet must already be on it
+        # (the old gateway-subnet-first order is gone).
         try:
-            subnet = subnet_client.get_by_name(
-                get_subnet_by_name_request(
-                    parent_id=self.project_id or "",
-                    name=subnet_name,
-                )
-            ).wait()
-            metadata = getattr(subnet, "metadata", None)
-            subnet_network_id = getattr(getattr(subnet, "spec", None), "network_id", None)
-            if (
-                not self._metadata_id(subnet)
-                or self._metadata_name(subnet) != subnet_name
-                or str(getattr(metadata, "parent_id", "") or "") != (self.project_id or "")
-                or not subnet_network_id
-            ):
+            selection = resolve_gateway_network(
+                sdk,
+                project_id=self.project_id or "",
+                network_id=None,
+                gateway_subnet_name=self._gateway_subnet_name(local_cfg),
+                list_context="VPC route resource",
+                policy=WORKSTATION_READ,
+            )
+        except NetworkResolutionError as error:
+            reason = error.reason
+            if reason in ("no-networks", "ambiguous"):
+                return None
+            if reason == "default-inexact":
+                raise RouteManagementError(
+                    "Default network lookup returned an inexact identity."
+                ) from error
+            if reason == "default-unavailable":
+                raise RouteManagementError("Default network inventory is unavailable.") from error
+            if reason in ("missing-id", "foreign-project"):
+                if error.source == "default-network":
+                    raise RouteManagementError(
+                        "Default network lookup returned an inexact identity."
+                    ) from error
+                raise RouteManagementError(
+                    "Network inventory returned an inexact identity."
+                ) from error
+            if reason == "gateway-subnet-inexact":
                 raise RouteManagementError(
                     "Configured gateway subnet returned an inexact identity."
-                )
-            return str(subnet_network_id)
-        except RouteManagementError:
-            raise
-        except Exception as error:
-            if not nebius_request_error_code_is(error, "NOT_FOUND"):
+                ) from error
+            if reason == "gateway-subnet-unavailable":
                 raise RouteManagementError(
                     "Configured gateway subnet inventory is unavailable."
                 ) from error
-
-        network_client = network_client_type(sdk)
-        try:
-            network = network_client.get_by_name(
-                get_network_by_name_request(
-                    parent_id=self.project_id or "",
-                    name="default-network",
-                )
-            ).wait()
-            metadata = getattr(network, "metadata", None)
-            network_id = self._metadata_id(network)
-            if (
-                not network_id
-                or self._metadata_name(network) != "default-network"
-                or str(getattr(metadata, "parent_id", "") or "") != (self.project_id or "")
-            ):
-                raise RouteManagementError("Default network lookup returned an inexact identity.")
-            return network_id
-        except RouteManagementError:
+            if reason == "gateway-subnet-elsewhere":
+                raise RouteManagementError(
+                    "Configured gateway subnet is not in the auto-discovered gateway network. "
+                    "Set gateway_group.network_id explicitly."
+                ) from error
             raise
-        except Exception as error:
-            if not nebius_request_error_code_is(error, "NOT_FOUND"):
-                raise RouteManagementError("Default network inventory is unavailable.") from error
-
-        networks = self._list_sdk_items(
-            network_client,
-            list_networks_request,
-            parent_id=self.project_id or "",
-        )
-        if len(networks) == 1:
-            metadata = getattr(networks[0], "metadata", None)
-            network_id = self._metadata_id(networks[0])
-            if not network_id or str(getattr(metadata, "parent_id", "") or "") != (
-                self.project_id or ""
-            ):
-                raise RouteManagementError("Network inventory returned an inexact identity.")
-            return network_id
-        return None
+        return selection.network_id
 
     def _list_allocations(
         self, channel: t.Any
@@ -1796,6 +1765,12 @@ class RouteManager:
 
         unique_networks = {str(network): network for network in remaining}
         return self._sort_networks(list(unique_networks.values()))
+
+    def _in_other_project(self, subnet_obj) -> bool:
+        """True only when ``subnet_obj`` names a parent other than ``self.project_id``."""
+
+        parent = str(getattr(getattr(subnet_obj, "metadata", None), "parent_id", "") or "")
+        return bool(self.project_id) and bool(parent) and parent != self.project_id
 
     def _selection_cidrs_for_subnet(
         self,
@@ -3942,96 +3917,6 @@ class RouteManager:
             return f"[bold green]{heading} — ACTIVE[/bold green]"
         return f"[bold cyan]{heading}[/bold cyan] [yellow]— STANDBY[/yellow]"
 
-    def _resolve_target_network_id(self, channel, local_cfg: dict) -> str | None:
-        from nebius.api.nebius.vpc.v1 import (  # type: ignore[attr-defined]
-            network_service_pb2,
-            network_service_pb2_grpc,
-            subnet_service_pb2,
-            subnet_service_pb2_grpc,
-        )
-
-        gateway_group = local_cfg.get("gateway_group", {}) or {}
-        explicit_network_id = str(gateway_group.get("network_id") or "").strip()
-        if explicit_network_id:
-            return explicit_network_id
-
-        subnet_name = self._gateway_subnet_name(local_cfg)
-        sstub = subnet_service_pb2_grpc.SubnetServiceStub(channel)
-        try:
-            subnet_obj = sstub.GetByName(
-                subnet_service_pb2.GetSubnetByNameRequest(
-                    parent_id=self.project_id or "",
-                    name=subnet_name,
-                )
-            )
-            metadata = getattr(subnet_obj, "metadata", None)
-            subnet_spec = getattr(subnet_obj, "spec", None)
-            subnet_network_id = getattr(subnet_spec, "network_id", None)
-            if (
-                not self._metadata_id(subnet_obj)
-                or self._metadata_name(subnet_obj) != subnet_name
-                or str(getattr(metadata, "parent_id", "") or "") != (self.project_id or "")
-                or not subnet_network_id
-            ):
-                raise RouteManagementError(
-                    "Configured gateway subnet returned an inexact identity."
-                )
-            return str(subnet_network_id)
-        except RouteManagementError:
-            raise
-        except Exception as error:
-            if not nebius_request_error_code_is(error, "NOT_FOUND"):
-                raise RouteManagementError(
-                    "Configured gateway subnet inventory is unavailable."
-                ) from error
-
-        nstub = network_service_pb2_grpc.NetworkServiceStub(channel)
-        try:
-            network_obj = nstub.GetByName(
-                network_service_pb2.GetNetworkByNameRequest(
-                    parent_id=self.project_id or "",
-                    name="default-network",
-                )
-            )
-            metadata = getattr(network_obj, "metadata", None)
-            network_id = self._metadata_id(network_obj)
-            if (
-                not network_id
-                or self._metadata_name(network_obj) != "default-network"
-                or str(getattr(metadata, "parent_id", "") or "") != (self.project_id or "")
-            ):
-                raise RouteManagementError("Default network lookup returned an inexact identity.")
-            return network_id
-        except RouteManagementError:
-            raise
-        except Exception as error:
-            if not nebius_request_error_code_is(error, "NOT_FOUND"):
-                raise RouteManagementError("Default network inventory is unavailable.") from error
-
-        networks = collect_nebius_pages(
-            lambda page_token: nstub.List(
-                network_service_pb2.ListNetworksRequest(
-                    parent_id=self.project_id or "",
-                    page_size=1000,
-                    page_token=page_token,
-                )
-            ),
-            context="Network",
-            item_identity=nebius_resource_id,
-        )
-
-        if len(networks) == 1:
-            network_obj = networks[0]
-            network_id = self._metadata_id(network_obj)
-            metadata = getattr(network_obj, "metadata", None)
-            if not network_id or str(getattr(metadata, "parent_id", "") or "") != (
-                self.project_id or ""
-            ):
-                raise RouteManagementError("Network inventory returned an inexact identity.")
-            return network_id
-
-        return None
-
     def _select_local_prefix_subnets(
         self,
         subnets,
@@ -4040,9 +3925,24 @@ class RouteManager:
         target_network_id: str,
         gateway_subnet_name: str,
     ) -> tuple[list[tuple[Subnet, list[ipaddress.IPv4Network]]], list[str]]:
+        """Select the candidate ``subnets`` whose CIDRs overlap ``gateway_prefixes``.
+
+        A subnet that inherits the network pools is matched on its status CIDRs
+        less the explicit CIDRs of the other candidates, by identity, since
+        subnets of different projects may share a name (REQ-048). The gateway
+        subnet is never a candidate: a subnet named ``gateway_subnet_name`` is
+        skipped unless it is provably in another project than
+        ``self.project_id`` (a workload subnet of another project may share the
+        name). On a single-project VPC names are unique, so this is the rule
+        selection always had.
+        """
         selected: list[tuple[Subnet, list[ipaddress.IPv4Network]]] = []
         diagnostics: list[str] = []
-        explicit_cidrs_by_subnet_name: dict[str, list[ipaddress.IPv4Network]] = {}
+        explicit_cidrs: list[tuple[object, list[ipaddress.IPv4Network]]] = [
+            (subnet_obj, self._extract_explicit_subnet_cidrs(subnet_obj))
+            for subnet_obj in subnets
+            if getattr(getattr(subnet_obj, "spec", None), "network_id", None) == target_network_id
+        ]
 
         for subnet_obj in subnets:
             subnet_spec = getattr(subnet_obj, "spec", None)
@@ -4051,25 +3951,11 @@ class RouteManager:
                 continue
 
             subnet_name = getattr(getattr(subnet_obj, "metadata", None), "name", None) or ""
-            explicit_cidrs_by_subnet_name[subnet_name] = self._extract_explicit_subnet_cidrs(
-                subnet_obj
-            )
-
-        for subnet_obj in subnets:
-            subnet_spec = getattr(subnet_obj, "spec", None)
-            subnet_network_id = getattr(subnet_spec, "network_id", None)
-            if subnet_network_id != target_network_id:
-                continue
-
-            subnet_name = getattr(getattr(subnet_obj, "metadata", None), "name", None) or ""
-            if subnet_name == gateway_subnet_name:
+            if subnet_name == gateway_subnet_name and not self._in_other_project(subnet_obj):
                 continue
 
             other_explicit_cidrs = [
-                cidr
-                for other_subnet_name, cidrs in explicit_cidrs_by_subnet_name.items()
-                if other_subnet_name != subnet_name
-                for cidr in cidrs
+                cidr for other, cidrs in explicit_cidrs if other is not subnet_obj for cidr in cidrs
             ]
             effective_cidrs, sanitized_inherited_status = self._selection_cidrs_for_subnet(
                 subnet_obj,
@@ -4131,6 +4017,8 @@ class RouteManager:
         ]
         if not project_id or not target_network_id or not prefixes:
             raise ValueError("VM-HA route target selection requires project, network, and prefixes")
+        # The caller verifies the selected subnets' project tenants before binding.
+        # The target's project identifies the owner of its route table.
         selected, _ = self._select_local_prefix_subnets(
             tuple(subnets),
             prefixes,
@@ -4183,15 +4071,7 @@ class RouteManager:
         """List route tables attached to subnets matching gateway.local_prefixes."""
         from nebius.api.nebius.vpc.v1 import (  # type: ignore[attr-defined]
             AllocationServiceClient,
-            GetNetworkByNameRequest,
-            GetSubnetByNameRequest,
             ListAllocationsRequest,
-            ListNetworksRequest,
-            ListRoutesRequest,
-            ListSubnetsRequest,
-            NetworkServiceClient,
-            RouteServiceClient,
-            SubnetServiceClient,
         )
         from rich.console import Console
         from rich.table import Table
@@ -4207,23 +4087,13 @@ class RouteManager:
         console = Console()
         try:
             allocation_client = AllocationServiceClient(sdk)
-            subnet_client = SubnetServiceClient(sdk)
-            route_client = RouteServiceClient(sdk)
 
             alloc_to_ip = self._list_allocations_with_sdk(
                 allocation_client,
                 ListAllocationsRequest,
             )
             gateway_subnet_name = self._gateway_subnet_name(local_cfg)
-            target_network_id = self._resolve_target_network_id_with_sdk(
-                sdk,
-                local_cfg,
-                subnet_client=subnet_client,
-                get_subnet_by_name_request=GetSubnetByNameRequest,
-                network_client_type=NetworkServiceClient,
-                get_network_by_name_request=GetNetworkByNameRequest,
-                list_networks_request=ListNetworksRequest,
-            )
+            target_network_id = self._resolve_target_network_id_with_sdk(sdk, local_cfg)
             if not target_network_id:
                 print(
                     "[yellow]Could not resolve the target network for route listing. "
@@ -4231,17 +4101,49 @@ class RouteManager:
                 )
                 return
 
-            subnets = self._list_sdk_items(
-                subnet_client,
-                ListSubnetsRequest,
-                parent_id=self.project_id or "",
+            try:
+                subnets = observe_vpc_subnets(
+                    sdk,
+                    network_id=target_network_id,
+                    policy=WORKSTATION_READ,
+                    list_context="VPC route resource",
+                ).subnets_in(Scope(self.project_id or ""))
+            except NebiusIdentityError as error:
+                raise NebiusPaginationError(
+                    "VPC route resource inventory is unavailable"
+                ) from error
+            scope = Scope(
+                self.project_id or "",
+                tuple(
+                    local_cfg.get("gateway_group", {}).get("additional_workload_project_ids") or ()
+                ),
             )
             selected_subnets, subnet_selection_diagnostics = self._select_local_prefix_subnets(
-                subnets,
+                tuple(s for s in subnets if scope.selects_subnet(s)),
                 gateway_prefixes,
                 target_network_id=target_network_id,
                 gateway_subnet_name=gateway_subnet_name,
             )
+
+            verify_workload_tenants(
+                sdk,
+                self.project_id or "",
+                (s for s, _ in selected_subnets),
+                policy=WORKSTATION_READ,
+            )
+            if scope.additional_project_ids:
+                from ..nebius.vpc import verify_workload_projects
+
+                verify_workload_projects(
+                    sdk,
+                    gateway_project=self.project_id or "",
+                    additional_project_ids=scope.additional_project_ids,
+                    tenant_id=str(local_cfg.get("tenant_id") or ""),
+                    region_id=str(local_cfg.get("region_id") or ""),
+                    network=get_network(sdk, network_id=target_network_id),
+                    subnets=(s for s, _ in selected_subnets),
+                    policy=WORKSTATION_READ,
+                )
 
             route_inventories: list[
                 tuple[
@@ -4256,15 +4158,21 @@ class RouteManager:
                 route_table = self._subnet_route_table(subnet)
                 route_table_id = str(getattr(route_table, "id", "") or "")
                 route_table_default = bool(getattr(route_table, "default", False))
-                routes = (
-                    self._list_sdk_items(
-                        route_client,
-                        ListRoutesRequest,
-                        parent_id=route_table_id,
+                try:
+                    routes = (
+                        list_routes_in(
+                            sdk,
+                            route_table_id=route_table_id,
+                            policy=WORKSTATION_READ,
+                            list_context="VPC route resource",
+                        )
+                        if route_table_id
+                        else ()
                     )
-                    if route_table_id
-                    else ()
-                )
+                except NebiusIdentityError as error:
+                    raise NebiusPaginationError(
+                        "VPC route resource inventory is unavailable"
+                    ) from error
                 route_inventories.append(
                     (
                         subnet,
