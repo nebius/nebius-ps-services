@@ -7,7 +7,6 @@ from pathlib import Path
 
 from ..apply_approval import digest
 from ..nebius.policy import ReadPolicy
-from ..nebius.vpc import verify_workload_tenants
 from .enforced_predecessors import validate as validate_predecessors
 from .ha_enforced_tables import TableJournal
 from .ordinary_route_conversion import readback_matches, resolve
@@ -15,7 +14,7 @@ from .ordinary_route_ownership import RouteJournal, allocation_id, snapshot
 from .ordinary_route_plan import request_record
 from .replacement import Journal, metadata_only
 from .replacement_cloud import Cloud, effect_key, message_digest
-from .vm_ha_cloud import vm_ha_request_kwargs
+from .vm_ha_cloud import VM_HA_EXACT_READ, vm_ha_request_kwargs
 
 
 def owner(project, gateway, ha):
@@ -132,20 +131,11 @@ class RestoreJournal(Journal):
 
 
 def source_evidence(backend, records):
-    from nebius.api.nebius.vpc.v1 import (
-        GetRouteTableRequest,
-        GetSubnetRequest,
-        RouteTableServiceClient,
-        SubnetServiceClient,
-    )
 
     result = {}
+    vpc = backend.client.cloud.vpc
     for record in records.values():
-        subnet = (
-            SubnetServiceClient(backend.client)
-            .get(GetSubnetRequest(id=record["subnet_id"]), **vm_ha_request_kwargs())
-            .wait()
-        )
+        subnet = vpc.get_subnet(subnet_id=record["subnet_id"], policy=VM_HA_EXACT_READ)
         # A source subnet may belong to another project (REQ-048); its table
         # must belong to the gateway project and share its network.
         if (
@@ -154,16 +144,13 @@ def source_evidence(backend, records):
             or subnet.status.route_table.id != record["table_id"]
         ):
             raise RuntimeError("Destroy enforced source attachment drifted")
-        verify_workload_tenants(
-            backend.client,
+        vpc.verify_workload_tenants(
             backend.project_id,
             (subnet,),
             policy=ReadPolicy(request_kwargs=vm_ha_request_kwargs),
         )
-        table = (
-            RouteTableServiceClient(backend.client)
-            .get(GetRouteTableRequest(id=record["table_id"]), **vm_ha_request_kwargs())
-            .wait()
+        table = vpc.get_route_table(
+            route_table_id=record["table_id"], policy=VM_HA_EXACT_READ
         )
         consumers = {
             r["subnet_id"] for r in records.values() if r["table_id"] == record["table_id"]
@@ -185,7 +172,6 @@ def source_evidence(backend, records):
 
 
 def verify_sources(backend, declaration):
-    from nebius.api.nebius.vpc.v1 import GetRouteRequest
 
     validate(declaration)
     if source_evidence(backend, declaration["records"]) != declaration["sources"]:
@@ -193,9 +179,9 @@ def verify_sources(backend, declaration):
     for record in declaration["records"].values():
         before = record["predecessor"]
         if before is not None:
-            route = backend.routes.get(
-                GetRouteRequest(id=before["snapshot"]["id"]), **vm_ha_request_kwargs()
-            ).wait()
+            route = backend.client.cloud.vpc.get_route(
+                route_id=before["snapshot"]["id"], policy=VM_HA_EXACT_READ
+            )
             if snapshot(route) != before["snapshot"]:
                 raise RuntimeError("Destroy displaced predecessor drifted")
 
@@ -237,9 +223,10 @@ def execute(backend, plan):
             verify_sources(backend, declaration)
 
         cloud = Cloud(
-            backend.client,
+            None,
             journal,
             member_index=0,
+            operations=backend.client.cloud.operations,
             admit_request=admit,
             restore_request=lambda op: resolve(declaration["requests"][op["label"]], {}, {}),
         )
@@ -247,14 +234,13 @@ def execute(backend, plan):
         cloud.settle()
         for key, row in declaration["requests"].items():
             request = resolve(row, {}, {})
-            cloud.mutate(key, request, backend.routes.create)
+            cloud.mutate(key, request)
         verify(backend, plan, saved=journal.state)
         tx["phase"] = "complete"
         journal.save()
 
 
 def verify(backend, plan, *, saved=None):
-    from nebius.api.nebius.vpc.v1 import GetRouteRequest
 
     declaration = plan.enforced_restore
     if declaration is None:
@@ -268,9 +254,9 @@ def verify(backend, plan, *, saved=None):
         op = tx["operations"].get(effect_key(plan.digest, 0, key))
         if op is None or op["status"] != "settled" or not op["resource_id"]:
             raise RuntimeError("Destroy restoration is not settled")
-        actual = backend.routes.get(
-            GetRouteRequest(id=op["resource_id"]), **vm_ha_request_kwargs()
-        ).wait()
+        actual = backend.client.cloud.vpc.get_route(
+            route_id=op["resource_id"], policy=VM_HA_EXACT_READ
+        )
         if not readback_matches(actual, resolve(row, {}, {})):
             raise RuntimeError("Destroy restored predecessor differs")
 

@@ -1465,9 +1465,11 @@ def advice(
     from ..config_loader import MissingEnvironmentVariablesError
     from ..dependency_scope import DependencyFailure
     from ..ingress_policy import IngressCapabilityError, IngressPolicyError
-    from ..nebius_auth import error_chain_has_cli_authentication_failure
+    from ..nebius.auth import (
+        VMHACredentialIdentityError,
+        error_chain_has_cli_authentication_failure,
+    )
     from ..replay_window import ReplayWindowCapabilityError
-    from ..vm_ha_credentials import VMHACredentialIdentityError
     from .ssh_push import VMHAAgentArtifactError
     from .vm_ha_cloud import nebius_request_error_code_is
 

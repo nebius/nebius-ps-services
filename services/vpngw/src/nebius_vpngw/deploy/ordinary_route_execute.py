@@ -7,8 +7,10 @@ from copy import deepcopy
 from typing import Any
 
 from ..apply_approval import digest
+from ..nebius.identities import CloudOperationId
+from ..nebius.mutations import MUTATIONS
+from ..nebius.operations import ResourceOperations
 from ..nebius.vpc import route_is_redistributed
-from ..nebius_pagination import collect_nebius_pages, nebius_resource_id
 from .ordinary_route_conversion import (
     EMPTIED_SOURCES,
     expected_infrastructure,
@@ -211,18 +213,13 @@ def _lost_creation(operation: dict) -> bool:
     )
 
 
-def _creation_operations(endpoint: Any, identifier: str) -> tuple[Any, ...]:
+def _creation_operations(operations: ResourceOperations, identifier: str) -> tuple[Any, ...]:
     """Every operation the platform lists for route ``identifier``, all pages or nothing."""
-    from nebius.api.nebius.common.v1 import ListOperationsRequest
-
-    return collect_nebius_pages(
-        lambda token: endpoint.list(
-            ListOperationsRequest(resource_id=identifier, page_size=100, page_token=token),
-            **vm_ha_request_kwargs(),
-        ),
+    return operations.list_for_resource(
+        identifier,
+        page_size=100,
         context="Route operations",
-        items_field="operations",
-        item_identity=nebius_resource_id,
+        request_kwargs=vm_ha_request_kwargs,
     )
 
 
@@ -239,9 +236,8 @@ def recover_lost_creations(cloud: Cloud, plan: dict, current: dict[str, Any]) ->
     and a rejection stays terminal. A creation operation still running makes
     no replay and fails this pass, to be recovered by the next one.
     """
-    from nebius.api.nebius.vpc.v1 import CreateRouteRequest, RouteServiceClient
 
-    endpoint = None
+    route_operations: ResourceOperations | None = None
     for operation in cloud.records.values():
         if not _lost_creation(operation):
             continue
@@ -254,12 +250,12 @@ def recover_lost_creations(cloud: Cloud, plan: dict, current: dict[str, Any]) ->
         if len(matches) != 1:
             continue
         (identifier,) = matches
-        if endpoint is None:
-            endpoint = RouteServiceClient(cloud.sdk).operation_service()
+        if route_operations is None:
+            route_operations = cloud.services.operations.for_resource("CreateRouteRequest")
         creations = []
-        for item in _creation_operations(endpoint, identifier):
+        for item in _creation_operations(route_operations, identifier):
             raw = getattr(item, "__pb2_message__", item)
-            created = CreateRouteRequest()
+            created = MUTATIONS["CreateRouteRequest"].new_request()
             if raw.request.Unpack(created.__pb2_message__):
                 creations.append((raw, created))
         if len(creations) != 1:
@@ -275,7 +271,12 @@ def recover_lost_creations(cloud: Cloud, plan: dict, current: dict[str, Any]) ->
             raise RuntimeError("Lost route creation is still settling")
         if raw.status.code != 0:
             continue
-        operation.update(status="settled", cloud_operation_id=raw.id, resource_id=identifier)
+        # The listed operation becomes the ledger's creation identity: admit it
+        # only through the same validation as an accepted submission.
+        accepted_id = CloudOperationId(raw.id)
+        operation.update(
+            status="settled", cloud_operation_id=str(accepted_id), resource_id=identifier
+        )
         operation.pop("failure", None)
         cloud.journal.save()
 
@@ -387,11 +388,6 @@ def execute(
     observe: Callable[[], dict],
     admit_request: Callable[[Any], None] | None = None,
 ) -> None:
-    from nebius.api.nebius.vpc.v1 import (
-        RouteServiceClient,
-        RouteTableServiceClient,
-        SubnetServiceClient,
-    )
 
     previous = journal.snapshot()
     transaction = previous["transaction"] if previous else None
@@ -495,9 +491,6 @@ def execute(
         actual = _admit(
             cloud, plan, (lambda: observation) if cloud.records == receipts else observe
         )
-        service = RouteServiceClient(sdk)
-        table_service = RouteTableServiceClient(sdk)
-        subnet_service = SubnetServiceClient(sdk)
         # Next-hop and destination fields are immutable in the current VPC API.
         # A reviewed ownership change deletes the old exact route before create.
         replacements = replaced_routes(plan)
@@ -539,9 +532,6 @@ def execute(
                         )
                     if retires_emptied_source(wanted):
                         _admit_emptied_retirement(journal, plan, cloud.records, wanted, route)
-                    submit = service.delete
-                elif wanted["type"] == "CreateRouteTableRequest":
-                    submit = table_service.create
                 elif wanted["type"] == "UpdateSubnetRequest":
                     observed_subnet = observe()["subnet_resources"][request.metadata.id]
                     if (
@@ -549,11 +539,8 @@ def execute(
                         != request.metadata.resource_version
                     ):
                         raise RuntimeError("Subnet changed before private-table attachment")
-                    submit = subnet_service.update
-                else:
-                    submit = service.create
                 try:
-                    cloud.mutate(label, request, submit)
+                    cloud.mutate(label, request)
                 except CloudOperationRejected:
                     if conversion and not _name_held_by_observed_table(sdk, journal, key):
                         typed_conversion_rejection(journal, key)

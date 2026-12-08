@@ -6,6 +6,7 @@ from grpc import StatusCode
 from nebius.aio.service_error import RequestError
 from nebius.api.nebius.common import v1 as common
 from nebius.api.nebius.vpc import v1 as vpc
+from tests.route_fixtures import simulated_route_is_redistributed, simulated_route_status
 from tests.unit.test_ordinary_route_plan import listed_operations
 
 from nebius_vpngw.deploy.ordinary_route_conversion import convert, copy_inventory, copy_name
@@ -59,7 +60,7 @@ def copying(tmp_path, monkeypatch, request):
                 destination=vpc.DestinationMatch(cidr="10.200.0.0/16"),
                 next_hop=vpc.NextHop(default_egress_gateway=True),
             ),
-            status=vpc.RouteStatus(type=vpc.RouteStatus.Type.REDISTRIBUTED),
+            status=simulated_route_status("redistributed"),
         )
     state = NS(
         tables={"source": source},
@@ -164,7 +165,7 @@ def copying(tmp_path, monkeypatch, request):
                 platform = {
                     route.spec.destination.cidr: route
                     for route in state.routes.values()
-                    if route.status.type == vpc.RouteStatus.Type.REDISTRIBUTED
+                    if simulated_route_is_redistributed(route)
                 }
                 for number, (_cidr, route) in enumerate(sorted(platform.items())):
                     added = clone(route)
@@ -208,6 +209,7 @@ def copying(tmp_path, monkeypatch, request):
                 id="op-" + str(len(state.effects)),
                 resource_id=identifier,
                 request=request,
+                done=lambda: True,
                 successful=lambda: True,
                 sync_wait=lambda **kwargs: None,
             )
@@ -683,7 +685,7 @@ def test_an_unreviewed_static_route_in_the_copy_still_fails_closed(copying):
                     destination=vpc.DestinationMatch(cidr="10.201.0.0/16"),
                     next_hop=vpc.NextHop(default_egress_gateway=True),
                 ),
-                status=vpc.RouteStatus(type=vpc.RouteStatus.Type.STATIC),
+                status=simulated_route_status("static"),
             )
 
     state.before = inject
@@ -1539,6 +1541,7 @@ def test_enforced_destroy_restores_original_after_fencing_with_receipt_replay(
     from nebius_vpngw.deploy.destroy import DestroyRoute
     from nebius_vpngw.deploy.ha_enforced_tables import TableJournal, Transition, freeze
     from nebius_vpngw.deploy.route_manager import NebiusSDKRouteBackend
+    from nebius_vpngw.nebius.client import NebiusClient
     from nebius_vpngw.schema import VMHARouteTarget
 
     cloud, _, _, _ = copying
@@ -1578,8 +1581,7 @@ def test_enforced_destroy_restores_original_after_fencing_with_receipt_replay(
     backend = NS(
         project_id="project",
         spec=NS(name="gateway"),
-        client=object(),
-        routes=vpc.RouteServiceClient(object()),
+        client=NebiusClient(lambda: NS(sync_close=lambda: None)),
         _route_by_id=lambda r: clone(cloud.routes[r.route_id]),
         instance_fenced=lambda _: True,
         route_absent=lambda r: r.route_id not in cloud.routes,

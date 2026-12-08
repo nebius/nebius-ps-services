@@ -13,6 +13,8 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from nebius_vpngw import vm_ha_managed_credentials as managed
+from nebius_vpngw.nebius import iam
+from nebius_vpngw.nebius.client import NebiusClient
 from nebius_vpngw.vm_ha_credentials import (
     VMHACredentialIdentity,
     VMHACredentialIdentityError,
@@ -35,6 +37,8 @@ from nebius_vpngw.vpngw_sa import (
 
 
 class _Operation:
+    id = "operation-authorized-key"
+
     def __init__(self, callback, *, error: Exception | None = None) -> None:
         self.callback = callback
         self.error = error
@@ -215,7 +219,7 @@ def test_authorized_key_inventory_reads_every_page() -> None:
             next_page_token="next" if not token else "",
         )
 
-    items = managed._list_service_account_keys(
+    items = iam.list_service_account_keys(
         SimpleNamespace(list_by_account=list_by_account),
         "service-account-a",
     )
@@ -276,7 +280,7 @@ def _create_managed_credential(
             tenant_id=None,
             region_id="eu-north1",
             identity_ensurer=_identity_ensurer,
-            client_factory=lambda *_args: (client, True),
+            client_factory=lambda *_args: NebiusClient(lambda: client),
             preflight=preflight,
         )
     return plan, key_service, client, preflight
@@ -364,7 +368,7 @@ def test_inspection_reuses_one_authenticated_source_for_both_nodes(tmp_path: Pat
             home=tmp_path,
             preflight=preflight,
             iam_inspector=_iam_inspector,
-            client_factory=lambda *_args: (client, True),
+            client_factory=lambda *_args: NebiusClient(lambda: client),
         )
 
     assert plan.action == "reuse"
@@ -418,7 +422,7 @@ def test_approved_creation_publishes_one_private_source_and_reuses_cloud_key(
             tenant_id=None,
             region_id="eu-north1",
             identity_ensurer=_identity_ensurer,
-            client_factory=lambda *_args: (client, True),
+            client_factory=lambda *_args: NebiusClient(lambda: client),
             preflight=preflight,
         )
 
@@ -461,7 +465,7 @@ def test_approved_creation_publishes_one_private_source_and_reuses_cloud_key(
             home=tmp_path,
             preflight=preflight,
             iam_inspector=_iam_inspector,
-            client_factory=lambda *_args: (client, True),
+            client_factory=lambda *_args: NebiusClient(lambda: client),
         )
     with patch(
         "nebius.api.nebius.iam.v1.AuthPublicKeyServiceClient",
@@ -473,7 +477,7 @@ def test_approved_creation_publishes_one_private_source_and_reuses_cloud_key(
             tenant_id=None,
             region_id="eu-north1",
             identity_ensurer=_identity_ensurer,
-            client_factory=lambda *_args: (client, True),
+            client_factory=lambda *_args: NebiusClient(lambda: client),
             preflight=preflight,
         )
     assert len(key_service.create_requests) == 1
@@ -527,7 +531,7 @@ def test_failed_key_create_retains_protected_resume_material(tmp_path: Path) -> 
             tenant_id=None,
             region_id="eu-north1",
             identity_ensurer=_identity_ensurer,
-            client_factory=lambda *_args: (client, True),
+            client_factory=lambda *_args: NebiusClient(lambda: client),
         )
 
     journal = plan.source_path.parent / ".enrollment.json"
@@ -566,7 +570,7 @@ def test_reuse_rejects_expiring_managed_authorized_key(tmp_path: Path) -> None:
             home=tmp_path,
             preflight=lambda node_ids, **_kwargs: _credential_set(source, node_ids=tuple(node_ids)),
             iam_inspector=_iam_inspector,
-            client_factory=lambda *_args: (client, True),
+            client_factory=lambda *_args: NebiusClient(lambda: client),
         )
 
 
@@ -576,10 +580,10 @@ def test_zero_protobuf_expiry_timestamp_is_treated_as_omitted() -> None:
 
     spec = AuthPublicKeySpec()
     spec.__pb2_message__.expires_at.CopyFrom(Timestamp())
-    assert not managed._protobuf_timestamp_is_configured(spec, "expires_at")
+    assert not iam.authorized_key_identity(SimpleNamespace(spec=spec))[-1]
 
     spec.__pb2_message__.expires_at.CopyFrom(Timestamp(seconds=1))
-    assert managed._protobuf_timestamp_is_configured(spec, "expires_at")
+    assert iam.authorized_key_identity(SimpleNamespace(spec=spec))[-1]
 
 
 def test_source_drift_after_plan_is_rejected_before_iam_reconciliation(
@@ -608,7 +612,7 @@ def test_source_drift_after_plan_is_rejected_before_iam_reconciliation(
             home=tmp_path,
             preflight=preflight,
             iam_inspector=_iam_inspector,
-            client_factory=lambda *_args: (client, True),
+            client_factory=lambda *_args: NebiusClient(lambda: client),
         )
 
     _write_credential(source)
@@ -620,7 +624,7 @@ def test_source_drift_after_plan_is_rejected_before_iam_reconciliation(
             tenant_id=None,
             region_id="eu-north1",
             identity_ensurer=identity_ensurer,
-            client_factory=lambda *_args: (client, True),
+            client_factory=lambda *_args: NebiusClient(lambda: client),
             preflight=preflight,
         )
     identity_ensurer.assert_not_called()
@@ -667,7 +671,7 @@ def test_cleanup_failure_resumes_from_one_valid_journal_survivor(
             home=tmp_path,
             preflight=preflight,
             iam_inspector=_iam_inspector,
-            client_factory=lambda *_args: (client, True),
+            client_factory=lambda *_args: NebiusClient(lambda: client),
         )
     assert resume.action == "resume"
 
@@ -692,7 +696,7 @@ def test_cleanup_failure_resumes_from_one_valid_journal_survivor(
             tenant_id=None,
             region_id="eu-north1",
             identity_ensurer=_identity_ensurer,
-            client_factory=lambda *_args: (client, True),
+            client_factory=lambda *_args: NebiusClient(lambda: client),
             preflight=preflight,
         )
     assert source.exists()
@@ -710,7 +714,7 @@ def test_cleanup_failure_resumes_from_one_valid_journal_survivor(
             home=tmp_path,
             preflight=preflight,
             iam_inspector=_iam_inspector,
-            client_factory=lambda *_args: (client, True),
+            client_factory=lambda *_args: NebiusClient(lambda: client),
         )
         ensure_managed_vm_ha_credentials(
             survivor,
@@ -718,7 +722,7 @@ def test_cleanup_failure_resumes_from_one_valid_journal_survivor(
             tenant_id=None,
             region_id="eu-north1",
             identity_ensurer=_identity_ensurer,
-            client_factory=lambda *_args: (client, True),
+            client_factory=lambda *_args: NebiusClient(lambda: client),
             preflight=preflight,
         )
     assert not journal.exists()

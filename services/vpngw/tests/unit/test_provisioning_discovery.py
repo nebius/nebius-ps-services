@@ -8,8 +8,8 @@ from nebius.api.nebius.vpc import v1 as vpc
 from nebius_vpngw.config_loader import GatewayGroupSpec
 from nebius_vpngw.deploy.provisioning_discovery import foundation
 from nebius_vpngw.deploy.provisioning_journal import requests_from_plan
-from nebius_vpngw.deploy.provisioning_network import create_default_route, create_subnet
 from nebius_vpngw.deploy.vm_manager import VMManager
+from nebius_vpngw.nebius.network_requests import create_default_route, create_subnet
 
 
 def meta(identifier, name=None):

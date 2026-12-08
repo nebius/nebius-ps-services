@@ -610,7 +610,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
       - name: Coverage
-        run: python -m pytest --cov=nebius_vpngw --cov-report=term-missing --cov-report=xml tests/unit
+        # Resolve the service coverage config for tests that start Python from another directory.
+        run: >-
+          python -m pytest --cov=nebius_vpngw --cov-config="$PWD/pyproject.toml"
+          --cov-report=term-missing --cov-report=xml tests/unit
       - name: Upload coverage report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

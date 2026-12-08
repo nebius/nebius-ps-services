@@ -17,6 +17,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from enum import Enum
 
+from ..nebius.identities import ActionOperationId, CloudOperationId
 from ..schema import VMHARouteTarget
 
 
@@ -381,15 +382,15 @@ class RouteMutation:
 
 @dataclass(frozen=True)
 class AcceptedRouteOperation:
-    action_operation_id: str
+    action_operation_id: ActionOperationId
     action: str
-    cloud_operation_id: str
+    cloud_operation_id: CloudOperationId
 
     def __post_init__(self) -> None:
-        if self.action not in {"create", "delete", "restore"} or not all(
-            (self.action_operation_id, self.cloud_operation_id)
-        ):
+        if self.action not in {"create", "delete", "restore"}:
             raise ValueError("VM-HA accepted route operation identity is invalid")
+        object.__setattr__(self, "action_operation_id", ActionOperationId(self.action_operation_id))
+        object.__setattr__(self, "cloud_operation_id", CloudOperationId(self.cloud_operation_id))
 
 
 @dataclass(frozen=True)

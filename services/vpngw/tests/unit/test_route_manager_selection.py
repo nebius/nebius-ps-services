@@ -19,6 +19,7 @@ from nebius_vpngw.config_loader import (
 )
 from nebius_vpngw.deploy.route_manager import RouteManagementError, RouteManager
 from nebius_vpngw.deploy.vm_ha_routes import ManagedRouteKind, ManagedRouteOwnership
+from nebius_vpngw.nebius import sdk as read_sdk_module
 from nebius_vpngw.nebius.errors import NetworkResolutionError
 from nebius_vpngw.schema import VMHARouteTarget
 
@@ -37,145 +38,6 @@ def test_add_routes_normalizes_unexpected_sdk_failure(monkeypatch) -> None:
         route_manager.add_routes(SimpleNamespace(), {})
 
     assert "sensitive detail" not in str(caught.value)
-
-
-def test_mutating_route_inventory_reads_every_page() -> None:
-    class Request:
-        def __init__(self, *, parent_id: str, page_size: int, page_token: str) -> None:
-            self.parent_id = parent_id
-            self.page_size = page_size
-            self.page_token = page_token
-
-    requests: list[Request] = []
-
-    def list_page(request: Request) -> SimpleNamespace:
-        requests.append(request)
-        return SimpleNamespace(
-            items=[SimpleNamespace(metadata=SimpleNamespace(id=f"route-{len(requests)}"))],
-            next_page_token="next" if not request.page_token else "",
-        )
-
-    routes = RouteManager(project_id="project-test")._list_route_table_routes(
-        SimpleNamespace(List=list_page),
-        SimpleNamespace(ListRoutesRequest=Request),
-        route_table_id="route-table-1",
-    )
-
-    assert [route.metadata.id for route in routes] == ["route-1", "route-2"]
-    assert [request.page_token for request in requests] == ["", "next"]
-    assert all(request.parent_id == "route-table-1" for request in requests)
-    assert all(request.page_size == 1000 for request in requests)
-
-
-def test_route_refresh_failure_after_first_write_stops_later_writes() -> None:
-    from nebius.api.nebius.common.v1 import metadata_pb2
-    from nebius.api.nebius.vpc.v1 import route_pb2, route_service_pb2
-
-    route_stub = SimpleNamespace(
-        Create=Mock(return_value=SimpleNamespace()),
-        List=Mock(side_effect=OSError("inventory unavailable")),
-    )
-
-    with pytest.raises(RuntimeError, match="Route table route inventory is unavailable"):
-        RouteManager(project_id="project-test")._reconcile_route_table(
-            route_stub,
-            route_service_pb2,
-            route_pb2,
-            metadata_pb2,
-            route_table_id="route-table-1",
-            prefix_targets={
-                "10.10.0.0/16": "allocation-1",
-                "10.20.0.0/16": "allocation-1",
-            },
-            summarize=False,
-            initial_routes=(),
-        )
-
-    route_stub.Create.assert_called_once()
-
-
-def test_route_next_hops_use_exact_configured_instance_lookups(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from nebius.api.nebius.compute.v1 import instance_service_pb2_grpc
-
-    requests: list[object] = []
-
-    class Stub:
-        def __init__(self, _channel: object) -> None:
-            pass
-
-        def GetByName(self, request: object) -> SimpleNamespace:
-            requests.append(request)
-            name = str(request.name)  # type: ignore[attr-defined]
-            index = int(name.rsplit("-", 1)[-1])
-            return SimpleNamespace(
-                metadata=SimpleNamespace(
-                    id=f"compute-{index}",
-                    name=name,
-                    parent_id="project-test",
-                ),
-                status=SimpleNamespace(
-                    network_interfaces=[
-                        SimpleNamespace(
-                            ip_address=SimpleNamespace(
-                                address=f"10.0.0.{index + 1}/24",
-                                allocation_id=f"allocation-{index}",
-                            )
-                        )
-                    ]
-                ),
-            )
-
-    monkeypatch.setattr(instance_service_pb2_grpc, "InstanceServiceStub", Stub)
-    plan = SimpleNamespace(
-        iter_instance_configs=lambda: (
-            SimpleNamespace(hostname="gateway-0", instance_index=0),
-            SimpleNamespace(hostname="gateway-1", instance_index=1),
-        )
-    )
-
-    result = RouteManager(project_id="project-test")._find_gateway_private_allocations_by_index(
-        object(), plan
-    )
-
-    assert result == {0: "allocation-0", 1: "allocation-1"}
-    assert [(request.parent_id, request.name) for request in requests] == [  # type: ignore[attr-defined]
-        ("project-test", "gateway-0"),
-        ("project-test", "gateway-1"),
-    ]
-
-
-def test_route_next_hops_use_real_grpc_request_serializer() -> None:
-    from nebius.api.nebius.common.v1 import metadata_pb2
-    from nebius.api.nebius.compute.v1 import instance_pb2
-
-    class Channel:
-        def unary_unary(self, method, request_serializer, response_deserializer, **kwargs):
-            def call(request):
-                # Exercise the generated stub's actual serializer, not a fake
-                # accepting both the facade and protobuf request representations.
-                raw = request_serializer(request)
-                decoded = metadata_pb2.GetByNameRequest.FromString(raw)
-                assert decoded.parent_id == "project-test"
-                assert decoded.name == "gateway-0"
-                return instance_pb2.Instance(
-                    metadata=metadata_pb2.ResourceMetadata(
-                        id="compute-0", name="gateway-0", parent_id="project-test"
-                    )
-                )
-
-            return call
-
-    plan = SimpleNamespace(
-        iter_instance_configs=lambda: (SimpleNamespace(hostname="gateway-0", instance_index=0),)
-    )
-    assert (
-        RouteManager(project_id="project-test")._find_gateway_private_allocations_by_index(
-            Channel(), plan
-        )
-        == {}
-    )
 
 
 def test_static_remote_prefixes_union_connection_and_enabled_member_tunnels() -> None:
@@ -399,7 +261,7 @@ def test_list_routes_uses_public_sdk_clients_and_reads_all_pages(
     route_manager = RouteManager(project_id="project-test", auth_token="token-test")
     bgp_calls: list[tuple[ResolvedDeploymentPlan, _LocalConfig]] = []
 
-    monkeypatch.setattr(route_manager, "_create_read_sdk", lambda: sdk, raising=False)
+    monkeypatch.setattr(read_sdk_module, "build_route_read_sdk", lambda **_: sdk)
     monkeypatch.setattr(
         route_manager,
         "_list_bgp_advertised_routes",
@@ -518,7 +380,7 @@ def test_list_routes_buffers_all_nebius_route_tables_before_rendering(
 
     sdk = SimpleNamespace(sync_close=Mock())
     route_manager = RouteManager(project_id="project-test", auth_token="token-test")
-    monkeypatch.setattr(route_manager, "_create_read_sdk", lambda: sdk)
+    monkeypatch.setattr(read_sdk_module, "build_route_read_sdk", lambda **_: sdk)
     monkeypatch.setattr(
         route_manager,
         "_resolve_target_network_id_with_sdk",
@@ -661,7 +523,7 @@ def _run_list_routes(
 
     sdk = SimpleNamespace(sync_close=Mock())
     route_manager = RouteManager(project_id="project-test", auth_token="token-test")
-    monkeypatch.setattr(route_manager, "_create_read_sdk", lambda: sdk)
+    monkeypatch.setattr(read_sdk_module, "build_route_read_sdk", lambda **_: sdk)
     monkeypatch.setattr(
         route_manager, "_resolve_target_network_id_with_sdk", lambda *_args, **_kwargs: "network-1"
     )
@@ -707,7 +569,7 @@ def test_list_routes_subnet_listed_on_another_network_is_an_inventory_failure(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from nebius_vpngw.nebius_pagination import NebiusPaginationError
+    from nebius_vpngw.nebius.pagination import NebiusPaginationError
 
     own = _fake_subnet(name="workload-one", network_id="network-1", explicit_cidrs=["10.20.0.0/16"])
     stray = _fake_subnet(
@@ -726,7 +588,7 @@ def test_list_routes_route_listed_from_another_table_is_an_inventory_failure(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from nebius_vpngw.nebius_pagination import NebiusPaginationError
+    from nebius_vpngw.nebius.pagination import NebiusPaginationError
 
     own = _fake_subnet(name="workload-one", network_id="network-1", explicit_cidrs=["10.20.0.0/16"])
     own.status.route_table = SimpleNamespace(id="route-table-1", default=False)
@@ -2084,31 +1946,6 @@ def test_find_connection_for_peer_respects_gateway_instance_scope() -> None:
     assert resolved == ("gcp-site-b", "site-b-tunnel-1", "169.254.20.1", "active")
 
 
-def test_summary_quota_failure_never_deletes_working_specifics():
-    from nebius.api.nebius.common.v1 import metadata_pb2
-    from nebius.api.nebius.vpc.v1 import route_pb2, route_service_pb2
-
-    route = route_pb2.Route(
-        metadata=metadata_pb2.ResourceMetadata(id="route-existing", name="specific")
-    )
-    route.spec.destination.cidr = "10.80.1.0/24"
-    route.spec.next_hop.allocation.id = "allocation-gateway"
-    stub = SimpleNamespace(Create=Mock(side_effect=RuntimeError("quota exceeded")), Delete=Mock())
-    manager = RouteManager(project_id="project-test")
-    with pytest.raises(RuntimeError, match="existing routes were preserved"):
-        manager._reconcile_route_table(
-            stub,
-            route_service_pb2,
-            route_pb2,
-            metadata_pb2,
-            route_table_id="route-table-test",
-            prefix_targets={"10.80.0.0/16": "allocation-gateway"},
-            summarize=True,
-            initial_routes=[route],
-        )
-    stub.Delete.assert_not_called()
-
-
 class _ImplicitNetworkFakes:
     """Network and subnet SDK fakes for the implicit gateway-VPC resolution (D1)."""
 
@@ -2327,7 +2164,7 @@ def test_implicit_route_network_with_a_foreign_only_network_keeps_the_inventory_
 def test_implicit_route_network_list_failure_keeps_the_route_resource_context(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from nebius_vpngw.nebius_pagination import NebiusPaginationError
+    from nebius_vpngw.nebius.pagination import NebiusPaginationError
 
     _ImplicitNetworkFakes(list_error=RuntimeError("boom")).install(monkeypatch)
 

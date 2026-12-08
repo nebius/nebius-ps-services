@@ -15,6 +15,23 @@ from click import unstyle
 pytestmark = pytest.mark.integration
 
 
+def _exercise_packaged_handoff(package_root: Path, monkeypatch) -> None:
+    from nebius_vpngw import handoff_bootstrap
+
+    with monkeypatch.context() as patch:
+        patch.setattr(handoff_bootstrap, "__file__", str(package_root / "handoff_bootstrap.py"))
+        source = handoff_bootstrap.streamed_source()
+    probe = subprocess.run(
+        [sys.executable, "-I", "-S", "-B", "-"],
+        input=source,
+        cwd=package_root.parent,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert probe.returncode == 0, probe.stderr
+
+
 def _build_frozen_binary(tmp_path: Path) -> Path:
     result = subprocess.run(
         [sys.executable, "-m", "nebius_vpngw.build"],
@@ -156,6 +173,7 @@ def test_wheel_build_uses_package_local_version_file(tmp_path, monkeypatch) -> N
         timeout=120,
     )
     assert install.returncode == 0, install.stderr
+    _exercise_packaged_handoff(install_root / "nebius_vpngw", monkeypatch)
 
     environment = os.environ.copy()
     environment["PYTHONPATH"] = str(install_root)
@@ -380,13 +398,16 @@ def test_frozen_binary_starts_and_contains_routing_assets(tmp_path, monkeypatch)
         )
     from nebius_vpngw.handoff_bootstrap import SOURCES
 
+    extracted = tmp_path / "frozen-sources"
     for _module, relative in SOURCES:
-        assert "nebius_vpngw/" + relative in archive.stdout
+        path = extracted / "nebius_vpngw" / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(reader.extract("nebius_vpngw/" + relative))
+    _exercise_packaged_handoff(extracted / "nebius_vpngw", monkeypatch)
     assert "nebius_vpngw/systemd/nebius-vpngw-ordinary-agent.service" in archive.stdout
 
     # Rebuild and execute the full transport from the binary's actual readable
     # sources, outside the checkout and without installed product imports.
-    extracted = tmp_path / "frozen-sources"
     for relative in (
         "ordinary_bootstrap.py",
         "release_identity.py",

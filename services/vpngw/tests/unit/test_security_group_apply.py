@@ -85,6 +85,7 @@ def cloud(monkeypatch):
             state.operations[key] = NS(
                 id="operation-a",
                 sync_wait=sync_wait,
+                done=lambda: True,
                 successful=lambda: True,
                 resource_id="compute-a",
             )

@@ -168,10 +168,10 @@ def test_destroy_quarantine_resumes_after_rule_deleted_before_group(quarantine, 
     cloud, groups, rules, _, events, _ = quarantine
     original = cloud.mutate
 
-    def interrupted(label, request, submit, **kwargs):
+    def interrupted(label, request, **kwargs):
         if isinstance(request, vpc.DeleteSecurityGroupRequest):
             raise OSError("interrupted cleanup")
-        return original(label, request, submit, **kwargs)
+        return original(label, request, **kwargs)
 
     monkeypatch.setattr(cloud, "mutate", interrupted)
     with pytest.raises(OSError, match="interrupted"):

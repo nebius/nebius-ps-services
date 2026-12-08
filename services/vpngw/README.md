@@ -92,6 +92,19 @@ dependencies remain installed; each operation freezes its required wheel hashes.
 Unknown installed identity requires investigation, except when the existing owner
 proves an exact interrupted package operation that can resume.
 
+**Resuming cloud mutations across an upgrade.** An accepted journal entry records the
+cloud operation ID. Keep the original journal and resume the operation through its
+originating service. If that service cannot look up a legacy operation, check its
+outcome before allowing a replay.
+
+Older clients could record an intended idempotency key that the Nebius SDK replaced
+before transmission. This was verified with SDK 0.3.40 and 0.3.101. If an older
+client stopped after submission and before saving the operation ID, retain the
+journal and establish the original outcome from provider operation history or the
+feature's exact resource evidence before retrying. The recorded key alone cannot
+deduplicate that earlier submission. The shared SDK adapter sends the recorded
+key on new keyed submissions and their retries.
+
 Changing release during a completed-package initial activation or upgrade uses
 a new operation after the original owners settle. Original pins and receipts are
 retained. Expanded effects still require review; `apply` does not silently invoke

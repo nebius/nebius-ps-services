@@ -28,13 +28,13 @@ from .replacement_ha_runtime import Runtime
 from .replacement_ordinary import OrdinaryReplacement, configuration_digest, groups
 from .vm_diff import VMSpec
 from .vm_ha_cloud import (
+    VM_HA_EXACT_READ,
     AllocationOwner,
     InstanceCloudState,
     allocation_observation,
     clone_nebius_sdk_message,
     instance_cloud_state,
     network_interface_alias_allocation_ids,
-    vm_ha_request_kwargs,
 )
 from .vm_ha_lifecycle import (
     VMHALifecycleMember,
@@ -127,12 +127,9 @@ class HAReplacement(OrdinaryReplacement):
     def owner(self, members: tuple) -> Any:
         assert self.state is not None
         owner = lifecycle.owner(members, self.state.allocation_id)
-        from nebius.api.nebius.vpc.v1 import AllocationServiceClient, GetAllocationRequest
-
-        allocation = (
-            AllocationServiceClient(self.sdk)
-            .get(GetAllocationRequest(id=self.state.allocation_id), **vm_ha_request_kwargs())
-            .wait()
+        allocation = self.cloud_services.vpc.get_allocation(
+            allocation_id=self.state.allocation_id,
+            policy=VM_HA_EXACT_READ,
         )
         if allocation_observation(self.state.allocation_id, allocation).owner != AllocationOwner(
             owner.compute_id, owner.network_interface_name
@@ -249,7 +246,10 @@ class HAReplacement(OrdinaryReplacement):
                     spec_digest(instance, self.state.allocation_id),
                     keys["digest"],
                     config["sha256"],
-                    tuple(asdict(item) for item in security_groups.capture(self.sdk, instance)),
+                    tuple(
+                        asdict(item)
+                        for item in security_groups.capture(self.cloud_services, instance)
+                    ),
                     (observed.public_allocation_id,),
                     (observed.primary_allocation_id,),
                     "",
@@ -257,7 +257,9 @@ class HAReplacement(OrdinaryReplacement):
                     tuple(
                         asdict(item)
                         for item in security_groups.desired(
-                            self.sdk, instance, self.deployment.gateway_group.security_group_ids
+                            self.cloud_services,
+                            instance,
+                            self.deployment.gateway_group.security_group_ids,
                         )
                     ),
                 )
@@ -475,7 +477,9 @@ class HAReplacement(OrdinaryReplacement):
             old = cloud.get_instance(member["compute_id"])
             if spec_digest(old, self.state.allocation_id) != member["compute_sha256"]:
                 raise RuntimeError("HA source infrastructure changed before cutover")
-            security_groups.require_unchanged(self.sdk, old, groups(member["security_groups"]))
+            security_groups.require_unchanged(
+                self.cloud_services, old, groups(member["security_groups"])
+            )
             nic = single_nic_status(old)
             if (nic.public_ip_address.allocation_id,) != tuple(member["public_allocations"]) or (
                 nic.ip_address.allocation_id,

@@ -30,24 +30,24 @@ SCHEMA = "nebius-vpngw.provisioning-settlement.v1"
 
 def observe_prerequisites(journal, previous, owners, *, sdk, ssh_observe, credential_observe):
     """Prove no guest writer exists and every completed prerequisite still holds."""
-    from nebius.api.nebius.common.v1 import GetByNameRequest
-    from nebius.api.nebius.compute.v1 import InstanceServiceClient
-
+    from ..nebius.compute import get_instance_by_name
+    from ..nebius.errors import NebiusIdentityError
     from .provisioning_trust import selection
-    from .vm_ha_cloud import nebius_request_error_code_is, vm_ha_request_kwargs
+    from .vm_ha_cloud import VM_HA_EXACT_READ
 
     parent = previous["transaction"]
     plan = previous["bindings"]["provisioning"]
     absent = sorted({recipe.guest for recipe in requests_from_plan(plan) if recipe.guest})
     for name in absent:
         try:
-            InstanceServiceClient(sdk).get_by_name(
-                GetByNameRequest(parent_id=journal.project, name=name), **vm_ha_request_kwargs()
-            ).wait()
-        except Exception as error:
-            if not nebius_request_error_code_is(error, "NOT_FOUND"):
-                raise
-        else:
+            instance = get_instance_by_name(
+                sdk, project_id=journal.project, name=name, policy=VM_HA_EXACT_READ
+            )
+        except NebiusIdentityError as error:
+            raise ReplanRejected(
+                "Pre-Compute retirement found an existing guest", code="predecessor-not-settled"
+            ) from error
+        if instance is not None:
             raise ReplanRejected(
                 "Pre-Compute retirement found an existing guest", code="predecessor-not-settled"
             )

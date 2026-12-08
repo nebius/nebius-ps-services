@@ -1,8 +1,7 @@
 """Exact reads of Nebius quota allowances.
 
-Layering: like the rest of this package, this module imports only
-``nebius_vpngw.nebius_pagination`` and its siblings, and builds SDK clients and
-requests inside functions so tests can monkeypatch them. Quota is read for
+This module depends only on sibling modules and the SDK. It builds SDK
+clients and requests inside functions so tests can monkeypatch them. Quota is read for
 workstation planning only (``WORKSTATION_READ``); the agent never calls it.
 
 An allowance is one named limit per region under a parent (the tenant, and

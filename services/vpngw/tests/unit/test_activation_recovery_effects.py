@@ -138,7 +138,7 @@ def test_native_handler_shares_repair_deadline_with_cloud_requests(tmp_path, mon
     )
     ports.data_plane.state_path = tmp_path / "state" / "data-plane.json"
     observed = []
-    operation = Mock()
+    operation = Mock(id="operation-deadline")
 
     def handler(_action):
         observed.append(vm_ha_request_kwargs())

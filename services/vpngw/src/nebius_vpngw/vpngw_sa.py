@@ -1,16 +1,20 @@
 from __future__ import annotations
 
-import json
 import os
 import re
-import subprocess
 import typing as t
 from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import Literal
 
-from .deploy.vm_ha_cloud import nebius_request_error_code_is
-from .nebius_pagination import collect_nebius_pages, nebius_resource_id
+from .deploy.vm_ha_cloud import (
+    VM_HA_EXACT_READ,
+    nebius_request_error_code_is,
+    wait_vm_ha_operation,
+)
+from .nebius import auth, iam
+from .nebius.client import NebiusClient
+from .nebius.mutations import MutationRequest, message_digest
 
 if t.TYPE_CHECKING:
     from .deploy.replacement_cloud import Cloud
@@ -20,10 +24,9 @@ Service Account management for Nebius VPNGW.
 
 This module ensures the exact dedicated Service Account, custom group,
 membership, and project permission used by an explicit ordinary ``apply --sa``
-or the product-managed VM-HA identity. It uses the generated IAM clients from
-the pinned Nebius SDK and obtains only a short-lived impersonated token from
-the installed Nebius CLI. Authorized-key enrollment remains owned by the
-VM-HA credential store.
+or the product-managed VM-HA identity. It uses the typed Nebius client and
+obtains only a short-lived impersonated token from the installed Nebius CLI.
+The VM-HA credential store owns authorized-key enrollment.
 """
 
 
@@ -33,7 +36,6 @@ VM-HA credential store.
 # covers the required Compute ownership and VPC allocation/route mutations.
 VM_HA_ROLE_ALLOWLIST = frozenset({"editor"})
 _SERVICE_ACCOUNT_DESCRIPTION = "Nebius VPNGW orchestrator"
-_IAM_PAGE_SIZE = 1000
 
 
 @dataclass(frozen=True)
@@ -53,15 +55,15 @@ class ServiceAccountTokenIdentity:
     service_account_name: str
 
 
-def _init_client(tenant_id: str | None, project_id: str | None, region_id: str | None):
-    """Initialize the SDK from the explicit token or renewable CLI profile."""
+def _init_client(
+    tenant_id: str | None, project_id: str | None, region_id: str | None
+) -> NebiusClient:
+    """Initialize the client from the explicit token or renewable CLI profile."""
 
     del tenant_id, project_id, region_id
     try:
-        from .nebius_auth import build_operator_sdk_client
-
         explicit_token = os.environ.get("NEBIUS_IAM_TOKEN") or None
-        return build_operator_sdk_client(explicit_token=explicit_token), True
+        return NebiusClient.for_operator(explicit_token=explicit_token)
     except Exception as error:  # pragma: no cover - runtime import/config guard
         raise RuntimeError(
             "Failed to initialize the Nebius SDK with operator credentials; refresh "
@@ -69,22 +71,10 @@ def _init_client(tenant_id: str | None, project_id: str | None, region_id: str |
         ) from error
 
 
-def _wait(value: t.Any) -> t.Any:
-    return value.wait() if hasattr(value, "wait") else value
-
-
-def _wait_operation(value: t.Any) -> t.Any:
-    """Wait for both the create request and its terminal long-running operation."""
-
-    operation = _wait(value)
-    from .deploy.vm_ha_cloud import wait_vm_ha_operation
-
+def _wait_operation(client: NebiusClient, request: MutationRequest) -> None:
+    """Resolve submission with SDK defaults, then apply the bounded HA wait."""
+    operation = client.cloud.operations.submit(request)
     wait_vm_ha_operation(operation)
-    return operation
-
-
-def _is_not_found_error(error: Exception) -> bool:
-    return nebius_request_error_code_is(error, "NOT_FOUND")
 
 
 def _is_already_exists_error(error: Exception) -> bool:
@@ -116,22 +106,6 @@ def _require_named_identity(
         if labels != dict(ownership_labels):
             raise RuntimeError(f"{kind} has foreign or incomplete ownership metadata")
     return resource_id
-
-
-def _iam_services(client: t.Any) -> tuple[t.Any, t.Any, t.Any, t.Any]:
-    from nebius.api.nebius.iam.v1 import (  # type: ignore
-        AccessPermitServiceClient,
-        GroupMembershipServiceClient,
-        GroupServiceClient,
-        ServiceAccountServiceClient,
-    )
-
-    return (
-        ServiceAccountServiceClient(client),
-        GroupServiceClient(client),
-        GroupMembershipServiceClient(client),
-        AccessPermitServiceClient(client),
-    )
 
 
 @dataclass(frozen=True)
@@ -176,8 +150,6 @@ def _read_named_resource(
     try:
         return reader()
     except Exception as error:
-        if nebius_request_error_code_is(error, "NOT_FOUND"):
-            return None
         raise RuntimeError(failure_message) from error
 
 
@@ -190,21 +162,20 @@ def inspect_vm_ha_service_account_identity(
     mode: Literal["create", "reuse", "resume"],
     expected_service_account_id: str | None,
     ownership_labels: t.Mapping[str, str],
-    client_factory: t.Callable[..., tuple[t.Any, bool]] = _init_client,
+    client_factory: t.Callable[..., NebiusClient] = _init_client,
 ) -> VMHAIAMReconciliationPlan:
     """Inspect the complete managed IAM graph without mutating it."""
 
     if mode not in {"create", "reuse", "resume"}:
         raise ValueError("managed VM-HA IAM inspection mode is invalid")
-    client, _ = client_factory(tenant_id, project_id, region_id)
+    client = client_factory(tenant_id, project_id, region_id)
     try:
-        service_accounts, groups, memberships, permits = _iam_services(client)
         service_account = _read_named_resource(
-            lambda: _get_service_account_by_name(service_accounts, project_id, sa_name),
+            lambda: client.cloud.iam.find_service_account(project_id, sa_name),
             failure_message="Failed to read the managed VM-HA Service Account",
         )
         group = _read_named_resource(
-            lambda: _get_group_by_name(groups, project_id, sa_name),
+            lambda: client.cloud.iam.find_group(project_id, sa_name),
             failure_message="Failed to read the managed VM-HA Service Account group",
         )
 
@@ -245,14 +216,14 @@ def inspect_vm_ha_service_account_identity(
         membership_action: Literal["create", "reuse"] = "create"
         permit_action: Literal["create", "reuse"] = "create"
         if group_id is not None:
-            member_ids = _list_group_member_ids(memberships, group_id)
+            member_ids = client.cloud.iam.list_group_member_ids(group_id)
             if member_ids:
                 if service_account_id is None or member_ids != (service_account_id,):
                     raise RuntimeError(
                         "managed VM-HA Service Account group has foreign or duplicate members"
                     )
                 membership_action = "reuse"
-            access_permits = _list_access_permits(permits, group_id)
+            access_permits = client.cloud.iam.list_access_permits(group_id)
             if access_permits:
                 if access_permits != ((project_id, "editor"),):
                     raise RuntimeError(
@@ -275,36 +246,22 @@ def inspect_vm_ha_service_account_identity(
             permit_action=permit_action,
         )
     finally:
-        _close_client(client)
-
-
-def _get_service_account_by_name(service: t.Any, project_id: str, name: str) -> t.Any:
-    from nebius.api.nebius.iam.v1 import GetServiceAccountByNameRequest  # type: ignore
-
-    return _wait(
-        service.get_by_name(GetServiceAccountByNameRequest(parent_id=project_id, name=name))
-    )
+        with suppress(Exception):
+            client.close()
 
 
 def _ensure_service_account(
-    service: t.Any,
+    client: NebiusClient,
     project_id: str,
     name: str,
     *,
     ownership_labels: t.Mapping[str, str] | None = None,
 ) -> str:
-    from nebius.api.nebius.common.v1 import ResourceMetadata  # type: ignore
-    from nebius.api.nebius.iam.v1 import (  # type: ignore
-        CreateServiceAccountRequest,
-        ServiceAccountSpec,
-    )
-
     try:
-        existing = _get_service_account_by_name(service, project_id, name)
+        existing = client.cloud.iam.find_service_account(project_id, name)
     except Exception as error:
-        if not _is_not_found_error(error):
-            raise RuntimeError("Failed to read the requested Service Account") from error
-    else:
+        raise RuntimeError("Failed to read the requested Service Account") from error
+    if existing is not None:
         return _require_named_identity(
             existing,
             kind="Service Account",
@@ -314,24 +271,19 @@ def _ensure_service_account(
         )
 
     try:
-        _wait_operation(
-            service.create(
-                CreateServiceAccountRequest(
-                    metadata=ResourceMetadata(
-                        parent_id=project_id,
-                        name=name,
-                        labels=dict(ownership_labels or {}),
-                    ),
-                    spec=ServiceAccountSpec(description=_SERVICE_ACCOUNT_DESCRIPTION),
-                )
-            )
+        request = iam.create_service_account_request(
+            project_id,
+            name,
+            labels=ownership_labels or {},
+            description=_SERVICE_ACCOUNT_DESCRIPTION,
         )
+        _wait_operation(client, request)
     except Exception as error:
         if not _is_already_exists_error(error):
             raise RuntimeError("Failed to create the requested Service Account") from error
 
     try:
-        current = _get_service_account_by_name(service, project_id, name)
+        current = client.cloud.iam.find_service_account(project_id, name)
     except Exception as error:
         raise RuntimeError("Created Service Account could not be reread") from error
     return _require_named_identity(
@@ -343,28 +295,18 @@ def _ensure_service_account(
     )
 
 
-def _get_group_by_name(service: t.Any, project_id: str, name: str) -> t.Any:
-    from nebius.api.nebius.iam.v1 import GetGroupByNameRequest  # type: ignore
-
-    return _wait(service.get_by_name(GetGroupByNameRequest(parent_id=project_id, name=name)))
-
-
 def _ensure_group(
-    service: t.Any,
+    client: NebiusClient,
     project_id: str,
     name: str,
     *,
     ownership_labels: t.Mapping[str, str] | None = None,
 ) -> str:
-    from nebius.api.nebius.common.v1 import ResourceMetadata  # type: ignore
-    from nebius.api.nebius.iam.v1 import CreateGroupRequest, GroupSpec  # type: ignore
-
     try:
-        existing = _get_group_by_name(service, project_id, name)
+        existing = client.cloud.iam.find_group(project_id, name)
     except Exception as error:
-        if not _is_not_found_error(error):
-            raise RuntimeError("Failed to read the dedicated Service Account group") from error
-    else:
+        raise RuntimeError("Failed to read the dedicated Service Account group") from error
+    if existing is not None:
         return _require_named_identity(
             existing,
             kind="Service Account group",
@@ -374,24 +316,14 @@ def _ensure_group(
         )
 
     try:
-        _wait_operation(
-            service.create(
-                CreateGroupRequest(
-                    metadata=ResourceMetadata(
-                        parent_id=project_id,
-                        name=name,
-                        labels=dict(ownership_labels or {}),
-                    ),
-                    spec=GroupSpec(),
-                )
-            )
-        )
+        request = iam.create_group_request(project_id, name, labels=ownership_labels or {})
+        _wait_operation(client, request)
     except Exception as error:
         if not _is_already_exists_error(error):
             raise RuntimeError("Failed to create the dedicated Service Account group") from error
 
     try:
-        current = _get_group_by_name(service, project_id, name)
+        current = client.cloud.iam.find_group(project_id, name)
     except Exception as error:
         raise RuntimeError("Created Service Account group could not be reread") from error
     return _require_named_identity(
@@ -403,128 +335,49 @@ def _ensure_group(
     )
 
 
-def _list_group_member_ids(service: t.Any, group_id: str) -> tuple[str, ...]:
-    from nebius.api.nebius.iam.v1 import ListGroupMembershipsRequest  # type: ignore
-
-    members: list[str] = []
-    memberships = collect_nebius_pages(
-        lambda page_token: service.list_members(
-            ListGroupMembershipsRequest(
-                parent_id=group_id,
-                page_size=_IAM_PAGE_SIZE,
-                page_token=page_token,
-            )
-        ),
-        context="Service account group membership",
-        items_field="memberships",
-        item_identity=nebius_resource_id,
-    )
-    for membership in memberships:
-        member_id = str(getattr(getattr(membership, "spec", None), "member_id", "") or "")
-        if not member_id:
-            raise RuntimeError("Service Account group contains a malformed membership")
-        members.append(member_id)
-    return tuple(members)
-
-
-def _ensure_exact_group_membership(service: t.Any, group_id: str, member_id: str) -> None:
-    from nebius.api.nebius.common.v1 import ResourceMetadata  # type: ignore
-    from nebius.api.nebius.iam.v1 import (  # type: ignore
-        CreateGroupMembershipRequest,
-        GroupMembershipSpec,
-    )
-
-    members = _list_group_member_ids(service, group_id)
+def _ensure_exact_group_membership(client: NebiusClient, group_id: str, member_id: str) -> None:
+    members = client.cloud.iam.list_group_member_ids(group_id)
     if members == (member_id,):
         return
     if members:
         raise RuntimeError("Dedicated Service Account group has foreign or duplicate members")
     try:
-        _wait_operation(
-            service.create(
-                CreateGroupMembershipRequest(
-                    metadata=ResourceMetadata(parent_id=group_id),
-                    spec=GroupMembershipSpec(member_id=member_id),
-                )
-            )
-        )
+        request = iam.create_membership_request(group_id, member_id)
+        _wait_operation(client, request)
     except Exception as error:
         if not _is_already_exists_error(error):
             raise RuntimeError("Failed to create the Service Account group membership") from error
-    if _list_group_member_ids(service, group_id) != (member_id,):
+    if client.cloud.iam.list_group_member_ids(group_id) != (member_id,):
         raise RuntimeError("Service Account group membership did not reread exactly")
 
 
-def _list_access_permits(service: t.Any, group_id: str) -> tuple[tuple[str, str], ...]:
-    from nebius.api.nebius.iam.v1 import ListAccessPermitRequest  # type: ignore
-
-    permits: list[tuple[str, str]] = []
-    items = collect_nebius_pages(
-        lambda page_token: service.list(
-            ListAccessPermitRequest(
-                parent_id=group_id,
-                page_size=_IAM_PAGE_SIZE,
-                page_token=page_token,
-            )
-        ),
-        context="Service account access permit",
-        item_identity=nebius_resource_id,
-    )
-    for permit in items:
-        spec = getattr(permit, "spec", None)
-        resource_id = str(getattr(spec, "resource_id", "") or "")
-        role = str(getattr(spec, "role", "") or "")
-        if not resource_id or not role:
-            raise RuntimeError("Dedicated Service Account group has a malformed access permit")
-        permits.append((resource_id, role))
-    return tuple(permits)
-
-
-def _ensure_exact_project_permit(service: t.Any, group_id: str, project_id: str) -> None:
-    from nebius.api.nebius.common.v1 import ResourceMetadata  # type: ignore
-    from nebius.api.nebius.iam.v1 import (  # type: ignore
-        AccessPermitSpec,
-        CreateAccessPermitRequest,
-    )
-
+def _ensure_exact_project_permit(client: NebiusClient, group_id: str, project_id: str) -> None:
     expected = ((project_id, "editor"),)
-    permits = _list_access_permits(service, group_id)
+    permits = client.cloud.iam.list_access_permits(group_id)
     if permits == expected:
         return
     if permits:
         raise RuntimeError("Dedicated Service Account group has unexpected access permits")
     try:
-        _wait_operation(
-            service.create(
-                CreateAccessPermitRequest(
-                    metadata=ResourceMetadata(parent_id=group_id),
-                    spec=AccessPermitSpec(resource_id=project_id, role="editor"),
-                )
-            )
-        )
+        request = iam.create_access_permit_request(group_id, project_id, role="editor")
+        _wait_operation(client, request)
     except Exception as error:
         if not _is_already_exists_error(error):
             raise RuntimeError("Failed to create the reviewed project access permit") from error
-    if _list_access_permits(service, group_id) != expected:
+    if client.cloud.iam.list_access_permits(group_id) != expected:
         raise RuntimeError("Reviewed project access permit did not reread exactly")
 
 
 def _reconcile_planned_service_account(
-    service: t.Any,
+    client: NebiusClient,
     plan: VMHAIAMReconciliationPlan,
     *,
     cloud: Cloud | None = None,
 ) -> str:
-    from nebius.api.nebius.common.v1 import ResourceMetadata  # type: ignore
-    from nebius.api.nebius.iam.v1 import (  # type: ignore
-        CreateServiceAccountRequest,
-        ServiceAccountSpec,
-    )
-
     completed = cloud.completed("service-account") if cloud is not None else None
     labels = dict(plan.ownership_labels)
     current = _read_named_resource(
-        lambda: _get_service_account_by_name(service, plan.project_id, plan.service_account_name),
+        lambda: client.cloud.iam.find_service_account(plan.project_id, plan.service_account_name),
         failure_message="Failed to reread the managed VM-HA Service Account",
     )
     if plan.service_account_action == "reuse" or completed is not None:
@@ -542,20 +395,18 @@ def _reconcile_planned_service_account(
         return resource_id
     if current is not None:
         raise RuntimeError("managed VM-HA Service Account appeared after approval")
-    request = CreateServiceAccountRequest(
-        metadata=ResourceMetadata(
-            parent_id=plan.project_id,
-            name=plan.service_account_name,
-            labels=labels,
-        ),
-        spec=ServiceAccountSpec(description=_SERVICE_ACCOUNT_DESCRIPTION),
+    request = iam.create_service_account_request(
+        plan.project_id,
+        plan.service_account_name,
+        labels=labels,
+        description=_SERVICE_ACCOUNT_DESCRIPTION,
     )
     if cloud is None:
-        _wait_operation(service.create(request))
+        _wait_operation(client, request)
     else:
-        completed = cloud.mutate("service-account", request, service.create)
+        completed = cloud.mutate("service-account", request)
     created = _read_named_resource(
-        lambda: _get_service_account_by_name(service, plan.project_id, plan.service_account_name),
+        lambda: client.cloud.iam.find_service_account(plan.project_id, plan.service_account_name),
         failure_message="Created managed VM-HA Service Account could not be reread",
     )
     if created is None:
@@ -573,18 +424,15 @@ def _reconcile_planned_service_account(
 
 
 def _reconcile_planned_group(
-    service: t.Any,
+    client: NebiusClient,
     plan: VMHAIAMReconciliationPlan,
     *,
     cloud: Cloud | None = None,
 ) -> str:
-    from nebius.api.nebius.common.v1 import ResourceMetadata  # type: ignore
-    from nebius.api.nebius.iam.v1 import CreateGroupRequest, GroupSpec  # type: ignore
-
     completed = cloud.completed("group") if cloud is not None else None
     labels = dict(plan.ownership_labels)
     current = _read_named_resource(
-        lambda: _get_group_by_name(service, plan.project_id, plan.service_account_name),
+        lambda: client.cloud.iam.find_group(plan.project_id, plan.service_account_name),
         failure_message="Failed to reread the managed VM-HA Service Account group",
     )
     if plan.group_action == "reuse" or completed is not None:
@@ -602,20 +450,13 @@ def _reconcile_planned_group(
         return resource_id
     if current is not None:
         raise RuntimeError("managed VM-HA Service Account group appeared after approval")
-    request = CreateGroupRequest(
-        metadata=ResourceMetadata(
-            parent_id=plan.project_id,
-            name=plan.service_account_name,
-            labels=labels,
-        ),
-        spec=GroupSpec(),
-    )
+    request = iam.create_group_request(plan.project_id, plan.service_account_name, labels=labels)
     if cloud is None:
-        _wait_operation(service.create(request))
+        _wait_operation(client, request)
     else:
-        completed = cloud.mutate("group", request, service.create)
+        completed = cloud.mutate("group", request)
     created = _read_named_resource(
-        lambda: _get_group_by_name(service, plan.project_id, plan.service_account_name),
+        lambda: client.cloud.iam.find_group(plan.project_id, plan.service_account_name),
         failure_message="Created managed VM-HA Service Account group could not be reread",
     )
     if created is None:
@@ -633,192 +474,85 @@ def _reconcile_planned_group(
 
 
 def _reconcile_planned_membership(
-    service: t.Any,
+    client: NebiusClient,
     plan: VMHAIAMReconciliationPlan,
     *,
     group_id: str,
     service_account_id: str,
     cloud: Cloud | None = None,
 ) -> None:
-    from nebius.api.nebius.common.v1 import ResourceMetadata  # type: ignore
-    from nebius.api.nebius.iam.v1 import (  # type: ignore
-        CreateGroupMembershipRequest,
-        GroupMembershipSpec,
-    )
-
+    request = iam.create_membership_request(group_id, service_account_id)
     completed = cloud.completed("membership") if cloud is not None else None
-    members = _list_group_member_ids(service, group_id)
+    members = client.cloud.iam.list_group_member_ids(group_id)
     if plan.membership_action == "reuse" or completed is not None:
         if members != (service_account_id,):
             raise RuntimeError("managed VM-HA group membership changed after approval")
         if completed is not None:
             _verify_created_iam_edge(
-                service, "GroupMembership", completed, group_id, {"member_id": service_account_id}
+                client.cloud.iam.get_group_membership(completed, policy=VM_HA_EXACT_READ),
+                group_id,
+                request.spec,
             )
         return
     if members:
         raise RuntimeError("managed VM-HA group membership appeared after approval")
-    request = CreateGroupMembershipRequest(
-        metadata=ResourceMetadata(parent_id=group_id),
-        spec=GroupMembershipSpec(member_id=service_account_id),
-    )
     if cloud is None:
-        _wait_operation(service.create(request))
+        _wait_operation(client, request)
     else:
-        completed = cloud.mutate("membership", request, service.create)
+        completed = cloud.mutate("membership", request)
         _verify_created_iam_edge(
-            service, "GroupMembership", completed, group_id, {"member_id": service_account_id}
+            client.cloud.iam.get_group_membership(completed, policy=VM_HA_EXACT_READ),
+            group_id,
+            request.spec,
         )
-    if _list_group_member_ids(service, group_id) != (service_account_id,):
+    if client.cloud.iam.list_group_member_ids(group_id) != (service_account_id,):
         raise RuntimeError("managed VM-HA group membership did not reread exactly")
 
 
 def _reconcile_planned_permit(
-    service: t.Any,
+    client: NebiusClient,
     plan: VMHAIAMReconciliationPlan,
     *,
     group_id: str,
     cloud: Cloud | None = None,
 ) -> None:
-    from nebius.api.nebius.common.v1 import ResourceMetadata  # type: ignore
-    from nebius.api.nebius.iam.v1 import (  # type: ignore
-        AccessPermitSpec,
-        CreateAccessPermitRequest,
-    )
-
+    request = iam.create_access_permit_request(group_id, plan.project_id, role="editor")
     completed = cloud.completed("permit") if cloud is not None else None
     expected = ((plan.project_id, "editor"),)
-    permits = _list_access_permits(service, group_id)
+    permits = client.cloud.iam.list_access_permits(group_id)
     if plan.permit_action == "reuse" or completed is not None:
         if permits != expected:
             raise RuntimeError("managed VM-HA project access permit changed after approval")
         if completed is not None:
             _verify_created_iam_edge(
-                service,
-                "AccessPermit",
-                completed,
+                client.cloud.iam.get_access_permit(completed, policy=VM_HA_EXACT_READ),
                 group_id,
-                {"resource_id": plan.project_id, "role": "editor"},
+                request.spec,
             )
         return
     if permits:
         raise RuntimeError("managed VM-HA project access permit appeared after approval")
-    request = CreateAccessPermitRequest(
-        metadata=ResourceMetadata(parent_id=group_id),
-        spec=AccessPermitSpec(resource_id=plan.project_id, role="editor"),
-    )
     if cloud is None:
-        _wait_operation(service.create(request))
+        _wait_operation(client, request)
     else:
-        completed = cloud.mutate("permit", request, service.create)
+        completed = cloud.mutate("permit", request)
         _verify_created_iam_edge(
-            service,
-            "AccessPermit",
-            completed,
+            client.cloud.iam.get_access_permit(completed, policy=VM_HA_EXACT_READ),
             group_id,
-            {"resource_id": plan.project_id, "role": "editor"},
+            request.spec,
         )
-    if _list_access_permits(service, group_id) != expected:
+    if client.cloud.iam.list_access_permits(group_id) != expected:
         raise RuntimeError("managed VM-HA project access permit did not reread exactly")
 
 
 def _verify_created_iam_edge(
-    service: t.Any, kind: str, identifier: str, parent: str, expected: dict
+    observed: t.Any, parent: str, expected_spec: t.Any
 ) -> None:
     """A matching grant alone cannot adopt a replaced membership or permit."""
-    import nebius.api.nebius.iam.v1 as iam
-
-    from .deploy.replacement_cloud import message_digest
-    from .deploy.vm_ha_cloud import vm_ha_request_kwargs
-
-    observed = service.get(
-        getattr(iam, "Get" + kind + "Request")(id=identifier), **vm_ha_request_kwargs()
-    ).wait()
-    if (
-        observed.metadata.id != identifier
-        or observed.metadata.parent_id != parent
-        or message_digest(observed.spec) != message_digest(getattr(iam, kind + "Spec")(**expected))
+    if observed.metadata.parent_id != parent or message_digest(observed.spec) != message_digest(
+        expected_spec
     ):
         raise RuntimeError("Created IAM edge differs from its exact operation receipt")
-
-
-def _close_client(client: t.Any) -> None:
-    close = getattr(client, "sync_close", None)
-    if callable(close):
-        with suppress(Exception):
-            close()
-
-
-def _parse_access_token(stdout: str) -> str | None:
-    token: t.Any = None
-    try:
-        payload = json.loads(stdout)
-    except (json.JSONDecodeError, TypeError):
-        payload = None
-    if isinstance(payload, dict):
-        token = payload.get("access_token") or payload.get("token")
-    elif isinstance(payload, str):
-        token = payload
-    elif payload is None:
-        token = stdout.strip()
-    if not isinstance(token, str):
-        return None
-    token = token.strip()
-    if not token or len(token) > 65536 or re.search(r"\s", token):
-        return None
-    return token
-
-
-def _cli_access_token(
-    *,
-    timeout_seconds: int,
-    service_account_id: str | None = None,
-    ignore_ambient_token: bool = False,
-    no_browser: bool = False,
-    process_timeout_seconds: float | None = None,
-) -> str | None:
-    command = ["nebius"]
-    if service_account_id is not None:
-        command.extend(["--impersonate-service-account-id", service_account_id])
-    if service_account_id is not None or no_browser:
-        command.append("--no-browser")
-    command.extend(
-        [
-            "--format",
-            "json",
-            "--no-progress",
-            "--auth-timeout",
-            f"{timeout_seconds}s",
-            "--timeout",
-            f"{timeout_seconds}s",
-            "--retries",
-            "1",
-            "iam",
-            "get-access-token",
-        ]
-    )
-    try:
-        cli_environment = None
-        if ignore_ambient_token:
-            cli_environment = os.environ.copy()
-            cli_environment.pop("NEBIUS_IAM_TOKEN", None)
-        result = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            timeout=(
-                process_timeout_seconds
-                if process_timeout_seconds is not None
-                else timeout_seconds + 5
-            ),
-            check=False,
-            env=cli_environment,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    if result.returncode != 0:
-        return None
-    return _parse_access_token(result.stdout)
 
 
 def inspect_service_account_and_token(
@@ -844,7 +578,7 @@ def inspect_service_account_and_token(
         client_factory=_init_client,
     )
     assert plan.service_account_id is not None
-    token = _cli_access_token(timeout_seconds=60, service_account_id=plan.service_account_id)
+    token = auth._cli_access_token(timeout_seconds=60, service_account_id=plan.service_account_id)
     if token is None:
         raise RuntimeError("Nebius CLI could not obtain an impersonated Service Account token")
     return token
@@ -892,7 +626,7 @@ def ensure_service_account_identity(
     role_ids: tuple[str, ...] = ("editor",),
     ownership_labels: t.Mapping[str, str] | None = None,
     reconciliation_plan: VMHAIAMReconciliationPlan | None = None,
-    cloud_factory: t.Callable[[t.Any], Cloud] | None = None,
+    cloud_factory: t.Callable[[NebiusClient], Cloud] | None = None,
 ) -> ServiceAccountIdentity:
     """Ensure the exact selected IAM identity without requesting a token."""
 
@@ -910,52 +644,52 @@ def ensure_service_account_identity(
     ):
         raise ValueError("managed VM-HA IAM plan does not match this apply")
 
-    client, _ = _init_client(tenant_id, project_id, region_id)
+    client = _init_client(tenant_id, project_id, region_id)
     try:
         if cloud_factory is not None and reconciliation_plan is None:
             raise ValueError("Journaled IAM effects require an exact reconciliation plan")
         cloud = cloud_factory(client) if cloud_factory is not None else None
-        service_accounts, groups, memberships, permits = _iam_services(client)
         if reconciliation_plan is None:
             service_account_id = _ensure_service_account(
-                service_accounts,
+                client,
                 project_id,
                 sa_name,
                 ownership_labels=ownership_labels,
             )
             group_id = _ensure_group(
-                groups,
+                client,
                 project_id,
                 sa_name,
                 ownership_labels=ownership_labels,
             )
-            _ensure_exact_group_membership(memberships, group_id, service_account_id)
-            _ensure_exact_project_permit(permits, group_id, project_id)
+            _ensure_exact_group_membership(client, group_id, service_account_id)
+            _ensure_exact_project_permit(client, group_id, project_id)
         else:
             service_account_id = _reconcile_planned_service_account(
-                service_accounts, reconciliation_plan, cloud=cloud
+                client, reconciliation_plan, cloud=cloud
             )
-            group_id = _reconcile_planned_group(groups, reconciliation_plan, cloud=cloud)
+            group_id = _reconcile_planned_group(client, reconciliation_plan, cloud=cloud)
             _reconcile_planned_membership(
-                memberships,
+                client,
                 reconciliation_plan,
                 group_id=group_id,
                 service_account_id=service_account_id,
                 cloud=cloud,
             )
             _reconcile_planned_permit(
-                permits,
+                client,
                 reconciliation_plan,
                 group_id=group_id,
                 cloud=cloud,
             )
             if cloud is not None and (
-                _list_group_member_ids(memberships, group_id) != (service_account_id,)
-                or _list_access_permits(permits, group_id) != ((project_id, "editor"),)
+                client.cloud.iam.list_group_member_ids(group_id) != (service_account_id,)
+                or client.cloud.iam.list_access_permits(group_id) != ((project_id, "editor"),)
             ):
                 raise RuntimeError("Dedicated IAM group changed after permission verification")
     finally:
-        _close_client(client)
+        with suppress(Exception):
+            client.close()
 
     return ServiceAccountIdentity(service_account_id=service_account_id, service_account_name=sa_name)
 
@@ -969,7 +703,7 @@ def ensure_service_account_identity_and_token(
     role_ids: tuple[str, ...] = ("editor",),
     ownership_labels: t.Mapping[str, str] | None = None,
     reconciliation_plan: VMHAIAMReconciliationPlan | None = None,
-    cloud_factory: t.Callable[[t.Any], Cloud] | None = None,
+    cloud_factory: t.Callable[[NebiusClient], Cloud] | None = None,
 ) -> ServiceAccountTokenIdentity:
     """Issue an ephemeral token only for an explicitly selected token workflow."""
     identity = ensure_service_account_identity(
@@ -979,7 +713,7 @@ def ensure_service_account_identity_and_token(
     )
     service_account_id = identity.service_account_id
 
-    token = _cli_access_token(
+    token = auth._cli_access_token(
         timeout_seconds=60,
         service_account_id=service_account_id,
     )
@@ -1029,7 +763,7 @@ def ensure_vm_ha_service_account_identity(
     verified_role_ids: tuple[str, ...],
     ownership_labels: t.Mapping[str, str] | None = None,
     reconciliation_plan: VMHAIAMReconciliationPlan | None = None,
-    cloud_factory: t.Callable[[t.Any], Cloud] | None = None,
+    cloud_factory: t.Callable[[NebiusClient], Cloud] | None = None,
 ) -> ServiceAccountIdentity:
     """Provision and return the exact reviewed VM-HA service account identity."""
 
@@ -1051,68 +785,3 @@ def ensure_vm_ha_service_account_identity(
         reconciliation_plan=reconciliation_plan,
         **({"cloud_factory": cloud_factory} if cloud_factory is not None else {}),
     )
-
-
-def get_cli_token() -> str | None:
-    """Attempt to read an IAM token from Nebius CLI config via SDK's Config reader.
-
-    Returns a token string if discoverable, else None.
-    """
-    try:
-        from nebius.aio.cli_config import Config  # type: ignore
-    except Exception:
-        return None
-
-    try:
-        cfg = Config(no_parent_id=True)
-    except Exception:
-        return None
-
-    # Try common attribute/method names defensively
-    try:
-        if hasattr(cfg, "token"):
-            tok = cfg.token
-            if callable(tok):
-                tok = tok()  # type: ignore[call-arg]
-            return tok  # type: ignore[return-value]
-    except Exception:
-        pass
-    try:
-        if hasattr(cfg, "access_token"):
-            at = cfg.access_token
-            if callable(at):
-                at = at()  # type: ignore[call-arg]
-            return at  # type: ignore[return-value]
-    except Exception:
-        pass
-    # Some configs expose a dict-like interface
-    try:
-        tok = getattr(cfg, "get", None)
-        if callable(tok):
-            val = tok("token")  # type: ignore[call-arg]
-            if val:
-                return val
-    except Exception:
-        pass
-    return None
-
-
-def ensure_cli_access_token(timeout_seconds: int = 60) -> str | None:
-    """Obtain an IAM access token using Nebius CLI config.
-
-    Order:
-    1) Try the SDK Config reader (fast path).
-    2) Invoke the supported Nebius CLI access-token command.
-
-    Args:
-        timeout_seconds: Maximum time to wait for authentication (default: 60s)
-
-    Returns:
-        Token string if successful, None if auth fails or times out
-    """
-    # 1) Config reader fast path
-    tok = get_cli_token()
-    if tok:
-        return tok
-
-    return _cli_access_token(timeout_seconds=timeout_seconds)

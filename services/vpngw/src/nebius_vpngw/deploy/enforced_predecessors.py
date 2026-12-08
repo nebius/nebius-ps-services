@@ -10,9 +10,11 @@ from __future__ import annotations
 from copy import deepcopy
 
 from ..apply_approval import digest
+from ..nebius.vpc import get_route
 from .ordinary_route_conversion import copy_inventory, slot, table_label
 from .ordinary_route_ownership import snapshot
 from .ordinary_route_policy import Policy, prefix
+from .vm_ha_cloud import VM_HA_EXACT_READ
 
 
 def validate(records: dict) -> None:
@@ -159,15 +161,9 @@ def committed(plan: dict, operations: dict) -> dict:
 
 def verify_restoration(sdk, plan: dict) -> None:
     """Read only original route identities; names never confer authority."""
-    from nebius.api.nebius.vpc.v1 import GetRouteRequest, RouteServiceClient
 
-    from .vm_ha_cloud import vm_ha_request_kwargs
 
     for expected in plan.get("enforced_restoration_evidence", {}).values():
-        actual = (
-            RouteServiceClient(sdk)
-            .get(GetRouteRequest(id=expected["id"]), **vm_ha_request_kwargs())
-            .wait()
-        )
+        actual = get_route(sdk, route_id=expected["id"], policy=VM_HA_EXACT_READ)
         if snapshot(actual) != expected:
             raise RuntimeError("Displaced predecessor changed; restoration is not authorized")

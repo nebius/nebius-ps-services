@@ -83,7 +83,7 @@ from nebius_vpngw.deploy.ssh_push import (
     VMHAAgentArtifactProblem,
 )
 from nebius_vpngw.deploy.vm_ha_lifecycle import VMHALifecycleStatus
-from nebius_vpngw.nebius_auth import NebiusCLIAuthenticationError
+from nebius_vpngw.nebius.auth import NebiusCLIAuthenticationError, VMHACredentialIdentityError
 from nebius_vpngw.vm_ha_command import (
     VMHACommandClassification,
     VMHACommandHealth,
@@ -91,7 +91,6 @@ from nebius_vpngw.vm_ha_command import (
     VMHACommandOutcome,
     VMHACommandResult,
 )
-from nebius_vpngw.vm_ha_credentials import VMHACredentialIdentityError
 
 
 @pytest.fixture(autouse=True)

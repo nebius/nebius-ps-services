@@ -6,21 +6,20 @@ import time
 
 from .. import cli
 from ..agent.vm_ha.progress import planned_request_fingerprint
+from ..nebius.services import CloudServices
 from .replacement import Journal, digest
 from .replacement_cloud import Cloud
 from .replacement_ha_runtime import Runtime
 from .vm_ha_cloud import (
+    VM_HA_EXACT_READ,
     AllocationOwner,
     ClusterCloudObservation,
     allocation_observation,
     compute_observation,
-    vm_ha_request_kwargs,
 )
 
 
 def promote(ports, journal: Journal, *, effect_id: str) -> None:
-    from nebius.api.nebius.vpc.v1 import AllocationServiceClient, GetAllocationRequest
-
     tx = journal.state["transaction"]
     record = tx["results"].setdefault(
         "ha-promotion", {"effect_id": effect_id, "intent_at": time.time()}
@@ -90,12 +89,9 @@ def promote(ports, journal: Journal, *, effect_id: str) -> None:
                 for member in members
             }
             by_role = {member.role: member for member in members}
-            allocation = (
-                AllocationServiceClient(ports.sdk)
-                .get(
-                    GetAllocationRequest(id=binding.shared_allocation_id), **vm_ha_request_kwargs()
-                )
-                .wait()
+            allocation = CloudServices.over(ports.sdk).vpc.get_allocation(
+                allocation_id=binding.shared_allocation_id,
+                policy=VM_HA_EXACT_READ,
             )
             return ClusterCloudObservation(
                 allocation_observation(binding.shared_allocation_id, allocation),

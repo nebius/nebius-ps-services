@@ -411,7 +411,7 @@ def test_ha_apply_failures_publish_once_with_selectors_and_repair(
     from nebius_vpngw.dependency_scope import DependencyFailure
     from nebius_vpngw.deploy import pair_phases
     from nebius_vpngw.deploy.apply_diagnostics import PreparationBlocked
-    from nebius_vpngw.nebius_auth import NebiusCLIAuthenticationError
+    from nebius_vpngw.nebius.auth import NebiusCLIAuthenticationError
 
     _source, target = conversion_files
     error, code = {

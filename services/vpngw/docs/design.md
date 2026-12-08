@@ -4661,7 +4661,7 @@ false status, and the focused and repository quality gates pass.
 
 #### Implementation Evidence
 
-- `nebius_pagination.py` owns one bounded synchronous collector for SDK
+- `nebius/pagination.py` owns one bounded synchronous collector for SDK
   waitables and immediate responses. It validates item and token shape,
   buffers complete tuples, rejects token cycles, page-bound exhaustion, and
   duplicate stable identities, and exposes only a fixed safe-context error.
@@ -15385,9 +15385,8 @@ others, each gateway mode therefore fails differently.
 The package `nebius_vpngw.nebius` owns every Nebius API call. `policy.py` holds the
 per-request timeout constants and `ReadPolicy`. `vpc.py` holds exact single-object
 reads, exact-name lookups and the gateway-network resolver. `errors.py` holds typed
-read errors and the NOT_FOUND classifier. The package imports only the SDK and
-`nebius_pagination`; it never imports deploy, agent or CLI modules, so all three
-can use it. SDK imports are absolute and made at call time. Because the package
+read errors and the NOT_FOUND classifier. `pagination.py` collects complete
+inventories. The package has no dependency on deploy, agent or CLI modules. SDK imports are absolute and made at call time. Because the package
 name matches the SDK's top-level name, no entry point may put
 `src/nebius_vpngw/` on `sys.path`.
 
@@ -15874,10 +15873,10 @@ inventory, `list-routes-local`, provisioning inventory and the support bundle re
 the VPC through it. Cross-project opt-in uses one route table per managed subnet
 (4a); project-only paths retain the safe behavior described above. Workload
 subnets in explicitly configured projects are selected in every mode behind
-operator admission and a release-capability gate (4b). A source-audit test refuses a VPC read request built
-outside the package, except allowlisted files that each name the REQ-049 stage that
-moves them. VM-HA approvals bind `vm_ha_approval_view`, which leaves out the live
-owner's BGP churn and retained-table rows.
+operator admission and a release-capability gate (4b). The source audit covers all
+feature modules. The support bundle calls the package for one route evidence page
+and emits `source-limit` when the response has a continuation token. VM-HA approvals bind
+`vm_ha_approval_view`, which leaves out the live owner's BGP churn and retained-table rows.
 
 #### Verification Evidence
 

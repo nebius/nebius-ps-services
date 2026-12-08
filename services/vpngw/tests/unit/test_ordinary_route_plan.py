@@ -67,6 +67,7 @@ def world(tmp_path, monkeypatch):
                 id="operation-" + str(len(state.effects)),
                 resource_id=identifier,
                 request=request,
+                done=lambda: True,
                 successful=lambda: True,
                 sync_wait=lambda **kwargs: None,
             )

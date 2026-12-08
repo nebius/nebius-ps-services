@@ -24,6 +24,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, cast
 
+from ..nebius.identities import CloudOperationId
+
 LIFECYCLE_SCHEMA_V2 = "nebius-vpngw/vm-ha-lifecycle-v2"
 LIFECYCLE_SCHEMA_V3 = "nebius-vpngw/vm-ha-lifecycle-v3"
 LIFECYCLE_SCHEMA = "nebius-vpngw/vm-ha-lifecycle-v4"
@@ -1060,13 +1062,14 @@ class VMHAMigrationTransaction:
             self.accepted_cloud_operation_effect,
             self.accepted_cloud_operation_id,
         )
+        if self.accepted_cloud_operation_id is not None:
+            CloudOperationId(self.accepted_cloud_operation_id)
         if (operation_fields[0] is None) != (operation_fields[1] is None):
             raise ValueError("VM-HA lifecycle accepted cloud operation is incomplete")
         if self.accepted_cloud_operation_effect is not None:
             if (
                 self.pending_effect != self.accepted_cloud_operation_effect
                 or not _IDENTIFIER.fullmatch(self.accepted_cloud_operation_effect)
-                or not _IDENTIFIER.fullmatch(self.accepted_cloud_operation_id or "")
             ):
                 raise ValueError("VM-HA lifecycle accepted cloud operation is invalid")
 
@@ -1167,7 +1170,6 @@ class VMHAMigrationTransaction:
             "predecessor_sha256",
             "v2_predecessor_sha256",
             "accepted_cloud_operation_effect",
-            "accepted_cloud_operation_id",
         ):
             if (
                 field in value

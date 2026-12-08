@@ -14,6 +14,7 @@ import grpc
 import pytest
 from nebius.aio.service_error import RequestError, RequestStatusExtended
 from nebius.api.nebius.vpc import v1 as vpc_v1
+from nebius.api.nebius.vpc.v1 import route_pb2
 
 from nebius_vpngw.nebius import vpc
 from nebius_vpngw.nebius.errors import (
@@ -23,8 +24,8 @@ from nebius_vpngw.nebius.errors import (
     nebius_request_error_code,
     nebius_request_error_code_is,
 )
+from nebius_vpngw.nebius.pagination import NebiusPaginationError
 from nebius_vpngw.nebius.policy import WORKSTATION_READ, ReadPolicy
-from nebius_vpngw.nebius_pagination import NebiusPaginationError
 
 PROJECT = "project-test"
 SDK = object()
@@ -367,7 +368,9 @@ def test_list_networks_pagination_failure_propagates_without_partial_result(lab:
         vpc.list_networks(SDK, project_id=PROJECT)
 
 
-def test_list_policy_kwargs_are_recomputed_for_every_page(lab: Lab) -> None:
+def test_list_policy_kwargs_are_recomputed_for_every_page(
+    lab: Lab, monkeypatch: pytest.MonkeyPatch
+) -> None:
     clock = [0.0]
 
     def remaining_timeout() -> dict[str, Any]:
@@ -384,11 +387,11 @@ def test_list_policy_kwargs_are_recomputed_for_every_page(lab: Lab) -> None:
         "list", page(net("n1", "a"), token="t1"), page(net("n2", "b"), token="t2"), page()
     )
 
-    vpc.list_in_project(
-        service,
-        vpc_v1.ListNetworksRequest,
+    monkeypatch.setattr(vpc_v1, "NetworkServiceClient", lambda _sdk: service)
+
+    vpc.list_networks(
+        SDK,
         project_id=PROJECT,
-        context="Network",
         policy=ReadPolicy(request_kwargs=remaining_timeout),
     )
 
@@ -1267,6 +1270,19 @@ def test_list_subnets_on_default_context_is_subnet(lab: Lab) -> None:
         vpc.list_subnets_on(SDK, network_id="net-1")
 
 
+def test_route_evidence_page_returns_only_the_first_page_with_its_token(lab: Lab) -> None:
+    first = page(route("r1", "table-1"), token="next")
+    lab.route.script("list", first, page(route("r2", "table-1")))
+
+    result = vpc.route_evidence_page(SDK, route_table_id="table-1", policy=BOUNDED)
+
+    assert result.response is first
+    assert result.next_page_token == "next"
+    assert result.truncated
+    assert lab.sequence() == [_route_page_read("")]
+    assert lab.call_kwargs() == [BOUNDED_KWARGS]
+
+
 def test_list_routes_in_collects_every_page_of_only_the_requested_table(lab: Lab) -> None:
     lab.route.script(
         "list",
@@ -1754,10 +1770,7 @@ def test_observation_route_table_isolated_for_makes_no_reads(lab: Lab) -> None:
 @pytest.mark.parametrize(
     ("route_", "expected"),
     [
-        (vpc_v1.Route(status=vpc_v1.RouteStatus(type=vpc_v1.RouteStatus.Type.REDISTRIBUTED)), True),
-        (SimpleNamespace(status=SimpleNamespace(type=vpc_v1.RouteStatus.Type.REDISTRIBUTED)), True),
         (SimpleNamespace(status=SimpleNamespace(type=2)), True),
-        (vpc_v1.Route(status=vpc_v1.RouteStatus(type=vpc_v1.RouteStatus.Type.STATIC)), False),
         (vpc_v1.Route(status=vpc_v1.RouteStatus()), False),
         (vpc_v1.Route(), False),
         (SimpleNamespace(), False),
@@ -1769,10 +1782,7 @@ def test_observation_route_table_isolated_for_makes_no_reads(lab: Lab) -> None:
         (SimpleNamespace(status=SimpleNamespace(type=True)), False),
     ],
     ids=[
-        "sdk-redistributed",
-        "enum-redistributed",
         "wire-value-redistributed",
-        "sdk-static",
         "sdk-unspecified",
         "sdk-default-status",
         "no-status",
@@ -1786,6 +1796,58 @@ def test_observation_route_table_isolated_for_makes_no_reads(lab: Lab) -> None:
 )
 def test_route_is_redistributed_reads_the_type_defensively(route_: Any, expected: bool) -> None:
     assert vpc.route_is_redistributed(route_) is expected
+
+
+@pytest.mark.parametrize(
+    ("type_wire", "expected"),
+    [
+        (b"", False),
+        (b"\x18\x00", False),
+        (b"\x18\x01", False),
+        (b"\x18\x02", True),
+        (b"\x18\x07", False),
+        (b"\x1a\x01\x02", False),
+        (b"\x20\x02", False),
+        (b"\x18\x02\x18\x01", False),
+        (b"\x18\x01\x18\x02", True),
+    ],
+    ids=[
+        "absent",
+        "unspecified",
+        "static",
+        "redistributed",
+        "future-enum",
+        "different-wire-type",
+        "different-field-number",
+        "static-overrides-redistributed",
+        "redistributed-overrides-static",
+    ],
+)
+def test_route_type_classifies_the_same_wire_across_sdk_versions(
+    type_wire: bytes, expected: bool
+) -> None:
+    # Route.status is an embedded message in field 3. Keep the status present
+    # even when the type is absent by including field 1, state=10.
+    status_wire = b"\x08\x0a" + type_wire
+    route_wire = b"\x1a" + bytes([len(status_wire)]) + status_wire
+    route = vpc_v1.Route(route_pb2.Route.FromString(route_wire))
+
+    assert vpc.route_is_redistributed(route) is expected
+
+
+def test_route_type_matches_the_generated_enum_and_descriptor() -> None:
+    field = route_pb2.RouteStatus.DESCRIPTOR.fields_by_name.get("type")
+    if field is None:
+        pytest.skip("the floor SDK does not declare the RouteStatus.type field")
+
+    assert field.number == vpc._ROUTE_STATUS_TYPE_FIELD
+    assert field.enum_type.values_by_name["REDISTRIBUTED"].number == vpc._ROUTE_STATUS_REDISTRIBUTED
+
+    redistributed = vpc_v1.RouteStatus.Type.REDISTRIBUTED
+    static = vpc_v1.RouteStatus.Type.STATIC
+    assert vpc.route_is_redistributed(vpc_v1.Route(status=vpc_v1.RouteStatus(type=redistributed)))
+    assert vpc.route_is_redistributed(SimpleNamespace(status=SimpleNamespace(type=redistributed)))
+    assert not vpc.route_is_redistributed(vpc_v1.Route(status=vpc_v1.RouteStatus(type=static)))
 
 
 # --- R4: an expired caller deadline is not a read failure --------------------------
