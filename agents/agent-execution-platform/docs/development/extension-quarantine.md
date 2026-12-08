@@ -10,6 +10,12 @@ An upload stores inert bytes. It does not extract, inspect, validate, install or
 execute an extension. Even a ZIP containing an unsafe path remains quarantined
 and must pass the separate package-validation owner before further use.
 
+The [inert installation owner](extension-installation.md) consumes an exact upload
+receipt with a separate external manifest. Its durable scoped references retain
+the uploaded version through validation and disablement; removal releases only
+its own reference after actual work is quiet. An upload by itself still performs
+none of these transitions.
+
 ## Project browser upload
 
 The scoped Agent Execution view exposes **Upload an extension ZIP** for an

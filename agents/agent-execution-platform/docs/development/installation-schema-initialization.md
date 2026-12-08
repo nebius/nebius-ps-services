@@ -50,10 +50,10 @@ partial, different or restored state remains unresolved for separately selected
 recovery. A local success receipt is never accepted as authority.
 
 The create transaction checks the migration role and database owner, takes the
-foundation migration advisory lock, requires schema absence, and runs all 53
+foundation migration advisory lock, requires schema absence, and runs all 54
 canonical application migrations. It writes the exact version/checksum pairs
 and singleton provenance in the same transaction. Fresh schema postconditions
-version 3 grant the runtime role SELECT only on ledger `version`, checksum
+version 4 grant the runtime role SELECT only on ledger `version`, checksum
 `version`/`checksum`, schema-origin `singleton`/`origin`, and platform
 `original_installation` and `mutation_seal`. Existing authentication column grants
 remain unchanged. The nullable seal and exact source-mutation guards enforce the
@@ -63,6 +63,14 @@ Runtime receives no table-wide metadata privilege, metadata mutation, DDL or
 grant option; PUBLIC remains excluded. Mutation triggers preserve the records.
 Historical migrations 1–53 are unchanged. Earlier projections are rejected;
 this operation does not upgrade, backfill or adopt existing databases.
+
+Migration 54 adds the inert extension installation and validation records.
+Fresh-schema checks also require their six forced-RLS tables, exact guard and
+deferred consistency functions and triggers, and narrow runtime privileges.
+The runtime cannot write the upload reference flag directly; the live installation
+references derive it. These checks preserve the schema boundary without granting
+extension activation or execution authority. See
+[extension installation](extension-installation.md) for the selected lifecycle.
 
 A separate child must read back the exact migration ledger, all checksums and
 provenance, with fixed catalog predicates. The lifecycle then publishes complete

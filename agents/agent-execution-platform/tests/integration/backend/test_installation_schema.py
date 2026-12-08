@@ -80,6 +80,11 @@ def test_pristine_schema_allows_anchor_preflight(schema, tmp_path):
         "drain_guard_disabled",
         "drain_guard_body",
         "drain_version_body",
+        "extension_consistency_disabled",
+        "extension_reference_write",
+        "extension_guard_body",
+        "extension_consistency_body",
+        "extension_public_function",
     ],
 )
 def test_schema_catalog_drift_blocks_anchor(schema, tmp_path, fault):
@@ -113,7 +118,7 @@ def test_schema_catalog_drift_blocks_anchor(schema, tmp_path, fault):
             )
         elif fault == "extra_ledger":
             ledger = sql.Identifier(*payload["binding"]["migration_ledger"].split("."))
-            connection.execute(sql.SQL("INSERT INTO {} (version) VALUES (54)").format(ledger))
+            connection.execute(sql.SQL("INSERT INTO {} (version) VALUES (55)").format(ledger))
         elif fault in {"missing_checksum", "checksum_mismatch"}:
             connection.execute(
                 "ALTER TABLE aep.application_migration_checksums DISABLE TRIGGER immutable_schema_origin"
@@ -177,6 +182,31 @@ def test_schema_catalog_drift_blocks_anchor(schema, tmp_path, fault):
         elif fault == "drain_version_body":
             connection.execute(
                 "CREATE OR REPLACE FUNCTION aep.local_journal_object_version(value jsonb, expected_key text) RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS 'SELECT true'"
+            )
+        elif fault == "extension_consistency_disabled":
+            connection.execute(
+                "ALTER TABLE aep.extension_installation_heads DISABLE TRIGGER installation_consistency"
+            )
+        elif fault == "extension_reference_write":
+            connection.execute(
+                sql.SQL("GRANT UPDATE(referenced) ON aep.extension_uploads TO {}").format(
+                    sql.Identifier(payload["binding"]["runtime_role"])
+                )
+            )
+        elif fault in {"extension_guard_body", "extension_consistency_body"}:
+            name = (
+                "extension_installation_guard"
+                if fault == "extension_guard_body"
+                else "extension_installation_consistency"
+            )
+            connection.execute(
+                sql.SQL(
+                    "CREATE OR REPLACE FUNCTION aep.{}() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS 'BEGIN RETURN NEW; END;'"
+                ).format(sql.Identifier(name))
+            )
+        elif fault == "extension_public_function":
+            connection.execute(
+                "GRANT EXECUTE ON FUNCTION aep.extension_reference_derive() TO PUBLIC"
             )
         else:
             assert fault == "public_schema_grant"

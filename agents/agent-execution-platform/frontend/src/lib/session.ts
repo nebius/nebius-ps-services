@@ -24,6 +24,7 @@ export type {
   WorkspacePublication,
   ProjectLifecycleAttempt,
   TenantRoleAttempt,
+  ExtensionAttempt,
 } from "./session-outcomes";
 
 export class ContractMismatchError extends Error {
@@ -601,6 +602,33 @@ export function createSessionClient(
     resolveTenantRole(operation: symbol) {
       outcomes.resolveTenantRole(operation);
       notifyCreates();
+    },
+    extensionAccessEpoch: () => epoch,
+    hasExtensionAccess(
+      expected: SessionView,
+      project: string,
+      permission?:
+        "project.tools.read" | "project.tools.install" | "project.tools.manage",
+    ): boolean {
+      const access = current?.project_permissions;
+      return (
+        current?.access_state === "active" &&
+        current.principal_id === expected.principal_id &&
+        current.tenant_id === expected.tenant_id &&
+        current.authorization_revision === expected.authorization_revision &&
+        access?.application_project_id === project &&
+        access.authorization_revision ===
+          expected.project_permissions?.authorization_revision &&
+        (permission
+          ? access.permissions.includes(permission)
+          : access.permissions.some((right) =>
+              [
+                "project.tools.read",
+                "project.tools.install",
+                "project.tools.manage",
+              ].includes(right),
+            ))
+      );
     },
     async query<T = unknown>(
       key: readonly unknown[],

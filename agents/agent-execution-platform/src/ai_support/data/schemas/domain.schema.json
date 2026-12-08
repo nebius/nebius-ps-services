@@ -27180,7 +27180,7 @@
         "patch"
       ],
       "additionalProperties": false,
-      "description": "JSON function façade only; decoded string UTF-8 bytes reach the pinned SDK patch callback unchanged. No newline normalization, dedent, interpolation or alternate parser. Aggregate argument byte limit also applies."
+      "description": "JSON function fa\u00e7ade only; decoded string UTF-8 bytes reach the pinned SDK patch callback unchanged. No newline normalization, dedent, interpolation or alternate parser. Aggregate argument byte limit also applies."
     },
     "SandboxReadOperation": {
       "type": "object",
@@ -31030,7 +31030,11 @@
         },
         "expected_scope_revision": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "external_manifest": {
+          "$ref": "#/$defs/ExtensionPackage"
         }
       },
       "required": [
@@ -31039,7 +31043,34 @@
         "access",
         "expected_scope_revision"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "properties": {
+                  "kind": {
+                    "const": "upload"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "external_manifest"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "external_manifest"
+              ]
+            }
+          }
+        }
+      ]
     },
     "ExtensionInstallation": {
       "type": "object",
@@ -31082,16 +31113,19 @@
         },
         "revision": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9007199254740991
         },
         "scope_revision": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 9007199254740991
         },
         "state": {
           "enum": [
             "uploaded",
             "validating",
+            "validated",
             "building",
             "testing",
             "ready_to_activate",
@@ -31131,7 +31165,8 @@
         },
         "policy_revision": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9007199254740991
         },
         "source": {
           "$ref": "#/$defs/ExtensionSource"
@@ -31292,6 +31327,35 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 512
+              },
+              "component_ids": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "validated"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "package_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "bundle_digest": {
+                "type": "null"
+              },
+              "evidence_ids": {
+                "maxItems": 0
+              },
+              "reason_code": {
+                "const": "instruction_only_structure"
               },
               "component_ids": {
                 "minItems": 1
@@ -31686,11 +31750,17 @@
               "type": "null"
             }
           ]
+        },
+        "scope_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         }
       },
       "required": [
         "items",
-        "next_cursor"
+        "next_cursor",
+        "scope_revision"
       ],
       "additionalProperties": false
     },
@@ -32034,7 +32104,8 @@
       "properties": {
         "expected_revision": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9007199254740991
         }
       },
       "required": [
@@ -32061,7 +32132,11 @@
         },
         "expected_scope_revision": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "external_manifest": {
+          "$ref": "#/$defs/ExtensionPackage"
         }
       },
       "required": [
@@ -32083,6 +32158,31 @@
                   "maxItems": 0
                 }
               }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "properties": {
+                  "kind": {
+                    "const": "upload"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "external_manifest"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "external_manifest"
+              ]
             }
           }
         }
@@ -32606,7 +32706,7 @@
         "secret_value"
       ],
       "additionalProperties": false,
-      "description": "Write-only model API-key ingress for approved staging only. Preserve 1–65,536 characters exactly, without trimming or normalization; enforce at most 262,144 UTF-8 bytes and 1 MiB JSON ingress. Before consuming material, recheck owner credential authority, contract identity, Origin/CSRF, operation key, retained custody and approval. Never replay secret bodies; recover metadata by the original key or operation ID."
+      "description": "Write-only model API-key ingress for approved staging only. Preserve 1\u201365,536 characters exactly, without trimming or normalization; enforce at most 262,144 UTF-8 bytes and 1 MiB JSON ingress. Before consuming material, recheck owner credential authority, contract identity, Origin/CSRF, operation key, retained custody and approval. Never replay secret bodies; recover metadata by the original key or operation ID."
     },
     "ProjectModelConfiguration": {
       "type": "object",
@@ -51459,6 +51559,39 @@
           }
         }
       ]
+    },
+    "ExtensionScopeView": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "application_project_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scope_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "tenant_id",
+        "application_project_id",
+        "scope_revision"
+      ],
+      "additionalProperties": false
     }
   }
 }

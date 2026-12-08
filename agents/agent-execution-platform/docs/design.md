@@ -3214,7 +3214,7 @@ selected local draft owner; it does not qualify active Git consumers or W-07.
 <!-- /FEATURE: FEAT-012 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-013 reqs=REQ-013 status=ready delivery=unassessed priority=P0 version=9 -->
+<!-- FEATURE: FEAT-013 reqs=REQ-013 status=ready delivery=unassessed priority=P0 version=13 -->
 ### FEAT-013: Hosted extensions
 
 #### Requirements Covered
@@ -3554,6 +3554,140 @@ Qualify client/React behavior, the actual Playwright browser upload and native
 API/PostgreSQL/versioned-object-store custody separately. Declare fixture identity,
 configuration and permission setup, any response-loss intervention and independent
 storage observations. This UI step supplies no installation or containment proof.
+
+#### Retained instruction-only installation and validation selection
+
+Use the existing scoped ExtensionInstallation owner for an inert upload-to-
+inspection vertical. Add external_manifest to ExtensionInstallRequest: require
+an ExtensionPackage for upload sources and prohibit it for other source kinds.
+The initial implementation accepts only instruction skills and skill-only plugins.
+Exact source artifact/digest and tenant/project namespace must match the retained
+upload. Bound raw request JSON to 2 MiB, canonical manifest to 1 MiB and validation
+carrier to 8 MiB; keep the existing 50 MiB upload contract and 16 MiB expanded,
+1 MiB per-file and 500-file parser bounds. Reject decoded manifest secret patterns
+before metadata persistence, using the existing scanner and content-free errors.
+Never infer a manifest or execute archive content.
+
+Add the state validated for successful instruction-only-upload-structure checks.
+It carries the canonical manifest package_digest, raw source.digest, checked
+component identities and unverified display/version labels. It has null
+bundle_digest, empty evidence_ids and fixed instruction_only_structure reason.
+This state is inert; it is neither ready_to_activate nor ready. Uploaded candidates
+have null package/bundle digests. Policy revision 1 identifies this fixed structural
+profile, not a future tenant policy or activation approval. Access remains intent:
+bounded unverified agent-role IDs, no credential/destination bindings and a fixed
+instruction-only profile. These IDs belong to the agent catalog, not human IAM.
+No current executable role resolver is implemented; activation must later resolve
+this intent against its own authoritative current agent catalog. Uploaded metadata
+never grants effective rights.
+
+Mount the existing project and tenant foundation install, list/detail, validate,
+disable and remove operations. Preserve 201 resource admission, 202 validation/
+lifecycle receipts, current permission, session, CSRF, contract identity and exact
+principal/operation/target/key retry ownership. Project reads use tools.read,
+installation and validation use tools.install, and lifecycle uses tools.manage.
+Tenant foundations retain tenant.tools.manage with no project-content inheritance.
+Unsupported source/component/execution, test, activation, revocation, rollback
+and upgrade paths remain unavailable. Expected scope and candidate revisions are
+safe bounded integers and compare-and-set inputs. Use existing bounded pagination
+with reader/scope/authorization-bound cursors.
+
+Forward migration 54 adds immutable candidate revisions, current candidate heads,
+scope revisions, exact validation claims/observations and retained upload links.
+There is no active head or effective bundle. Preserve historical migration 1-53
+functions and advance the packaged inventory and fresh-only schema predicates.
+FORCE RLS and exact tenant/project joins apply to each relation. The existing
+admission receipt owner retains immutable original transport replies; GET detail
+observes the current candidate. Revisions, observations and request identity cannot
+be overwritten by a duplicate or conflicting retry.
+
+Initial installation requires an unexpired, retained, verified upload. Atomically
+establish an exact artifact/version reference under pool then upload locks, before
+candidate/operation locks. At most 32 live candidate references may retain one
+artifact. Later validation through an existing retained reference can proceed after
+original upload expiry; it does not reset expiry or permit a new installation.
+The database derives referenced from exact scoped links and prevents direct runtime
+flag changes. Multiple candidates cannot release one another's holds. Disable
+retains custody; removal appends a tombstone and releases only its own reference
+after actual validation owners are quiet. Ordinary expiry collection then remains
+the sole deletion/capacity-release path. Unresolved custody preserves charges.
+
+Validation admission atomically creates its validating revision and exact finite
+worker claim with a distinct validate purpose in the existing transfer accounting.
+Keep one active attempt per artifact. Start I/O only after acknowledged COMMIT or
+independent observation of that same worker's committed claim. Read the exact
+retained version outside SQL transactions. Send the immutable manifest through a
+verified read-only private spool descriptor and retain the existing small control
+envelope. The joined child verifies length, metadata and raw SHA-256, then runs the
+existing bounded parser. Return only a closed compact summary of manifest/carrier/
+file-inventory/order digests, counts, profile and qualified_for_runtime=false.
+No raw content, credentials or manifest strings cross logs or diagnostic errors.
+
+Success publication rechecks current installer authority and the exact original
+claim/head, then atomically appends its terminal revision and observation. Invalid
+content becomes validation_failed; missing or ambiguous custody is a distinct
+content-free deployment_failed outcome. Authority loss permits only a narrow
+claim-bound internal policy_denied/physical-settlement path, never success or new
+input. Admitted work joins actual children and spools and attempts bounded settlement
+even after HTTP-client cancellation, then preserves cancellation. Lost replies use
+original receipts and current observation, never another validation owner. Unknown
+process/COMMIT outcomes retain claims until exact evidence resolves them; deadline
+expiry alone never permits takeover or capacity release.
+
+The project Tools UI supports explicit manifest selection, candidate admission,
+validation, refresh, metadata inspection and inert disable/remove. Reuse the
+existing session/outcome owner and preserve the separate upload File owner. Reads,
+installation and management remain independent rights; scope/access changes fence
+stale responses. Show structural validation and uploader claims distinctly, preserve
+unknown outcomes and exact retries, and expose no activation control. Complete
+foundation UI and executable lifecycle remain later work.
+
+Validate through source and ordinary installed wheels, actual local TLS API,
+PostgreSQL and versioned object storage, then a separate Playwright browser journey.
+The product must establish references and outcomes itself. Independently observe
+exact version/digests, revisions, current authority, retention, no activation/effects
+and returned resources. Cover permission loss, scope isolation, manifest substitution,
+limits, concurrent validation/collection/removal, rollback, lost replies and cancellation.
+Preserve controlled-fault and fixture login/trust boundaries, failed trials and input
+bindings.
+
+The inert installation contribution passes the same 482 selected cases from source
+and ordinary sdist-built wheels, with exact case identities, package and fixture
+bindings, import origins and independent resource-return audits. Separately, 2,885
+frontend tests and the frozen local Playwright journey pass. The browser exercises
+upload, candidate admission, structural validation, refresh, navigation/reload and
+inert disable/remove against actual TLS API, PostgreSQL and versioned local S3,
+with independent state and resource-return observations. These results qualify the
+local instruction-only path; they do not qualify Nebius, activation, execution,
+mandatory inheritance or full S015. Full-feature delivery remains unassessed and
+the accepted full-slice count remains 12/190.
+
+Current primary evidence: [PostgreSQL 18 row locks](https://www.postgresql.org/docs/18/explicit-locking.html),
+[row security](https://www.postgresql.org/docs/18/ddl-rowsecurity.html),
+[Psycopg transactions](https://www.psycopg.org/psycopg3/docs/basic/transactions.html),
+[Nebius S3 compatibility](https://docs.nebius.com/object-storage/interfaces/s3-api-compatibility)
+and [versioning](https://docs.nebius.com/object-storage/buckets/versioning).
+NebiusDocs supplied provider evidence. Use raw SHA-256 rather than ETag identity;
+local MinIO qualification never establishes Nebius qualification. Deterministic
+owners and the fixed application stack remain; no model/agent selection or new
+external service is required. A parallel candidate API and prematurely executable
+success state were rejected because they fragment ownership or overstate proof.
+
+#### Scope observation for independent installation permissions
+
+The existing install request requires expected_scope_revision, but installation
+permission does not grant inventory read. Add a minimal GET tools/scope and GET
+foundation/scope returning ExtensionScopeView (tenant, nullable project and current
+scope_revision). Admit a project caller with any current tools.read, tools.install
+or tools.manage permission; foundation still requires tenant.tools.manage. This
+projection exposes no installation IDs, labels, manifests or artifacts. It gives
+an install-only caller its required CAS predecessor without granting inventory.
+ExtensionInstallationPage also includes scope_revision, read under the same scope
+lock as the page. Bind continuation to that revision; a concurrent scope change
+requires fresh pagination. The UI consumes these values and never asks a user to
+supply internal revisions. Ordinary list/detail retain their independent read
+permission. This closes a discovered contract gap; it is not a second candidate
+or validation resource.
 
 <!-- /FEATURE: FEAT-013 -->
 

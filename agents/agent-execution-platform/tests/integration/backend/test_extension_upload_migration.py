@@ -35,6 +35,13 @@ def database(monkeypatch, record_testsuite_property):
     )
     # Current HTTPS setup keeps independent session-activity migration 49.
     # This trial qualifies the target-table predecessor, not an old release.
+    # The M54 installation consumer requires M46 tables and is qualified in its
+    # own migration trial; it cannot run while this fixture omits those tables.
+    monkeypatch.setattr(
+        migration_module("migrate_extension_installations"),
+        "migrate_extension_installations",
+        lambda *_: None,
+    )
     monkeypatch.setattr(
         migration_module("migrate_extension_uploads"), "migrate_extension_uploads", lambda *_: None
     )

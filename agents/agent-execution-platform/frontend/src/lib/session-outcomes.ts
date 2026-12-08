@@ -87,7 +87,16 @@ export type TenantRoleAttempt = Readonly<{
   expectedRevision: number | null;
   requestDigest: string;
 }>;
+export type ExtensionAttempt = Readonly<{
+  operation: symbol;
+  operationKey: string;
+  action: "install" | "validate" | "disable" | "remove";
+  installationId: string | null;
+  expectedRevision: number;
+  requestDigest: string;
+}>;
 type OutcomeValues = {
+  extension: ExtensionAttempt;
   "tenant-role": TenantRoleAttempt;
   federation: FederationUpload;
   model: ModelCredentialAttempt;
@@ -281,6 +290,14 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
       return null;
     return JSON.stringify(["project-lifecycle", active[1], active[2], project]);
   }
+  function extensionScope(project: string): string | null {
+    const active = base();
+    return active &&
+      opaqueIdentity(project) &&
+      active[0].project_permissions?.application_project_id === project
+      ? JSON.stringify(["extension", active[1], active[2], project])
+      : null;
+  }
   function tenantRoleScope(): string | null {
     const active = base();
     return active &&
@@ -293,6 +310,65 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
     clear() {
       records.clear();
       notify();
+    },
+    subscribeExtensions: subscribe,
+    extensionAttempt(project: string) {
+      return get(extensionScope(project), "extension");
+    },
+    beginExtension(
+      project: string,
+      input: Omit<ExtensionAttempt, "operation">,
+    ): ExtensionAttempt {
+      const scope = extensionScope(project);
+      const permission =
+        input.action === "install" || input.action === "validate"
+          ? "project.tools.install"
+          : "project.tools.manage";
+      if (
+        scope === null ||
+        records.has(scope) ||
+        !session()?.project_permissions?.permissions.includes(permission) ||
+        [...records.values()].filter((record) => record.kind === "extension")
+          .length >= 32 ||
+        !opaqueKey(input.operationKey) ||
+        !digest(input.requestDigest) ||
+        !["install", "validate", "disable", "remove"].includes(input.action) ||
+        !Number.isSafeInteger(input.expectedRevision) ||
+        input.expectedRevision < 0 ||
+        input.expectedRevision >= Number.MAX_SAFE_INTEGER ||
+        (input.action === "install"
+          ? input.installationId !== null
+          : input.installationId === null ||
+            !opaqueIdentity(input.installationId) ||
+            input.expectedRevision < 1)
+      )
+        throw new Error(
+          "Resolve the previous extension command first; unresolved slots cannot be replaced",
+        );
+      const value = Object.freeze({
+        operation: Symbol(),
+        operationKey: input.operationKey,
+        action: input.action,
+        installationId: input.installationId,
+        expectedRevision: input.expectedRevision,
+        requestDigest: input.requestDigest,
+      });
+      records.set(scope, { kind: "extension", value });
+      notify();
+      return value;
+    },
+    resolveExtension(operation: symbol) {
+      // Only the original operation capability may settle its own receipt, even after navigation.
+      for (const [scope, record] of records) {
+        if (
+          record.kind === "extension" &&
+          record.value.operation === operation
+        ) {
+          records.delete(scope);
+          notify();
+          return;
+        }
+      }
     },
     subscribeTenantRoles: subscribe,
     tenantRole() {

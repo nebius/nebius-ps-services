@@ -1,5 +1,5 @@
 {
-  "source_sha256": "e16c47b3472bf54c63d258ef07ad151a5b75ad9cc7b0273d21138bc1dd910a5a",
+  "source_sha256": "0f1ee9a6fdab8c80b77a9761cedc1be72e37c349e3d5afe35ccc0bf5d7ecf61c",
   "tenant": [
     "tenant.agent.manage",
     "tenant.audit.read",

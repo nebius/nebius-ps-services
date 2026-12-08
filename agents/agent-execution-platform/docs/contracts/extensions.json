@@ -17,6 +17,7 @@
   "installation_states": [
     "uploaded",
     "validating",
+    "validated",
     "building",
     "testing",
     "ready_to_activate",

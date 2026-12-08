@@ -69,8 +69,9 @@ export function ExtensionUpload({ client, session, projectId }: Props) {
     <section className="extension-upload" aria-label="Extension ZIP uploads">
       <h3>Upload an extension ZIP</h3>
       <p>
-        Uploads are held in quarantine. Validation, installation and activation
-        are not available yet.
+        Uploads are held in quarantine. Use Project Tools and a separate
+        external manifest to admit a candidate for instruction-only structural
+        validation. Uploading does not activate or execute an extension.
       </p>
       <label>
         {unknown ? "Reselect the original ZIP" : "Choose a ZIP file"}

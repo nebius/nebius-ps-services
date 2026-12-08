@@ -104,13 +104,13 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/extensions.json",
       "active": "contracts/extensions.json",
       "source_sha256": "8afbf23c2c6bd42642362b533dc89362c7a96bb22ed6eaddd0d319d3d9d3fa80",
-      "active_sha256": "8afbf23c2c6bd42642362b533dc89362c7a96bb22ed6eaddd0d319d3d9d3fa80"
+      "active_sha256": "ac90ba5168966e97b105a2b9f6259f378d16ff2343d9c221d5bb57d6c775f752"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/human-access.json",
       "active": "contracts/human-access.json",
       "source_sha256": "2e226e4c3088a4b7be7855fd9f4a1005036a812bdd36d7b02f9fe49bcc0ebe24",
-      "active_sha256": "e16c47b3472bf54c63d258ef07ad151a5b75ad9cc7b0273d21138bc1dd910a5a"
+      "active_sha256": "0f1ee9a6fdab8c80b77a9761cedc1be72e37c349e3d5afe35ccc0bf5d7ecf61c"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/packaging.json",
@@ -158,7 +158,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/openapi.json",
       "active": "contracts/openapi.json",
       "source_sha256": "36f47ca5bee3f413c2d724f1459c95f9e27a77eb36029716e307662175a2a476",
-      "active_sha256": "0d18197e3f9611fed8b92c9444cf573d5cc8954136bf297173fb2e42af1e0797"
+      "active_sha256": "faac4536c9f79485ea96267bcfcf7cbd876d51fde4163bbb9207e57bb9629408"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/docs/nebius-capacity-planning.md",
@@ -242,7 +242,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/hosted-extensions.md",
       "active": "contracts/behavior/hosted-extensions.md",
       "source_sha256": "781607c79821e4c35e4e911b66d33784aa6f24170728944284952436dfded3bc",
-      "active_sha256": "c61bf39abeeb93ac6b3bcbd6bf1533de7c34e1e89f3db45788044e282827452e"
+      "active_sha256": "394db4c4cd7864a5bfce2098355e0ec4894f784d626596c3c51f0ad70e4f5774"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/observability-nebius.md",
@@ -608,7 +608,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/domain.schema.json",
       "active": "contracts/schemas/domain.schema.json",
       "source_sha256": "6f191d54137dbf830847f32504e93b8f5f7899993c35f270c4508cb1d1e15c81",
-      "active_sha256": "b65861a45a6e83ee9901326e17b0c1e85a641494572b8bb89f7d9f49763717f1"
+      "active_sha256": "390207f8049899258a1200a9b204aa1452401a699d5dbb92b7ba6846ba872271"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/observability.schema.json",
@@ -1634,7 +1634,7 @@
     ]
   },
   "canonical_pair": {
-    "docs/design.md": "8d1f052e7f593d9b12f25792032cd1a549be94b4aef7a10bea6e6c58546277c9",
+    "docs/design.md": "b729fdb321f769b1de56074c55a290c60c172617a8f22669992812df71ebdc2b",
     "docs/requirements.md": "005fb8be49aa518bc9dacb0ffab324392630d7dc9a81beb2d5a6e4369701c9b2"
   }
 }

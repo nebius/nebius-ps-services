@@ -3,6 +3,7 @@ import { Link, useOutletContext, useParams } from "react-router";
 import { AgentDrafts } from "./AgentDrafts";
 import { ConnectionReservations } from "./ConnectionReservations";
 import { ExtensionUpload } from "./ExtensionUpload";
+import { ExtensionInstallation } from "./ExtensionInstallation";
 import { IntegrationIdentityIntents } from "./IntegrationIdentityIntents";
 import type { WorkspaceContext } from "./ProductLanding";
 import { opaqueIdentity } from "./lib/session-outcomes";
@@ -190,10 +191,16 @@ function SetupPanel({
           {current && canManage && session && (
             <>
               <p>
-                Your draft is preserved. Uploads remain in quarantine;
-                installation and selection are not available yet.
+                Your draft is preserved. Project Tools can admit and
+                structurally validate instruction-only candidates. Agent
+                selection and runtime activation are not available yet.
               </p>
               <ExtensionUpload
+                client={client}
+                session={session}
+                projectId={scope.project}
+              />
+              <ExtensionInstallation
                 client={client}
                 session={session}
                 projectId={scope.project}

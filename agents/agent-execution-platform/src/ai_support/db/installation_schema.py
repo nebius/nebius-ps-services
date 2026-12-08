@@ -1,4 +1,4 @@
-"""Fresh-only authenticated application schema and fixed version-three predicates.
+"""Fresh-only authenticated application schema and fixed version-four predicates.
 
 The private lifecycle owns dispatch. These transaction-local functions never
 adopt, repair, upgrade or authorize an existing schema.
@@ -14,7 +14,7 @@ from ai_support.db.mutation_seal import create_seal, verify_seal
 CHECKSUMS = "application_migration_checksums"
 PROVENANCE = "application_schema_origin"
 
-# Fixed postconditions v3: M1-M53 source-owned RLS relations, including the
+# Fixed postconditions v4: M1-M54 source-owned RLS relations, including the
 # M7 replacement and the task-permission helper callers. Non-application
 # domain_records and deployment-authority tables are deliberately excluded.
 RLS_TABLES = (
@@ -49,9 +49,15 @@ RLS_TABLES = (
     "connection_disconnections",
     "credential_connections",
     "custom_access_roles",
+    "extension_installation_heads",
+    "extension_installation_references",
+    "extension_installation_revisions",
     "extension_quarantine_pool",
+    "extension_scope_heads",
     "extension_upload_attempts",
     "extension_uploads",
+    "extension_validation_claims",
+    "extension_validation_observations",
     "federation_activations",
     "federation_audit",
     "federation_credentials",
@@ -259,6 +265,88 @@ def verify_schema(connection, binding, projection):
         ).fetchall()
         == [(name, True, True, True) for name in RLS_TABLES]
     )
+    _require(
+        connection.execute(
+            "SELECT has_column_privilege(%s,'aep.extension_uploads','referenced','UPDATE'), "
+            "has_column_privilege(%s,'aep.extension_uploads','receipt','UPDATE')",
+            (runtime, runtime),
+        ).fetchone()
+        == (False, True)
+    )
+    from ai_support.extensions.installation_migration import FUNCTION_SQL
+    from ai_support.extensions.installation_migration import TABLES as installation_tables
+
+    for name, statement in FUNCTION_SQL.items():
+        body = statement.split("AS $$", 1)[1].rsplit("$$", 1)[0]
+        _require(
+            connection.execute(
+                "SELECT p.prosrc,p.prosecdef,p.proconfig,p.provolatile,"
+                "p.prorettype::regtype::text,l.lanname,pg_get_userbyid(p.proowner),"
+                "NOT EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a "
+                "WHERE a.grantee<>p.proowner) FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang "
+                "WHERE p.oid=%s::regprocedure",
+                ("aep." + name + "()",),
+            ).fetchone()
+            == (
+                body,
+                name == "extension_reference_derive",
+                ["search_path=pg_catalog"],
+                "v",
+                "trigger",
+                "plpgsql",
+                owner,
+                True,
+            )
+        )
+
+    for name in installation_tables:
+        _require(
+            connection.execute(
+                "SELECT has_table_privilege(%s,%s,'SELECT'),has_table_privilege(%s,%s,'INSERT'),"
+                "has_table_privilege(%s,%s,'DELETE'),has_table_privilege(%s,%s,'UPDATE')",
+                (runtime, "aep." + name) * 4,
+            ).fetchone()
+            == (True, True, False, False)
+        )
+        _require(
+            connection.execute(
+                "SELECT t.tgenabled,t.tgfoid='aep.extension_installation_guard()'::regprocedure,"
+                "t.tgtype,t.tgqual IS NULL,t.tgattr::text='' FROM pg_trigger t "
+                "WHERE t.tgrelid=%s::regclass AND t.tgname='installation_guard' AND NOT t.tgisinternal",
+                ("aep." + name,),
+            ).fetchone()
+            == ("O", True, 23, True, True)
+        )
+        if name != "extension_scope_heads":
+            _require(
+                connection.execute(
+                    "SELECT t.tgenabled,t.tgdeferrable,t.tginitdeferred,"
+                    "t.tgfoid='aep.extension_installation_consistency()'::regprocedure,"
+                    "t.tgtype,t.tgqual IS NULL,t.tgattr::text='' FROM pg_trigger t "
+                    "WHERE t.tgrelid=%s::regclass AND t.tgname='installation_consistency'",
+                    ("aep." + name,),
+                ).fetchone()
+                == ("O", True, True, True, 21, True, True)
+            )
+    _require(
+        connection.execute(
+            "SELECT t.tgenabled,t.tgfoid='aep.extension_reference_derive()'::regprocedure,"
+            "t.tgtype,t.tgqual IS NULL,t.tgattr::text='' FROM pg_trigger t "
+            "WHERE t.tgrelid='aep.extension_installation_references'::regclass AND t.tgname='reference_derive'"
+        ).fetchone()
+        == ("O", True, 21, True, True)
+    )
+    for name in ("extension_uploads", "extension_installation_references"):
+        _require(
+            connection.execute(
+                "SELECT t.tgenabled,t.tgdeferrable,t.tginitdeferred,"
+                "t.tgfoid='aep.extension_reference_consistency()'::regprocedure,"
+                "t.tgtype,t.tgqual IS NULL,t.tgattr::text='' FROM pg_trigger t "
+                "WHERE t.tgrelid=%s::regclass AND t.tgname='reference_consistency'",
+                ("aep." + name,),
+            ).fetchone()
+            == ("O", True, True, True, 21, True, True)
+        )
     ledger_name = binding["migration_ledger"].split(".")[-1]
     for name in (ledger_name, CHECKSUMS, PROVENANCE, "local_platforms", "local_journal_pins"):
         _require(
@@ -378,7 +466,7 @@ def create_schema(connection, binding, projection):
     migrate_application(connection, ledger, binding["runtime_role"])
     connection.execute(
         "CREATE TABLE aep.application_migration_checksums ("
-        "version integer PRIMARY KEY CHECK(version BETWEEN 1 AND 53), "
+        "version integer PRIMARY KEY CHECK(version BETWEEN 1 AND 54), "
         "checksum text NOT NULL CHECK(checksum ~ '^[a-f0-9]{64}$'))"
     )
     connection.execute(
@@ -409,7 +497,7 @@ def create_schema(connection, binding, projection):
                 "EXECUTE FUNCTION aep.immutable_schema_origin()"
             ).format(sql.Identifier("aep", name))
         )
-    # Fresh-only postconditions v3; historical migration source stays immutable.
+    # Fresh-only postconditions v4; historical migration source stays immutable.
     create_seal(connection, binding["runtime_role"])
     for table, columns in (
         (ledger, ("version",)),

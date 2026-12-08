@@ -78,9 +78,9 @@ const CORPUS_PATH = join(PROJECT, "tests/fixtures/prompt_cache_contracts.json");
 const FROZEN_CORPUS_SHA256 =
   "80650873639d44d187c31746c89fe64a052443337c45b70a738f8b35545bfa8e";
 const FROZEN_OPENAPI_SHA256 =
-  "0d18197e3f9611fed8b92c9444cf573d5cc8954136bf297173fb2e42af1e0797";
+  "faac4536c9f79485ea96267bcfcf7cbd876d51fde4163bbb9207e57bb9629408";
 const FROZEN_DOMAIN_SHA256 =
-  "2cce7cdbe9702d6d40f4a6bd13c672ce1ed7d472072dc7f984993ae35fab3764";
+  "390207f8049899258a1200a9b204aa1452401a699d5dbb92b7ba6846ba872271";
 const GENERATED = [
   "frontend/src/lib/generated/api.ts",
   "frontend/src/lib/generated/runtime.schema.json",
@@ -1059,10 +1059,37 @@ describe("PC20 deterministic client generation", () => {
       "AgentToolSetupWrite",
     ]);
     expect(toolSetupClosure).toHaveLength(192);
+    const extensionClosure = referenceClosure(definitions, [
+      ...toolSetupClosure,
+      "ExtensionPackage",
+      "ExtensionInstallRequest",
+      "ExtensionInstallation",
+      "ExtensionInstallationPage",
+      "ExtensionScopeView",
+      "ExtensionLifecycleCommand",
+    ]);
+    expect(
+      extensionClosure.filter((name) => !toolSetupClosure.includes(name)),
+    ).toEqual([
+      "CapabilityMetadata",
+      "ExtensionAccess",
+      "ExtensionInstallRequest",
+      "ExtensionInstallation",
+      "ExtensionInstallationPage",
+      "ExtensionLifecycleCommand",
+      "ExtensionPackage",
+      "ExtensionScopeView",
+      "ExtensionSource",
+      "HookManifest",
+      "MCPServerDefinition",
+      "SkillDefinition",
+      "SkillFile",
+    ]);
+    expect(extensionClosure).toHaveLength(205);
     const generated = object(runtimeSchema.$defs);
-    expect(Object.keys(generated).sort()).toEqual(toolSetupClosure);
+    expect(Object.keys(generated).sort()).toEqual(extensionClosure);
     expect(runtimeSchema.$schema).toBe(canonical.$schema);
-    for (const name of toolSetupClosure)
+    for (const name of extensionClosure)
       expect(generated[name]).toStrictEqual(definitions[name]);
   });
 

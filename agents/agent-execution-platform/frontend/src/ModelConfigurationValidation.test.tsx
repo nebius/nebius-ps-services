@@ -255,6 +255,13 @@ it.each([400, 404, 409, 422])(
   "retains a fresh validation refusal %s until a fresh saved detail is read",
   async (status) => {
     const app = await setup({ mutate: async () => reply({}, status) });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", {
+          name: "Validate saved model configuration",
+        }),
+      ).toBeEnabled(),
+    );
     validate();
     await screen.findByText(/Validation was refused/);
     expect(app.client.hasUnconfirmedCreate("model-configuration")).toBe(false);
@@ -268,11 +275,13 @@ it.each([400, 404, 409, 422])(
       screen.getByRole("button", { name: "Refresh current configuration" }),
     );
     await screen.findByText("Current revision: 2 · draft");
-    expect(
-      screen.getByRole("button", {
-        name: "Validate saved model configuration",
-      }),
-    ).toBeEnabled();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", {
+          name: "Validate saved model configuration",
+        }),
+      ).toBeEnabled(),
+    );
     expect(app.writes).toHaveLength(1);
   },
 );

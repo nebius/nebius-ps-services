@@ -71,12 +71,18 @@ destination policy on every DNS resolution, redirect and connection, including p
    expected_revision. Losing permission during installation prevents activation. A signing
    receipt attests identity and validation provenance, not trusted-platform status.
 
-States distinguish uploaded, validating, building, testing, ready_to_activate,
+States distinguish uploaded, validating, validated, building, testing, ready_to_activate,
 validation_failed, configuration_required, policy_denied, deployment_failed,
 installed_unavailable, ready, disabled and revoked. Retries use the original idempotency
 identity and reconcile jobs; browser closure never cancels server-side installation.
 Failed or incomplete candidates can be disabled/removed with an expected-revision lifecycle command; no successful package build or digest is required for cleanup. Upgrades append a candidate revision while preserving the previous active installation until activation succeeds. Removing retains a tombstone and applicable reservations until cleanup is proven. No component is silently dropped. Human approval of consequential actions remains in
 the existing action flow and is unrelated to permission to install.
+
+The current [inert upload installation](../../development/extension-installation.md)
+implements only the uploaded instruction-only subset. `validated` means bounded
+structural inspection of the exact retained ZIP and external manifest. It has a
+canonical package digest, null bundle digest, no runtime evidence and no active
+head. It does not satisfy build, test, activation or effective-publication criteria.
 
 ## Effective bundles and updates
 

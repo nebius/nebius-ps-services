@@ -500,6 +500,9 @@ class CommitReplyProxy:
             "disclosure_claim",
             "journal_reserve",
             "journal_settle",
+            "extension_admit",
+            "extension_settle",
+            "extension_release",
         }
         self.transaction_markers = {
             "anchor": (b"INSERT INTO AEP.LOCAL_PLATFORMS", b"INSERT INTO AEP.LOCAL_JOURNAL_PINS"),
@@ -511,6 +514,9 @@ class CommitReplyProxy:
             "disclosure_claim": (b"UPDATE AEP.LOCAL_ENROLLMENTS SET DISCLOSURE_CLAIMED=TRUE",),
             "journal_reserve": (b"INSERT INTO AEP.LOCAL_JOURNAL_OPERATIONS",),
             "journal_settle": (b"UPDATE AEP.LOCAL_JOURNAL_OPERATIONS SET STATE='VERIFIED'",),
+            "extension_admit": (b"INSERT INTO AEP.EXTENSION_VALIDATION_CLAIMS",),
+            "extension_settle": (b"INSERT INTO AEP.EXTENSION_VALIDATION_OBSERVATIONS",),
+            "extension_release": (b"UPDATE AEP.EXTENSION_UPLOAD_ATTEMPTS SET RELEASED=TRUE",),
         }[operation]
         self.database = database
         self.stop, self.committed = threading.Event(), threading.Event()

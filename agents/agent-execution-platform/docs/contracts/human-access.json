@@ -2413,6 +2413,16 @@
       "permission_match": "all"
     },
     {
+      "path": "/v1/tenants/{tenant_id}/foundation/scope",
+      "method": "get",
+      "operation_id": "get_tenant_extension_scope",
+      "scope": "tenant",
+      "permissions": [
+        "tenant.tools.manage"
+      ],
+      "permission_match": "all"
+    },
+    {
       "path": "/v1/tenants/{tenant_id}/foundation",
       "method": "post",
       "operation_id": "install_tenant_extension",
@@ -2521,6 +2531,18 @@
         "project.tools.read"
       ],
       "permission_match": "all"
+    },
+    {
+      "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/scope",
+      "method": "get",
+      "operation_id": "get_project_extension_scope",
+      "scope": "project",
+      "permissions": [
+        "project.tools.read",
+        "project.tools.install",
+        "project.tools.manage"
+      ],
+      "permission_match": "any"
     },
     {
       "path": "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools",

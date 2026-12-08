@@ -6900,6 +6900,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/scope": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read current extension scope revision */
+    get: operations["get_project_extension_scope"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/tenants/{tenant_id}/foundation/scope": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read current extension scope revision */
+    get: operations["get_tenant_extension_scope"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -11197,6 +11231,7 @@ export interface components {
       state:
         | "uploaded"
         | "validating"
+        | "validated"
         | "building"
         | "testing"
         | "ready_to_activate"
@@ -11225,10 +11260,57 @@ export interface components {
       display_name: string;
       version: string | null;
       component_ids: string[];
-    } & (unknown & unknown);
+    } & (unknown & unknown & unknown);
     ExtensionInstallationPage: {
       items: components["schemas"]["ExtensionInstallation"][];
       next_cursor: string | null;
+      scope_revision: number;
+    };
+    HookManifest: {
+      /** @constant */
+      schema_version: 1;
+      hook_id: string;
+      events: (
+        | "session-start"
+        | "before-model"
+        | "before-tool"
+        | "after-tool"
+        | "checkpoint"
+        | "session-end"
+      )[];
+      /** @enum {unknown} */
+      mode: "blocking" | "observational";
+      entrypoint: string;
+      dependency_bundle_digest: string;
+      timeout_ms: number;
+      max_output_bytes: number;
+      max_retries: number;
+      /** @constant */
+      max_recursion_depth: 0;
+      eligible_role_ids: string[];
+      input_schema_digest: string;
+      /** @constant */
+      network_policy: "mediated-only";
+      /** @constant */
+      external_effects: "domain-owner-only";
+      /** @constant */
+      retry_policy: "reconcile-before-retry";
+    };
+    ExtensionPackage: {
+      /** @constant */
+      schema_version: 1;
+      namespace: string;
+      name: string;
+      version: string;
+      source: components["schemas"]["ExtensionSource"];
+      artifact_digest: string;
+      provenance_artifact_id: string;
+      dependency_inventory_artifact_id: string;
+      components: (
+        | components["schemas"]["SkillDefinition"]
+        | components["schemas"]["MCPServerDefinition"]
+        | components["schemas"]["HookManifest"]
+      )[];
     };
     FoundationInstallRequest: {
       source: components["schemas"]["ExtensionSource"];
@@ -11236,12 +11318,13 @@ export interface components {
       kind: "mcp" | "skill" | "hook" | "plugin";
       access: components["schemas"]["ExtensionAccess"];
       expected_scope_revision: number;
-    } & {
+      external_manifest?: components["schemas"]["ExtensionPackage"];
+    } & ({
       access: {
         credential_connection_ids?: unknown;
         destination_binding_ids?: unknown;
       };
-    };
+    } & unknown);
     ExtensionLifecycleCommand: {
       expected_revision: number;
     };
@@ -11270,7 +11353,8 @@ export interface components {
       kind: "mcp" | "skill" | "hook" | "plugin";
       access: components["schemas"]["ExtensionAccess"];
       expected_scope_revision: number;
-    };
+      external_manifest?: components["schemas"]["ExtensionPackage"];
+    } & unknown;
     EffectiveExtensionBundle: {
       bundle_digest: string;
       tenant_id: string;
@@ -13488,6 +13572,11 @@ export interface components {
       expected_revision: number;
       candidate_digest: string;
       credential_operation_id: string;
+    };
+    ExtensionScopeView: {
+      tenant_id: string;
+      application_project_id: string | null;
+      scope_revision: number;
     };
     RepositoryManifestEntry: {
       selection: components["schemas"]["RunRepositorySelection"];
@@ -33770,6 +33859,81 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ModelConnectionOperation"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  get_project_extension_scope: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenant_id: string;
+        application_project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Authorized bounded projection */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExtensionScopeView"];
+        };
+      };
+      400: components["responses"]["Problem400"];
+      401: components["responses"]["Problem401"];
+      403: components["responses"]["Problem403"];
+      404: components["responses"]["Problem404"];
+      405: components["responses"]["Problem405"];
+      406: components["responses"]["Problem406"];
+      409: components["responses"]["Problem409"];
+      410: components["responses"]["Problem410"];
+      422: components["responses"]["Problem422"];
+      429: components["responses"]["Problem429"];
+      500: components["responses"]["Problem500"];
+      503: components["responses"]["Problem503"];
+    };
+  };
+  get_tenant_extension_scope: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenant_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Authorized bounded projection */
+      200: {
+        headers: {
+          "Cache-Control"?: "no-store";
+          /** @description Server-issued correlation; no credential, raw path identifier or payload. */
+          "X-Request-ID"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExtensionScopeView"];
         };
       };
       400: components["responses"]["Problem400"];

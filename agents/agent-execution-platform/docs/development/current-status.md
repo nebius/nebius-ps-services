@@ -5,6 +5,19 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
+## Inert extension installation — 2026-12-08
+
+The [installation increment](extension-installation.md) connects actual uploaded
+versions to external manifests, durable candidates, explicit structural validation
+and scoped lifecycle operations. The project Tools UI supports explicit manifest
+admission, validation, refresh and inert disable/remove. The same 482 selected
+cases pass from source and ordinary installed wheels, with exact input and import
+checks and independent resource audits. Separately, 2,885 frontend tests and the
+local Playwright journey pass. Migration 54 and fresh-schema postconditions
+version 4 preserve historical migrations and independently owned cleanup. Mandatory
+inheritance, effective bundles, activation, execution and provider qualification
+remain unfinished; full S015 acceptance remains open and the count stays 12/190.
+
 ## Pure destination denial reconciliation — 2026-12-08
 
 The [denial planner](installation-denial-reconciliation.md) now joins a validated

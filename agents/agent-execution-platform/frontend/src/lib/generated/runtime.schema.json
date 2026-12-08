@@ -2295,6 +2295,50 @@
       ],
       "additionalProperties": false
     },
+    "CapabilityMetadata": {
+      "type": "object",
+      "properties": {
+        "owner": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "source_commit": {
+          "anyOf": [
+            { "type": "string", "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$" },
+            { "type": "null" }
+          ],
+          "description": "Exact source commit for repository-derived artifacts; null for uploads/endpoints with independent provenance_ref. Never fabricate repository provenance."
+        },
+        "license": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "provenance_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "compatibility_evidence_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "evaluation_evidence_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "revocation_key": { "type": "string", "minLength": 1, "maxLength": 512 }
+      },
+      "required": [
+        "owner",
+        "source_commit",
+        "license",
+        "provenance_ref",
+        "compatibility_evidence_ids",
+        "evaluation_evidence_ids",
+        "revocation_key"
+      ],
+      "additionalProperties": false
+    },
     "Case": {
       "type": "object",
       "properties": {
@@ -4048,6 +4092,402 @@
       "pattern": "^[A-Za-z0-9_-]+$",
       "description": "Opaque authenticated cursor bound to principal, tenant/project, stream kind and case or Run identity, committed sequence, visibility/recovery epoch and expiry. Never interchangeable across scopes; not an authorization credential."
     },
+    "ExtensionAccess": {
+      "type": "object",
+      "properties": {
+        "eligible_role_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "destination_binding_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "credential_connection_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "execution_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "eligible_role_ids",
+        "destination_binding_ids",
+        "credential_connection_ids",
+        "execution_profile_id"
+      ],
+      "additionalProperties": false
+    },
+    "ExtensionInstallRequest": {
+      "type": "object",
+      "properties": {
+        "source": { "$ref": "#/$defs/ExtensionSource" },
+        "kind": { "enum": ["mcp", "skill", "hook", "plugin"] },
+        "access": { "$ref": "#/$defs/ExtensionAccess" },
+        "expected_scope_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "external_manifest": { "$ref": "#/$defs/ExtensionPackage" }
+      },
+      "required": ["source", "kind", "access", "expected_scope_revision"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "source": { "properties": { "kind": { "const": "upload" } } }
+            }
+          },
+          "then": { "required": ["external_manifest"] },
+          "else": { "not": { "required": ["external_manifest"] } }
+        }
+      ]
+    },
+    "ExtensionInstallation": {
+      "type": "object",
+      "properties": {
+        "installation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "scope": { "enum": ["tenant", "project"] },
+        "kind": { "enum": ["mcp", "skill", "hook", "plugin"] },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "scope_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "state": {
+          "enum": [
+            "uploaded",
+            "validating",
+            "validated",
+            "building",
+            "testing",
+            "ready_to_activate",
+            "validation_failed",
+            "configuration_required",
+            "policy_denied",
+            "deployment_failed",
+            "installed_unavailable",
+            "ready",
+            "disabled",
+            "revoked",
+            "removing",
+            "removed"
+          ]
+        },
+        "package_digest": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            { "type": "null" }
+          ]
+        },
+        "bundle_digest": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            { "type": "null" }
+          ]
+        },
+        "policy_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "source": { "$ref": "#/$defs/ExtensionSource" },
+        "access": { "$ref": "#/$defs/ExtensionAccess" },
+        "mandatory": { "type": "boolean" },
+        "evidence_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "reason_code": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "version": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "component_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 500,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "installation_id",
+        "tenant_id",
+        "application_project_id",
+        "scope",
+        "kind",
+        "revision",
+        "scope_revision",
+        "state",
+        "package_digest",
+        "bundle_digest",
+        "policy_revision",
+        "source",
+        "access",
+        "mandatory",
+        "evidence_ids",
+        "reason_code",
+        "created_at",
+        "updated_at",
+        "display_name",
+        "version",
+        "component_ids"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "scope": { "const": "tenant" } } },
+          "then": {
+            "properties": {
+              "application_project_id": { "type": "null" },
+              "mandatory": { "const": true },
+              "access": {
+                "properties": {
+                  "credential_connection_ids": { "maxItems": 0 },
+                  "destination_binding_ids": { "maxItems": 0 }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "application_project_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "mandatory": { "const": false }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": { "enum": ["ready", "installed_unavailable"] }
+            }
+          },
+          "then": {
+            "properties": {
+              "package_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "bundle_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "version": { "type": "string", "minLength": 1, "maxLength": 512 },
+              "component_ids": { "minItems": 1 }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "state": { "const": "validated" } } },
+          "then": {
+            "properties": {
+              "package_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "bundle_digest": { "type": "null" },
+              "evidence_ids": { "maxItems": 0 },
+              "reason_code": { "const": "instruction_only_structure" },
+              "component_ids": { "minItems": 1 }
+            }
+          }
+        }
+      ]
+    },
+    "ExtensionInstallationPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ExtensionInstallation" },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "next_cursor": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "scope_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["items", "next_cursor", "scope_revision"],
+      "additionalProperties": false
+    },
+    "ExtensionLifecycleCommand": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["expected_revision"],
+      "additionalProperties": false
+    },
+    "ExtensionPackage": {
+      "type": "object",
+      "properties": {
+        "schema_version": { "const": 1 },
+        "namespace": {
+          "type": "string",
+          "pattern": "^(tenant|project)/[A-Za-z0-9_-]+$"
+        },
+        "name": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "version": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "source": { "$ref": "#/$defs/ExtensionSource" },
+        "artifact_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "provenance_artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "dependency_inventory_artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "components": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/SkillDefinition" },
+              { "$ref": "#/$defs/MCPServerDefinition" },
+              { "$ref": "#/$defs/HookManifest" }
+            ]
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "namespace",
+        "name",
+        "version",
+        "source",
+        "artifact_digest",
+        "provenance_artifact_id",
+        "dependency_inventory_artifact_id",
+        "components"
+      ],
+      "additionalProperties": false
+    },
+    "ExtensionScopeView": {
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "scope_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["tenant_id", "application_project_id", "scope_revision"],
+      "additionalProperties": false
+    },
+    "ExtensionSource": {
+      "type": "object",
+      "properties": {
+        "kind": { "enum": ["upload", "repository", "mcp_endpoint", "catalog"] },
+        "reference": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "digest": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            { "type": "null" }
+          ]
+        },
+        "commit": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["kind", "reference", "digest", "commit"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "enum": ["upload", "catalog"] } } },
+          "then": {
+            "properties": {
+              "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "repository" } } },
+          "then": {
+            "properties": {
+              "commit": {
+                "type": "string",
+                "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+              }
+            }
+          },
+          "else": { "properties": { "commit": { "type": "null" } } }
+        }
+      ]
+    },
     "ExtensionUploadReceipt": {
       "type": "object",
       "properties": {
@@ -4418,6 +4858,80 @@
         "expires_at": { "type": "string", "format": "date-time" }
       },
       "required": ["test_id", "redirect_url", "expires_at"],
+      "additionalProperties": false
+    },
+    "HookManifest": {
+      "type": "object",
+      "properties": {
+        "schema_version": { "const": 1 },
+        "hook_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "events": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "session-start",
+              "before-model",
+              "before-tool",
+              "after-tool",
+              "checkpoint",
+              "session-end"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 6,
+          "uniqueItems": true
+        },
+        "mode": { "enum": ["blocking", "observational"] },
+        "entrypoint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*[\\\\%])[A-Za-z0-9_./-]+$"
+        },
+        "dependency_bundle_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "timeout_ms": { "type": "integer", "minimum": 1, "maximum": 30000 },
+        "max_output_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65536
+        },
+        "max_retries": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "max_recursion_depth": { "const": 0 },
+        "eligible_role_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "input_schema_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "network_policy": { "const": "mediated-only" },
+        "external_effects": { "const": "domain-owner-only" },
+        "retry_policy": { "const": "reconcile-before-retry" }
+      },
+      "required": [
+        "schema_version",
+        "hook_id",
+        "events",
+        "mode",
+        "entrypoint",
+        "dependency_bundle_digest",
+        "timeout_ms",
+        "max_output_bytes",
+        "max_retries",
+        "max_recursion_depth",
+        "eligible_role_ids",
+        "input_schema_digest",
+        "network_policy",
+        "external_effects",
+        "retry_policy"
+      ],
       "additionalProperties": false
     },
     "Hypothesis": {
@@ -4805,6 +5319,105 @@
                     }
                   }
                 }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "MCPServerDefinition": {
+      "type": "object",
+      "properties": {
+        "server_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "version": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "metadata": { "$ref": "#/$defs/CapabilityMetadata" },
+        "deployment": {
+          "type": "string",
+          "enum": ["managed_stdio", "hosted_http"]
+        },
+        "transport": { "type": "string", "enum": ["stdio", "streamable_http"] },
+        "protocol_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "auth_profiles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "none",
+              "service_api_key",
+              "service_oauth",
+              "delegated_oauth",
+              "github_app",
+              "workload_identity"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "configuration_schema_artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "configuration_schema_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "adapter_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "capabilities": { "const": ["tools"] },
+        "executable_artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "executable_artifact_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "hosted_qualification_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "server_id",
+        "version",
+        "metadata",
+        "deployment",
+        "transport",
+        "protocol_revision",
+        "auth_profiles",
+        "configuration_schema_artifact_id",
+        "configuration_schema_digest",
+        "adapter_id",
+        "capabilities"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": { "deployment": { "const": "managed_stdio" } }
+          },
+          "then": {
+            "required": [
+              "executable_artifact_id",
+              "executable_artifact_digest"
+            ],
+            "properties": { "transport": { "const": "stdio" } },
+            "not": { "required": ["hosted_qualification_id"] }
+          },
+          "else": {
+            "required": ["hosted_qualification_id"],
+            "properties": { "transport": { "const": "streamable_http" } },
+            "not": {
+              "anyOf": [
+                { "required": ["executable_artifact_id"] },
+                { "required": ["executable_artifact_digest"] }
               ]
             }
           }
@@ -8159,6 +8772,85 @@
           }
         }
       ]
+    },
+    "SkillDefinition": {
+      "type": "object",
+      "properties": {
+        "skill_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "version": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "metadata": { "$ref": "#/$defs/CapabilityMetadata" },
+        "artifact_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "artifact_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "entrypoint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*[\\\\%])[A-Za-z0-9_./-]+$"
+        },
+        "files": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SkillFile" },
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "depends_on_skill_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "required_tool_profile_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "allow_implicit_invocation": { "type": "boolean" },
+        "content_kind": { "enum": ["instruction_only", "executable"] },
+        "execution_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "skill_id",
+        "version",
+        "metadata",
+        "artifact_id",
+        "artifact_digest",
+        "entrypoint",
+        "files",
+        "depends_on_skill_ids",
+        "required_tool_profile_ids",
+        "allow_implicit_invocation",
+        "content_kind"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "content_kind": { "const": "executable" } } },
+          "then": { "required": ["execution_profile_id"] },
+          "else": { "not": { "required": ["execution_profile_id"] } }
+        }
+      ]
+    },
+    "SkillFile": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*[\\\\%])[A-Za-z0-9_./-]+$"
+        },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      },
+      "required": ["path", "sha256"],
+      "additionalProperties": false
     },
     "SmtpAuthentication": {
       "oneOf": [

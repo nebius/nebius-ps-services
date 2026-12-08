@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- Add inert uploaded-extension candidates at the existing project Tools and tenant
+  Foundation APIs, with separate external manifests, structural validation and
+  scoped revision receipts. The project Tools UI supports explicit manifest
+  admission, validation, refresh and inert disable/remove. Migration 54 derives
+  artifact retention from exact installation references and retains uncertain
+  ownership. Fresh-schema
+  postconditions version 4 verifies the new guards without rewriting historical
+  migrations. Activation, effective bundles and execution remain unavailable.
 - Add pure bounded denial reconciliation against a closed nonsecret destination
   snapshot. Preserve stronger restrictions, disable stale restored authority,
   retain missing subjects and unrepresentable tombstones, and support repeated

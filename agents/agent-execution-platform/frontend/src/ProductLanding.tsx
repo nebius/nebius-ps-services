@@ -8,6 +8,7 @@ import { WorkspaceMetadata } from "./WorkspaceMetadata";
 import { IntegrationIdentityIntents } from "./IntegrationIdentityIntents";
 import { ConnectionReservations } from "./ConnectionReservations";
 import { ExtensionUpload } from "./ExtensionUpload";
+import { ExtensionInstallation } from "./ExtensionInstallation";
 import type { Project, SessionView } from "./lib/contracts";
 import type { createSessionClient } from "./lib/session";
 
@@ -179,6 +180,11 @@ export function ProductLanding({ area }: { area?: "execution" | "support" }) {
         session.access_state === "active" && (
           <>
             <ExtensionUpload
+              client={client}
+              session={session}
+              projectId={selected}
+            />
+            <ExtensionInstallation
               client={client}
               session={session}
               projectId={selected}

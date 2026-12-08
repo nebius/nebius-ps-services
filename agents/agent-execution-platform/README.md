@@ -634,7 +634,14 @@ The [extension quarantine API](docs/development/extension-quarantine.md) accepts
 inert ZIP uploads at the existing project and tenant foundation endpoints.
 Current scoped authorization, a shared bounded storage pool, exact object
 custody and immutable retries precede each receipt. Uploads confer no validation,
-installation or execution authority; those extension lifecycle paths remain open.
+installation or execution authority.
+
+The [inert installation API](docs/development/extension-installation.md) now retains
+an exact quarantined object version with a separate external manifest. Explicit
+validation records structural results, and scoped list/detail and disable/remove
+operations preserve durable revisions and artifact references. Local source,
+ordinary installed-package and browser checks pass; full-slice qualification
+remains open. Structural success grants no activation or execution authority.
 
 The Agent Execution project view now provides a ZIP upload panel for users with
 current tool-install permission. Selected files survive navigation within the

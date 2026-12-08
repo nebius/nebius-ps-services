@@ -432,11 +432,12 @@ def test_unknown_write_with_no_observed_object_retains_capacity_after_expiry(nat
 
 
 def test_reference_fence_preserves_original_and_rejects_retired_consumption(native, monkeypatch):
-    """Reference bit is declared future-consumer fixture setup, not installation proof."""
+    """The actual inert installation owns retention; cutoff advance is a fixture."""
     from datetime import timedelta
 
     from psycopg.errors import CheckViolation
     from tests.fixtures.extension_upload_http import controlled_http
+    from tests.integration.backend.test_extension_installation import candidate, mutate
 
     from ai_support.extensions import upload_store
     from ai_support.extensions.upload_custody import ExtensionCustody
@@ -445,13 +446,10 @@ def test_reference_fence_preserves_original_and_rejects_retired_consumption(nati
     storage = ExtensionCustody(binding)
     with controlled_http(original, monkeypatch, storage) as protocol:
         first = send(protocol, archive()).json()
-        with database.connect() as db:
-            db.execute("SELECT set_config('aep.tenant_id',%s,true)", (protocol.tenant,))
-            db.execute("SELECT set_config('aep.project_id',%s,true)", (protocol.project,))
-            db.execute(
-                "UPDATE aep.extension_uploads SET referenced=true WHERE tenant_id=%s AND artifact_id=%s",
-                (protocol.tenant, first["artifact_id"]),
-            )
+        admitted = mutate(
+            protocol, protocol.base.removesuffix("/uploads"), candidate(protocol, first, archive())
+        )
+        assert admitted.status_code == 201, admitted.text
         second = send(protocol, archive()).json()
         cutoff = upload_store.collection_cutoff
         monkeypatch.setattr(
@@ -463,6 +461,8 @@ def test_reference_fence_preserves_original_and_rejects_retired_consumption(nati
         assert record[second["artifact_id"]][2:5] == (True, "deleted", False)
         assert len(versions(observer, binding)) == 2
         assert pool(database) == (2, MAX_BYTES * 2, 0)
+        retired = candidate(protocol, second, archive(), scope_revision=1)
+        assert mutate(protocol, protocol.base.removesuffix("/uploads"), retired).status_code == 410
         with pytest.raises(CheckViolation), database.connect() as db:
             db.execute("SELECT set_config('aep.tenant_id',%s,true)", (protocol.tenant,))
             db.execute("SELECT set_config('aep.project_id',%s,true)", (protocol.project,))

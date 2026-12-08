@@ -248,11 +248,18 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
         config.public_origin,
     )
     task_permissions = TaskPermissions(domain)
+    from ai_support.extensions.installation_runtime import ExtensionInstallations
+    from ai_support.extensions.installation_runtime import (
+        install_routes as install_extension_installations,
+    )
     from ai_support.extensions.upload_runtime import configure as configure_extensions
     from ai_support.extensions.upload_runtime import install_routes as install_extension_uploads
 
     extension_uploads = configure_extensions(
         config.extension_quarantine, domain, config.public_origin
+    )
+    extension_installations = ExtensionInstallations(
+        domain, config.public_origin, extension_uploads
     )
     issuer = IssuerHTTP(oidc_http, resolve_host)
     authentication = Authentication(domain, issuer, credentials, config.public_origin)
@@ -278,7 +285,11 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
             if uploads is not None:
                 await run_in_threadpool(uploads.close)
             if extension_uploads is not None:
-                await run_in_threadpool(extension_uploads.close)
+                quiet = await run_in_threadpool(extension_uploads.close)
+                if not await run_in_threadpool(extension_installations.close, quiescent=quiet):
+                    logging.getLogger(__name__).warning(
+                        "Extension validation shutdown retains unresolved claims"
+                    )
             await authentication.jwks_cache.close()
             await credentials.close()
             pending = issuer.close()
@@ -670,6 +681,15 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
     )
     install_extension_uploads(
         app, domain, extension_uploads, output=output, origin=config.public_origin
+    )
+    install_extension_installations(
+        app,
+        domain,
+        extension_installations,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
     )
     install_federation_routes(
         app,

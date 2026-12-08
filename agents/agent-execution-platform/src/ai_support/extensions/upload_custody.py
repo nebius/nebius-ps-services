@@ -21,6 +21,14 @@ import time
 from dataclasses import asdict, replace
 from datetime import UTC, datetime
 
+from ai_support.contracts import canonical_json, strict_json
+from ai_support.extensions.installation_types import (
+    CARRIER_BYTES,
+    MANIFEST_BYTES,
+    PackageObservation,
+    check_summary,
+)
+from ai_support.extensions.package_validation import inspect_upload_package
 from ai_support.extensions.upload_types import (
     IO_CHUNK_BYTES,
     MAX_BYTES,
@@ -231,6 +239,82 @@ class Storage(S3IO):
             raise
         return Observation()
 
+    def inspect_package(self, intent, version, manifest):
+        """Read one exact immutable carrier and inspect in this finite child."""
+        validate_version(version)
+        if (
+            type(manifest) is not VerifiedSpool
+            or not 1 <= manifest.bytes <= MANIFEST_BYTES
+            or not 1 <= intent.size_bytes <= CARRIER_BYTES
+        ):
+            return PackageObservation(code="extension_invalid_package")
+        before = fingerprint(manifest.fd)
+        source, raw_manifest = Source(manifest, self.deadline), bytearray()
+        while chunk := source.read():
+            raw_manifest.extend(chunk)
+            if len(raw_manifest) > MANIFEST_BYTES:
+                raise CustodyError("Invalid manifest size")
+        if (
+            len(raw_manifest) != manifest.bytes
+            or hashlib.sha256(raw_manifest).hexdigest() != manifest.sha256
+            or before != fingerprint(manifest.fd)
+        ):
+            raise CustodyError("Manifest custody changed")
+        response = self.call("get_object", Key=self.key(intent), VersionId=version)
+        body = response["Body"]
+        carrier = bytearray()
+        try:
+            if (
+                response.get("VersionId") != version
+                or response.get("ContentType") != "application/zip"
+                or response.get("ContentLength") != intent.size_bytes
+                or response.get("Metadata") != self.metadata(intent)
+            ):
+                return PackageObservation(code="extension_custody_unavailable")
+            while True:
+                _remaining(self.deadline)
+                chunk = body.read(min(IO_CHUNK_BYTES, intent.size_bytes - len(carrier) + 1))
+                if not chunk:
+                    break
+                carrier.extend(chunk)
+                if len(carrier) > intent.size_bytes:
+                    return PackageObservation(code="extension_custody_unavailable")
+        finally:
+            body.close()
+        if (
+            len(carrier) != intent.size_bytes
+            or hashlib.sha256(carrier).hexdigest() != intent.sha256
+        ):
+            return PackageObservation(code="extension_custody_unavailable")
+        _remaining(self.deadline)
+        try:
+            inspected = inspect_upload_package(bytes(raw_manifest), bytes(carrier))
+        except ValueError as error:
+            return PackageObservation(
+                code="extension_secret"
+                if str(error) == "extension_secret"
+                else "extension_invalid_package"
+            )
+        _remaining(self.deadline)
+        if before != fingerprint(manifest.fd):
+            raise CustodyError("Manifest custody changed")
+        return PackageObservation(
+            summary={
+                "manifest_digest": inspected.manifest_digest,
+                "carrier_digest": inspected.carrier_digest,
+                "inventory_digest": hashlib.sha256(
+                    canonical_json([asdict(row) for row in inspected.files])
+                ).hexdigest(),
+                "order_digest": hashlib.sha256(
+                    canonical_json(list(inspected.skill_order))
+                ).hexdigest(),
+                "file_count": len(inspected.files),
+                "skill_count": len(inspected.skill_order),
+                "scope": inspected.scope,
+                "qualified_for_runtime": inspected.qualified_for_runtime,
+            }
+        )
+
 
 class ExtensionCustody:
     def __init__(self, binding: ObjectStoreBinding):
@@ -240,6 +324,57 @@ class ExtensionCustody:
 
     def close(self):
         return self.children.close()
+
+    def inspect_package(self, intent, deadline, *, manifest, version):
+        unavailable = PackageObservation(code="extension_custody_unavailable")
+        try:
+            validate_intent(intent)
+            validate_version(version)
+            end = deadline_end(deadline)
+            if type(manifest) is not VerifiedSpool or not 1 <= manifest.bytes <= MANIFEST_BYTES:
+                raise CustodyError("Invalid manifest custody")
+            fingerprint(manifest.fd)
+            if intent.size_bytes > CARRIER_BYTES:
+                return PackageObservation(code="extension_invalid_package", local_quiescent=True)
+        except (CustodyError, OSError):
+            return replace(unavailable, local_quiescent=True)
+        result = self.children.run(
+            "ai_support.extensions.upload_custody",
+            {
+                "operation": "inspect",
+                "binding": asdict(self.binding),
+                "intent": asdict(intent),
+                "deadline": deadline.isoformat(),
+                "spool": asdict(manifest),
+                "version": version,
+            },
+            end,
+            (manifest.fd,),
+        )
+        observed = unavailable
+        try:
+            value = (
+                strict_json(result.output, max_bytes=4096) if result.output is not None else None
+            )
+            if type(value) is dict and set(value) == {"summary", "code", "local_quiescent"}:
+                candidate = PackageObservation(**value)
+                if type(candidate.local_quiescent) is not bool:
+                    raise ValueError("Invalid inspection observation")
+                if candidate.summary is not None:
+                    if candidate.code is not None or not check_summary(
+                        candidate.summary, manifest.sha256, intent.sha256
+                    ):
+                        raise ValueError("Invalid inspection summary")
+                elif candidate.code not in {
+                    "extension_invalid_package",
+                    "extension_secret",
+                    "extension_custody_unavailable",
+                }:
+                    raise ValueError("Invalid inspection outcome")
+                observed = candidate
+        except (ValueError, TypeError, UnicodeError):
+            pass
+        return replace(observed, local_quiescent=result.local_quiescent)
 
     def run(self, operation, intent, deadline, *, spool=None, version=None):
         try:
@@ -310,6 +445,8 @@ def child():
             result = sdk.verify(intent, value["version"])
         elif value["operation"] == "delete":
             result = sdk.delete(intent, value["version"])
+        elif value["operation"] == "inspect":
+            result = sdk.inspect_package(intent, value["version"], VerifiedSpool(**value["spool"]))
     except Exception:
         # No exception content crosses this private process boundary. SDK sent
         # counts include preflight reads: conservatively retain any uncertainty.

@@ -1,7 +1,7 @@
 {
   "format": "aep.application-migration-inventory.v1",
   "domain": "application_db",
-  "target_version": 53,
+  "target_version": 54,
   "units": [
     {
       "version": 1,
@@ -372,6 +372,13 @@
       "entrypoint": "ai_support.local_operators.installation_migration:migrate_original_database",
       "source_paths": [
         "ai_support/local_operators/installation_migration.py"
+      ]
+    },
+    {
+      "version": 54,
+      "entrypoint": "ai_support.extensions.installation_migration:migrate_extension_installations",
+      "source_paths": [
+        "ai_support/extensions/installation_migration.py"
       ]
     }
   ]
