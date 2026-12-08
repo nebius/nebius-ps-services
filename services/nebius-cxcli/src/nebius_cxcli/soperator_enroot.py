@@ -36,6 +36,77 @@ def enroot_profile_document(labels: Mapping[str, str]) -> dict[str, Any]:
     }
 
 
+ENROOT_PROFILE_LOADER = "nebius-cxcli-soperator-enroot-profile"
+# Loads the same narrow profile with the node's own parser. Soperator 5 no longer
+# installs the security profiles operator that loaded it on 4.x, and without it
+# Enroot cannot create its user namespace on Ubuntu 24.04 nodes.
+_LOADER_SCRIPT = """set -eu
+target="/etc/apparmor.d/$PROFILE_NAME"
+loaded() {
+  nsenter -t 1 -m -- grep -q "^$PROFILE_NAME " /sys/kernel/security/apparmor/profiles
+}
+if [ "${1:-}" = verify ]; then
+  loaded
+  exit $?
+fi
+printf '%s' "$PROFILE_POLICY" | nsenter -t 1 -m -- sh -c \
+  "umask 022 && cat > '$target.cxcli' && mv '$target.cxcli' '$target' \
+   && apparmor_parser --replace '$target'"
+loaded
+# Leave when the profile disappears so that the restart loads it again.
+while loaded; do sleep 30; done
+exit 1
+"""
+
+
+def enroot_profile_loader_document(*, image: str, labels: Mapping[str, str]) -> dict[str, Any]:
+    """Return the DaemonSet that keeps the Enroot profile loaded on every node."""
+    app_labels = {**labels, "app.kubernetes.io/name": ENROOT_PROFILE_LOADER}
+    command = ["/bin/sh", "-c", _LOADER_SCRIPT, "enroot-profile"]
+    probe = {"exec": {"command": [*command, "verify"]}, "timeoutSeconds": 5}
+    return {
+        "apiVersion": "apps/v1",
+        "kind": "DaemonSet",
+        "metadata": {
+            "name": ENROOT_PROFILE_LOADER,
+            "namespace": "soperator",
+            "labels": dict(labels),
+        },
+        "spec": {
+            "selector": {"matchLabels": {"app.kubernetes.io/name": ENROOT_PROFILE_LOADER}},
+            "template": {
+                "metadata": {"labels": app_labels},
+                "spec": {
+                    "automountServiceAccountToken": False,
+                    # The parser and the profile directory belong to the node.
+                    "hostPID": True,
+                    "terminationGracePeriodSeconds": 5,
+                    "tolerations": [{"operator": "Exists"}],
+                    "containers": [
+                        {
+                            "name": "load-profile",
+                            "image": image,
+                            "imagePullPolicy": "IfNotPresent",
+                            "command": command,
+                            "env": [
+                                {"name": "PROFILE_NAME", "value": ENROOT_PROFILE_NAME},
+                                {"name": "PROFILE_POLICY", "value": ENROOT_PROFILE_POLICY},
+                            ],
+                            "securityContext": {
+                                "privileged": True,
+                                "readOnlyRootFilesystem": True,
+                            },
+                            "resources": {"requests": {"cpu": "5m", "memory": "8Mi"}},
+                            "startupProbe": {**probe, "periodSeconds": 2, "failureThreshold": 30},
+                            "readinessProbe": {**probe, "periodSeconds": 10},
+                        }
+                    ],
+                },
+            },
+        },
+    }
+
+
 def split_enroot_profile_documents(
     documents: Sequence[dict[str, Any]],
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:

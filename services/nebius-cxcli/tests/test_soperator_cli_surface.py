@@ -1154,6 +1154,7 @@ def test_soperator_upgrade_has_no_observability_auth_query_or_secret_lifecycle()
     upgrade_source = function_source(cli._run_common_soperator_release_upgrade)
     forbidden = (
         "acquire_operator_access_token",
+        "acquire_nebius_access_token",
         "verify_soperator_observability",
         "ensure_observability_read_token_secret",
         "read_observability_read_token_secret",
@@ -4772,7 +4773,7 @@ def test_soperator_status_verify_observability_is_live_by_default_and_writes_sep
     )
     monkeypatch.setattr(
         cli,
-        "acquire_operator_access_token",
+        "acquire_nebius_access_token",
         lambda **kwargs: auth_calls.append(dict(kwargs)) or "operator-token",
     )
 
@@ -4803,7 +4804,7 @@ def test_soperator_status_verify_observability_is_live_by_default_and_writes_sep
     assert "Overall health: Healthy" in _normalized(result.output)
     assert "Observability verification: passed" in _normalized(result.output)
     assert len(auth_calls) == 1
-    assert auth_calls[0]["interactive"] is False
+    assert auth_calls[0] == {"context": "Soperator observability verification"}
     assert len(verify_calls) == 1
     assert operation_receipt.read_bytes() == operation_before
     receipts = list(paths.reports_dir.glob("soperator-observability-*.json"))
@@ -4893,7 +4894,7 @@ def test_soperator_status_observability_auth_failure_is_sanitized(
     )
     monkeypatch.setattr(
         cli,
-        "acquire_operator_access_token",
+        "acquire_nebius_access_token",
         lambda **_kwargs: (_ for _ in ()).throw(RuntimeError("secret provider detail")),
     )
     monkeypatch.setattr(

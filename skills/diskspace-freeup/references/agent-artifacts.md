@@ -25,6 +25,12 @@ are protected. A completed checkpoint is only a lead: check other retained work
 for references to its artifacts, including recovery and consolidation workflows.
 Required evidence and remediation/budget records survive cleanup.
 
+Do not blanket-exclude agent storage or persistent-state descendants. The guarded
+helper protects container roots and sensitive subtrees separately, so exact
+completed disposable children remain eligible after the checks above. Native
+cache classification must not relabel agent/state data as cache to bypass these
+requirements. No routine confirmation is needed for proven AUTO_ELIGIBLE children.
+
 Review completed-work test environments, builds and redundant plain copies before
 chat histories. Unique bundles, retained bytes and backup/source archives are not
 cache. Never blanket-delete the task-state root, project bucket or session folder.

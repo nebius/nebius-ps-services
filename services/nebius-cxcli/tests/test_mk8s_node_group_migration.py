@@ -3,15 +3,19 @@ from __future__ import annotations
 import json
 from dataclasses import asdict, replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+import nebius_cxcli.cli as cli
 from nebius_cxcli.mk8s_node_group_migration import (
     MIGRATION_PHASES,
     MigrationPhaseResult,
     _from_payload,
     _new_receipt,
+    archive_abandoned_node_group_migration,
     build_node_group_migration_intent,
+    can_abandon_node_group_migration,
     legacy_node_group_checkpoint_path,
     load_node_group_migration_receipt,
     node_group_migration_intent_from_payload,
@@ -20,6 +24,7 @@ from nebius_cxcli.mk8s_node_group_migration import (
     run_node_group_migration,
     validate_node_group_migration_intent,
 )
+from nebius_cxcli.node_group_operations import abandon_node_group_migration
 
 
 def _intent():
@@ -532,3 +537,218 @@ def test_migration_retries_interrupted_maintenance_restoration_without_rerunning
     assert completed.maintenance == "restored"
     assert restoration_calls == 2
     assert phase_calls == list(MIGRATION_PHASES)
+
+
+def _interrupt_migration(
+    tmp_path: Path,
+    failing_phase: str,
+    *,
+    created_cluster: str = "workers-b200",
+    error: type[BaseException] = RuntimeError,
+) -> Path:
+    intent = _intent()
+    path = node_group_migration_receipt_path(
+        tmp_path,
+        instance_id=intent.instance_id,
+        source_key=intent.source_key,
+    )
+
+    def _phase(name: str):
+        def _run() -> MigrationPhaseResult:
+            if name == failing_phase:
+                raise error("injected interruption")
+            if name == "replacement-configured":
+                return MigrationPhaseResult(evidence={"createdGpuClusterKey": created_cluster})
+            return MigrationPhaseResult(evidence={"phase": name})
+
+        return _run
+
+    with pytest.raises(error, match="injected interruption"):
+        run_node_group_migration(
+            path=path,
+            intent=intent,
+            phase_executors={name: _phase(name) for name in MIGRATION_PHASES},
+            enter_maintenance=_enter_maintenance,
+            restore_maintenance=_restore_maintenance,
+            assert_fence=lambda: None,
+        )
+    return path
+
+
+@pytest.mark.parametrize(
+    ("failing_phase", "expected"),
+    [
+        ("replacement-configured", True),
+        ("replacement-applied", True),
+        ("replacement-ready", True),
+        ("dual-placement-ready", False),
+        ("cutover-complete", False),
+        ("source-retired", False),
+    ],
+)
+def test_migration_can_be_abandoned_only_before_maintenance_begins(
+    tmp_path: Path, failing_phase: str, expected: bool
+) -> None:
+    receipt = load_node_group_migration_receipt(_interrupt_migration(tmp_path, failing_phase))
+
+    assert receipt is not None
+    assert can_abandon_node_group_migration(receipt) is expected
+
+
+def test_abandoned_receipt_is_kept_aside_and_frees_the_group(tmp_path: Path) -> None:
+    path = _interrupt_migration(tmp_path, "replacement-applied")
+
+    archived = archive_abandoned_node_group_migration(path)
+
+    assert archived.parent == path.parent
+    assert archived.name.startswith("abandoned-")
+    assert load_node_group_migration_receipt(path) is None
+    assert json.loads(archived.read_text())["status"] == "active"
+
+
+def _abandon(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, path: Path, inputs: dict):
+    committed: list[dict] = []
+    applied: list[str] = []
+    payload = {"inputs": inputs}
+    monkeypatch.setattr(cli, "_load_source_payload", lambda _path: payload)
+    monkeypatch.setattr(
+        cli, "_node_group_migration_source_inputs", lambda source, **_kwargs: source["inputs"]
+    )
+    monkeypatch.setattr(
+        cli,
+        "_commit_upgrade_source_payload",
+        lambda **kwargs: committed.append(kwargs["payload"]) or "sha256:x",
+    )
+    monkeypatch.setattr(
+        cli,
+        "_apply_node_group_migration_terraform_stage",
+        lambda **kwargs: applied.append(kwargs["title"]) or {},
+    )
+    abandon_node_group_migration(
+        cli,
+        config_path=tmp_path / "config.yaml",
+        paths=SimpleNamespace(project_dir=tmp_path),
+        receipt_path=path,
+        target_selector="infra:mk8s@cluster-a",
+        node_group="worker",
+    )
+    return committed, applied
+
+
+def test_abandon_removes_the_replacement_and_keeps_the_source(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    path = _interrupt_migration(tmp_path, "replacement-ready")
+    inputs = {
+        "node_groups": {
+            "worker": {"name": "worker", "gpu_cluster_key": "workers"},
+            "worker-b200": {"name": "worker-b200", "gpu_cluster_key": "workers-b200"},
+        },
+        "gpu_clusters": {"workers": {}, "workers-b200": {}},
+        "soperator": {"worker_node_groups": {"worker": {}, "worker-b200": {}}},
+    }
+
+    committed, applied = _abandon(monkeypatch, tmp_path, path, inputs)
+
+    assert list(inputs["node_groups"]) == ["worker"]
+    assert list(inputs["gpu_clusters"]) == ["workers"]
+    assert list(inputs["soperator"]["worker_node_groups"]) == ["worker"]
+    assert len(committed) == 1
+    assert applied == ["Remove the abandoned replacement node group"]
+    assert load_node_group_migration_receipt(path) is None
+    assert len(list(path.parent.glob("abandoned-*.json"))) == 1
+
+
+def test_abandon_before_any_cloud_change_does_not_run_terraform(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    path = _interrupt_migration(tmp_path, "replacement-configured")
+    inputs = {"node_groups": {"worker": {"name": "worker"}}}
+
+    committed, applied = _abandon(monkeypatch, tmp_path, path, inputs)
+
+    assert committed == []
+    assert applied == []
+    assert load_node_group_migration_receipt(path) is None
+
+
+def test_abandon_is_refused_once_workloads_started_moving(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    path = _interrupt_migration(tmp_path, "cutover-complete")
+
+    with pytest.raises(RuntimeError, match="can only go forward"):
+        _abandon(monkeypatch, tmp_path, path, {"node_groups": {"worker": {}}})
+
+    assert load_node_group_migration_receipt(path) is not None
+
+
+def test_abandon_leaves_a_foreign_group_with_the_replacement_key_alone(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    path = _interrupt_migration(tmp_path, "replacement-applied")
+    inputs = {"node_groups": {"worker": {}, "worker-b200": {"name": "someone-else"}}}
+
+    with pytest.raises(RuntimeError, match="not the replacement this migration created"):
+        _abandon(monkeypatch, tmp_path, path, inputs)
+
+    assert "worker-b200" in inputs["node_groups"]
+    assert load_node_group_migration_receipt(path) is not None
+
+
+def test_abandon_keeps_a_gpu_cluster_the_migration_did_not_add(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    path = _interrupt_migration(tmp_path, "replacement-ready", created_cluster="")
+    inputs = {
+        "node_groups": {"worker": {}, "worker-b200": {"name": "worker-b200"}},
+        "gpu_clusters": {"workers": {}, "workers-b200": {}},
+    }
+
+    _abandon(monkeypatch, tmp_path, path, inputs)
+
+    assert list(inputs["gpu_clusters"]) == ["workers", "workers-b200"]
+
+
+def test_abandon_works_after_the_operator_pressed_ctrl_c(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    path = _interrupt_migration(tmp_path, "replacement-ready", error=KeyboardInterrupt)
+    receipt = load_node_group_migration_receipt(path)
+    assert receipt is not None
+    assert receipt.phases[2].status == "running"
+    inputs = {"node_groups": {"worker": {}, "worker-b200": {"name": "worker-b200"}}}
+
+    _committed, applied = _abandon(monkeypatch, tmp_path, path, inputs)
+
+    assert applied == ["Remove the abandoned replacement node group"]
+    assert list(inputs["node_groups"]) == ["worker"]
+
+
+def test_failed_abandon_keeps_the_record_and_says_how_to_continue(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    path = _interrupt_migration(tmp_path, "replacement-ready")
+    inputs = {"node_groups": {"worker": {}, "worker-b200": {"name": "worker-b200"}}}
+    monkeypatch.setattr(cli, "_load_source_payload", lambda _path: {"inputs": inputs})
+    monkeypatch.setattr(
+        cli, "_node_group_migration_source_inputs", lambda source, **_kwargs: source["inputs"]
+    )
+    monkeypatch.setattr(cli, "_commit_upgrade_source_payload", lambda **_kwargs: "sha256:x")
+
+    def _fail(**_kwargs: object) -> None:
+        raise RuntimeError("quota")
+
+    monkeypatch.setattr(cli, "_apply_node_group_migration_terraform_stage", _fail)
+
+    with pytest.raises(RuntimeError, match="rerun the same --abandon --approve"):
+        abandon_node_group_migration(
+            cli,
+            config_path=tmp_path / "config.yaml",
+            paths=SimpleNamespace(project_dir=tmp_path),
+            receipt_path=path,
+            target_selector="infra:mk8s@cluster-a",
+            node_group="worker",
+        )
+
+    assert load_node_group_migration_receipt(path) is not None

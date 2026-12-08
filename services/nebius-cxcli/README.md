@@ -424,9 +424,9 @@ mode installs only the Nebius collector, using the configured project and region
 Explicit per-signal opt-outs remain disabled across render and deploy; turning a
 signal back on reuses its saved route. Selecting the named managed mode resets
 custom write routes to Nebius defaults while retaining separately named query sources.
-Deployment requires current-run backend and Grafana query evidence before reporting
-success. Managed verification uses an explicit human `NEBIUS_PROFILE` with access
-to the project's datasources on `https://grafana.nebius.dev/`.
+Deployment requires current-run backend evidence, and Grafana query evidence for
+in-cluster stores, before reporting success. Managed verification reads the project's Nebius storage backends with the
+identity cxcli already runs as; it needs no personal profile or hosted Grafana.
 See [observability](docs/observability.md#creation-wizard-defaults) for setup,
 application instrumentation, validation and retained-store behavior.
 

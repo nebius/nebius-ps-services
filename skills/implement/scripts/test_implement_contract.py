@@ -22,9 +22,13 @@ class ImplementContractTests(unittest.TestCase):
 
     def test_help_is_report_only(self):
         content = (ROOT / "SKILL.md").read_text()
-        help_body = " ".join(content.split("## Help\n", 1)[1].split("\n## ", 1)[0].split())
+        help_body = " ".join(
+            content.split("## Help\n", 1)[1].split("\n## ", 1)[0].split()
+        )
         self.assertIn("return concise help and stop before", help_body)
-        self.assertIn("help is report-only: do not call any additional tools", help_body)
+        self.assertIn(
+            "help is report-only: do not call any additional tools", help_body
+        )
         self.assertIn("inspect project state, or modify files", help_body)
         self.assertIn("No additional public flags", help_body)
 
@@ -56,15 +60,77 @@ class ImplementContractTests(unittest.TestCase):
             self.assertIn(phrase, skill)
         self.assertIn("Do not reset, stash, switch or absorb unrelated work", skill)
 
+    def test_instruction_contract_freezes_project_before_routing_writes(self):
+        skill = " ".join((ROOT / "SKILL.md").read_text().split())
+        loop = " ".join(
+            (ROOT / "references/implementation-loop.md").read_text().split()
+        )
+        for content in (skill, loop):
+            for boundary in (
+                "explicit target folder, otherwise the invocation working directory",
+                "does not retarget the task",
+                "target isolates the whole repository",
+            ):
+                with self.subTest(boundary=boundary):
+                    self.assertIn(boundary, content)
+        for boundary in (
+            "canonical, component-aware containment, not a textual prefix",
+            "reject symlink escapes or a different repository",
+            "Outside it, edit the corresponding path directly in the current human checkout",
+            "an explicit wider-isolation instruction takes precedence",
+            "not wait for selected-project completion, commits or worktree creation",
+            "Before **selected-project writes**",
+        ):
+            with self.subTest(boundary=boundary):
+                self.assertIn(boundary, loop)
+        self.assertNotIn("Before **any repository write**", loop)
+
+    def test_instruction_contract_excludes_outside_recovery_from_slice_delivery(self):
+        loop = " ".join(
+            (ROOT / "references/implementation-loop.md").read_text().split()
+        )
+        for boundary in (
+            "actual recorded task/assignment inputs",
+            "commits and later final delivery",
+            "Do not copy a whole tree, replay seeded dirt",
+            "validate the actual human-checkout bytes",
+            "Preserve current human edits, branch, HEAD and index",
+            "do not stage, commit or switch branches as a side effect",
+        ):
+            with self.subTest(boundary=boundary):
+                self.assertIn(boundary, loop)
+
     def test_session_actions_have_no_execution_service(self):
         content = (ROOT / "SKILL.md").read_text()
         self.assertIn("actions are instructions for the current agent", content)
         self.assertIn("`status` reports observed progress", content)
         self.assertIn("without starting work", content)
         self.assertIn("exact owned work", content)
-        self.assertIn("schedule timers", content)
         self.assertIn("Progress hooks are report-only", content)
+        self.assertIn("separate Codex heartbeat", content)
         self.assertIn("authentication and security guards remain enforced", content)
+
+    def test_heartbeat_is_private_and_preserves_lifecycle_boundaries(self):
+        content = " ".join(
+            (ROOT / "references/dispatch-heartbeat.md").read_text().split()
+        )
+        for action in (
+            "status",
+            "start --expected-epoch <observed-epoch>",
+            "review-ack --generation <generation> --token <pending-token>",
+            "stop --generation <generation>",
+        ):
+            self.assertIn(action, content)
+        for boundary in (
+            "No public command or flag is added",
+            "only after that review and its dispatch decision",
+            "Compaction leaves the existing generation and timer owner unchanged",
+            "Explicit start/continue is required after startup/resume",
+            "an idle conversation is not woken",
+            "unregistered and unsupported",
+            "A heartbeat review does not by itself require a full report",
+        ):
+            self.assertIn(boundary, content)
 
     def test_bad_public_commands_and_missing_documents_fail(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -95,7 +161,13 @@ class ImplementContractTests(unittest.TestCase):
         self.assertIn("status", combined)
 
     def test_local_markdown_links_resolve(self):
-        for relative in ("SKILL.md", "README.md", "references/implementation-loop.md"):
+        for relative in (
+            "SKILL.md",
+            "README.md",
+            "references/implementation-loop.md",
+            "references/checkpoint-handoff.md",
+            "references/dispatch-heartbeat.md",
+        ):
             path = ROOT / relative
             for target in re.findall(r"\[[^\]]+\]\(([^)]+)\)", path.read_text()):
                 if "://" not in target and not target.startswith("#"):

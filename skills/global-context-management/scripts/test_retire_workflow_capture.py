@@ -3,9 +3,7 @@
 
 import hashlib
 import json
-import os
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 
@@ -221,63 +219,6 @@ class RetirementTests(unittest.TestCase):
                 )
                 self.assertEqual(settings.read_bytes(), before)
 
-    def test_catalog_install_blocks_before_replacing_custom_capture_runtime(self):
-        source = Path(__file__).resolve().parents[2]
-        for host in ("codex", "claude"):
-            with self.subTest(host=host), tempfile.TemporaryDirectory() as temp:
-                base = Path(temp).resolve()
-                home, fixture_source, settings, _private, _tree = self.fixture(
-                    base, host
-                )
-                provenance = home / ".install-hooks-state/hook-files.tsv"
-                provenance.write_text(
-                    provenance.read_text().replace(str(fixture_source), str(source))
-                )
-                value = json.loads(settings.read_text())
-                value["hooks"].pop("Stop")
-                value["hooks"]["UserPromptSubmit"][0]["matcher"] = "custom"
-                settings.write_text(json.dumps(value))
-                runtime = home / "hooks/hook_runtime.py"
-                runtime.write_text("# retained installed runtime\n")
-                before = (
-                    settings.read_bytes(),
-                    provenance.read_bytes(),
-                    runtime.read_bytes(),
-                )
-                destination = base / "installed-skills"
-                result = subprocess.run(
-                    [
-                        "bash",
-                        str(source / "install-skills.sh"),
-                        "--agent",
-                        host,
-                        str(source),
-                        str(destination),
-                    ],
-                    cwd=source,
-                    env={
-                        **os.environ,
-                        "HOME": str(base / "home"),
-                        "CODEX_HOME": str(base / "codex"),
-                        "CLAUDE_CONFIG_DIR": str(base / "claude"),
-                        "PYTHONDONTWRITEBYTECODE": "1",
-                        "NO_COLOR": "1",
-                    },
-                    capture_output=True,
-                    text=True,
-                    timeout=90,
-                )
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn("owner reconciliation", result.stdout + result.stderr)
-                self.assertFalse(destination.exists())
-                self.assertEqual(
-                    (
-                        settings.read_bytes(),
-                        provenance.read_bytes(),
-                        runtime.read_bytes(),
-                    ),
-                    before,
-                )
 
 
 if __name__ == "__main__":

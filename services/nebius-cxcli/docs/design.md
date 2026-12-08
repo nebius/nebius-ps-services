@@ -608,7 +608,7 @@ No independent verification evidence was recorded before schema migration.
 
 <!-- /FEATURE: FEAT-014 -->
 
-<!-- FEATURE: FEAT-015 reqs=REQ-015 status=ready delivery=unassessed priority=P0 version=53 -->
+<!-- FEATURE: FEAT-015 reqs=REQ-015 status=ready delivery=unassessed priority=P0 version=55 -->
 ### FEAT-015: Canonical Soperator CLI lifecycle
 
 Command alignment binds fresh upgrade planning to the initially read source
@@ -1188,6 +1188,26 @@ and a final Terraform no-op before restoring its own maintenance. Its receipt,
 report, recovery ledger, and config-generation chain are independent of the
 Soperator upgrade campaign. Its receipt is forward-only after cutover and
 legacy pre-mutation checkpoints are refused rather than translated.
+
+Before maintenance begins (replacement configured, applied or awaiting
+readiness), `migrate node-group --abandon --approve` removes the replacement
+from configuration, applies that configuration when a provider change may have
+happened, and renames the receipt to `abandoned-<time>.json` beside its
+original path. A foreign node group under the replacement key is left alone.
+Node-group migration and node-template upgrade share one helper
+(`node_group_operations.apply_saved_terraform_plan`) that plans to a private
+file and applies exactly that file. Outside deploy, the apply guard admits such
+a plan next to a WireGuard gateway only when the plan shows as many gateways as
+the configuration declares and every resource under each gateway's top-level
+module is a no-op; a plan without a recorded digest, or any other apply, is
+refused. Lifecycle rendering carries the provider lock file of every Terraform
+root into the staged bundle so resume sees an unchanged project generation.
+
+Live verification in the test project: a migration and its resume, an
+interrupted migration followed by abandon, and a node-template upgrade from
+1.35 to 1.36 all completed next to a WireGuard gateway whose instance stayed
+unchanged across six saved-plan applies. Abandon was refused for a migration
+that had already moved workloads.
 
 #### Selected Option
 
@@ -1971,7 +1991,7 @@ No independent verification evidence was recorded before schema migration.
 
 <!-- /FEATURE: FEAT-019 -->
 
-<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=unassessed priority=P0 version=9 -->
+<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=unassessed priority=P0 version=10 -->
 ### FEAT-020: Product readiness and explicit observability verification
 
 #### Requirements Covered
@@ -1994,11 +2014,9 @@ An operator may separately run
 `soperator status CONFIG --target TARGET --verify-observability`. Status first
 validates the exact live target and Kubernetes context, then queries the
 project-scoped Nebius Prometheus and Loki endpoints directly. The verifier uses
-one short-lived access token from the operator's selected Nebius CLI profile:
-non-browser acquisition is attempted first, and browser SSO may be attempted
-only for an explicitly interactive TTY invocation. It never falls back to a
-runtime service account, delegated identity, IAM-token environment variable,
-static key, or Kubernetes Secret.
+one short-lived access token from the identity cxcli is already running as,
+acquired through the SDK. It never starts a browser login, asks for a profile,
+or creates a static key or Kubernetes Secret.
 
 The metric proof uses
 `kube_customresource_slurmcluster_info` bound to project, MK8s cluster,
@@ -3184,7 +3202,7 @@ permissions, ownership, saved-plan identity and mutation-fence guards are unchan
 
 <!-- /FEATURE: FEAT-024 -->
 
-<!-- FEATURE: FEAT-025 reqs=REQ-025 status=ready delivery=unassessed priority=P0 version=10 -->
+<!-- FEATURE: FEAT-025 reqs=REQ-025 status=ready delivery=unassessed priority=P0 version=12 -->
 ### FEAT-025: Recoverable project generations and credential compensation
 
 #### Requirements Covered
@@ -3428,6 +3446,20 @@ preview and create tests passed. Regression coverage includes role convergence,
 healthy no-op reruns, direct and wrapped SDK permission denial, missing operator
 authority, redaction, exact cached identity, canonical postchecks, and read-only
 preview/CI behavior. Source lint and affected Markdown validation passed.
+
+Runtime authentication treats a cached key as stale when token acquisition
+fails and IAM, asked with operator credentials, no longer has that key; it then
+issues a new one. A cached Object Storage key is kept only while the service
+account id is unchanged. Both recoveries passed a live replay after the
+project service account had been deleted.
+
+`terraform_ops.terraform_plan` retries up to three times when the diagnostics
+show that no connection to the provider API was established (gRPC
+`Unavailable ... connection error`, failed lookup, refused or timed-out dial).
+Planning only reads; applies and answered errors are not retried. Four such
+failures were recorded in live runs and serve as test fixtures. A fault
+injection against a real plan showed the retry triggering; recovery is covered
+by unit tests only, and the origin of the short outages is not established.
 
 A clean live replay of the original `create` workflow reached the first
 post-authentication wizard prompt after product-owned conversion of the managed
@@ -10755,7 +10787,7 @@ Review repair: readiness now uses inputs.cluster.parent_id with the root-project
 
 <!-- /FEATURE: FEAT-057 -->
 
-<!-- FEATURE: FEAT-058 reqs=REQ-047,REQ-050 status=ready delivery=implemented priority=P1 version=4 -->
+<!-- FEATURE: FEAT-058 reqs=REQ-047,REQ-050 status=ready delivery=implemented priority=P1 version=6 -->
 ### FEAT-058: Unified observability intent, ownership and end-to-end acceptance
 
 #### Requirements Covered
@@ -10813,6 +10845,8 @@ Implemented shared workflow and required source checks pass; reports truthfully 
 #### Implementation Evidence
 
 Implemented shared intent/defaults in observability_intent, observability_routing, wizard_defaults and grafana_install; collector retirement and stable trace Service in observability_collectors and flux_render; staged execution in observability_handover through the existing deployment entrypoint. Generic PostgreSQL and grafana-postgresql now have distinct catalog identities, ownership and Secret contracts. observability_probe and observability_e2e provide bounded Prometheus/stdout/OTLP generation and independent backend/managed-or-local Grafana readback. Frozen configuration and validation-contract digests bind reports, and required missing/skipped/stale evidence fails the shared report aggregator. README, CLI help, configuration and observability guides are aligned. The alignment pass preserves ordinary per-signal opt-outs and routes for re-enablement; keeps storage/query intent independent of collection; resets canonical writes, reserved reads and unavailable local defaults only on explicit managed-mode selection; prints the native Soperator trace gateway; clears selected reports before fallible deployment preparation; and persists sanitized cleanup failures.
+
+Managed-mode verification reads the Nebius monitoring, logging and tracing read endpoints with the running identity (`observability_e2e`); the hosted Grafana portal path and the personal-profile requirement are removed, because that portal exposes only shared data sources and none per project. Verified live from a workstation and from a pipeline. The check deletes its probe Pod with a uid precondition, retries that delete up to three times and records a sanitized reason when it still fails; one unexplained failed delete in a live migration motivated this, and its cause is not established.
 
 #### Verification Evidence
 
@@ -10887,7 +10921,7 @@ Review repair validates managed project_id against inputs.cluster.parent_id; bot
 
 <!-- /FEATURE: FEAT-059 -->
 
-<!-- FEATURE: FEAT-060 reqs=REQ-052,REQ-053 status=ready delivery=verified priority=P0 version=14 -->
+<!-- FEATURE: FEAT-060 reqs=REQ-052,REQ-053 status=ready delivery=verified priority=P0 version=15 -->
 ### FEAT-060: WireGuard access and private-network reliability
 
 #### Requirements Covered
@@ -10943,7 +10977,7 @@ Separate local and live evidence.
 
 #### Implementation Evidence
 
-Guest MTU/MSS, immutable bootstrap and client verification implemented. Empty peer registry persists at first boot; repair rejects missing state. CLI/help/docs aligned.
+Guest MTU/MSS, immutable bootstrap and client verification implemented. Empty peer registry persists at first boot; repair rejects missing state. CLI/help/docs aligned. On macOS, when several utun interfaces carry the client address, verification selects the one that the system routes every client route through; this passed live next to a second connected gateway.
 
 #### Verification Evidence
 
@@ -11310,6 +11344,99 @@ permissions. Read-only review found no remaining blocker in that repair scope;
 GitHub deployment and registry behavior remain unverified.
 
 <!-- /FEATURE: FEAT-062 -->
+
+<!-- FEATURE: FEAT-063 reqs=REQ-056 status=ready delivery=implemented priority=P1 version=1 -->
+### FEAT-063: Fail safely and report truthfully across lifecycle commands
+
+#### Requirements Covered
+
+- REQ-056: Fail safely and report truthfully across lifecycle commands.
+
+#### Context Evidence
+
+A whole-codebase review on 2026-12-07 read all of `src/nebius_cxcli` in 28 slices
+and reported about 125 findings. Soperator findings were excluded afterwards.
+
+#### Design Details
+
+Reads that decide a deletion, a release or a verdict distinguish "not found" from
+any other failure: the Slurm job query, the Training Operator probe, the Flux CRD
+read before destroy, the status pollers and the copy Job inspection. Selection in
+`component remove` uses the component and instance together, and
+`observability_routing.apps_restored_by_routing` refuses a removal that routing
+would undo. `nebius_api_helpers.provider_refused_request` classifies a definite
+provider refusal; credential, WireGuard secret and Tailscale import journals drop
+the marker of a refused request and keep it for an ambiguous one.
+`runtime_auth_rotation` records a replaced runtime auth key until it is revoked.
+Destroy resubmits a never-accepted delete with its original key after
+`validate_delete`. `mk8s_upgrade` treats a zero-size node group at the target
+template as complete. `render` recovers an interrupted `generated/` swap and
+excludes Flux bootstrap files from the files it owns.
+`grafana_dashboard_validation.contracts_for_target` limits validation to the
+target's datasources, and dashboard preflight returns when the release is not
+Ready so that deploy can repair it.
+
+#### Selected Option
+
+Repair each defect at the module that owns the decision, with one regression per
+defect, and keep the fail-closed behaviour wherever the outcome is ambiguous.
+
+#### Alternatives Considered
+
+A shared retry or classification layer for all provider calls was not introduced:
+the call sites differ in what an ambiguous outcome may safely do.
+
+#### Implementation Boundaries
+
+No change to Soperator behaviour beyond fixes applied before its exclusion. No new
+commands. `tailscale auth configure --mode` no longer defaults to `oauth`.
+
+#### Test-First Success Criteria
+
+The regressions in `tests/test_code_review_regressions.py` fail before and pass
+after each repair that is reproducible without a cluster.
+
+#### Validation Plan
+
+Unit suite, lint, format, architecture and type gates, then live replay.
+
+#### Test Plan
+
+One regression per repaired defect; existing tests are changed only where they
+encoded the defect, never to fit a repair that contradicts intended behaviour.
+
+#### Evaluation Plan
+
+Track each finding and each live step in the campaign ledger.
+
+#### Rollout And Rollback
+
+Ships with the next release. Each repair is local to its module and can be
+reverted on its own.
+
+#### Done Definition
+
+Gates and the unit suite pass, and the live replays in the test project pass or
+their limits are stated.
+
+#### Implementation Evidence
+
+Repairs are in the working tree of branch `nebius-ps-services-5zvfeg1n`; the
+changelog lists them under Unreleased.
+
+#### Verification Evidence
+
+Unit suite on 2026-12-07: 10,208 passed, 3 skipped. Live in the test project the
+same day: zero-size node-template upgrade, plan retry recovery, single-app
+interactive removal, refused removal of a routing-owned app, Grafana validation
+on a local-store install, dashboard preflight on a release that is not Ready,
+WireGuard gateway deploy, client generation and retirement, interrupted-render
+recovery, destroy summary and the Flux read path passed. Repair of a broken
+Grafana by deploy was not proven: the test fixture's own edit blocked the apply.
+Repairs that need GPUs, a Soperator cluster or an injected provider fault are
+covered by tests only.
+
+<!-- /FEATURE: FEAT-063 -->
 
 <!-- maintain-project-specs:design:end -->
 

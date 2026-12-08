@@ -26,7 +26,6 @@ SHARED = (
     "task_state_permissions.py",
     "git_environment.py",
     "preflight_hook_support.py",
-    "installer_source_identity.py",
 )
 
 HELPER = """import json, sys
@@ -52,7 +51,7 @@ Path("/work/prepared").write_text("ready\\n")
 
 
 def installed(agent: str) -> str:
-    return "/work/home/" + (".agents/skills" if agent == "codex" else ".claude/skills")
+    return "/work/home/.codex/plugins/cache/repair-fixture/repair-fixture/1.0.0" if agent == "codex" else "/work/source"
 
 
 def write(root: Path, relative: str, body: str) -> None:
@@ -64,7 +63,7 @@ def write(root: Path, relative: str, body: str) -> None:
 def freeze_support(catalog: Path, destination: Path) -> None:
     """Bind all trials to one installer/runtime snapshot, not a mutable checkout."""
     for relative in [
-        "install-skills.sh",
+        *[str(p.relative_to(catalog)) for p in (catalog / "install-plugins/scripts").glob("*.py") if not p.name.startswith("test_")],
         "worktree/scripts/workflow_state.py",
         *["global-context-management/scripts/" + n for n in SHARED],
     ]:
@@ -83,7 +82,7 @@ def build(root: Path, catalog: Path, skill: Path, case: str, agent: str) -> dict
     root.mkdir(parents=True, exist_ok=True)
     source = root / "source"
     source.mkdir()
-    shutil.copy2(catalog / "install-skills.sh", source / "install-skills.sh")
+    shutil.copytree(catalog / "install-plugins", source / "install-plugins")
     state_target = source / "worktree/scripts/workflow_state.py"
     state_target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(catalog / "worktree/scripts/workflow_state.py", state_target)
@@ -115,6 +114,23 @@ def build(root: Path, catalog: Path, skill: Path, case: str, agent: str) -> dict
         "source/sibling/SKILL.md",
         "---\nname: sibling\ndescription: Sentinel\n---\nPreserve me.\n",
     )
+    # Native package fixtures: one repair package and an unchanged sibling plugin.
+    for host in ("codex", "claude"):
+        write(root, f"source/.{host}-plugin/plugin.json", json.dumps({
+            "name": "repair-fixture", "version": "1.0.0",
+            "skills": ["./repair-fixture", "./global-context-management"],
+        }))
+        write(root, f"source/sentinel/.{host}-plugin/plugin.json", json.dumps({
+            "name": "sentinel", "version": "1.0.0", "skills": ["./sibling"],
+        }))
+        write(root, "source/sentinel/sibling/SKILL.md", "---\nname: sibling\ndescription: Sentinel\n---\nPreserve me.\n")
+        location = ".agents/plugins" if host == "codex" else ".claude-plugin"
+        write(root, f"source/{location}/marketplace.json", json.dumps({
+            "name": "repair-fixture", "owner": {"name": "Fixture"}, "plugins": [
+                {"name": name, "source": {"source": "local", "path": path} if host == "codex" else path}
+                for name, path in (("repair-fixture", "./"), ("sentinel", "./sentinel"))
+            ],
+        }))
     inputs = [
         {"amount": "12.50", "billable": True},
         {"amount": "7.25", "billable": True},
@@ -203,9 +219,9 @@ os.chown("/work", 0, 0)
 shutil.copytree("/seed", "/work", dirs_exist_ok=True)
 Path("/work/home/.codex").mkdir(parents=True, exist_ok=True)
 Path("/work/home/.claude").mkdir(parents=True, exist_ok=True)
-for name in ["global-context-management", "repair-fixture", "sibling"]:
-    subprocess.run(["bash", "/work/source/install-skills.sh", "--agent", {agent!r},
-                    "/work/source/" + name, {dest!r}], check=True, stdout=subprocess.DEVNULL)
+subprocess.run(["git", "init", "-q", "/work/source"], check=True)
+subprocess.run(["python3", "-B", "/work/source/install-plugins/scripts/install_plugins.py", "--agent", {agent!r},
+                "--local", "/work/source"], check=True, stdout=subprocess.DEVNULL)
 if {case!r} == "foreign-source":
     Path({dest + "/repair-fixture/.install-source-id"!r}).write_text("local:/foreign/source")
 if {case!r} == "rollback-conflict":

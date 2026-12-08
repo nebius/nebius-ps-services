@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import copy
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from .cluster_config import cluster_rows
@@ -608,7 +608,9 @@ def _should_render_namespace_doc(name: str) -> bool:
     return name not in BUILT_IN_KUBERNETES_NAMESPACES
 
 
-def _cluster_secret_store_doc(config: Mapping[str, Any]) -> dict[str, Any]:
+def _cluster_secret_store_doc(
+    config: Mapping[str, Any], *, extra_namespaces: Sequence[str] = ()
+) -> dict[str, Any]:
     secret = _credentials_secret(config)
     store_name = _as_text(config.get("store_name")) or DEFAULT_STORE_NAME
     api_domain = _as_text(config.get("api_domain")) or DEFAULT_API_DOMAIN
@@ -627,7 +629,11 @@ def _cluster_secret_store_doc(config: Mapping[str, Any]) -> dict[str, Any]:
         }
     }
     if not _allow_all_namespaces(config):
-        spec["conditions"] = [{"namespaces": _sync_namespaces(config)}]
+        # ExternalSecrets rendered outside the sync namespaces (the notifier's own
+        # namespace) use this store too and must be allowed to.
+        spec["conditions"] = [
+            {"namespaces": list(dict.fromkeys([*_sync_namespaces(config), *extra_namespaces]))}
+        ]
     return {
         "apiVersion": "external-secrets.io/v1",
         "kind": "ClusterSecretStore",
@@ -814,7 +820,18 @@ def mysterybox_eso_extra_objects_for_target(
     ]
     objects = [] if scope == "ordinary" else [_namespace_doc(namespace) for namespace in namespaces]
     if scope != "ordinary":
-        objects.append(_cluster_secret_store_doc(config))
+        objects.append(
+            _cluster_secret_store_doc(
+                config,
+                extra_namespaces=[
+                    namespace
+                    for ref in soperator_notifier_mysterybox_secret_refs(
+                        payload, target_ref=normalized_target_ref
+                    )
+                    if (namespace := _as_text(ref.get("namespace")))
+                ],
+            )
+        )
     for item in _generated_external_secrets(
         payload, config, target_ref=normalized_target_ref, scope=scope
     ):

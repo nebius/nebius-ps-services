@@ -1397,7 +1397,7 @@ class AgentNebiusAuthSetupTest(unittest.TestCase):
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("--install-hook is no longer supported", result.stderr)
-        self.assertIn("install-skills.sh --install-hooks", result.stderr)
+        self.assertIn("install-plugins/scripts/install_plugins.py --local", result.stderr)
         self.assertFalse((self.codex_home / "config.toml").exists())
         self.assertFalse(
             (self.home / ".nebius" / "codex-agent-default-project-id").exists()

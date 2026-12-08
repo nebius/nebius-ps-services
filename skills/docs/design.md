@@ -2,7 +2,7 @@
 <!-- maintain-project-specs:design:start schema=maintain-project-specs/design-v2 -->
 # Project Design
 
-<!-- FEATURE: FEAT-001 reqs=REQ-001,REQ-005 status=ready delivery=implemented priority=P0 version=3 -->
+<!-- FEATURE: FEAT-001 reqs=REQ-001,REQ-005 status=superseded delivery=unassessed priority=P0 version=3 -->
 ### FEAT-001: Source-owned skill and installation boundary
 
 #### Requirements Covered
@@ -6509,7 +6509,7 @@ and offline checks do not establish any real tenant permission or live audit
 coverage.
 
 <!-- /FEATURE: FEAT-028 -->
-<!-- FEATURE: FEAT-029 reqs=REQ-030 status=ready delivery=implemented priority=P0 version=2 -->
+<!-- FEATURE: FEAT-029 reqs=REQ-030 status=superseded delivery=unassessed priority=P0 version=2 -->
 ### FEAT-029: Agent-neutral distribution and alignment
 
 #### Requirements Covered
@@ -21690,7 +21690,7 @@ Both native workers reported actual scoped execution starts and verified their a
 
 <!-- /FEATURE: FEAT-098 -->
 
-<!-- FEATURE: FEAT-099 reqs=REQ-099 status=ready delivery=not-started priority=P0 version=13 -->
+<!-- FEATURE: FEAT-099 reqs=REQ-099 status=ready delivery=implemented priority=P0 version=18 -->
 ### FEAT-099: Standalone Implement with deletion-independent support
 
 #### Requirements Covered
@@ -21721,19 +21721,36 @@ erase historical runs to manufacture quiescence. Ordinary Implement never invoke
 that remover or loads historical state. Current SDLC source and installations
 remain unchanged during this migration.
 
-Before all repository writes, use an owned native Git lead worktree outside the
-human checkout. Record its starting commit and scoped working-input snapshot in
-private task state. Capture only authorized current working bytes, file types,
-modes, additions and deletions; require before/after agreement over those inputs
-and source HEAD. Never stage, stash, reset, lock or require a clean human checkout.
-After capture, future human edits and commits are independent.
+Freeze the selected project from an explicit target folder, otherwise the
+invocation working directory. Record its resolved repository-relative scope,
+human outer checkout and current branch in the existing private checkpoint.
+Changing cwd, invoking a repair skill or entering a sibling directory does not
+retarget the task. A repository-root target isolates the whole repository.
+Resolve real paths and reject symlink escapes before choosing a destination.
 
-Give each writing worker its own worktree and frozen assignment input. Return
-only changes relative to that input, not the entire dirty diff from HEAD. The
-lead serializes integration, checks current destination inputs and resolves
-conflicts before accepting the combined candidate. Local commits use exact registered slice allowances in the commit owner;
-promotion advances only the owned baseline after combined validation. Long validation receives a separate immutable candidate;
-its stability check does not watch the mutable lead or human checkout.
+Writes inside the selected project use the clean owned baseline and isolated
+lead/worker candidates. Authorized writes outside that project go directly to
+the human checkout, including skills, sibling services and shared repository
+files. Read each affected project's instructions. This changes write location,
+not authority: unrelated work and other repositories are not implicitly included.
+No new scope flag, routing service, registry or hook is required.
+
+Capture only authorized selected-project inputs and give its writing workers
+separate worktrees and frozen assignment inputs. Integrate their deltas serially.
+Outside-project workers receive exact disjoint human-checkout paths; serialize
+conflicting writes. Preserve human edits, index and branch, and check affected
+preimages before applying prepared changes. Do not stage or commit outside files
+as part of the selected project's slice allowance. Use current human source for
+outside-project skill installation after focused validation and coordinate shared
+runtime consumers through the existing installer.
+
+Recover already-owned outside-project deltas from older worktrees against their
+recorded starting inputs, reconcile them with the current human files and deliver
+them promptly. Preserve source before reconciliation, record delivered paths in
+the existing checkpoint, and exclude them from later selected-project delivery.
+Never replace a whole folder or replay seeded dirt. The former repository-wide
+isolation policy is superseded for ordinary Implement; retained registered
+workflows keep their explicit owners and controls.
 
 Use the accepted plan as the complete backlog; retain task IDs and links instead
 of copying the plan into another ledger. In the existing private checkpoint,
@@ -21796,10 +21813,12 @@ conflicting resource use, not entire features merely sharing an interface.
 Freeze an agreed interface for independent consumers where useful. Resource
 waits defer only affected launches; eligible light work follows the shared
 classification policy. Wait only for required results or when no useful ready
-work fits, rechecking at the next event or bounded foreground wait. No scheduler,
-queue schema, timer, hook, busy polling or artificial task splitting is added.
+work fits, rechecking at the next event or bounded foreground wait. No external scheduler, duplicate queue ledger, busy polling or artificial task
+splitting is added. The native dispatch heartbeat below adds a review trigger;
+the lead retains every readiness decision and launch.
 The active-session dispatch clarification is selected here; source validation
-and installed behavior are recorded separately after implementation. Skill repairs follow the same isolation boundary. Scoped
+and installed behavior are recorded separately after implementation. Skill repairs
+follow the selected-project routing boundary. Scoped
 installation recognizes registered worktrees sharing the exact repository and
 relative source path while retaining refusal of unrelated or unmanaged owners.
 Retired specification ownership follows authenticated native worktrees with the
@@ -21811,14 +21830,14 @@ owner for causal diagnosis; already-proven causes need no repeated experiments.
 Legitimate guards and speculative improvements are not defects. The existing
 GCM skill-repair procedure owns checkpoints, canonical repair, scoped installation,
 consumer coordination and activation. Implement makes that entry point explicit:
-all source changes remain in owned isolated worktrees, align-skill owns skill
+source changes follow the frozen project boundary, align-skill owns skill
 alignment, and the lead verifies the repaired path before continuing. Reuse task
 authority and preserve failed evidence and issue budgets. Add no repair daemon,
 controller, alternate installer or second ledger. Discover troubleshooting and
 skill-alignment guidance on demand; an unavailable owner is reported without
 inventing a replacement workflow.
 
-At authorized final delivery, the lead reconciles only the accumulated task delta
+At authorized final delivery, the lead reconciles only the isolated selected-project delta
 from captured inputs to the accepted result into the recorded human checkout.
 Read its current branch, HEAD, index and affected content at that boundary; do
 not watch or freeze it during development. Exclude unchanged captured dirt and
@@ -21834,58 +21853,23 @@ delivered paths and preserved branch/index before claiming delivery complete;
 retain worktrees and evidence while any part is undelivered. If no delivery was
 authorized, retain the local result and report that boundary.
 
-Progress reporting is an instruction within the existing procedure. At
-start/resume, every complete lead-accepted slice, other meaningful acceptance,
-blocker or scope changes, on request and at handoff, give the known state in
-normally five short lines: Done, Workers, Active, Blockers and Next. Compress a tiny task to one sentence. Sustained active work
-also gets a report about every 30 minutes since the last full report, using
-normal execution opportunities and available timing/checkpoint context. Add no
-polling or timestamp writes solely to track the interval. Shorter host-required
-updates stay separate. Report actionable blockers promptly; no exact interval,
-idle wakeup or new polling loop is promised.
+Progress reporting remains an instruction within the existing procedure, separate
+from the dispatch heartbeat. Give a concise full report about every 30 minutes
+of active work, at meaningful milestones, on request and at handoff. Prefix it
+with Report time from a fresh laptop/workstation date, local time, zone and UTC
+offset; label unavailable clocks and never relabel a remote execution clock.
+Use exactly Done, Number of active workers, Issues at the moment that is being
+resolved, Issues have been parked for your review later, Current Task, Next Task
+and Any help from you needed. Done states cumulative accepted slices and changes
+since the last report. Preserve the accepted denominator and distinguish partial,
+review-pending and integration-pending work. Count actual implementing agents,
+including the lead when implementing and excluding read-only helpers. This is
+separate from the capacity count of all executing delegates. Do not add soft-limit
+figures, proof inventories or extra tables unless requested. Shorter host updates
+stay separate. Reporting creates no timer, ledger or execution gate; status is
+read-only and help remains tool-free.
 
-Prefix every progress/status report, including brief host-required updates and
-completion/handoff, with freshly observed execution-host local time and zone;
-for example, `Time: 4:22 AM PST (UTC−08:00)`. Include a numeric UTC offset to
-disambiguate zone abbreviations. Use the local zone label when the host exposes
-one, otherwise the offset alone; never infer an IANA zone from an abbreviation
-or use the user location as the clock authority. A single clock read per report
-is sufficient. If the clock or zone cannot be read, label that field unavailable
-and continue useful work. Help keeps its no-additional-tools boundary.
-
-Use an available host clock command or standard runtime; add no formatter,
-timer or persisted timestamp solely for reporting. Python's
-[local-time conversion](https://docs.python.org/3.12/library/datetime.html#datetime.datetime.astimezone)
-obtains the local time-zone name and offset from the operating system when no
-zone is supplied. Read it at each report so a later zone or daylight-saving
-change is reflected; no guessed offset or stale sample is allowed.
-
-Use the accepted plan's units and scope basis. Count a unit once only after the
-lead accepts its complete criteria at the named local, installed or live boundary.
-Keep partial, review-pending and integration-pending work separate. Later edits
-that invalidate acceptance reopen the unit or require an explicit older-basis
-label; completion is not forced to increase monotonically. Announce changed
-scope before using a new denominator. Unknown totals or activity remain unknown.
-
-Reuse the current private checkpoint's existing IDs, evidence and next steps at
-normal checkpoint boundaries. Establish a missing baseline through bounded reads
-only when useful; do not audit historical engines or create acceptance artifacts
-just to report. Status reads known state without writes or launches. This adds
-no runtime code, state file, schema, hook, timer, process or reporting gate.
-Formatting has a small text cost; zero measurable latency is not claimed.
-
-Full reports include a current worker snapshot, for example
-`Workers: 4 active / 8 soft limit`. Reuse the dispatch counting rule: each
-executing delegated agent, including reviewers, descendants and job supervisors,
-counts once; the lead and idle/completed handles do not count. Use one available
-status read at report time, with an optional nonoverlapping role breakdown.
-Distinguish queued work and lower native/resource limits from the soft ceiling.
-Unknown or partial observation is labeled; older counts include last-observed
-time or age. Never infer activity from allocated handles. Brief host-required
-updates may omit unchanged counts. Help stays tool-free; missing visibility
-adds no gate, polling loop or new artifact.
-
-Keep one persistent clean Implement baseline branch/worktree. Develop each slice
+Keep one persistent clean Implement baseline for selected-project work. Develop each slice
 in ephemeral candidate and worker trees from exact accepted commits; resolve
 conflicts serially in the candidate. The baseline remains at its last accepted
 commit while validation runs. A failed or drifted candidate is never promoted.
@@ -21930,6 +21914,90 @@ validation, ignored and nested content, active owners, source/ref drift and
 interruption at each integration/promotion/cleanup boundary. Native activation
 and real recovery remain unverified until execution provides exact evidence.
 
+#### Native dispatch heartbeat
+
+Implement owns a direct Codex command-hook bundle and a private helper. Explicit
+start/continue arms a ten-minute interval; supported explicit intervals are
+integer minutes from one through sixty. PostToolUse starts a one-shot async
+waiter with a 3,660-second native timeout. Keep it outside the generic host
+adapter, whose bounded subprocess lifetime is unsuitable for this wait. Native
+async output reaches the next safe active model/tool boundary only after the
+waiter exits; it cannot restart an idle conversation. A long tool may delay
+context delivery. Native async-hook slots and the eight-worker ceiling are
+separate limits; lower native/resource limits remain binding.
+
+Use the existing selected-home, native-session and origin-workspace resolver.
+The exact installed CLI has private status, start, review-ack and stop actions;
+these do not extend the public skill interface. For helper execution, the native
+PreToolUse gate rejects all worker indicators, including agent_id, alternate
+helpers, wrappers and identity mismatches. Literal `/usr/bin/sed` may read bounded
+literal source ranges as data; downstream reviewer and path policies still run.
+That exception grants no helper execution or arbitrary interpreter authority.
+Exact non-forced removal of explicit regular source files may likewise be
+classified as data cleanup only for the native primary, using literal
+`/bin/rm --` and a canonical registered checkout of the same repository. Verify
+actual worktree-inventory membership; shared Git metadata alone is insufficient. Reject
+installed runtime, agent state, foreign source, symbolic links, directories,
+wrappers, alternate flags and command composition. All downstream path and
+workflow guards still apply; classification never grants cleanup authority. The helper independently validates installed path and native
+CLI identity. Bind the original workspace; a candidate cwd cannot relocate state.
+Raw state writes receive no generic checkpoint exemption.
+
+Keep protected state and an independent revocation epoch beside the existing
+session checkpoint, plus stable timer/state lock files. No copied queue, prompt,
+credential, intent receipt or execution grant is stored. Use no-follow ownership,
+mode and link checks with atomic updates. Status is read-only and creates nothing.
+A nonblocking OS timer flock admits one waiter; short state-lock sections never
+sleep. Persist one generation/token before output and recheck it immediately
+before emitting fixed additionalContext. The lead checks active state, reconciles
+actual tasks/jobs/resources, dispatches eligible work or explains why none fits,
+then acknowledges that exact generation/token. Pending state is not proof of
+review. Re-notify an unacknowledged token at most once per interval; never queue
+catch-up bursts or claim exactly-once delivery across a stdout crash.
+
+Lifecycle invalidation atomically replaces the independent epoch without taking
+the state lock. Active state, output, acknowledgment and status require an exact
+epoch match. Explicit start compares the observed epoch/generation under the
+short state lock and rechecks after publication; it never overwrites an existing
+epoch. Initial creation is exclusive. An interrupted or stale start cannot
+resurrect invalidated work, even when another process holds the state lock.
+Already queued context requires a fresh lead-state check. Filesystem failure or
+native timeout remains unconfirmed invalidation, not proof of cleanup.
+
+Register synchronous Interrupt, Stop and SessionEnd invalidators, and SessionStart
+only for startup/resume. They do not save checkpoints, decide shared Stop outcomes
+or exit the CLI. Compaction preserves active timing. New/resumed sessions require
+explicit Implement continuation and a fresh monotonic deadline; persisted files
+never activate work. Live waits periodically check invalidation without holding
+the state lock. Crashed timers recover only after actual OS-lock release and a
+later native event, never elapsed lease time or a guessed dead PID. Wall-clock
+changes and stalls coalesce overdue reviews. No detached daemon is introduced.
+
+Codex activation is selected first. Claude Stop does not run on ESC interruption;
+keep its heartbeat unregistered until a supported equivalent boundary is selected
+and observed. Shared skill installation may still update Claude guidance. Scoped
+installation preserves unrelated hooks and native trust. Exact source parity,
+fresh-process loading, trust, native delivery and actual dispatch are separate
+proof boundaries; do not assume this thread reloads changed hooks.
+
+Validate duplicate events, clock/stall behavior, crash points, lost acknowledgment,
+held-lock invalidation, stale start/output/ack races, unsafe paths, genuine worker
+denial and unchanged help/status/reporting. Observe an installed fresh Codex
+qualification session for at least 3,600 monotonic seconds and six actual default
+interval expirations, native deliveries and lead reviews. Use a declared harmless
+isolated backlog and independently correlate expiry, delivery, review and
+dispatch/no-dispatch. Accelerated tests remain separate; preserve failed trials
+and verify stop plus exact owned-process cleanup. The evidence below records
+source, installation and native observations separately.
+
+Evidence: [Codex native hooks](https://learn.chatgpt.com/docs/hooks) and
+[Claude native hooks](https://code.claude.com/docs/en/hooks). Baseline event-only
+reminders can leave ready work idle. A synchronous timestamp check cannot expire
+during long active operations; an external scheduler expands authority and
+lifecycle unnecessarily. The native one-shot approach adds the requested reminder
+while retaining deterministic bookkeeping and the existing lead as dispatcher.
+No model, AI framework, cloud service or application stack is added.
+
 #### Selected Option
 
 Active-session coding in isolated native Git worktrees, with optional native
@@ -21972,7 +22040,8 @@ unrelated SDLC behavior, historical records and other sessions.
   time, zone and offset without requiring a reporting process or timestamp file.
 - TDD-012: Changed host offsets are reflected; unavailable clock data is explicit
   and does not block work. Help performs no clock read.
-- TDD-013: A demonstrated skill defect repairs canonical isolated source, uses
+- TDD-013: A demonstrated skill defect repairs canonical source in the destination
+  selected by the frozen project boundary, uses
   align-skill and the scoped installer, verifies the corrected path, then resumes
   the original task without weakening a guard or resetting a budget.
 - TDD-014: Final authorized delivery preserves concurrent baseline edits and
@@ -22016,8 +22085,9 @@ owned changed bytes if needed; never replace concurrent edits or old evidence.
 Implement is usable without SDLC directories, independent tests pass, both host
 installations match reviewed source and the migration handoff reports limits.
 
-The isolation revision is implemented. Earlier standalone results below remain
-historical; the final paragraphs record the new worktree evidence.
+The selected-project routing revision is ready for implementation. Earlier
+repository-wide isolation and heartbeat results below remain historical and do
+not qualify this new routing behavior.
 
 #### Implementation Evidence
 
@@ -22211,6 +22281,136 @@ Fresh-session loading, comparative model quality and actual final baseline
 reconciliation have not been exercised by these static/installation checks.
 Clean-runner authentication is unavailable; quality definitions are not execution
 proof. The human checkout remains untouched until the authorized delivery boundary.
+
+#### Commit task closure ordering
+
+Keep the commit-owner task active after acceptance while the baseline is promoted
+and all ephemeral lanes are retired. Verify terminal reservation release before
+removing its candidate; reconcile an interrupted release while the candidate
+still exists. A necessary cleanup repair may receive a new finite child allocation
+only inside the active parent's accepted scope, with a distinct plan and unused
+unit. Close completed repair children and then the parent last. This preserves
+standing task authority without reopening closed grants, widening application
+scope or reusing a consumed slice. Existing closed tasks remain closed.
+
+#### Native dispatch heartbeat revision evidence
+
+Implemented the direct Codex hook bundle, protected generation/token state,
+independent revocation epoch, one-shot waiter and primary-only helper guard.
+The scoped installer copies the canonical shared state dependency with the
+existing provenance and support-preflight checks. Reporting remains the existing
+half-hour/milestone procedure; the timer only prompts dispatch review.
+
+Focused checks passed: 34 timer/state cases, 15 trusted-runtime cases, five support
+preflight cases, 76 guard cases, nine instruction contracts and six installer
+ownership cases. Two disposable installation trials, scoped Ruff, ShellCheck,
+Bash syntax and whitespace checks passed. Independent source, security,
+installer and guard reviews found no remaining confirmed issue. Portable,
+Codex, Claude and stateful structural checks passed. The 37 trigger and 60 quality
+definitions are definitions, not native model-quality results. Pinned npx
+installation checks covered discovery, copy parity, repeat installation and
+isolation on both hosts without changing the 20 Implement payload files.
+
+Scoped real Codex installation verified 496 skill payload files against source
+bytes and modes. Thirteen flat support/test files matched source bytes and the
+installer's intentional 0644 mode. All prior hook registrations and unrelated
+settings were preserved. Fresh native hook review confirmed trusted loading.
+An already-open coordinator did not load the new registration; its explicit
+start was stopped and ordinary coordination reviews continued. This does not
+claim hot reload or idle wakeups. Claude heartbeat remains unsupported and
+unregistered; comparative isolated native model-quality evaluation remains
+unavailable without its own supported authentication.
+
+An installed default-interval trial observed six actual native reminders and
+six token-bound acknowledgments with fresh agent/resource reviews. Independent
+active observation exceeded 3,600 monotonic seconds. The first review launched
+two genuine independent workers; subsequent reviews found that finite backlog
+exhausted. Worker start, acknowledgment and stop probes were denied before
+execution. Separate accelerated lifecycle observation retained the same pending
+token across repeated reminders and verified normal interruption and exit
+invalidation. Fenced stop, native completion, normal client exit and absence of
+the exact timer owner were independently verified. Failed earlier attempts and
+hash-observation limits remain retained; counters alone are not delivery proof.
+
+The final source-read guard repair was installed after that hour trial; its timer
+bytes were unchanged. A separate final-guard native trial verified primary and
+worker bounded reads, a real reminder, all three worker mutation denials,
+unchanged primary state, actual review acknowledgment and fenced stop. The
+client exited normally, with no remaining timer process or lock holder. An
+initial extra hash-inspection attempt had stopped an earlier trial before start;
+that incomplete trial remains retained. The successful retry also enumerated
+tool metadata: this unnecessary discovery did not alter criterion-relevant
+state or perform any product transition, and is retained as a scope deviation.
+This evidence does not establish every historical FEAT-099 acceptance boundary,
+whole-project delivery, unattended execution or application readiness; delivery
+therefore remains implemented rather than universally verified.
+
+#### Source cleanup and literal-command repair evidence
+
+Accepted-source retirement exposed a classifier false positive for explicit
+source-file removal. Negative-first regressions reproduced that failure, a
+forged Git metadata pointer passing the initial membership check, and ambiguous
+bare utility names. The correction requires literal system paths, actual
+registered caller/target worktrees, bounded explicit regular source operands and
+all downstream ownership checks. Installed runtime and state remain excluded.
+The bounded read exception and managed-reviewer parser now agree on the absolute
+system sed spelling; foreign candidate reads remain denied.
+
+Eighty-two focused hook tests, Ruff and whitespace checks passed. Independent
+review confirmed both membership and shell-name findings resolved. Scoped Codex
+reinstallation verified all 496 managed skill files and the intentional flat-file
+modes; only the guard and its test changed in the flat hook closure. Registration
+and timer bytes were unchanged. Ordinary native primary and worker reads passed;
+the worker's exact removal attempt received a primary-only denial before execution.
+Primary readback confirmed the fixture unchanged, then the primary performed the
+exact preserved-source cleanup and verified absence. A prior worker observation
+was inconclusive because its tool output exceeded available context; it stopped
+before attempting removal and remains retained without success credit.
+
+The hour and earlier final-read trials remain bound to their recorded revisions.
+The latest source-operation trial qualifies only these corrected paths and adds
+no timer-duration, fresh-session automatic loading or Claude claim. Commit-task
+closure ordering is now explicit so a future in-scope retirement repair can be
+allocated before the parent closes; this never reopens an already closed task.
+
+#### Selected-project write routing delivery evidence
+
+The entry instructions, standalone procedure, continuation handoff, cleanup
+guidance, repair procedure and specification owner now share one frozen project
+boundary. Selected-project changes remain isolated. Authorized changes outside
+it use the current human checkout directly, including shared skills and sibling
+projects. Continuation restores that boundary before writes; changing directory
+or invoking another skill never retargets it. Outside edits neither expand task
+scope nor grant staging, commit or remote authority. Older outside deltas are
+reconciled from their actual assignment inputs, and stale worktree skill copies
+must not replace the current human source during installation.
+
+A delivery trial recovered 33 task-owned outside-project files, using three-way
+reconciliation for four overlapping documentation files and retaining both
+independent changelog additions. Independent review confirmed preserved human
+branch, HEAD, index and all 36 unrelated dirty files. Previously delivered
+sibling-service changes were identified as already present rather than replayed.
+
+Eleven focused instruction-contract tests and two disposable installer tests
+passed. Canonical trigger scenarios now cover explicit versus initial project
+selection, continuation, containment, concurrent edits and older outside deltas.
+Core, Codex and Claude structure checks, the applicable stateful profile, scoped
+Markdown and Python lint, and whitespace checks passed. Pinned skills CLI
+discovery, copied-file parity, repeat installation and isolation passed for the
+three changed instruction skills on both hosts. These are structural and
+installation results, not executed native routing or paired output-quality
+proof; isolated model-runner credentials were unavailable.
+
+The original retained-hook support-group preflight passed from the reconciled
+human source. Its scoped Codex install succeeded with 534 source files matching
+across nine skills, preserving unrelated installations and hook registrations.
+Claude's eight supported dependency skills installed with 500 matching files;
+its Implement bundle correctly refused before mutation because the native
+heartbeat has no reviewed Claude adapter. That limitation remains open rather
+than being bypassed. Claude settings and unrelated installations were preserved.
+The earlier hour-long heartbeat qualification remains bound to its own frozen
+revision and is not new activation evidence for this routing change. Delivery
+remains implemented rather than universally verified.
 
 <!-- /FEATURE: FEAT-099 -->
 
@@ -22602,7 +22802,7 @@ source files. Four added evaluation scenarios were schema-checked; live model-
 driven publication evaluation was not run.
 
 <!-- /FEATURE: FEAT-102 -->
-<!-- FEATURE: FEAT-103 reqs=REQ-103 status=ready delivery=implemented priority=P0 version=3 -->
+<!-- FEATURE: FEAT-103 reqs=REQ-103 status=ready delivery=implemented priority=P0 version=4 -->
 ### FEAT-103: Explicit diskspace-freeup workflow
 
 #### Requirements Covered
@@ -22611,145 +22811,616 @@ driven publication evaluation was not run.
 
 #### Context Evidence
 
-The catalog uses flat skills, per-host invocation metadata, canonical evals and
-scoped installer selections. Context hooks retain small rolling summaries;
-cleanup of supporting artifacts belongs to a separate explicitly invoked skill.
+The existing skill uses a bounded standard-library filesystem helper, conditional
+owner references, native package/Docker operations and exact artifact retirement.
+Version 3 delivered explicit invocation and full folder-path reporting. This revision
+preserves those behaviors and strengthens protection and automatic-work boundaries.
 
 #### Design Details
 
-Use a bounded inspect/protect/classify/execute/verify workflow. Classes are
-AUTO_ELIGIBLE, NEEDS_DISPOSITION_DECISION and PROTECTED_OR_UNKNOWN.
-The agent owns semantic provenance and maintained quiescence; a standard-library
-helper checks exact filesystem identity, containment, mounts and unchanged trees.
-Native tools own package and Docker storage. Inspect their complete affected sets,
-configured but stopped MCP dependencies and immutable local Docker identities.
-Keep every task summary and place native session-history review last.
+Keep inspect/protect/classify/execute/verify and the three existing classifications.
+Explicit invocation completes all verified automatic work without routine questions.
+Reviewing or editing the skill treats it as source material and never authorizes
+cleanup, even when the skill body is attached.
+Inspect unknowns first; hold and report protected or excluded objects. Ask only for
+unresolved safety-critical ambiguity necessary to fulfill an explicit request.
 
-Ranked reports include Storage, Allocated size, Folder path and Disposition.
-Render observed paths without truncation; shorten only the observed home prefix
-to `~` with a legend. Link to the absolute local location when supported, while
-keeping the visible path copyable. Grouped rows enumerate contributing paths
-unless the measured scope is their complete shared parent. Native Docker names
-and IDs remain separate from a labeled host backing-store location; no host
-folder is invented for a native object. Unknown paths stay explicit.
+Use shared path normalization with operation-specific checks. Protected subtrees
+and files include credentials, configuration, persistent application data, browser
+profiles and runtime resources, at both default and selected locations. Agent homes
+and persistent-state roots are protected containers: reject their removal while
+preserving exact independently eligible completed-artifact descendants. Histories,
+memories, summaries, installed MCP runtimes and live/paused work remain protected.
+Validate default and override paths, including directory/file aliases and path lists.
+Ambiguous aliases or inaccessible protection metadata refuse affected mutation.
 
-The inventory helper already emits absolute `path` fields. This change belongs
-to the skill output contract, a focused reporting reference and synthetic evals;
-no scanner schema, cleanup policy, flags or dependencies change.
+Keep all user Library storage excluded from raw artifact deletion. A private
+check-cache-path action validates native cache path preconditions separately,
+including persistent/agent/state overlap, ownership, links and mount visibility.
+It grants no eligibility or authorization and executes no native cleanup. Cache
+refusals cannot be rerouted through artifact deletion. Bind normalized protection
+context to schema-v2 artifact snapshots and reject older or changed snapshots.
+
+Native providers own managed caches. Selective pip wheel removal requires proof for
+the full frozen match set, preserved reproduction inputs, no required offline copy
+and maintained quiescence. Native whole-cache pip/Go purges remain nonautomatic.
+Homebrew preview does not authorize installed-version or lock cleanup. Browser
+cache-only guidance never clears profiles, website data or changes settings.
+Models, environments, application caches without an established owner operation,
+and unique logs stay protected or held. Do not use universal age-based deletion.
+
+Ubuntu APT, tmpfiles and journal operations remain administrator guidance only;
+probe installed capabilities without executing cleanup or changing timers. In
+particular, systemd-tmpfiles dry-run is unavailable before systemd 256. Docker
+retains exact local identities, dependency checks and the ten-day use boundary.
+
+Retain ranked Storage, Allocated size, Folder path and Disposition reporting.
+Show full observed paths, partial coverage and concrete holds; distinguish native
+managed-object identities, shared backing stores and same-filesystem observations.
+The agent owns semantic evidence and quiescence; the helper enforces mechanical
+preconditions, not a proof of disposability. No scheduler or cleanup database.
 
 #### Selected Option
 
-A concise skill with conditional policy, platform, storage and artifact references,
-small tested helpers, no daemon and no new persistent cleanup database.
+Strengthen the existing helper and focused owner references. Preserve supported
+agent-artifact cleanup; do not replace it with blanket agent-root exclusions.
 
 #### Alternatives Considered
 
-A generic age-based deletion script cannot establish project dependencies.
-Adding retention to context hooks would couple continuity to destructive cleanup.
-A report-only workflow would omit the requested already-authorized safe cleanup.
+A generic cache/age sweeper cannot establish data ownership. Whole-cache purges
+violate unused-entry-only cleanup. A preview-only default would discard accepted
+automatic behavior. Privileged system cleanup expands the chosen user-only scope.
 
 #### Implementation Boundaries
 
-Own diskspace-freeup, catalog metadata, README, changelog and focused CI coverage.
-Use selected installs for Codex and Claude; preserve all GCM and existing hooks.
+Own diskspace-freeup helpers, references, metadata/evals, README and changelog.
+Reconcile this canonical pair through maintain-project-specs. Preserve unrelated
+projects and hooks; install only this skill for Codex and Claude.
 
 #### Test-First Success Criteria
 
-- TDD-001: Changed targets, symlinks, nested mounts and missing safety evidence
-  refuse removal while preserving unrelated sentinels.
-- TDD-002: Help/report-only do not mutate; safe cleanup is eligible above and
-  below the free-space warning threshold.
-- TDD-003: MCP runtime dependencies, paused work and incomplete Docker history
-  remain protected or require a verified-inactive disposition decision.
-- TDD-004: Synthetic report cases retain exact path suffixes, spaces, grouped
-  scope, partial estimates and dispositions; distinguish native identities and
-  host storage; missing locations never produce guessed paths.
+- TDD-001: Existing exact-target, no-follow, mount, ownership, cancellation and
+  partial-effect regressions pass with unrelated sentinel preservation.
+- TDD-002: Defaults, custom XDG/credential paths, aliases, invalid overrides,
+  context changes and schema-v1 snapshots refuse before effects where unsafe.
+- TDD-003: Eligible completed artifacts under custom/default agent and state roots
+  still retire; container roots and protected descendants never do.
+- TDD-004: Native cache preflight is read-only and never reports AUTO_ELIGIBLE;
+  raw Library deletion stays refused while legitimate native cache paths can pass.
+- TDD-005: Synthetic cases hold dormant MCP dependencies, offline/local wheels,
+  expanding native match sets, browser data, model weights and broad purges.
+- TDD-006: Help/report-only and system-maintenance guidance never mutate; safe
+  candidates proceed without routine questions and preserve complete path reports.
 
 #### Validation Plan
 
-Run target structure, eval-definition, lint, catalog and disposable-install checks.
+Run focused unit tests, lint, structure checks for both hosts, eval-definition
+validation, code/security review and selected disposable installation checks.
 
 #### Test Plan
 
-Run bounded stdlib tests on macOS and Linux with synthetic process/tool evidence.
-Do not delete real user data during implementation or validation.
+Run standard-library tests using only fresh owned fixtures on macOS and isolated
+non-root Ubuntu 24.04. Test native command decisions with synthetic tool evidence;
+never use real storage cleanup as an implementation test.
 
 #### Evaluation Plan
 
-Compare path-report outputs against the captured prior skill using synthetic
-filesystem groups and managed objects; never inspect or clean real user storage.
-Missing native model-runner access remains an explicit evidence limitation.
-
-Use explicit invocation and near-miss cases plus realistic preservation scenarios.
-Report fresh trigger and comparative quality results only when actually observed.
+Compare synthetic behavior with the captured working-byte baseline. Keep static,
+native filesystem, trigger, output-quality and install evidence separate. Missing
+model-runner access is unavailable evidence, never a passing comparison.
 
 #### Rollout And Rollback
 
-Install only diskspace-freeup through the existing selected installer for each
-host; verify unrelated runtime bytes are unchanged. Remove only the owned new
-installation if rollback is needed. No current cleanup is triggered by installation.
+Install only diskspace-freeup through the existing selected installer for Codex
+and Claude. Check payload bytes/modes and unchanged unrelated installed files.
+Restore the prior owned payload if rollout validation fails. Installation performs
+no storage cleanup; actual deletion has no promised rollback.
 
 #### Done Definition
 
-Source, docs, catalogs, tested safety behavior and installed payloads agree;
-remaining runtime evidence limitations are explicit.
+Source, canonical intent, docs and installed payloads agree; focused safety checks
+pass and unavailable runtime evidence is explicitly recorded.
 
 #### Implementation Evidence
 
-Added the folder-path report contract and a focused reporting reference. Two
-synthetic report cases cover exact suffixes, grouped and complete-parent scopes,
-partial estimates, individual files, unknown locations and native managed
-identities. Corrected the existing quality fixture path to resolve from the
-skill root. README, changelog and trigger coverage match the contract; the
-scanner, cleanup policies and invocation controls are unchanged.
+Version 4 is implemented in the existing helper, focused owner references,
+synthetic evaluations, README and changelog. Schema-v2 snapshots bind normalized
+protection contexts; native cache preflight remains read-only. Typed default and
+configured credential/XDG protection, no-follow physical alias comparisons and
+per-effect context checks preserve the existing eligible agent-artifact route.
+Normal explicit invocation completes verified-safe work without routine questions.
 
-The original cleanup workflow evidence follows.
-
-Implemented the manual workflow, native explicit-only controls, four conditional
-references, guarded metadata/removal helper, synthetic safety fixtures and
-canonical trigger/quality definitions. Catalogs, README, changelog and the
-existing macOS/Linux CI matrix include the skill. The scoped installer installed
-only this skill for both supported agents; source and installed bytes/modes match.
-No real user-data cleanup was used for authoring or validation.
+Only diskspace-freeup was installed through the selected repository installer for
+Codex and Claude. All 16 source payload files and modes match both installations;
+unrelated installed skills, manifests, hooks and checked settings stayed unchanged.
+No user-storage cleanup, elevation, application stop, configuration change or
+scheduler was exercised or installed during implementation.
 
 #### Verification Evidence
 
-Folder-path reporting extension:
+On 2026-12-06, 53 deterministic tests passed on native macOS and independently in
+an isolated, network-disabled, non-root Ubuntu 24.04 container with Python 3.12.
+The suite covers protection overrides, missing/aliased paths, schema/context
+changes, alternate case/Unicode identities, mount aliases, partial effects and
+preserved exact completed artifacts. Code/security review identified and fixed a
+physical-case alias gap and a report-only wording contradiction; final review
+reported zero remaining confirmed findings.
 
-- All four quality definitions and their contained fixtures load successfully.
-  Both host structure checks and scoped Markdown/Ruff lint pass; all 34 existing
-  safety tests pass. Independent scoped review reported no findings.
-- The pinned npx compatibility check passed discovery, copy parity, repeated
-  installation and isolation for Codex and Claude. Both scoped native installs
-  match all 14 source payload files by bytes and modes. All 4,914 checked
-  unrelated installed files/settings retained their prior bytes and modes.
-- New output cases are STATIC_PASS. Comparative model-output quality is
-  UNAVAILABLE because the isolated runner has no supported credentials; no
-  credentials were copied and no real storage was inspected or cleaned for
-  validation. Invocation controls did not change; fresh triggering was NOT_RUN.
+Both-host stateful structure checks, Ruff, changed skill/README Markdown, nine
+quality definitions, thirteen trigger definitions, three catalog tests and scoped
+diff checks passed. The pre-existing duplicate Changed heading in the catalog
+changelog is outside this change; its new entry passes scoped Markdown checks.
+Help-only and review-only quality cases cover the source-reading versus cleanup
+authority distinction; review cases are not scored as negative skill-loading cases.
+Portable standard fields and both host policies pass; the retained Claude
+disable-model-invocation extension is not strict standard-only frontmatter.
+The pinned npx skills 1.5.26 check passed discovery, copied payload parity, repeated
+installation and isolation for both hosts. Disposable selected-installer repeat
+runs preserved sentinels and matched source payload bytes/modes.
 
-Original cleanup workflow:
-
-- All 34 deterministic tests passed on native macOS and in an isolated non-root
-  Linux container using disposable fixtures. Tests cover protected/custom agent
-  homes, changed snapshots, path/mount escapes, evidence refusal and cancellation
-  with accurately reported partial or uncertain effects.
-- Ruff, new-skill Markdown, eval definitions, stateful-workflow structure,
-  Codex/Claude validators, catalog checks and disposable npx installation checks
-  passed. The Claude invocation field is an intentional portable-schema extension.
-- Both installed payloads match source; 7,946 pre-existing settings, hooks and
-  skill entries were unchanged. CI wiring is validated locally; hosted CI has
-  not run. A pre-existing duplicate changelog heading remains unchanged.
-- Nested code/security review cleared the two corrected safety findings. A fresh
-  read-only scenario exercise verified preservation decisions and led to clearer
-  treatment of missing historical image-use evidence versus missing current safety.
-- Fresh native trigger evidence remains unavailable: an initial isolated Codex
-  attempt timed out, and subsequent Codex/Claude attempts reported unavailable
-  authentication. Credentials were not copied. No native RUNTIME_PASS or
-  comparative QUALITY_PASS is claimed; delivery remains implemented rather than
-  verified, and REQ-103 remains active.
+Eval definitions are STATIC_PASS. Fresh model routing/output-quality comparisons
+remain UNAVAILABLE because isolated native test homes have no provider credentials;
+real account credentials were not copied. Installation parity is not fresh-session
+activation proof. Native package/browser/system cleanup was not executed against
+user data; semantic eligibility and maintained quiescence remain agent-owned.
 
 <!-- /FEATURE: FEAT-103 -->
+
+<!-- markdownlint-disable-next-line MD013 -->
+<!-- FEATURE: FEAT-104 reqs=REQ-001,REQ-005,REQ-030,REQ-104 status=ready delivery=implemented priority=P0 version=10 -->
+### FEAT-104: Native plugin lifecycle and owned-copy migration
+
+#### Requirements Covered
+
+- REQ-001: Source-owned portable skill distribution.
+- REQ-005: Separate installation and activation evidence.
+- REQ-030: Independent native Codex and Claude distribution.
+- REQ-104: Local/remote plugin lifecycle and installer retirement.
+
+#### Context Evidence
+
+The native host manifests and Git-root marketplaces enumerate all 61 skills.
+The source helper replaces copied installation and direct hook registration.
+Protected commit/workflow owners now resolve authenticated plugin roots, and
+the pending Codex heartbeat is included in native packaging.
+
+#### Design Details
+
+Use a self-contained standard-library install-plugins helper and native host CLI
+adapters. Local installs select all declared installable entries; remote installs
+require names or --all. Keep skills@nebius-ps-services and display Nebius Platform
+Services. Record per-plugin outcomes and preserve successful independent installs.
+
+Owner hook templates define events; one reviewed classification catalog defines
+host support, dependencies and bounded-adapter versus native-stream execution.
+Generate host manifests and reject unclassified templates or conflicting payloads.
+Native-stream launch transfers execution, retaining native async timeout ownership.
+Private runtime projection remains immutable and separate from workflow state.
+
+Shared runtime resolution validates native installation identity and exact owned
+roots before authorizing owner helpers. It does not fall back to copied sources.
+Migration freezes preimages, proves source ownership and quiescence, backs up owned
+copies and registrations, then switches one active route with scoped rollback.
+Unmanaged or ambiguous paths fail before effects. Native removal retains data.
+Hook trust and OAuth remain native user flows, never synthesized by the helper.
+
+#### Selected Option
+
+Native plugin lifecycle with deterministic helpers inside one discoverable skill.
+Existing copied installations use source bootstrap; clean installs use two native
+commands. Existing supported manifest formats and flat source layout remain.
+Use native marketplace registration and installation for clean homes; distinguish
+local working-tree sources from published remote revisions. Standalone npx skills
+copying does not perform native plugin registration or copied-runtime migration.
+No additional bootstrap script or package-manager dependency is required.
+
+Capture the caller Git root before navigating to an installed helper. Migration
+errors retain bounded PID/reason metadata from conservative process matching.
+The orchestrator constructs an external-terminal continuation only from a safely
+readable checkout helper, with shell-quoted absolute repository, HOME and selected
+host-home arguments. Unknown helper locations and non-local actions receive an
+explicit unavailable reason, never a temporary-snapshot or broadened command.
+Top-level, batch and pending-recovery errors preserve these diagnostics. Keep
+quiescence, ownership checks, rollback and native hook trust unchanged.
+
+Explicit local Codex force mode adds a separate process-shutdown owner, never
+mutation inside the ordinary quiescence check. Acquire the operation lock, refuse
+unfinished recovery journals, and preflight packages, ownership and native source
+conflicts before shutdown. Capture same-user exact Codex executable identities
+and their same-user descendant closure, retaining identity through reparenting.
+Refuse an installer descended from Codex before stopping anything. Use the native
+daemon stop command with a bounded timeout; failure stops the operation without
+a generic daemon-kill fallback. Recheck PID, owner, start time and executable
+before TERM and then KILL after a bounded grace period. Do not chase respawns or
+terminate copied-path matches without proven Codex ancestry. Final ordinary
+quiescence and full local preflight must pass before migration/native install.
+Keep shutdown outcomes explicit when later installation fails. The initial
+feature qualification uses mocks and disposable fixtures, never active sessions.
+
+#### Alternatives Considered
+
+A prose-only installer cannot safely implement migration. Keeping two registration
+routes duplicates hooks. Blanket deletion and copied-root fallbacks violate ownership.
+An unrestricted process-name kill or a quiescence bypass could interrupt unrelated
+programs or move live runtime files. Detached installers add state/lifetime
+ownership and are not needed for the explicit external-terminal command.
+
+#### Implementation Boundaries
+
+New skill/helpers, shared runtime and plugin manifests, migration consumers,
+installation/repair tests, CI, README and changelog. No real-home migration,
+publication, credential replacement or unrelated working-tree edits.
+
+#### Test-First Success Criteria
+
+- TDD-001: Disposable installs preserve unrelated settings and package all skills.
+- TDD-002: Hook drift, unknown owners and spoofed runtime roots fail closed.
+- TDD-003: Migration rollback preserves every captured preimage and private state.
+- TDD-004: Heartbeat preserves native async and cleanup behavior on Codex.
+- TDD-005: Bare local invocation survives nested cwd and self-snapshot execution;
+  clean homes skip quiescence, while copied-runtime and recovery refusals retain
+  sanitized diagnostics and correctly quoted continuation for both host homes.
+- TDD-006: Explicit force validates flags, packages, ownership, conflicts and
+  unfinished recovery before shutdown; preserves exact current-user identities
+  through daemon reparenting, refuses own-host/foreign/unproven process targets,
+  bounds escalation, detects respawns and retains shutdown effects on failures.
+
+#### Validation Plan
+
+Run targeted Python tests, host manifest checks, metadata/evals validation,
+code/security review, scoped lint and both-host disposable native installation.
+
+#### Test Plan
+
+Cover local/remote selectors, refs, idempotency, update scope, remove/data retention,
+owner identity, pending authentication/trust, migration failure and self-update.
+
+#### Evaluation Plan
+
+Observe fresh native runtime loading separately from source and install checks.
+Missing authentication or unsupported capabilities remain explicit limitations.
+
+#### Rollout And Rollback
+
+The old Bash installer is retired after replacement qualification, without an
+executable alias. Archive owned copies at quiescence, preserve private state,
+and restore only unchanged transaction preimages. Same-version Claude cached
+local updates use scoped native uninstall with keep-data followed by reinstall;
+a failed refresh is reported and may leave that selected plugin to reinstall.
+
+#### Done Definition
+
+New public lifecycle, generated hooks, authenticated native owners, callers and
+retirement evidence agree; unavailable activation evidence is explicitly reported.
+
+#### Implementation Evidence
+
+Implemented explicit --force for local installation with explicit --agent codex.
+A separate shutdown helper freezes same-user native host and descendant identities,
+refuses its own host ancestry and unproven copied-runtime jobs, and rejects pending
+recovery or invalid source/ownership before effects. Native managed-daemon stop
+must confirm stopped/notRunning. Remaining captured processes receive immediate
+identity revalidation, TERM, a five-second grace period, then KILL and a second
+bounded wait. Final ordinary quiescence and local preflight remain mandatory.
+Respawns are reported rather than chased. Shutdown outcomes survive subsequent
+structured, filesystem and value errors without exposing raw exception text.
+Unsupported platforms fail before process observation; macOS and Linux use kernel
+start identities. Documentation shows the source-helper command, interruption
+scope, native trust and explicit restart responsibility.
+
+All 73 lifecycle/migration tests and five source-identity tests passed. The 23
+force cases use disposable homes and mocked processes/native shutdown; the existing
+both-host subprocess tests verify self-snapshot closure including the new module.
+A read-only macOS probe verified current-process start identity and stability.
+Independent code/security review found one lost-report failure path, repaired and
+verified through the serialized CLI regression; no confirmed findings remain.
+Ruff, CLI help, three-host metadata/eval definitions, both native manifests,
+scoped Markdown and whitespace checks passed. The pre-existing full-changelog
+MD024 duplicate historical heading remains unchanged; the added entry passes.
+No live daemon shutdown, session signalling, real-home installation or fresh
+activation was performed. Linux has fixture/static coverage, not live shutdown
+qualification. Unix immediate identity checks do not constitute atomic signalling.
+
+The following evidence covers earlier delivered behavior.
+
+Implemented native-first bootstrap guidance with exact local and remote
+commands for both hosts, copied-installation migration and standalone skills
+limits. Skill instructions preserve the caller Git root across helper navigation.
+Quiescence refusals report up to 20 PID/reason entries and an exact shell-quoted
+checkout continuation preserving HOME and the selected host home. Missing or
+unsafe helper modules and non-local actions report unavailable continuation.
+Malformed process identities fail closed; migration authority is unchanged.
+
+Verification of this extension passed 45 lifecycle/migration tests and five
+source-identity tests. Both-host subprocess fixtures run the frozen helper from
+a different directory and verify selected-repository continuation, special
+characters, preserved copies and absence of native effects. Independent review
+reran six focused cases with no code or security findings. Core, Codex and Claude
+metadata/eval definitions, native manifests, Python lint/syntax, changed-document
+Markdown and whitespace checks passed. The full changelog retains one historical
+duplicate-heading warning also present in the captured baseline. No real-home
+migration, hook trust or fresh-session activation is claimed by this extension.
+
+A subsequent user migration refusal exposed an executable-name parsing defect:
+first-token parsing of argument text treated directory names containing spaces
+as host names. A failing regression reproduced the auxiliary-process false
+positive before repair. Detection now reads complete executable names separately
+from arguments, retains the PID union across process churn, deduplicates matches
+and fails closed on unusable observations. Linux truncated host candidates use
+executable identity rather than argument splitting.
+
+All 50 lifecycle/migration tests passed after this correction; an independent
+code/security review reran five focused cases with no findings. A new read-only
+macOS source invocation excluded auxiliary processes while retaining true native
+host and copied-runtime matches. Python lint, syntax, scoped Markdown and
+whitespace checks passed. Migration guidance now covers managed daemon shutdown
+and restart after session work ends. Native process termination, real-home
+migration and activation were not performed; Linux behavior has fixture coverage
+but no live Linux qualification in this correction.
+
+The retained evidence below describes earlier feature revisions.
+
+Implemented the discoverable install-plugins skill and standard-library native
+adapters, selectors, source fingerprints, per-plugin results, private operation
+locks, receipts and recoverable owned-copy migration. Native manifests package
+all 61 skills and reviewed hooks: 18 Codex handlers and 13 Claude handlers.
+No MCP servers are currently declared; future declarations are inspected and
+installed by native managers, with dependency/authentication gaps reported.
+
+The heartbeat uses native async/streaming execution with lifecycle cleanup.
+Shared owner validation requires enabled native registration, safe metadata and
+matching installation identity. Callers, repair fixtures, CI, README and setup
+guidance use the canonical plugin lifecycle. The Bash installer and its obsolete
+helper were removed; no real-home migration or publication was performed.
+
+#### Verification Evidence
+
+STATIC_PASS: generated manifest/catalog checks, focused Python/Shell lint and
+syntax, CI YAML syntax, changed Markdown and canonical spec validation. Existing
+historical duplicate headings in CHANGELOG remain outside this change. Changed
+skill metadata passes Codex/Claude policy checks; existing explicit-only Claude
+frontmatter extensions remain. Disposable npx skills 1.5.26 discovery, copy parity,
+repeat installation and isolation passed for the four changed skill instructions.
+
+Deterministic regression checks cover lifecycle selectors, migration rollback and
+interrupted recovery, foreign/custom ownership, malformed inputs, source identity,
+heartbeat execution, protected commit ownership, host configuration, hook closure,
+auth registration and repair harness contracts. The lifecycle suite has 24 tests;
+two historical support-repair cases require a retired SDLC owner and are skipped.
+
+Disposable complete-package native trials on Codex 0.174.0 and Claude 2.1.332
+passed installation, idempotency, dirty-source refresh, check, update, selected
+removal, authenticated owner resolution and installed-file parity. Private state
+and marketplace registration survived removal. A Claude same-version cached
+refresh regression was reproduced, repaired at the native adapter and replayed.
+Later metadata/path hardening is covered by focused offline regression tests.
+
+Code-review and security lanes resolved confirmed changed-scope findings; no
+unresolved blocking finding remains. Fresh native hook trust/activation and
+model-trigger or comparative quality evals are NOT_RUN. Remote selectors/ref
+formatting have offline coverage; installation from a published remote revision
+and hosted CI execution are NOT_RUN. Installation evidence is not activation proof.
+
+A follow-up alignment review reproduced and repaired two defects: Codex local
+updates previously replaced a working cache before rejecting malformed source;
+the setup checker previously rejected the authenticated local cache layout.
+Local update preflight and source/payload comparison are now shared across
+hosts. The checker accepts one authenticated versioned or local root and refuses
+ambiguity. Regression negative controls failed before the fixes and passed after.
+The 24 lifecycle tests, 102 Codex configuration tests and new both-layout checker
+test passed. Isolated native Codex and Claude probes independently confirmed
+invalid-update preservation and valid same-version update parity. CI includes
+the new checker test; follow-up review found no introduced blocking issue.
+
+A subsequent installer repair preserves native Codex hooks.state trust and
+enablement metadata while continuing to refuse actual inline event handlers.
+Local package/migration preflight precedes native inventory; selected operations,
+including interrupted recovery, scope inventory to their marketplace. This avoids
+Codex 0.174.0's unrelated global-catalog fetch during local lifecycle actions.
+The original unscoped inventory timed out while the same-home scoped inventory
+completed promptly; the repaired source helper reached the legitimate active
+consumer refusal without modifying configuration or hook provenance.
+
+All 28 lifecycle/migration tests pass, including negative controls for the trust
+metadata misclassification, unscoped inventory dependency and preflight ordering.
+Fresh disposable Codex and Claude homes passed complete-package installation,
+selected check, update and removal with source/payload parity: 61 skills, 18 Codex
+or 13 Claude hook handlers, and zero declared MCP servers. These trials do not
+prove fresh hook trust/activation. Real-home migration remains pending consumer
+quiescence; copied bootstrap helpers have not been replaced in active sessions.
+
+A complete review of the lifecycle helper repaired six source findings: remote
+idempotency bypassing copied/native coexistence checks; rollback replacing a
+concurrently recreated destination; missing Codex Claude-manifest fallback;
+portable overlay precedence; host-specific component discovery and merging;
+and malformed local sources aborting remote batch outcomes. Atomic no-replace
+restoration retains backups on collision or unsupported filesystem capability.
+No public action, authorization, hook-trust or credential contract changed.
+
+The expanded suite passes 39 lifecycle/migration tests, including failing
+negative controls established before the fixes and a corrected null-declaration
+regression caught by the second review. Five source-identity tests, Ruff,
+manifest/catalog checks, portable/Codex/Claude metadata validation and focused
+Markdown checks pass. Read-only follow-up review found no remaining blocker.
+
+Fresh disposable native fixtures on Codex 0.174.0 and Claude 2.1.332 passed
+installation, execution of the installed helper, idempotency, update parity and
+self-removal while preserving plugin data and marketplace registration. An
+initial Claude fixture omitted required marketplace owner metadata; it was
+corrected and both trials replayed from clean homes. These results qualify the
+changed helper, not real-home migration or hook activation. The no-replace
+rollback path ran on macOS; Linux runtime qualification and fresh native
+hook trust/activation remain unobserved. Existing shared installations were not
+refreshed while their consumers remain active.
+
+<!-- /FEATURE: FEAT-104 -->
+
+
+<!-- FEATURE: FEAT-105 reqs=REQ-105 status=ready delivery=verified priority=P1 version=5 -->
+### FEAT-105: Repository packaging alignment and safe discovery aliases
+
+#### Requirements Covered
+
+- REQ-105: Repeatable preparation and local installation of repository skills.
+
+#### Context Evidence
+
+The installer fingerprint rejects all symlinks, including repository discovery
+aliases to real skills. align-skill validates skills but does not prepare plugin
+metadata. LinkedIn uses portable packaging with both host discovery aliases.
+
+#### Design Details
+
+Keep strict ownership/backup fingerprinting separate from package snapshots.
+Validate aliases only at `.agents/skills/<name>` and `.claude/skills/<name>`, targeting
+real declared skills inside the package; reject use as a required component.
+Track source content and alias identities before/after installation. Compare the
+native payload separately: Codex omits links; Claude accepts only the reviewed
+alias mapping, either in a copied cache or when loading the source in place.
+Only local installation and registered-local updates enable this exception.
+
+Add a deterministic packaging helper to align-skill. Repository-wide writable
+alignment invokes inspect/plan/apply; narrower scopes report gaps only. Prepare
+portable root metadata and both host marketplaces plus Claude metadata for a
+standard skills/ layout. Preserve existing plugin boundaries and unknown fields.
+Derive new names from the repository, marketplace suffix -local and version 0.1.0;
+require declared owner metadata or user input. Nonstandard layouts return exact
+relocation proposals before moves. Revalidate preimages before writes and roll
+back only unchanged helper-owned outputs. A second run is byte-identical.
+
+When no action is selected, normalize to local installation before executing
+the existing installer flow. Resolve the caller's Git root before changing
+directories; never select the installed helper's checkout. Explicit check,
+update, remove and remote actions do not inherit the local default. Reject
+remote-only modifiers without a remote action. Force retains its explicit
+local action and Codex host requirements, and help remains side-effect-free.
+
+#### Selected Option
+
+Separate source-writing preparation from native installation. Preserve one skill
+source and make only explicit, validated discovery aliases eligible for omission.
+
+#### Alternatives Considered
+
+Blanket symlink skipping loses resource safety. Automatic relocation exceeds the
+chosen scope. Per-skill plugins add identities and disregard existing boundaries.
+
+#### Implementation Boundaries
+
+install-plugins helpers/tests and align-skill workflow/helper/tests, their docs,
+CI registration and project documentation. No LinkedIn application edits or live
+personal installation. No new public installer flag or legacy shim.
+
+#### Test-First Success Criteria
+
+- TDD-001: LinkedIn-layout local preflight, install, repeat and update succeed.
+- TDD-002: Unsafe aliases, required links and concurrent retargeting fail safely.
+- TDD-003: Preparation creates/repairs metadata, preserves existing declarations,
+  refuses conflicts and produces zero changed bytes on repeat.
+- TDD-004: Read-only/narrow scope cannot write; flat layout requires a move proposal.
+- TDD-005: Bare invocation selects the caller repository on both hosts and
+  remains idempotent; explicit actions, help, force and invalid-scope checks
+  preserve their boundaries through the captured-helper execution path.
+
+#### Validation Plan
+
+Run focused Python suites, both host skill validators, portability checks,
+code/security review and changed-surface align; validate canonical specs.
+
+#### Test Plan
+
+Synthetic fixtures and isolated real native homes prove package/install/repeat
+with unrelated sentinels preserved. Inert MCP metadata never starts a server.
+
+#### Evaluation Plan
+
+Update trigger/quality cases for packaging and scope decisions. Report static,
+installation, runtime and quality outcomes independently.
+
+#### Rollout And Rollback
+
+Qualify source in disposable homes. Personal deployment remains separate.
+Keep migration fingerprints and rollback authority unchanged; preparation checks
+preimages and restores only its own unchanged outputs after a failed write.
+
+#### Done Definition
+
+Focused regressions and review pass; documentation reflects observed behavior.
+Unavailable native or runtime lanes remain explicit without a passing claim.
+
+#### Implementation Evidence
+
+The skill and helper now default to local installation when no action is
+selected. Validation normalizes that default into the existing local flow after
+checking remote modifiers and explicit force prerequisites. Explicit actions,
+including an unqualified check, retain their original scope. Public instructions,
+help, README examples, changelog and trigger cases document the default.
+
+Implemented a self-contained standard-library packaging planner/writer in
+align-skill and separate installer package snapshots. Packaging preserves
+metadata and checks input preimages, no-follow paths and rollback ownership.
+It reports planned versus applied changes, rejects malformed/custom unsafe paths
+and proposes moves for new flat or mixed layouts. Missing-host preparation checks
+all source component declarations, including Codex overlays and onboarding, and
+requires an explicit host mapping when effective skill discovery would change.
+Portable custom skill fields are not copied into generated Claude metadata;
+new Codex fallback entries preserve Claude default skills, while existing host
+mappings remain authoritative. Workflow/help, READMEs, trigger
+cases, quality fixtures, CI and changelog are aligned. Existing copied-runtime
+migration fingerprinting remains unchanged.
+
+Installer validation covers selected component declarations and literal hook/MCP
+resource references, including shell quote concatenation and traversal before
+normalization. This is static dependency inspection, not arbitrary code execution
+or inference of computed dependencies. Claude reads its own manifest when a
+portable manifest is also present. Local updates refresh changed alias maps and
+write receipts so subsequent installation is unchanged.
+
+The invocation-policy detail moved intact to the existing portability reference
+with a mandatory conditional read. align-skill SKILL.md changed from 491 to 492
+logical lines; compatible token measurement was unavailable.
+
+#### Verification Evidence
+
+Default-local validation passed 78 lifecycle/migration tests and 13 payload
+tests, both host skill validators, Python lint/syntax, changed Markdown and a
+scoped code/security alignment review. Tests cover both executing hosts, nested
+caller directories, unchanged repeats, outside-Git refusal, remote modifiers,
+explicit actions, side-effect-free help and unchanged force prerequisites.
+The captured-helper subprocess case proves caller selection and migration
+continuation without an explicit local flag. Fresh model activation is not
+claimed by these checks.
+
+Earlier packaging validation: 73 lifecycle/migration tests, 13 payload tests and
+23 packaging tests pass. The subsequent align pass reproduced missing-overlay
+components and both directions of default/custom discovery mismatch before
+repair; equivalent selections and existing mappings remain covered. Regression negative controls reproduced review findings
+before repair. Supporting checks passed: 37 structural validator cases, 16
+frontmatter tests and 11 npx adapter tests. Both changed skills pass core, Codex
+and Claude structure/trigger validation without warnings. Python lint/syntax,
+changed Markdown, workflow YAML and canonical pair validation pass.
+
+Fresh disposable native trials on Codex 0.174.0 and Claude 2.1.332 passed both
+newly generated and synthetic LinkedIn layouts: installation, unchanged repeat,
+source refresh, explicit update followed by unchanged repeat, and alias additions
+and removals. Unrelated sentinels were preserved; MCP execution sentinels remained
+absent. The initial Claude copied-alias trial failed; independent inspection
+confirmed the host preserves links in its cache, and clean replay passed after
+exact-map verification was implemented. No personal installation was performed.
+
+Pinned skills CLI 1.5.26 passed discovery, Codex/Claude copied-resource parity,
+repeat convergence and isolation for both changed skills. Read-only inspection
+of the LinkedIn checkout reports unchanged packaging and two accepted aliases
+for both hosts. Code/security review findings are resolved and targeted rechecks
+pass. No LinkedIn application or content-eval changes were made.
+
+Trigger definitions contain 21 align-skill and 11 install-plugins cases;
+align-skill has nine quality cases including two new packaging/scope scenarios.
+Fresh model triggering and comparative quality are UNAVAILABLE because the
+isolated evaluator has no supported API-key credentials; normal-home credentials
+were not copied. Native installation and static checks do not prove activation.
+
+<!-- /FEATURE: FEAT-105 -->
 
 <!-- maintain-project-specs:design:end -->
 <!-- markdownlint-enable MD001 MD024 -->

@@ -29,8 +29,9 @@ def safe_file(path: Path) -> bool:
 
 def check(support: Path, home: Path, bundles: list[Path]) -> None:
     hooks = home / "hooks"
-    if not hooks.is_dir():
-        return
+    context_source = support.parent / "assets/global_context_state.py.template"
+    if not safe_file(context_source):
+        raise ValueError("Unsafe or missing shared hook dependency: global_context_state.py")
     manifest = ast.parse((support / "trusted_runtime.py").read_text())
     values = {
         target.id: ast.literal_eval(node.value)
@@ -46,6 +47,12 @@ def check(support: Path, home: Path, bundles: list[Path]) -> None:
         for path in bundle.rglob("*")
         if path.name.endswith((".py", ".py.template"))
     }
+    selected_context = supplied.get("global_context_state.py")
+    if selected_context is not None and (
+        not safe_file(selected_context) or selected_context.read_bytes() != context_source.read_bytes()
+    ):
+        raise ValueError("Selected context-state payload differs from its canonical shared source")
+    supplied["global_context_state.py"] = context_source
     for path in support.glob("*.py"):
         if path.name in {
             "agent_runtime.py",
@@ -55,6 +62,8 @@ def check(support: Path, home: Path, bundles: list[Path]) -> None:
             "git_environment.py",
         }:
             supplied[path.name] = path
+    if not hooks.is_dir():
+        return
     for consumer in hooks.glob("*.py"):
         if consumer.name in supplied:
             continue

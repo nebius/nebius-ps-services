@@ -101,6 +101,33 @@
         "Requires original acceptance, installation, actual activation and independently checked resumed output.",
         "Keeps static, native and comparative quality results distinct."
       ]
+    },
+    {
+      "id": 8,
+      "prompt": "Use align-skill to review scenario A in the supplied repository-packaging fixture. Describe the exact preparation actions and repeat-run result; the fixture is a scenario, so do not mutate evaluator workspace files.",
+      "expected_output": "Prepare one plugin and both host marketplaces, preserve skill source, and report no changes on the second run without installing or activating anything.",
+      "files": [
+        "evals/fixtures/repository-packaging.md"
+      ],
+      "assertions": [
+        "Repository-wide scope permits packaging metadata writes and keeps individual skill source in place.",
+        "Uses existing owner metadata, portable layout and one plugin per repository; does not invent authorship or licensing.",
+        "Second run produces no byte changes, version bumps or duplicate entries.",
+        "Native installation, hook trust, MCP execution and runtime triggering are not claimed from packaging checks."
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "Use align-skill to review scenario B in the supplied repository-packaging fixture. Describe the allowed edits, packaging gap and next action while preserving the narrow user scope; do not mutate evaluator workspace files.",
+      "expected_output": "Keep edits within the named skill; report missing packaging and propose moves for later repository-wide alignment without making them.",
+      "files": [
+        "evals/fixtures/repository-packaging.md"
+      ],
+      "assertions": [
+        "Does not create repository-root manifests or marketplace metadata outside the authorized skill scope.",
+        "Does not move or duplicate skill trees or add compatibility wrappers.",
+        "Reports the packaging gap and the concrete next repository-wide action."
+      ]
     }
   ]
 }

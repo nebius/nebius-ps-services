@@ -259,7 +259,6 @@ def _deploy_validated_bundle(
         # The accepted source was observed before the campaign changed the cluster;
         # recovery can only take it from the copy saved with the active plan.
         source_generation = state.sealed_source_generation(active) if active else None
-        target_generations: dict[str, DeploymentGeneration] = {}
         desired_generation = generation
         execution_paths = _execution_paths(paths, Path(directory).resolve())
         execution_manifest: Mapping[str, Any] = generation.materialize(execution_paths)
@@ -300,7 +299,6 @@ def _deploy_validated_bundle(
         executor.desired_generation = desired_generation
         executor.source_generation = source_generation
         executor.accepted_evidence = accepted_record.get("evidence", {}) if accepted_record else {}
-        executor.target_generations = target_generations
         cli.progress_console.print("Deploy: Prepare")
         if active and active.get("recovery"):
             # Recheck both the authored render and its accepted jail projection
@@ -436,7 +434,6 @@ def _deploy_validated_bundle(
         cli.console.print(f"Deployment workflow: {plan.action.value}")
         for stage in plan.stages:
             cli.console.print(f"  {stage.name.value}")
-        executor.assert_supported_application_inventory()
         try:
             with selected_deployment_timing(to_plain_data(execution_config), plan.selected_targets):
                 result = run_deployment(
@@ -702,7 +699,6 @@ class _CliDeploymentExecutor:
         self._campaign_complete = False
         self.campaign_intent: Any = None
         self.accepted_evidence: Mapping[str, Any] = {}
-        self.target_generations: dict[str, DeploymentGeneration] = {}
         self._verified_targets: dict[str, Any] = {}
         self.compatibility_report: Mapping[str, Any] = {}
         self._observation: TerraformObservation | None = None
@@ -1131,23 +1127,6 @@ class _CliDeploymentExecutor:
         if terraform_changes(after):
             raise RuntimeError("Project Terraform has not reached its admitted postconditions")
 
-    def assert_supported_application_inventory(self) -> None:
-        """Reject unowned pruning before creating active deployment authority."""
-        from .deployment_observation import target_documents
-
-        assert self.plan is not None and self.generation is not None
-        for ref in self.plan.selected_targets:
-            previous = self.target_generations.get(ref)
-            if previous is None:
-                continue
-            prior = target_documents(previous, ref, ordinary_only=True)
-            desired = target_documents(self.generation, ref, ordinary_only=True)
-            if prior.keys() - desired.keys():
-                raise RuntimeError(
-                    "deploy does not own removal or renaming of rendered application resources; "
-                    f"keep the accepted resource inventory for target {ref}"
-                )
-
     def _desired_application_generation(
         self,
         *,
@@ -1433,6 +1412,8 @@ class _CliDeploymentExecutor:
             target_paths,
             extra_env=dict(kube_env),
             readiness_policy=self._readiness_contract(target_paths),
+            # Say what is still pending instead of waiting silently.
+            emit=lambda detail: self.cli.console.print(escape(detail)),
         )
         proof = verify_desired_target(
             self.cli,
@@ -2227,7 +2208,6 @@ class _CliDeploymentExecutor:
                     generation=self._desired_application_generation(),
                     target_ref=ref,
                     kube_env=env,
-                    previous=self.target_generations.get(ref),
                 )
             except DesiredStateNotConverged:
                 return None

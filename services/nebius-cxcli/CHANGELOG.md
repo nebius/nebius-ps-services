@@ -6,6 +6,21 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- `wireguard --verify-client` on macOS works while a second cxcli VPN is
+  connected. Every gateway gives its first client the same tunnel address, so
+  two tunnels could share it and the check stopped at "no unique active tunnel
+  interface". It now picks the tunnel that carries the client's own routes.
+
+- cxcli recovers by itself when its project service account or sign-in key was
+  deleted in Nebius while the local cache still pointed at it. The Nebius SDK
+  reports that case as a plain timeout, so every command failed after 60 s with
+  "token service did not accept auth public key" and never reached the
+  existing key rotation. After such a timeout cxcli now asks IAM whether the
+  cached key still exists and rotates it when it is gone. When the service
+  account itself had to be created again, cxcli also issues a new Object
+  Storage key instead of reusing the deleted account's key, which failed
+  `terraform init` with HTTP 403.
+
 - The "Observability delivery" check can now read the Nebius storage backends
   at all. Its requests carried no client name and were rejected with HTTP 403
   before authentication, and the log query omitted the end time the Nebius log
@@ -36,11 +51,45 @@ All notable changes to this project are tracked here. This changelog follows
   infra:mk8s` now write a default `system` node group (two `cpu-d3`
   `4vcpu-16gb` nodes). Previously the cluster had no node group and `validate`
   failed until one was added by hand.
-- The managed "Observability delivery" check now runs for a pipeline using the
-  project service account. With no human profile in `NEBIUS_PROFILE`, cxcli
-  reads the storage backend with the identity it is already running as and
-  records the Grafana portal query path as skipped; previously the deployment
-  stopped with "requires NEBIUS_PROFILE naming a human Nebius CLI profile".
+- The managed "Observability delivery" check no longer needs a person's Nebius
+  profile. cxcli reads the project's storage backends with the identity it is
+  already running as, on a laptop and in a pipeline alike. The Grafana portal
+  query path is removed: a live run with a human profile showed the portal has
+  only shared internal data sources and none per project, so that path stopped
+  every such deployment with "requires one unambiguous project datasource ...
+  found 0". Previously a run without a human profile stopped with "requires
+  NEBIUS_PROFILE naming a human Nebius CLI profile".
+- `migrate node-group` works in a project that also has a WireGuard gateway.
+  Its Terraform runs did not pass the gateway's bootstrap binding ("access_bootstrap
+  requires the complete public SecretStash bootstrap contract"), and a guard
+  refused every apply outside `deploy` next to a gateway. The migration's saved
+  plan is now applied only when that exact plan leaves every resource of every
+  gateway module unchanged; anything else is still refused. `upgrade
+  node-template` now applies a saved plan the same way, so it also works next
+  to a gateway. A failed migration attempt could then
+  not be resumed ("config.yaml or generated project state differs from the last
+  durable operation generation") because the migration's own render dropped the
+  provider lock file of the WireGuard access folder; it is now kept.
+- `terraform plan` runs are retried up to three times when this machine
+  cannot reach the Nebius API at all (DNS lookup failure, connection timeout
+  or reset). Planning only reads, so the retry is safe. Previously one such
+  blip ended a deployment that then had to be rerun by hand. Answers from the
+  API, such as a permission or quota error, are never retried.
+- The observability delivery check retries the removal of its own test pod up
+  to three times and reports why a removal failed. Previously one failed
+  removal, with no reason given, failed an otherwise finished deployment or
+  migration ("Observability probe cleanup failed").
+- `migrate node-group --abandon --approve` gives up a migration that stopped
+  before workloads started moving: it removes the replacement node group from
+  the config and from the cloud, keeps the original group, and sets the
+  migration record aside as `abandoned-<time>.json` so a new migration of the
+  same group can start. Previously the only way out was to move the record and
+  edit the config by hand. Once workloads have started moving the migration can
+  only be finished with `--execute`.
+- `soperator status --verify-observability` reads the storage backend with the
+  identity cxcli is already running as. For a cluster without its own telemetry
+  settings it used to ask the Nebius CLI for a personal token, which could open
+  a browser login or fail in a pipeline.
 - `render` keeps the `flux-system/` manifests that `flux bootstrap` committed
   inside a target's generated Flux folder. Previously every render after a
   bootstrap dropped them, so committing the bundle deleted Flux's own files
@@ -575,6 +624,136 @@ All notable changes to this project are tracked here. This changelog follows
 
 ### Fixed
 
+- Soperator 5.0.0: `soperator create`, `render` and `deploy` accept the 5.0
+  release. The fast Dev/Test profile uses the reviewed check inventory of the
+  release generation (4.x or 5.x); NodeSets are bound to their cluster and use
+  the native Docker setting; the scripts ConfigMap, checks and waiter are
+  addressed by their cluster-prefixed names; the removed security profiles
+  operator, its AppArmor profile, the reservation-check CronJob and
+  `slurmConfig.topologyPlugin` are no longer rendered; node groups carry the
+  `slurm.nebius.ai/nodeset` role label that 5.0 schedules by.
+- Soperator 5.0.0 observability: the NCCL profile collector, which needs the
+  jail on a host path, is not installed, and the DCGM exporter memory limit
+  defaults to 512Mi because the chart's 128Mi is OOM-killed on 8-GPU nodes.
+- Soperator 5.0.0 acceptance: check jobs are submitted once into the
+  maintenance reservation, because the 5.0 submitter skips reserved nodes; the
+  combined GPU-check report is understood; the served `imagePullPolicy` default
+  of check containers no longer reads as drift; the 4.x jail-log collector
+  repair is not attempted.
+- Soperator 5.0.0 Enroot: a DaemonSet loads the same narrow AppArmor profile
+  that the removed security profiles operator loaded on 4.x. Without it
+  unprivileged users cannot start Enroot containers on Ubuntu 24.04 nodes.
+- A refused install resume says why and what to do next.
+- Soperator upgrade from 4.x to 5.x:
+  - The umbrella chart source is published and observed at the target digest
+    before the umbrella release. Applied together, Flux could reconcile the
+    new values against the previous release's chart.
+  - The security profiles operator release, which 5.0 no longer ships, is an
+    accepted removal; its chart object is deleted once unused and the adapter's
+    AppArmor profile is deleted while the operator can still finalize it.
+  - Nodes that already run are labelled `slurm.nebius.ai/nodeset` in place.
+    Node-group templates of existing groups are not changed, because that
+    makes Managed Kubernetes replace every node.
+  - Values read back from the installed cluster no longer carry what the
+    installed release generation generated: fast-profile check switches, the
+    4.x login-command binding and the translated NodeSet shape.
+  - The OpenKruise drift patch keeps the ignore list 5.0 ships and only
+    enforces correction.
+  - GPU-check results on Soperator 5 are read from the node that ran the job.
+- `soperator upgrade` initialises the Terraform backend when the rendered
+  bundle has none, for example after another command republished the bundle.
+- An identical Soperator release request is admitted once per command instead
+  of pulling and rendering every chart for each render of the same target.
+- `soperator profiling install --no-interactive` without a login Secret says
+  how to let the command create it.
+- Reads from an OCI registry are retried when the connection times out, so one
+  TLS handshake timeout no longer fails `render`.
+- Committing a project bundle removes the staged generation copies it no
+  longer needs instead of keeping one per render.
+- A Terraform module variable with `nullable = true` and no default is
+  reported as required.
+- `deploy` no longer carries an application-removal guard that never ran; the
+  live release inventory check remains the guard.
+- WireGuard guest networking: a new reconcile request supersedes an unfinished
+  earlier one instead of being refused.
+- Whole-codebase review fixes:
+  - Slurm: a controller that cannot be reached is no longer read as "the job
+    is gone", so a held job is not recorded as released.
+  - NCCL benchmark: a failed probe for the Kubeflow Training Operator stops
+    the run. Before, cleanup could remove an operator the run did not install.
+  - Deploy: an unchanged node group keeps its authored settings in the
+    observed configuration, and resources with null labels no longer crash
+    the WireGuard guards.
+  - Observability: a signal with no collector no longer fails deploy with a
+    `KeyError`.
+  - Soperator: a failed Pod read during the jail copy is retried instead of
+    reported as a replaced Pod, a deleted copy Job fails at once, and a
+    failed lock acquisition gives the lock back.
+  - WireGuard: every gateway lock is released on exit, a missing `wg` binary
+    is a handled error, and `--output-dir` keeps an existing `.gitignore`.
+  - Security: a token in a Git remote URL is no longer printed, Grafana
+    validation requests bypass environment proxies, nested values under a
+    sensitive key are redacted in the skip-defaults preview, and module
+    sources are escaped in generated Terraform.
+  - Smaller fixes: multi-node check detection, cached credentials on an
+    unwritable disk, empty Tailscale validation replies, `flux bootstrap`
+    timeouts, and dashboards that use the built-in "-- Dashboard --" source.
+  - `component remove` (interactive): ticking one app removes that app only.
+    Before, every app on the same cluster was removed.
+  - `migrate node-group`: Soperator placement reconciliation no longer waits
+    30 minutes and fails; a named node group never widens to every Slurm
+    node; the printed commands repeat the reviewed GPU cluster and
+    reservation options.
+  - `destroy`: a delete request the provider never accepted is sent again
+    with the same key instead of blocking the destroy; a failed Flux API read
+    stops the destroy instead of skipping Flux cleanup; a preview no longer
+    leaves a receipt that blocks app changes; the summary lists only what
+    existed.
+  - Soperator upgrade: rollback scales the source controllers back up; an
+    interrupted Slurm gate can be resumed and its nodes restored; drain
+    refuses to run when node state cannot be read.
+  - NCCL benchmark: a failed run is no longer reported as "skipped" because
+    of its own worker pods, and a stale report from an earlier run is removed.
+  - Render: Flux bootstrap files are kept by transactional renders, an
+    interrupted `generated/` swap is recovered on the next render, a module
+    version that is not a valid Git ref is rejected, and plain `http://`
+    chart repositories are refused.
+  - Credentials: Grafana admin credentials stay on the local tunnel; failure
+    details redact more token shapes; a refused WireGuard secret request no
+    longer leaves the gateway locked; `tailscale auth configure` keeps the
+    enrollment mode unless `--mode` is given.
+  - `~/.kube/config` is replaced atomically, and automatic Terraform unlock
+    refuses when the local process scan fails or a `terraform destroy` runs.
+  - `upgrade node-template` finishes for a node group scaled to zero. Before,
+    it waited an hour and then failed verification.
+  - Credentials: a credential request the provider refused no longer blocks
+    later credential issue for the project, a refused Tailscale secret import
+    can be run again, and a runtime auth key replaced by rotation is revoked
+    on a later run if the rotation was interrupted.
+  - Grafana: deploy can repair an unhealthy Grafana that has declared
+    dashboards, and the public URL cxcli writes into the release no longer
+    counts as a foreign change.
+  - Observability: the scrape freshness check reads when each series was last
+    scraped instead of the query time.
+  - Wizard: a blank answer leaves an optional choice unset, quitting part-way
+    through a node group removes the unfinished entry, and a rejected subnet
+    entry no longer extends the planned network.
+  - GPU clusters: application admission runs the GPU and network ownership
+    check, and a GPU app row of one cluster is no longer taken by another.
+  - `nat-gateway refresh-routes` refreshes policies that use the network's
+    default route table.
+  - `component remove` refuses to remove an app that the observability
+    routing would add back, and says which routing setting to change. Before,
+    it reported the app as removed although the saved config still had it.
+  - `grafana validate --target` checks only dashboards whose datasource the
+    target has. Before, a default install with local stores failed on the
+    bundled Nebius dashboards. A target with no dashboards is not an error.
+  - Soperator: the storage mount watchdog now exits when the mount or its
+    receipt is lost; a replay supersession survives a changed Job
+    resourceVersion; takeover waits for every fenced writer; a restricted
+    secret store allows the notifier namespace; a job name containing
+    `word=` no longer breaks job inspection; each acceptance suite reports
+    its own duration.
 - `destroy --target CLUSTER_ID` now works in a project that also has a WireGuard
   gateway. The preview plan failed because the retained gateway's journaled
   bootstrap binding was not supplied to Terraform, and provider-reported

@@ -1,6 +1,6 @@
 ---
 name: align-skill
-description: "Align existing/scaffolded skills for Agent Skills, Codex, Claude Code, and npx skills installation while preserving functionality, native controls, resources, and evals. Accept local or report-only GitHub sources; use skill-creator for new scaffolds and align for projects."
+description: "Align existing/scaffolded skills and prepare repository plugin packaging for Codex and Claude, preserving functionality, native controls, resources, and evals. Check Agent Skills and npx portability. Accept local or report-only GitHub sources; use skill-creator for new skills and align for projects."
 ---
 
 # Align Skill
@@ -18,6 +18,17 @@ and that no standalone public workflow action exists. After the selected
 inspect project state, or modify files, private state, Git, or external systems.
 Never expose private helper actions or flags or treat help as workflow
 authorization.
+
+## Public Usage
+
+Use `$skills:align-skill <skill-or-repository-path> [alignment request]` in Codex
+or `/skills:align-skill` in Claude. Standalone installations use `$align-skill`
+or `/align-skill`. The request can restrict edits or specify report-only work.
+`--help` and `-h` show help only. No additional public flags.
+
+Repository-wide writable alignment includes plugin packaging preparation.
+It does not install the resulting plugin. Single-skill and restricted-path
+requests keep their narrower scope.
 
 ## Purpose
 
@@ -54,6 +65,8 @@ alignment.
 - Applying the optional stateful-workflow skill profile for skills that manage
   local state, locked plans, evidence, continuation, retries, or failure
   routing.
+- Preparing or repairing native marketplace and plugin metadata for a local
+  repository's existing skills, with byte-identical repeat runs.
 
 ## Inputs Accepted
 
@@ -148,6 +161,10 @@ newly scaffolded skill folder:
 
 1. Confirm whether the task is a brand-new skill, an update to an existing
    skill, or a review of generated skill content.
+   Resolve repository scope separately from individual skill scope. For a
+   repository-wide request, read [plugin packaging](references/plugin-packaging.md),
+   prepare missing packaging when writable, and pass the canonical skill paths
+   to structural validation. Never treat the installed helper directory as the target.
 2. If creating a brand-new skill and `skill-creator` is available, use it for
    the initial scaffold or naming workflow, then return here for alignment,
    safety, trigger quality, and validation.
@@ -313,37 +330,18 @@ checks; apply them to every target, including simple instruction-only skills.
 
 ## Invocation Policy Selection
 
-When creating or hardening OpenAI metadata, derive
-`policy.allow_implicit_invocation` from the skill requirements and `SKILL.md`
-contract:
-
-- Use `true` for ordinary reusable skills that Codex may safely select when the
-  prompt matches their `description`.
-- Use `false` when the skill must be explicitly invoked by the user or
-  coordinator, such as Git commit/push/PR/merge flows, release/publish flows,
-  ordinary auth or local setup, high-risk security mutation, container attachment,
-  external MCP installation, or workflow test harnesses.
-- A narrowly scoped setup skill may use `true` only when implicit selection is
-  read-only diagnosis/planning and a machine-checkable `## Invocation Policy`
-  requires a displayed plan plus explicit current-turn confirmation before
-  every IAM, credential, profile, hook, or equivalent mutation.
-- If a skill's front matter, Non-Goals, Guardrails, or workflow says it should
-  run only after an explicit request, encode that requirement in
-  `agents/openai.yaml` instead of relying on prose alone.
-
-For a Codex target, use `assets/openai-agent-metadata.yaml.template` when
-OpenAI metadata is required. Do not add it solely to make a portable or Claude
-target pass. Follow `references/agent-portability.md` for Claude policy;
-coordinator-only routing is distinct from public explicit-only invocation.
-
-For stateful workflow skills, use the template in
-`assets/stateful-workflow-skill-template.md`. This profile is opt-in and should
-not be forced onto simple instruction-only skills.
+Before creating or changing invocation metadata, read the invocation policy
+selection rules in `references/agent-portability.md`. Derive policy from the
+skill's requirements and actual mutation authority; preserve explicit-only and
+coordinator-only restrictions. Use OpenAI and stateful templates only for targets
+that require them, never as universal portable-skill prerequisites.
 
 ## Alignment Workflow
 
-1. Detect target scope: single skill, multiple named skills, parent folder, or
-   GitHub source.
+1. Detect target scope: single skill, multiple named skills, parent folder,
+   whole repository, or GitHub source. For repository-wide requests, read
+   `references/plugin-packaging.md` and prepare metadata when writable;
+   restricted and report-only requests only report packaging gaps.
 2. Classify each target as authorized writable or report-only. Never mutate a
    remote, restricted, or report-only target or describe it as fully aligned.
 3. Inspect nearby repository conventions and each target's `SKILL.md` and
@@ -432,6 +430,9 @@ exist. An executed applicable `FAIL` blocks completion.
 Return:
 
 - Scope inspected.
+- Repository packaging created, updated, unchanged or blocked; exact metadata
+  changes and any required owner information or relocation proposal. Keep this
+  separate from skill validation and native installation evidence.
 - Changes made.
 - Evidence used and vendor docs checked.
 - Standard fields, strict frontmatter conformity, host policy and npx installation results.

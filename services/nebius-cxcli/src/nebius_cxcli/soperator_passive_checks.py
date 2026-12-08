@@ -478,11 +478,11 @@ class PassiveDiagnostics:
         self.checks._save()
 
     def verify_acceptance(self, *, sealed: bool) -> None:
-        from .soperator_deployment_profile import _coverage
+        from .soperator_deployment_profile import is_fast_coverage
 
         coverage = self.checks.policy.diagnostics
         if coverage and (
-            coverage != _coverage()
+            not is_fast_coverage(coverage)
             or self.checks.policy.passive.get("supported") is not True
             or self.checks.policy.passive.get("diagnostics") != []
         ):

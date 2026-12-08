@@ -19,8 +19,9 @@ import stat
 import subprocess
 import sys
 import time
+import unicodedata
 
-SCHEMA = "diskspace-artifact/v1"
+SCHEMA = "diskspace-artifact/v2"
 MAX_ENTRIES = 200_000
 MAX_SECONDS = 120
 MAX_DEPTH = 64
@@ -51,6 +52,12 @@ RESERVED = {
     "credentials.json",
     "id_rsa",
     "id_ed25519",
+    "id_ecdsa",
+    "id_dsa",
+    ".git-credentials",
+    ".netrc",
+    ".npmrc",
+    ".pypirc",
 }
 
 
@@ -134,6 +141,16 @@ def mounts() -> tuple[str, ...]:
 def mount_guard(path: str, view: tuple[str, ...]) -> None:
     if any(inside(mount, path) for mount in view):
         raise Refusal("target_contains_mount")
+    # Mount listings may use a different case or Unicode spelling. Inspect only
+    # plausible aliases, so unrelated inaccessible mounts do not require reads.
+    folded = unicodedata.normalize("NFC", path).casefold()
+    aliases = [
+        m for m in view if inside(unicodedata.normalize("NFC", m).casefold(), folded)
+    ]
+    if aliases:
+        ancestry, exists = physical_ancestry(path)
+        if exists and any(ancestry[-1] in physical_ancestry(m)[0] for m in aliases):
+            raise Refusal("target_contains_mount")
 
 
 @contextmanager
@@ -167,38 +184,199 @@ def selected_home(value: str) -> str:
     return value
 
 
-def default_protected() -> list[str]:
+def protected_location(value: str, kind: str) -> str:
+    """Validate protection aliases too, without reading sensitive contents."""
+    value = absolute(value)
+    try:
+        if kind == "directory":
+            return selected_home(value)
+        parent = str(Path(value).parent)
+        selected_home(parent)
+        if os.path.lexists(value):
+            with directory(parent) as fd:
+                observed = os.stat(Path(value).name, dir_fd=fd, follow_symlinks=False)
+                if not stat.S_ISREG(observed.st_mode):
+                    raise Refusal("ambiguous_protection_path")
+    except (OSError, Refusal) as exc:
+        raise Refusal("ambiguous_protection_path") from exc
+    return value
+
+
+def protection_context(extra: list[str]) -> dict:
+    """Defaults stay protected when an override selects an additional location."""
     home = selected_home(str(Path.home()))
-    codex = selected_home(os.environ.get("CODEX_HOME", home + "/.codex"))
-    claude = selected_home(os.environ.get("CLAUDE_CONFIG_DIR", home + "/.claude"))
-    return [
-        home + "/.ssh",
-        home + "/.aws",
-        home + "/.agents",
-        home + "/Library",
-        home + "/.local/share",
-        *[
-            codex + "/" + p
-            for p in (
+    trees = [
+        home + "/" + p
+        for p in (
+            ".ssh",
+            ".gnupg",
+            ".aws",
+            ".azure",
+            ".kube",
+            ".docker",
+            ".agents",
+            ".config",
+            ".local/share",
+            ".local/bin",
+            ".local/lib",
+            ".local/libexec",
+            ".mozilla",
+            "snap",
+            ".var/app",
+            ".vscode",
+            ".terraform.d",
+            ".cache/huggingface",
+            ".cache/torch",
+            ".npm/_npx",
+            "Library/Keychains",
+            "Library/Application Support",
+            "Library/Preferences",
+            "Library/Containers",
+            "Library/Group Containers",
+            "Library/Safari",
+            "Library/Cookies",
+            "Library/WebKit",
+        )
+    ]
+    files = [
+        home + "/" + p
+        for p in (
+            ".gitconfig",
+            ".git-credentials",
+            ".netrc",
+            ".npmrc",
+            ".pypirc",
+            ".claude.json",
+        )
+    ]
+    containers = [home + "/.local/state"]
+    for key, dest in (
+        ("XDG_CONFIG_HOME", trees),
+        ("XDG_DATA_HOME", trees),
+        ("XDG_STATE_HOME", containers),
+        ("XDG_RUNTIME_DIR", trees),
+        ("GNUPGHOME", trees),
+        ("DOCKER_CONFIG", trees),
+        ("DOCKER_CERT_PATH", trees),
+        ("AZURE_CONFIG_DIR", trees),
+        ("CLOUDSDK_CONFIG", trees),
+        ("HF_HOME", trees),
+        ("HF_HUB_CACHE", trees),
+        ("HF_DATASETS_CACHE", trees),
+        ("TORCH_HOME", trees),
+    ):
+        if os.environ.get(key):
+            dest.append(os.environ[key])
+    for key in (
+        "AWS_SHARED_CREDENTIALS_FILE",
+        "AWS_CONFIG_FILE",
+        "GOOGLE_APPLICATION_CREDENTIALS",
+    ):
+        if os.environ.get(key):
+            files.append(os.environ[key])
+    files.extend(p for p in os.environ.get("KUBECONFIG", "").split(os.pathsep) if p)
+    for env, default, children, leafs in (
+        (
+            "CODEX_HOME",
+            ".codex",
+            (
                 "sessions",
                 "archived_sessions",
                 "memories",
                 "memories_v2",
                 "hooks",
                 "skills",
-                "auth.json",
-            )
-        ],
-        *[claude + "/" + p for p in ("projects", "skills", "plugins")],
-    ]
+                "plugins",
+                "mcp",
+                "vendor_imports",
+            ),
+            ("auth.json", "config.toml", "hooks.json"),
+        ),
+        (
+            "CLAUDE_CONFIG_DIR",
+            ".claude",
+            ("projects", "skills", "plugins", "hooks", "mcp"),
+            ("settings.json", "settings.local.json", ".credentials.json"),
+        ),
+    ):
+        for root in {home + "/" + default, os.environ.get(env) or home + "/" + default}:
+            root = selected_home(root)
+            containers.append(root)
+            trees.extend(root + "/" + child for child in children)
+            files.extend(root + "/" + leaf for leaf in leafs)
+    cache = selected_home(os.environ.get("XDG_CACHE_HOME") or home + "/.cache")
+    # Standard model locations also follow a selected XDG cache root.
+    trees.extend(cache + "/" + child for child in ("huggingface", "torch"))
+    context = {
+        "trees": sorted({protected_location(p, "directory") for p in trees}),
+        "files": sorted({protected_location(p, "file") for p in files}),
+        "containers": sorted({protected_location(p, "directory") for p in containers}),
+        "raw_only": [protected_location(home + "/Library", "directory")],
+        "cache_home": cache,
+        "extra": sorted({absolute(p) for p in extra}),
+    }
+    for p in context["extra"]:
+        # Explicit caller protections may name a directory, file or absent leaf.
+        protected_location(p, "directory" if os.path.isdir(p) else "file")
+    return context
+
+
+def context_digest(context: dict) -> str:
+    return hashlib.sha256(json.dumps(context, sort_keys=True).encode()).hexdigest()
+
+
+def physical_ancestry(path: str) -> tuple[list[tuple[int, int]], bool]:
+    """No-follow identities catch case/Unicode aliases on any filesystem.
+
+    Missing protection suffixes still protect their existing ancestors. No
+    name folding is used: distinct names on case-sensitive filesystems stay
+    distinct. Symlinks or unobservable ancestors refuse the check.
+    """
+    parts = Path(absolute(path)).parts[1:]
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    fd = os.open("/", flags)
+    chain = [(os.fstat(fd).st_dev, os.fstat(fd).st_ino)]
+    try:
+        for index, name in enumerate(parts):
+            try:
+                observed = os.stat(name, dir_fd=fd, follow_symlinks=False)
+            except FileNotFoundError:
+                return chain, False
+            if stat.S_ISLNK(observed.st_mode):
+                raise Refusal("ambiguous_protection_path")
+            chain.append((observed.st_dev, observed.st_ino))
+            if index < len(parts) - 1 or stat.S_ISDIR(observed.st_mode):
+                child = os.open(name, flags, dir_fd=fd)
+                os.close(fd)
+                fd = child
+                if (os.fstat(fd).st_dev, os.fstat(fd).st_ino) != chain[-1]:
+                    raise Refusal("tree_changed")
+        return chain, True
+    finally:
+        os.close(fd)
 
 
 def protected_guard(path: str, protected: list[str]) -> None:
     if any(inside(path, p) or inside(p, path) for p in protected):
         raise Refusal("protected_path")
+    ancestry, exists = physical_ancestry(path)
+    for p in protected:
+        other, other_exists = physical_ancestry(p)
+        if (other_exists and other[-1] in ancestry) or (
+            exists and ancestry[-1] in other
+        ):
+            raise Refusal("protected_path")
 
 
-def path_guard(scope: str, target: str, protected: list[str]) -> None:
+def container_guard(path: str, roots: list[str]) -> None:
+    if any(inside(root, path) for root in roots):
+        raise Refusal("protected_container_root")
+    ancestry, exists = physical_ancestry(path)
+    if exists and any(ancestry[-1] in physical_ancestry(root)[0] for root in roots):
+        raise Refusal("protected_container_root")
+
+
+def path_guard(scope: str, target: str, context: dict) -> None:
     home = str(Path.home())
     temp = os.path.realpath("/tmp")
     if os.geteuid() == 0:
@@ -209,7 +387,11 @@ def path_guard(scope: str, target: str, protected: list[str]) -> None:
         raise Refusal("outside_user_storage")
     if any(inside(target, p) for p in SYSTEM):
         raise Refusal("system_storage_forbidden")
-    protected_guard(target, default_protected() + protected)
+    protected_guard(
+        target,
+        context["trees"] + context["files"] + context["raw_only"] + context["extra"],
+    )
+    container_guard(target, context["containers"])
     # Git-owned paths must go through their owner, including plain subdirectories.
     for ancestor in (Path(target), *Path(target).parents):
         if os.path.lexists(ancestor / ".git"):
@@ -220,7 +402,43 @@ def path_guard(scope: str, target: str, protected: list[str]) -> None:
             raise Refusal("unsafe_scope_owner_or_mode")
 
 
+def check_cache_path(path: str, protected: list[str]) -> dict:
+    """Read-only native-path preflight, deliberately not an eligibility decision."""
+    path = absolute(path)
+    context = protection_context(protected)
+    home = selected_home(str(Path.home()))
+    temp = os.path.realpath("/tmp")
+    if os.geteuid() == 0:
+        raise Refusal("root_execution_forbidden")
+    if path in {home, temp} or not (inside(path, home) or inside(path, temp)):
+        raise Refusal("outside_user_storage")
+    if any(inside(path, p) for p in SYSTEM):
+        raise Refusal("system_storage_forbidden")
+    protected_guard(path, context["trees"] + context["files"] + context["extra"])
+    protected_guard(path, context["containers"])
+    for ancestor in (Path(path), *Path(path).parents):
+        if os.path.lexists(ancestor / ".git"):
+            raise Refusal("git_owner_required")
+    view = mounts()
+    mount_guard(path, view)
+    with directory(path) as fd:
+        observed = os.fstat(fd)
+        if observed.st_uid != os.geteuid() or observed.st_mode & 0o022:
+            raise Refusal("unsafe_cache_owner_or_mode")
+    if mounts() != view or context_digest(
+        protection_context(protected)
+    ) != context_digest(context):
+        raise Refusal("protection_or_mounts_changed")
+    return {
+        "status": "path_preconditions_pass",
+        "path": path,
+        "protection_sha256": context_digest(context),
+        "note": "Not eligibility or authority; verify the complete native effect set and quiescence.",
+    }
+
+
 def safe_entry(name: str, s: os.stat_result) -> None:
+    name = unicodedata.normalize("NFC", name).casefold()
     if (
         name in RESERVED
         or name.startswith(".env.")
@@ -277,17 +495,21 @@ def snapshot(target: str) -> dict:
 def prepare(scope: str, target: str, protected: list[str]) -> dict:
     scope, target = absolute(scope), absolute(target)
     protected = sorted(set(absolute(p) for p in protected))
-    path_guard(scope, target, protected)
+    context = protection_context(protected)
+    path_guard(scope, target, context)
     view = mounts()
     mount_guard(target, view)
     snap = snapshot(target)
     if mounts() != view:
         raise Refusal("mounts_changed")
+    if context_digest(protection_context(protected)) != context_digest(context):
+        raise Refusal("protection_changed")
     return {
         "schema": SCHEMA,
         "scope": scope,
         "target": target,
         "protected": protected,
+        "protection_sha256": context_digest(context),
         "uid": os.geteuid(),
         "prepared_at": time.time(),
         "identity": snap["rows"]["."][:4],
@@ -324,7 +546,10 @@ def retire(plan: dict, evidence: dict) -> dict:
         raise Refusal("invalid_or_expired_snapshot")
     scope, target = absolute(plan["scope"]), absolute(plan["target"])
     protected = [absolute(p) for p in plan["protected"]]
-    path_guard(scope, target, protected)
+    context = protection_context(protected)
+    if context_digest(context) != plan.get("protection_sha256"):
+        raise Refusal("protection_changed")
+    path_guard(scope, target, context)
     view = mounts()
     mount_guard(target, view)
     if hashlib.sha256(repr(view).encode()).hexdigest() != plan["mounts_sha256"]:
@@ -340,6 +565,8 @@ def retire(plan: dict, evidence: dict) -> dict:
 
     def mutate(operation, name, parent):
         nonlocal removed, pending_effect
+        if context_digest(protection_context(protected)) != plan["protection_sha256"]:
+            raise Refusal("protection_changed")
         pending_effect = True
         operation(name, dir_fd=parent)
         removed += 1
@@ -477,6 +704,11 @@ def main() -> int:
         if name == "inventory":
             p.add_argument("--top", type=int, default=10)
     p = commands.add_parser(
+        "check-cache-path", help="Read-only native path preconditions; not eligibility"
+    )
+    p.add_argument("path")
+    p.add_argument("--protect", action="append", default=[])
+    p = commands.add_parser(
         "prepare", help="Metadata snapshot only; not eligibility or approval"
     )
     p.add_argument("--scope", required=True)
@@ -494,6 +726,8 @@ def main() -> int:
             result = space(args.path)
         elif args.command == "inventory":
             result = inventory(args.path, args.top)
+        elif args.command == "check-cache-path":
+            result = check_cache_path(args.path, args.protect)
         elif args.command == "prepare":
             result = prepare(args.scope, args.target, args.protect)
         else:

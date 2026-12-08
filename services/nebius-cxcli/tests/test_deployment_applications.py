@@ -565,23 +565,6 @@ def test_soperator_runtime_handoff_uses_real_cli_ownership_guard(
     assert guarded_app_manifest(document) == document
 
 
-def test_removing_application_resources_fails_before_deployment_admission(tmp_path):
-    old = bundle(config())
-    files = dict(old.files)
-    files["flux/targets/other/ordinary/kustomization.yaml"] = base64.b64encode(
-        b"resources: []"
-    ).decode()
-    desired = DeploymentGeneration(old.manifest, files)
-    runner = deployment_cli._CliDeploymentExecutor(
-        None, paths(tmp_path), {}, options=deployment_cli.DeployOptions(), lease=None
-    )
-    runner.plan = SimpleNamespace(selected_targets=("other",))
-    runner.generation = desired
-    runner.target_generations = {"other": old}
-    with pytest.raises(RuntimeError, match="removal or renaming"):
-        runner.assert_supported_application_inventory()
-
-
 @pytest.mark.parametrize("mismatch", ["uid", "values"])
 def test_completed_campaign_must_reprove_identity_and_settings_before_other_targets(
     tmp_path, monkeypatch, mismatch

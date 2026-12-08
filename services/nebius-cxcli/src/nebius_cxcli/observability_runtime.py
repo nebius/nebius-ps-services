@@ -34,7 +34,9 @@ def write_secret_namespaces(config: Any, target: str) -> tuple[str, ...]:
             or route["remote"].get("auth_secret")
         ):
             continue
-        owner = owners[signal]
+        owner = owners.get(signal)
+        if owner is None:
+            continue  # No active collector for this signal, so nothing writes.
         if owner == "nebius-observability-agent":
             continue  # Agent owns IAM refresh via the cluster runtime identity.
         if owner == "soperator":
@@ -145,11 +147,14 @@ def verify_connections(
                 "metrics-remote",
             }:
                 response = client.request(
-                    "GET", f"api/datasources/proxy/uid/{connection['uid']}/api/v1/query?query=up"
+                    "GET",
+                    # timestamp() returns when each series was last scraped. A plain
+                    # instant query only returns the evaluation time, which is always now.
+                    f"api/datasources/proxy/uid/{connection['uid']}/api/v1/query?query=timestamp(up)",
                 )
                 samples = response.get("data", {}).get("result", [])
                 if not any(
-                    float(sample.get("value", [0])[0]) >= time.time() - 300 for sample in samples
+                    float(sample.get("value", [0, 0])[1]) >= time.time() - 300 for sample in samples
                 ):
                     raise RuntimeError(
                         f"Grafana datasource {connection['name']} has no recent scrape samples"
@@ -298,6 +303,8 @@ def verify_native_telemetry(
             ).hexdigest()
         )
 
+    if not receipts:
+        raise RuntimeError("Native verification requires routed metrics and logs datasources")
     return replace(
         receipts[-1],
         credential_source="grafana-datasource-secrets",

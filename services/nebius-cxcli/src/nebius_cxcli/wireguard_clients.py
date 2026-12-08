@@ -352,8 +352,11 @@ def generate_wireguard_client_config(
     output_path = request.output_dir / _safe_client_config_filename(resolved_client_name)
     if os.path.lexists(output_path) and not request.force:
         raise RuntimeError(f"Refusing to overwrite existing WireGuard client config: {output_path}")
+    created_output_dir = not request.output_dir.exists()
     request.output_dir.mkdir(parents=True, exist_ok=True)
-    os.chmod(request.output_dir, 0o700)
+    if created_output_dir:
+        # Leave the mode of a directory the user already had; the file is private anyway.
+        os.chmod(request.output_dir, 0o700)
     recovery = (
         f"Client {resolved_client_name!r} may already exist on the gateway; "
         "inspect that client before retrying. No automatic retry was performed."
@@ -436,9 +439,9 @@ def update_wireguard_local_subnets(
         if detail:
             message = f"{message}: {detail}"
         raise RuntimeError(message) from None
-    except subprocess.TimeoutExpired as exc:
+    except (OSError, subprocess.TimeoutExpired) as exc:
         raise RuntimeError(
-            f"SSH WireGuard local subnet update timed out for {request.component.label} "
+            f"SSH WireGuard local subnet update did not complete for {request.component.label} "
             f"at {request.public_ip}"
         ) from exc
     payload = _extract_json_payload(completed.stdout or "")

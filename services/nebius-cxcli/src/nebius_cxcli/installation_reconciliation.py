@@ -16,6 +16,7 @@ from pathlib import Path
 
 from .deployment_state import digest
 from .soperator_operation import SOPERATOR_OPERATION_ANCHOR_SCHEMA
+from .soperator_status_health import nodeset_cluster_name
 
 KIND = "accepted-installation-reconciliation"
 SCHEMA = "nebius-cxcli.installation-reconciliation.v1"
@@ -258,10 +259,7 @@ def steady_slurm_controllers(snapshot, owners, resources):
         for item in snapshot.get("soperator_resources", [])
         if item.get("kind") == "NodeSet"
         and item.get("metadata", {}).get("namespace") == cluster["metadata"]["namespace"]
-        and item.get("metadata", {})
-        .get("annotations", {})
-        .get("slurm.nebius.ai/parental-cluster-ref")
-        == cluster["metadata"]["name"]
+        and nodeset_cluster_name(item) == cluster["metadata"]["name"]
         and any(helm_owned(item, name=name, namespace=ns) for name, ns in owners if name and ns)
     ]
     verified_uids = {proof["uid"] for proof in resources.values()}

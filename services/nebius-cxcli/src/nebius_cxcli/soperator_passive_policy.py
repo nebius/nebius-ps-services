@@ -36,8 +36,35 @@ PROOF_ROLES = {
     "boot_disk_full.sh": "required-measurement",
     "gpu_health_check.py": "required-measurement",
     "nvme_raid_health.sh": "supporting-only",
+    # Soperator 5
+    "idle_mem_used.drain.py": "required-measurement",
+    "idle_mem_used.undrain.py": "required-measurement",
+    "nvidia_libraries.py": "required-measurement",
 }
-DIAGNOSTICS = frozenset(PROOF_ROLES)
+# Reviewed passive diagnostics per release generation; the fast profile switches off
+# exactly the set its release ships.
+DIAGNOSTICS = frozenset(
+    {
+        "alloc_gpus_busy.drain.sh",
+        "alloc_gpus_busy.undrain.sh",
+        "alloc_mem_used.drain.sh",
+        "alloc_mem_used.undrain.sh",
+        "boot_disk_full.sh",
+        "gpu_health_check.py",
+        "nvme_raid_health.sh",
+    }
+)
+DIAGNOSTICS_V5 = frozenset(
+    {
+        "alloc_gpus_busy.drain.sh",
+        "alloc_gpus_busy.undrain.sh",
+        "boot_disk_full.sh",
+        "gpu_health_check.py",
+        "idle_mem_used.drain.py",
+        "idle_mem_used.undrain.py",
+        "nvidia_libraries.py",
+    }
+)
 BASE_SCRIPTS = (
     "check_runner.py",
     "prolog.sh",
@@ -45,6 +72,8 @@ BASE_SCRIPTS = (
     "hc_program.sh",
     "pyxis_caching_importer.sh",
 )
+# Base scripts that only newer releases ship (Soperator 5 adds the task prolog).
+OPTIONAL_BASE_SCRIPTS = ("task_prolog.sh",)
 
 
 def passive_bundle_digest(chart: Path) -> str:
@@ -89,7 +118,11 @@ def _opaque_data(chart: str, bundle: str, overrides: str) -> dict[str, str] | No
         for row in yaml.safe_load_all(rendered.stdout)
         if isinstance(row, dict)
         and row.get("kind") == "ConfigMap"
-        and row.get("metadata", {}).get("name") == "slurm-scripts"
+        # Named after the cluster from Soperator 5: <cluster>-slurm-scripts.
+        and (
+            str(row.get("metadata", {}).get("name") or "") == "slurm-scripts"
+            or str(row.get("metadata", {}).get("name") or "").endswith("-slurm-scripts")
+        )
     ]
     if len(documents) != 1 or not isinstance(documents[0].get("data"), dict):
         raise ValueError("upstream passive configuration cannot be frozen unambiguously")
@@ -171,7 +204,11 @@ def compile_passive_policy(source: Path, values: Mapping[str, Any]) -> dict[str,
     overrides = cluster.get("slurmScripts") or {}
     if not isinstance(overrides, Mapping):
         raise ValueError("Slurm scripts overrides must be a mapping")
-    if overrides.get("extra") or any(overrides.get(name) for name in BASE_SCRIPTS):
+    base_scripts = (
+        *BASE_SCRIPTS,
+        *(name for name in OPTIONAL_BASE_SCRIPTS if (chart / "slurm_scripts" / name).is_file()),
+    )
+    if overrides.get("extra") or any(overrides.get(name) for name in base_scripts):
         return {
             **fallback,
             "reason": "custom passive runner or extra scripts; keeping diagnostics enabled",
@@ -183,7 +220,7 @@ def compile_passive_policy(source: Path, values: Mapping[str, Any]) -> dict[str,
             "reason": "unknown passive script configuration; keeping diagnostics enabled",
         }
     entries: dict[str, Any] = {}
-    scripts = {name: (chart / "slurm_scripts" / name).read_text() for name in BASE_SCRIPTS}
+    scripts = {name: (chart / "slurm_scripts" / name).read_text() for name in base_scripts}
     for name, default in defaults["builtIn"].items():
         override = configured.get(name) or {}
         if not isinstance(override, Mapping) or set(override) - {
@@ -210,7 +247,14 @@ def compile_passive_policy(source: Path, values: Mapping[str, Any]) -> dict[str,
             raise ValueError(
                 "Fast deployment passive render does not preserve native script controls"
             )
-        if any(opaque[name] != script.rstrip("\n") for name, script in scripts.items()):
+        # From Soperator 5 the chart renders scripts as templates (cluster name and
+        # the like), so only a script without template expressions is byte-comparable.
+        # Custom content is refused above, so a templated one still comes from the
+        # frozen source.
+        if any(
+            "{{" not in script and opaque[name] != script.rstrip("\n")
+            for name, script in scripts.items()
+        ):
             raise ValueError("Fast deployment passive render changes native operational scripts")
         try:
             rendered_entries = json.loads(opaque["checks.json"])
@@ -230,8 +274,10 @@ def compile_passive_policy(source: Path, values: Mapping[str, Any]) -> dict[str,
         "opaque": fallback["opaque"],
         "entries": entries,
         "scripts": scripts,
-        "diagnostics": sorted(DIAGNOSTICS & entries.keys()),
-        "proofRoles": {name: PROOF_ROLES[name] for name in sorted(DIAGNOSTICS & entries.keys())},
+        "diagnostics": sorted(PROOF_ROLES.keys() & entries.keys()),
+        "proofRoles": {
+            name: PROOF_ROLES[name] for name in sorted(PROOF_ROLES.keys() & entries.keys())
+        },
     }
 
 

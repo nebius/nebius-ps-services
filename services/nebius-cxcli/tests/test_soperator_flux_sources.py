@@ -1781,3 +1781,63 @@ def test_repository_left_by_a_moved_chart_is_deleted_unless_still_used(
     )
 
     assert deleted == ["soperator-repository-moved"]
+
+
+def test_chart_of_a_component_the_release_dropped_is_deleted_once_unused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owned = {"soperator.nebius.ai/release-graph": "nebius-cxcli"}
+
+    def _chart(name: str, repository: str, *, labels: dict | None = None) -> dict:
+        return {
+            "kind": "HelmChart",
+            "metadata": {"name": name, "labels": owned if labels is None else labels},
+            "spec": {"sourceRef": {"kind": "HelmRepository", "name": repository}},
+        }
+
+    def _repository(name: str) -> dict:
+        return {"kind": "HelmRepository", "metadata": {"name": name, "labels": owned}}
+
+    live = [
+        _repository("soperator-repository-kept"),
+        _repository("soperator-repository-dropped"),
+        _repository("soperator-repository-stillused"),
+        _chart("soperator-third-party-kept", "soperator-repository-kept"),
+        _chart("soperator-third-party-dropped", "soperator-repository-dropped"),
+        _chart("soperator-third-party-stillused", "soperator-repository-stillused"),
+        _chart("soperator-third-party-foreign", "soperator-repository-kept", labels={}),
+        {
+            "kind": "HelmRelease",
+            "metadata": {"name": "cxcli-still-installed"},
+            "spec": {"chartRef": {"kind": "HelmChart", "name": "soperator-third-party-stillused"}},
+        },
+    ]
+    deleted: dict[str, list[str]] = {"helmchart": [], "helmrepository": []}
+
+    def _fake_run(command: list[str], **kwargs):
+        if "get" in command:
+            return SimpleNamespace(returncode=0, stdout=json.dumps({"items": live}), stderr="")
+        if "delete" in command:
+            kind = command[command.index("delete") + 1]
+            start = command.index(kind) + 1
+            deleted[kind].extend(item for item in command[start:] if not item.startswith("--"))
+            return SimpleNamespace(returncode=0, stdout="deleted", stderr="")
+        raise AssertionError(command)
+
+    monkeypatch.setattr(flux_ops.kubernetes_process, "run", _fake_run)
+    flux_ops._retire_unreferenced_soperator_repositories(
+        {"soperator-repository-kept"},
+        cache_dir=tmp_path,
+        env={},
+        desired_charts={"soperator-third-party-kept"},
+    )
+    # A chart a live HelmRelease still installs from stays until that release is gone.
+    assert deleted["helmchart"] == ["soperator-third-party-dropped"]
+    assert deleted["helmrepository"] == ["soperator-repository-dropped"]
+
+    deleted = {"helmchart": [], "helmrepository": []}
+    flux_ops._retire_unreferenced_soperator_repositories(
+        {"soperator-repository-kept"}, cache_dir=tmp_path, env={}
+    )
+    # A partial source set cannot tell which charts are unused.
+    assert deleted["helmchart"] == []

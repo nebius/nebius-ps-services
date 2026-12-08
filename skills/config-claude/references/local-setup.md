@@ -30,7 +30,7 @@ repository-owned workflow state uses `task-state/`. Existing Claude auto memory,
 transcripts, authentication and plugin caches have their own owners.
 
 The skill has no separate hook payload. Complete hook setup needs the reviewed
-catalog containing the existing seven hook owners and
+catalog containing the classified host-supported hook owners and
 `global-context-management/scripts/{agent_runtime,hook_runtime}.py`. Locate
 that catalog in the repository checkout or the installed complete plugin.
 For a standalone copied skill, native inspection/recovery remains available,
@@ -99,17 +99,16 @@ Before the first hook install, create a missing
 Preserve an existing policy unless its change was requested. The source bundle
 contains an enabled example; the installer creates that example only when the
 destination policy is absent and preserves existing operator choices. This
-pre-install step keeps a fresh config-claude setup opt-in for both hook routes.
+pre-install step keeps a fresh config-claude setup opt-in before native activation.
 
-- **Local:** the existing `./install-skills.sh --agent claude` installs all
-  skills and reviewed hooks, reconciles managed registrations and preserves
-  unrelated settings. Run it only when its execution is authorized. It does
-  not render personal instructions/settings/roles. Explicit hook-only modes
-  retain their documented refresh/registration flags; inspect installer help.
-- **Plugin:** keep the enabled plugin's native hooks. Verify the package and
-  effective enabled scope. Do not add the same handlers to user settings or
-  rewrite the plugin cache. Native plugin hooks use their private runtime data
-  through the existing adapter.
+Use `$install-plugins --local --agent claude` from a checkout, or the documented
+native marketplace bootstrap. Keep the enabled plugin's native hooks; verify
+the registered installation and effective scope. Do not copy handlers into user
+settings or rewrite plugin cache files. Existing copied installations migrate
+through the source helper before activation; foreign/custom registrations stop
+migration. This installer does not render personal instructions, settings or roles.
+The checker's `--hook-route local` option only diagnoses an older installation;
+new setup uses its default plugin route.
 
 Inspect project/local settings and CLI plugin selection as well as user
 settings for competing registrations. The checker verifies user-scope static

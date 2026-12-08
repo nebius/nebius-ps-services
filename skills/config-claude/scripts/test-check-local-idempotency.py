@@ -472,6 +472,8 @@ class HookOwnershipTests(unittest.TestCase):
     def test_plugin_ownership_and_local_conflict(self):
         settings = {"enabledPlugins": {config.PLUGIN: True}, "theme": "preserve"}
         put(self.home / "settings.json", settings)
+        manifest = json.loads((ROOT / ".claude-plugin/plugin.json").read_text())
+        put(self.home / "plugins/installed_plugins.json", {"version": 2, "plugins": {config.PLUGIN: [{"scope": "user", "installPath": str(ROOT), "version": manifest["version"]}]}})
         self.assertEqual(config.inspect(self.home, ROOT, route="plugin")["status"], "STATIC_PASS")
         self.assertEqual(config.inspect(self.home, ROOT, route="local")["status"], "NOT_ALIGNED")
         settings["hooks"] = config.projected(self.hooks, self.home)

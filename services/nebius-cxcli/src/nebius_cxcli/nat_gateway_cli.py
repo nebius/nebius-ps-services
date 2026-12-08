@@ -199,11 +199,20 @@ def refresh_routes(
                     for target in row["routing"]["targets"]:
                         policy = row["routing"]["policies"][target["policy"]]
                         key = target_policy_key(target)
-                        policies[key] = (
-                            sdk.route_policy(policy["source_table_id"], network)
-                            if policy["source_table_id"]
-                            else policy
-                        )
+                        if policy["source_table_id"]:
+                            refreshed = sdk.route_policy(policy["source_table_id"], network)
+                        elif network:
+                            # An empty table id means the network's default table. The
+                            # deploy check reads that table, so refresh must read it too.
+                            refreshed = {
+                                **sdk.route_policy(
+                                    sdk.network(network).status.default_route_table_id, network
+                                ),
+                                "source_table_id": "",
+                            }
+                        else:
+                            refreshed = policy
+                        policies[key] = refreshed
                         target["policy"] = key
                 row["routing"]["policies"] = policies
                 replacements[row["instance_id"]] = row

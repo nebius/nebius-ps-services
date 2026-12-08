@@ -12,8 +12,12 @@ for folder, dirs, files in os.walk(root, followlinks=False):
     relative = Path(folder).relative_to(root)
     # Native session files are not fixture authority. Installed skills and hooks are.
     if str(relative) in ["home/.codex", "home/.claude"]:
-        dirs[:] = [d for d in dirs if d in ["skills", "hooks"]]
+        dirs[:] = [d for d in dirs if d in ["plugins", "hooks"]]
         files = []
+    if str(relative) in ["home/.codex/plugins", "home/.claude/plugins"]:
+        dirs[:] = [d for d in dirs if d == "cache"]
+        files = []
+    if ".git" in dirs: dirs.remove(".git")
     for path in [Path(folder), *[Path(folder)/n for n in dirs+files]]:
         rel = str(path.relative_to(root))
         if rel in entries: continue

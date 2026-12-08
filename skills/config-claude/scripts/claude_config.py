@@ -18,8 +18,8 @@ BEGIN = "<!-- BEGIN config-claude managed context -->"
 END = "<!-- END config-claude managed context -->"
 ROLES = ("repo-mapper", "test-strategist", "risk-reviewer")
 OWNERS = (
-    "agent-nebius-auth-setup", "commit", "config-codex", "maintain-project-specs",
-    "worktree", "troubleshoot",
+    "agent-nebius-auth-setup", "commit", "config-codex", "global-context-management", "maintain-project-specs",
+    "troubleshoot", "worktree",
 )
 MCP_NAMES = (
     "playwright", "terraform", "markitdown", "microsoftdocs",
@@ -180,7 +180,7 @@ def source_bundle(root: Path) -> tuple[dict[str, bytes], dict[str, list]]:
     hooks: dict[str, list] = {}
     for owner in OWNERS:
         source = root / owner / "assets/hooks"
-        safe_path(source)
+        safe_path(source.parent if owner == "global-context-management" else source)
         try:
             manifest = json_object(safe_read(source.parent / "hooks.json.template"))
         except FileNotFoundError as exc:
@@ -193,11 +193,12 @@ def source_bundle(root: Path) -> tuple[dict[str, bytes], dict[str, list]]:
             for entry in entries:
                 if entry not in hooks.setdefault(event, []):
                     hooks[event].append(entry)
-        paths = list(source.rglob("*"))
+        paths = (list(source.parent.glob("*_context.py.template")) + [source.parent / "global_context_state.py.template"]
+                 if owner == "global-context-management" else list(source.rglob("*")))
         if len(paths) > 1000:
             raise ValueError("source bundle inspection limit reached")
         for path in paths:
-            relative = path.relative_to(source)
+            relative = Path(path.name) if owner == "global-context-management" else path.relative_to(source)
             if any(part in {"tests", "__pycache__"} or part.startswith(".") for part in relative.parts):
                 continue
             safe_path(path)
@@ -233,6 +234,8 @@ def projected(hooks: dict, home: Path, *, plugin: bool = False) -> dict:
                     handler["command"] += ' --plugin-root "${CLAUDE_PLUGIN_ROOT}"'
                 handler.pop("statusMessage", None)
                 handler.pop("additionalContextLimit", None)
+    for event, entries in result.items():
+        result[event] = [entry for index, entry in enumerate(entries) if entry not in entries[:index]]
     return result
 
 
@@ -282,6 +285,16 @@ def check_hooks(home: Path, source: Path, settings: dict, route: str) -> None:
         manifest = json_object(safe_read(source / ".claude-plugin/plugin.json"))
         if manifest.get("hooks") != projected(hooks, home, plugin=True):
             raise ValueError("plugin hooks differ from source owners")
+        registry = json_object(safe_read(home / "plugins/installed_plugins.json"))
+        records = [r for r in registry.get("plugins", {}).get(PLUGIN, []) if r.get("scope") == "user"]
+        if len(records) != 1:
+            raise ValueError("native installation is missing or ambiguous")
+        installed = Path(records[0]["installPath"])
+        if not installed.is_absolute() or records[0].get("version") != manifest.get("version"):
+            raise ValueError("native installation identity differs")
+        actual = json_object(safe_read(installed / ".claude-plugin/plugin.json"))
+        if actual != manifest or source_bundle(installed) != (payloads, hooks):
+            raise ValueError("installed native payload differs from reviewed source")
         return
     if plugin_enabled:
         raise ValueError("plugin and local hook routes must not overlap")

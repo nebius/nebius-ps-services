@@ -19,7 +19,7 @@ and operating instructions belong in the owning project folder.
 | `courses/` | Seven courses: a text-only Slurm/Soperator introduction, five GPU foundations and specializations, and advanced sixteen-GPU communication labs. | [course catalog](https://nebius.github.io/nebius-ps-services/courses/), [authoring and validation](courses/docs/course-builder.md) |
 | `platform-infra/` | Reusable Terraform modules and examples for Nebius infrastructure. | [README](platform-infra/README.md), [changelog](platform-infra/CHANGELOG.md) |
 | `helm-charts/` | Reusable Helm charts. | chart-local `README.md` / `CHANGELOG.md` files |
-| `skills/` | Public reusable Agent Skills and the local skills installer. | [README](skills/README.md), [changelog](skills/CHANGELOG.md) |
+| `skills/` | Nebius Platform Services plugin: skills, hooks and plugin lifecycle. | [README](skills/README.md), [changelog](skills/CHANGELOG.md) |
 | `examples/` | Example deployments and reference configurations. | example-local docs where present |
 
 The Agent Execution Platform directory contains its implementation-ready design
@@ -29,7 +29,7 @@ Its frozen extraction artifacts retain their recorded bytes: scoped
 breaks without changing provenance hashes or whitespace checks for active source.
 
 Codex and Claude marketplace catalogs live at the Git root and point to the
-unchanged `skills/` catalog. See the [installation guide](skills/README.md#native-plugins-and-npx).
+unchanged `skills/` catalog. See the [installation guide](skills/README.md#plugin-installation).
 
 ## Common Use Cases
 

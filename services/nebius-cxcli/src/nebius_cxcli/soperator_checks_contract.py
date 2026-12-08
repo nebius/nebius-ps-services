@@ -31,6 +31,8 @@ def execution_spec(spec: Mapping[str, Any], kind: str) -> dict[str, Any]:
     for key in ("jobContainer", "mungeContainer"):
         if key in result:
             result[key].setdefault("appArmorProfile", "unconfined")
+            # Served CRD default from Soperator 5; the render omits it.
+            result[key].setdefault("imagePullPolicy", "IfNotPresent")
             result[key]["env"] = [
                 item for item in result[key].get("env", []) if item.get("name") != CHECKS_POLICY_ENV
             ]

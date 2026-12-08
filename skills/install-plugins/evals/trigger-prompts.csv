@@ -1,0 +1,12 @@
+id,should_trigger,prompt
+default-local,true,Run $skills:install-plugins.
+local,true,"Install the plugins from this local Git checkout, including its hooks and MCPs."
+force,true,"Use install-plugins --local --agent codex --force; give me the external-terminal command to stop my Codex sessions and install."
+remote,true,Use install-plugins to install the named plugin from a Git marketplace.
+check,true,Check my installed Codex plugins and tell me what still needs authentication.
+remove,true,Remove this Claude plugin while retaining its persistent data.
+author,false,Design a new MCP server protocol.
+review,false,Review this plugin manifest without installing anything.
+python,false,Install the Python dependencies for this application.
+other-repository,true,"Use the installed skills:install-plugins to install plugins from /path/to/another-repository."
+prepare-packaging,false,"Prepare marketplace and plugin manifests for the existing skills in this repository without installing them."

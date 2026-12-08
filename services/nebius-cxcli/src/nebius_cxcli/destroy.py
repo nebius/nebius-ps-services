@@ -12,7 +12,11 @@ from pathlib import Path
 from typing import Any, Literal
 from uuid import uuid4
 
-from .destroy_cloud import DestroyCloud, TerminalDestroyOperationError
+from .destroy_cloud import (
+    DestroyCloud,
+    DestroyRequestNotAccepted,
+    TerminalDestroyOperationError,
+)
 from .destroy_resources import (
     check_disk,
     check_gpu,
@@ -389,7 +393,14 @@ def run_destroy(
                 if cloud.get(kind, identifier, absent_ok=True) is None:
                     finish(kind, identifier)
                     return None
-                operation_id = cloud.recover_operation(kind, identifier, existing["key"])
+                try:
+                    operation_id = cloud.recover_operation(kind, identifier, existing["key"])
+                except DestroyRequestNotAccepted:
+                    # The idempotency key makes the repeat safe if the first try did land.
+                    cloud.assert_held()
+                    # The resource may have been attached or shared since the first try.
+                    validate_delete(kind, identifier)
+                    operation_id = cloud.submit_delete(kind, identifier, existing["key"])
         request_update(request_id, operation_id=operation_id)
         if not wait:
             return operation_id
@@ -508,8 +519,12 @@ def run_destroy(
             checkpoint("baseline_cleared")
         commit(status="complete", failure_classification="")
         return current
-    except BaseException:
+    except BaseException as exc:
         # Do not create remote approval for rejected first confirmation/preflight.
         if current.checkpoints:
-            commit(status="failed", failure_classification="destroy-incomplete")
+            try:
+                commit(status="failed", failure_classification="destroy-incomplete")
+            except Exception as report_error:
+                # Keep the failure that stopped the destroy as the reported error.
+                exc.add_note(f"Destroy receipt could not be updated: {type(report_error).__name__}")
         raise

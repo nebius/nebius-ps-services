@@ -52,7 +52,13 @@ from .soperator_flux_graph import (
     SOPERATOR_GRAPH_LABEL_VALUE,
     SOPERATOR_GRAPH_SCHEMA,
 )
-from .soperator_graph_transition import NativeGraphTransition
+from .soperator_generation_handoff import prepare_cluster as prepare_generation_cluster
+from .soperator_generation_handoff import targets_generation_5
+from .soperator_graph_transition import (
+    UPSTREAM_RETIRED_RAW_RELEASES,
+    UPSTREAM_RETIRED_RELEASES,
+    NativeGraphTransition,
+)
 from .soperator_install_retry import collector_install_retry_patch, install_retry_pending
 from .soperator_release_order import execution_release_graph
 from .soperator_upgrade_progress import (
@@ -285,9 +291,14 @@ def _run_flux_bootstrap(
     if extra_env:
         env.update(extra_env)
     for attempt in range(1, _FLUX_BOOTSTRAP_ATTEMPTS + 1):
-        completed = kubernetes_process.run(
-            cmd, cwd=cwd, timeout=timeout, env=env, capture_output=True, text=True
-        )
+        try:
+            completed = kubernetes_process.run(
+                cmd, cwd=cwd, timeout=timeout, env=env, capture_output=True, text=True
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise _captured_command_timeout(
+                cmd, timeout=timeout, stdout=exc.stdout, stderr=exc.stderr
+            ) from exc
         stdout, stderr = completed.stdout or "", completed.stderr or ""
         for stream, text in ((sys.stdout, stdout), (sys.stderr, stderr)):
             if text:
@@ -611,15 +622,20 @@ def prepare_soperator_release_sources(
     owns_cache = cache_dir is None
     try:
         repositories = [item for item in documents if item.get("kind") == "HelmRepository"]
-        apply = kubernetes_process.run(
-            ["kubectl", "--cache-dir", str(effective_cache), "apply", "-f", "-"],
-            env=env,
-            input=yaml.safe_dump_all(repositories, sort_keys=False),
-            capture_output=True,
-            text=True,
-            timeout=300,
+        # kubectl rejects an empty manifest, and a graph of OCI charts has no repository.
+        apply = (
+            kubernetes_process.run(
+                ["kubectl", "--cache-dir", str(effective_cache), "apply", "-f", "-"],
+                env=env,
+                input=yaml.safe_dump_all(repositories, sort_keys=False),
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
+            if repositories
+            else None
         )
-        if apply.returncode != 0:
+        if apply is not None and apply.returncode != 0:
             detail = _first_non_empty_line(apply.stderr or apply.stdout or "")
             raise RuntimeError(
                 "failed to apply immutable Soperator release sources"
@@ -820,6 +836,16 @@ def prepare_soperator_release_sources(
             {str(item["metadata"]["name"]) for item in repositories},
             cache_dir=effective_cache,
             env=env,
+            # Only a complete source set says which charts the graph still uses.
+            desired_charts=(
+                {
+                    str(item["metadata"]["name"])
+                    for item in expected_sources
+                    if item.get("kind") == "HelmChart"
+                }
+                if source_names is None
+                else None
+            ),
         )
         return tuple(receipts)
     finally:
@@ -828,16 +854,29 @@ def prepare_soperator_release_sources(
 
 
 def _retire_unreferenced_soperator_repositories(
-    desired: set[str], *, cache_dir: Path, env: Mapping[str, str]
+    desired: set[str],
+    *,
+    cache_dir: Path,
+    env: Mapping[str, str],
+    desired_charts: set[str] | None = None,
 ) -> None:
-    """Delete graph-owned chart repositories that no chart uses any more.
+    """Delete graph-owned chart sources that nothing uses any more.
 
     Repositories are named after their URL, so a release that moves a chart to
-    another registry leaves the previous repository object behind.
+    another registry leaves the previous repository object behind. A release
+    that drops a component leaves its third-party chart behind once the
+    component's HelmRelease is gone.
     """
     base = ["kubectl", "--cache-dir", str(cache_dir), "-n", FLUX_NAMESPACE]
     listed = kubernetes_process.run(
-        [*base, "get", "helmrepository,helmchart", "-o", "json", "--request-timeout=20s"],
+        [
+            *base,
+            "get",
+            "helmrepository,helmchart,helmrelease",
+            "-o",
+            "json",
+            "--request-timeout=20s",
+        ],
         env=dict(env),
         capture_output=True,
         text=True,
@@ -849,10 +888,42 @@ def _retire_unreferenced_soperator_repositories(
             "failed to list Soperator chart repositories" + (f": {detail}" if detail else "")
         )
     items = [item for item in json.loads(listed.stdout).get("items", []) if isinstance(item, dict)]
+    retired_charts: list[str] = []
+    if desired_charts is not None:
+        used_charts = {
+            str(item.get("spec", {}).get("chartRef", {}).get("name") or "")
+            for item in items
+            if item.get("kind") == "HelmRelease"
+            and item.get("spec", {}).get("chartRef", {}).get("kind") == "HelmChart"
+        }
+        retired_charts = sorted(
+            str(item["metadata"]["name"])
+            for item in items
+            if item.get("kind") == "HelmChart"
+            and item.get("metadata", {}).get("labels", {}).get(SOPERATOR_GRAPH_LABEL)
+            == SOPERATOR_GRAPH_LABEL_VALUE
+            and str(item["metadata"]["name"]).startswith("soperator-third-party-")
+            and item["metadata"]["name"] not in desired_charts | used_charts
+        )
+    if retired_charts:
+        dropped = kubernetes_process.run(
+            [*base, "delete", "helmchart", *retired_charts, "--ignore-not-found=true"]
+            + ["--timeout=60s"],
+            env=dict(env),
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        if dropped.returncode != 0:
+            detail = _first_non_empty_line(dropped.stderr or dropped.stdout or "")
+            raise RuntimeError(
+                "failed to delete retired Soperator charts" + (f": {detail}" if detail else "")
+            )
     referenced = {
         str(item.get("spec", {}).get("sourceRef", {}).get("name") or "")
         for item in items
         if item.get("kind") == "HelmChart"
+        and item["metadata"]["name"] not in retired_charts
         and item.get("spec", {}).get("sourceRef", {}).get("kind") == "HelmRepository"
     }
     retired = sorted(
@@ -1982,6 +2053,83 @@ def stable_soperator_documents(
     return stable
 
 
+def outer_chart_source_is_current(desired: Mapping[str, Any], observed: Mapping[str, Any]) -> bool:
+    """Return whether Flux stores the artifact of the desired umbrella chart source."""
+    metadata = observed.get("metadata")
+    status = observed.get("status")
+    if not isinstance(metadata, Mapping) or not isinstance(status, Mapping):
+        return False
+    generation = int(metadata.get("generation") or 0)
+    ready = _true_condition(observed, "Ready")
+    artifact = status.get("artifact")
+    if (
+        not generation
+        or int(status.get("observedGeneration") or 0) != generation
+        or int(ready.get("observedGeneration") or generation) != generation
+        or not ready
+        or not isinstance(artifact, Mapping)
+    ):
+        return False
+    spec = desired.get("spec")
+    ref = spec.get("ref") if isinstance(spec, Mapping) else None
+    digest = str(ref.get("digest") or "") if isinstance(ref, Mapping) else ""
+    return not digest or digest in str(artifact.get("revision") or "")
+
+
+def _wait_for_outer_chart_source(
+    outer: Mapping[str, Any],
+    published: Sequence[Mapping[str, Any]],
+    *,
+    cache_dir: Path,
+    env: Mapping[str, str],
+    timeout_seconds: int,
+    poll_interval_seconds: float,
+) -> None:
+    spec = outer.get("spec")
+    ref = spec.get("chartRef") if isinstance(spec, Mapping) else None
+    if not isinstance(ref, Mapping):
+        return
+    kind, name = str(ref.get("kind") or ""), str(ref.get("name") or "")
+    namespace = str(ref.get("namespace") or FLUX_NAMESPACE)
+    desired = next(
+        (
+            item
+            for item in published
+            if item.get("kind") == kind
+            and item.get("metadata", {}).get("name") == name
+            and item.get("metadata", {}).get("namespace", FLUX_NAMESPACE) == namespace
+        ),
+        None,
+    )
+    if desired is None or kind not in {"OCIRepository", "HelmChart"}:
+        return
+    deadline = time.monotonic() + timeout_seconds
+    while True:
+        observed = _run_kubectl_json_process(
+            [
+                "kubectl",
+                "--cache-dir",
+                str(cache_dir),
+                "get",
+                f"{kind.lower()}.source.toolkit.fluxcd.io",
+                name,
+                "-n",
+                namespace,
+                "-o",
+                "json",
+            ],
+            env=env,
+        )
+        if outer_chart_source_is_current(desired, observed):
+            return
+        if time.monotonic() >= deadline:
+            raise RuntimeError(
+                f"Soperator umbrella chart source {namespace}/{name} did not store the "
+                "target artifact; the umbrella was not published"
+            )
+        time.sleep(poll_interval_seconds)
+
+
 def _normalize_soperator_outer_post_renderers(
     outer: dict[str, Any],
     releases: Sequence[Mapping[str, Any]],
@@ -1996,6 +2144,10 @@ def _normalize_soperator_outer_post_renderers(
     renderers = spec.get("postRenderers") if isinstance(spec, Mapping) else None
     if not isinstance(renderers, list):
         raise ValueError("rendered Soperator outer HelmRelease has no post-render contract")
+    outer_values = spec.get("values") if isinstance(spec, Mapping) else None
+    upstream_ignores_drift = targets_generation_5(
+        outer_values if isinstance(outer_values, Mapping) else {}
+    )
     patched: set[str] = set()
     for renderer in renderers:
         kustomize = renderer.get("kustomize") if isinstance(renderer, Mapping) else None
@@ -2063,7 +2215,16 @@ def _normalize_soperator_outer_post_renderers(
                     "/spec/driftDetection/mode",
                 }
             ]
-            if row["upstreamName"] == _SOPERATOR_KRUISE_UPSTREAM_RELEASE:
+            if row["upstreamName"] == _SOPERATOR_KRUISE_UPSTREAM_RELEASE and upstream_ignores_drift:
+                # Soperator 5 ships its own ignore list for the fields OpenKruise
+                # rewrites at runtime; keep it and only enforce correction.
+                normalized.extend(
+                    (
+                        {"op": "test", "path": "/spec/driftDetection/mode", "value": "warn"},
+                        {"op": "replace", "path": "/spec/driftDetection/mode", "value": "enabled"},
+                    )
+                )
+            elif row["upstreamName"] == _SOPERATOR_KRUISE_UPSTREAM_RELEASE:
                 normalized.extend(
                     (
                         {
@@ -2246,6 +2407,12 @@ def _existing_soperator_release_frontier(
                     "the retired dashboard child lost its admitted identity"
                 )
             selected = True
+        elif (identity in UPSTREAM_RETIRED_RELEASES and graph_owned) or (
+            identity in UPSTREAM_RETIRED_RAW_RELEASES and raw_owned
+        ):
+            # Removed by the official target release; the umbrella upgrade deletes
+            # it and Flux uninstalls it, so it is neither staged nor suspended here.
+            continue
         elif raw_owned or graph_owned:
             raise SoperatorSafetyPauseError(
                 f"unexpected Soperator HelmRelease {identity[0]}/{identity[1]} is owned "
@@ -2448,6 +2615,11 @@ def apply_staged_soperator_release(
         for action in ("install", "upgrade"):
             final_outer.setdefault("spec", {}).setdefault(action, {})["disableWait"] = True
         bind_auxiliary_cluster(final_outer, final_outer["spec"].get("values", {}))
+        # Soperator 5 schedules by a node role label and drops the profile operator;
+        # prepare a cluster that was created for an earlier release.
+        prepare_generation_cluster(
+            final_outer["spec"].get("values", {}), env=env, cache_dir=effective_cache
+        )
         if checks_policy is not None:
             outer_metadata = final_outer["metadata"]
             final_documents = operation_checks_documents(
@@ -2530,24 +2702,38 @@ def apply_staged_soperator_release(
         )
         outer_spec = staged_outer.setdefault("spec", {})
         outer_spec["suspend"] = False
-        staged_apply = kubernetes_process.run(
-            ["kubectl", "--cache-dir", str(effective_cache), "apply", "-f", "-"],
-            env=env,
-            input=yaml.safe_dump_all(
-                [document for document in staged_documents if document is not staged_outer]
-                if native_transition is not None
-                else staged_documents,
-                sort_keys=False,
-            ),
-            capture_output=True,
-            text=True,
-            timeout=600,
-        )
-        if staged_apply.returncode != 0:
-            detail = _first_non_empty_line(staged_apply.stderr or staged_apply.stdout or "")
-            raise RuntimeError(
-                "failed to apply staged Soperator Flux bundle" + (f": {detail}" if detail else "")
+        # The umbrella's chart source is published and observed before the umbrella
+        # itself: applied together, Flux can reconcile the new values against the
+        # previous release's chart, which is still the stored artifact.
+        staged_groups = [[doc for doc in staged_documents if doc is not staged_outer]]
+        if native_transition is None:
+            staged_groups.append([staged_outer])
+        for index, group in enumerate(staged_groups):
+            if not group:
+                continue
+            staged_apply = kubernetes_process.run(
+                ["kubectl", "--cache-dir", str(effective_cache), "apply", "-f", "-"],
+                env=env,
+                input=yaml.safe_dump_all(group, sort_keys=False),
+                capture_output=True,
+                text=True,
+                timeout=600,
             )
+            if staged_apply.returncode != 0:
+                detail = _first_non_empty_line(staged_apply.stderr or staged_apply.stdout or "")
+                raise RuntimeError(
+                    "failed to apply staged Soperator Flux bundle"
+                    + (f": {detail}" if detail else "")
+                )
+            if index == 0:
+                _wait_for_outer_chart_source(
+                    staged_outer,
+                    group,
+                    cache_dir=effective_cache,
+                    env=env,
+                    timeout_seconds=min(timeout_seconds, 600),
+                    poll_interval_seconds=poll_interval_seconds,
+                )
         if retiring:
             assert native_transition is not None
             native_transition.publish(staged_outer)
@@ -5146,6 +5332,7 @@ def delete_rendered_flux(
             message = f"{message}\n{guidance}"
         raise RuntimeError(message)
     if not flux_crds_installed(extra_env=extra_env):
+        _require_conclusive_flux_crd_reads(extra_env=extra_env)
         if emit is not None:
             emit(
                 "Flux resource APIs are not installed in the target cluster; "
@@ -5343,6 +5530,29 @@ def flux_controllers_installed(*, extra_env: dict[str, str] | None = None) -> bo
         timeout=20,
     )
     return result.returncode == 0
+
+
+def _require_conclusive_flux_crd_reads(*, extra_env: dict[str, str] | None = None) -> None:
+    """Fail unless every Flux CRD lookup answered; a failed read is not "not installed"."""
+    env = os.environ.copy()
+    if extra_env:
+        env.update(extra_env)
+    for crd_name in _FLUX_REQUIRED_CRDS:
+        try:
+            result = kubernetes_process.run(
+                ["kubectl", "get", "crd", crd_name, "--ignore-not-found", "-o", "name"],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+        except subprocess.TimeoutExpired:
+            result = None
+        if result is None or result.returncode != 0:
+            raise RuntimeError(
+                "Could not determine whether the Flux resource APIs are installed "
+                f"({crd_name} could not be read). No Flux resource was deleted; retry the destroy."
+            )
 
 
 def flux_crds_installed(*, extra_env: dict[str, str] | None = None) -> bool:

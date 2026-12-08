@@ -84,8 +84,8 @@ class CampaignGenerationHooks:
         staged = self.cli.staged_generated_paths(paths)
         # Replace the newly allocated empty staging directory with admitted bytes.
         staged.generated_dir.rmdir()
-        frozen.materialize(staged)
         try:
+            frozen.materialize(staged)
             manifest = self.cli.load_generated_manifest(staged.generated_dir)
             # Project transaction owns locators relative to the final project.
             manifest["paths"] = self.executor.manifest["paths"]

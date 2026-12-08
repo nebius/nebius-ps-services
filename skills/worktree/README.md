@@ -78,3 +78,28 @@ They also support retained Implement contexts, so SDLC skill removal preserves
 their installed files and registrations. Historical hook filenames remain
 stable; they do not make the archived SDLC skills available. No old workflow
 records are deleted or resumed by uninstalling skills.
+
+Checkpoint prose mentioning an Implement helper is data, not a transaction
+invocation. The hook recognizes a bounded, closed quoted `/bin/cat` heredoc or an
+isolated Python heredoc (`/absolute/hook-python -I -B - <<'NOTE'`, with `-B` optional)
+containing only a `pathlib` import, literal string assignments
+and one explicit `Path(...).write_text(...)`. The destination must be the
+existing private `current.md` derived by the task-state owner for the native
+payload's workspace and session; classification never creates or updates state.
+Original text still receives safety checks, and retained write-scope restrictions
+still apply. Other Python forms, indirect execution and executable shell tails
+retain their existing restrictions. The Python path must exactly match the
+resolved executable running the verified hook; `/bin/cat` must be the root-owned
+OS executable. This relies on the integrity of that existing runtime installation,
+not an executable basename or ambient PATH/alias lookup. Bare names, wrappers and
+unisolated Python are not exempted. Direct Implement calls still require their
+canonical owner and native-primary/session checks. Scoped file tools remain the
+normal alternative for checkpoint edits. Read-modify-write updates, including
+marker extraction and string concatenation, are outside this literal writer
+classifier; use scoped patch tools for those updates.
+
+Local shell screening accepts AST/token-validated empty byte literals as inert
+data inside its supported closed, quoted Python heredocs, including comparisons
+such as `read_bytes() == b''`. The original command still receives secret,
+native-owner and mutation checks. Nonempty byte literals, adjacent combined
+literals and dynamic strings remain unsupported.

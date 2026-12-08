@@ -7,6 +7,12 @@ allocated storage and estimated reclaimability.
 
 ## Paths and measurement scope
 
+Show concrete owner, action/result and hold reason in the disposition. A held
+item is not an invitation to request routine approval. Distinguish unsupported
+native scope, missing evidence and protected data; ask only for a safety-critical
+ambiguity needed to fulfill an explicit request. Keep native tool reclamation
+separate from same-filesystem before/after observations and other filesystems.
+
 - Show the observed directory for every filesystem row. For an individual file,
   label it as a file and show its full file path rather than implying that its
   size covers the enclosing folder.

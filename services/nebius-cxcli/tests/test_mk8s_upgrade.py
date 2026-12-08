@@ -1465,6 +1465,9 @@ def test_wait_for_node_template_rollout_uses_sdk_status_without_sdk_updates() ->
                 )
             )
 
+        # The product waits through the adaptive variant, which also covers size zero.
+        wait_node_group_node_template_adaptive = wait_node_group_node_template
+
     fake = FakeExecutor()
     group = _node_group(id="ng-system", name="system", version="1.33")
     group.status = SimpleNamespace(
@@ -1735,6 +1738,9 @@ def test_force_delete_drain_timeout_does_not_shorten_rollout_wait() -> None:
                     f"{cluster_id}:{node_group_id}:{version}:{os}:{drivers_preset}:{timeout_seconds}",
                 )
             )
+
+        # The product waits through the adaptive variant, which also covers size zero.
+        wait_node_group_node_template_adaptive = wait_node_group_node_template
 
     raw_group = _node_group(id="ng-system", name="system", version="1.33")
     raw_group.status = SimpleNamespace(

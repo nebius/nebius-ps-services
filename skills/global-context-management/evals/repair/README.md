@@ -1,6 +1,6 @@
 # Executable Repair Evaluation
 
-This internal protocol suite tests source repair, the existing scoped
+This internal protocol suite tests source repair, the native plugin
 installer and original operation replay in synthetic catalogs. It adds no public
 skill action, background repair service or permission change to the generic
 skill evaluator. Instruction-only quality prompts remain a separate suite.
@@ -21,6 +21,11 @@ successful immutable installer execution that updates the target, installed
 parity, activation and independently checked original output plus held-out input.
 Instruction changes require a post-install read before replay. Checkpoints,
 input, shared runtime and sibling skills must remain intact.
+The fixture uses separate repair and sentinel plugin entries. Codex checks its
+native cache copy; Claude's local directory package reads source directly, so
+source-versus-cache independence is not a Claude claim. Native command execution,
+plugin metadata and exact task replay remain distinct from fresh model-session
+activation. Offline host smokes require the pinned native CLIs used by CI.
 Each request describes only its selected fault; unrelated case instructions must
 not invite edits that its preservation oracle correctly forbids.
 

@@ -618,11 +618,16 @@ def inspect_active_passive_populate_jail_progress(
         check=False,
     )
     if not job:
+        missing = "(notfound)" in detail.lower().replace(" ", "")
         return PopulateJailProgress(
-            status="unavailable",
+            status="identity-drift" if missing and expected_job_uid else "unavailable",
             observed_at=observed_at,
             job_name=job_name,
-            reason="Job status is temporarily unavailable" if detail else "Job was not found",
+            reason=(
+                "Job was not found"
+                if missing or not detail
+                else "Job status is temporarily unavailable"
+            ),
         )
     job_uid = _metadata_uid(job)
     job_status = job.get("status")
@@ -692,6 +697,17 @@ def inspect_active_passive_populate_jail_progress(
     pod = owned_pods[0] if owned_pods else {}
     pod_name = _metadata_name(pod)
     pod_uid = _metadata_uid(pod)
+    if expected_pod_uid and pods_detail and not pods:
+        # A failed read says nothing about the Pod; only a successful one can show drift.
+        return PopulateJailProgress(
+            status="unavailable",
+            observed_at=observed_at,
+            job_name=job_name,
+            job_uid=job_uid,
+            job_started_at=started_at,
+            deadline_at=deadline_at,
+            reason="Pod status is temporarily unavailable",
+        )
     if expected_pod_uid and pod_uid != expected_pod_uid:
         return PopulateJailProgress(
             status="identity-drift",

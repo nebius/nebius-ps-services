@@ -14,6 +14,10 @@ class TerminalDestroyOperationError(RuntimeError):
     """The provider conclusively rejected or failed a recorded operation."""
 
 
+class DestroyRequestNotAccepted(RuntimeError):
+    """No provider operation carries the recorded request key."""
+
+
 def metadata(value: Mapping[str, Any]) -> Mapping[str, Any]:
     result = value.get("metadata")
     if not isinstance(result, Mapping) or not result.get("id"):
@@ -399,6 +403,12 @@ class DestroyCloud:
             if token in seen:
                 raise RuntimeError("Destroy operation pagination did not advance")
             seen.add(token)
+        if not matches:
+            # Every page was read and none carries this key: the request never became
+            # an operation. The caller may send it again with the same key.
+            raise DestroyRequestNotAccepted(
+                "Destroy request acceptance is unknown: no provider operation carries its key"
+            )
         if len(matches) != 1:
             raise RuntimeError(
                 "Destroy request acceptance is unknown; provider operation evidence is required; no request was replayed"

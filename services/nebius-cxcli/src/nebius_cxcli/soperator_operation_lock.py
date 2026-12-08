@@ -465,7 +465,9 @@ class SoperatorOperationLease:
 
     def _prior_writers_active(self) -> bool:
         authority = self.authority
-        selector = "app.kubernetes.io/managed-by=nebius-cxcli"
+        # Every fenced writer carries this label; not all of them (the jail copy Job
+        # and the Pods of protected Jobs) carry the managed-by label.
+        selector = "nebius-cxcli/fence-epoch"
         for kind in ("jobs", "pods"):
             result = self._kubectl("get", kind, "-A", "-l", selector, "-o", "json")
             if result.returncode != 0:
@@ -631,7 +633,13 @@ class SoperatorOperationLease:
         return authority
 
     def __enter__(self) -> SoperatorOperationLease:
-        self._acquire()
+        try:
+            self._acquire()
+        except BaseException:
+            # Acquisition can fail after the Lease already names this holder; give it
+            # back so a retry is not locked out by its own failed attempt.
+            self._release()
+            raise
         self._start_renew_thread()
         return self
 
@@ -640,6 +648,9 @@ class SoperatorOperationLease:
         if self._thread is not None:
             self._thread.join(timeout=5)
             self._thread = None
+        self._release()
+
+    def _release(self) -> None:
         with suppress(RuntimeError):
             self._patch(
                 (

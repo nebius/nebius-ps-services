@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
@@ -568,6 +569,29 @@ class MigrationConfigTransitionStore:
         )
 
 
+def can_abandon_node_group_migration(receipt: NodeGroupMigrationReceipt) -> bool:
+    """A migration can be given up only before maintenance and placement changes begin."""
+
+    started = {phase.name for phase in receipt.phases if phase.status != "pending"}
+    return (
+        receipt.status == "active"
+        and receipt.recovery_mode == "pre-cutover"
+        and receipt.maintenance == "pending"
+        and started <= set(MIGRATION_PHASES[:3])
+    )
+
+
+def archive_abandoned_node_group_migration(path: Path) -> Path:
+    """Move an abandoned receipt aside so a new migration of the same group can start."""
+
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    archived = path.with_name(f"abandoned-{stamp}.json")
+    if archived.exists():
+        raise RuntimeError(f"abandoned migration receipt already exists: {archived}")
+    os.replace(path, archived)
+    return archived
+
+
 def create_or_resume_node_group_migration(
     *,
     path: Path,
@@ -744,6 +768,8 @@ def run_node_group_migration(
 
 
 __all__ = [
+    "archive_abandoned_node_group_migration",
+    "can_abandon_node_group_migration",
     "CUTOVER_PHASE",
     "MIGRATION_PHASES",
     "MigrationPhaseReceipt",

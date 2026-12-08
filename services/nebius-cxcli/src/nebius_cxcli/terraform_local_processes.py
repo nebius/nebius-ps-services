@@ -5,7 +5,8 @@ from __future__ import annotations
 import re
 
 _LOCAL_TERRAFORM_PROCESS_PATTERN = re.compile(
-    r"\b(terraform (apply|plan|force-unlock)|nebius-cxcli (deploy|terraform apply|terraform plan|terraform unlock))\b"
+    r"\b(terraform (apply|plan|destroy|import|refresh|force-unlock)"
+    r"|nebius-cxcli (deploy|destroy|terraform apply|terraform plan|terraform destroy|terraform unlock))\b"
 )
 
 

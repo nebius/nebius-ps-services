@@ -122,30 +122,77 @@ def _load_skill_support(group, anchor_file, declared_path, *, source_only=False)
 # END shared runtime bootstrap
 _load_skill_support('runtime', __file__, 'global-context-management/scripts/hook_runtime.py')
 
-from agent_runtime import agent_home, claude_session_identity, normalize_payload  # noqa: E402 — verified bootstrap precedes runtime imports
+from agent_runtime import agent_home, claude_session_identity, normalize_payload, validate_plugin_root  # noqa: E402 — verified bootstrap precedes runtime imports
 
 
-OWNERS = (
-    "agent-nebius-auth-setup", "commit", "config-codex",
-    "maintain-project-specs", "worktree", "troubleshoot",
-)
-HOOKS = (
-    "pre_tool_use_nebius_auth.py", "commit_intent.py", "session_start_context.py",
-    "user_prompt_context.py", "project_specs_lifecycle.py",
-    "pre_tool_use_sdlc_policy.py", "remediation_attempt_guard.py", "stop_lifecycle_arbiter.py",
-    "session_start_local_workflow.py",
-)
+# Event semantics live only in the owning templates. This catalog classifies
+# executable ownership, host support and dispatch, never duplicates events.
 HOOK_OWNERS = {
     "pre_tool_use_nebius_auth.py": ("agent-nebius-auth-setup",),
     "commit_intent.py": ("commit",),
-    "session_start_context.py": ("config-codex",),
-    "user_prompt_context.py": ("config-codex",),
+    "session_start_context.py": ("config-codex", "global-context-management"),
+    "user_prompt_context.py": ("config-codex", "global-context-management"),
     "project_specs_lifecycle.py": ("maintain-project-specs",),
     "pre_tool_use_sdlc_policy.py": ("worktree",),
     "session_start_local_workflow.py": ("worktree",),
     "remediation_attempt_guard.py": ("troubleshoot",),
     "stop_lifecycle_arbiter.py": ("troubleshoot", "worktree"),
+    "implement_dispatch_heartbeat.py": ("implement",),
 }
+HOOKS = tuple(HOOK_OWNERS)
+OWNERS = tuple(sorted({owner for owners in HOOK_OWNERS.values() for owner in owners}))
+NATIVE_STREAM = {"implement_dispatch_heartbeat.py": ("codex",)}
+
+
+def generated_hooks(root: Path, agent: str) -> dict:
+    """Project every classified owner; fail when a new template is unclassified."""
+    discovered = {p.parent.parent.name for p in root.glob("*/assets/hooks.json.template")}
+    if discovered != set(OWNERS):
+        raise ValueError("hook template inventory differs from the reviewed owner catalog")
+    variable = "PLUGIN_ROOT" if agent == "codex" else "CLAUDE_PLUGIN_ROOT"
+    result: dict[str, list[dict]] = {}
+    for owner in OWNERS:
+        path = root / owner / "assets/hooks.json.template"
+        if path.is_symlink():
+            raise ValueError("hook template must be an owned regular file")
+        value = json.loads(path.read_text())
+        for event, entries in value["hooks"].items():
+            for entry in entries:
+                projected = {key: value for key, value in entry.items() if key != "hooks"}
+                handlers = []
+                for original in entry["hooks"]:
+                    handler = dict(original)
+                    words = shlex.split(handler["command"])
+                    if words and words[0] == "SKILLS_AGENT=codex":
+                        words = words[1:]
+                    if len(words) == 3 and words[1] == "-B":
+                        words = [words[0], words[2]]
+                    if len(words) != 2 or words[0] != "python3":
+                        raise ValueError("unreviewed source hook command")
+                    name = Path(words[1]).name
+                    if (name not in HOOKS or owner not in HOOK_OWNERS[name]
+                            or words[1] != "${CODEX_HOME:-$HOME/.codex}/hooks/" + name):
+                        raise ValueError("unclassified hook entrypoint")
+                    if name in NATIVE_STREAM and agent not in NATIVE_STREAM[name]:
+                        continue
+                    handler["command"] = (
+                        f'python3 "${{{variable}}}/global-context-management/scripts/hook_runtime.py" '
+                        f'--agent {agent} --hook {name} --plugin-root "${{{variable}}}"'
+                        + (" --native-stream" if name in NATIVE_STREAM else "")
+                    )
+                    if agent == "claude":
+                        handler.pop("statusMessage", None)
+                        handler.pop("additionalContextLimit", None)
+                    handlers.append(handler)
+                if handlers:
+                    projected["hooks"] = handlers
+                    if projected not in result.setdefault(event, []):
+                        result[event].append(projected)
+    arbiters = [h for e in result.get("Stop", []) for h in e["hooks"]
+                if "--hook stop_lifecycle_arbiter.py " in h["command"]]
+    if len(arbiters) != 1:
+        raise ValueError("exactly one completion arbiter is required")
+    return result
 
 
 def project_hook_entries(hooks: dict, home: Path, agent: str) -> dict:
@@ -195,55 +242,17 @@ def registered_plugin_owners(
     hooks = value.get("hooks", {})
     if agent == "codex":
         hooks = hooks.get("hooks", {})
-    variable = "PLUGIN_ROOT" if agent == "codex" else "CLAUDE_PLUGIN_ROOT"
-    registered: set[str] = set()
-    for entries in hooks.values():
-        for entry in entries:
-            for handler in entry["hooks"]:
-                tokens = shlex.split(handler["command"])
-                if (len(tokens) != 8 or tokens[:5] != [
-                    "python3", f"${{{variable}}}/global-context-management/scripts/hook_runtime.py",
-                    "--agent", agent, "--hook",
-                ] or tokens[5] not in HOOKS
-                        or tokens[6:] != ["--plugin-root", f"${{{variable}}}"]):
-                    raise ValueError("unreviewed plugin hook registration")
-                registered.add(tokens[5])
+    if hooks != generated_hooks(root, agent):
+        raise ValueError("plugin hooks differ from reviewed source templates")
+    registered = {name for name in HOOKS if name not in NATIVE_STREAM or agent in NATIVE_STREAM[name]}
     if hook is not None and hook not in registered:
         raise ValueError("plugin hook is not registered for this host")
     relevant = {hook} if hook is not None else registered
-    candidates = {owner for name in relevant for owner in HOOK_OWNERS[name]}
-    owners: list[str] = []
-    covered: set[str] = set()
-    for owner in OWNERS:
-        if owner not in candidates or "./" + owner not in skills:
-            continue
-        source = root / owner / "assets/hooks.json.template"
-        # A generic Stop owner remains usable after an explicit optional-SDLC
-        # removal. A dispatched SDLC entrypoint still requires its own source.
-        if (hook == "stop_lifecycle_arbiter.py" and owner == "worktree"
-                and not (root / owner).exists() and not (root / owner).is_symlink()
-                and "./troubleshoot" in skills):
-            continue
-        if source.is_symlink():
-            raise ValueError("hook owner registration must not be a symlink")
-        registration = json.loads(source.read_text())
-        declared: set[str] = set()
-        for entries in registration["hooks"].values():
-            for entry in entries:
-                for handler in entry["hooks"]:
-                    tokens = shlex.split(handler["command"])
-                    if tokens and tokens[0] == "SKILLS_AGENT=codex":
-                        tokens = tokens[1:]
-                    if (len(tokens) != 2 or tokens[0] != "python3"
-                            or Path(tokens[1]).name not in HOOKS):
-                        raise ValueError("unreviewed hook owner entrypoint")
-                    declared.add(Path(tokens[1]).name)
-        if declared & relevant:
-            owners.append(owner)
-            covered.update(declared & relevant)
-    if relevant - covered:
-        raise ValueError("registered plugin hook has no selected owner")
-    return tuple(owners), registered
+    owners = tuple(owner for owner in OWNERS
+                   if any(owner in HOOK_OWNERS[name] for name in relevant))
+    if any("./" + owner not in skills for owner in owners):
+        raise ValueError("registered hook has no selected skill owner")
+    return owners, registered
 
 
 def payload_files(root: Path, owners: tuple[str, ...] = OWNERS) -> dict[str, bytes]:
@@ -252,6 +261,13 @@ def payload_files(root: Path, owners: tuple[str, ...] = OWNERS) -> dict[str, byt
         if owner not in OWNERS:
             raise ValueError("unreviewed hook payload owner")
         source = root / owner / "assets/hooks"
+        if owner == "global-context-management":
+            for name in ("session_start_context.py", "user_prompt_context.py", "global_context_state.py"):
+                data = (root / owner / "assets" / (name + ".template")).read_bytes()
+                if name in files and files[name] != data:
+                    raise ValueError(f"conflicting hook payload: {name}")
+                files[name] = data
+            continue
         if not source.is_dir():
             raise ValueError(f"missing reviewed hook owner: {owner}")
         for path in sorted(source.rglob("*")):
@@ -270,6 +286,10 @@ def payload_files(root: Path, owners: tuple[str, ...] = OWNERS) -> dict[str, byt
     support = root / "global-context-management/scripts"
     for name in ("agent_runtime.py", "hook_runtime.py", "trusted_runtime.py", "task_state_permissions.py", "git_environment.py"):
         files[name] = (support / name).read_bytes()
+    context = (root / "global-context-management/assets/global_context_state.py.template").read_bytes()
+    if "global_context_state.py" in files and files["global_context_state.py"] != context:
+        raise ValueError("conflicting global context support")
+    files["global_context_state.py"] = context
     return files
 
 
@@ -436,8 +456,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--agent", required=True, choices=("codex", "claude"))
     parser.add_argument("--hook", required=True, choices=HOOKS)
     parser.add_argument("--plugin-root", type=Path)
+    parser.add_argument("--native-stream", action="store_true")
     args = parser.parse_args(argv)
     try:
+        if (args.hook in NATIVE_STREAM) != args.native_stream:
+            raise ValueError("hook execution mode differs from catalog")
+        if args.native_stream:
+            if args.agent not in NATIVE_STREAM[args.hook] or args.plugin_root is None:
+                raise ValueError("native hook requires its supported plugin host")
+            root = validate_plugin_root(args.plugin_root, args.agent)
+            plugin_runtime(root, args.agent, args.hook)
+            entry = root / "implement/assets/hooks" / args.hook
+            env = {**os.environ, "SKILLS_AGENT": args.agent, "PYTHONDONTWRITEBYTECODE": "1"}
+            # Preserve stdin and stdout. The host owns asynchronous scheduling,
+            # timeout and cancellation; the bounded adapter must not buffer it.
+            os.execve(sys.executable, [sys.executable, "-B", str(entry)], env)
         raw = sys.stdin.buffer.read(1024 * 1024 + 1)
         if len(raw) > 1024 * 1024:
             raise ValueError("hook input exceeds limit")

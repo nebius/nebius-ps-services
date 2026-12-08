@@ -11,6 +11,8 @@ from typing import Any
 
 OUTPUT_LIMIT = 4 * 1024 * 1024
 _CUDA_SAMPLES = {"deviceQuery", "vectorAdd", "simpleMultiGPU", "p2pBandwidthLatencyTest"}
+# Tests whose result is their exit status, in a suite that also has threshold tests.
+_EXIT_STATUS_TESTS = _CUDA_SAMPLES | {"simpleP2P"}
 _HEALTH_CHECKS = {
     "all-reduce-perf-nccl-with-ib",
     "all-reduce-perf-nccl-without-ib",
@@ -18,6 +20,7 @@ _HEALTH_CHECKS = {
     "dcgmi-diag-r2",
     "dcgmi-diag-r3",
     "extensive-check",
+    "gpu-checks",  # Soperator 5
     "gpu-fryer",
     "ib-gpu-perf",
     "mem-perf",
@@ -116,6 +119,10 @@ def health_verdict(
         tests = _enabled(report.get("tests"))
         if cuda_samples:
             _cuda_coverage(report["tests"])
+        elif all(test.get("checks") is None for test in tests):
+            # A report of exit-status tests alone is the CUDA-samples diagnostic and
+            # must not stand in for a diagnostic that has thresholds.
+            raise RuntimeError("native health diagnostic has malformed test coverage")
         for test in tests:
             state = test.get("state")
             if (
@@ -128,6 +135,18 @@ def health_verdict(
             # The four pinned CUDA sample commands encode success in their exit
             # status; their native health reports have no threshold subchecks.
             if cuda_samples:
+                count += 1
+                continue
+            if test.get("checks") is None:
+                # The combined Soperator 5 suite runs the CUDA samples next to the
+                # threshold tests; only those exit-status tests may lack subchecks.
+                if (
+                    "checks" not in test
+                    or test.get("name") not in _EXIT_STATUS_TESTS
+                    or not isinstance(test.get("cmd"), str)
+                    or test["cmd"].strip() != test["name"]
+                ):
+                    raise RuntimeError("native health diagnostic has malformed test coverage")
                 count += 1
                 continue
             for check in _enabled(test.get("checks")):
@@ -179,6 +198,7 @@ def read_native_verdict(
     check: str,
     name: str,
     result: Mapping[str, Any],
+    node_reader: Callable[[str, str, int], str] | None = None,
 ) -> dict[str, Any]:
     nodes = result["nodes"]
     job_id = result["jobId"]
@@ -191,8 +211,16 @@ def read_native_verdict(
         raise RuntimeError("native diagnostic output identity is ambiguous")
     # This is the pinned upstream submitter's SBATCH_OUTPUT pattern. No globbing,
     # command substitution, or user-supplied path participates in the read.
-    path = f"/opt/soperator-outputs/slurm_jobs/{nodes[0]}.{name}.{job_id}.out"
-    output = slurm(f"head -c {OUTPUT_LIMIT + 1} -- {path}")
+    if node_reader is not None:
+        # Soperator 5 keeps job output on the node that ran the job.
+        output = node_reader(
+            nodes[0],
+            f"/opt/soperator-outputs/local/slurm_jobs/{nodes[0]}.{name}.{job_id}.out",
+            OUTPUT_LIMIT + 1,
+        )
+    else:
+        path = f"/opt/soperator-outputs/slurm_jobs/{nodes[0]}.{name}.{job_id}.out"
+        output = slurm(f"head -c {OUTPUT_LIMIT + 1} -- {path}")
     raw = output.encode()
     if len(raw) > OUTPUT_LIMIT:
         raise RuntimeError("native diagnostic output exceeds the verification limit")

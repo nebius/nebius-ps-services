@@ -333,7 +333,7 @@ def project_observed_source(
         if authored is None or after is None:
             continue
         if change.get("actions") == ["no-op"]:
-            groups[key] = copy.deepcopy(authored)
+            inputs["node_groups"][key] = groups[key] = copy.deepcopy(authored)
             continue
         projected_after = observed_node_group(after, owned)
         before = groups[key]

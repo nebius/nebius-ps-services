@@ -39,7 +39,25 @@ WAIVED_CHECKS = WAIVED_GPU_CHECKS | {
     "retrigger-checks",
     "upgrade-health-checker",
 }
+# Soperator 5 ships one GPU check and no image prepull, SSH or upgrade checks.
+WAIVED_CHECKS_V5 = frozenset(
+    {
+        "gpu-checks",
+        "dcgmi-diag-r3",
+        "wait-for-soperatorchecks-srun-ready",
+        "ensure-healthy-nodes",
+        "retrigger-checks",
+    }
+)
 _RETAINED_DEPENDENCIES = {"enroot-cleanup": ["manage-jail-state"]}
+_GENERATIONS = (4, 5)
+
+
+def profile_generation(release: object) -> int:
+    """Return the reviewed diagnostics inventory a release uses (4.x or 5.x)."""
+    from .soperator_release_identity import soperator_release_major
+
+    return 5 if soperator_release_major(release) >= 5 else 4
 
 
 def deployment_profile(values: Mapping[str, Any]) -> str:
@@ -180,21 +198,31 @@ def deployment_profile_summary(
     return tuple(lines)
 
 
-def _coverage() -> dict[str, Any]:
+def _coverage(generation: int = 4) -> dict[str, Any]:
+    from .soperator_passive_policy import DIAGNOSTICS_V5
+
+    waived, passive = {4: (WAIVED_CHECKS, DIAGNOSTICS), 5: (WAIVED_CHECKS_V5, DIAGNOSTICS_V5)}[
+        generation
+    ]
     return {
         "profile": FAST_DEV_TEST,
         "scope": "service-and-ordinary-user-slurm-readiness",
-        "waived": sorted(WAIVED_CHECKS),
-        "passiveDiagnostics": sorted(DIAGNOSTICS),
+        "waived": sorted(waived),
+        "passiveDiagnostics": sorted(passive),
         "reason": "Dev/Test deployment omits GPU health and performance qualification",
     }
 
 
-def _check_controls(checks: Mapping[str, Any]) -> None:
+def is_fast_coverage(coverage: object) -> bool:
+    """Return whether the value is one of the reviewed fast-profile coverage records."""
+    return any(coverage == _coverage(generation) for generation in _GENERATIONS)
+
+
+def _check_controls(checks: Mapping[str, Any], waived: frozenset[str] | set[str]) -> None:
     for name, check in checks.items():
         if not isinstance(check, Mapping):
             raise ValueError("Fast deployment requires mapping check controls")
-        if name in WAIVED_CHECKS and set(check) - {
+        if name in waived and set(check) - {
             "enabled",
             "suspend",
             "runAfterCreation",
@@ -210,13 +238,13 @@ def _check_controls(checks: Mapping[str, Any]) -> None:
             and check["dependsOn"] != _RETAINED_DEPENDENCIES[name]
         ):
             raise ValueError("Fast deployment conflicts with check dependencies")
-        if (name in WAIVED_CHECKS and check.get("enabled", False) is not False) or (
-            name not in WAIVED_CHECKS and check.get("enabled") is False
+        if (name in waived and check.get("enabled", False) is not False) or (
+            name not in waived and check.get("enabled") is False
         ):
             raise ValueError("Fast deployment conflicts with explicit check controls")
 
 
-def apply_deployment_profile(values: dict[str, Any], profile: str) -> None:
+def apply_deployment_profile(values: dict[str, Any], profile: str, *, generation: int = 4) -> None:
     """Use native controls; upstream contract verification precedes deployment."""
     if profile == STANDARD:
         return
@@ -226,24 +254,73 @@ def apply_deployment_profile(values: dict[str, Any], profile: str) -> None:
     checks = overrides.setdefault("checks", {})
     if not isinstance(checks, dict):
         raise ValueError("Fast deployment requires mapping check controls")
-    _check_controls(checks)
-    for name in sorted(WAIVED_CHECKS):
+    coverage = _coverage(generation)
+    waived = set(coverage["waived"])
+    _check_controls(checks, waived)
+    for name in sorted(waived):
         checks.setdefault(name, {})["enabled"] = False
-    for name, dependencies in _RETAINED_DEPENDENCIES.items():
-        checks.setdefault(name, {})["dependsOn"] = list(dependencies)
-    # Recurring housekeeping stays enabled without gating installation.
-    checks.setdefault("enroot-cleanup", {})["runAfterCreation"] = False
+    if generation < 5:
+        for name, dependencies in _RETAINED_DEPENDENCIES.items():
+            checks.setdefault(name, {})["dependsOn"] = list(dependencies)
+        # Recurring housekeeping stays enabled without gating installation.
+        checks.setdefault("enroot-cleanup", {})["runAfterCreation"] = False
     built_in = (
         values["slurmCluster"]["overrideValues"]
         .setdefault("slurmScripts", {})
         .setdefault("builtIn", {})
     )
-    for name in sorted(DIAGNOSTICS):
+    for name in coverage["passiveDiagnostics"]:
         row = built_in.setdefault(name, {})
         if row.get("enabled", False) is not False:
             raise ValueError("Fast deployment conflicts with explicit passive diagnostics")
         row["enabled"] = False
-    values["cxcliDiagnostics"] = _coverage()
+    values["cxcliDiagnostics"] = coverage
+
+
+def strip_profile_controls(values: dict[str, Any], coverage: object) -> None:
+    """Remove the switches a fast profile generated from values read back from a cluster.
+
+    They belong to the release generation that wrote them and are not authored
+    intent: the profile of the release being compiled writes its own.
+    """
+    if not is_fast_coverage(coverage):
+        return
+    assert isinstance(coverage, Mapping)
+    active = values.get("soperator-activechecks")
+    checks = active.get("checks") if isinstance(active, dict) else None
+    if isinstance(checks, dict):
+        for name in coverage["waived"]:
+            row = checks.get(name)
+            if isinstance(row, dict) and row.get("enabled") is False:
+                del row["enabled"]
+                if not row:
+                    del checks[name]
+        if coverage == _coverage(4):
+            for name, dependencies in _RETAINED_DEPENDENCIES.items():
+                row = checks.get(name)
+                if not isinstance(row, dict):
+                    continue
+                if row.get("dependsOn") == list(dependencies):
+                    del row["dependsOn"]
+                if row.get("runAfterCreation") is False:
+                    del row["runAfterCreation"]
+                if not row:
+                    del checks[name]
+        if not checks and isinstance(active, dict):
+            del active["checks"]
+    scripts = values.get("slurmScripts")
+    built_in = scripts.get("builtIn") if isinstance(scripts, dict) else None
+    if isinstance(scripts, dict) and isinstance(built_in, dict):
+        for name in coverage["passiveDiagnostics"]:
+            row = built_in.get(name)
+            if isinstance(row, dict) and row.get("enabled") is False:
+                del row["enabled"]
+                if not row:
+                    del built_in[name]
+        if not built_in:
+            del scripts["builtIn"]
+        if not scripts:
+            del values["slurmScripts"]
 
 
 def validate_diagnostics_profile(
@@ -253,27 +330,28 @@ def validate_diagnostics_profile(
     if "cxcliDiagnostics" not in values:
         return {}
     coverage = values["cxcliDiagnostics"]
-    if coverage != _coverage():
+    if not is_fast_coverage(coverage):
         raise ValueError("Invalid fast deployment coverage metadata; rerender required")
+    waived = set(coverage["waived"])
     checks = values["soperatorActiveChecks"]["overrideValues"].get("checks", {})
     if not isinstance(checks, Mapping):
         raise ValueError("Fast deployment requires mapping check controls")
-    _check_controls(checks)
-    for name in WAIVED_CHECKS:
+    _check_controls(checks, waived)
+    for name in sorted(waived):
         source = upstream_checks.get(name)
         if not isinstance(source, Mapping) or source.get("checkType") not in {"slurmJob", "k8sJob"}:
             raise ValueError("Fast deployment waiver does not match upstream checks")
         if checks.get(name, {}).get("enabled") is not False:
             raise ValueError("Fast deployment must disable every listed diagnostic check")
     for name, source in upstream_checks.items():
-        if name in WAIVED_CHECKS or not isinstance(source, Mapping):
+        if name in waived or not isinstance(source, Mapping):
             continue
         dependencies = source.get("dependsOn", [])
         if not isinstance(dependencies, list) or any(
             not isinstance(dependency, str) or not dependency for dependency in dependencies
         ):
             raise ValueError("Fast deployment dependency contract changed upstream")
-        retained = [dep for dep in dependencies if dep not in WAIVED_CHECKS]
+        retained = [dep for dep in dependencies if dep not in waived]
         if checks.get(name, {}).get("dependsOn", dependencies) != retained:
             raise ValueError("Fast deployment must preserve every non-waived check dependency")
     return copy.deepcopy(coverage)
@@ -282,7 +360,7 @@ def validate_diagnostics_profile(
 def diagnostics_notice(contract: Mapping[str, Any]) -> str:
     if "diagnostics" not in contract:
         return ""
-    if contract["diagnostics"] != _coverage():
+    if not is_fast_coverage(contract["diagnostics"]):
         raise ValueError("Invalid fast deployment coverage in acceptance contract")
     return FAST_DEPLOY_NOTICE
 
@@ -290,7 +368,7 @@ def diagnostics_notice(contract: Mapping[str, Any]) -> str:
 def auxiliary_checks_suspended(values: Mapping[str, Any]) -> bool:
     if "cxcliDiagnostics" not in values:
         return False
-    if values["cxcliDiagnostics"] != _coverage():
+    if not is_fast_coverage(values["cxcliDiagnostics"]):
         raise ValueError("Invalid fast deployment coverage metadata")
     return True
 

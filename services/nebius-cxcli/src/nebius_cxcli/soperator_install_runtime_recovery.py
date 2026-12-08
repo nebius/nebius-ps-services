@@ -270,7 +270,7 @@ class InstallRuntimeRecovery:
 
     def restore_drains(self) -> None:
         runner = self.runner
-        if runner.state.get("runtimeRepairQuiescence", {}).get("status") != "complete":
+        if runner.state.get(self.quiescence_key, {}).get("status") != "complete":
             raise RuntimeError("runtime recovery probe is not quiescent")
         if self._job().get("spec", {}).get("suspend") is not True:
             raise RuntimeError("runtime recovery predecessor probe resumed")

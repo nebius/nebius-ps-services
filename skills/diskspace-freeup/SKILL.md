@@ -40,11 +40,20 @@ This skill requires explicit invocation by the user. A disk warning, quoted invo
 scheduled prompt, another skill or a matching folder name does not activate
 this workflow. Never install a schedule, daemon or cleanup hook.
 
+Requests to review, align or edit this skill treat its files as source material;
+they do not authorize cleanup, even when its name or full body is attached.
+
 Normal invocation authorizes only the proven-safe classes in
 [cleanup policy](references/cleanup-policy.md). Reuse that authority without
 repeated confirmation. Review candidates even with ample space and clean
 eligible items; **50 GB (50,000,000,000 bytes)** available is a warning, not a
 gate. Respect a narrower current request and host Plan Mode.
+
+Complete verified automatic work without routine confirmation. Investigate
+uncertainty first; hold and report protected, excluded or unresolved objects and
+continue independent safe cleanup. Ask only when an unresolved safety-critical
+ambiguity prevents fulfilling the user's explicit request. Do not ask merely
+because more storage could be reclaimed by broadening scope.
 
 ## Purpose
 
@@ -72,7 +81,7 @@ Historical approvals for exact deleted objects never authorize their replacement
 
 1. Always read [cleanup policy](references/cleanup-policy.md) and
    [platform and helper contract](references/platforms.md).
-2. Read [managed storage](references/managed-storage.md) before Docker, uv or npm
+2. Read [managed storage](references/managed-storage.md) before Docker or package
    inspection/cleanup. Read [agent artifacts](references/agent-artifacts.md)
    before lab, workflow, task-state, backup or session-history decisions.
 3. Read current relevant project/session checkpoints and owner instructions;
@@ -80,6 +89,8 @@ Historical approvals for exact deleted objects never authorize their replacement
 4. Verify installed tool versions/help against the linked official documentation
    before using version-sensitive actions. Missing evidence means skip, not guess.
 5. Read [report formatting](references/reporting.md) before assembling the report.
+6. Read [user storage](references/user-storage.md) before application/browser
+   caches, XDG locations, logs, models or system-maintenance recommendations.
 
 ## Writes
 
@@ -110,9 +121,10 @@ cleanup. Report proposed learning-loop improvements instead.
    workflow and task-state artifacts. Native commands must preserve their entire
    affected set. Hold owner-established quiescence and revalidate immediately
    before each effect. Never replace a refusal with a forced command.
-5. **Review remaining choices.** Present exact inactive objects and consequences
-   only when a disposition decision is useful to the requested outcome. Keep
-   chat histories last; if safer cleanup restores headroom, preserve them.
+5. **Report remaining holds.** Keep unique history, broad purges and unfamiliar
+   classes out of automatic cleanup. Reuse an existing exact disposition when
+   identity and safety still match; do not routinely ask to expand it. Keep chat
+   histories last and preserve them when safer cleanup supplies enough headroom.
 6. **Verify.** Re-measure the same filesystem, independently check removed-object
    absence and protected consumers where appropriate, and report actual results.
    Do not start stopped applications or execute a project to prove health.
@@ -145,6 +157,8 @@ Low free space never relaxes safety. Existing host memory controls still apply.
 - Delete `current.md` summaries, live/paused work, current session state or files
   referenced by retained active work. Never manually edit session indexes.
 - Run cleanup on the real machine as a skill-authoring or installation test.
+- Turn a native cache-path preflight into deletion authority, bypass a cache
+  refusal through artifact deletion, or use age as a universal expiration rule.
 
 ## Completion Criteria
 
@@ -159,9 +173,9 @@ Report free space before/after and observed change; the ranked candidates with
 purpose, allocated estimate, visible folder path and disposition; exact removals;
 preserved items with reasons; incomplete checks and any remaining decision.
 Separate tool-reported reclamation from filesystem observations. Shared/sparse
-allocation is not a
-guarantee of recoverable bytes. A later healthy disk does not prove an earlier
-application warning was false; consider its filesystem, quota and inode context.
+allocation is not a guarantee of recoverable bytes. A later healthy disk does not
+prove an earlier application warning was false; consider its filesystem, quota
+and inode context.
 
 Use a **Folder path** column with complete observed paths, as defined in
 [report formatting](references/reporting.md). Keep grouped measurement scopes

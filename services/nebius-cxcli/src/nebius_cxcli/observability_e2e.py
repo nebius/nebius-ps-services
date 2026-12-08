@@ -31,11 +31,7 @@ from .observability_routing import connections, effective_signals, target_settin
 from .tempo_trace_proto import decode_tempo_trace
 
 PROBE_IMAGE = "python:3.13.12-alpine3.23@sha256:bb1f2fdb1065c85468775c9d680dcd344f6442a2d1181ef7916b60a623f11d40"
-MANAGED_GRAFANA = "https://grafana.nebius.dev/"
-PORTAL_SKIP_REASON = (
-    "the Grafana portal query path needs a human Nebius CLI profile in NEBIUS_PROFILE; "
-    "delivery was verified through the storage backend"
-)
+NEBIUS_READ_API = "https://read.monitoring.api.nebius.cloud/"
 PROBE_NAMESPACE = "observability"
 MAX_WAIT_SECONDS = 300
 
@@ -70,6 +66,10 @@ def freeze_validation(payload: dict[str, Any], target: str) -> dict[str, Any]:
         "probe_image": PROBE_IMAGE,
         "probe_sha256": hashlib.sha256(Path(observability_probe.__file__).read_bytes()).hexdigest(),
     }
+
+
+CLEANUP_ATTEMPTS = 3
+CLEANUP_RETRY_SECONDS = 5
 
 
 def kubectl(args: list[str], env: Mapping[str, str] | None, body: Any = None) -> dict[str, Any]:
@@ -276,66 +276,25 @@ def matches(
     return fresh(result)
 
 
-def _human_profile() -> str:
-    """Return the human Nebius CLI profile selected for managed verification."""
-    profile = os.environ.get("NEBIUS_PROFILE", "").strip()
-    return "" if profile.startswith("codex-agent-") else profile
-
-
 def _managed_client() -> GrafanaClient:
-    """Build the managed read client for the identity running this command.
+    """Build the read client for the Nebius storage backends.
 
-    A human profile can read both the storage backend and the Grafana portal.
-    Without one (a pipeline running as the project service account) the same
-    token still reads the storage backend, which is where delivery is proven;
-    only the portal query path needs a person's portal access.
+    It uses the identity this command already runs as. Delivery is proven by
+    reading the project's own storage backend; no person's profile or hosted
+    Grafana is involved, so the check behaves the same on a laptop and in CI.
     """
-    from .sdk_auth import acquire_nebius_access_token, acquire_operator_access_token
+    from .sdk_auth import acquire_nebius_access_token
 
-    profile = _human_profile()
-    if profile:
-        token = acquire_operator_access_token(
-            profile=profile, interactive=False, context="managed observability verification"
-        )
-    else:
-        token = acquire_nebius_access_token(context="managed observability verification")
+    token = acquire_nebius_access_token(context="managed observability verification")
     return GrafanaClient(
-        MANAGED_GRAFANA,
+        NEBIUS_READ_API,
         GrafanaAuth("Bearer " + token),
         assert_authority=assert_app_mutation_authority,
     )
 
 
-def _managed_datasource(
-    client: GrafanaClient, connection: Mapping[str, Any]
-) -> tuple[GrafanaClient, str]:
-    found = []
-    orgs = client.request("GET", "api/user/orgs")
-    if not isinstance(orgs, list) or not orgs or len(orgs) > 100:
-        raise RuntimeError(
-            "Managed Grafana organization discovery did not return a bounded organization list"
-        )
-    for org in orgs:
-        selected = GrafanaClient(
-            client.url,
-            client.auth,
-            org_id=int(org["orgId"]),
-            assert_authority=assert_app_mutation_authority,
-        )
-        for source in selected.request("GET", "api/datasources"):
-            if source.get("type") == connection["type"] and source.get("url", "").rstrip(
-                "/"
-            ) == connection["url"].rstrip("/"):
-                found.append((selected, source["uid"]))
-    if len(found) != 1:
-        raise RuntimeError(
-            f"Managed Grafana requires one unambiguous project datasource for {connection['name']}; found {len(found)}"
-        )
-    return found[0]
-
-
 def preflight(validations: list[dict[str, Any]], *, reports_dir: Path | None = None) -> None:
-    """Prove managed portal read access before deployment mutates infrastructure."""
+    """Prove the managed read identity before deployment mutates infrastructure."""
     required = [
         connection
         for spec in validations
@@ -357,10 +316,7 @@ def preflight(validations: list[dict[str, Any]], *, reports_dir: Path | None = N
                 )
         if not required:
             return
-        client = _managed_client()
-        if _human_profile():
-            for connection in {item["url"]: item for item in required}.values():
-                _managed_datasource(client, connection)
+        _managed_client()
     except Exception as exc:
         if reports_dir is not None:
             reports_dir.mkdir(parents=True, exist_ok=True)
@@ -453,20 +409,7 @@ def readers(
             )
         )
         grafana_count = 0
-        portal_skipped = (
-            connection.get("auth") == "nebius" and managed is not None and not _human_profile()
-        )
-        if connection.get("auth") == "nebius" and managed is not None and not portal_skipped:
-            client, uid = _managed_datasource(managed, connection)
-            result.append(
-                (
-                    "Nebius Grafana " + connection["name"],
-                    connection,
-                    client,
-                    f"api/datasources/proxy/uid/{quote(uid, safe='')}/",
-                )
-            )
-            grafana_count += 1
+        managed_backend = connection.get("auth") == "nebius"
         for client, sources in local_clients:
             matching = [
                 source
@@ -486,7 +429,7 @@ def readers(
                 )
             )
             grafana_count += 1
-        if not grafana_count and not portal_skipped:
+        if not grafana_count and not managed_backend:
             raise RuntimeError(f"No Grafana query path is configured for {connection['name']}")
     return result
 
@@ -531,18 +474,6 @@ def run_validation(
             queries = readers(contract, stack, extra_env)
             if not queries:
                 raise RuntimeError("Observability verification has no required query paths")
-            if not _human_profile():
-                for connection in contract["connections"]:
-                    if connection.get("auth") != "nebius":
-                        continue
-                    name = "Nebius Grafana " + connection["name"]
-                    # Not "skipped": the deployment summary reads that key as
-                    # the whole validation having been skipped.
-                    report.setdefault("portal_paths_not_verified", []).append(
-                        {"name": name, "reason": PORTAL_SKIP_REASON}
-                    )
-                    if emit:
-                        emit(f"SKIP: {name}: {PORTAL_SKIP_REASON}")
             document = guarded_app_manifest(probe_document(contract, run_id, trace_id))
             if document is None:
                 raise RuntimeError("Observability probe ownership was not admitted")
@@ -623,31 +554,45 @@ def run_validation(
         report["error"] = str(exc)
     finally:
         if pod:
-            try:
-                metadata = pod["metadata"]
-                kubectl(
-                    [
-                        "delete",
-                        "--raw",
-                        f"/api/v1/namespaces/{PROBE_NAMESPACE}/pods/{metadata['name']}",
-                        "-f",
-                        "-",
-                    ],
-                    extra_env,
-                    {
-                        "apiVersion": "v1",
-                        "kind": "DeleteOptions",
-                        "preconditions": {"uid": metadata["uid"]},
-                        "gracePeriodSeconds": 0,
-                    },
-                )
-                report["cleanup"] = "passed"
-            except Exception:
+            metadata = pod["metadata"]
+            cleanup_failure = ""
+            # The delete is bound to this Pod's uid, so repeating it is safe.
+            for attempt in range(1, CLEANUP_ATTEMPTS + 1):
+                try:
+                    kubectl(
+                        [
+                            "delete",
+                            "--raw",
+                            f"/api/v1/namespaces/{PROBE_NAMESPACE}/pods/{metadata['name']}",
+                            "-f",
+                            "-",
+                        ],
+                        extra_env,
+                        {
+                            "apiVersion": "v1",
+                            "kind": "DeleteOptions",
+                            "preconditions": {"uid": metadata["uid"]},
+                            "gracePeriodSeconds": 0,
+                        },
+                    )
+                    cleanup_failure = ""
+                    break
+                except Exception as exc:
+                    # kubectl() already keeps response bodies out of its message.
+                    detail = str(exc) if isinstance(exc, RuntimeError) else ""
+                    cleanup_failure = detail or type(exc).__name__
+                    if attempt < CLEANUP_ATTEMPTS:
+                        time.sleep(CLEANUP_RETRY_SECONDS)
+            if cleanup_failure:
                 report["cleanup"] = "failed"
+                report["cleanup_failure"] = cleanup_failure
                 report["passed"] = False
                 error = error or RuntimeError(
-                    "Observability probe cleanup failed; Pod has a bounded active deadline"
+                    f"Observability probe cleanup failed after {CLEANUP_ATTEMPTS} attempts "
+                    f"({cleanup_failure}); Pod has a bounded active deadline"
                 )
+            else:
+                report["cleanup"] = "passed"
         if error:
             report["error"] = str(error)
         path.parent.mkdir(parents=True, exist_ok=True)

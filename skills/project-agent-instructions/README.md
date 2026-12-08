@@ -210,5 +210,4 @@ markdownlint project-agent-instructions/README.md
 
 These checks validate the repository source. They do not install the skill or
 prove that an active Codex session loaded it. Installation remains a separate,
-intentional action through the repository's canonical `install-skills.sh`
-workflow.
+intentional action through the repository's canonical `install-plugins` native lifecycle workflow.

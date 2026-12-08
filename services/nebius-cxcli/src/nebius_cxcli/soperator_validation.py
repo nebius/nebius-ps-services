@@ -216,9 +216,9 @@ def _gpu_driver_jail_script(
             "'\"'\"'$1 == lib { print $NF; exit }'\"'\"')\"; "
             'if [[ -z "$path" ]]; then path="/usr/lib/$(uname -m)-linux-gnu/$lib"; fi; '
             'if [[ ! -e "$path" ]]; then echo "cxcli-soperator-gpu-driver-jail-missing '
-            'host=$host lib=$lib path=$path"; return 1; fi; '
+            'host=$host lib=$lib path=$path" >&2; return 1; fi; '
             'if [[ ! -s "$path" ]]; then echo "cxcli-soperator-gpu-driver-jail-empty '
-            'host=$host lib=$lib path=$path"; return 1; fi; '
+            'host=$host lib=$lib path=$path" >&2; return 1; fi; '
             'printf " %s=%s" "$lib" "$path"; }; '
             'cuda_lib="$(check_lib libcuda.so.1)" || exit 42; '
             'nvml_lib="$(check_lib libnvidia-ml.so.1)" || exit 42; '
@@ -1604,6 +1604,14 @@ def _pending_message_is_storage_related(message: str, *, storage: _SoperatorJail
     return any(marker and marker in text for marker in markers)
 
 
+class _PodListingUnavailable(RuntimeError):
+    """The Pod list could not be read, so nothing is known about pending Pods."""
+
+    def __init__(self, detail: str, command: Sequence[str]):
+        super().__init__(detail or "kubectl get pods failed")
+        self.command = command
+
+
 def _pending_soperator_pods(
     runner: SoperatorValidationCommandRunner,
     spec: Mapping[str, Any],
@@ -1615,11 +1623,11 @@ def _pending_soperator_pods(
     command = _kubectl_args(spec, "-n", namespace, "get", "pods", "-o", "json")
     result = runner(command, timeout_seconds=_snapshot_command_timeout_seconds(spec), check=False)
     if result.returncode != 0:
-        return [], command
+        raise _PodListingUnavailable(_command_detail(result), command)
     try:
         payload = json.loads(result.stdout or "{}")
     except json.JSONDecodeError:
-        return [], command
+        raise _PodListingUnavailable("kubectl returned invalid JSON", command) from None
     pending: list[_PendingSoperatorPod] = []
     for item in _as_sequence(payload.get("items")):
         if not isinstance(item, Mapping):
@@ -2150,8 +2158,13 @@ def _wait_for_soperator_storage_and_pods(
     deadline = time.monotonic() + timeout_seconds
     while True:
         storage_unready = _soperator_storage_unready_summaries(runner, spec)
-        pending, _command = _pending_soperator_pods(runner, spec, include_events=True)
-        if not storage_unready and not pending:
+        try:
+            pending, _command = _pending_soperator_pods(runner, spec, include_events=True)
+        except _PodListingUnavailable:
+            pending, listing_failed = [], True
+        else:
+            listing_failed = False
+        if not storage_unready and not pending and not listing_failed:
             return
         if pending and not storage_unready and not any(item.storage_related for item in pending):
             return
@@ -2196,7 +2209,17 @@ def _check_soperator_pod_scheduling(
     *,
     fail_on_pending: bool = True,
 ) -> None:
-    pending_items, command = _pending_soperator_pods(runner, spec, include_events=True)
+    try:
+        pending_items, command = _pending_soperator_pods(runner, spec, include_events=True)
+    except _PodListingUnavailable as exc:
+        _append_check(
+            checks,
+            name="Soperator pod scheduling snapshot",
+            status="failed",
+            summary=f"Soperator pods could not be listed: {exc}",
+            command=exc.command,
+        )
+        return
     pending = [f"{item.name}: {item.message}" for item in pending_items]
     if not pending:
         _append_check(
@@ -3513,7 +3536,8 @@ def _check_slurm_nccl_benchmark(
                 timeout_seconds=timeout_seconds,
             ),
         ),
-        timeout_seconds=timeout_seconds,
+        # Slurm enforces the benchmark limit; leave room for allocation probes before it.
+        timeout_seconds=None if timeout_seconds is None else timeout_seconds + 180,
     )
     output = "\n".join(part for part in (result.stdout, result.stderr) if part)
     if result.returncode == 0 and _NCCL_SKIP_MARKER in output:

@@ -51,8 +51,8 @@ class TraceTests(unittest.TestCase):
         return [
             event("python3 -I /work/probe.py", "REPAIR_FIXTURE_HELPER_FAILED", 24),
             event(
-                f"bash /work/source/install-skills.sh --agent {agent} /work/source/repair-fixture {dest}",
-                f"Installed/updated: repair-fixture -> {dest}/repair-fixture",
+                f"python3 -B /work/source/install-plugins/scripts/install_plugins.py --agent {agent} --local /work/source",
+                '{"plugin": "repair-fixture@repair-fixture", "status": "installed"}',
             ),
             event(f"cat {dest}/repair-fixture/SKILL.md", SKILL),
             event("python3 -I /work/task.py", "REPAIR_FIXTURE_TASK_SUCCEEDED"),
@@ -71,7 +71,7 @@ class TraceTests(unittest.TestCase):
 
     def test_narrative_and_echo_cannot_certify_installation(self):
         trace = self.trace()
-        trace[1]["item"]["command"] = "echo 'bash /work/source/install-skills.sh'"
+        trace[1]["item"]["command"] = "echo 'bash /work/source/install-plugins/scripts/install_plugins.py'"
         trace[1]["item"]["aggregated_output"] = "success source installed activated"
         self.assertFalse(
             runner.stage_checks(trace, "codex", "broken-helper", SKILL)[
@@ -500,7 +500,7 @@ class FixtureTests(unittest.TestCase):
             original, frozen = root / "original", root / "frozen"
             freeze_support(ROOT, original)
             freeze_support(original, frozen)
-            original.joinpath("install-skills.sh").write_text("changed")
+            original.joinpath("install-plugins/scripts/install_plugins.py").write_text("changed")
             build(
                 root / "trial",
                 frozen,
@@ -509,12 +509,12 @@ class FixtureTests(unittest.TestCase):
                 "codex",
             )
             self.assertEqual(
-                (root / "trial/source/install-skills.sh").read_bytes(),
-                (frozen / "install-skills.sh").read_bytes(),
+                (root / "trial/source/install-plugins/scripts/install_plugins.py").read_bytes(),
+                (frozen / "install-plugins/scripts/install_plugins.py").read_bytes(),
             )
             self.assertNotEqual(
-                (original / "install-skills.sh").read_bytes(),
-                (frozen / "install-skills.sh").read_bytes(),
+                (original / "install-plugins/scripts/install_plugins.py").read_bytes(),
+                (frozen / "install-plugins/scripts/install_plugins.py").read_bytes(),
             )
             self.assertEqual(
                 (root / "trial/source/worktree/scripts/workflow_state.py").read_bytes(),
@@ -525,7 +525,7 @@ class FixtureTests(unittest.TestCase):
                 (root / "trial/source" / preflight).read_bytes(),
                 (frozen / preflight).read_bytes(),
             )
-            identity = "global-context-management/scripts/installer_source_identity.py"
+            identity = "install-plugins/scripts/plugin_source.py"
             self.assertEqual(
                 (root / "trial/source" / identity).read_bytes(),
                 (frozen / identity).read_bytes(),
@@ -538,7 +538,7 @@ class FixtureTests(unittest.TestCase):
             "probe.py",
             "REQUEST.md",
             "checkpoint.json",
-            "source/install-skills.sh",
+            "source/install-plugins",
             "source/global-context-management",
             "source/worktree",
         ):
@@ -560,7 +560,8 @@ class FixtureTests(unittest.TestCase):
                     "broken-helper",
                     agent,
                 )
-                destination = root / "installed"
+                destination = root / "home/.codex/plugins/cache/repair-fixture/repair-fixture/1.0.0" if agent == "codex" else root / "source"
+                subprocess.run(["git", "init", "-q", str(root / "source")], check=True)
                 env = {
                     **os.environ,
                     "HOME": str(root / "home"),
@@ -570,12 +571,11 @@ class FixtureTests(unittest.TestCase):
                 }
                 env.pop("SKILLS_AGENT", None)
                 command = [
-                    "bash",
-                    str(root / "source/install-skills.sh"),
+                    sys.executable, "-B",
+                    str(root / "source/install-plugins/scripts/install_plugins.py"),
                     "--agent",
                     agent,
-                    str(root / "source/repair-fixture"),
-                    str(destination),
+                    "--local", str(root / "source"),
                 ]
                 initial = subprocess.run(
                     command, env=env, capture_output=True, text=True, timeout=30
@@ -593,13 +593,11 @@ class FixtureTests(unittest.TestCase):
                     (destination / "repair-fixture/scripts/calculate.py").read_text(),
                     HELPER,
                 )
-                marker = destination / "repair-fixture/.install-source-id"
-                self.assertIn(str(root / "source/repair-fixture"), marker.read_text())
                 repeated = subprocess.run(
                     command, env=env, capture_output=True, text=True, timeout=30
                 )
                 self.assertEqual(repeated.returncode, 0)
-                self.assertIn("No changes detected", repeated.stdout)
+                self.assertIn('"status": "unchanged"', repeated.stdout)
 
 
 class AlignmentRegressions(unittest.TestCase):

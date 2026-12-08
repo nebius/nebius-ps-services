@@ -91,10 +91,11 @@ def sdk_context(project_id: str, auth: dict[str, Any] | None = None):
             sdk.sync_close(timeout=10)
         raise
     else:
-        try:
+        from contextlib import suppress
+
+        # The request already succeeded; a failed close must not discard its result.
+        with suppress(Exception):
             sdk.sync_close(timeout=10)
-        except Exception:
-            raise RuntimeError("SecretStash SDK cleanup failed") from None
 
 
 def payload(reference: dict[str, Any], *, version_id: str = "") -> tuple[str, dict[str, str]]:

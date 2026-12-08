@@ -592,6 +592,27 @@ def terraform_init(
         prepared.initialized[root] = {key: identity}
 
 
+_PLAN_NETWORK_ATTEMPTS = 3
+_PLAN_NETWORK_RETRY_SECONDS = 10
+# gRPC reports "Unavailable ... connection error" only when no connection to the
+# server could be established, so no request was delivered.
+_TRANSIENT_NETWORK_FAILURE = re.compile(
+    r"code = Unavailable desc = connection error"
+    r"|dial tcp[^\n]*(?:no such host|operation timed out|i/o timeout|connection refused|"
+    r"connection reset by peer|network is unreachable)"
+    r"|lookup \S+(?: on \S+)?: no such host"
+    r"|TLS handshake timeout",
+)
+
+
+def _is_transient_network_failure(text: str) -> bool:
+    """Recognize a failure to reach the API at all, never an answer from it."""
+    flattened = " ".join(
+        part for line in text.splitlines() if (part := line.lstrip("\u2502 ").strip())
+    )
+    return bool(_TRANSIENT_NETWORK_FAILURE.search(flattened))
+
+
 def terraform_plan(
     infra_dir: Path,
     *,
@@ -636,15 +657,28 @@ def terraform_plan(
             create=True,
         )
         cmd.append(f"-out={resolved_plan}")
-    if quiet:
-        _run_capture(cmd, cwd=infra_dir, timeout=1800, extra_env=extra_env)
-    else:
-        _run(
-            cmd,
-            cwd=infra_dir,
-            timeout=1800,
-            extra_env=extra_env,
-        )
+    # Planning only reads, so a network blip on this machine is retried instead
+    # of failing a long deployment.
+    for attempt in range(1, _PLAN_NETWORK_ATTEMPTS + 1):
+        try:
+            if quiet:
+                _run_capture(cmd, cwd=infra_dir, timeout=1800, extra_env=extra_env)
+            else:
+                _run(
+                    cmd,
+                    cwd=infra_dir,
+                    timeout=1800,
+                    extra_env=extra_env,
+                )
+            break
+        except RuntimeError as exc:
+            if attempt == _PLAN_NETWORK_ATTEMPTS or not _is_transient_network_failure(str(exc)):
+                raise
+            sys.stderr.write(
+                "Terraform plan hit a temporary network error; retrying "
+                f"({attempt + 1}/{_PLAN_NETWORK_ATTEMPTS}).\n"
+            )
+            time.sleep(_PLAN_NETWORK_RETRY_SECONDS * attempt)
     if plan_file is not None:
         verified_plan, verified_identity = _saved_plan_identity(
             infra_dir,

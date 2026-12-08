@@ -1,7 +1,7 @@
 {
   "name": "nebius-ps-services",
   "interface": {
-    "displayName": "Nebius Platform Services Skills"
+    "displayName": "Nebius Platform Services"
   },
   "plugins": [
     {

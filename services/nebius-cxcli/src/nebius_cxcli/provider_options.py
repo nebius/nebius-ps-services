@@ -2022,7 +2022,8 @@ class ProviderOptionLookup:
                 payload=payload,
                 field_path=field_path,
             )
-            self._cache[cache_key] = resolved
+            if self._last_error is None:
+                self._cache[cache_key] = resolved
             return resolved
 
         preset_by_name = {
@@ -2047,7 +2048,8 @@ class ProviderOptionLookup:
                 payload=payload,
                 field_path=field_path,
             )
-            self._cache[cache_key] = resolved
+            if self._last_error is None:
+                self._cache[cache_key] = resolved
             return resolved
 
         matching_rows = tuple(
@@ -2137,7 +2139,8 @@ class ProviderOptionLookup:
             )
 
         resolved = tuple(choices)
-        self._cache[cache_key] = resolved
+        if self._last_error is None:
+            self._cache[cache_key] = resolved
         return resolved
 
     def _resolve_compute_platforms(

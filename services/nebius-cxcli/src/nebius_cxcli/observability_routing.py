@@ -748,3 +748,20 @@ def enable_app(payload: dict[str, Any], target: str, entry: Any) -> dict[str, An
         row.update(defaults)
     row.update(enabled=True, instance_id=target, target_ref=target)
     return row
+
+
+def apps_restored_by_routing(payload: Any, removed: Sequence[tuple[str, str]]) -> list[str]:
+    """Return the removed apps that the saved observability routing would add back.
+
+    Routing owns its collectors and local stores: saving the configuration
+    materializes them again. Removing one therefore has no effect, so the caller
+    must refuse and point at the routing instead of reporting a removal.
+    """
+    candidate = copy.deepcopy(to_plain_data(payload))
+    ensure_routing_apps(candidate)
+    present = {
+        (str(row.get("id")), str(row.get("instance_id")))
+        for row in candidate.get("apps", {}).get("charts", [])
+        if isinstance(row, Mapping) and row.get("enabled", False)
+    }
+    return [f"{app_id}@{instance}" for app_id, instance in removed if (app_id, instance) in present]

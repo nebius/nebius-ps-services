@@ -19,6 +19,7 @@ from .compatibility_matrix import (
     load_matrix,
     validate_matrix,
 )
+from .component_instances import component_type_id
 
 _SCHEMA = "nebius-cxcli.render-inputs/v1"
 _ACTIVE: ContextVar[sources.ComponentSources | None] = ContextVar("frozen_catalog", default=None)
@@ -77,10 +78,12 @@ def freeze_catalog(config: Mapping[str, Any]) -> dict[str, Any]:
     ensure_nfs_csi_app_rows(config)
     materialize_mysterybox_eso_app_values(config)
     selected = {
-        str(row.get("id", ""))
+        token
         for section, key in (("infra", "components"), ("apps", "charts"))
         for row in config.get(section, {}).get(key, [])
         if isinstance(row, Mapping)
+        # Renderers match the normalized id, so select by it as well as the authored one.
+        for token in (str(row.get("id", "")), component_type_id(row))
     }
     # Include binding dependencies even when a derived row is materialized only
     # after Terraform outputs become available.
