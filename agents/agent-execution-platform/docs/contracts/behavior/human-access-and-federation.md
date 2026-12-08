@@ -98,8 +98,13 @@ handle. The [protected operator lifecycle](../../development/installation-local-
 now requires this concrete custody and checks schema/original anchor/journal pin
 inside each transaction. Only initial prepare reads bootstrap material; later
 management retains original profile and recovery provenance. Confirmation obtains
-fresh protected factor input after original authentication. Runtime authentication
-integration, workload permissions and recovery qualification remain unfinished.
+fresh protected factor input after original authentication. Fresh schema
+postconditions version 2 permit named runtime metadata reads. A private
+transaction-local predicate checks the runtime login/effective identity, schema,
+original anchor and exact journal pin without switching roles or loading migration
+credentials. Its caller must still authenticate originals and own cancellation
+and commit. Runtime authentication integration, workload permissions and recovery
+qualification remain unfinished.
 
 ## Sensitive authentication proof
 

@@ -65,8 +65,11 @@ The [protected operator lifecycle](installation-local-operators.md) now makes
 this custody mandatory for enrollment and its CLI. It refreshes before transactions,
 actual factor requests and disclosure, and guards original SQL lineage inside
 every transaction. No database lock spans remote I/O or Argon work. Runtime
-LocalAuthentication still has a component constructor; its production integration
-and role-correct original-lineage guard remain separate unfinished work.
+LocalAuthentication still has a component constructor. A separate private
+runtime-role predicate now checks original schema, anchor and journal pin inside
+an active transaction under fresh schema postconditions version 2. Production
+authentication still needs mandatory original/key custody and protected runtime
+credential integration; the predicate alone supplies none of that authority.
 
 Native tests declare custodian key provisioning as fixture setup and leave
 reservation issuance, signature/review checks and key GETs to actual product

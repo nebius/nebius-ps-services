@@ -365,11 +365,14 @@ def test_populated_m53_upgrade_and_transaction_rollback(database):
     ) == [(53,)]
 
 
-def test_runtime_cannot_read_or_change_original_provenance(database, tmp_path):
+def test_runtime_can_read_but_cannot_change_original_provenance(database, tmp_path):
     payload = prepared_payload(database)
     assert invoke(database, tmp_path, "create", payload).state == "present"
+    with database.connect(runtime=True) as connection:
+        assert connection.execute(
+            "SELECT original_installation FROM aep.local_platforms"
+        ).fetchall() == [(payload["origin"],)]
     for statement in (
-        "SELECT original_installation FROM aep.local_platforms",
         "UPDATE aep.local_platforms SET original_installation=NULL",
         "DELETE FROM aep.local_platforms",
     ):

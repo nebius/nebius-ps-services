@@ -95,6 +95,13 @@ def test_fixed_schema_command_descriptors_and_cleanup(component):
     assert component.child.close() and not any(component.child.directory.iterdir())
 
 
+def test_old_schema_postconditions_never_dispatch(component):
+    component.payload["schema"]["origin"]["postconditions_version"] = 1
+    assert run(component).state == "unresolved"
+    assert component.launches == []
+    assert component.child.close() and not any(component.child.directory.iterdir())
+
+
 @pytest.mark.parametrize("fault", ["cancel", "deadline"])
 def test_schema_cleanup_rechecks_cutoff(component, monkeypatch, fault):
     cancel = threading.Event()

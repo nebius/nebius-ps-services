@@ -142,7 +142,7 @@ def test_schema_catalog_drift_blocks_anchor(schema, tmp_path, fault):
 
 @pytest.mark.parametrize("recipient", ["runtime", "public"])
 @pytest.mark.parametrize("metadata", ["origin", "checksum", "ledger"])
-def test_column_privileges_on_metadata_block_anchor(schema, tmp_path, recipient, metadata):
+def test_excess_column_privileges_on_metadata_block_anchor(schema, tmp_path, recipient, metadata):
     database, payload = schema
     table, column = {
         "origin": ("aep.application_schema_origin", "origin"),
@@ -154,11 +154,14 @@ def test_column_privileges_on_metadata_block_anchor(schema, tmp_path, recipient,
         if recipient == "runtime"
         else sql.SQL("PUBLIC")
     )
-    # A column grant is independent of the table ACL. Confirm it took effect.
+    # Runtime already has SELECT; only PUBLIC SELECT or runtime grant options drift.
     with database.connect() as connection:
         connection.execute(
-            sql.SQL("GRANT SELECT ({}) ON {} TO {}").format(
-                sql.Identifier(column), sql.Identifier(*table.split(".")), grantee
+            sql.SQL("GRANT SELECT ({}) ON {} TO {}{}").format(
+                sql.Identifier(column),
+                sql.Identifier(*table.split(".")),
+                grantee,
+                sql.SQL(" WITH GRANT OPTION" if recipient == "runtime" else ""),
             )
         )
         assert connection.execute(

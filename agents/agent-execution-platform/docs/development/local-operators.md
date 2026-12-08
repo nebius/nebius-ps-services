@@ -38,6 +38,15 @@ It never opens a migration connection or changes database roles. Protected
 `original_local_operators`. It owns enrollment and lifecycle only; it exposes no
 raw-key, database-URL or component-initialization route.
 
+The separate private `verify_runtime_original(connection, payload)` predicate
+checks original schema, anchor, generation and journal pin under the actual
+runtime login and effective role. Fresh schema postconditions version 2 provide
+only its named metadata reads; excess grants and role memberships reject. It
+preserves the caller's row factory and locks foundation before platform within
+the caller's active transaction. The supplied projection is data, not authority.
+Mandatory authenticated original/key custody, protected runtime credentials and
+integration into `LocalAuthentication` remain unfinished.
+
 Create a challenge with `challenge(browser, purpose="login", prior_session=None)`.
 No username is captured until `password(challenge_id, browser, username, password,
 trusted_ip=...)`. The first valid submission permanently binds the keyed username

@@ -1,4 +1,4 @@
-"""Fresh-only authenticated application schema and fixed version-one predicates.
+"""Fresh-only authenticated application schema and fixed version-two predicates.
 
 The private lifecycle owns dispatch. These transaction-local functions never
 adopt, repair, upgrade or authorize an existing schema.
@@ -13,7 +13,7 @@ from ai_support.db.application_migrations import migrate_application
 CHECKSUMS = "application_migration_checksums"
 PROVENANCE = "application_schema_origin"
 
-# Fixed postconditions v1: M1-M53 source-owned RLS relations, including the
+# Fixed postconditions v2: M1-M53 source-owned RLS relations, including the
 # M7 replacement and the task-permission helper callers. Non-application
 # domain_records and deployment-authority tables are deliberately excluded.
 RLS_TABLES = (
@@ -148,7 +148,7 @@ def _columns(connection, table):
     ).fetchall()
 
 
-def _guard(connection, table, trigger, function, event_mask):
+def _guard(connection, table, trigger, function, event_mask, owner):
     row = connection.execute(
         "SELECT t.tgenabled,t.tgtype,p.proname,pg_get_userbyid(p.proowner),p.prosecdef,"
         "p.proconfig,t.tgqual,t.tgnargs,t.tgattr::text FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid "
@@ -158,14 +158,67 @@ def _guard(connection, table, trigger, function, event_mask):
         (table, trigger, "aep." + function + "()"),
     ).fetchone()
     _require(row is not None and row[0] in {"O", "A"} and row[1:3] == (event_mask, function))
-    _require(row[3] == connection.execute("SELECT current_user").fetchone()[0])
+    _require(row[3] == owner)
     _require(row[4] is False and row[5] == ["search_path=pg_catalog"])
     _require(row[6:] == (None, 0, ""))
+
+
+def _runtime_metadata_reads(connection, runtime, table, columns):
+    """Exact named reads: table privileges and grant options are independent."""
+    _require(
+        connection.execute(
+            "SELECT has_table_privilege(%s,%s,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')",
+            (runtime, "aep." + table),
+        ).fetchone()
+        == (False,)
+    )
+    observed = connection.execute(
+        "SELECT a.attname,has_column_privilege(%s,c.oid,a.attnum,'SELECT'),"
+        "has_column_privilege(%s,c.oid,a.attnum,'SELECT WITH GRANT OPTION'),"
+        "has_column_privilege(%s,c.oid,a.attnum,'INSERT,UPDATE,REFERENCES') "
+        "FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid "
+        "JOIN pg_namespace n ON n.oid=c.relnamespace "
+        "WHERE n.nspname='aep' AND c.relname=%s AND a.attnum>0 "
+        "AND NOT a.attisdropped ORDER BY a.attnum",
+        (runtime, runtime, runtime, table),
+    ).fetchall()
+    _require(
+        observed
+        == [(name, name in columns, False, False) for name, *_ in _columns(connection, table)]
+    )
+
+
+def _public_excluded(connection, table):
+    _require(
+        connection.execute(
+            "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace, "
+            "LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) a "
+            "WHERE n.nspname='aep' AND c.relname=%s AND a.grantee=0",
+            (table,),
+        ).fetchone()
+        == (0,)
+    )
+    _require(
+        connection.execute(
+            "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
+            "JOIN pg_attribute col ON col.attrelid=c.oid, LATERAL aclexplode(col.attacl) a "
+            "WHERE n.nspname='aep' AND c.relname=%s AND col.attnum>0 "
+            "AND NOT col.attisdropped AND a.grantee=0",
+            (table,),
+        ).fetchone()
+        == (0,)
+    )
 
 
 def verify_schema(connection, binding, projection):
     """Exact records plus targeted catalogs; caller holds foundation lock."""
     owner, runtime = binding["owner_role"], binding["runtime_role"]
+    _require(
+        connection.execute(
+            "SELECT count(*) FROM pg_auth_members WHERE member=to_regrole(%s)", (runtime,)
+        ).fetchone()
+        == (0,)
+    )
     _require(
         connection.execute(
             "SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname='aep'"
@@ -254,34 +307,24 @@ def verify_schema(connection, binding, projection):
             ("record", "jsonb", True),
         ]
     )
-    for name in (ledger_name, CHECKSUMS, PROVENANCE):
-        _require(
-            connection.execute(
-                "SELECT has_table_privilege(%s,%s,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),"
-                "has_any_column_privilege(%s,%s,'SELECT,INSERT,UPDATE,REFERENCES')",
-                (runtime, "aep." + name, runtime, "aep." + name),
-            ).fetchone()
-            == (False, False)
-        )
-        _require(
-            connection.execute(
-                "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace, "
-                "LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) a "
-                "WHERE n.nspname='aep' AND c.relname=%s AND a.grantee=0",
-                (name,),
-            ).fetchone()
-            == (0,)
-        )
-        _require(
-            connection.execute(
-                "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
-                "JOIN pg_attribute col ON col.attrelid=c.oid, LATERAL aclexplode(col.attacl) a "
-                "WHERE n.nspname='aep' AND c.relname=%s AND col.attnum>0 "
-                "AND NOT col.attisdropped AND a.grantee=0",
-                (name,),
-            ).fetchone()
-            == (0,)
-        )
+    for name, columns in (
+        (ledger_name, {"version"}),
+        (CHECKSUMS, {"version", "checksum"}),
+        (PROVENANCE, {"singleton", "origin"}),
+    ):
+        _runtime_metadata_reads(connection, runtime, name, columns)
+        _public_excluded(connection, name)
+    _require(
+        connection.execute(
+            "SELECT has_table_privilege(%s,'aep.local_platforms','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),"
+            "has_column_privilege(%s,'aep.local_platforms','original_installation','SELECT'),"
+            "has_column_privilege(%s,'aep.local_platforms','original_installation','SELECT WITH GRANT OPTION'),"
+            "has_column_privilege(%s,'aep.local_platforms','original_installation','INSERT,UPDATE,REFERENCES')",
+            (runtime, runtime, runtime, runtime),
+        ).fetchone()
+        == (False, True, False, False)
+    )
+    _public_excluded(connection, "local_platforms")
     ledger = sql.Identifier("aep", ledger_name)
     _require(
         connection.execute(
@@ -300,10 +343,14 @@ def verify_schema(connection, binding, projection):
         == [(True, projection["origin"])]
     )
     # tgtype bits: ROW=1, BEFORE=2, INSERT=4, DELETE=8, UPDATE=16, TRUNCATE=32.
-    _guard(connection, "local_platforms", "original_installation", "local_original_guard", 31)
-    _guard(connection, "local_journal_pins", "original_installation", "local_original_guard", 7)
+    _guard(
+        connection, "local_platforms", "original_installation", "local_original_guard", 31, owner
+    )
+    _guard(
+        connection, "local_journal_pins", "original_installation", "local_original_guard", 7, owner
+    )
     for name in (CHECKSUMS, PROVENANCE):
-        _guard(connection, name, "immutable_schema_origin", "immutable_schema_origin", 62)
+        _guard(connection, name, "immutable_schema_origin", "immutable_schema_origin", 62, owner)
 
 
 def create_schema(connection, binding, projection):
@@ -354,5 +401,17 @@ def create_schema(connection, binding, projection):
                 "OR DELETE OR TRUNCATE ON {} FOR EACH STATEMENT "
                 "EXECUTE FUNCTION aep.immutable_schema_origin()"
             ).format(sql.Identifier("aep", name))
+        )
+    # Fresh-only postconditions v2; historical migration source stays immutable.
+    for table, columns in (
+        (ledger, ("version",)),
+        (sql.Identifier("aep", CHECKSUMS), ("version", "checksum")),
+        (sql.Identifier("aep", PROVENANCE), ("singleton", "origin")),
+        (sql.Identifier("aep", "local_platforms"), ("original_installation",)),
+    ):
+        connection.execute(
+            sql.SQL("GRANT SELECT ({}) ON {} TO {}").format(
+                sql.SQL(",").join(map(sql.Identifier, columns)), table, runtime
+            )
         )
     verify_schema(connection, binding, projection)

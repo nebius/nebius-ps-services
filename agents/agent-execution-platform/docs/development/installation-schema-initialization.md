@@ -52,15 +52,34 @@ recovery. A local success receipt is never accepted as authority.
 The create transaction checks the migration role and database owner, takes the
 foundation migration advisory lock, requires schema absence, and runs all 53
 canonical application migrations. It writes the exact version/checksum pairs
-and singleton provenance in the same transaction. Runtime roles and PUBLIC
-receive no privileges on these metadata tables; mutation triggers preserve them.
-The operation does not backfill or adopt development databases.
+and singleton provenance in the same transaction. Fresh schema postconditions
+version 2 grant the runtime role SELECT only on ledger `version`, checksum
+`version`/`checksum`, schema-origin `singleton`/`origin`, and platform
+`original_installation`. Existing authentication column grants remain unchanged.
+Runtime receives no table-wide metadata privilege, metadata mutation, DDL or
+grant option; PUBLIC remains excluded. Mutation triggers preserve the records.
+Historical migrations 1–53 are unchanged. Version 1 projections are rejected;
+this operation does not upgrade, backfill or adopt existing databases.
 
 A separate child must read back the exact migration ledger, all checksums and
 provenance, with fixed catalog predicates. The lifecycle then publishes complete
 witness state. Every original-anchor transaction independently repeats the schema
 checks under the foundation lock before taking the platform lock. The existing
 anchor origin grammar remains unchanged.
+
+The private `verify_runtime_original` predicate uses the same schema verifier
+inside the caller's active runtime transaction. Both login and effective identity
+must be the bound runtime role, with no role memberships. A tuple cursor preserves
+the caller's row factory. Existing SQL bounds and foundation-before-platform
+locking protect exact schema, original anchor, recovery generation and journal-pin
+readback. Extra, missing or grantable metadata privileges fail verification.
+Guard functions must belong to the explicit database owner, regardless of caller.
+
+This predicate never connects, changes roles or repairs state. Its caller still
+owns authenticated original inputs, TLS, cancellation, the dependent operation
+and commit. Supplied projections and a successful check grant no permission.
+Mandatory runtime authentication and protected credential integration remain
+unfinished.
 
 ## Limits and evidence
 

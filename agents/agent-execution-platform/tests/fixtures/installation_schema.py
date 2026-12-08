@@ -21,7 +21,7 @@ def synthetic_projection(origin):
             "package_files_sha256": "5" * 64,
             "runtime_lock_sha256": "6" * 64,
             "target_version": 53,
-            "postconditions_version": 1,
+            "postconditions_version": 2,
         },
         "units": [{"version": i, "checksum": digest(str(i).encode())} for i in range(1, 54)],
     }
@@ -34,7 +34,7 @@ def synthetic_capture(release_sha256):
         "files": [],
         "runtime_lock_sha256": "6" * 64,
         "target_version": 53,
-        "postconditions_version": 1,
+        "postconditions_version": 2,
         "units": projection["units"],
     }
     return SimpleNamespace(

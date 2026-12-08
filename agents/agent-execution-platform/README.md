@@ -73,8 +73,10 @@ The private [local binding-key borrower](docs/development/installation-local-key
 authenticates the original profile and immutable Secret identity, exposing a
 short-lived scoped HMAC handle. The key survives bootstrap removal. The protected
 [operator lifecycle](docs/development/installation-local-operators.md) now requires
-this custody and transaction-local original lineage checks. Runtime authentication
-integration remains unfinished.
+this custody and transaction-local original lineage checks. Fresh schema
+postconditions version 2 now permit named runtime metadata reads and a private
+runtime-role original-lineage predicate. Runtime authentication and protected
+credential integration remain unfinished.
 Custodian and recovery-store qualification and combined installation remain
 unfinished; origin admission stays unavailable.
 

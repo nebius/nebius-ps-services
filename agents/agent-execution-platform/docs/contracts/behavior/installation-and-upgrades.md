@@ -281,6 +281,16 @@ After I-01 establishes the coordination lock and approved namespace ownership, `
 
 ## Domain schema ownership
 
+Fresh original application-schema postconditions version 2 add only the named
+runtime SELECT columns needed for exact ledger, checksum, schema-origin and
+platform-origin readback. Historical migrations 1–53 remain unchanged. The shared
+schema verifier rejects missing or excessive grants, grant options, PUBLIC access,
+runtime role memberships and wrong guard ownership. Version 1 projections reject
+without adoption or upgrade. The private runtime predicate takes the foundation
+lock before the platform lock and checks the exact original anchor and journal
+pin in its caller's active transaction. It supplies no original-input authority,
+credential acquisition or runtime authentication admission.
+
 Install/upgrade targets application-schema, knowledge-schema and memory-schema independently, under distinct migration identities/locks/checksum ledgers. One schema distribution may contain all three sets. A data-version-changing release lists all affected domain jobs before serving and retains their separate compatibility evidence; absence of a migration is explicit, not inferred from Application success. Physical cluster backup/PITR remains shared when databases share C-05. Restore cannot reopen a domain before its denial journal and cross-domain dependencies reconcile. No installation or migration is executed by this documentation update.
 
 ## Identity bootstrap and configuration ownership

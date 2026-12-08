@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Add fresh schema postconditions version 2 with named runtime metadata reads and
+  a private transaction-local original schema/anchor/journal-pin predicate.
+  Require the exact runtime login and effective role, preserve caller row factories,
+  and reject privilege drift, role memberships and old projections. Historical
+  migrations 1–53 remain unchanged; no existing database adoption or upgrade is
+  added. Runtime authentication and protected credential integration remain open.
+
 - Require authenticated original installation custody for protected local-operator
   actions and the file-only CLI. Verify schema, original anchor and journal pin
   inside each fixed SQL child transaction; retain actual SQL, HTTP and Argon

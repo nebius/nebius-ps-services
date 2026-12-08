@@ -6159,7 +6159,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=31 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=33 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -7672,6 +7672,117 @@ reviews and lint checks pass. Static contract validation remains separate from
 runtime qualification. Signed fixture payloads and local TLS/storage peers do not
 qualify a released payload, live Kubernetes, independent custody/recovery, public
 opening or whole installation. FEAT-017 remains ready/unassessed; S024 is incomplete.
+
+#### Runtime original-schema readback prerequisite
+
+The next bounded prerequisite makes the existing original schema and anchor
+predicates usable by the restricted application runtime identity. Mandatory
+original credential/key custody and the actual LocalAuthentication constructor
+integration follow separately within the accepted objective. This predicate
+does not open login or confer platform, tenant or administrator permission.
+
+Select fresh-schema postconditions version 2. Keep all 53 historical application
+migrations unchanged. The fresh original-schema producer additionally grants
+named-column SELECT on ledger `version`, checksum `version`/`checksum`, schema
+origin `singleton`/`origin`, and platform `original_installation`. These records
+contain nonsecret provenance; no credential, factor, disclosure or bootstrap
+column becomes readable through this change. Retain the existing runtime
+authentication grants and deny metadata writes, whole-table privileges, grant
+options, PUBLIC access and runtime role memberships. Add no privileged function,
+role switch, metadata copy or separate admission store.
+
+The sidecar producer and schema projection accept only postconditions version 2.
+The authenticated complete-package capture continues to bind the exact creator
+and verifier bytes. Reject old projections and mismatched installed schema
+postconditions before a dependent effect. There is no version-1 fallback,
+backfill, schema adoption or upgrade path in this fresh-only contribution.
+Existing installation succession and upgrade design retains its separate owner.
+
+Use one schema predicate implementation from both installer-owner and runtime
+contexts. Compare trigger function ownership with the explicit binding owner,
+not the caller's current role. Verify every required or forbidden metadata
+column privilege, no SELECT WITH GRANT OPTION, and no whole-table privilege;
+table and column grants are additive. Preserve exact ledger/checksum/origin,
+column, RLS, trigger and PUBLIC-exclusion checks. Runtime membership checks
+prevent another granted role from supplying an alternate privilege path.
+
+A private transaction-local runtime verifier requires an active transaction,
+the checked restricted identity, and both `session_user` and `current_user`
+equal to the bound runtime role. A privileged session using SET ROLE cannot
+masquerade as that runtime login. Use a tuple-row cursor without changing the
+caller's row factory, including on refusal. Apply the existing SQL bounds,
+take the foundation lock, verify schema, then take the platform lock and
+compare the exact original origin, recovery generation and one exact journal
+pin using named columns. The caller retains this transaction through its
+dependent operation and owns commit, cancellation and transport.
+
+The verifier never opens a connection, selects credentials, changes roles,
+creates or repairs records, or mints an admission receipt. Its supplied
+projection is data, not authenticated original authority. The future runtime
+operation owner must derive it from retained originals and use runtime
+credentials without reading the installer's migration password. It must also
+refresh original key and remote lineage at its actual effect boundaries.
+
+Baseline native diagnosis confirms that the migration-53 platform update
+trigger works under the runtime identity through its NEW/OLD records; its
+explicit provenance SELECT belongs to pin insertion. No trigger repair is
+selected. The corrected probe confirms all four direct original/metadata reads
+are denied. Its initial unqualified-ledger query failure is retained as a
+test-owned error, not a product defect or successful complete trial.
+
+Reusing the installer observer unchanged would expose migration credentials.
+A SECURITY DEFINER projection adds privileged execution, while copied metadata
+adds consistency obligations. Named read grants on existing immutable records
+are the smallest selected mechanism. They reveal those nonsecret records to the
+runtime identity; they do not make a compromised runtime credential harmless.
+Revisit the choice only for measured catalog cost or a selected upgrade/recovery
+contract that changes these boundaries.
+
+The design and security review cover original ownership, effective privileges,
+transaction ordering, strict version rejection, bounded work and package
+provenance. PostgreSQL documents additive
+[table and column grants](https://www.postgresql.org/docs/18/sql-grant.html)
+and the [NEW/OLD trigger context](https://www.postgresql.org/docs/18/trigger-definition.html).
+The fixed Python, PostgreSQL and package stack stays unchanged. Cooperative
+advisory locks and targeted catalogs cannot fence arbitrary privileged writers
+or prove a physical database incarnation.
+
+Validate actual runtime-role success and wrong-role refusal, metadata write/DDL
+denial, privilege excess/removal/grant-option drift, PUBLIC grants, old schema
+projections, origin/pin/generation drift and unchanged authoritative rows.
+Require rollback of a dependent marker after a failed guard and exercise the
+foundation-before-platform ordering. SQL-component setup and genuine signed
+producer composition remain distinct. Repeat applicable cases from source and
+an ordinary sdist-built installed wheel; bind inputs, actual import origins,
+package parity and exact resource cleanup. Retain failed trials, run focused
+regressions, code/security review, alignment and static validation.
+
+This prerequisite is implemented and locally verified. The 45 focused unit cases
+pass. The exact union of passing source testcase identities across the retained
+schema, runtime, original-database and genuine producer/operator trials contains
+74 distinct cases. The same 74 cases pass together from an ordinary, noneditable
+sdist-built wheel. The genuine producer case creates the signed original schema
+and then verifies it through the runtime identity; the existing protected local
+operator CLI case still prepares, confirms and preserves original provenance.
+These are local fixture trials, not admission through a production authentication
+constructor or live deployment.
+
+The installed trial binds 1,010 unchanged external fixture inputs and verifies
+three actual product import origins. All 329 installed package files match the
+wheel; its 327 nongenerated source files match the reviewed source. Independent
+post-trial inspection confirms all 641 recorded process identities, 202 owned
+directories, 76 containers and 74 volumes are absent, with Docker visibility
+confirmed. All 53 historical migration units and their inventory remain unchanged.
+
+Retain the failed trials separately: a negative pin test initially reused the
+fixture pin; a retry omitted its private event directory before any product
+criterion ran; an inherited provenance test still expected the newly authorized
+SELECT to fail. Correcting those test or invocation owners and replaying the
+applicable criteria does not erase earlier failures. The source passing set and
+the complete installed replay agree exactly. Focused code/security reviews and
+lint checks pass; static contract checks remain a separate evidence boundary.
+Runtime login, live deployment, recovery and whole installation remain
+unqualified. FEAT-017 stays ready/unassessed and S024 remains incomplete.
 
 <!-- /FEATURE: FEAT-017 -->
 
