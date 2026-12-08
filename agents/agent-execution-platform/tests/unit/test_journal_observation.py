@@ -11,9 +11,10 @@ from tests.unit.test_runtime_journal_transactions import records as records
 
 from ai_support.contracts import canonical_json
 from ai_support.deployment_control.runtime_journal import _JournalOwner
+from ai_support.local_operators import journal
 from ai_support.local_operators.__main__ import main
 from ai_support.local_operators.inputs import LocalOperatorError
-from ai_support.local_operators.journal import LocalJournal, ObjectVersion, digest
+from ai_support.local_operators.journal import ObjectVersion, digest
 from ai_support.local_operators.journal_transactions import JournalTransactions, validate_result
 from ai_support.local_operators.runtime_journal import LocalJournalObserver, LocalJournalPublisher
 
@@ -33,8 +34,7 @@ def test_observer_requires_exact_live_owner_and_disjoint_purpose():
             rejected(owner)
         with pytest.raises(AttributeError):
             owner.purpose = "other"
-    assert not hasattr(LocalJournal, "reconcile_publication")
-    assert not hasattr(LocalJournal, "read_verified_entry")
+    assert not hasattr(journal, "LocalJournal")
 
 
 @pytest.mark.parametrize("action", ["reserve", "settle", "put"])

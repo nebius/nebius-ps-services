@@ -8,20 +8,13 @@ from __future__ import annotations
 
 import hashlib
 import re
-from contextlib import asynccontextmanager, contextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 
-import psycopg
-from psycopg.rows import dict_row
-
 from ai_support.contracts import ContractRegistry, canonical_json, strict_json
-from ai_support.db.binding import validate_binding, validate_connection
-from ai_support.deployment_control.registry import _bounds, _owner
-from ai_support.s3_io import ObjectStoreBinding, _remaining
+from ai_support.s3_io import ObjectStoreBinding
 
-from .custody import LocalCustody
 from .inputs import (
     PROFILE_BYTES,
     LocalOperatorError,
@@ -32,8 +25,7 @@ from .inputs import (
     revision,
     text,
 )
-from .installation import insert_journal_pin, lock_platform, read_platform
-from .journal_storage import RECORD_BYTES, JournalStorage, deadline, opaque, version
+from .journal_storage import RECORD_BYTES, JournalStorage, opaque, version
 
 ZERO = "0" * 64
 _OBSERVED = object()
@@ -517,196 +509,3 @@ class JournalReader:
             record = validate_entry(previous, self.scope, self.binding, sequence - 1)
             require(record["event_sha256"] == value["previous_sha256"])
         return value
-
-
-class LocalJournal(JournalReader):
-    """Separate migration attachment/freeze owner; no runtime observation or publication."""
-
-    def __init__(
-        self,
-        scope,
-        raw_profile,
-        raw_binding,
-        installation_file,
-        custody,
-        *,
-        migration_binding,
-        migration_url,
-    ):
-        require(type(custody) is LocalCustody)
-        self.scope = scope
-        self.binding = JournalBinding.from_profile(raw_profile, scope, raw_binding)
-        self.custody = custody
-        self.locator = InstallationLocator.from_file(
-            installation_file, scope, self.binding, custody
-        )
-        self.db_binding = validate_binding(migration_binding)
-        require(self.db_binding["database_name"] == "application_db")
-        validate_connection(self.db_binding, migration_url, "migration")
-        self.migration_url = migration_url
-        self._unsettled: list[JournalStorage] = []
-
-    def close(self):
-        self._unsettled[:] = [owner for owner in self._unsettled if not owner.close()]
-        return not self._unsettled
-
-    @contextmanager
-    def _transaction(self, end):
-        _remaining(end)
-        context = psycopg.connect(self.migration_url, autocommit=True, connect_timeout=5)
-        try:
-            with context as connection, connection.transaction():
-                original = connection.row_factory
-                try:
-                    _bounds(connection)
-                    _owner(connection, self.db_binding)
-                    connection.row_factory = dict_row
-                    lock_platform(connection, self.scope.key())
-                    anchor = read_platform(connection, self.scope.key(), generation_only=True)
-                    require(
-                        anchor is not None
-                        and anchor["recovery_generation"] == self.scope.recovery_generation
-                    )
-                    yield connection
-                    _remaining(end)
-                finally:
-                    connection.row_factory = original
-        except psycopg.Error:
-            raise LocalOperatorError("Journal transaction rejected") from None
-
-    def _pin_record(self, pin):
-        return {"pin": pin, "installation": self.locator.values()}
-
-    def _db_pin(self, connection, expected=None):
-        return self._algorithms().pin(connection, expected)
-
-    @asynccontextmanager
-    async def _storage(self, expires, end):
-        require(not self._unsettled)
-        _remaining(end)
-        values, locator = self.binding.values(), self.locator.values()
-        async with self.custody.observe(
-            pin_name(self.scope),
-            "initialization.json",
-            expected_uid=locator["pin_uid"],
-            create=None,
-        ) as material:
-            pin_raw = material.reveal()
-            require(digest(pin_raw) == locator["pin_sha256"])
-            pin = validate_pin(pin_raw, self.scope, self.binding)
-        _remaining(end)
-        ref = values["credential_secret_ref"]
-        async with self.custody.observe(
-            ref["secret_name"],
-            ref["key"],
-            expected_uid=values["credential_secret_uid"],
-            create=None,
-        ) as material:
-            ca = protected_read(Path(values["ca_file"]), PROFILE_BYTES)
-            storage = _storage_from_material(self.binding, material, ca)
-            try:
-                self._verified(storage.versioning(expires))
-                genesis_version = ObjectVersion.parse(
-                    locator["genesis_head"], self.binding.head_key(self.scope)
-                )
-                genesis_raw, _ = self._exact(storage, genesis_version, expires)
-                genesis = validate_head(genesis_raw, self.scope, self.binding, pin)
-                require(
-                    genesis["sequence"] == 0
-                    and genesis["revision"] == 1
-                    and genesis["phase"] == "publishing"
-                )
-                _remaining(end)
-                yield storage, pin
-            finally:
-                self._unsettled.append(storage)
-                if storage.close():
-                    self._unsettled.remove(storage)
-
-    async def attach_journal(self, expires):
-        end = deadline(expires)
-        with self._transaction(end):
-            pass
-        async with self._storage(expires, end) as (storage, pin):
-            observed = self._head(storage, pin, expires)
-            record = self._pin_record(pin)
-            with self._transaction(end) as connection:
-                insert_journal_pin(
-                    connection,
-                    self.scope.key(),
-                    self.scope.recovery_generation,
-                    record,
-                    component=True,
-                )
-                self._db_pin(connection, record)
-            return observed
-
-    def _algorithms(self):
-        from .journal_transactions import JournalTransactions
-
-        return JournalTransactions(self.scope, self.binding, self.locator)
-
-    def _claim(self, connection, operation_id, kind, request):
-        return self._algorithms().claim(connection, operation_id, kind, request)
-
-    def _settle(self, operation_id, receipt, end):
-        with self._transaction(end) as connection:
-            self._db_pin(connection)
-            self._algorithms().settle(connection, operation_id, receipt)
-
-    async def freeze_published(self, expected_head, freeze_id, expires):
-        end = deadline(expires)
-        require(type(expected_head) is ObservedHead)
-        text(freeze_id)
-        expected_head.values()
-        operation_id = "freeze-" + digest(canonical_json(freeze_id))
-        with self._transaction(end) as connection:
-            self._db_pin(connection)
-        async with self._storage(expires, end) as (storage, pin):
-            previous = self._head(storage, pin, expires)
-            require(previous.record() == expected_head.record())
-            head = previous.values()
-            require(head["phase"] == "publishing")
-            target = {
-                **head,
-                "revision": revision(head["revision"] + 1),
-                "phase": "frozen",
-                "freeze_id": freeze_id,
-            }
-            with self._transaction(end) as connection:
-                self._db_pin(connection, self._pin_record(pin))
-                require(
-                    self._claim(
-                        connection,
-                        operation_id,
-                        "freeze",
-                        {"head": target, "predecessor": previous.record()},
-                    )
-                )
-            result = storage.put(
-                self.binding.head_key(self.scope),
-                canonical_json(target),
-                expires,
-                etag=previous.etag,
-            )
-            if result.state == "conflict" and result.local_quiescent:
-                return PublicationObservation("conflict", True, operation_id)
-            if result.state != "verified" or not result.local_quiescent:
-                return PublicationObservation("unknown", result.local_quiescent, operation_id)
-            observed = self._head(storage, pin, expires)
-            require(
-                observed.values() == target
-                and observed.object_version.version_id == result.version_id
-            )
-            self._settle(
-                operation_id,
-                {
-                    "scope": full_scope(self.scope),
-                    "freeze_id": freeze_id,
-                    "observed_head": observed.record(),
-                },
-                end,
-            )
-            return FrozenPublishedPrefix(
-                canonical_json(full_scope(self.scope)), freeze_id, observed
-            )

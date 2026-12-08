@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Require retained original migration custody for journal attachment and freeze.
+  Permit reconstruction only of the original secondary SQL pin, preserving exact
+  anchor/schema and completed witnesses. Freeze requires the existing pin and
+  binds one conditional head write and settlement to an acknowledged reservation.
+  Replace raw constructors and CLI selectors with a dedicated protected manifest;
+  share finite cleanup mechanics while keeping runtime/migration authority separate.
+  Preserve cancellation after delayed retained CLI cleanup completes.
 - Require retained original runtime custody for exact journal reads and
   observation-only reconciliation. Use a dedicated protected manifest, closed
   read-only SQL actions and a separate observer facade. Recheck custody after
@@ -12,7 +19,7 @@
   dedicated protected manifest, fixed original-checked SQL children and separate
   freshness checks for entry creation, head CAS and settlement. Join actual
   storage work through cancellation; preserve exact reservations and unknown
-  outcomes without resend. Migration journal admission and recovery remain open.
+  outcomes without resend. Recovery and provider qualification remain open.
 - Require original runtime and key custody for private local authentication.
   Replace the raw-key/pool constructor with a bounded async context and fixed
   runtime-only transaction child. Preserve challenge binding, atomic factor

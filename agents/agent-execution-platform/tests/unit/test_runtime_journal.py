@@ -8,9 +8,9 @@ from types import SimpleNamespace
 import pytest
 
 from ai_support.deployment_control.runtime_journal import _JournalOwner
+from ai_support.local_operators import journal
 from ai_support.local_operators.__main__ import main
 from ai_support.local_operators.inputs import LocalOperatorError
-from ai_support.local_operators.journal import LocalJournal
 from ai_support.local_operators.runtime_journal import LocalJournalPublisher
 
 
@@ -18,9 +18,7 @@ def test_facade_requires_exact_live_original_owner():
     for value in (None, object(), SimpleNamespace(local=lambda: None)):
         with pytest.raises(LocalOperatorError):
             LocalJournalPublisher(value)
-    with pytest.raises(TypeError):
-        LocalJournal(None, None, None, None, None, pool=object())
-    assert not hasattr(LocalJournal, "publish_next")
+    assert not hasattr(journal, "LocalJournal")
 
 
 @pytest.mark.parametrize(

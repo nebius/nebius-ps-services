@@ -136,7 +136,7 @@ async def _review_original_lineage(
 
 
 @asynccontextmanager
-async def _borrow_original_lineage(
+async def _borrow_original_custody(
     *,
     environment_root: Path,
     private_directory: Path,
@@ -205,9 +205,9 @@ async def _borrow_original_lineage(
             sql_directory = private_directory / "sql"
             sql_directory.mkdir(mode=0o700)
             session.owners.sql = _sql_owner(sql_directory)
-            observed = await session.observe()
+            await session.observe_external()
             try:
-                yield session, observed
+                yield session
             except BaseException as error:
                 consumer_error = error
                 raise
@@ -239,6 +239,33 @@ async def _borrow_original_lineage(
             raise
         _custody(error)
         raise InstallationObservationError() from None
+
+
+@asynccontextmanager
+async def _borrow_original_lineage(**arguments):
+    """Strict observation: authenticated custody alone cannot admit a consumer."""
+    async with _borrow_original_custody(**arguments) as session:
+        try:
+            observed = await session.observe_database()
+        except (
+            asyncio.CancelledError,
+            InstallationDatabaseCleanupPending,
+            InstallationJournalCleanupPending,
+            *_CUSTODY,
+        ):
+            raise
+        except (
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+            OSError,
+            RuntimeError,
+            RecursionError,
+        ) as error:
+            _custody(error)
+            raise InstallationObservationError() from None
+        yield session, observed
 
 
 async def observe_original_installation(

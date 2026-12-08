@@ -191,7 +191,7 @@ packages with identical case identities and unchanged frozen inputs. Genuine
 cases cover the CLI entry point, custody drift, lost SQL/storage replies and
 actual SQL/storage cancellation; return-boundary and independent post-run audits
 confirm cleanup. This local evidence does not qualify a provider or complete the
-installation. Migration journal admission and recovery opening remain unfinished.
+installation. Recovery opening and provider qualification remain unfinished.
 
 The same retained-original custody now owns journal reading and reconciliation.
 Separate observation-purpose owners allow only read-only SQL and storage GETs;
@@ -204,9 +204,25 @@ post-GET custody drift and actual SQL/SDK cancellation. All nine harness files
 were bound before the trials and remain unchanged. Independent metadata audits
 cover 63,020 events and 22 return boundaries per mode, with no unresolved owned
 resources; numeric PID reuse is distinguished by process birth identity. This
-qualifies the local observer and affected regressions. Migration attachment and
-freeze still need original admission; provider, recovery and complete-slice
-qualification remain open.
+qualifies the local observer and affected regressions. Provider, recovery and
+complete-slice qualification remain open.
+
+The [migration journal owner](installation-migration-journal.md) now supplies
+retained-original attachment/freeze, fixed migration SQL children and a dedicated
+protected CLI manifest. Only attachment can reconstruct an absent secondary pin
+under the exact original anchor/schema; freeze requires the pin and binds its
+single conditional head write to an acknowledged reservation. Shared cleanup
+mechanics preserve separate role authority and actual worker ownership. All 259
+component/protocol cases and 23 genuine producer cases pass in source and ordinary
+installed packages, with the same 282 identities and unchanged frozen inputs.
+The 13 new cases cover exact attachment/reconstruction, foreign-state refusal,
+freeze, lost replies, drift and actual SQL/SDK cancellation. Independent audits
+bind 109,367 events and require all 21 relevant return-boundary cases per mode;
+no original owned resources remain. Numeric PID reuse is independently identified,
+and the earlier preliminary test-oracle failure remains retained. Installed
+imports and complete package byte/mode inventories match. This establishes local
+migration-interface qualification; provider, recovery and complete-slice
+acceptance remain open.
 
 One affected native API/PostgreSQL criterion now verifies saved capability
 revision and exact replay, including all five edited fields, preservation of other

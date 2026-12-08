@@ -128,7 +128,8 @@ class _DatabaseLineage:
             current = record.read()
             require(current is not None and current.phase == "complete")
 
-    async def observe(self):
+    async def observe_external(self):
+        """Open concrete custody and verify terminal originals; no SQL admission."""
         journal = self.journal
         await journal.target_observation()
         self.before_effect()
@@ -140,12 +141,20 @@ class _DatabaseLineage:
         await journal.threaded(journal.record.ready)
         await journal.threaded(self.completed)
         await self.readback()
+
+    async def observe_database(self):
+        """Strict existing original anchor and pin; never repair secondary state."""
+        journal = self.journal
         observed = await journal.threaded(self.observe_sql)
         require(observed.state == "present" and observed.implementation == "binary")
         require(type(observed.libpq_version) is int and 180000 <= observed.libpq_version < 190000)
         await self.readback()
         await journal.threaded(self.completed)
         return observed
+
+    async def observe(self):
+        await self.observe_external()
+        return await self.observe_database()
 
     def _run_sql(self, mode, *, schema):
         self.before_effect()

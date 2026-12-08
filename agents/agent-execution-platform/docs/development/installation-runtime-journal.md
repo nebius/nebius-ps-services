@@ -18,7 +18,7 @@ The closed manifest has format
 structural references as the
 [original operator manifest](installation-local-operators.md), with its distinct
 format. Supply a fresh empty private operation directory. The UTC expiry bounds
-the complete original admission to at most 420 seconds. A publication window of
+the whole context to at most 420 seconds. A publication window of
 at most 60 seconds starts after admission and remains bounded by original and
 target expiry. There is no action command file or caller-selected SQL.
 
@@ -35,8 +35,8 @@ Library callers enter
 `ai_support.deployment_control.runtime_journal.original_runtime_journal` with
 the corresponding protected input carriers and call `await publisher.publish_next()`.
 Each context admits one action. `LocalJournalPublisher` accepts only its concrete
-live original owner. The migration `LocalJournal` cannot publish and has no
-runtime-pool constructor. Former runtime database, profile, binding, locator and
+live original owner. Separate concrete migration journal owners cannot publish;
+the former raw `LocalJournal` constructor is removed. Runtime database, profile, binding, locator and
 command-file flags are rejected; there are no compatibility aliases.
 
 The publication protocol is finite:
@@ -116,8 +116,12 @@ newer head is refused. A verified observation never settles a pending SQL row,
 acknowledges an outbox entry, retries a PUT or authorizes recovery. A lost reply
 may therefore be externally verified while its reservation remains pending.
 
-Migration attachment and freeze retain their separate private interface and
-remaining original-admission gap. Component fixtures test
+Migration attachment and freeze use separate authenticated original owners and
+a dedicated protected manifest. Attachment may reconstruct only a missing
+secondary pin; freeze requires that pin already exists and derives one head CAS
+from an acknowledged freeze reservation. See the
+[migration journal guide](installation-migration-journal.md) for its commands and
+observation-only treatment of uncertain outcomes. Component fixtures test
 the shared algorithms without conferring original authority. Genuine producer,
 wire-fault, cancellation and ordinary installed-package trials establish only
 their recorded local proof boundaries. They do not qualify a cloud provider,

@@ -6159,7 +6159,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=43 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=45 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -8217,6 +8217,125 @@ This is local fixture and package evidence, not provider, published-release,
 public-authentication, recovery-opening or complete installation qualification.
 Migration journal original admission and recovery composition remain unfinished;
 FEAT-017, S024 and the full accepted 190-slice objective remain open.
+
+#### Selected original-bound migration journal attachment and freeze
+
+Select separate concrete migration journal admission for attachment and freeze.
+Authenticate retained signed originals/schema, exact locator, pin UID/body and
+external genesis, target/repository observations and completed original witnesses.
+Factor their custody lifetime from strict SQL admission without exposing a public
+bypass. Ordinary original/runtime observation and freeze still require the exact
+SQL pin. Only attachment may admit its absence, with exact original anchor and
+schema already present. Never recreate or adopt an absent or foreign anchor.
+
+A dedicated fixed migration child checks migration identity, signed schema and
+exact original anchor/generation in each bounded transaction under the existing
+schema/platform locks. Inspect all pins for the deployment/environment; a foreign
+generation is not missing state. Attachment inserts only the exact original
+secondary pin when none exist, then verifies it before commit. Independently
+read back the pin before returning. No anchor, schema, remote object or witness
+creation belongs to attachment. An uncertain reply remains unresolved; later
+attachment may verify and reuse an exact existing immutable pin.
+
+Keep finite thread joining, freshness and cleanup in one neutral private owner.
+Concrete runtime and migration owners fix their own credentials, child and closed
+actions; no caller callbacks or role selectors. Exact facades enforce purpose.
+Each context exposes one action, at most 60 seconds within the existing
+420-second total lifetime; attachment includes SQL admission in its action window.
+Attachment cannot PUT. Freeze admits only its
+exact conditional head write. Actual workers and owners remain retained through
+cancellation or unresolved cleanup; no result precedes confirmed local cleanup.
+
+Freeze takes the exact observed head and freeze ID, requires publishing phase,
+and reserves the exact predecessor/target request with a fixed freeze-only SQL
+action. Only an acknowledged new reservation permits one If-Match head PUT.
+Refresh originals and credential custody before effects and settlement, verify
+exact target/version and receipt, and bind settlement to that same reservation.
+An uncertain claim or write never permits blind resend. The existing original
+observer can verify the target without settling or granting recovery authority.
+No transaction spans remote storage I/O. Fresh observations detect drift without
+atomically fencing remote changes. FrozenPublishedPrefix remains a published
+prefix, with no completeness or recovery-opening claim.
+
+Replace raw migration journal constructors and CLI selectors with one dedicated
+protected manifest, aep.original-local-journal-migration-inputs.v1. Attach and
+freeze accept installation-inputs and closed command files only. Freeze never
+implicitly attaches. Preserve runtime manifests and authority separately; retain
+component adapters only in tests and add no compatibility aliases.
+
+The Python/PostgreSQL/S3 stack, schema and grants remain fixed. Current
+[Nebius S3 compatibility](https://docs.nebius.com/object-storage/interfaces/s3-api-compatibility)
+requires opaque ETags and documents non-atomic filesystem-bucket conditions;
+regular versioned buckets remain required. Local MinIO results do not qualify
+Nebius. Design review covered authority, derived-state reconstruction, SQL
+invariants, unknown outcomes, secrets and bounded cleanup. Keeping raw callers
+or CLI-only validation leaves an admission bypass; relaxing general observation
+weakens runtime/freeze; duplicating cleanup multiplies cancellation paths.
+
+Required proof includes exact reuse and narrowly declared missing-pin repair
+from genuine product-created originals, refusal of absent/foreign anchors or
+foreign pins, actual freeze CLI after runtime publication, missing-pin freeze
+refusal, lost reservation/head responses without resend, and actual SQL/SDK
+cancellation. Capture complete relevant SQL/object/original state and actual
+resource quiescence before fixture cleanup. Retain failed/intervened evidence;
+compare exact frozen source and ordinary installed case identities, imports,
+bytes/modes and independent resource audits. This selected contribution has the
+bounded local delivery below; FEAT-017/S024 and the full 190-slice objective remain
+incomplete.
+
+#### Partial local delivery: original-bound migration journal
+
+Retained-original attachment and freeze, fixed migration SQL children, exact
+purpose facades and the dedicated protected CLI manifest are implemented.
+Attachment admits only an absent secondary pin under the exact original anchor,
+schema and completed witnesses. It inserts or reuses that pin and independently
+reads it back. Freeze requires the pin and permits one conditional head write
+only after an acknowledged new reservation, with settlement bound to that request.
+Shared finite cleanup mechanics preserve distinct runtime/migration authority.
+The CLI propagates cancellation after retained cleanup even when a late cleanup
+exception arrives. Raw production constructors and former selectors are removed.
+
+All 259 focused component/protocol cases and 23 genuine producer cases pass in
+source and ordinary installed packages, with the same 282 testcase identities
+and no failures, errors or skips. Thirteen new genuine cases cover attachment
+reuse, declared missing-pin reconstruction/replay, absent/foreign-anchor and
+foreign-pin refusal, the actual freeze CLI, missing migration custody without
+runtime fallback, missing-pin freeze refusal, lost attachment/reservation/
+settlement replies, lost-head-reply observation without resend or settlement,
+post-reservation migration-custody drift, actual SQL wait cancellation and actual
+SDK freeze cancellation. Ten observation, publication and original-operator
+regressions also pass. Fixture faults follow genuine product-produced checkpoints;
+fixture writers close before dispatch, and complete SQL/object/original state
+is independently checked before teardown. Component adapters retain weaker
+admission and make no original-authority claim.
+
+Ordinary distributions match 346 nongenerated application and 23 deployment
+package files plus 402 packaged test-source files. Only the expected generated
+Git commit field differs in wheels built through source distributions. Post-run
+checks verify unchanged complete inventories, bytes and modes for 380 source
+package inputs, 969 source fixtures and 1,122 external installed fixtures;
+348 installed application and 24 deployment files match their wheels. All product
+imports resolve within the noneditable environment before and after each group.
+Nine harness files were bound before every final trial and retain exact hashes,
+modes and timestamps afterward.
+
+Independent source and installed resource audits each bind 109,367 events,
+1,447 directories, 30 container identities and 24 database volumes/owner labels.
+They require per-case return evidence for all 21 relevant cases, with 38 total
+return-boundary records. Source/installed observations cover 11,299/11,300 process
+identities, 2,722/2,721 process groups and 149/148 listener ports. All original
+resources are absent with no unresolved holds or retained attempt directories;
+two/five numerical PIDs respectively were distinguished as later processes by
+birth time. Return checks precede fallback cleanup, fixture teardown and event-loop
+shutdown. The auditors perform no cleanup. A separate cleanup-only audit covers
+the earlier preliminary trial; its freeze failure remains retained and was
+caused by a four-field test-oracle unpacking error, corrected before final trials.
+No product fix is claimed for that test defect.
+
+This qualifies the local original-bound migration interface and affected
+regressions. Provider conditional-write/retention, complete recovery, public
+opening, published release and whole installation qualification remain open.
+FEAT-017 stays ready/unassessed; S024 and the full 190-slice objective are incomplete.
 
 <!-- /FEATURE: FEAT-017 -->
 

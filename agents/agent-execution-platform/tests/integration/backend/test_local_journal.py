@@ -17,12 +17,13 @@ import psycopg
 import pytest
 from psycopg import sql
 from psycopg.types.json import Jsonb
+from tests.fixtures.component_journal import ComponentMigrationJournal
 from tests.fixtures.foundation import DatabaseFixture, protected_file
 from tests.fixtures.local_journal import JournalWorld, expires
 
 from ai_support.contracts import canonical_json
 from ai_support.db.migrate import migrate
-from ai_support.local_operators.journal import FrozenPublishedPrefix, LocalJournal, pin_name
+from ai_support.local_operators.journal import FrozenPublishedPrefix, pin_name
 from ai_support.local_operators.journal_storage import JournalStorage
 from ai_support.s3_io import ObjectStoreBinding
 
@@ -283,7 +284,7 @@ def test_append_snapshot_loses_to_actual_product_freeze(world):
             from ai_support.login_credentials import KubernetesCredentialResolver
 
             resolver = KubernetesCredentialResolver(world.base.runtime)
-            owner = LocalJournal(
+            owner = ComponentMigrationJournal(
                 world.scope,
                 world.profile,
                 world.binding_raw,
@@ -534,7 +535,7 @@ def test_concurrent_attachments_cannot_choose_a_different_original_pin(world):
 
     def attach(locator):
         resolver = KubernetesCredentialResolver(world.base.runtime)
-        owner = LocalJournal(
+        owner = ComponentMigrationJournal(
             world.scope,
             world.profile,
             world.binding_raw,

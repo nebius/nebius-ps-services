@@ -204,3 +204,8 @@ def load_journal_publication_inputs(path: Path):
 def load_journal_observation_inputs(path: Path):
     """Protected runtime observation inputs; no migration credentials or selectors."""
     return _load_inputs(path, "aep.original-local-journal-observation-inputs.v1")
+
+
+def load_journal_migration_inputs(path: Path):
+    """Protected original attachment/freeze inputs; migration custody is mandatory."""
+    return _load_inputs(path, "aep.original-local-journal-migration-inputs.v1")

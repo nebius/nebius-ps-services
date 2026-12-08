@@ -17,6 +17,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from tests.fixtures.component_journal import ComponentMigrationJournal
 from tests.fixtures.component_operators import ComponentEnrollment, ComponentOperators
 from tests.fixtures.installation_issuer import digest
 from tests.fixtures.installation_journal import initializer_process, journal_fixture
@@ -38,7 +39,7 @@ from ai_support.deployment_control.installation_journal import (
     initialize_installation_journal,
 )
 from ai_support.local_operators.custody import LocalCustody
-from ai_support.local_operators.journal import InstallationLocator, LocalJournal
+from ai_support.local_operators.journal import InstallationLocator
 from ai_support.login_credentials import KubernetesCredentialResolver
 
 pytestmark = pytest.mark.local_network
@@ -536,7 +537,7 @@ def test_unchanged_sql_attachment_consumes_only_product_created_originals(trial,
             result = runner.run(execute(trial.arguments(root)))
             trial.observed_journal(root, result)
             assert sql_snapshot(database, trial.scope) == before
-            journal = LocalJournal(
+            journal = ComponentMigrationJournal(
                 trial.scope,
                 trial.profile,
                 trial.binding_raw,

@@ -287,7 +287,7 @@ Enabled versioning and non-null object versions are required separately.
 
 The existing file-only CLI adds these finite actions:
 
-- `journal-attach`: protected migration identity; verify pin, genesis and current
+- `journal-attach`: authenticated original migration owner; verify pin, genesis and current
   head, then record only a secondary immutable database association.
 - `journal-publish`: authenticated retained original runtime owner; reserve one exact
   source entry, publish it create-only and advance the head with its observed
@@ -295,7 +295,7 @@ The existing file-only CLI adds these finite actions:
   matching outbox row.
 - `journal-reconcile`: authenticated original runtime observation of one retained operation;
   no PUT resend or database settlement is hidden in recovery.
-- `journal-freeze`: protected migration identity and exact expected observed
+- `journal-freeze`: authenticated original migration owner and exact expected observed
   head; conditionally freeze that published prefix with a unique freeze ID.
 - `journal-read`: authenticated original runtime exact-version entry read; one predecessor check
   does not claim whole-prefix verification.
@@ -317,14 +317,19 @@ uses read-only SQL transactions, refreshes custody after reads and admits one
 action per context. It cannot publish, settle or freeze. Former raw selectors are
 rejected without compatibility aliases.
 
-`journal-attach` and `journal-freeze` require `--journal-binding-file` and
-`--journal-installation-file`, along with the existing profile, recovery,
-Kubernetes-runtime, database-binding, database and command files. They reject
-factor/output/key inputs and use the checked migration identity. Their retained
-original-admission composition remains unfinished. There is no role fallback.
-These commands include an explicit aware UTC deadline at most 60 seconds
-from dispatch; waits and transactions recheck it. This is a finite private
-operation bound, not a public HTTP or measured capacity guarantee.
+`journal-attach` and `journal-freeze` require `--installation-inputs-file` using
+`aep.original-local-journal-migration-inputs.v1`, plus a protected `--command-file`.
+Attachment commands contain `{}`; freeze commands contain only `expected_head`
+and `freeze_id`. The owner loads the fixed protected migration password, with no
+runtime fallback, binding-key or bootstrap requirement. Former raw selectors are
+removed without aliases. Only attachment can rebuild a missing secondary SQL pin
+under the exact original anchor/schema; freeze requires the pin already exists.
+The manifest bounds the whole context to at most 420 seconds. The action window
+is at most 60 seconds inside that expiry and remaining target lifetime;
+attachment's window includes its dedicated SQL admission. Waits and transactions
+recheck these bounds. See [migration journal operations](installation-migration-journal.md).
+This is a finite private operation bound, not measured capacity or a public HTTP
+guarantee.
 
 Migration 28 preserves audit rows and adds secondary pins plus immutable dispatch
 identities and publication receipts. A pending dispatch is never automatically

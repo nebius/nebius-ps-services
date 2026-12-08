@@ -7,22 +7,16 @@ import json
 import signal
 import sys
 from contextlib import suppress
-from datetime import datetime
 from pathlib import Path
 from time import monotonic
 
 import psycopg
 
 from ai_support.contracts import strict_json
-from ai_support.login_credentials import KubernetesCredentialResolver, KubernetesRuntime
-from ai_support.login_freshness import load_recovery_generation
 
-from .custody import LocalCustody
 from .inputs import (
     FACTOR_BYTES,
-    PROFILE_BYTES,
     LocalOperatorError,
-    RuntimeScope,
     closed,
     output_preflight,
     protected_read,
@@ -171,9 +165,11 @@ async def _retain_operator_cleanup(original, witness):
             cancellation = cancellation or error
         except Exception:
             break
-    cleanup.result()
-    if cancellation is not None:
-        raise cancellation
+    try:
+        cleanup.result()
+    finally:
+        if cancellation is not None:
+            raise cancellation
 
 
 async def _journal_publish(args):
@@ -197,50 +193,25 @@ async def _journal_publish(args):
 
 
 async def _journal_execute(args):
-    from .journal import FrozenPublishedPrefix, LocalJournal, PublicationObservation
-    from .journal_storage import deadline
+    from ai_support.deployment_control.migration_journal import (
+        original_journal_attachment,
+        original_journal_freeze,
+    )
 
-    common = {"deployment_id", "environment_id", "deadline"}
-    extra = {
-        "journal-attach": set(),
-        "journal-freeze": {"expected_head", "freeze_id"},
-    }
-    require(args.factor_file is None and args.output_file is None)
-    require(args.journal_binding_file is not None and args.journal_installation_file is not None)
-    command = closed(protected_read(Path(args.command_file)), common | extra[args.action])
-    expires = datetime.fromisoformat(command["deadline"])
-    deadline(expires)
-    profile = protected_read(Path(args.profile_file), PROFILE_BYTES)
-    scope = RuntimeScope.from_profile(
-        profile,
-        command["deployment_id"],
-        command["environment_id"],
-        load_recovery_generation(Path(args.recovery_generation_file)),
-    )
-    runtime = closed(
-        protected_read(Path(args.kubernetes_runtime_file)),
-        {"api_origin", "namespace", "ca_file", "token_file"},
-    )
-    resolver = KubernetesCredentialResolver(KubernetesRuntime(**runtime))
-    owner = None
+    from .journal import FrozenPublishedPrefix, PublicationObservation
+    from .original_inputs import load_journal_migration_inputs
+
+    fields = set() if args.action == "journal-attach" else {"expected_head", "freeze_id"}
+    command = closed(protected_read(Path(args.command_file)), fields)
+    arguments = load_journal_migration_inputs(Path(args.installation_inputs_file))
     try:
-        binding = strict_json(protected_read(Path(args.binding_file)))
-        url = protected_read(Path(args.database_file)).decode("utf-8")
-        owner = LocalJournal(
-            scope,
-            profile,
-            protected_read(Path(args.journal_binding_file)),
-            Path(args.journal_installation_file),
-            LocalCustody(resolver),
-            migration_binding=binding,
-            migration_url=url,
-        )
         if args.action == "journal-attach":
-            return (await owner.attach_journal(expires)).record()
+            async with original_journal_attachment(**arguments) as owner:
+                result = await owner.attach_journal()
+            return result.record()
         require(args.action == "journal-freeze")
-        observed = await owner.attach_journal(expires)
-        require(observed.record() == command["expected_head"])
-        result = await owner.freeze_published(observed, command["freeze_id"], expires)
+        async with original_journal_freeze(**arguments) as owner:
+            result = await owner.freeze_published(command["expected_head"], command["freeze_id"])
         if type(result) is FrozenPublishedPrefix:
             return {
                 "scope": strict_json(result.scope),
@@ -255,23 +226,8 @@ async def _journal_execute(args):
             "receipt": None if result.receipt is None else strict_json(result.receipt),
         }
     finally:
-        original = sys.exception()
-        cleanup = asyncio.create_task(_journal_cleanup(owner, resolver))
-        cancellation = None
-        while not cleanup.done():
-            try:
-                await asyncio.shield(cleanup)
-            except asyncio.CancelledError as error:
-                cancellation = cancellation or error
-            except Exception:
-                break
-        try:
-            cleanup.result()
-        except Exception:
-            if original is None and cancellation is None:
-                raise
-        if cancellation is not None and original is None:
-            raise cancellation
+        arguments["cancel_event"].set()
+        await _retain_operator_cleanup(sys.exception(), arguments["witness"])
 
 
 async def _journal_observe(args):
@@ -301,31 +257,6 @@ async def _journal_observe(args):
     finally:
         arguments["cancel_event"].set()
         await _retain_operator_cleanup(sys.exception(), arguments["witness"])
-
-
-async def _journal_cleanup(owner, resolver):
-    """Keep exact child ownership until observed reap; never resume product work."""
-    failed = False
-    try:
-        await resolver.close()
-    except Exception:
-        failed = True
-    pending = False
-    while owner is not None:
-        try:
-            if owner.close():
-                break
-        except Exception:
-            # An exception is not positive child quiescence.
-            pass
-        if not pending:
-            pending = True
-            # A closed diagnostic stream cannot discard the child owner.
-            with suppress(OSError, ValueError):
-                print("Local journal cleanup pending; result withheld.", file=sys.stderr)
-        await asyncio.sleep(0.1)
-    if failed or pending:
-        raise LocalOperatorError("Local journal cleanup did not complete normally") from None
 
 
 async def _journal_command(args):
@@ -400,20 +331,12 @@ def main(argv=None):
         command.add_argument("--command-file", required=True, help="Protected action input")
     for action in ("journal-attach", "journal-freeze"):
         command = actions.add_parser(action)
-        for name in (
-            "binding",
-            "database",
-            "profile",
-            "recovery-generation",
-            "kubernetes-runtime",
-            "command",
-            "journal-binding",
-            "journal-installation",
-        ):
-            command.add_argument(
-                "--" + name + "-file", required=True, help="Protected owner-only journal input"
-            )
-        command.set_defaults(factor_file=None, output_file=None)
+        command.add_argument(
+            "--installation-inputs-file",
+            required=True,
+            help="Protected original migration journal input manifest",
+        )
+        command.add_argument("--command-file", required=True, help="Protected action input")
     args = parser.parse_args(argv)
     try:
         result = asyncio.run(_journal_command(args))
