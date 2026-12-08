@@ -18,6 +18,11 @@ The application design is in
 
 ## Development status
 
+The pure [denial planner](docs/development/installation-denial-reconciliation.md)
+reconciles exact supplied journal history with a closed destination snapshot.
+It proposes only restrictive changes, preserves stronger denials and retains
+missing subjects and tombstones. Plans grant no database or recovery authority.
+
 The private [observed denial command](docs/development/installation-observed-denials.md)
 derives restrictions from the exact journal entries verified against an original
 sealed source. It prepares output within the finite observation lifetime and

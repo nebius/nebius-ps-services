@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Add pure bounded denial reconciliation against a closed nonsecret destination
+  snapshot. Preserve stronger restrictions, disable stale restored authority,
+  retain missing subjects and unrepresentable tombstones, and support repeated
+  planning after proposed changes. Explicit structural budgets permit valid
+  large snapshots/plans while existing JSON consumers keep their default limit.
+  No destination authentication, SQL application or recovery authority is added.
 - Add protected `journal-derive-denials` to derive unapplied restrictions from
   the same exact entries verified against an original sealed source. Join
   reduction and output serialization within the finite owner, recheck final

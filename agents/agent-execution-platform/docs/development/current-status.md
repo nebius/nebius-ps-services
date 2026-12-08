@@ -5,6 +5,19 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
+## Pure destination denial reconciliation — 2026-12-08
+
+The [denial planner](installation-denial-reconciliation.md) now joins a validated
+supplied frozen chain to a closed nonsecret destination snapshot. It proposes
+monotonic changes and reports missing subjects and restrictions needing a future
+destination representation. It never changes active identity or enables an account.
+The same 312 cases pass from source and ordinary installed wheels: 104 planner,
+15 decoder-budget and 193 affected regression cases. Exact case identities,
+import origins and frozen source/package/fixture/harness checks pass. Large valid
+snapshots/results and repeat planning after all proposed changes are covered.
+Destination admission, persistent application, successor handoff and the full
+accepted 190-slice objective remain unfinished.
+
 ## Original-bound observed denial derivation — 2026-12-08
 
 The [observed denial command](installation-observed-denials.md) now composes

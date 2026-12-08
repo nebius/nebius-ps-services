@@ -1399,8 +1399,8 @@
     },
     {
       "active": "contracts/behavior/local-operator-journal.md",
-      "origin": "Selected private journal contract with locally qualified original-bound publication, observation, migration attachment, mutation sealing, freeze, prefix verification, sealed-source joins, pure denial derivation and original-bound observed derivation. Source and ordinary installed qualification pass. Provider, applied replay, recovery and whole-installation qualification remain pending.",
-      "active_sha256": "1189fadeb5691f2e98e791e3ef289ef6ea949cd27db7c9386613fa1bc2bef4f4"
+      "origin": "Selected private journal contract with locally qualified original-bound publication, observation, migration attachment, mutation sealing, freeze, prefix verification, sealed-source joins, denial derivation and pure destination reconciliation. Source and ordinary installed component qualification pass. Destination admission, applied replay, provider, recovery and whole-installation qualification remain pending.",
+      "active_sha256": "c60b686db1834e379a2b9c031214e51e75d63b117290a2e1209c43916f299334"
     },
     {
       "active": "contracts/behavior/repository-workspaces.md",
@@ -1634,7 +1634,7 @@
     ]
   },
   "canonical_pair": {
-    "docs/design.md": "c7760451a9ea7731b9d4ac1a6b06ee2d3bad2af02115dbe87d36db1f14657ce7",
+    "docs/design.md": "8d1f052e7f593d9b12f25792032cd1a549be94b4aef7a10bea6e6c58546277c9",
     "docs/requirements.md": "005fb8be49aa518bc9dacb0ffab324392630d7dc9a81beb2d5a6e4369701c9b2"
   }
 }

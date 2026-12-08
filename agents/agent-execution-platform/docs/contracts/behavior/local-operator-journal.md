@@ -487,6 +487,63 @@ progress, successor generation and old-writer exclusion remain unfinished owners
 Original mutation-seal
 guards are unchanged; this reducer cannot manufacture an ObservedHead proof.
 
+## Pure destination denial reconciliation
+
+`local_operators.reconciliation.plan_denials` composes the pure reducer with a
+supplied nonsecret destination snapshot. It takes the same exact chain arguments
+as `derive_denials`, plus `destination`, `max_subjects`, `max_destination_bytes`
+and `max_output_bytes`. It accepts no report/projection instead of the chain.
+There is no I/O, destination authentication, SQL, application or opening operation.
+
+The closed canonical `aep.local-journal-destination-snapshot.v1` document contains
+full scope, completed_enrollment, operators and enrollments. Operator rows have
+operator_id, revision, enabled and active_enrollment. Enrollment rows have
+enrollment_id, operator_id, recovery_generation, profile_sha256, state,
+disclosure_claimed, last_counter, consumed_slots, bootstrap_id and bootstrap_uid.
+Use existing five states and -1 unused-counter sentinel. No credentials, usernames,
+custody material or sessions are accepted. This is not a complete database export.
+
+Require closed shapes, canonical bytes, strict types/ranges, unique identities
+and slots, exact scope/generation/profile, paired bootstrap fields and cross-row
+ownership. An enabled account references its own confirmed enrollment. Disclosure
+requires custodied, confirmed or abandoned state. Preserve consumed-slot order.
+Entry limits remain 0..4096 and 1..16 MiB. Destination bytes are 1..16 MiB;
+max_subjects is 0..16384 over the union of operator IDs, enrollment IDs and bootstrap
+IDs across both views, counted by category. Secret UIDs are independently injective,
+not a second subject count. Output is bounded to 1..64 MiB. Validate limits before
+traversal and return no partial plan. Shared strict JSON decoding uses explicit
+schema-derived node budgets: `32 * max_subjects + 64` for snapshots and
+`128 * 16384 + 256` for plan decoding. Other callers retain 100000 nodes; depth 32,
+duplicate-member, finite-number and canonical-number checks remain unchanged.
+
+Reject cross-operator enrollment links and bootstrap ID/UID/enrollment/operator
+rebinding. An enabled equal-revision identity must agree with a commitment observed
+at that revision, including historical commitments. Disabled rows claim no current
+authority and may retain a different active identity after a prior denial plan.
+A later revision alone is not an identity contradiction. Preserve higher revisions
+and existing disablement. Propose disable when the existing revision is below the
+observed floor, at/below a disable floor, or uses a permanently tombstoned enrollment.
+Never enable, change active_enrollment or manufacture confirmation/identity/factors.
+
+Keep the higher TOTP counter and the original slot array, appending missing
+observed slots sorted. Accumulate disclosure only in a representable state;
+prepared/unknown disclosures remain explicit representation requirements.
+Retain abandonment/predecessor tombstones without inventing a revoked SQL state.
+Missing subjects keep their complete restrictions. Preserve existing abandonment
+and stronger denials. completed_enrollment can only move false to true after an
+observed commitment; no bootstrap authority is issued. Replanning a snapshot with
+the proposed changes must remain valid and must not revive authority.
+
+`DenialPlan` contains immutable canonical `aep.local-journal-denial-plan.v1` bytes;
+`values()` returns a separate copy. Bind the complete source projection, exact
+destination SHA256, full scope and limits. Return deterministic operator/enrollment
+before/after changes, completed_enrollment before/after, missing subject IDs and
+representation requirements. Always retain applied=false,
+destination_authenticated=false, source_history_complete=false and
+recovery_authorized=false. A plan does not supply destination admission, persistence,
+atomic progress, lost-commit reconciliation, old-writer exclusion or successor
+handoff. See the [planner guide](../../development/installation-denial-reconciliation.md).
+
 ## Original-bound observed denial derivation
 
 `LocalJournalObserver.derive_sealed_denials(max_entries=..., max_bytes=...)`

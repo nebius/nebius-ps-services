@@ -6159,7 +6159,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=55 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=58 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -8860,6 +8860,127 @@ These local source/package/runtime results do not establish provider qualificati
 physical-source uniqueness, original-tail completeness, persistent application,
 destination admission, successor handoff or recovery opening. FEAT-017 remains
 ready/unassessed, and S024 and the full accepted 190-slice objective remain incomplete.
+
+#### Selected pure destination denial reconciliation
+
+Add local_operators.reconciliation.plan_denials as a deterministic prerequisite
+for deny-only restored-state application. Reuse derive_denials with its exact
+scope, binding, pin, head, head_version, descending entries and entry/byte limits.
+Accept no caller-created report or projection as authority. Add keyword-only
+destination bytes and max_subjects, max_destination_bytes and max_output_bytes.
+This operation performs no I/O, SQL, custody authentication, state application,
+runtime admission or opening. Original seals and observation commands are unchanged.
+
+The closed canonical destination format is
+aep.local-journal-destination-snapshot.v1. It contains full scope,
+completed_enrollment, operators and enrollments. Operator rows contain
+operator_id, revision, enabled and active_enrollment. Enrollment rows contain
+enrollment_id, operator_id, recovery_generation, profile_sha256, state,
+disclosure_claimed, last_counter, consumed_slots, bootstrap_id and bootstrap_uid.
+Use existing persisted states and the unused counter sentinel -1. Exclude
+credentials, usernames, custody material and sessions. This is a supplied
+restriction snapshot, not an authenticated destination or complete database export.
+
+Require exact shapes, canonical bytes, strict booleans/integers, existing numeric
+and identifier bounds, unique subjects/slots/bootstrap identities, paired bootstrap
+fields, matching scope/generation/profile, valid disclosure state and cross-row
+ownership. An enabled account must reference its own confirmed enrollment. Preserve
+existing recovery-slot order. Independent limits are 0..4096 entries, 1..16 MiB
+entry bytes, 1..16 MiB destination bytes, 0..16384 unique subjects across source
+and destination by category, and 1..64 MiB canonical output. Validate limits before
+traversal and reject excessive input/output without a partial plan.
+Use the shared strict JSON decoder with an explicit positive max_nodes argument
+for these bounded larger documents; all existing callers retain the default
+100000-node limit and depth 32. Snapshot decoding permits `32 * max_subjects + 64`
+nodes; plan values permit `128 * 16384 + 256` nodes and at most 64 MiB. These bounds
+cover the closed row shapes, slot arrays, duplicated before/after rows, complete
+source projection and diagnostics. Count bootstrap associations by bootstrap ID;
+the independently injective Secret UID does not add a second subject.
+
+Join exact subject ownership and bootstrap ID/UID/enrollment/operator associations.
+Reject rebinding and enabled equal-revision active identities contradicting an
+observed commitment at that revision. Disabled rows assert no current authority:
+retain them even when a prior plan raised their revision while disabling their
+unchanged active enrollment. Replanning proposed restrictions must remain valid. A later existing revision with another enrollment
+is not automatically a contradiction. Preserve higher revisions and disabled
+state. Propose disable when the restored revision is below its observed floor,
+at or below an observed disable floor, or its active enrollment is permanently
+tombstoned. Raising a revision must not make stale restored authority appear valid.
+Never enable an account, choose a different active enrollment or manufacture
+confirmation, identity, factors, credentials or sessions.
+
+Preserve the larger TOTP counter and existing slot order, appending missing
+observed slots in sorted order. Accumulate disclosure only where the existing
+state can represent it; prepared/unknown disclosure remains an explicit restriction
+requiring destination representation. Retain abandonment and predecessor tombstones
+without inventing a revoked SQL state. Missing subjects retain their complete
+restrictions and are reported separately. Never clear existing abandonment or
+stronger denials. completed_enrollment may change only false to true after an
+observed commitment; this never issues bootstrap authority.
+
+Return immutable canonical aep.local-journal-denial-plan.v1 bytes; values() returns
+an independent copy. Bind full source projection, exact destination digest, scope
+and limits. Include deterministic proposed operator/enrollment before/after values,
+completed_enrollment before/after, missing subject identifiers and restrictions
+requiring destination representation. Always retain applied=false,
+destination_authenticated=false, source_history_complete=false and
+recovery_authorized=false. No successful plan establishes source uniqueness,
+tail completeness, old-writer exclusion, persistent replay, atomic progress,
+lost-commit reconciliation or a successor-generation handoff.
+
+Direct SQL application remains rejected until destination identity/admission and
+handoff are selected. Storing a diagnostic alone would not apply restrictions.
+The pure planner selects necessary reconciliation semantics without weakening
+the sealed original or inventing a reset/thaw path. The existing Python stack is
+fixed; no provider, AI subsystem, service or dependency selection is introduced.
+Repository schema, transaction guards, reducer and journal contract supply the
+decision evidence; no new vendor behavior is assumed.
+
+Qualify every field and boundary, identity/bootstrap conflicts, stale/equal/later
+revisions, stronger destination restrictions, missing subjects, nonrepresentable
+disclosures/tombstones, determinism, immutable inputs/results and no authority
+creation. Freeze source and harness before equal source and ordinary-package
+trials, bind case identities/import origins/package bytes and run affected reducer
+and observation regressions. Review and align the README, changelog, development
+guide, current status and contract provenance. This selection supplies no delivery
+evidence; FEAT-017 remains ready/unassessed and S024/full 190-slice acceptance open.
+
+#### Delivered pure denial reconciliation and scoped qualification
+
+The private planner now validates the closed destination snapshot and reconciles
+its restrictions with the exact supplied frozen chain. It preserves stronger
+destination state, proposes disablement with stale revision increases, keeps
+active identities unchanged and retains missing subjects, permanent tombstones
+and nonrepresentable disclosures. Replanning proposed changes remains valid.
+The shared JSON decoder accepts an explicit structural budget while all existing
+consumers keep their default node/depth and strict parsing behavior.
+
+The frozen source and ordinary sdist-to-wheel installed trials each pass the same
+312 cases with no failures, errors or skips: 104 new reconciliation cases,
+15 decoder budget cases and 193 affected reducer, prefix, observed-denial,
+canonical JSON and journal regressions. The suite exercises 4096-entry plans
+whose decoded output exceeds the old default node cap, valid 7000/8192-pair
+snapshots, exact inclusive output bounds, all proposed changes followed by repeat
+planning, historical equal-revision contradictions, stronger restrictions,
+missing subjects and independent bootstrap association indexes.
+
+All 15 bound harness/input-manifest files, 384 source-package inputs,
+436 source-fixture inputs and 417 installed-fixture inputs remain unchanged.
+Exact case identities and source/installed import origins agree. The ordinary
+distributions preserve all 415 application test sources and 373 nongenerated
+product files byte for byte; two generated version modules differ only in
+declared absent Git metadata when built from sdists. Installed product files
+match their wheels. Both test owners completed normally. Initial diagnostics
+retain two test-construction failures; corrected malformed-input fixtures reach
+the actual parser. Code review's large-decoder and repeat-planning findings were
+repaired and independently rereviewed before the frozen passing trials.
+
+This qualifies the pure reconciliation component and selected regressions from
+source and ordinary local packages. It does not authenticate a destination,
+apply SQL or tombstones, prove source uniqueness/completeness, establish atomic
+replay progress, exclude old writers or open a successor generation. No live
+provider or recovery qualification is claimed. FEAT-017 remains ready/unassessed;
+S024 and the accepted full 190-slice objective remain incomplete.
 
 <!-- /FEATURE: FEAT-017 -->
 
