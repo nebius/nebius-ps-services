@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Separate nonsecret original database records from installer credentials. Add
+  fixed protected runtime credential inputs bound to the original database,
+  profile and runtime reference, with drift checks and no migration-password
+  fallback. These inputs confer no runtime authentication or effect authority.
+
 - Add fresh schema postconditions version 2 with named runtime metadata reads and
   a private transaction-local original schema/anchor/journal-pin predicate.
   Require the exact runtime login and effective role, preserve caller row factories,

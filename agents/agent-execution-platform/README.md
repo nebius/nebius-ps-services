@@ -75,8 +75,10 @@ short-lived scoped HMAC handle. The key survives bootstrap removal. The protecte
 [operator lifecycle](docs/development/installation-local-operators.md) now requires
 this custody and transaction-local original lineage checks. Fresh schema
 postconditions version 2 now permit named runtime metadata reads and a private
-runtime-role original-lineage predicate. Runtime authentication and protected
-credential integration remain unfinished.
+runtime-role original-lineage predicate. A separate protected runtime input
+reader binds a fixed credential handoff to the original database, profile and
+runtime reference without loading migration credentials. Authenticated runtime
+custody and integration into authentication remain unfinished.
 Custodian and recovery-store qualification and combined installation remain
 unfinished; origin admission stays unavailable.
 

@@ -6159,7 +6159,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=33 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=35 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -7783,6 +7783,60 @@ the complete installed replay agree exactly. Focused code/security reviews and
 lint checks pass; static contract checks remain a separate evidence boundary.
 Runtime login, live deployment, recovery and whole installation remain
 unqualified. FEAT-017 stays ready/unassessed and S024 remains incomplete.
+
+### Runtime database input separation
+
+Separate nonsecret original database records from installer credential capture.
+Both consumers retain one canonical validator for the original authority,
+journal, profile, domain binding, physical target and CA. The installer still
+requires and rechecks its fixed migration-password file; no missing-credential
+fallback or optional-password path is introduced.
+
+Select a protected file handoff for runtime inputs, matching the existing
+opaque `runtime_secret_ref` used by domain provisioning. This reference is not
+a Kubernetes SecretRef and does not imply a Secret UID. The entrusted custodian
+supplies `runtime-database-custody.json` and `runtime-database-password` beside
+retained originals. The closed canonical custody record contains `format`,
+`database_authority_sha256`, `profile_sha256` and `runtime_secret_ref`, using
+format `aep.runtime-database-custody.v1`. These values must match the exact
+original records and profile binding. No caller-selected password path, database
+URL, connection override, credential creation or rotation is accepted.
+
+The private runtime input reader never opens `database-password`. It captures
+only the fixed runtime password and shared records; rechecks compare secret
+bytes directly without hashing or recording them. Missing, changed, unsafe or
+malformed inputs fail closed. Its redacted carrier cannot be pickled. Parsed
+inputs remain data: they do not authenticate the signed release, establish
+remote lineage, verify a connected role, mint permission or open authentication.
+The later concrete runtime owner must perform those joins and keep the
+original-schema guard in each dependent transaction. Original key custody and
+mandatory LocalAuthentication integration remain required subsequent work.
+
+Validate the actual file-reading path with the migration credential absent or
+unreadable, exact provenance/reference mismatches, missing/malformed runtime
+material, protected-file checks and post-capture drift. Retain installer loading
+and recheck regressions. Unit models establish input separation only; ordinary
+package and installed tests do not establish original-release authentication,
+SQL/TLS, deployment or complete runtime admission. No migration or privilege
+change is selected by this input prerequisite.
+
+The input prerequisite is implemented. All 84 focused runtime-input and existing
+installer-model tests pass from source and from an ordinary noneditable wheel
+built through the source distribution. Their testcase identities agree exactly.
+The new module and all 328 nongenerated package files match source, sdist and
+wheel. All 330 installed product files match the wheel; the actual tested runtime
+input module resolves beneath that installed environment. Independent post-test
+checks confirm those package bytes and all 1,100 external fixture files remain
+unchanged. Both test runs report one denied socket-attempt warning under the
+unit network guard; no external-network qualification is claimed.
+
+Focused code/security review reports no confirmed finding, and scoped Python
+checks pass. The initial invocation named a nonexistent test module and ran no
+tests; the corrected source trial and installed replay are retained separately.
+These unit models prove protected input behavior and installer regression only.
+They do not prove actual signed-release review, remote custody, connected SQL
+identity, TLS, LocalAuthentication admission or complete installation. Those
+owners and required runtime verification remain unfinished.
 
 <!-- /FEATURE: FEAT-017 -->
 

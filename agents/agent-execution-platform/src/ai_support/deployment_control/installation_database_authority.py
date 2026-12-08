@@ -22,12 +22,11 @@ from .kubernetes_ownership import _tls_bytes
 
 
 @dataclass(frozen=True, slots=True, repr=False)
-class _DatabaseOriginals:
+class _DatabaseRecords:
     journal: object
     raw: bytes
     binding_raw: bytes
     ca: bytes
-    password: bytes
 
     @property
     def root(self):
@@ -68,7 +67,13 @@ class _DatabaseOriginals:
         )
 
 
-def _load(root, runtime, witness, original_inputs, selection, review_inputs, verifier):
+@dataclass(frozen=True, slots=True, repr=False)
+class _DatabaseOriginals(_DatabaseRecords):
+    password: bytes
+
+
+def _load_records(root, runtime, witness, original_inputs, selection, review_inputs, verifier):
+    """Capture nonsecret records only; signed review and effect admission are separate."""
     from .installation_database_io import validate_target
 
     journal, original, selection = _load_journal(
@@ -111,17 +116,33 @@ def _load(root, runtime, witness, original_inputs, selection, review_inputs, ver
     ca = protected(root / "database-ca.pem", 65536)
     require(digest(ca) == value["target"]["ca_sha256"])
     _tls_bytes(ca)
+    result = _DatabaseRecords(journal, raw, binding_raw, ca)
+    _recheck_records(result, runtime, witness)
+    return result, original, selection
+
+
+def _recheck_records(originals, runtime, witness):
+    _recheck_journal(originals.journal, runtime, witness)
+    require(protected(originals.root / "database-authority.json") == originals.raw)
+    require(protected(originals.root / "database-ca.pem", 65536) == originals.ca)
+
+
+def _load(root, runtime, witness, original_inputs, selection, review_inputs, verifier):
+    from .installation_database_io import validate_password
+
+    records, original, selection = _load_records(
+        root, runtime, witness, original_inputs, selection, review_inputs, verifier
+    )
     password = protected(root / "database-password", 4096)
-    require(0 < len(password) <= 4096 and b"\0" not in password)
-    password.decode("utf-8", "strict")
-    result = _DatabaseOriginals(journal, raw, binding_raw, ca, password)
+    validate_password(password)
+    result = _DatabaseOriginals(
+        records.journal, records.raw, records.binding_raw, records.ca, password
+    )
     _recheck(result, runtime, witness)
     return result, original, selection
 
 
 def _recheck(originals, runtime, witness):
-    _recheck_journal(originals.journal, runtime, witness)
-    require(protected(originals.root / "database-authority.json") == originals.raw)
-    require(protected(originals.root / "database-ca.pem", 65536) == originals.ca)
+    _recheck_records(originals, runtime, witness)
     # The transient credential is compared directly, never hashed or serialized.
     require(protected(originals.root / "database-password", 4096) == originals.password)

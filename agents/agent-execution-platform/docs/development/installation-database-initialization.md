@@ -47,6 +47,35 @@ The connection requires full TLS verification, SCRAM authentication and channel
 binding, with the captured CA and explicit migration identity. The child requires
 the binary Psycopg implementation and libpq 18.x before opening a connection.
 
+## Runtime database inputs
+
+The private `runtime_database_inputs` reader shares the original database,
+journal, profile, binding, target and CA validator without loading
+`database-password`. The installer retains its separate mandatory migration
+credential path. Neither path substitutes one role's credential for the other.
+
+The entrusted custodian supplies two additional protected files for runtime
+input capture:
+
+- `runtime-database-custody.json`: closed canonical JSON with `format` equal to
+  `aep.runtime-database-custody.v1`, plus `database_authority_sha256`,
+  `profile_sha256` and `runtime_secret_ref`. All three match the original records
+  and the approved application domain binding.
+- `runtime-database-password`: only the runtime credential bytes, under the same
+  protected-file and 4,096-byte bounds as the installer credential.
+
+The opaque runtime reference selects the existing provisioning credential; it
+is not a Kubernetes SecretRef or UID. This reader accepts no caller-selected
+password path, URL, credential replacement or connection override. Rechecks
+compare captured secret bytes directly, never secret hashes. Its carrier has a
+redacted representation and rejects pickle serialization.
+
+This is input separation, not authenticated runtime admission. The reader does
+not authenticate the signed release, observe remote lineage, connect to SQL or
+grant a dependent effect. It still uses the shared protected original transport
+inputs. The concrete runtime owner must compose those checks, runtime-only SQL,
+original key custody and mandatory authentication guards separately.
+
 ## One creation attempt and atomic state
 
 The initializer invokes the actual journal initializer, including its original

@@ -44,7 +44,10 @@ runtime login and effective role. Fresh schema postconditions version 2 provide
 only its named metadata reads; excess grants and role memberships reject. It
 preserves the caller's row factory and locks foundation before platform within
 the caller's active transaction. The supplied projection is data, not authority.
-Mandatory authenticated original/key custody, protected runtime credentials and
+The protected [runtime database input reader](installation-database-initialization.md#runtime-database-inputs)
+captures a separate fixed runtime credential and its original binding without
+reading the migration password. Parsed inputs confer no effect authority.
+Mandatory authenticated original/key custody, runtime connection ownership and
 integration into `LocalAuthentication` remain unfinished.
 
 Create a challenge with `challenge(browser, purpose="login", prior_session=None)`.
