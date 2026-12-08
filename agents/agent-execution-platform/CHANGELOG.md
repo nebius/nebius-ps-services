@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Add original-bound, read-only verification of a complete frozen published
+  journal prefix through the library and protected `journal-verify-prefix` CLI.
+  Bound entry count and verified payload, check every exact-version link and
+  original genesis, and withhold success after head/custody drift or interruption.
+  Results remain diagnostic and grant no source-tail completeness or recovery authority.
 - Require retained original migration custody for journal attachment and freeze.
   Permit reconstruction only of the original secondary SQL pin, preserving exact
   anchor/schema and completed witnesses. Freeze requires the existing pin and

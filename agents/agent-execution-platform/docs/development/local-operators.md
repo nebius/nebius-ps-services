@@ -356,6 +356,13 @@ head. This does not prove process exit, credential revocation, complete denial
 history or an independent original-source cut. Public authentication, restored
 source replay, successor generations and recovery opening remain closed.
 
+The original runtime observer can separately
+[verify every link in a frozen published prefix](installation-journal-prefix.md).
+It derives the current head and exact genesis from authenticated originals,
+enforces entry/payload limits, checks the whole chain, and withholds success
+after final head or custody drift. This adds no source-tail completeness,
+writer-fencing, replay or opening authority.
+
 Initial pure controls cover closed records, stable full-hash identity, original
 locator checks and the existing workspace custody facade. Local PostgreSQL and
 HTTPS-S3 qualification covers 50 distinct native criteria across two trials:

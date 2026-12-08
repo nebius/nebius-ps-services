@@ -474,10 +474,10 @@ class JournalReader:
         )
         return observed.raw, observed
 
-    def _head(self, storage, pin, expires):
+    def _head_metadata(self, storage, pin, expires):
         observed = self._verified(storage.get(self.binding.head_key(self.scope), expires))
         require(observed.raw is not None)
-        head = validate_head(observed.raw, self.scope, self.binding, pin)
+        validate_head(observed.raw, self.scope, self.binding, pin)
         reference = ObjectVersion(
             self.binding.head_key(self.scope),
             version(observed.version_id),
@@ -486,6 +486,11 @@ class JournalReader:
         )
         raw, exact = self._exact(storage, reference, expires)
         require(exact.etag == observed.etag)
+        return ObservedHead(raw, reference, opaque(exact.etag), _OBSERVED)
+
+    def _head(self, storage, pin, expires):
+        observed = self._head_metadata(storage, pin, expires)
+        head = observed.values()
         if head["sequence"]:
             entry = self._read_entry(
                 storage,
@@ -496,7 +501,7 @@ class JournalReader:
                 expires,
             )
             require(entry["event_sha256"] == head["event_sha256"])
-        return ObservedHead(raw, reference, opaque(exact.etag), _OBSERVED)
+        return observed
 
     def _read_entry(self, storage, reference, sequence, expires):
         raw, _ = self._exact(storage, reference, expires)

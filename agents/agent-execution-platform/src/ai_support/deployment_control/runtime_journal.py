@@ -10,6 +10,7 @@ from time import monotonic
 
 from ai_support.contracts import strict_json
 from ai_support.local_operators.inputs import require
+from ai_support.local_operators.journal import ObjectVersion, validate_head
 from ai_support.local_operators.journal_transactions import validate_action
 from ai_support.local_operators.runtime_journal_io import (
     RuntimeJournalChildOwner,
@@ -69,6 +70,24 @@ class _JournalOwner(_FiniteJournalOwner):
         return await self.threaded(
             self._read_entry, _ReadStorage(self), reference, sequence, self.expires()
         )
+
+    async def prefix_head(self):
+        require(self.purpose == "observation" and self._action_started)
+        return await self.threaded(
+            self._head_metadata, _ReadStorage(self), self.pin, self.expires()
+        )
+
+    async def prefix_genesis(self):
+        require(self.purpose == "observation" and self._action_started)
+        reference = ObjectVersion.parse(
+            strict_json(self.lineage.locator_raw)["genesis_head"],
+            self.binding.head_key(self.scope),
+        )
+        raw, _ = await self.exact(reference)
+        require(raw == self.lineage.originals.journal.genesis)
+        head = validate_head(raw, self.scope, self.binding, self.pin)
+        require(head["phase"] == "publishing" and head["sequence"] == 0)
+        return reference
 
     async def put(self, key, raw, *, etag=None, create=False):
         require(self.purpose == "publication" and self._action_started)
@@ -174,7 +193,7 @@ async def original_journal_observation(
     cancel_event: Event,
     expires_at: datetime,
 ):
-    """Authenticate originals, then expose one read or observational reconciliation."""
+    """Authenticate originals, then expose one finite read-only journal action."""
     from ai_support.local_operators.runtime_journal import LocalJournalObserver
 
     async with _original_journal(

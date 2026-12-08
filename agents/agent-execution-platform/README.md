@@ -93,6 +93,10 @@ neither the migration password nor local binding-key or bootstrap custody.
 Exact journal reads and reconciliation use a separate original-bound observer
 and protected manifest. Its SQL transactions are read-only; it refreshes custody
 after reads and never settles a pending reservation or resends a write.
+The same observer can [verify a complete frozen published prefix](docs/development/installation-journal-prefix.md)
+within explicit entry and payload limits. It checks every exact-version link and
+the original genesis, then rechecks the current frozen head. This diagnostic
+does not establish unpublished source history or authorize recovery opening.
 Separate [migration journal contexts](docs/development/installation-migration-journal.md)
 authenticate originals with fixed migration credentials for attachment and freeze.
 Attachment may rebuild only a missing secondary SQL pin under the exact original

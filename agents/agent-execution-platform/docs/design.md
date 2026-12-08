@@ -6159,7 +6159,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=45 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=47 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -8336,6 +8336,114 @@ This qualifies the local original-bound migration interface and affected
 regressions. Provider conditional-write/retention, complete recovery, public
 opening, published release and whole installation qualification remain open.
 FEAT-017 stays ready/unassessed; S024 and the full 190-slice objective are incomplete.
+
+#### Selected original-bound frozen published-prefix verification
+
+Add one read-only original-runtime observer operation that verifies the complete
+current frozen published prefix. Derive scope, pin, original genesis and storage
+from authenticated retained originals. It consumes no caller head, genesis,
+completeness assertion, cursor or resumable progress. This is diagnostic published
+history evidence; it proves neither an unpublished source tail nor recovery safety.
+
+The observer accepts exact integer max_entries from 0 through 4096 and max_bytes
+from 1 through 16777216; booleans are invalid. These are finite work limits, not
+measured provider capacity. Reject a frozen head above the entry limit before any
+traversal entry GET. Admit each declared entry length before its exact-version GET,
+then require actual size/hash equality and canonical record, scope, sequence and
+fact grammar. The byte limit counts verified entry payload, not total network
+transfer: malformed replies can consume one existing record-bounded read before
+rejection. Head/genesis and original admission retain their separate existing
+bounds. Retain O(1) entry state within the existing 60-second action and 420-second
+whole admission lifetimes, including target expiry and actual worker joining.
+
+Factor canonical current/exact head metadata verification from the existing
+reader without weakening its current latest-entry/predecessor checks. The new
+observation-only metadata path checks the real current head is frozen, walks exact
+predecessor versions backwards once each, and joins every event hash to the head
+or successor. Decrement sequence exactly and require sequence one's null/zero
+boundary. Independently read the authenticated locator's exact genesis version;
+require retained original bytes and publishing sequence zero/revision one.
+Verify the entire current frozen head record again, including version and ETag.
+Refresh original and credential custody before traversal and after actual reads;
+recheck lifetime at each GET and withhold output until actual workers are quiet.
+These observations detect drift; they do not atomically fence remote changes.
+
+Return bounded canonical diagnostic metadata with requested limits, verified entry
+count/payload bytes, exact frozen head and original genesis reference, and explicit
+source_history_complete=false and recovery_authorized=false. A missing version,
+malformed link, exhausted limit, changed head/originals, deadline or cancellation
+returns no complete-prefix diagnostic. There are no partial receipts or fallback
+to a latest entry. The journal-verify-prefix CLI reuses the protected observation
+manifest with closed {max_entries,max_bytes} command input. No new SQL action,
+schema, grant, credential, object write, public route or compatibility layer.
+
+Retain the Python/PostgreSQL/S3 stack and actual storage/custody cleanup owner.
+Official [versioning](https://docs.nebius.com/object-storage/buckets/versioning)
+and [S3 compatibility](https://docs.nebius.com/object-storage/interfaces/s3-api-compatibility)
+document version identity and opaque ETag limits. Current NebiusDocs search was
+followed by official-page Tavily extraction after the filesystem retrieval stalled.
+Regular versioned buckets and independent retention/provider qualification remain
+required; this local verifier grants none. Current single-entry reads cannot prove
+an old gap; caller-fed progress cannot establish a complete chain; a separate
+reader would duplicate authority and cleanup. Select the existing observer and
+one shared metadata reader. Design review covered data ownership, exact identity,
+closed inputs, constant memory, resource limits, lost outcomes and cancellation.
+No new AI or application stack decision is needed; this is deterministic code.
+
+Required proof: complete three-or-more-entry and empty frozen prefixes produced by
+real enrollment/publication/freeze, including a published prefix with additional
+unpublished source rows; actual protected CLI; older exact-version missing/corrupt
+transport faults beyond the old one-predecessor check; count/byte exhaustion;
+post-older-GET custody drift; actual SDK GET cancellation; unchanged SQL, object
+versions and originals. Component negatives cover malformed scope/facts/sequence,
+links, cycles, hashes, genesis, final head and invalid limits. Retain affected
+publisher, migration-freeze and observer regressions. Freeze harnesses before
+source and ordinary installed-package trials; bind case identities, imports,
+package bytes/modes and independent return-boundary/resource cleanup evidence.
+The selected contract does not itself qualify recovery. FEAT-017 remains
+ready/unassessed; S024, recovery opening and the full accepted 190-slice objective
+remain open.
+
+#### Delivered original-bound frozen-prefix verification and scoped qualification
+
+The original runtime observer and protected journal-verify-prefix command now
+implement the selected bounded traversal. The shared reader retains existing
+publication and observation checks. Invalid limits fail before credential-manifest
+loading; exact published history is checked without SQL or object mutations and
+without accepting caller-selected history or recovery authority.
+
+A frozen source trial and ordinary sdist-to-wheel installed trial each pass the
+same 327 distinct cases: 310 component/protocol checks and 17 genuine producer
+cases. Nine new genuine cases cover empty and three-entry frozen prefixes through
+the actual CLI, missing/corrupt older exact-version transport faults, entry/byte
+limits, original namespace/storage-material drift after the oldest GET, and actual
+SDK GET cancellation. Every successful prefix fixture retains additional pending
+source rows. Eight affected observation, publication and migration-freeze cases
+also pass. No final cases fail, error or skip. Earlier preliminary CLI trials pass
+both prefix sizes and have their own independent cleanup audit.
+
+All nine private harness inputs were bound before every final trial and remain
+hash/mode/mtime-exact. Source and installed testcase identities match exactly.
+All 380 source-package inputs, 971 source-fixture inputs and 1,125 installed-fixture
+inputs remain unchanged; installed imports resolve inside ordinary site-packages,
+and 348 application plus 24 deployment product files match the wheels. Ordinary
+sdists preserve all 404 test sources. Nongenerated source, sdist and wheel contents
+match; only the documented generated commit metadata differs when the wheel is
+built from its sdist without Git metadata.
+
+Independent read-only resource audits bind 92,548 events per mode and require all
+17 return-boundary cases with 59 records before fixture fallback and event-loop
+shutdown. All recorded original processes/groups, 1,610 directories, 116 ports,
+24 container identities and 18 database-owner volumes are released. Five source
+and two installed numeric PIDs were independently identified as later reuse, not
+surviving original processes. The auditors perform no cleanup. Production, test
+and evidence reviews report no confirmed findings.
+
+This establishes local source and ordinary-package qualification for the bounded
+frozen published-prefix diagnostic and affected regressions. It does not establish
+source-tail completeness, old-writer exclusion, replay, successor handoff, recovery
+opening, provider qualification, a published release or complete FEAT-017/S024
+acceptance. The full 190-slice objective remains incomplete.
 
 <!-- /FEATURE: FEAT-017 -->
 

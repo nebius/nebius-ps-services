@@ -224,6 +224,19 @@ imports and complete package byte/mode inventories match. This establishes local
 migration-interface qualification; provider, recovery and complete-slice
 acceptance remain open.
 
+The [frozen published-prefix verifier](installation-journal-prefix.md) now has
+locally qualified source and ordinary installed-package behavior in the original
+runtime observer and protected CLI. It bounds entry count and payload, checks
+every exact link and original genesis, and requires the same final head plus fresh
+custody. Both modes pass the same 327 cases: 310 component/protocol checks and 17
+genuine cases, including nine new prefix cases and eight affected regressions.
+Frozen package, fixture and harness inputs remain unchanged. Independent audits
+bind 92,548 events and all 17 return-boundary cases with 59 records per mode;
+no original owned resources remain, and numerical PID reuse is independently
+identified. The result is diagnostic published history, including when later
+source rows remain unpublished; source-tail completeness, recovery opening,
+provider and complete-slice qualification remain open.
+
 One affected native API/PostgreSQL criterion now verifies saved capability
 revision and exact replay, including all five edited fields, preservation of other
 capabilities and immutable predecessors. Independent database and cleanup checks

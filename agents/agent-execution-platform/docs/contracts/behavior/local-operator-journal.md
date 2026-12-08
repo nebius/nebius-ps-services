@@ -253,8 +253,28 @@ irreversible frozen phase prevent an intentional identical-body/ETag ABA.
    publication refuses.
 5. `read_verified_entry(version, sequence)` uses the same retained-original runtime
    observer and verifies exact-version bytes,
-   shape, hashes and predecessor links. A bounded traversal may report partial
-   progress but never promotes that to whole-prefix verification.
+   shape, hashes and one predecessor. It does not verify the whole prefix.
+6. `verify_frozen_prefix(max_entries=..., max_bytes=...)` uses the same observer
+   and actual current frozen head. It checks every exact-version entry backward
+   through sequence one's null/zero boundary and the independently pinned original
+   genesis. The final complete head record, including version and ETag, must still
+   match. Return bounded diagnostic metadata only after final original/credential
+   refresh and actual quiescence. No partial result, caller head/genesis or resume
+   cursor is accepted. This verifies published history, never an unpublished tail,
+   writer exclusion, replay, successor generation or recovery opening.
+
+Prefix limits are exact integers: `max_entries` is 0–4096 and `max_bytes` is
+1–16777216. Reject booleans and a head beyond the entry limit before traversal
+entry reads. Check cumulative declared payload before each GET, then validate
+actual size/hash, canonical record/facts, scope, sequence and linked event hash.
+The byte cap measures verified entry payload, not total network transfer; a
+malformed reply can consume one existing record-bounded read before rejection.
+Head/genesis and original admission retain their own existing bounds. Preserve
+constant entry memory and the existing finite lifetime. Missing/corrupt history,
+exhaustion, drift, deadline or cancellation yields no complete-prefix diagnostic.
+Report requested limits, verified count/bytes, exact frozen head and genesis, with
+`source_history_complete=false` and `recovery_authorized=false`. The exact genesis
+must also match retained original bytes and publishing sequence zero/revision one.
 
 Runtime journal contexts derive scope, locator, pin and storage from authenticated
 originals and admit one action. Publication and observation have disjoint purposes;
@@ -268,8 +288,10 @@ detect drift without atomically fencing remote changes. Reconciliation does not
 persist a receipt or acknowledge outbox rows, even after a lost publication reply.
 
 The runtime CLI uses dedicated protected original-input manifests. Publication
-accepts only `--installation-inputs-file`; read/reconcile additionally requires
-`--command-file` containing only object-version/sequence or operation identity.
+accepts only `--installation-inputs-file`; read/reconcile/prefix verification also
+requires `--command-file` containing only object-version/sequence, operation
+identity, or `max_entries`/`max_bytes`, respectively. `journal-verify-prefix` reuses
+the protected observation manifest and rejects invalid limits before loading it.
 Reject their former raw profile/database/binding/locator selectors. No migration
 password, bootstrap or local binding key is required by these runtime contexts.
 

@@ -59,7 +59,7 @@ def test_observer_rejects_publication_effects_before_refresh_or_io(action):
     asyncio.run(run())
 
 
-@pytest.mark.parametrize("action", ["journal-read", "journal-reconcile"])
+@pytest.mark.parametrize("action", ["journal-read", "journal-reconcile", "journal-verify-prefix"])
 @pytest.mark.parametrize(
     "flag",
     [

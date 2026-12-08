@@ -5,9 +5,21 @@ from dataclasses import asdict
 from ai_support.contracts import canonical_json
 
 from .inputs import require, revision, text
-from .journal import JournalReader, ObjectVersion, PublicationObservation, digest
+from .journal import (
+    ZERO,
+    JournalReader,
+    ObjectVersion,
+    PublicationObservation,
+    digest,
+    validate_entry,
+)
 from .journal_storage import version
 from .journal_transactions import JournalTransactions
+
+
+def _prefix_limits(max_entries, max_bytes):
+    require(type(max_entries) is int and 0 <= max_entries <= 4096)
+    require(type(max_bytes) is int and 1 <= max_bytes <= 16 * 1024 * 1024)
 
 
 class LocalJournalPublisher:
@@ -132,3 +144,43 @@ class LocalJournalObserver:
         await owner.fresh()
         require(owner.quiet())
         return canonical_json(result)
+
+    async def verify_frozen_prefix(self, *, max_entries, max_bytes):
+        """Verify all published links; this diagnostic grants no recovery authority."""
+        _prefix_limits(max_entries, max_bytes)
+        owner = self._owner
+        owner.begin_action()
+        await owner.call("pin")
+        await owner.fresh()
+        observed = await owner.prefix_head()
+        head = observed.values()
+        require(head["phase"] == "frozen" and head["sequence"] <= max_entries)
+        sequence = head["sequence"]
+        reference, expected_hash = head["entry"], head["event_sha256"]
+        verified_bytes = 0
+        while sequence:
+            exact = ObjectVersion.parse(reference, self.binding.entry_key(self.scope, sequence))
+            require(verified_bytes + exact.bytes <= max_bytes)
+            raw, _ = await owner.exact(exact)
+            entry = validate_entry(raw, self.scope, self.binding, sequence)
+            require(entry["event_sha256"] == expected_hash)
+            verified_bytes += len(raw)
+            reference, expected_hash = entry["previous_entry"], entry["previous_sha256"]
+            sequence -= 1
+        require(reference is None and expected_hash == ZERO)
+        genesis = await owner.prefix_genesis()
+        require((await owner.prefix_head()).record() == observed.record())
+        await owner.fresh()
+        require(owner.quiet())
+        return canonical_json(
+            {
+                "format": "aep.local-journal-frozen-prefix.v1",
+                "observed_head": observed.record(),
+                "genesis_head": asdict(genesis),
+                "verified_entries": head["sequence"],
+                "verified_entry_bytes": verified_bytes,
+                "limits": {"max_entries": max_entries, "max_bytes": max_bytes},
+                "source_history_complete": False,
+                "recovery_authorized": False,
+            }
+        )

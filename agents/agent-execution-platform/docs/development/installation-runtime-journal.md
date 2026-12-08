@@ -116,6 +116,14 @@ newer head is refused. A verified observation never settles a pending SQL row,
 acknowledges an outbox entry, retries a PUT or authorizes recovery. A lost reply
 may therefore be externally verified while its reservation remains pending.
 
+The same observer supports
+[`verify_frozen_prefix(max_entries=..., max_bytes=...)`](installation-journal-prefix.md)
+and the `journal-verify-prefix` CLI. It starts from the real current frozen head,
+checks every exact link and the separately pinned original genesis, then rechecks
+the whole head record and custody. Explicit limits bound verified entry work;
+failure returns no partial completion. Its diagnostic is published-prefix
+evidence only and cannot authorize recovery or establish a lost source tail.
+
 Migration attachment and freeze use separate authenticated original owners and
 a dedicated protected manifest. Attachment may reconstruct only a missing
 secondary pin; freeze requires that pin already exists and derives one head CAS
