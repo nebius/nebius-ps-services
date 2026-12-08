@@ -5,6 +5,19 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
+## Bounded denial derivation — 2026-12-08
+
+The pure [denial reducer](../contracts/behavior/local-operator-journal.md#bounded-denial-derivation)
+passes the same 163 cases from source and ordinary installed wheels, including
+75 reducer cases and 88 existing pure regressions. Package, fixture, import-origin
+and fourteen bound harness/input-manifest checks pass. The reducer validates
+the supplied exact frozen chain, then derives restrictions in
+sequence order. Unknown subjects remain restricted identifiers, and historical
+disable evidence survives later reenrollment. No SQL, credentials, external
+observation, source completeness, persistent application or recovery authority
+is added. Persistent replay, successor handoff, full S024 and the accepted
+190-slice objective remain unfinished.
+
 ## Sealed source and frozen journal agreement — 2026-12-08
 
 The [sealed-source verifier](installation-sealed-source.md) joins exact source

@@ -18,6 +18,13 @@ The application design is in
 
 ## Development status
 
+The private [denial reducer](docs/contracts/behavior/local-operator-journal.md#bounded-denial-derivation)
+validates a complete bounded frozen chain and derives immutable bootstrap,
+enrollment, factor and account restrictions. It preserves historical disable
+evidence across replacement and rejects contradictory supplied facts. This pure
+prerequisite does not authenticate its inputs, apply database changes or grant
+recovery authority; persistent replay and successor opening remain unfinished.
+
 The [staged credential catalog check](docs/development/model-catalog-check.md)
 adds explicit project API/WebUI commands and a registered private gateway path
 for one bounded provider catalog request. Unknown outcomes retain their sender

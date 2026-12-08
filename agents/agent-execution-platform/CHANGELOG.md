@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Add pure bounded denial derivation from exact frozen journal bytes. Retain
+  bootstrap associations, enrollment tombstones, consumed factors and separate
+  account/disable revision floors; reject contradictory observed histories.
+  Return immutable restrictions without input authentication, database application
+  or recovery authority.
 - Add read-only `journal-verify-sealed-source` through the protected original
   runtime observer. Join the persisted seal, complete bounded audit/outbox source
   and every frozen journal entry to exact verified publication receipts. Preserve

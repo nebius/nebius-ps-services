@@ -6159,7 +6159,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=51 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=53 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -8659,6 +8659,116 @@ replay, successor handoff, recovery opening, provider qualification or a publish
 release. The report retains source_history_complete=false and
 recovery_authorized=false. FEAT-017 remains ready/unassessed; S024 and the full
 accepted 190-slice objective remain incomplete.
+
+#### Selected bounded denial derivation
+
+Select a pure `local_operators.replay.derive_denials` prerequisite for the
+required deny-only recovery replay. It takes the existing RuntimeScope and
+JournalBinding, canonical initialization-pin and frozen-head bytes, an exact
+head ObjectVersion, descending pairs of exact entry ObjectVersion/canonical
+bytes, and explicit max_entries/max_bytes. Reuse the current pin/head/entry and
+object-reference validators. Limits remain 0..4096 entries and 1..16 MiB of
+entry bytes, with each record at most 16 KiB. Head and pin have their independent
+existing record bounds. Validate scope fields, full profile digest, original pin,
+frozen phase, exact keys/versions/hashes/sizes, every sequence and hash link, and
+the terminal zero/null predecessor. Reject missing or extra entries, reading at
+most the declared head sequence plus one pair. Validate before reducing, buffer
+only the bounded chain, and process facts in ascending sequence, never timestamp
+order. Failure returns no partial projection.
+
+Return an immutable canonical-byte DenialProjection with format
+`aep.local-journal-denials.v1`, full scope, pin digest, exact frozen-head object
+reference, sequence, terminal event hash, counted entry bytes and supplied limits.
+Sorted restrictions retain bootstrap-ID/Secret-UID associations; per-enrollment
+operator identity, disclosure/abandonment/permanent predecessor tombstones,
+committed revision, greatest consumed TOTP counter and recovery-slot set; and
+per-operator revision floor, latest observed committed enrollment and separate
+disable revision floor. The projection contains identifiers and restrictions,
+never account/factor/session records, seeds, credentials or enablement decisions.
+Unknown subjects remain restricted identifiers. Even a denied outer event retains
+its recorded facts. Commitment is processed before its paired TOTP fact.
+
+Check contradictions among observed facts without demanding every unobserved
+producer prerequisite. One enrollment has one operator; bootstrap ID and Secret
+UID cannot be consumed twice or rebound, and an enrollment cannot acquire a
+second bootstrap association. Disclosure, abandonment and commitment are one-shot;
+abandonment conflicts with commitment. Abandonment and predecessor replacement
+permanently prohibit later commitment and consumption of that enrollment,
+including a predecessor whose original commitment was not observed. Bootstrap
+and disclosure cannot follow an observed terminal enrollment state. Bind a
+predecessor's operator even when that subject was previously unknown; reject
+self-replacement or cross-operator references.
+
+TOTP counters and account revisions must strictly increase for their subjects;
+recovery slots cannot repeat within an enrollment. An observed commitment or
+disable establishes the current enrollment, including an explicitly null
+disable enrollment. A later commitment must name that exact predecessor when
+known. Disable cannot name a different known current enrollment, and a second
+disable needs an intervening commitment. Ordinary consumption must match a known
+current enrollment and cannot follow disable without a subsequent valid
+commitment. A higher-revision commitment of a different non-tombstoned enrollment
+may follow disable; retain the historical disable floor. Account disable does
+not prohibit bootstrap/disclosure of a different pending replacement. These
+checks test supplied observations; they do not infer missing lifecycle records
+or authorize enabling any account.
+
+Keep this owner free of SQL, I/O, CLI, custody, schema, grant and migration changes.
+Do not manufacture ObservedHead's private observation proof. Input authenticity,
+physical-source completeness, persisted replay progress, destination admission,
+application of restrictions, successor handoff and old-writer exclusion remain
+separate prerequisites. Output retains source_history_complete=false and
+recovery_authorized=false. The existing original mutation seal stays unchanged.
+An immediate SQL replay destination would prematurely choose restoration and
+authority semantics; direct original-table writes would violate that seal. The
+pure reducer is the smallest useful selected prerequisite. The application and
+AI stacks remain unchanged; no provider-specific behavior is introduced.
+
+Validate every fact kind, empty/no-fact cuts, exact boundaries, unknown subjects,
+valid consumption before replacement, disable and later reenrollment, denied
+labels, all observed contradictions and malformed scalar/reference/chain inputs.
+Include gaps, forks, truncation, extra iterable input and immutable-result checks.
+Qualify identical pure case identities from source and ordinary wheels built from
+sdists; verify package/input bytes and installed import origins. No new database
+or network trial substitutes for this pure-function proof, and these tests do not
+qualify future persistence/application. Canonical specification, journal contract,
+README, changelog and current status must state these limits. FEAT-017 and S024
+remain incomplete within the full accepted 190-slice objective.
+
+#### Delivered pure denial derivation qualification
+
+The pure reducer and immutable projection are implemented. The same 163 distinct
+cases pass from source and ordinary installed packages: 75 reducer cases plus
+88 existing pure prefix/record/reference regressions. They cover every fact kind,
+empty/no-fact cuts, unknown subjects, ordering and reenrollment, historical disable
+floors, observed contradictions, canonical and exact-reference refusals, bounded
+lookahead, entry/byte limits and immutable output. At 4,096 entries, valid long
+Unicode identifiers expose output expansion beyond the input-entry byte budget.
+That regression failed before the decoder correction and passes afterward;
+the output decoder now uses the actual immutable derived length. An earlier
+canonical-negative control was corrected to bind all surrounding references so
+that it reaches the intended canonical-byte check. Failed diagnostics remain
+separate evidence.
+
+Ordinary wheels are built from their source distributions and installed with
+locked dependencies without editable/source injection. All 372 nongenerated
+product files match source/sdist/wheel. Two generated version modules differ only
+in the declared absent Git commit metadata inside wheels. All 411 application
+test sources match the sdist; installed tests are extracted from that archive.
+The domain fixture is an explicitly frozen source supplement absent from the
+sdist. All 413 installed fixture files, 383 source package inputs and 432 source
+fixture inputs remain unchanged. Installed product bytes match both wheels and
+module origins resolve to the exact declared environments.
+
+Fourteen harness and package/fixture manifests were bound before both final
+trials. Each trial checks the independently supplied binding digest and complete
+input inventories before execution; final checks preserve that digest, exact
+case identities and all inputs. Source, security and changed-file reviews found
+no remaining confirmed findings after the decoder and negative-control fixes.
+These are pure component/package results, with sockets disabled and no new
+database or network qualification. Authenticating supplied journal inputs,
+applying restrictions, persistent replay, successor handoff, old-writer exclusion
+and recovery opening remain unfinished. FEAT-017 remains ready/unassessed; S024
+and the full accepted objective are incomplete.
 
 <!-- /FEATURE: FEAT-017 -->
 

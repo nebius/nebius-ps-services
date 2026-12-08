@@ -437,6 +437,55 @@ relabeling, alternate prefix or initialization backfill. Unknown original lineag
 missing tail, unqualified recovery or unavailable handoff leaves the scope closed
 or fenced. Preserve all original pin/genesis and audit history immutably.
 
+## Bounded denial derivation
+
+`local_operators.replay.derive_denials` is a pure prerequisite. Its positional
+inputs are the existing RuntimeScope and JournalBinding. Keyword-only inputs
+are canonical `pin` and frozen `head` bytes, exact `head_version` ObjectVersion,
+`entries_descending` tuples of ObjectVersion/bytes, and `max_entries`/`max_bytes`.
+The caller owns provenance and authenticated observation. This function performs
+no I/O, custody lookup, SQL, state application or successor/opening operation.
+
+Validate scope, pin and frozen head, each exact key/version/hash/size, every
+descending sequence/event-hash link and terminal zero/null predecessor. Reject
+truncation and extra input with at most head-sequence-plus-one reads. Limits
+remain 0..4096 entries and 1..16 MiB total entry bytes, plus independent existing
+16 KiB head/pin/entry record limits. Buffer bounded validated records and reduce
+in ascending sequence. Timestamps do not order facts; denied outcomes do not
+discard retained facts. Return no partial projection on rejection.
+
+DenialProjection holds immutable canonical bytes. Its `values()` method returns
+a separate decoded copy. Format `aep.local-journal-denials.v1` binds full scope,
+pin digest, exact frozen-head ObjectVersion, sequence, terminal event hash,
+counted entry bytes and limits. Sorted bootstrap associations retain bootstrap
+ID, Secret UID, enrollment and operator. Sorted enrollment restrictions retain
+operator, disclosure, abandonment, permanent predecessor revocation, committed
+revision, TOTP counter floor and consumed recovery slots. Sorted operator
+restrictions retain revision floor, latest observed committed enrollment and
+separate disable revision floor. Unknown subjects remain identifiers; no account,
+factor, session, seed, credential or enablement decision is created.
+
+Reject conflicting ownership, repeated/rebound bootstrap identifiers, duplicate
+disclosure/abandonment/commitment, abandonment versus commitment, non-increasing
+counters/revisions, duplicate slots and self/cross-operator predecessor links.
+Abandonment and predecessor replacement permanently forbid later commitment/use,
+including predecessors whose commitment was not observed. Bootstrap/disclosure
+cannot follow observed terminal enrollment state. A known current enrollment
+from commitment/disable constrains later predecessor, consumption and disable
+subjects; explicitly null current state differs from unknown state. Disable
+blocks consumption until a valid later commitment, and repeated disable requires
+an intervening commitment. Commitment precedes its paired TOTP fact. A later
+higher-revision commitment of a different non-tombstoned enrollment may follow
+disable while the historical disable floor remains. New pending replacement
+disclosure remains valid while an account is disabled.
+
+These are checks among supplied observations, not a complete producer lifecycle
+or source-history proof. The result always retains source_history_complete=false
+and recovery_authorized=false. Original-source observation, persistent replay
+destination/admission, application, durable progress, successor generation and
+old-writer exclusion remain separate unfinished owners. Original mutation-seal
+guards are unchanged; this reducer cannot manufacture an ObservedHead proof.
+
 ## Implementation surfaces
 
 - New `local_operators/journal.py`: closed records, DB receipt owner and finite
