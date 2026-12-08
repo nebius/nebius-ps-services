@@ -107,6 +107,10 @@ separate original migration context to stop further persisted operator and
 authentication writes. Fresh schema postconditions3 enforce the irreversible
 anchor seal; exact journal drain and read-only observation remain available.
 An uncertain seal reply requires separate readback. This does not authorize recovery.
+The runtime observer can [compare that sealed source with its frozen journal](docs/development/installation-sealed-source.md),
+checking every audit/outbox entry and verified publication receipt. It refuses
+incomplete drain or a different cut and reports only the observed database's
+agreement with the journal; physical-source lineage and recovery remain separate.
 Custodian and recovery-store qualification and combined installation remain
 unfinished; origin admission stays unavailable.
 

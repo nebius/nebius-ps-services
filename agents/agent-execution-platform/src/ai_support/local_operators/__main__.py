@@ -27,7 +27,12 @@ from .inputs import (
 async def _execute(args):
     if args.action == "journal-publish":
         return await _journal_publish(args)
-    if args.action in {"journal-read", "journal-reconcile", "journal-verify-prefix"}:
+    if args.action in {
+        "journal-read",
+        "journal-reconcile",
+        "journal-verify-prefix",
+        "journal-verify-sealed-source",
+    }:
         return await _journal_observe(args)
     if args.action.startswith("journal-") or args.action in {"source-seal", "source-seal-observe"}:
         return await _journal_execute(args)
@@ -248,9 +253,10 @@ async def _journal_observe(args):
         "journal-read": {"object_version", "sequence"},
         "journal-reconcile": {"operation_id"},
         "journal-verify-prefix": {"max_entries", "max_bytes"},
+        "journal-verify-sealed-source": {"max_entries", "max_bytes"},
     }[args.action]
     command = closed(protected_read(Path(args.command_file)), fields)
-    if args.action == "journal-verify-prefix":
+    if args.action in {"journal-verify-prefix", "journal-verify-sealed-source"}:
         _prefix_limits(command["max_entries"], command["max_bytes"])
     arguments = load_journal_observation_inputs(Path(args.installation_inputs_file))
     try:
@@ -261,6 +267,8 @@ async def _journal_observe(args):
                 )
             elif args.action == "journal-verify-prefix":
                 result = await observer.verify_frozen_prefix(**command)
+            elif args.action == "journal-verify-sealed-source":
+                result = await observer.verify_sealed_source(**command)
             else:
                 result = await observer.reconcile_publication(command["operation_id"])
         if args.action != "journal-reconcile":
@@ -338,7 +346,12 @@ def main(argv=None):
         required=True,
         help="Protected original runtime journal-publication input manifest",
     )
-    for action in ("journal-read", "journal-reconcile", "journal-verify-prefix"):
+    for action in (
+        "journal-read",
+        "journal-reconcile",
+        "journal-verify-prefix",
+        "journal-verify-sealed-source",
+    ):
         command = actions.add_parser(action)
         command.add_argument(
             "--installation-inputs-file",

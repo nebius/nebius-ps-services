@@ -23,11 +23,13 @@ from .journal import (
     validate_record,
 )
 from .journal_storage import RECORD_BYTES, opaque
+from .mutation_seal import validate_observation
 
 DATA_BYTES = 3 * RECORD_BYTES
 RESULT_BYTES = 3 * RECORD_BYTES
 ACTION_FIELDS = {
     "pin": set(),
+    "sealed-source": set(),
     "observe": {"operation_id"},
     "reserve": {"predecessor"},
     "settle": {"operation_id", "request", "receipt"},
@@ -245,6 +247,39 @@ class JournalTransactions:
         )
         return row
 
+    def sealed_source(self, connection):
+        """Read the admitted immutable cut and exact bounded source membership."""
+        anchor = connection.execute(
+            "SELECT recovery_generation,original_installation,epoch,sequence,head_sha256,mutation_seal "
+            "FROM aep.local_platforms WHERE deployment_id=%s AND environment_id=%s",
+            self.scope.key(),
+        ).fetchone()
+        require(
+            anchor is not None and anchor["recovery_generation"] == self.scope.recovery_generation
+        )
+        result = {"state": "sealed", "seal": anchor["mutation_seal"]}
+        validate_observation({"origin": anchor["original_installation"]}, result)
+        seal = result["seal"]
+        # Runtime cannot read completed_enrollment. Its seal value is protected
+        # by the exact admitted immutable trigger; do not expand runtime grants.
+        require(all(seal[name] == anchor[name] for name in ("epoch", "sequence", "head_sha256")))
+        require(seal["sequence"] <= 4096)
+        expected = list(range(1, seal["sequence"] + 1))
+        audit = connection.execute(
+            "SELECT sequence FROM aep.local_audit WHERE deployment_id=%s AND environment_id=%s "
+            "ORDER BY sequence LIMIT 4097",
+            self.scope.key(),
+        ).fetchall()
+        outbox = connection.execute(
+            "SELECT sequence,external_acknowledgment FROM aep.local_outbox "
+            "WHERE deployment_id=%s AND environment_id=%s ORDER BY sequence LIMIT 4097",
+            self.scope.key(),
+        ).fetchall()
+        require([row["sequence"] for row in audit] == expected)
+        require([row["sequence"] for row in outbox] == expected)
+        require(all(row["external_acknowledgment"] == "verified" for row in outbox))
+        return result
+
     def claim(self, connection, operation_id, kind, request):
         raw = canonical_json(request)
         require(len(raw) <= RECORD_BYTES and kind in {"publish", "freeze"})
@@ -319,6 +354,8 @@ class JournalTransactions:
         self.pin(connection, pin_record)
         if action == "pin":
             return {"pin_record": pin_record}
+        if action == "sealed-source":
+            return self.sealed_source(connection)
         if action == "observe":
             return self.observe(connection, data["operation_id"], pin_record["pin"])
         if action == "reserve":
@@ -334,6 +371,9 @@ def validate_result(payload, action, data, result):
     if action == "pin":
         shape(result, {"pin_record"})
         require(result["pin_record"] == payload["pin_record"])
+    elif action == "sealed-source":
+        validate_observation(payload, result)
+        require(result["state"] == "sealed" and result["seal"]["sequence"] <= 4096)
     elif action == "observe":
         shape(result, {"operation_id", "kind", "request", "request_sha256", "state", "receipt"})
         require(result["operation_id"] == data["operation_id"])

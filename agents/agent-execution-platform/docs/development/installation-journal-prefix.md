@@ -4,6 +4,9 @@ Use the original runtime observer to check that every published entry in the
 current frozen prefix is present and linked to the original genesis. This is a
 read-only diagnostic. A frozen prefix can omit later database facts; successful
 verification does not establish complete source history or authorize recovery.
+For an already sealed and fully drained source, use the separate
+[sealed-source verification](installation-sealed-source.md) to check its exact
+agreement with the frozen journal, including local rows and publication receipts.
 
 Create a protected command file containing only the work limits:
 

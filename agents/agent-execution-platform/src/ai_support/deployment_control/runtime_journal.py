@@ -43,7 +43,7 @@ class _JournalOwner(_FiniteJournalOwner):
             in (
                 {"pin", "reserve", "settle"}
                 if self.purpose == "publication"
-                else {"pin", "observe"}
+                else {"pin", "observe", "sealed-source"}
             )
         )
         await self.fresh()

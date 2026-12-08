@@ -147,14 +147,27 @@ class LocalJournalObserver:
 
     async def verify_frozen_prefix(self, *, max_entries, max_bytes):
         """Verify all published links; this diagnostic grants no recovery authority."""
+        return await self._verify_prefix(max_entries=max_entries, max_bytes=max_bytes, sealed=False)
+
+    async def verify_sealed_source(self, *, max_entries, max_bytes):
+        """Join every frozen entry to this sealed source, without recovery authority."""
+        return await self._verify_prefix(max_entries=max_entries, max_bytes=max_bytes, sealed=True)
+
+    async def _verify_prefix(self, *, max_entries, max_bytes, sealed):
         _prefix_limits(max_entries, max_bytes)
         owner = self._owner
         owner.begin_action()
         await owner.call("pin")
+        source = await owner.call("sealed-source") if sealed else None
         await owner.fresh()
         observed = await owner.prefix_head()
         head = observed.values()
         require(head["phase"] == "frozen" and head["sequence"] <= max_entries)
+        if source is not None:
+            require(
+                head["sequence"] == source["seal"]["sequence"]
+                and head["event_sha256"] == source["seal"]["head_sha256"]
+            )
         sequence = head["sequence"]
         reference, expected_hash = head["entry"], head["event_sha256"]
         verified_bytes = 0
@@ -164,17 +177,36 @@ class LocalJournalObserver:
             raw, _ = await owner.exact(exact)
             entry = validate_entry(raw, self.scope, self.binding, sequence)
             require(entry["event_sha256"] == expected_hash)
+            if source is not None:
+                publication = await owner.call("observe", operation_id="publish-" + str(sequence))
+                require(
+                    publication["kind"] == "publish"
+                    and publication["state"] == "verified"
+                    and publication["request"]["entry"] == entry
+                    and publication["receipt"]["entry"] == asdict(exact)
+                )
             verified_bytes += len(raw)
             reference, expected_hash = entry["previous_entry"], entry["previous_sha256"]
             sequence -= 1
         require(reference is None and expected_hash == ZERO)
         genesis = await owner.prefix_genesis()
+        if source is not None:
+            require(await owner.call("sealed-source") == source)
         require((await owner.prefix_head()).record() == observed.record())
         await owner.fresh()
         require(owner.quiet())
         return canonical_json(
             {
-                "format": "aep.local-journal-frozen-prefix.v1",
+                "format": (
+                    "aep.local-journal-sealed-source.v1"
+                    if sealed
+                    else "aep.local-journal-frozen-prefix.v1"
+                ),
+                **(
+                    {"mutation_seal": source["seal"], "sealed_source_matches_prefix": True}
+                    if source is not None
+                    else {}
+                ),
                 "observed_head": observed.record(),
                 "genesis_head": asdict(genesis),
                 "verified_entries": head["sequence"],

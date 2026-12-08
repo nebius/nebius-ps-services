@@ -276,6 +276,33 @@ Report requested limits, verified count/bytes, exact frozen head and genesis, wi
 `source_history_complete=false` and `recovery_authorized=false`. The exact genesis
 must also match retained original bytes and publishing sequence zero/revision one.
 
+The separate `verify_sealed_source` facade and protected
+`journal-verify-sealed-source` command join that traversal to the observed sealed
+database. A closed empty `sealed-source` SQL action reads named granted anchor
+columns, requires the persisted seal to match the full authenticated original
+and current epoch/sequence/head hash, and validates the seal enrollment boolean.
+The exact admitted immutable seal trigger binds that flag to the anchor; runtime
+does not independently read the enrollment column or receive a new grant.
+
+Read the ordered audit/outbox sequence sets without filtering away rows beyond
+the cut, at most 4097 rows each. Require exactly `1..seal.sequence`, a cut no larger
+than 4096, and all outbox acknowledgments verified. Require the frozen head to
+equal that cut. Visit every entry and compare its entire canonical body with the
+stored publication request and exact local source join. Require verified
+publication state and full receipt entry-reference equality, including version.
+Counts, maximum sequence and a matching final hash alone are insufficient.
+
+Before output, recheck the same seal and source inventory, exact head, original
+genesis and authenticated custody. Use READ ONLY before original admission and
+preserve existing action limits, actual worker joining and observer capabilities.
+The result format `aep.local-journal-sealed-source.v1` includes the mutation seal,
+frozen head/genesis, verified extent and limits, with
+`sealed_source_matches_prefix=true`. It retains `source_history_complete=false`
+and `recovery_authorized=false`: the proof covers equality with this sealed
+database, not independent physical-source lineage, wider old-writer exclusion,
+replay, successor handoff or recovery opening. See the
+[sealed-source command](../../development/installation-sealed-source.md).
+
 Runtime journal contexts derive scope, locator, pin and storage from authenticated
 originals and admit one action. Publication and observation have disjoint purposes;
 the observer rejects reservation, settlement and PUT. Its pin/observe transactions

@@ -4565,7 +4565,7 @@ Lock audit then outbox then denials, temporarily remove FORCE only for owner
 inspection while RLS stays enabled, restore and verify FORCE before recording
 migration19. The existing outer transaction rolls back every DDL/data/ledger
 effect on failure. Preserve append-only runtime grants, policies and tombstones.
-Use the already qualified PostgreSQL18 constraints and row-security semantics.
+Use the already qualified PostgreSQL 18 constraints and row-security semantics.
 
 Normalize only the three assignment operations' tenant path schemas and the revoke
 assignment ID to the existing bounded string convention by removing their ASCII-only
@@ -6159,7 +6159,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=49 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=51 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -7054,7 +7054,7 @@ dispatch permission, fresh readback after ambiguous COMMIT, and no automatic
 resend after dispatch even after known rollback. Partial/restored/missing state
 remains unresolved. Anchor creation must itself verify completed schema authority
 and fresh SQL state; this description contribution does not satisfy that gate.
-FEAT-017/S024 and the full190-slice objective remain open.
+FEAT-017/S024 and the full 190-slice objective remain open.
 
 Packaging and child startup semantics were checked against the official
 [wheel specification](https://packaging.python.org/en/latest/specifications/binary-distribution-format/),
@@ -7181,7 +7181,7 @@ capture and child regressions, packaging parity and static design checks.
 The design review retains separate authority, cooperative lock ordering and
 non-intervened fixture setup as required boundaries. The fixed application stack,
 AI design and provider choices are unchanged; no unresolved organizational
-question requires internal retrieval. PostgreSQL18 behavior was verified on
+question requires internal retrieval. PostgreSQL 18 behavior was verified on
 2026-12-07: [BEGIN](https://www.postgresql.org/docs/18/sql-begin.html) delimits the
 transaction, [advisory locks](https://www.postgresql.org/docs/18/explicit-locking.html)
 release at transaction end and require cooperating writers, while
@@ -7293,7 +7293,7 @@ changed identities and artifacts, progressed-state preservation, cancellation,
 deadline and retained uncertain cleanup. Component fixtures establish only their
 explicit prerequisites. Full enrollment and complete installation remain open.
 
-Official behavior rechecked on 2026-12-07: PostgreSQL18
+Official behavior rechecked on 2026-12-07: PostgreSQL 18
 [read-only transactions](https://www.postgresql.org/docs/18/sql-set-transaction.html)
 restrict SQL effects, while Psycopg3 [transaction contexts](https://www.psycopg.org/psycopg3/docs/basic/transactions.html)
 finish with commit or rollback. [Git fetch](https://git-scm.com/docs/git-fetch)
@@ -8450,7 +8450,7 @@ acceptance. The full 190-slice objective remains incomplete.
 Add an irreversible local source-mutation seal to the existing original platform
 anchor. This is a prerequisite for proving a stable source tail, not recovery
 authorization or a unique physical-source guarantee. Keep the current Python,
-PostgreSQL18, fixed-child and retained-original custody owners. No new service,
+PostgreSQL 18, fixed-child and retained-original custody owners. No new service,
 public API, compatibility layer or historical migration rewrite is selected.
 
 Fresh-only schema postconditions3 adds nullable JSONB mutation_seal after immutable
@@ -8480,7 +8480,7 @@ settlement and not-started paths. A pre-seal pending attempt can remain pending
 after a rejected late completion; cleanup cannot mutate a sealed source.
 Supported transactions keep schema, platform, then anchor lock order. Arbitrary
 direct SQL with another lock order may deadlock and abort; no automatic retry.
-PostgreSQL18 [row-lock behavior](https://www.postgresql.org/docs/18/explicit-locking.html)
+PostgreSQL 18 [row-lock behavior](https://www.postgresql.org/docs/18/explicit-locking.html)
 returns the updated row after a Read Committed wait and rejects a changed locked
 row under a stale Repeatable Read or Serializable snapshot. Row and statement
 [trigger boundaries](https://www.postgresql.org/docs/18/sql-createtrigger.html)
@@ -8553,6 +8553,112 @@ physical-source uniqueness, wider old-writer exclusion, replay, successor fencin
 recovery opening, cloud-provider qualification or a published release. FEAT-017
 remains ready/unassessed; S024 and the full accepted 190-slice objective remain
 incomplete.
+
+#### Selected original sealed-source and frozen-prefix verification
+
+Add a distinct read-only diagnostic joining the persisted original mutation seal,
+the complete bounded local source and the frozen published prefix. Reuse the
+original runtime observation owner, fixed SQL child, canonical journal validators
+and exact-version prefix traversal. No schema change, migration login, new service,
+caller cut or caller complete flag is selected. Keep ordinary prefix verification
+available with its existing limited meaning and pending-tail behavior.
+
+A closed empty sealed-source SQL action uses named anchor columns. Require a
+persisted seal matching the full authenticated original and current anchor's
+readable epoch, sequence and head hash. Strictly validate the seal enrollment flag
+as a boolean; its equality with the immutable anchor is backed by the exact
+admitted seal trigger, since runtime cannot read that anchor column. Preserve
+existing grants and distinguish this guard-backed field from independently read
+cut fields. Inspect ordered sequence
+sets from both local_audit and local_outbox, at most 4097 rows each, and require
+exactly 1..seal.sequence with every outbox acknowledgment verified. Refuse source
+cuts above 4096, missing or extra rows, and pending acknowledgments. This bounded
+inventory alone is not content or receipt proof. PostgreSQL 18
+[ordered LIMIT behavior](https://www.postgresql.org/docs/18/sql-select.html)
+requires explicit deterministic ordering; the child sets
+[READ ONLY](https://www.postgresql.org/docs/18/sql-set-transaction.html) before
+original identity/schema/platform/pin checks. Existing advisory serialization may
+block and is not observationally inert for scheduling.
+
+The facade verify_sealed_source and protected journal-verify-sealed-source command
+accept only the existing exact prefix limits: max_entries 0..4096 and
+max_bytes 1..16777216. Derive the cut from persisted SQL. Require the frozen remote
+head's sequence and event hash to equal that seal. For every exact-version entry,
+reuse the stored publication observer to validate its canonical request, exact
+local audit/outbox source join and publication receipt. Require verified state,
+complete request-entry equality and receipt entry-reference equality with the
+version traversed. Every sequence is visited; counts, maximum sequence, a matching
+last hash or one receipt are insufficient. Preserve bounded per-entry replies,
+entry memory, cumulative entry-payload limit and existing finite action lifetime.
+
+Before returning, reobserve the same seal and source inventory, exact frozen head,
+original genesis and authenticated custody. Drift, malformed history, exhausted
+limits, timeout or cancellation withholds success. Never reserve, acknowledge,
+settle, seal, drain, freeze or repair state during this observation. Actual workers
+and child processes must be quiescent before output or cancellation returns.
+
+Return format aep.local-journal-sealed-source.v1, the exact mutation seal, frozen
+head and original genesis, requested limits, verified count/bytes and
+sealed_source_matches_prefix=true. Keep source_history_complete=false and
+recovery_authorized=false: this diagnostic proves equality with the observed
+sealed database, not unique physical-source lineage across privileged restore or
+cloning, wider old-writer exclusion, complete deny-only replay or successor
+handoff. No thaw, original relabeling, recovery opening or new grant is selected.
+
+Required proof covers empty and nonempty sealed cuts, exact source membership,
+content and verified receipts, open/mismatched seals, extra or missing rows,
+pending drain, old frozen heads, wrong exact versions, bounds, original drift,
+purpose rejection and real cancellation. Genuine producer trials perform original
+enrollment, product seal, complete product drain, product freeze and read-only
+verification in that order; fixture custody is declared separately. Independently
+compare table/object/original state and pre-fallback resources. Bind the harness
+before matching source and ordinary sdist-to-wheel installed trials. This selected
+contribution does not complete FEAT-017, S024 or the full 190-slice objective.
+
+#### Delivered local sealed-source join qualification
+
+The original runtime observer, fixed read-only SQL action, exact per-entry source
+and receipt joins, and protected CLI are implemented. The same 207 distinct cases
+pass from source and ordinary installed packages: 197 component/protocol cases
+and ten genuine original-installation cases. Seven new genuine cases cover empty
+and complete enrolled cuts, partial drain at an older frozen head, pending and
+same-bytes/different-version receipts, original namespace identity drift after the
+oldest exact GET, and cancellation of an actually waiting SQL child. Existing
+ordinary-prefix and SDK-cancellation regressions also pass. Product enrollment,
+seal, drain and freeze precede observation; fixture custody remains an explicit
+prerequisite. Independent snapshots show no observation-time table or object
+mutation. Synthetic SQL originals remain separate component evidence.
+
+Ordinary wheels are built from their sdists and installed without editable or
+source injection. All 371 nongenerated product files match source/sdist/wheel;
+the two generated version modules differ only in the declared absent Git commit
+metadata in the wheel. All 410 application test sources match the sdist, and
+1,133 copied fixture files remain unchanged. Source and installed execution use
+the exact same case identities. All twelve harness inputs were bound before every
+final trial and remain unchanged; post-trial checks also verify source, fixture,
+distribution and installed bytes. One initial final-run launch failed before
+collection because its private evidence directory was absent. That failure is
+retained separately; creating the required directories changed no bound input.
+
+Each distribution records 57 return checks across all ten genuine cases before
+fixture fallback and event-loop shutdown. Independent read-only post-trial audits
+find no holds for recorded processes/groups, 1,169 directories, 26 database-owner
+volumes, 30 container identities and 66 ports per distribution. Eight source and
+five installed numeric PIDs are independently identified as later reuse. These
+audits perform no cleanup. A separate diagnostic resource audit covers 39 SQL and
+genuine executions, retains the seven initial synthetic-fixture failures, and
+finds no current holds; it does not reconstruct missing historical return proof.
+The corrected synthetic fixtures pass all sixteen SQL cases, and all seven
+genuine diagnostic cases pass. Source/security and changed-file reviews found no
+confirmed findings.
+
+This qualifies the local equality of the observed sealed source and its exact
+frozen published prefix. It does not establish unique physical-source lineage,
+privileged restore/clone resistance, wider old-writer exclusion, applied deny-only
+replay, successor handoff, recovery opening, provider qualification or a published
+release. The report retains source_history_complete=false and
+recovery_authorized=false. FEAT-017 remains ready/unassessed; S024 and the full
+accepted 190-slice objective remain incomplete.
 
 <!-- /FEATURE: FEAT-017 -->
 

@@ -5,6 +5,18 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
+## Sealed source and frozen journal agreement — 2026-12-08
+
+The [sealed-source verifier](installation-sealed-source.md) joins exact source
+membership and per-entry receipts through the original runtime observer. All 207
+selected cases pass from source and ordinary installed wheels: 197 component
+cases and ten genuine original-installation cases. Frozen package, fixture and
+harness checks pass; independent resource audits find no holds, including 57
+pre-cleanup return checks per mode. This qualifies equality with the observed
+sealed database. Physical-source lineage, applied denial replay, successor
+handoff and recovery opening remain unfinished, as do full S024 and the
+190-slice objective.
+
 ## Original local mutation seal — 2026-12-08
 
 The [mutation-seal contribution](installation-mutation-seal.md) adds fresh-only

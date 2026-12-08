@@ -366,6 +366,12 @@ enforces entry/payload limits, checks the whole chain, and withholds success
 after final head or custody drift. This adds no source-tail completeness,
 writer-fencing, replay or opening authority.
 
+For an already sealed and fully drained source, the same runtime observer can
+[verify its exact agreement with the frozen journal](installation-sealed-source.md).
+The separate command joins every source entry and verified publication receipt,
+rejects incomplete or different cuts, and rechecks originals before returning.
+It does not establish unique physical-source lineage or authorize recovery.
+
 Initial pure controls cover closed records, stable full-hash identity, original
 locator checks and the existing workspace custody facade. Local PostgreSQL and
 HTTPS-S3 qualification covers 50 distinct native criteria across two trials:

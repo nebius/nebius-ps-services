@@ -55,7 +55,7 @@ def transaction(connection, payload, action, data, end):
     _remaining(end)
     started = time.monotonic()
     with connection.transaction():
-        if action in {"pin", "observe"}:
+        if action in {"pin", "observe", "sealed-source"}:
             connection.execute("SET TRANSACTION READ ONLY")
         verify_runtime_original(connection, payload)
         connection.row_factory = dict_row

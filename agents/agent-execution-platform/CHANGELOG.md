@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Add read-only `journal-verify-sealed-source` through the protected original
+  runtime observer. Join the persisted seal, complete bounded audit/outbox source
+  and every frozen journal entry to exact verified publication receipts. Preserve
+  runtime grants and withhold recovery authority and physical-source claims.
 - Add an irreversible original-bound local source mutation seal, with separate
   protected `source-seal` and read-only `source-seal-observe` commands. Fresh schema
   postconditions version 3 fence operator/authentication writes while preserving exact
