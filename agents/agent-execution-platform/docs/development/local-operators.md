@@ -293,11 +293,11 @@ The existing file-only CLI adds these finite actions:
   source entry, publish it create-only and advance the head with its observed
   ETag. Verify exact versions before recording publication and acknowledging the
   matching outbox row.
-- `journal-reconcile`: protected read-only observation of one retained operation;
+- `journal-reconcile`: authenticated original runtime observation of one retained operation;
   no PUT resend or database settlement is hidden in recovery.
 - `journal-freeze`: protected migration identity and exact expected observed
   head; conditionally freeze that published prefix with a unique freeze ID.
-- `journal-read`: protected exact-version entry read; one predecessor check
+- `journal-read`: authenticated original runtime exact-version entry read; one predecessor check
   does not claim whole-prefix verification.
 
 `journal-publish` requires only `--installation-inputs-file`, containing the
@@ -307,9 +307,17 @@ derives journal inputs from authenticated originals and uses only the fixed
 runtime credential handoff. Its publication window starts after original
 admission and lasts at most 60 seconds within the remaining owner lifetime.
 It requires no migration password, local binding key or bootstrap Secret.
-See [runtime journal publication](installation-runtime-journal.md).
+See [runtime journal publication and observation](installation-runtime-journal.md).
 
-Other journal actions require `--journal-binding-file` and
+`journal-read` and `journal-reconcile` require `--installation-inputs-file` using
+`aep.original-local-journal-observation-inputs.v1`, plus a protected
+`--command-file`. Commands contain only `object_version`/`sequence` or
+`operation_id`. The observer derives scope and deadline from authenticated inputs,
+uses read-only SQL transactions, refreshes custody after reads and admits one
+action per context. It cannot publish, settle or freeze. Former raw selectors are
+rejected without compatibility aliases.
+
+`journal-attach` and `journal-freeze` require `--journal-binding-file` and
 `--journal-installation-file`, along with the existing profile, recovery,
 Kubernetes-runtime, database-binding, database and command files. They reject
 factor/output/key inputs and use the checked migration identity. Their retained

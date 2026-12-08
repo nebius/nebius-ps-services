@@ -1399,8 +1399,8 @@
     },
     {
       "active": "contracts/behavior/local-operator-journal.md",
-      "origin": "Selected private local journal attachment, conditional publication and frozen-prefix contract; implementation and provider qualification remain pending.",
-      "active_sha256": "643c5e00f55813c48542c06a89d721fc316c26c6aeeee2fa16e372b17fc10f49"
+      "origin": "Selected private journal contract with original-bound runtime publication and observation; migration admission and provider qualification remain pending.",
+      "active_sha256": "826b3f48a01babd605d8f5d57e0dd13a1dd7a7cdd41da5625ba7532c96b2b693"
     },
     {
       "active": "contracts/behavior/repository-workspaces.md",
@@ -1634,7 +1634,7 @@
     ]
   },
   "canonical_pair": {
-    "docs/design.md": "9fbee8d0806a147e7b648670f35bd7984c30e4da682e4ab072e33471fdf1f065",
+    "docs/design.md": "fb459c286c7ae1d6d320a0f1a72df232d3e83ecbfc03aeecfc0ed2a3d0ebb2f6",
     "docs/requirements.md": "005fb8be49aa518bc9dacb0ffab324392630d7dc9a81beb2d5a6e4369701c9b2"
   }
 }

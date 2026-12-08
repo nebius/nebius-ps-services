@@ -224,15 +224,16 @@ irreversible frozen phase prevent an intentional identical-body/ETag ABA.
    binding, locator, pin UID, initialization_id or genesis is rejected. A missing
    DB row permits only rebuilding this secondary association from exact original
    external evidence, not new initialization. No pin/entry/head PUT occurs here.
-2. `publish_next(scope, deadline) -> PublicationObservation`: checked existing
-   runtime pool reads one exact next audit/outbox row after the observed publishing
+2. `publish_next() -> PublicationObservation`: concrete retained-original runtime
+   owner reads one exact next audit/outbox row after the observed publishing
    head; validates its predecessor and fact grammar; conditionally publishes and
    reads back the entry; CAS-advances head by exactly one; verifies and persists
    the receipt. Read SQL is a short guarded snapshot; all S3 I/O is outside locks;
    final receipt insertion rechecks exact source identity. This call handles one
    entry, with no daemon or hidden retry loop.
-3. `reconcile_publication(scope, operation_identity, deadline)` performs reads
-   only. Exact observed target means verified; unrelated newer state requires
+3. `reconcile_publication(operation_identity)` uses the concrete retained-original
+   runtime observer and performs reads only. Exact observed target means verified;
+   unrelated newer state requires
    exact linked-chain verification or remains unresolved. Timeout, 5xx and lost
    reply never mean no effect. Do not automatically resend a PUT.
 4. `freeze_published(scope, expected_head, freeze_id, deadline)` requires the
@@ -241,15 +242,36 @@ irreversible frozen phase prevent an intentional identical-body/ETag ABA.
    increments revision and verifies readback. Conflict returns conflict; a stale
    observed head never authorizes an unconditional overwrite. Lost reply is
    reconciled by exact identity. Once frozen, normal publication refuses.
-5. `read_verified_entry(scope, version, deadline)` verifies exact-version bytes,
+5. `read_verified_entry(version, sequence)` uses the same retained-original runtime
+   observer and verifies exact-version bytes,
    shape, hashes and predecessor links. A bounded traversal may report partial
    progress but never promotes that to whole-prefix verification.
+
+Runtime journal contexts derive scope, locator, pin and storage from authenticated
+originals and admit one action. Publication and observation have disjoint purposes;
+the observer rejects reservation, settlement and PUT. Its pin/observe transactions
+set READ ONLY before checking the original runtime identity, schema, anchor and
+pin. Existing advisory locks still have blocking effects. Validate exact stored
+request digests, operation identity, state, source and receipts. Refresh originals
+and credential custody before logical reads and after reads before output; gate
+each actual GET and join its worker through cancellation. These observations
+detect drift without atomically fencing remote changes. Reconciliation does not
+persist a receipt or acknowledge outbox rows, even after a lost publication reply.
+
+The runtime CLI uses dedicated protected original-input manifests. Publication
+accepts only `--installation-inputs-file`; read/reconcile additionally requires
+`--command-file` containing only object-version/sequence or operation identity.
+Reject their former raw profile/database/binding/locator selectors. No migration
+password, bootstrap or local binding key is required by these runtime contexts.
 
 Return observations distinguish verified, conflict, unknown and rejected, with
 positive local-child quiescence separate from remote outcome. An unreaped local
 child or ambiguous remote operation remains owned and blocks unsafe settlement.
-Each invocation has an explicit aware UTC deadline, no more than 60 seconds from
-dispatch, checked before/after waits and I/O. The SDK child inherits that wall
+Each action has an aware UTC deadline, checked before/after waits and I/O.
+Runtime contexts derive it from protected inputs: total admission is bounded by
+420 seconds and the action window by 60 seconds after original admission, within
+the remaining target lifetime. Migration attach/freeze commands supply their
+deadline, at most 60 seconds from dispatch. The SDK child inherits that wall
 bound and self-terminates; existing connect/read maxima only narrow it. This is
 a finite private operation limit, not measured capacity or a public HTTP promise.
 

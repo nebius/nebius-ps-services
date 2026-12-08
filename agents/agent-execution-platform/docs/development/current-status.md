@@ -193,6 +193,21 @@ actual SQL/storage cancellation; return-boundary and independent post-run audits
 confirm cleanup. This local evidence does not qualify a provider or complete the
 installation. Migration journal admission and recovery opening remain unfinished.
 
+The same retained-original custody now owns journal reading and reconciliation.
+Separate observation-purpose owners allow only read-only SQL and storage GETs;
+they cannot reserve, settle, resend or write objects. The protected CLI replaces
+raw migration inputs. All 210 component/protocol cases and 16 genuine producer
+cases pass in source and ordinary installed packages with identical case
+identities, unchanged frozen inputs and actual installed import origins. The six
+new cases verify unchanged SQL/object state, pending lost-head-reply observation,
+post-GET custody drift and actual SQL/SDK cancellation. All nine harness files
+were bound before the trials and remain unchanged. Independent metadata audits
+cover 63,020 events and 22 return boundaries per mode, with no unresolved owned
+resources; numeric PID reuse is distinguished by process birth identity. This
+qualifies the local observer and affected regressions. Migration attachment and
+freeze still need original admission; provider, recovery and complete-slice
+qualification remain open.
+
 One affected native API/PostgreSQL criterion now verifies saved capability
 revision and exact replay, including all five edited fields, preservation of other
 capabilities and immutable predecessors. Independent database and cleanup checks

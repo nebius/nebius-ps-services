@@ -20,6 +20,7 @@ from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
+from tests.fixtures.component_journal import ComponentJournal, ComponentMigrationJournal
 from tests.fixtures.foundation import protected_file
 from tests.fixtures.lifecycle_identity import Issuer
 from tests.integration.backend.test_local_operators import World
@@ -28,7 +29,6 @@ from ai_support.contracts import canonical_json
 from ai_support.local_operators.journal import (
     ZERO,
     JournalBinding,
-    LocalJournal,
     ObjectVersion,
     full_scope,
     identity,
@@ -293,7 +293,7 @@ class JournalWorld:
             }
             self.locator_file = directory / "journal-installation.json"
             protected_file(self.locator_file, canonical_json(self.locator))
-            self.operator = LocalJournal(
+            self.operator = ComponentMigrationJournal(
                 self.scope,
                 self.profile,
                 self.binding_raw,
@@ -302,8 +302,6 @@ class JournalWorld:
                 migration_binding=database.bindings["application"],
                 migration_url=database.migration_urls["application_db"],
             )
-            from tests.fixtures.component_journal import ComponentJournal
-
             self.runtime = ComponentJournal(
                 self.scope,
                 self.profile,

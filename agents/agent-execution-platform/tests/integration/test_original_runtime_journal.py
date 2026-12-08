@@ -95,8 +95,10 @@ def child_returns(monkeypatch, record_property):
 
     monkeypatch.setattr(subprocess, "Popen", launch)
 
-    def check():
-        assert observed and any(path is not None for _, path, _ in observed)
+    def check(start=0):
+        recent = observed[start:]
+        assert recent and any(path is not None for _, path, _ in recent)
+        assert any(path is None for _, path, _ in recent)
         for pid, directory, group in observed:
             with pytest.raises(ProcessLookupError):
                 os.kill(pid, 0)
@@ -120,6 +122,7 @@ def child_returns(monkeypatch, record_property):
             ),
         )
 
+    check.mark = lambda: len(observed)
     return check
 
 

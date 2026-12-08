@@ -10,6 +10,8 @@ import json
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from time import monotonic
+from types import SimpleNamespace
 
 import psycopg
 import pytest
@@ -25,6 +27,66 @@ from ai_support.local_operators.journal_storage import JournalStorage
 from ai_support.s3_io import ObjectStoreBinding
 
 pytestmark = pytest.mark.local_network
+
+
+@pytest.mark.parametrize("action", ["pin", "observe"])
+def test_observation_transaction_blocks_real_sql_writes(world, monkeypatch, action):
+    """Component SQL guard proof; substitutes admission, not a genuine-original trial."""
+    from ai_support.local_operators import runtime_journal_child as child
+
+    world.attach()
+    source(world)
+    before = world.events()
+
+    def admission(connection, _payload):
+        assert connection.execute("SELECT current_setting('transaction_read_only')").fetchone() == (
+            "on",
+        )
+
+    def forbidden_write(connection, *_):
+        # The runtime role otherwise has this narrowly granted column UPDATE.
+        connection.execute("UPDATE aep.local_outbox SET external_acknowledgment='verified'")
+
+    monkeypatch.setattr(child, "verify_runtime_original", admission)
+    monkeypatch.setattr(
+        child.JournalTransactions,
+        "from_payload",
+        lambda _: SimpleNamespace(execute=forbidden_write),
+    )
+    with (
+        psycopg.connect(
+            world.base.database.runtime_urls["application_db"], autocommit=True
+        ) as connection,
+        pytest.raises(psycopg.errors.ReadOnlySqlTransaction),
+    ):
+        child.transaction(
+            connection,
+            {"pin_record": {}},
+            action,
+            {} if action == "pin" else {"operation_id": "publish-1"},
+            monotonic() + 10,
+        )
+    assert world.events() == before and not puts(world)
+
+
+def test_reconciliation_refuses_newer_head_without_settlement_or_resend(world):
+    world.attach()
+    source(world)
+    first, second = world.publish(), world.publish()
+    assert first.state == second.state == "verified"
+    rows = world.rows(
+        "SELECT operation_id,state,receipt FROM aep.local_journal_operations WHERE deployment_id=%s AND environment_id=%s ORDER BY operation_id"
+    )
+    objects, writes = copy.deepcopy(world.peer.objects), list(puts(world))
+    with pytest.raises(ValueError):
+        world.run(world.operator.reconcile_publication(first.operation_id, expires()))
+    assert world.peer.objects == objects and puts(world) == writes
+    assert (
+        world.rows(
+            "SELECT operation_id,state,receipt FROM aep.local_journal_operations WHERE deployment_id=%s AND environment_id=%s ORDER BY operation_id"
+        )
+        == rows
+    )
 
 
 @pytest.fixture(scope="module")

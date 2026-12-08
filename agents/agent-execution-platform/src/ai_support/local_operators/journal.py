@@ -520,7 +520,7 @@ class JournalReader:
 
 
 class LocalJournal(JournalReader):
-    """Separate migration attachment/freeze/read owner; no runtime publication."""
+    """Separate migration attachment/freeze owner; no runtime observation or publication."""
 
     def __init__(
         self,
@@ -710,65 +710,3 @@ class LocalJournal(JournalReader):
             return FrozenPublishedPrefix(
                 canonical_json(full_scope(self.scope)), freeze_id, observed
             )
-
-    async def reconcile_publication(self, operation_id, expires):
-        end = deadline(expires)
-        text(operation_id)
-        with self._transaction(end) as connection:
-            self._db_pin(connection)
-            row = connection.execute(
-                "SELECT kind,request,state,receipt FROM aep.local_journal_operations WHERE deployment_id=%s AND environment_id=%s AND recovery_generation=%s AND operation_id=%s",
-                (*self.scope.key(), self.scope.recovery_generation, operation_id),
-            ).fetchone()
-            require(row is not None)
-        async with self._storage(expires, end) as (storage, pin):
-            observed = self._head(storage, pin, expires)
-            head = observed.values()
-            request = row["request"]
-            if row["kind"] == "freeze":
-                require(head == request["head"])
-                receipt = {
-                    "scope": full_scope(self.scope),
-                    "freeze_id": head["freeze_id"],
-                    "observed_head": observed.record(),
-                }
-            else:
-                entry = request["entry"]
-                require(
-                    head["sequence"] == entry["sequence"]
-                    and head["event_sha256"] == entry["event_sha256"]
-                )
-                reference = ObjectVersion.parse(
-                    head["entry"], self.binding.entry_key(self.scope, entry["sequence"])
-                )
-                raw, _ = self._exact(storage, reference, expires)
-                require(raw == canonical_json(entry))
-                expected = {
-                    **request["predecessor"]["head"],
-                    "revision": request["predecessor"]["head"]["revision"] + 1,
-                    "sequence": entry["sequence"],
-                    "event_sha256": entry["event_sha256"],
-                    "entry": asdict(reference),
-                }
-                require(head == expected)
-                receipt = {
-                    "scope": full_scope(self.scope),
-                    "sequence": entry["sequence"],
-                    "event_sha256": entry["event_sha256"],
-                    "entry": asdict(reference),
-                    "observed_head": observed.record(),
-                }
-            # Reconciliation is read-only, including the database. A verified
-            # observation can be retained; no hidden mutation/resend settles it.
-            _remaining(end)
-            return PublicationObservation("verified", True, operation_id, canonical_json(receipt))
-
-    async def read_verified_entry(self, reference, sequence, expires):
-        end = deadline(expires)
-        reference = ObjectVersion.parse(reference, self.binding.entry_key(self.scope, sequence))
-        with self._transaction(end) as connection:
-            self._db_pin(connection)
-        async with self._storage(expires, end) as (storage, _):
-            result = self._read_entry(storage, reference, sequence, expires)
-            _remaining(end)
-            return canonical_json(result)

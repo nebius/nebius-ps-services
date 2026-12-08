@@ -199,3 +199,8 @@ def load_operator_inputs(path: Path):
 def load_journal_publication_inputs(path: Path):
     """Protected runtime publication inputs; no raw journal or database selectors."""
     return _load_inputs(path, "aep.original-local-journal-publication-inputs.v1")
+
+
+def load_journal_observation_inputs(path: Path):
+    """Protected runtime observation inputs; no migration credentials or selectors."""
+    return _load_inputs(path, "aep.original-local-journal-observation-inputs.v1")

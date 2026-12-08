@@ -6159,7 +6159,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=41 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=43 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -8097,6 +8097,126 @@ This is local fixture and package evidence. It does not qualify a provider,
 published release, public authentication, recovery opening, complete installation,
 FEAT-017, S024 or the full accepted 190-slice objective. Migration journal original
 admission and recovery composition remain unfinished.
+
+### Original-bound runtime journal-observation selection
+
+Journal reads and publication reconciliation must require a concrete retained
+original runtime observer. Derive scope, locator, pin and borrowed storage from
+authenticated originals. Require runtime credential handoff without bootstrap,
+migration password or local-key authority. Replace the raw migration-input
+read/reconcile production paths; attachment and freeze retain their separate
+migration boundary and remaining original-admission work.
+
+Reuse the finite journal cleanup mechanism with disjoint internal publication
+and observation purposes. The observer facade accepts only its exact live owner;
+it permits pin/observe SQL and storage GETs, refusing reservation, settlement and
+PUT at the owner boundary. The publisher facade refuses observation owners.
+Factory callers cannot supply arbitrary SQL, callbacks, storage or purpose.
+Each context admits one action, at most 60 seconds after admission within the
+total 420-second admission lifetime and remaining target lifetime.
+
+Add a bounded closed observe action selecting the exact scoped operation without
+row-locking reads. Validate its operation identity, kind, closed request, stored
+request digest, state and receipt presence; publication requests also join the
+authoritative audit/outbox source. Share exact publication and freeze request and
+receipt validation. Bind fixed-child output to the requested operation and
+original pin. Pin and observe transactions set READ ONLY before their first query,
+then verify original runtime identity, schema, anchor and pin under existing
+foundation/schema/platform advisory locks. These locks can block other work;
+read-only is not a claim of noninterference. No transaction spans storage I/O.
+
+Refresh originals and pinned storage credential before logical reads and again
+after actual reads before exposing output. Recheck the owner at each dispatched
+GET. Retain and join actual storage workers and fixed SQL children through
+cancellation; withhold output if expired, cancelled or local cleanup remains
+unconfirmed. Fresh observations detect drift without atomically fencing remote
+changes. Reuse the existing CLI cleanup-only behavior and concrete owner custody.
+
+Reconciliation verifies the exact target head/version and request/entry bytes.
+An unrelated newer head remains unresolved; an already-settled receipt must
+match the observed receipt. Freeze observations validate the exact target and
+freeze identity. Entry reads verify exact key/version/size/hash/shape and one
+predecessor, without claiming complete-prefix verification. Neither operation
+persists receipts, acknowledges outbox rows, resends or opens recovery.
+
+The actual journal-read and journal-reconcile CLI accepts only protected
+--installation-inputs-file and --command-file inputs. The dedicated manifest
+format is aep.original-local-journal-observation-inputs.v1. Closed commands carry
+only object_version/sequence or operation_id; scope and deadline derive from
+authenticated inputs. Reject old raw flags before loading credentials. Keep one
+canonical algorithm, with explicit component adapters only in tests; add no
+compatibility aliases.
+
+The Python/PostgreSQL/S3 stack and existing grants remain fixed. The original
+runtime database observer already uses a read-only transaction around the same
+predicate. Official PostgreSQL documentation describes
+[read-only transaction restrictions](https://www.postgresql.org/docs/18/sql-set-transaction.html)
+and [transaction advisory locks](https://www.postgresql.org/docs/18/explicit-locking.html#ADVISORY-LOCKS);
+[Psycopg transaction documentation](https://www.psycopg.org/psycopg3/docs/basic/transactions.html)
+describes the explicit transaction context. These support the selected mechanism,
+subject to actual PostgreSQL fixture proof; they do not qualify a provider.
+Design review covered authority, data ownership, closed interfaces, secrets,
+failure/cleanup and bounded resource use. Raw callers fail original admission;
+CLI-only checks leave a library bypass; duplicating the whole owner multiplies
+cleanup paths. Select the shared mechanism with disjoint purposes.
+
+Required proof includes closed-protocol/unit and real SQL/S3 regressions, genuine
+producer-to-observer CLI/library trials, unchanged SQL/object state including
+pending lost-reply operations, post-GET custody drift, actual SQL lock-wait and
+SDK GET cancellation, and publication regressions for the shared mechanism.
+Verify return-boundary cleanup before fallback or teardown. Compare exact frozen
+source and ordinary installed testcase sets, imports, bytes/modes, package
+artifacts and independently audited owned resources. There is no migration,
+new grant, public ingress, recovery opening or provider acceptance. This selected
+contribution has the bounded delivery below; FEAT-017 remains ready/unassessed
+and the full 190-slice objective remains open.
+
+#### Partial local delivery: original-bound runtime journal observation
+
+The concrete retained-original observer, disjoint owner purposes and protected
+read/reconcile CLI are implemented. The observer can only select pins/operations
+and read storage; it cannot reserve, settle or write objects. Fixed SQL children
+set READ ONLY before checking the original runtime predicate. Exact operation,
+request digest, source, state and receipt validation is shared with publication.
+Freshness checks run before and after reads; actual storage workers and SQL
+children remain owned through cancellation and cleanup. Production raw migration
+read/reconcile methods and former CLI flags are removed. Attachment and freeze
+retain their separate migration boundary.
+
+All 210 focused component/protocol cases and 16 genuine producer cases pass from
+source and ordinary installed packages, with exactly the same 226 case identities
+and no failures, errors or skips. Six new genuine cases exercise actual CLI
+read/reconcile with unchanged SQL/object state, pending lost-head-reply observation
+without settlement or resend, namespace/storage-material drift after GET, actual
+SQL lock-wait cancellation and actual SDK GET cancellation. Ten publication and
+original-operator regressions also pass. Product-created signed originals,
+enrollment, runtime handoff and publication precede observation; migration
+password, bootstrap and local-key authority are absent during these operations.
+Component adapters remain explicitly weaker admission evidence.
+
+Ordinary distributions match 340 nongenerated application and 23 deployment
+package files, plus 398 packaged test-source files. Generated version metadata
+differs only by the expected Git commit field when built through the source
+distributions. Post-run verification confirms unchanged complete inventories,
+bytes and modes for 374 source package inputs, 965 source fixtures and 1,117
+external installed fixtures; 342 application and 24 deployment installed files
+match their wheels. Actual product imports resolve within the ordinary
+noneditable environment before and after every group. All nine harness files
+were bound before any final trial and retain their hashes, modes and timestamps.
+
+Independent metadata-only source and installed audits each bind 63,020 events,
+1,131 directories, 22 container identities, 17 volumes/owner labels and 22
+return-boundary records. They cover 8,957/8,938 process identities, 2,174/2,179
+process groups and 112/111 listener ports respectively. All original resources
+are absent; two numeric PIDs in each audit were independently distinguished as
+later processes by their recorded birth times. There are no unresolved holds
+or retained attempt directories. Return assertions precede fallback cleanup,
+fixture teardown and event-loop shutdown. The auditors perform no cleanup.
+
+This is local fixture and package evidence, not provider, published-release,
+public-authentication, recovery-opening or complete installation qualification.
+Migration journal original admission and recovery composition remain unfinished;
+FEAT-017, S024 and the full accepted 190-slice objective remain open.
 
 <!-- /FEATURE: FEAT-017 -->
 

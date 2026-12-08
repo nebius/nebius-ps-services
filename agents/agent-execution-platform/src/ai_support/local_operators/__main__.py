@@ -33,6 +33,8 @@ from .inputs import (
 async def _execute(args):
     if args.action == "journal-publish":
         return await _journal_publish(args)
+    if args.action in {"journal-read", "journal-reconcile"}:
+        return await _journal_observe(args)
     if args.action.startswith("journal-"):
         return await _journal_execute(args)
     from ai_support.deployment_control.installation_local_operators import original_local_operators
@@ -201,9 +203,7 @@ async def _journal_execute(args):
     common = {"deployment_id", "environment_id", "deadline"}
     extra = {
         "journal-attach": set(),
-        "journal-reconcile": {"operation_id"},
         "journal-freeze": {"expected_head", "freeze_id"},
-        "journal-read": {"object_version", "sequence"},
     }
     require(args.factor_file is None and args.output_file is None)
     require(args.journal_binding_file is not None and args.journal_installation_file is not None)
@@ -237,18 +237,10 @@ async def _journal_execute(args):
         )
         if args.action == "journal-attach":
             return (await owner.attach_journal(expires)).record()
-        if args.action == "journal-freeze":
-            observed = await owner.attach_journal(expires)
-            require(observed.record() == command["expected_head"])
-            result = await owner.freeze_published(observed, command["freeze_id"], expires)
-        elif args.action == "journal-reconcile":
-            result = await owner.reconcile_publication(command["operation_id"], expires)
-        else:
-            return strict_json(
-                await owner.read_verified_entry(
-                    command["object_version"], command["sequence"], expires
-                )
-            )
+        require(args.action == "journal-freeze")
+        observed = await owner.attach_journal(expires)
+        require(observed.record() == command["expected_head"])
+        result = await owner.freeze_published(observed, command["freeze_id"], expires)
         if type(result) is FrozenPublishedPrefix:
             return {
                 "scope": strict_json(result.scope),
@@ -280,6 +272,35 @@ async def _journal_execute(args):
                 raise
         if cancellation is not None and original is None:
             raise cancellation
+
+
+async def _journal_observe(args):
+    from ai_support.deployment_control.runtime_journal import original_journal_observation
+
+    from .original_inputs import load_journal_observation_inputs
+
+    fields = {"object_version", "sequence"} if args.action == "journal-read" else {"operation_id"}
+    command = closed(protected_read(Path(args.command_file)), fields)
+    arguments = load_journal_observation_inputs(Path(args.installation_inputs_file))
+    try:
+        async with original_journal_observation(**arguments) as observer:
+            if args.action == "journal-read":
+                result = await observer.read_verified_entry(
+                    command["object_version"], command["sequence"]
+                )
+            else:
+                result = await observer.reconcile_publication(command["operation_id"])
+        if args.action == "journal-read":
+            return strict_json(result)
+        return {
+            "state": result.state,
+            "local_quiescent": result.local_quiescent,
+            "operation_id": result.operation_id,
+            "receipt": strict_json(result.receipt),
+        }
+    finally:
+        arguments["cancel_event"].set()
+        await _retain_operator_cleanup(sys.exception(), arguments["witness"])
 
 
 async def _journal_cleanup(owner, resolver):
@@ -369,12 +390,15 @@ def main(argv=None):
         required=True,
         help="Protected original runtime journal-publication input manifest",
     )
-    for action in (
-        "journal-attach",
-        "journal-reconcile",
-        "journal-freeze",
-        "journal-read",
-    ):
+    for action in ("journal-read", "journal-reconcile"):
+        command = actions.add_parser(action)
+        command.add_argument(
+            "--installation-inputs-file",
+            required=True,
+            help="Protected original runtime journal-observation input manifest",
+        )
+        command.add_argument("--command-file", required=True, help="Protected action input")
+    for action in ("journal-attach", "journal-freeze"):
         command = actions.add_parser(action)
         for name in (
             "binding",

@@ -1,4 +1,4 @@
-"""Concrete original-bound runtime journal publisher and its finite cleanup owner."""
+"""Original-bound journal purposes sharing one finite cleanup owner."""
 
 from __future__ import annotations
 
@@ -43,7 +43,9 @@ class _ReadStorage:
 
 
 class _JournalOwner(JournalReader):
-    def __init__(self, lineage, directory, cancel, expires):
+    def __init__(self, lineage, directory, cancel, expires, purpose):
+        require(purpose in {"publication", "observation"})
+        self._purpose = purpose
         self.lineage = lineage
         original = lineage.originals.journal
         self.scope, self.binding = original.scope, original.binding
@@ -53,13 +55,13 @@ class _JournalOwner(JournalReader):
         self.cancel, self.stop = cancel, Event()
         self.expiry = min(expires, datetime.now(UTC) + timedelta(seconds=60))
         self.end = min(lineage.end, monotonic() + (self.expiry - datetime.now(UTC)).total_seconds())
-        # The borrowed readback/witness work shares this tighter publication lifetime.
+        # Borrowed readback/witness work shares this tighter action lifetime.
         lineage.end = lineage.journal.end = self.end
         self.active, self._action_started = True, False
         self._workers = set()
         self._sql_close = None
         self._refresh_lock = asyncio.Lock()
-        sql_directory = directory / "publication-sql"
+        sql_directory = directory / (purpose + "-sql")
         sql_directory.mkdir(mode=0o700)
         self.sql = RuntimeJournalChildOwner(sql_directory)
 
@@ -68,6 +70,10 @@ class _JournalOwner(JournalReader):
 
     def __reduce_ex__(self, protocol):
         raise TypeError("Runtime journal owners cannot be serialized")
+
+    @property
+    def purpose(self):
+        return self._purpose
 
     def local(self):
         require(self.active)
@@ -124,6 +130,14 @@ class _JournalOwner(JournalReader):
     async def call(self, action, **data):
         require(self._action_started)
         validate_action(action, data)
+        require(
+            action
+            in (
+                {"pin", "reserve", "settle"}
+                if self.purpose == "publication"
+                else {"pin", "observe"}
+            )
+        )
         await self.fresh()
         end = min(self.end, monotonic() + (self.expires() - datetime.now(UTC)).total_seconds())
         observed = await self.threaded(
@@ -152,8 +166,14 @@ class _JournalOwner(JournalReader):
     async def current(self, key):
         return await self.threaded(_ReadStorage(self).get, key, self.expires())
 
+    async def read_entry(self, reference, sequence):
+        require(self.purpose == "observation" and self._action_started)
+        return await self.threaded(
+            self._read_entry, _ReadStorage(self), reference, sequence, self.expires()
+        )
+
     async def put(self, key, raw, *, etag=None, create=False):
-        require(self._action_started)
+        require(self.purpose == "publication" and self._action_started)
         await self.fresh()
 
         def write():
@@ -205,8 +225,9 @@ class _JournalOwner(JournalReader):
 
 
 @asynccontextmanager
-async def original_runtime_journal(
+async def _original_journal(
     *,
+    purpose,
     environment_root: Path,
     private_directory: Path,
     runtime,
@@ -218,9 +239,7 @@ async def original_runtime_journal(
     cancel_event: Event,
     expires_at: datetime,
 ):
-    """Authenticate originals, then expose exactly one finite publication action."""
-    from ai_support.local_operators.runtime_journal import LocalJournalPublisher
-
+    """Borrow originals for one fixed internal purpose; never accept callbacks."""
     _private_directory(private_directory)
     require(type(expires_at) is datetime and expires_at.tzinfo is not None)
     require(0 < (expires_at - datetime.now(UTC)).total_seconds() <= 420)
@@ -238,10 +257,76 @@ async def original_runtime_journal(
         cancel_event=cancel_event,
         expires_at=expires_at,
     ) as (lineage, _):
-        owner = _JournalOwner(lineage, private_directory, cancel_event, expires_at)
+        owner = _JournalOwner(lineage, private_directory, cancel_event, expires_at, purpose)
         try:
             await owner.fresh()
-            yield LocalJournalPublisher(owner)
+            yield owner
         finally:
             if not await owner.close():
                 raise OriginalJournalCleanupPending(owner) from None
+
+
+@asynccontextmanager
+async def original_runtime_journal(
+    *,
+    environment_root: Path,
+    private_directory: Path,
+    runtime,
+    witness,
+    original_inputs,
+    selection,
+    review_inputs,
+    verifier,
+    cancel_event: Event,
+    expires_at: datetime,
+):
+    """Authenticate originals, then expose exactly one finite publication action."""
+    from ai_support.local_operators.runtime_journal import LocalJournalPublisher
+
+    async with _original_journal(
+        purpose="publication",
+        environment_root=environment_root,
+        private_directory=private_directory,
+        runtime=runtime,
+        witness=witness,
+        original_inputs=original_inputs,
+        selection=selection,
+        review_inputs=review_inputs,
+        verifier=verifier,
+        cancel_event=cancel_event,
+        expires_at=expires_at,
+    ) as owner:
+        yield LocalJournalPublisher(owner)
+
+
+@asynccontextmanager
+async def original_journal_observation(
+    *,
+    environment_root: Path,
+    private_directory: Path,
+    runtime,
+    witness,
+    original_inputs,
+    selection,
+    review_inputs,
+    verifier,
+    cancel_event: Event,
+    expires_at: datetime,
+):
+    """Authenticate originals, then expose one read or observational reconciliation."""
+    from ai_support.local_operators.runtime_journal import LocalJournalObserver
+
+    async with _original_journal(
+        purpose="observation",
+        environment_root=environment_root,
+        private_directory=private_directory,
+        runtime=runtime,
+        witness=witness,
+        original_inputs=original_inputs,
+        selection=selection,
+        review_inputs=review_inputs,
+        verifier=verifier,
+        cancel_event=cancel_event,
+        expires_at=expires_at,
+    ) as owner:
+        yield LocalJournalObserver(owner)

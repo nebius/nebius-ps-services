@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Require retained original runtime custody for exact journal reads and
+  observation-only reconciliation. Use a dedicated protected manifest, closed
+  read-only SQL actions and a separate observer facade. Recheck custody after
+  reads, join actual work through cancellation and preserve pending reservations
+  without settlement or resend. Remove their former raw migration-input paths.
 - Require retained original runtime custody for journal publication and its
   actual file-only CLI. Replace raw runtime database/journal flags with a
   dedicated protected manifest, fixed original-checked SQL children and separate

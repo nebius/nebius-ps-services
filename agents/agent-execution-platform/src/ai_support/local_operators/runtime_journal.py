@@ -1,12 +1,13 @@
-"""Finite publication through the exact live original-runtime owner."""
+"""Disjoint finite journal purposes through the exact live original-runtime owner."""
 
 from dataclasses import asdict
 
 from ai_support.contracts import canonical_json
 
-from .inputs import require, revision
+from .inputs import require, revision, text
 from .journal import JournalReader, ObjectVersion, PublicationObservation, digest
 from .journal_storage import version
+from .journal_transactions import JournalTransactions
 
 
 class LocalJournalPublisher:
@@ -14,6 +15,7 @@ class LocalJournalPublisher:
         from ai_support.deployment_control.runtime_journal import _JournalOwner
 
         require(type(owner) is _JournalOwner)
+        require(owner.purpose == "publication")
         owner.local()
         self._owner = owner
         self.scope, self.binding = owner.scope, owner.binding
@@ -83,3 +85,50 @@ class LocalJournalPublisher:
             # Unknown remote/SQL outcomes remain reserved. Never retry, refund or
             # settle from a diagnostic observation after losing an acknowledgment.
             return PublicationObservation("unknown", owner.quiet(), operation_id)
+
+
+class LocalJournalObserver:
+    def __init__(self, owner):
+        from ai_support.deployment_control.runtime_journal import _JournalOwner
+
+        require(type(owner) is _JournalOwner)
+        require(owner.purpose == "observation")
+        owner.local()
+        self._owner = owner
+        self.scope, self.binding = owner.scope, owner.binding
+
+    async def reconcile_publication(self, operation_id):
+        text(operation_id)
+        owner = self._owner
+        owner.begin_action()
+        row = await owner.call("observe", operation_id=operation_id)
+        require(row["operation_id"] == operation_id)
+        row = {key: value for key, value in row.items() if key != "operation_id"}
+        await owner.fresh()
+        observed = await owner.head()
+        raw = None
+        if row["kind"] == "publish":
+            sequence = row["request"]["entry"]["sequence"]
+            reference = ObjectVersion.parse(
+                observed.values()["entry"], self.binding.entry_key(self.scope, sequence)
+            )
+            raw, _ = await owner.exact(reference)
+        receipt = JournalTransactions(self.scope, self.binding, None).reconciliation(
+            operation_id, row, observed, raw, owner.pin
+        )
+        # A valid object response is insufficient after original custody drifts.
+        await owner.fresh()
+        require(owner.quiet())
+        return PublicationObservation("verified", True, operation_id, receipt)
+
+    async def read_verified_entry(self, reference, sequence):
+        sequence = revision(sequence)
+        reference = ObjectVersion.parse(reference, self.binding.entry_key(self.scope, sequence))
+        owner = self._owner
+        owner.begin_action()
+        await owner.call("pin")
+        await owner.fresh()
+        result = await owner.read_entry(reference, sequence)
+        await owner.fresh()
+        require(owner.quiet())
+        return canonical_json(result)

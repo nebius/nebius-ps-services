@@ -1,4 +1,4 @@
-# Original-bound runtime journal publication
+# Original-bound runtime journal publication and observation
 
 The private runtime publisher authenticates the retained original installation
 before publishing one audit/outbox entry. It does not initialize installation,
@@ -69,10 +69,55 @@ Cancellation joins the actual storage thread and fixed SQL child before borrowed
 owners close. Unconfirmed cleanup retains its concrete owner and is distinct from
 remote outcome uncertainty. CLI signal handling preserves the first SIGINT or
 SIGTERM through cleanup, restores prior handlers and exits 130/143. Cleanup may
-outlive the publication deadline; elapsed time alone is not exit evidence.
+outlive the operation deadline; elapsed time alone is not exit evidence.
 
-Migration attachment, freeze, exact reads and reconciliation retain their separate
-private interface and remaining original-admission gap. Component fixtures test
+## Exact reads and reconciliation
+
+Use a separate protected manifest with format
+`aep.original-local-journal-observation-inputs.v1` and the same structural fields
+listed above. Supply a fresh private operation directory for each invocation.
+
+```sh
+python -m ai_support.local_operators journal-read \
+  --installation-inputs-file /protected/journal-observation-inputs.json \
+  --command-file /protected/journal-read.json
+
+python -m ai_support.local_operators journal-reconcile \
+  --installation-inputs-file /protected/journal-observation-inputs.json \
+  --command-file /protected/journal-reconcile.json
+```
+
+The read command contains only `object_version` and `sequence`. Supply the exact
+entry reference from a retained publication receipt: key, version_id, sha256 and
+bytes. The reconciliation command contains only `operation_id`, for example
+`{"operation_id":"publish-1"}`. Scope and expiry come from the authenticated
+inputs. These commands reject former raw profile, database, binding and locator
+flags. Migration-password, bootstrap and local-key custody are unnecessary.
+
+Library callers enter
+`ai_support.deployment_control.runtime_journal.original_journal_observation`
+and invoke either `await observer.read_verified_entry(reference, sequence)` or
+`await observer.reconcile_publication(operation_id)`. Each context admits one
+action. The exact observer owner cannot reserve, settle or PUT; the publisher
+facade cannot accept an observation owner. The shared cleanup mechanism retains
+the same finite action bound and actual-worker joining behavior as publication.
+
+Fixed SQL children set read-only transactions before original predicate queries.
+They check the exact operation/request digest, state and receipt, and join publish
+requests to the authoritative audit/outbox source. Advisory locks can still block
+other work; read-only does not mean noninterfering. Original custody and pinned
+credential material are refreshed before logical reads and after object reads
+before returning output. Each actual GET also checks the local lifetime gate.
+
+Exact reads validate key/version/size/hash/shape and one predecessor. They do not
+attest the complete prefix. Reconciliation verifies the exact current target
+head and entry bytes, including matching any already-settled receipt. An unrelated
+newer head is refused. A verified observation never settles a pending SQL row,
+acknowledges an outbox entry, retries a PUT or authorizes recovery. A lost reply
+may therefore be externally verified while its reservation remains pending.
+
+Migration attachment and freeze retain their separate private interface and
+remaining original-admission gap. Component fixtures test
 the shared algorithms without conferring original authority. Genuine producer,
 wire-fault, cancellation and ordinary installed-package trials establish only
 their recorded local proof boundaries. They do not qualify a cloud provider,

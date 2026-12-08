@@ -90,6 +90,9 @@ replaces raw runtime database and journal CLI inputs. Each operation reserves on
 exact audit entry before conditional storage writes and atomic SQL acknowledgment;
 uncertain outcomes remain reserved without automatic resend. Publication needs
 neither the migration password nor local binding-key or bootstrap custody.
+Exact journal reads and reconciliation use a separate original-bound observer
+and protected manifest. Its SQL transactions are read-only; it refreshes custody
+after reads and never settles a pending reservation or resends a write.
 Custodian and recovery-store qualification and combined installation remain
 unfinished; origin admission stays unavailable.
 
