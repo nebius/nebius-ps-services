@@ -77,8 +77,11 @@ this custody and transaction-local original lineage checks. Fresh schema
 postconditions version 2 now permit named runtime metadata reads and a private
 runtime-role original-lineage predicate. A separate protected runtime input
 reader binds a fixed credential handoff to the original database, profile and
-runtime reference without loading migration credentials. Authenticated runtime
-custody and integration into authentication remain unfinished.
+runtime reference without loading migration credentials. The concrete runtime
+observer authenticates signed originals and retained lineage, then uses a fixed
+runtime-role SQL child to verify the original schema, anchor and journal pin.
+It preserves durable state and returns diagnostics only. Original-key composition
+and integration into runtime authentication remain unfinished.
 Custodian and recovery-store qualification and combined installation remain
 unfinished; origin admission stays unavailable.
 

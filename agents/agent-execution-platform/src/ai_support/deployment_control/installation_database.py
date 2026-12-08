@@ -268,6 +268,16 @@ async def _capture_originals(
     originals, original, selection = _load(
         environment_root, runtime, witness, original_inputs, selection, review_inputs, verifier
     )
+    schema, captured = await _capture_schema(
+        originals, original, selection, private_directory, verifier, cancel_event, end
+    )
+    return originals, original, selection, schema, captured
+
+
+async def _capture_schema(
+    originals, original, selection, private_directory, verifier, cancel_event, end
+):
+    """Capture signed schema inputs from records without loading a SQL credential."""
     schema = _load_schema(originals)
     _private_directory(private_directory)
     capture_cancel = Event()
@@ -286,7 +296,7 @@ async def _capture_originals(
         capture_cancel,
     )
     schema.recheck()
-    return originals, original, selection, schema, captured
+    return schema, captured
 
 
 async def initialize_original_database(

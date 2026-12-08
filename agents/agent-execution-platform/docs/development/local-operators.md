@@ -47,8 +47,12 @@ the caller's active transaction. The supplied projection is data, not authority.
 The protected [runtime database input reader](installation-database-initialization.md#runtime-database-inputs)
 captures a separate fixed runtime credential and its original binding without
 reading the migration password. Parsed inputs confer no effect authority.
-Mandatory authenticated original/key custody, runtime connection ownership and
-integration into `LocalAuthentication` remain unfinished.
+`runtime_observation.observe_original_runtime` now authenticates signed originals
+and retained remote lineage, then verifies schema, anchor and pin through a
+fixed runtime-role SQL child. Its result is diagnostic only; the private scoped
+owner becomes unusable after context exit. Original-key composition, dependent
+authentication transactions and integration into `LocalAuthentication` remain
+unfinished.
 
 Create a challenge with `challenge(browser, purpose="login", prior_session=None)`.
 No username is captured until `password(challenge_id, browser, username, password,

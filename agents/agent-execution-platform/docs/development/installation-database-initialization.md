@@ -143,6 +143,24 @@ own concrete owners and must not be discarded or replaced by a success result.
 
 ## Qualification boundary
 
+The separate private `runtime_observation.observe_original_runtime` entry takes
+the same original-input keywords but reads only the fixed runtime credential
+handoff described above. It authenticates signed release/schema capture, review,
+target identities and reservation; checks original pin, retained exact genesis
+and complete journal/schema/database witnesses; and connects as the runtime
+role through its own fixed SQL child. Its bounded read-only transaction checks
+the original schema, anchor and pin. It never initializes or advances those
+records, and a progressed current journal head is preserved.
+
+Runtime transport retains the original endpoint and CA with hostname verification,
+SCRAM and required channel binding. Protected descriptor handoff and a scrubbed
+environment keep credentials out of arguments and logs. Cancellation, expiry,
+protected-file drift and uncertain cleanup withhold success. The result is
+`OriginalRuntimeObservation(state="observed", ...)`; ordinary refusal is
+`runtime_observation_unresolved`. Existing concrete cleanup exceptions remain
+owned and must be closed before releasing their workspaces. This diagnostic
+does not confer permission on another transaction or integrate authentication.
+
 Full producer compositions use real TLS PostgreSQL, the actual signed
 journal/issuer chain, authenticated HTTPS fixtures and conditional versioned
 storage. Setup supplies roles, databases, TLS and custodian roots, leaving all

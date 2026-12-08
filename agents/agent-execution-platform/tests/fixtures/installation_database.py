@@ -349,6 +349,7 @@ def observed_database_children(monkeypatch):
 
     original, children, lock = subprocess.Popen, [], threading.Lock()
     database_module = "ai_support.deployment_control.installation_database_child"
+    runtime_module = "ai_support.deployment_control.runtime_database_child"
     operator_module = "ai_support.local_operators.transaction_child"
     from ai_support.deployment_control.installation_schema_bootstrap import BOOTSTRAP
 
@@ -356,7 +357,13 @@ def observed_database_children(monkeypatch):
         child = original(*args, **kwargs)
         argv = args[0] if args else kwargs.get("args", ())
         schema = type(argv) in (list, tuple) and BOOTSTRAP in argv
-        module = operator_module if operator_module in argv else database_module
+        module = (
+            operator_module
+            if operator_module in argv
+            else runtime_module
+            if runtime_module in argv
+            else database_module
+        )
         if type(argv) in (list, tuple) and (module in argv or schema):
             directory = str(kwargs["cwd"])
             with lock:

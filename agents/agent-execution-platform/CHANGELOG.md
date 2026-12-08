@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Add authenticated original runtime observation using the fixed runtime
+  credential handoff, signed release/schema inputs, retained original lineage
+  and an isolated runtime-only SQL child. Preserve read-only state and concrete
+  cleanup ownership; refuse drift, cancellation and expiry without loading the
+  migration password. Authentication/key composition remains unfinished.
+
 - Separate nonsecret original database records from installer credentials. Add
   fixed protected runtime credential inputs bound to the original database,
   profile and runtime reference, with drift checks and no migration-password

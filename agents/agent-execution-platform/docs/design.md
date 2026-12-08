@@ -6159,7 +6159,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=35 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=37 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -7837,6 +7837,66 @@ These unit models prove protected input behavior and installer regression only.
 They do not prove actual signed-release review, remote custody, connected SQL
 identity, TLS, LocalAuthentication admission or complete installation. Those
 owners and required runtime verification remain unfinished.
+
+### Authenticated runtime-original readback owner
+
+The concrete runtime owner consumes the fixed runtime database input handoff,
+then authenticates the original signed release and captured application schema,
+reviewed profile and bindings, target namespace identities, retained reservation,
+original locator, journal pin and exact genesis. It reads the terminal journal,
+schema and database witnesses without preparing or advancing them. Shared capture
+and review logic operates on nonsecret records; the installer continues to load
+and recheck its mandatory migration credential independently.
+
+Runtime SQL uses a single fixed isolated child with protected inherited file
+descriptors, scrubbed environment and owned cleanup. It connects as the exact
+runtime role at the original host/database using the original CA, verify-full,
+SCRAM and required channel binding, with the existing binary libpq18 constraint.
+Its bounded read-only transaction invokes the shared runtime original predicate
+under foundation/schema/platform lock ordering. Neither caller-supplied payloads
+nor a successful diagnostic result confer authority for a subsequent operation.
+The concrete owner rechecks fixed protected inputs, locator, cancellation and
+expiry, and retains all cleanup owners until exact local quiescence is proved.
+
+This contribution exposes diagnostic observation and a private scoped owner for
+later authentication composition. It does not open admission, initialize, repair,
+rotate credentials, alter privileges, or integrate LocalAuthentication. Its live
+fixtures must first create real signed originals through the existing producer,
+then remove the migration password before the runtime trial. Verify unchanged
+durable SQL, witness, Git and pin state; original/input/schema/identity drift;
+cancellation and cleanup before fixture teardown; installer observation
+regressions; and the actual ordinary installed package. Runtime transactions
+acquire locks, so these observations are not non-intervening contention probes.
+
+The runtime-original owner is implemented and locally verified. All 153 focused
+unit cases and 31 genuine integration cases pass from source and from ordinary
+noneditable application and deployment wheels. The exact union of 184 passing
+test identities agrees. Genuine producer trials remove the migration-password
+file before runtime observation. They cover original and witness refusal,
+progressed-journal preservation, final custody drift, missing runtime material,
+retained uncertain cleanup, cancellation during an independently observed SQL
+lock wait, and installer-observer regressions. Return-boundary checks inspect
+actual process, directory, client and witness cleanup before fixture teardown or
+event-loop shutdown.
+
+All 331 application and 23 deployment nongenerated package files agree with
+source, sdist and wheel. The 333 application and 24 deployment installed product
+files match the wheels. Post-trial checks confirm 356 source package inputs,
+953 source fixture inputs and 1,105 installed fixture inputs remain unchanged;
+the four checked runtime/deployment import origins resolve inside the installed
+environment. Generated version metadata and the packaged lockfile retain their
+explicit build provenance.
+
+The first installed integration attempt lacked the external fixture's lockfile
+and stopped during setup after 153 passing unit cases. Its failure and cleanup
+evidence remain retained; adding the exact missing fixture inputs enabled the
+31-case installed replay. Review also found and corrected a malformed-deadline
+error path before the final frozen trials; focused refusal and late-cutoff tests
+cover that correction. Earlier smoke evidence remains diagnostic. Pytest
+report-format warnings do not replace the passing testcase or resource evidence.
+These are local fixture and package checks, not production release, deployment,
+key/authentication composition, public admission or whole-installation acceptance.
+FEAT-017 stays ready/unassessed; S024 and the full 190-slice objective remain open.
 
 <!-- /FEATURE: FEAT-017 -->
 

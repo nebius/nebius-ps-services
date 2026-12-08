@@ -43,12 +43,23 @@ def _remaining(end):
 
 
 def connection_parameters(payload, password, ca_path):
+    return _connection_parameters(
+        payload,
+        password,
+        ca_path,
+        user=payload["binding"]["migration_role"],
+        application_name="aep-original-database",
+    )
+
+
+def _connection_parameters(payload, password, ca_path, *, user, application_name):
+    """Shared transport policy; each fixed child selects its own login identity."""
     binding, target = payload["binding"], payload["target"]
     return {
         "host": target["hostname"],
         "port": target["port"],
         "dbname": binding["database_name"],
-        "user": binding["migration_role"],
+        "user": user,
         "password": validate_password(password),
         "sslmode": "verify-full",
         "sslrootcert": str(ca_path),
@@ -61,7 +72,7 @@ def connection_parameters(payload, password, ca_path):
         "target_session_attrs": "read-write",
         "load_balance_hosts": "disable",
         "options": "-c search_path=",
-        "application_name": "aep-original-database",
+        "application_name": application_name,
     }
 
 

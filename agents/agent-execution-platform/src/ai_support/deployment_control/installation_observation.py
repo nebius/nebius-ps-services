@@ -17,7 +17,7 @@ from ai_support.local_operators.journal import InstallationLocator, digest
 from .chart_preview import _write
 from .installation_authority import _join_originals
 from .installation_database import _capture_originals, _DatabaseLineage, _sql_owner
-from .installation_database_authority import _recheck
+from .installation_database_authority import _recheck, _recheck_records
 from .installation_database_custody import InstallationDatabaseCleanupPending
 from .installation_intent import ReservationObservation, observe_reserved_intent
 from .installation_intent_state import require
@@ -51,6 +51,88 @@ class _Observation(_DatabaseLineage):
     def before_effect(self):
         super().before_effect()
         require(_existing(self.originals.root) == self.locator_raw)
+
+
+async def _review_original_lineage(
+    originals,
+    original,
+    selection,
+    schema,
+    private_directory,
+    runtime,
+    witness,
+    review_inputs,
+    verifier,
+    cancel_event,
+    end,
+):
+    """Authenticate retained originals without loading a SQL credential."""
+    locator_raw = _existing(originals.root)
+    require(locator_raw is not None)
+    locator = InstallationLocator(locator_raw)
+    authority = originals.journal.installation
+    reviewed_directory = private_directory / "originals"
+    reviewed_directory.mkdir(mode=0o700)
+    reviewed = await _joined(
+        review_installation_originals(
+            original_inputs=original,
+            selection=selection,
+            review_inputs=review_inputs,
+            verifier=verifier,
+            private_directory=reviewed_directory,
+            cancel_event=cancel_event,
+        ),
+        cancel_event,
+        end,
+    )
+    expectation = {
+        "schema_version": 1,
+        **authority.value["target"],
+        "deployment_id": originals.journal.scope.deployment_id,
+        "environment_id": originals.journal.scope.environment_id,
+        "expires_at": (datetime.now(UTC) + timedelta(seconds=min(55, end - monotonic()))).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        ),
+    }
+    expectation_raw = canonical_json(expectation)
+    target = await _joined(
+        observe_installation_target(
+            runtime, _write(private_directory, "target.json", expectation_raw)
+        ),
+        cancel_event,
+        end,
+    )
+    require(target.expectation_sha256 == digest(expectation_raw))
+    _join_originals(
+        authority,
+        reviewed,
+        selection,
+        review_inputs,
+        target,
+        _source_digests(original, selection, review_inputs, verifier),
+    )
+    _recheck_records(originals, runtime, witness)
+    schema.recheck()
+    local_cancel = Event()
+    reservation = await _joined(
+        asyncio.to_thread(
+            observe_reserved_intent,
+            authority.root,
+            authority.key,
+            cancel_event=local_cancel,
+            witness=witness,
+        ),
+        cancel_event,
+        min(end, monotonic() + (target.expires_at - datetime.now(UTC)).total_seconds()),
+        local_cancel,
+    )
+    require(
+        type(reservation) is ReservationObservation
+        and reservation.outcome == "observed"
+        and reservation.operation_id == authority.value["intent"]["operation_id"]
+        and reservation.candidate_commit is not None
+    )
+    return locator, locator_raw
 
 
 @asynccontextmanager
@@ -92,71 +174,20 @@ async def _borrow_original_lineage(
             cancel_event,
             end,
         )
-        locator_raw = _existing(originals.root)
-        require(locator_raw is not None)
-        locator = InstallationLocator(locator_raw)
-        authority = originals.journal.installation
-        reviewed_directory = private_directory / "originals"
-        reviewed_directory.mkdir(mode=0o700)
-        reviewed = await _joined(
-            review_installation_originals(
-                original_inputs=original,
-                selection=selection,
-                review_inputs=review_inputs,
-                verifier=verifier,
-                private_directory=reviewed_directory,
-                cancel_event=cancel_event,
-            ),
-            cancel_event,
-            end,
-        )
-        expectation = {
-            "schema_version": 1,
-            **authority.value["target"],
-            "deployment_id": originals.journal.scope.deployment_id,
-            "environment_id": originals.journal.scope.environment_id,
-            "expires_at": (
-                datetime.now(UTC) + timedelta(seconds=min(55, end - monotonic()))
-            ).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        }
-        expectation_raw = canonical_json(expectation)
-        target = await _joined(
-            observe_installation_target(
-                runtime, _write(private_directory, "target.json", expectation_raw)
-            ),
-            cancel_event,
-            end,
-        )
-        require(target.expectation_sha256 == digest(expectation_raw))
-        _join_originals(
-            authority,
-            reviewed,
+        locator, locator_raw = await _review_original_lineage(
+            originals,
+            original,
             selection,
+            schema,
+            private_directory,
+            runtime,
+            witness,
             review_inputs,
-            target,
-            _source_digests(original, selection, review_inputs, verifier),
+            verifier,
+            cancel_event,
+            end,
         )
         _recheck(originals, runtime, witness)
-        schema.recheck()
-        local_cancel = Event()
-        reservation = await _joined(
-            asyncio.to_thread(
-                observe_reserved_intent,
-                authority.root,
-                authority.key,
-                cancel_event=local_cancel,
-                witness=witness,
-            ),
-            cancel_event,
-            min(end, monotonic() + (target.expires_at - datetime.now(UTC)).total_seconds()),
-            local_cancel,
-        )
-        require(
-            type(reservation) is ReservationObservation
-            and reservation.outcome == "observed"
-            and reservation.operation_id == authority.value["intent"]["operation_id"]
-            and reservation.candidate_commit is not None
-        )
         session = _Observation(
             originals,
             locator,
