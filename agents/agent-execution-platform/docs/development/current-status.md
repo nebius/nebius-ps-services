@@ -5,6 +5,20 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
+## Original-bound observed denial derivation — 2026-12-08
+
+The [observed denial command](installation-observed-denials.md) now composes
+original sealed-source verification with derivation from the exact same bytes.
+It constructs the full result in the joined worker, then checks final freshness
+and quiescence before issuing unapplied restrictions. Component checks cover
+cancellation/expiry during reduction and serialization, final drift and actual
+output above 16 MiB through the CLI. All 308 selected cases pass from source and
+ordinary installed wheels: 297 component/protocol cases and eleven genuine
+original-installation cases. Both modes retain 64 return checks before fixture
+cleanup; independent resource audits find no holds. Frozen package, fixture,
+harness and import-origin verification pass. Persistent application, destination
+admission, successor handoff and the accepted 190-slice objective remain unfinished.
+
 ## Bounded denial derivation — 2026-12-08
 
 The pure [denial reducer](../contracts/behavior/local-operator-journal.md#bounded-denial-derivation)

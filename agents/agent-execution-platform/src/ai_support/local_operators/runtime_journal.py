@@ -15,11 +15,36 @@ from .journal import (
 )
 from .journal_storage import version
 from .journal_transactions import JournalTransactions
+from .replay import derive_denials
 
 
 def _prefix_limits(max_entries, max_bytes):
     require(type(max_entries) is int and 0 <= max_entries <= 4096)
     require(type(max_bytes) is int and 1 <= max_bytes <= 16 * 1024 * 1024)
+
+
+def _observed_denials(scope, binding, pin, observed, entries, report, max_entries, max_bytes):
+    """Prepare all result bytes inside the original owner's joined CPU worker."""
+    projection = derive_denials(
+        scope,
+        binding,
+        pin=pin,
+        head=observed.raw,
+        head_version=observed.object_version,
+        entries_descending=entries,
+        max_entries=max_entries,
+        max_bytes=max_bytes,
+    )
+    return canonical_json(
+        {
+            "format": "aep.local-journal-observed-denials.v1",
+            "sealed_source": report,
+            "denial_projection": projection.values(),
+            "applied": False,
+            "source_history_complete": False,
+            "recovery_authorized": False,
+        }
+    )
 
 
 class LocalJournalPublisher:
@@ -153,7 +178,13 @@ class LocalJournalObserver:
         """Join every frozen entry to this sealed source, without recovery authority."""
         return await self._verify_prefix(max_entries=max_entries, max_bytes=max_bytes, sealed=True)
 
-    async def _verify_prefix(self, *, max_entries, max_bytes, sealed):
+    async def derive_sealed_denials(self, *, max_entries, max_bytes):
+        """Derive unapplied restrictions from this same original-bound observation."""
+        return await self._verify_prefix(
+            max_entries=max_entries, max_bytes=max_bytes, sealed=True, derive=True
+        )
+
+    async def _verify_prefix(self, *, max_entries, max_bytes, sealed, derive=False):
         _prefix_limits(max_entries, max_bytes)
         owner = self._owner
         owner.begin_action()
@@ -171,6 +202,7 @@ class LocalJournalObserver:
         sequence = head["sequence"]
         reference, expected_hash = head["entry"], head["event_sha256"]
         verified_bytes = 0
+        entries = []
         while sequence:
             exact = ObjectVersion.parse(reference, self.binding.entry_key(self.scope, sequence))
             require(verified_bytes + exact.bytes <= max_bytes)
@@ -185,34 +217,47 @@ class LocalJournalObserver:
                     and publication["request"]["entry"] == entry
                     and publication["receipt"]["entry"] == asdict(exact)
                 )
+            if derive:
+                entries.append((exact, raw))
             verified_bytes += len(raw)
             reference, expected_hash = entry["previous_entry"], entry["previous_sha256"]
             sequence -= 1
         require(reference is None and expected_hash == ZERO)
         genesis = await owner.prefix_genesis()
+        report = {
+            "format": (
+                "aep.local-journal-sealed-source.v1"
+                if sealed
+                else "aep.local-journal-frozen-prefix.v1"
+            ),
+            **(
+                {"mutation_seal": source["seal"], "sealed_source_matches_prefix": True}
+                if source is not None
+                else {}
+            ),
+            "observed_head": observed.record(),
+            "genesis_head": asdict(genesis),
+            "verified_entries": head["sequence"],
+            "verified_entry_bytes": verified_bytes,
+            "limits": {"max_entries": max_entries, "max_bytes": max_bytes},
+            "source_history_complete": False,
+            "recovery_authorized": False,
+        }
+        if derive:
+            result = await owner.threaded(
+                _observed_denials,
+                self.scope,
+                self.binding,
+                owner.lineage.originals.journal.pin,
+                observed,
+                entries,
+                report,
+                max_entries,
+                max_bytes,
+            )
         if source is not None:
             require(await owner.call("sealed-source") == source)
         require((await owner.prefix_head()).record() == observed.record())
         await owner.fresh()
         require(owner.quiet())
-        return canonical_json(
-            {
-                "format": (
-                    "aep.local-journal-sealed-source.v1"
-                    if sealed
-                    else "aep.local-journal-frozen-prefix.v1"
-                ),
-                **(
-                    {"mutation_seal": source["seal"], "sealed_source_matches_prefix": True}
-                    if source is not None
-                    else {}
-                ),
-                "observed_head": observed.record(),
-                "genesis_head": asdict(genesis),
-                "verified_entries": head["sequence"],
-                "verified_entry_bytes": verified_bytes,
-                "limits": {"max_entries": max_entries, "max_bytes": max_bytes},
-                "source_history_complete": False,
-                "recovery_authorized": False,
-            }
-        )
+        return result if derive else canonical_json(report)

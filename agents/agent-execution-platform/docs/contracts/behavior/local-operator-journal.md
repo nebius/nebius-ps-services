@@ -481,10 +481,39 @@ disclosure remains valid while an account is disabled.
 
 These are checks among supplied observations, not a complete producer lifecycle
 or source-history proof. The result always retains source_history_complete=false
-and recovery_authorized=false. Original-source observation, persistent replay
-destination/admission, application, durable progress, successor generation and
-old-writer exclusion remain separate unfinished owners. Original mutation-seal
+and recovery_authorized=false. Original-source observation has the separate
+composition below. Persistent replay destination/admission, application, durable
+progress, successor generation and old-writer exclusion remain unfinished owners.
+Original mutation-seal
 guards are unchanged; this reducer cannot manufacture an ObservedHead proof.
+
+## Original-bound observed denial derivation
+
+`LocalJournalObserver.derive_sealed_denials(max_entries=..., max_bytes=...)`
+composes the sealed-source traversal and pure derivation within one original
+observation. It retains only the bounded exact ObjectVersion/raw-byte pairs
+actually read and joined to original verified publication receipts. Derivation
+uses the same observed frozen-head bytes/version and the original journal pin;
+it never accepts another report/projection or fetches a second chain.
+
+The closed `aep.local-journal-observed-denials.v1` envelope has `sealed_source`
+with the existing complete agreement report, `denial_projection` with the pure
+result, and `applied=false`, `source_history_complete=false` and
+`recovery_authorized=false`. Scope, pin, exact head/version/cut and original seal
+remain bound by their existing checks. It is observation evidence, not a
+transferable capability to apply restrictions.
+
+Complete reduction and canonical envelope serialization use the finite owner's
+existing joined worker before the final seal/head/original freshness checks.
+Cancellation or expiry withholds success and joins actual computation before
+return; no detached thread may survive cleanup. Only a current, quiescent
+observation issues a result. The protected `journal-derive-denials` command uses
+the same original observation manifest and closed bounds as sealed verification,
+validated before credential loading. Prepared output bytes are emitted without
+decoding or reserializing after owner closure. Valid output expansion may exceed
+the generic JSON input default. Freshness applies at issuance, not during blocked
+stdout delivery. Existing verification reports, SQL actions, grants and schema
+are unchanged. See the [command guide](../../development/installation-observed-denials.md).
 
 ## Implementation surfaces
 

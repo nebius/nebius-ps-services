@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Add protected `journal-derive-denials` to derive unapplied restrictions from
+  the same exact entries verified against an original sealed source. Join
+  reduction and output serialization within the finite owner, recheck final
+  custody, and emit prepared bytes without a later JSON conversion. The report
+  grants no replay application or recovery authority.
 - Add pure bounded denial derivation from exact frozen journal bytes. Retain
   bootstrap associations, enrollment tombstones, consumed factors and separate
   account/disable revision floors; reject contradictory observed histories.

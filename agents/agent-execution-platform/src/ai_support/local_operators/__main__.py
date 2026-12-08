@@ -32,6 +32,7 @@ async def _execute(args):
         "journal-reconcile",
         "journal-verify-prefix",
         "journal-verify-sealed-source",
+        "journal-derive-denials",
     }:
         return await _journal_observe(args)
     if args.action.startswith("journal-") or args.action in {"source-seal", "source-seal-observe"}:
@@ -254,9 +255,14 @@ async def _journal_observe(args):
         "journal-reconcile": {"operation_id"},
         "journal-verify-prefix": {"max_entries", "max_bytes"},
         "journal-verify-sealed-source": {"max_entries", "max_bytes"},
+        "journal-derive-denials": {"max_entries", "max_bytes"},
     }[args.action]
     command = closed(protected_read(Path(args.command_file)), fields)
-    if args.action in {"journal-verify-prefix", "journal-verify-sealed-source"}:
+    if args.action in {
+        "journal-verify-prefix",
+        "journal-verify-sealed-source",
+        "journal-derive-denials",
+    }:
         _prefix_limits(command["max_entries"], command["max_bytes"])
     arguments = load_journal_observation_inputs(Path(args.installation_inputs_file))
     try:
@@ -269,8 +275,12 @@ async def _journal_observe(args):
                 result = await observer.verify_frozen_prefix(**command)
             elif args.action == "journal-verify-sealed-source":
                 result = await observer.verify_sealed_source(**command)
+            elif args.action == "journal-derive-denials":
+                result = await observer.derive_sealed_denials(**command)
             else:
                 result = await observer.reconcile_publication(command["operation_id"])
+        if args.action == "journal-derive-denials":
+            return result
         if args.action != "journal-reconcile":
             return strict_json(result)
         return {
@@ -351,6 +361,7 @@ def main(argv=None):
         "journal-reconcile",
         "journal-verify-prefix",
         "journal-verify-sealed-source",
+        "journal-derive-denials",
     ):
         command = actions.add_parser(action)
         command.add_argument(
@@ -370,7 +381,12 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         result = asyncio.run(_journal_command(args))
-        print(json.dumps(result, sort_keys=True, separators=(",", ":")))
+        if args.action == "journal-derive-denials":
+            # Result freshness is established at issuance inside the owner.
+            # Emit prepared bytes; blocked stdout is not a live observation.
+            sys.stdout.buffer.write(result + b"\n")
+        else:
+            print(json.dumps(result, sort_keys=True, separators=(",", ":")))
         return 0
     except (ValueError, TypeError, UnicodeError, OSError, KeyError, RuntimeError, psycopg.Error):
         print("Local operator command rejected.", file=sys.stderr)

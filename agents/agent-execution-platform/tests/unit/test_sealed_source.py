@@ -16,8 +16,8 @@ from ai_support.local_operators.journal_transactions import validate_action, val
 from ai_support.local_operators.mutation_seal import FORMAT
 
 
-def sealed_component(inputs, count=3):
-    case = component(inputs, count)
+def sealed_component(inputs, count=3, mutate=None):
+    case = component(inputs, count, mutate=mutate)
     case.seal = {
         "format": FORMAT,
         "original_installation": {"component_only": True},

@@ -18,6 +18,12 @@ The application design is in
 
 ## Development status
 
+The private [observed denial command](docs/development/installation-observed-denials.md)
+derives restrictions from the exact journal entries verified against an original
+sealed source. It prepares output within the finite observation lifetime and
+withholds it after cancellation, expiry or final custody drift. The result is
+unapplied evidence; it grants no recovery or successor-opening authority.
+
 The private [denial reducer](docs/contracts/behavior/local-operator-journal.md#bounded-denial-derivation)
 validates a complete bounded frozen chain and derives immutable bootstrap,
 enrollment, factor and account restrictions. It preserves historical disable

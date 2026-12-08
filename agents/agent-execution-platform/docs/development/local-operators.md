@@ -372,6 +372,11 @@ The separate command joins every source entry and verified publication receipt,
 rejects incomplete or different cuts, and rechecks originals before returning.
 It does not establish unique physical-source lineage or authorize recovery.
 
+The [observed denial command](installation-observed-denials.md) composes that
+verification with derivation of unapplied restrictions from the exact same
+entries. It rechecks original custody after joined computation and emits prepared
+bytes. The result cannot authorize replay application or successor opening.
+
 Initial pure controls cover closed records, stable full-hash identity, original
 locator checks and the existing workspace custody facade. Local PostgreSQL and
 HTTPS-S3 qualification covers 50 distinct native criteria across two trials:

@@ -5,6 +5,11 @@ complete audit/outbox source agrees with every entry in its frozen published
 journal. This is a read-only diagnostic. It never seals, drains, freezes, repairs
 or authorizes recovery.
 
+To derive unapplied restrictions from those same observed entries, use the
+separate [observed denial command](installation-observed-denials.md). It performs
+verification and derivation in one context; this diagnostic report cannot be
+passed back as an application credential.
+
 The source must already have an irreversible [mutation seal](installation-mutation-seal.md),
 every source row must have a verified publication acknowledgment, and the journal
 must be frozen at that seal's exact sequence and event hash. Perform those steps

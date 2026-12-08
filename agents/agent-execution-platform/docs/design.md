@@ -6159,7 +6159,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=53 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=55 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -8769,6 +8769,97 @@ database or network qualification. Authenticating supplied journal inputs,
 applying restrictions, persistent replay, successor handoff, old-writer exclusion
 and recovery opening remain unfinished. FEAT-017 remains ready/unassessed; S024
 and the full accepted objective are incomplete.
+
+#### Selected original-bound observed denial derivation
+
+Compose sealed-source verification and the pure denial reducer in one finite
+original observation. Add LocalJournalObserver.derive_sealed_denials with the
+existing explicit max_entries/max_bytes limits. Reuse the sealed traversal,
+retaining only the exact bounded ObjectVersion/raw-byte pairs it actually reads
+and joins to the sealed database's verified publication receipts. Supply those
+same pairs, observed frozen-head bytes/version and original initialization-pin
+bytes to derive_denials. No caller-supplied verification report or projection,
+second chain fetch, SQL action, grant, schema or migration is introduced.
+
+Return a closed aep.local-journal-observed-denials.v1 envelope with sealed_source
+containing the existing complete agreement report, denial_projection containing
+the exact pure projection, and applied=false, source_history_complete=false and
+recovery_authorized=false. Existing scope, pin, frozen head/version/cut and seal
+checks bind both results. Existing prefix and sealed-source verification retain
+their reports. This is an observation result, not a transferable application
+credential; persistent replay, destination admission, successor handoff,
+physical-source uniqueness, original-tail completeness and wider old-writer
+exclusion remain separate unfinished prerequisites.
+
+Construct the entire envelope, including reduction and canonical serialization,
+through the existing joined owner worker before final seal/head/original
+freshness, deadline, cancellation and quiescence checks. Cancellation must join
+actual CPU work before returning and must withhold success. Detached threads and
+synchronous reduction blocking the event loop are rejected alternatives. Keep
+the existing one-shot observation purpose and its denial of mutation.
+
+Expose protected journal-derive-denials with the existing original observation
+manifest and closed command containing only max_entries and max_bytes. Check
+limits before loading credentials. Return prepared canonical bytes and emit them
+directly without decoding or reserializing after owner closure; valid identifier
+expansion can exceed the generic 16 MiB JSON input default. Freshness applies at
+result issuance, not throughout blocked stdout delivery.
+
+Validate empty/full cuts, exact report/projection linkage, absence of extra
+reads, source/receipt/tamper and reducer-contradiction refusals, final drift,
+purpose, precredential limits and output above 16 MiB. Exercise cancellation and
+expiry while the real joined worker reduces or serializes. Genuine original
+fixtures perform product enrollment, sealing, complete draining and freezing
+before observation, independently check derived restrictions and unchanged
+tables/objects, and verify resource return before fixture fallback. Keep fault
+setup and product transitions distinct. Qualify identical focused source and
+ordinary sdist-to-wheel installed selections with frozen inputs, exact import
+identities and independent resource audits. Application/AI stacks are unchanged.
+This selection does not advance FEAT-017/S024 or the full 190-slice objective to
+complete delivery.
+
+#### Original-bound observed denial derivation qualification
+
+The selected observation command is implemented and passes the same 308 cases
+from source and ordinary installed wheels: 297 component/protocol cases and eleven
+genuine original-installation cases. Four genuine cases exercise the new command:
+empty and enrolled source cuts, cancellation during actual result-worker execution,
+and final custody drift after result construction. Seven sealed-source regressions
+remain passing. Real fixture workflows perform original provisioning, optional
+enrollment, sealing, complete publication and freezing before observation.
+Independent SQL facts check the derived restrictions; source tables and object
+versions remain unchanged. Controlled worker blocking and custody drift are
+negative-trial setup, not ordinary-success evidence.
+
+Component coverage includes exact input/report linkage, no second chain read,
+source/receipt/tamper and semantic contradiction refusals, final seal/head/custody
+and quiescence checks, precredential command limits, and cancellation/expiry during
+both reduction and serialization in the actual joined worker. A 4096-entry Unicode
+case exercises output above 16 MiB through the real main/dispatcher/observer path
+without a post-owner JSON round trip. Freshness remains an issuance-time property;
+blocked stdout delivery does not extend original authority.
+
+Both modes retain 64 recorded return-boundary checks before fixture cleanup and
+event-loop shutdown. Independent post-trial process/group, directory, listener,
+container and volume audits find no holds. Exact CLI-origin case sets, loaded
+module paths and the audit's complete XML/event input hashes are independently
+revalidated. The two ordinary wheels are built from source distributions and
+installed with locked dependencies, without editable product injection. All 372
+nongenerated product files match source/sdist/wheel; two generated version modules
+retain only the declared missing Git metadata difference. All 413 application test
+sources match the sdist. The frozen inventories retain 383 source package inputs,
+980 source fixture inputs and 980 installed fixture inputs. Nineteen bound harness
+and manifest inputs, native Cosign identity and actual isolated-child import origins
+remain unchanged through final verification.
+
+The initial genuine-source batch failed before observation because its environment
+could not import the application in isolated product children. That failed evidence
+remains retained. A new source environment and separately frozen batch corrected
+the harness; production launch behavior and test expectations were unchanged.
+These local source/package/runtime results do not establish provider qualification,
+physical-source uniqueness, original-tail completeness, persistent application,
+destination admission, successor handoff or recovery opening. FEAT-017 remains
+ready/unassessed, and S024 and the full accepted 190-slice objective remain incomplete.
 
 <!-- /FEATURE: FEAT-017 -->
 
