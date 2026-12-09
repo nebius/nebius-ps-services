@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Resolve selected support-role tool profiles to exact typed tool definitions in
+  the existing verifier. Reject missing selected references and conflicting
+  identities, preserve per-role mappings and shared tools, and keep declaration
+  resolution separate from current grants, tool availability and execution.
+
 - Bind selected skill archive files to the exact authenticated packaged mandatory
   Markdown sources, validate their native names and canonical headers, and retain
   opaque signed version labels. Report reference-only owners separately; extra

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import threading
 from dataclasses import dataclass, field
 
 from ai_support import _protected_key
+from ai_support.configuration import _tool_definition_identities
 from ai_support.configuration_agent_catalog_sources import _AgentCatalogSource, _AgentCatalogSources
 from ai_support.configuration_references import ConfigurationReferences
 from ai_support.configuration_support_instruction_sources import _SupportInstructionSources
@@ -19,10 +21,22 @@ _REQUESTED_PROFILES = 30
 _CEILING_PROFILES = 20
 _INVENTORY_PROFILES = 100
 _CATALOG_ROLES = 256
+_TYPED_PROFILES = 500
+_TOOLS = 500
+_PROFILE_TOOLS = 100
 _CATALOG_PATHS = frozenset(
     {"agent-templates.json", "capabilities.json", "support-agent-skills/catalog.json"}
 )
 _PROFILE_FIELDS = frozenset({"profile_id", "resolution", "root_only", "consumer_class"})
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class _SupportToolProfileBinding:
+    """Exact declared tool IDs for one selected profile, not tool availability."""
+
+    profile_id: str
+    tool_ids: tuple[str, ...]
+    qualified_for_runtime: bool = field(default=False, init=False)
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -33,6 +47,8 @@ class _SupportRoleBinding:
     selected_tool_profile_ids: tuple[str, ...]
     declared_tool_profile_ceiling_ids: tuple[str, ...]
     root_only_tool_profile_ids: tuple[str, ...]
+    resolved_tool_profiles: tuple[_SupportToolProfileBinding, ...]
+    resolved_tool_ids: tuple[str, ...]
     qualified_for_runtime: bool = field(default=False, init=False)
 
 
@@ -156,6 +172,76 @@ def _inventory(raw: bytes, cancel_event: threading.Event) -> dict[str, dict]:
     return result
 
 
+def _typed_profiles(value: object, cancel_event: threading.Event) -> dict[str, dict]:
+    if type(value) is not list or len(value) > _TYPED_PROFILES:
+        raise ValueError(_PREFIX + "typed_profiles")
+    profiles = {}
+    for row in value:
+        _protected_key.check_cancelled(cancel_event)
+        if type(row) is not dict:
+            raise ValueError(_PREFIX + "typed_profiles")
+        identity = _identity(row.get("profile_id"))
+        if identity in profiles:
+            raise ValueError(_PREFIX + "duplicate_typed_profile")
+        profiles[identity] = row
+    return profiles
+
+
+def _typed_tools(value: object, cancel_event: threading.Event) -> dict[str, dict]:
+    if type(value) is not list or len(value) > _TOOLS:
+        raise ValueError(_PREFIX + "tools")
+    for row in value:
+        _protected_key.check_cancelled(cancel_event)
+        if type(row) is not dict or not {"tool_id", "kind", "server_id", "name"} <= row.keys():
+            raise ValueError(_PREFIX + "tools")
+        _identity(row["tool_id"])
+        kind = row["kind"]
+        if type(kind) is not str or kind not in {"mcp", "domain", "runtime"}:
+            raise ValueError(_PREFIX + "tool_kind")
+        if kind == "mcp":
+            _identity(row["server_id"])
+        elif row["server_id"] is not None:
+            raise ValueError(_PREFIX + "tool_server")
+        name = row["name"]
+        if (
+            type(name) is not str
+            or not 1 <= len(name) <= 128
+            or re.fullmatch(r"[A-Za-z0-9_.-]+", name) is None
+        ):
+            raise ValueError(_PREFIX + "tool_name")
+    _protected_key.check_cancelled(cancel_event)
+    try:
+        tools = _tool_definition_identities(value)
+    except (KeyError, TypeError, ValueError):
+        raise ValueError(_PREFIX + "tool_identity") from None
+    finally:
+        _protected_key.check_cancelled(cancel_event)
+    return tools
+
+
+def _resolve_profile(
+    profile_id: str,
+    profiles: dict[str, dict],
+    tools: dict[str, dict],
+    cancel_event: threading.Event,
+) -> _SupportToolProfileBinding:
+    if profile_id not in profiles:
+        raise ValueError(_PREFIX + "unknown_typed_profile")
+    tool_ids = _identities(
+        profiles[profile_id].get("tool_ids"),
+        container=list,
+        limit=_PROFILE_TOOLS,
+        cancel_event=cancel_event,
+    )
+    if not tool_ids:
+        raise ValueError(_PREFIX + "profile_tools")
+    for tool_id in tool_ids:
+        _protected_key.check_cancelled(cancel_event)
+        if tool_id not in tools:
+            raise ValueError(_PREFIX + "unknown_tool")
+    return _SupportToolProfileBinding(profile_id, tool_ids)
+
+
 def _check_support_role_bindings(
     *,
     raw_registry: bytes,
@@ -169,6 +255,7 @@ def _check_support_role_bindings(
     Only the original-input facade supplies these private observations. The raw
     registry join precedes parsing; core roles retain no certified profile limit
     or ceiling. No skill dependency or instruction text can introduce a grant.
+    Typed resolution binds declared IDs only, not routes, payloads or execution.
     """
     _protected_key.check_cancelled(cancel_event)
     _bytes(raw_registry)
@@ -182,7 +269,8 @@ def _check_support_role_bindings(
     if type(references.registry_sha256) is not str or references.registry_sha256 != registry_sha256:
         raise ValueError(_PREFIX + "registry_digest")
     _protected_key.check_cancelled(cancel_event)
-    roles = _roles(_object(raw_registry).get("roles"), limit=_ROLES, cancel_event=cancel_event)
+    registry = _object(raw_registry)
+    roles = _roles(registry.get("roles"), limit=_ROLES, cancel_event=cancel_event)
     core = _identities(
         catalog_sources.selected_core_role_ids,
         container=tuple,
@@ -218,7 +306,7 @@ def _check_support_role_bindings(
         limit=_CATALOG_ROLES,
         cancel_event=cancel_event,
     )
-    bindings = []
+    selections = []
     for role_id in support:
         _protected_key.check_cancelled(cancel_event)
         if role_id not in declared_roles:
@@ -247,6 +335,35 @@ def _check_support_role_bindings(
         root_only = tuple(
             profile_id for profile_id in selected if inventory[profile_id]["root_only"]
         )
-        bindings.append(_SupportRoleBinding(role_id, selected, ceiling, root_only))
+        selections.append((role_id, selected, ceiling, root_only))
+
+    # Complete every earlier role/ceiling/subset check before typed resolution.
+    profiles = _typed_profiles(registry.get("tool_profiles"), cancel_event)
+    tools = _typed_tools(registry.get("tools"), cancel_event)
+    resolved: dict[str, _SupportToolProfileBinding] = {}
+    bindings = []
+    for role_id, selected, ceiling, root_only in selections:
+        _protected_key.check_cancelled(cancel_event)
+        role_profiles = []
+        role_tools: set[str] = set()
+        for profile_id in selected:
+            _protected_key.check_cancelled(cancel_event)
+            if profile_id not in resolved:
+                resolved[profile_id] = _resolve_profile(profile_id, profiles, tools, cancel_event)
+            profile = resolved[profile_id]
+            role_profiles.append(profile)
+            for tool_id in profile.tool_ids:
+                _protected_key.check_cancelled(cancel_event)
+                role_tools.add(tool_id)
+        bindings.append(
+            _SupportRoleBinding(
+                role_id,
+                selected,
+                ceiling,
+                root_only,
+                tuple(role_profiles),
+                tuple(sorted(role_tools)),
+            )
+        )
     _protected_key.check_cancelled(cancel_event)
     return _SupportRoleBindings(tuple(bindings), core, registry_sha256)

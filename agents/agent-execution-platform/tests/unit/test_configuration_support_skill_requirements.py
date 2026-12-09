@@ -19,7 +19,11 @@ from ai_support.configuration_support_instruction_sources import (
     _SupportInstructionSource,
     _SupportInstructionSources,
 )
-from ai_support.configuration_support_role_bindings import _SupportRoleBinding, _SupportRoleBindings
+from ai_support.configuration_support_role_bindings import (
+    _SupportRoleBinding,
+    _SupportRoleBindings,
+    _SupportToolProfileBinding,
+)
 from ai_support.contracts import strict_json
 
 LIMIT = 1024 * 1024
@@ -117,8 +121,22 @@ def install_graph(arguments, rows, roots, required_ids, requirements=None):
 def candidate():
     arguments = role_candidate({"role-a": ("read",), "role-b": ("other",)})
     bindings = (
-        _SupportRoleBinding("role-a", ("read",), ("read", "root"), ()),
-        _SupportRoleBinding("role-b", ("other",), ("other", "read"), ()),
+        _SupportRoleBinding(
+            "role-a",
+            ("read",),
+            ("read", "root"),
+            (),
+            (_SupportToolProfileBinding("read", ("fixture-tool-0",)),),
+            ("fixture-tool-0",),
+        ),
+        _SupportRoleBinding(
+            "role-b",
+            ("other",),
+            ("other", "read"),
+            (),
+            (_SupportToolProfileBinding("other", ("fixture-tool-1",)),),
+            ("fixture-tool-1",),
+        ),
     )
     arguments["role_bindings"] = _SupportRoleBindings(
         bindings, ("managed-agent",), sha(arguments["raw_registry"])

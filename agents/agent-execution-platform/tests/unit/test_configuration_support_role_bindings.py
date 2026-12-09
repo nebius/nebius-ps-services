@@ -29,6 +29,60 @@ def profile(identity, *, root_only=False, consumer_class="agent_role"):
     )
 
 
+def capability_metadata():
+    return {
+        "owner": "synthetic-team",
+        "source_commit": None,
+        "license": "Apache-2.0",
+        "provenance_ref": "synthetic-provenance",
+        "compatibility_evidence_ids": ["synthetic-compatibility"],
+        "evaluation_evidence_ids": ["synthetic-evaluation"],
+        "revocation_key": "synthetic-capability",
+    }
+
+
+def typed_tool(identity, *, name="read", kind="runtime", server_id=None):
+    """Schema-shaped declarations only; routes and artifact bytes are not qualified."""
+    return {
+        "tool_id": identity,
+        "version": "1.0.0",
+        "metadata": capability_metadata(),
+        "kind": kind,
+        "server_id": server_id,
+        "name": name,
+        "input_schema_artifact_id": "unqualified-input-schema",
+        "input_schema_digest": "a" * 64,
+        "output_schema_artifact_id": "unqualified-output-schema",
+        "output_schema_digest": "b" * 64,
+        "model_metadata_artifact_id": "unqualified-model-metadata",
+        "model_metadata_digest": "c" * 64,
+        "effect_class": "passive_read",
+        "authorization_policy_id": "unqualified-policy",
+        "execution_route_id": "unqualified-runtime-route",
+        "action_template_id": None,
+        "limits": {"deadline_seconds": 10, "max_output_bytes": 4096, "max_concurrency": 2},
+    }
+
+
+def typed_profile(identity, tool_ids):
+    return {
+        "profile_id": identity,
+        "version": "1.0.0",
+        "metadata": capability_metadata(),
+        "tool_ids": list(tool_ids),
+    }
+
+
+def typed_inventory(profile_ids):
+    """Explicit fixture enrichment, before resealing; never a production fallback."""
+    tools, profiles = [], []
+    for index, identity in enumerate(dict.fromkeys(profile_ids)):
+        tool_id = "fixture-tool-" + str(index)
+        tools.append(typed_tool(tool_id, name="fixture_tool_" + str(index)))
+        profiles.append(typed_profile(identity, (tool_id,)))
+    return {"tools": tools, "tool_profiles": profiles}
+
+
 def encoded(value):
     # Escaped surrogates are deliberate malformed identifier fixtures.
     return json.dumps(value, ensure_ascii=True, separators=(",", ":"), sort_keys=True).encode()
@@ -74,6 +128,9 @@ def candidate(requested=None, core_ids=("managed-agent",)):
         row = role_binding(identity, "a" * 64)
         row["tool_profile_ids"] = list(selected)
         registry["roles"].append(row)
+    registry.update(
+        typed_inventory(identity for selected in requested.values() for identity in selected)
+    )
     reseal(payload, registry, manifest["artifacts"][-1])
     raw = canonical_json(registry)
     references = ConfigurationReferences(
@@ -470,3 +527,397 @@ def test_cancellation_during_bounded_inventory_processing(monkeypatch):
     monkeypatch.setattr(owner, "strict_json", parse)
     with pytest.raises(RuntimeError, match="^verification_cancelled$"):
         owner._check_support_role_bindings(**arguments)
+
+
+def install_typed_inventory(arguments, *, tools, profiles):
+    """Construct a consistent private snapshot; this helper authenticates nothing."""
+    registry = strict_json(arguments["raw_registry"])
+    registry.update(tools=tools, tool_profiles=profiles)
+    replace_registry(arguments, registry)
+
+
+def test_typed_edges_remain_per_profile_and_role_with_only_role_local_unions():
+    arguments = candidate({"role-a": ("root", "read"), "role-b": ("read", "other")})
+    tools = [typed_tool(identity, name=identity) for identity in ("a", "b", "c")]
+    profiles = [
+        typed_profile("root", ("b",)),
+        typed_profile("read", ("b", "a")),
+        typed_profile("other", ("c", "b")),
+        typed_profile("unused", ("missing",)),
+    ]
+    install_typed_inventory(arguments, tools=tools, profiles=profiles)
+    before = copy.deepcopy(
+        {key: value for key, value in arguments.items() if key != "cancel_event"}
+    )
+    result = owner._check_support_role_bindings(**arguments)
+    expected = {
+        "role-a": ((("read", ("a", "b")), ("root", ("b",))), ("a", "b")),
+        "role-b": ((("other", ("b", "c")), ("read", ("a", "b"))), ("a", "b", "c")),
+    }
+    for binding in result.bindings:
+        edges, union = expected[binding.role_id]
+        assert (
+            tuple((row.profile_id, row.tool_ids) for row in binding.resolved_tool_profiles) == edges
+        )
+        assert binding.resolved_tool_ids == union
+        for value in (binding, *binding.resolved_tool_profiles):
+            assert value.qualified_for_runtime is False and not hasattr(value, "__dict__")
+            assert "role-a" not in repr(value)
+            with pytest.raises(dataclasses.FrozenInstanceError):
+                value.qualified_for_runtime = True
+            # Supported CPython3.12/3.13 use different init=False refusal classes.
+            with pytest.raises((TypeError, ValueError), match="init=False"):
+                dataclasses.replace(value, qualified_for_runtime=True)
+    assert result.bindings[0].root_only_tool_profile_ids == ("root",)
+    assert result.bindings[1].root_only_tool_profile_ids == ()
+    assert before == {key: value for key, value in arguments.items() if key != "cancel_event"}
+
+
+def test_resolved_fields_are_required_without_legacy_constructor_defaults():
+    with pytest.raises(TypeError, match="resolved_tool_profiles"):
+        owner._SupportRoleBinding("role", (), (), ())
+    with pytest.raises(TypeError, match="qualified_for_runtime"):
+        owner._SupportToolProfileBinding("read", ("tool",), qualified_for_runtime=True)
+
+
+@pytest.mark.parametrize("core", [(), ("managed-agent",)], ids=["empty", "core"])
+def test_core_only_skips_typed_inventory_and_the_shared_predicate(core, monkeypatch):
+    arguments = candidate({}, core)
+    registry = strict_json(arguments["raw_registry"])
+    registry.update(tool_profiles=None, tools="unchecked")
+    replace_registry(arguments, registry)
+    monkeypatch.setattr(
+        owner, "_tool_definition_identities", lambda _: pytest.fail("core indexed tools")
+    )
+    result = owner._check_support_role_bindings(**arguments)
+    assert result.bindings == () and result.unchecked_core_role_ids == core
+
+
+def test_empty_selected_subset_indexes_global_identities_but_does_not_resolve_unused_edges():
+    arguments = candidate({"role-a": ()})
+    install_typed_inventory(arguments, tools=[], profiles=[typed_profile("unused", ("missing",))])
+    result = owner._check_support_role_bindings(**arguments)
+    assert result.bindings[0].resolved_tool_profiles == result.bindings[0].resolved_tool_ids == ()
+    registry = strict_json(arguments["raw_registry"])
+    duplicate = copy.deepcopy(registry["tool_profiles"][0])
+    duplicate["version"] = "different"
+    registry["tool_profiles"].append(duplicate)
+    replace_registry(arguments, registry)
+    with pytest.raises(ValueError, match=PREFIX):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "missing-profile",
+        "duplicate-selected-profile",
+        "duplicate-unselected-profile",
+        "missing-tool",
+        "duplicate-tool",
+        "same-null-name",
+        "same-mcp-name",
+    ],
+)
+def test_typed_resolution_rejects_ambiguity_and_missing_selected_edges(case):
+    arguments = candidate({"role-a": ("read",)})
+    tools = [typed_tool("first", name="first")]
+    profiles = [typed_profile("read", ("first",))]
+    if case == "missing-profile":
+        profiles = []
+    elif case in ("duplicate-selected-profile", "duplicate-unselected-profile"):
+        identity = "read" if case == "duplicate-selected-profile" else "unused"
+        first = typed_profile(identity, ("first",))
+        duplicate = copy.deepcopy(first)
+        duplicate["version"] = "2"
+        profiles = [first, duplicate] if identity == "read" else profiles + [first, duplicate]
+    elif case == "missing-tool":
+        profiles[0]["tool_ids"] = ["missing"]
+    elif case == "duplicate-tool":
+        duplicate = copy.deepcopy(tools[0])
+        duplicate.update(name="distinct", version="2")
+        tools.append(duplicate)
+    elif case == "same-null-name":
+        tools.append(typed_tool("second", name="first", kind="domain"))
+    else:
+        tools = [
+            typed_tool(identity, name="read", kind="mcp", server_id="server")
+            for identity in ("first", "second")
+        ]
+    install_typed_inventory(arguments, tools=tools, profiles=profiles)
+    with pytest.raises(ValueError, match=PREFIX):
+        owner._check_support_role_bindings(**arguments)
+
+
+def test_distinct_mcp_namespaces_can_share_a_local_name_without_server_availability_claim():
+    arguments = candidate({"role-a": ("read",)})
+    tools = [
+        typed_tool(identity, name="read", kind="mcp", server_id=server)
+        for identity, server in (("a", "server-a"), ("b", "server-b"))
+    ]
+    install_typed_inventory(arguments, tools=tools, profiles=[typed_profile("read", ("b", "a"))])
+    binding = owner._check_support_role_bindings(**arguments).bindings[0]
+    assert binding.resolved_tool_ids == ("a", "b") and binding.qualified_for_runtime is False
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("tool_id", ""),
+        ("tool_id", None),
+        ("tool_id", "nul\x00id"),
+        ("tool_id", "x" * 513),
+        ("tool_id", "\ud800"),
+        ("kind", "other"),
+        ("kind", 1),
+        ("server_id", "not-null"),
+        ("name", ""),
+        ("name", None),
+        ("name", "*"),
+        ("name", "read?"),
+        ("name", "read name"),
+        ("name", "é"),
+        ("name", "x" * 129),
+    ],
+    ids=[
+        "empty-id",
+        "null-id",
+        "nul-id",
+        "513-id",
+        "surrogate-id",
+        "unknown-kind",
+        "numeric-kind",
+        "runtime-server",
+        "empty-name",
+        "null-name",
+        "wildcard",
+        "question",
+        "space",
+        "unicode",
+        "129-name",
+    ],
+)
+def test_consumed_tool_fields_are_checked_before_shared_predicate(field, value, monkeypatch):
+    arguments = candidate({"role-a": ("read",)})
+    tool = typed_tool("first")
+    tool[field] = value
+    install_typed_inventory(arguments, tools=[tool], profiles=[typed_profile("read", ("first",))])
+    monkeypatch.setattr(
+        owner,
+        "_tool_definition_identities",
+        lambda _: pytest.fail("malformed tool reached shared predicate"),
+    )
+    with pytest.raises(ValueError, match=PREFIX):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize(
+    "server",
+    [None, "", 1, "nul\x00server", "x" * 513, "\ud800"],
+    ids=["null", "empty", "number", "nul", "513", "surrogate"],
+)
+def test_mcp_server_identity_is_required_before_shared_predicate(server, monkeypatch):
+    arguments = candidate({"role-a": ("read",)})
+    tool = typed_tool("first", kind="mcp", server_id=server)
+    install_typed_inventory(arguments, tools=[tool], profiles=[typed_profile("read", ("first",))])
+    monkeypatch.setattr(
+        owner, "_tool_definition_identities", lambda _: pytest.fail("bad server reached predicate")
+    )
+    with pytest.raises(ValueError, match=PREFIX):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize("length", [1, 512])
+def test_tool_and_server_identity_limits_preserve_unicode_without_normalization(length):
+    arguments = candidate({"role-a": ("read",)})
+    identity = "é" * length
+    tool = typed_tool(identity, name="a" * 128, kind="mcp", server_id=identity)
+    install_typed_inventory(arguments, tools=[tool], profiles=[typed_profile("read", (identity,))])
+    assert owner._check_support_role_bindings(**arguments).bindings[0].resolved_tool_ids == (
+        identity,
+    )
+    registry = strict_json(arguments["raw_registry"])
+    registry["tool_profiles"][0]["tool_ids"] = ["e\u0301" * length]
+    replace_registry(arguments, registry)
+    with pytest.raises(ValueError, match=PREFIX):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "profiles-object",
+        "profiles-null",
+        "profile-row",
+        "profile-missing-id",
+        "profile-id-nul",
+        "tools-object",
+        "tools-null",
+        "tool-row",
+        "tool-missing-name",
+        "selected-tool-list-object",
+        "selected-tool-list-null",
+        "duplicate-edge",
+        "edge-nul",
+    ],
+)
+def test_typed_shapes_and_selected_edges_are_closed(case):
+    arguments = candidate({"role-a": ("read",)})
+    registry = strict_json(arguments["raw_registry"])
+    if case == "profiles-object":
+        registry["tool_profiles"] = {}
+    elif case == "profiles-null":
+        registry["tool_profiles"] = None
+    elif case == "profile-row":
+        registry["tool_profiles"].append([])
+    elif case == "profile-missing-id":
+        del registry["tool_profiles"][0]["profile_id"]
+    elif case == "profile-id-nul":
+        registry["tool_profiles"][0]["profile_id"] = "bad\x00id"
+    elif case == "tools-object":
+        registry["tools"] = {}
+    elif case == "tools-null":
+        registry["tools"] = None
+    elif case == "tool-row":
+        registry["tools"].append([])
+    elif case == "tool-missing-name":
+        del registry["tools"][0]["name"]
+    else:
+        registry["tool_profiles"][0]["tool_ids"] = {
+            "selected-tool-list-object": {},
+            "selected-tool-list-null": None,
+            "duplicate-edge": ["fixture-tool-0", "fixture-tool-0"],
+            "edge-nul": ["bad\x00id"],
+        }[case]
+    replace_registry(arguments, registry)
+    with pytest.raises(ValueError, match=PREFIX):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize("field", ["tools", "tool_profiles"])
+@pytest.mark.parametrize("count,valid", [(0, True), (500, True), (501, False)])
+def test_real_global_typed_inventory_bounds_even_for_empty_selected_subset(field, count, valid):
+    arguments = candidate({"role-a": ()})
+    registry = strict_json(arguments["raw_registry"])
+    registry[field] = (
+        [typed_tool("tool-" + str(i), name="tool_" + str(i)) for i in range(count)]
+        if field == "tools"
+        else [typed_profile("unused-" + str(i), ("unresolved",)) for i in range(count)]
+    )
+    replace_registry(arguments, registry)
+    assert len(arguments["raw_registry"]) <= LIMIT
+    if valid:
+        assert owner._check_support_role_bindings(**arguments).bindings[0].resolved_tool_ids == ()
+    else:
+        with pytest.raises(ValueError, match=PREFIX):
+            owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize("count,valid", [(0, False), (1, True), (100, True), (101, False)])
+def test_selected_profile_edges_use_exact_real_100_bound(count, valid):
+    arguments = candidate({"role-a": ("read",)})
+    identities = tuple("tool-" + str(i) for i in range(count))
+    install_typed_inventory(
+        arguments,
+        tools=[
+            typed_tool(identity, name="name_" + str(i)) for i, identity in enumerate(identities)
+        ],
+        profiles=[typed_profile("read", identities)],
+    )
+    if valid:
+        binding = owner._check_support_role_bindings(**arguments).bindings[0]
+        assert binding.resolved_tool_ids == tuple(sorted(identities))
+        assert binding.resolved_tool_profiles[0].tool_ids == tuple(sorted(identities))
+    else:
+        with pytest.raises(ValueError, match=PREFIX):
+            owner._check_support_role_bindings(**arguments)
+
+
+def test_all_old_role_checks_finish_before_new_typed_indexing(monkeypatch):
+    arguments = candidate({"role-a": ("read",), "role-b": ("unknown",)})
+    monkeypatch.setattr(
+        owner,
+        "_tool_definition_identities",
+        lambda _: pytest.fail("typed checks preceded later role failure"),
+    )
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_subset$"):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize("phase", ["identity-index", "after-shared", "edge-resolution"])
+def test_cancellation_during_typed_work_preserves_the_cancellation_exception(monkeypatch, phase):
+    arguments = candidate({"role-a": ("read",)})
+    event = arguments["cancel_event"]
+    original_shared, original_identity = owner._tool_definition_identities, owner._identity
+    called, triggered = [], []
+
+    def shared(definitions):
+        result = original_shared(definitions)
+        called.append(definitions)
+        if phase == "after-shared":
+            event.set()
+        return result
+
+    def identity(value):
+        result = original_identity(value)
+        if value == "fixture-tool-0" and (
+            (phase == "identity-index" and not called) or (phase == "edge-resolution" and called)
+        ):
+            triggered.append(value)
+            event.set()
+        return result
+
+    monkeypatch.setattr(owner, "_tool_definition_identities", shared)
+    monkeypatch.setattr(owner, "_identity", identity)
+    with pytest.raises(RuntimeError, match="^verification_cancelled$"):
+        owner._check_support_role_bindings(**arguments)
+    assert len(called) == (0 if phase == "identity-index" else 1)
+    assert phase == "after-shared" or triggered
+
+
+def test_shared_identity_predicate_runs_once_and_parser_failures_do_not_leak_values(monkeypatch):
+    arguments = candidate()
+    original = owner._tool_definition_identities
+    calls = []
+
+    def shared(definitions):
+        calls.append(definitions)
+        return original(definitions)
+
+    monkeypatch.setattr(owner, "_tool_definition_identities", shared)
+    owner._check_support_role_bindings(**arguments)
+    assert len(calls) == 1
+
+    def failing(definitions):
+        raise ValueError("synthetic-untrusted-tool-marker")
+
+    monkeypatch.setattr(owner, "_tool_definition_identities", failing)
+    with pytest.raises(ValueError, match=PREFIX) as caught:
+        owner._check_support_role_bindings(**arguments)
+    assert "synthetic-untrusted-tool-marker" not in "".join(
+        traceback.format_exception(caught.value)
+    )
+
+
+def test_shared_identity_failure_cannot_hide_concurrent_cancellation(monkeypatch):
+    arguments = candidate({"role-a": ("read",)})
+    first = typed_tool("duplicate", name="first")
+    second = typed_tool("duplicate", name="second")
+    install_typed_inventory(
+        arguments, tools=[first, second], profiles=[typed_profile("read", ("duplicate",))]
+    )
+    original = owner._tool_definition_identities
+    observed = []
+
+    def cancel_when_shared_fails(definitions):
+        try:
+            return original(definitions)
+        except ValueError:
+            observed.append(True)
+            arguments["cancel_event"].set()
+            raise
+
+    monkeypatch.setattr(owner, "_tool_definition_identities", cancel_when_shared_fails)
+    with pytest.raises(RuntimeError, match="^verification_cancelled$"):
+        owner._check_support_role_bindings(**arguments)
+    assert observed == [True]

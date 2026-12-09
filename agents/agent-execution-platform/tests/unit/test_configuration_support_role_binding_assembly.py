@@ -19,7 +19,14 @@ from tests.unit.test_configuration_support_instruction_assembly import (
     instruction_candidate,
     replace_authenticated_catalog,
 )
-from tests.unit.test_configuration_support_role_bindings import LIMIT, PREFIX, profile
+from tests.unit.test_configuration_support_role_bindings import (
+    LIMIT,
+    PREFIX,
+    profile,
+    typed_inventory,
+    typed_profile,
+    typed_tool,
+)
 
 from ai_support import configuration_artifacts as facade
 from ai_support.contracts import canonical_json, strict_json
@@ -60,6 +67,9 @@ def binding_candidate(arguments, requested=None, core_ids=()):
     manifest = strict_json(arguments["raw_manifest"])
     for row in registry["roles"]:
         row["tool_profile_ids"] = list(requested.get(row["role_id"], ("unchecked-core-profile",)))
+    registry.update(
+        typed_inventory(identity for selected in requested.values() for identity in selected)
+    )
     carrier = next(row for row in manifest["artifacts"] if row["artifact_id"] == "registry-v2")
     reseal(payload, registry, carrier)
     arguments["raw_registry"] = canonical_json(registry)
@@ -449,3 +459,268 @@ def test_public_boundary_has_exact_original_signature_and_no_override(inputs, fi
         facade.verify_configuration_support_role_bindings(
             **arguments, **{field: object()}, cancel_event=threading.Event()
         )
+
+
+def reseal_typed_registry(arguments, registry):
+    """Complete fixture preparation before invoking the original-input product path."""
+    payload, manifest = (
+        strict_json(arguments["raw_payload"]),
+        strict_json(arguments["raw_manifest"]),
+    )
+    carrier = next(row for row in manifest["artifacts"] if row["artifact_id"] == "registry-v2")
+    reseal(payload, registry, carrier)
+    arguments["raw_registry"] = canonical_json(registry)
+    resign(arguments, payload, manifest)
+
+
+def observe_instructions_and_signatures(monkeypatch):
+    """Neither wrapper provides success; it records only actual successful returns."""
+    previous, verify_blob = (
+        facade.verify_configuration_support_instruction_sources,
+        facade._protected_key.verify_blob,
+    )
+    completed, verified = [], []
+
+    def instructions(**kwargs):
+        result = previous(**kwargs)
+        completed.append(result)
+        return result
+
+    def verify(**kwargs):
+        result = verify_blob(**kwargs)
+        verified.append(sha(kwargs["raw_blob"]))
+        return result
+
+    monkeypatch.setattr(facade, "verify_configuration_support_instruction_sources", instructions)
+    monkeypatch.setattr(facade._protected_key, "verify_blob", verify)
+    return completed, verified
+
+
+def assert_originals_completed(arguments, completed, verified):
+    assert len(completed) == 1
+    assert verified == [sha(arguments["raw_revision"]), sha(arguments["raw_manifest"])]
+    originals = completed[0].catalogs.references.assembly
+    assert (
+        originals.configuration.public_key_spki_sha256
+        != originals.release.manifest.public_key_spki_sha256
+    )
+    assert originals.configuration.revision_bytes == arguments["raw_revision"]
+    assert originals.release.manifest.manifest_bytes == arguments["raw_manifest"]
+
+
+def test_native_typed_profiles_preserve_shared_edges_and_role_local_unions(
+    native_inputs, monkeypatch
+):
+    binding_candidate(
+        native_inputs,
+        {
+            "code-fixer": ("repository-read", "agent-control"),
+            "verifier": ("repository-read", "knowledge"),
+        },
+        ("judge",),
+    )
+    registry = strict_json(native_inputs["raw_registry"])
+    registry["tools"] = [typed_tool(identity, name=identity) for identity in ("a", "b", "c")]
+    registry["tool_profiles"] = [
+        typed_profile("repository-read", ("b", "a")),
+        typed_profile("agent-control", ("b",)),
+        typed_profile("knowledge", ("c", "b")),
+        typed_profile("unselected", ("unresolved",)),
+    ]
+    reseal_typed_registry(native_inputs, registry)
+    before = copy.deepcopy(native_inputs)
+    completed, verified = observe_instructions_and_signatures(monkeypatch)
+    result = facade.verify_configuration_support_role_bindings(
+        **native_inputs, cancel_event=threading.Event()
+    )
+    assert_originals_completed(before, completed, verified)
+    assert result.instructions is completed[0]
+    value = result.support_role_bindings
+    assert value.registry_sha256 == sha(before["raw_registry"])
+    assert value.unchecked_core_role_ids == ("judge",)
+    expected = {
+        "code-fixer": ((("agent-control", ("b",)), ("repository-read", ("a", "b"))), ("a", "b")),
+        "verifier": ((("knowledge", ("b", "c")), ("repository-read", ("a", "b"))), ("a", "b", "c")),
+    }
+    for binding in value.bindings:
+        edges, union = expected[binding.role_id]
+        assert (
+            tuple(
+                (profile.profile_id, profile.tool_ids) for profile in binding.resolved_tool_profiles
+            )
+            == edges
+        )
+        assert binding.resolved_tool_ids == union
+        for observation in (binding, *binding.resolved_tool_profiles):
+            assert observation.qualified_for_runtime is False and not hasattr(
+                observation, "__dict__"
+            )
+            assert "repository-read" not in repr(observation)
+            with pytest.raises(dataclasses.FrozenInstanceError):
+                observation.qualified_for_runtime = True
+            # Supported CPython3.12/3.13 differ on init=False replacement refusal.
+            with pytest.raises((TypeError, ValueError), match="init=False"):
+                dataclasses.replace(observation, qualified_for_runtime=True)
+    assert value.bindings[0].root_only_tool_profile_ids == ("agent-control",)
+    assert native_inputs == before
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "missing-profile",
+        "duplicate-selected-profile",
+        "duplicate-unselected-profile",
+        "missing-tool",
+    ],
+)
+def test_native_new_typed_rejections_follow_actual_instruction_owner_return(
+    native_inputs, monkeypatch, case
+):
+    binding_candidate(native_inputs, {"code-fixer": ("repository-read",)})
+    registry = strict_json(native_inputs["raw_registry"])
+    if case == "missing-profile":
+        registry["tool_profiles"] = []
+    elif case in ("duplicate-selected-profile", "duplicate-unselected-profile"):
+        identity = "repository-read" if case == "duplicate-selected-profile" else "unused"
+        first = typed_profile(identity, ("fixture-tool-0",))
+        second = copy.deepcopy(first)
+        second["version"] = "different-version"
+        registry["tool_profiles"] = (
+            [first, second]
+            if case == "duplicate-selected-profile"
+            else registry["tool_profiles"] + [first, second]
+        )
+    else:
+        registry["tool_profiles"][0]["tool_ids"] = ["missing-tool"]
+    reseal_typed_registry(native_inputs, registry)
+    completed, verified = observe_instructions_and_signatures(monkeypatch)
+    with pytest.raises(ValueError, match=PREFIX):
+        facade.verify_configuration_support_role_bindings(
+            **native_inputs, cancel_event=threading.Event()
+        )
+    assert_originals_completed(native_inputs, completed, verified)
+
+
+@pytest.mark.parametrize("selected", [False, True], ids=["empty-subset", "known-subset"])
+def test_native_unused_typed_edges_and_unselected_ceiling_profiles_require_no_resolution(
+    native_inputs, monkeypatch, selected
+):
+    binding_candidate(native_inputs, {"code-fixer": ("repository-read",) if selected else ()})
+    registry = strict_json(native_inputs["raw_registry"])
+    registry["tool_profiles"].append(typed_profile("unselected", ("missing-tool",)))
+    reseal_typed_registry(native_inputs, registry)
+    completed, verified = observe_instructions_and_signatures(monkeypatch)
+    result = facade.verify_configuration_support_role_bindings(
+        **native_inputs, cancel_event=threading.Event()
+    )
+    assert_originals_completed(native_inputs, completed, verified)
+    binding = result.support_role_bindings.bindings[0]
+    assert binding.resolved_tool_ids == (("fixture-tool-0",) if selected else ())
+    assert tuple(row.profile_id for row in binding.resolved_tool_profiles) == (
+        ("repository-read",) if selected else ()
+    )
+    assert "agent-control" in binding.declared_tool_profile_ceiling_ids
+    assert "agent-control" not in tuple(row.profile_id for row in binding.resolved_tool_profiles)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "duplicate-tool-id",
+        "duplicate-null-name",
+        "duplicate-mcp-name",
+        "duplicate-edge",
+        "empty-edges",
+        "101-edges",
+        "501-profiles",
+        "501-tools",
+        "wildcard-name",
+        "runtime-server",
+    ],
+)
+def test_native_schema_and_existing_tool_identity_failures_keep_their_earlier_owner(
+    native_inputs, monkeypatch, case
+):
+    binding_candidate(native_inputs, {"code-fixer": ("repository-read",)})
+    registry = strict_json(native_inputs["raw_registry"])
+    if case == "duplicate-tool-id":
+        duplicate = copy.deepcopy(registry["tools"][0])
+        duplicate.update(name="different_name", version="2")
+        registry["tools"].append(duplicate)
+    elif case == "duplicate-null-name":
+        registry["tools"].append(
+            typed_tool("second", name=registry["tools"][0]["name"], kind="domain")
+        )
+    elif case == "duplicate-mcp-name":
+        registry["tools"] = [
+            typed_tool(identity, name="read", kind="mcp", server_id="same-server")
+            for identity in ("first", "second")
+        ]
+    elif case in ("duplicate-edge", "empty-edges", "101-edges"):
+        registry["tool_profiles"][0]["tool_ids"] = {
+            "duplicate-edge": ["fixture-tool-0", "fixture-tool-0"],
+            "empty-edges": [],
+            "101-edges": ["tool-" + str(i) for i in range(101)],
+        }[case]
+    elif case == "501-profiles":
+        registry["tool_profiles"] = [
+            typed_profile("profile-" + str(i), ("fixture-tool-0",)) for i in range(501)
+        ]
+    elif case == "501-tools":
+        registry["tools"] = [
+            typed_tool("tool-" + str(i), name="name_" + str(i)) for i in range(501)
+        ]
+    elif case == "wildcard-name":
+        registry["tools"][0]["name"] = "read*"
+    else:
+        registry["tools"][0]["server_id"] = "not-null"
+    reseal_typed_registry(native_inputs, registry)
+    completed, verified = observe_instructions_and_signatures(monkeypatch)
+    monkeypatch.setattr(
+        facade,
+        "_check_support_role_bindings",
+        lambda **_: pytest.fail("earlier rejection reached79"),
+    )
+    with pytest.raises(ValueError) as caught:
+        facade.verify_configuration_support_role_bindings(
+            **native_inputs, cancel_event=threading.Event()
+        )
+    assert completed == []
+    assert verified == [sha(native_inputs["raw_revision"]), sha(native_inputs["raw_manifest"])]
+    assert not str(caught.value).startswith("configuration_support_role_bindings_")
+
+
+@pytest.mark.parametrize("case", ["100-edges", "500-inventories", "distinct-mcp-servers"])
+def test_native_real_resolution_bounds_and_namespaces(native_inputs, monkeypatch, case):
+    binding_candidate(native_inputs, {"code-fixer": ("repository-read",)})
+    registry = strict_json(native_inputs["raw_registry"])
+    if case == "distinct-mcp-servers":
+        registry["tools"] = [
+            typed_tool(identity, name="read", kind="mcp", server_id=server)
+            for identity, server in (("first", "server-a"), ("second", "server-b"))
+        ]
+        expected = ("first", "second")
+        registry["tool_profiles"] = [typed_profile("repository-read", expected)]
+    else:
+        count = 100 if case == "100-edges" else 500
+        registry["tools"] = [
+            typed_tool("tool-" + str(i), name="name_" + str(i)) for i in range(count)
+        ]
+        expected = tuple(sorted("tool-" + str(i) for i in range(100 if case == "100-edges" else 1)))
+        registry["tool_profiles"] = [typed_profile("repository-read", expected)]
+        if case == "500-inventories":
+            registry["tool_profiles"].extend(
+                typed_profile("unselected-" + str(i), ("missing",)) for i in range(499)
+            )
+    reseal_typed_registry(native_inputs, registry)
+    assert len(native_inputs["raw_registry"]) <= LIMIT
+    completed, verified = observe_instructions_and_signatures(monkeypatch)
+    result = facade.verify_configuration_support_role_bindings(
+        **native_inputs, cancel_event=threading.Event()
+    )
+    assert_originals_completed(native_inputs, completed, verified)
+    binding = result.support_role_bindings.bindings[0]
+    assert binding.resolved_tool_ids == expected
+    assert binding.resolved_tool_profiles[0].tool_ids == expected
+    assert binding.qualified_for_runtime is False

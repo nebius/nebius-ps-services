@@ -10663,7 +10663,7 @@ adapter.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=103 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=104 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -12991,6 +12991,83 @@ generated source commit identifier is absent from the wheel rebuilt from its
 source distribution. Focused types, lint, formatting, Markdown and code/security
 review checks pass. These are local component results, with broader FEAT-026
 delivery still unassessed and runtime authority boundaries unchanged.
+
+#### Selected support profiles — exact tool definition resolution
+
+Extend the existing configuration_support_role_bindings owner so each selected
+support profile resolves through RegistryBundle.tool_profiles and its tool_ids
+to exact RegistryBundle.tools definitions. Retain the public facade and original
+signature composition unchanged. Reuse configuration._tool_definition_identities;
+do not introduce another public verifier, schema loader or compiler.
+
+Preserve the registry SHA join and finish every existing role partition,
+logical inventory, ceiling and subset check before the new typed checks. Empty
+and core-only selections retain their early return and unchecked core IDs.
+When support roles exist, even with empty selected subsets, index concrete typed
+profile/tool lists bounded to 500 rows each. Reject duplicate typed profile IDs
+globally, including unselected IDs. Validate consumed tool identity fields before
+invoking the shared identity predicate once: unique tool IDs and unique exact
+server-ID/name pairs, kind mcp/domain/runtime, a nonempty server identity for MCP
+and null for domain/runtime. Names contain 1–128 characters and full-match
+`[A-Za-z0-9_.-]+`; wildcard exposure is not supported. Domain and runtime tools
+share the null-server namespace; distinct MCP servers may use the same name.
+
+For each selected profile, require one typed definition and a concrete list of
+1–100 unique exact tool IDs, each resolving to an indexed definition. Preserve
+the existing UTF8/no-NUL/1–512-character identity policy. Sharing profiles and
+tools is valid, but another role's union cannot satisfy this role's selection.
+Do not require typed definitions merely for unselected ceiling profiles, and
+do not add semantic resolution of unselected profile tool references. Their
+original schema validation remains upstream. Skill requirements never grant
+profiles implicitly. Preserve the existing logical and registry bounds.
+
+Add one immutable private profile observation containing profile_id and sorted
+tool_ids. Enrich each existing role observation with required nondefault
+resolved_tool_profiles and resolved_tool_ids, the latter a sorted union within
+that role. Retain existing fields and the aggregate registry SHA, which binds
+the complete typed definitions. Keep records frozen, slotted and repr-suppressed,
+with runtime qualification fixed false and constructor initialization disabled.
+Use no compatibility defaults or duplicate mutable definition records.
+
+The owner performs no new resource or schema reads, network access or execution.
+Check cancellation during bounded indexing and resolution, around the shared
+identity predicate and before return. Preserve cancellation exceptions and use
+static configuration_support_role_bindings errors without supplied content.
+Declaration resolution does not establish MCP server availability, trusted route
+qualification, schema/metadata artifact bytes, current grants, composed role
+admission, mandatory runtime loading or activation.
+
+Preserve earlier tests and assertions while explicitly enriching positive
+fixtures before resealing and independently signing both original inputs.
+New semantic negatives for missing typed profiles, duplicate profile IDs with
+different versions and selected missing tool references must observe the actual
+preceding instruction-source verifier return and both original signature returns.
+The reference owner already rejects duplicate tool IDs and server/name pairs;
+retain those as earlier-owner native regressions and separate defensive helper
+controls. Schema-invalid fields and limits must retain their actual rejection
+boundary. Never mock preceding verification success.
+
+Verify deterministic shared and per-role mappings, empty/core-only behavior,
+unselected duplicates versus unresolved unselected references, root-only and
+ceiling constraints, real 500/100 bounds, cancellation, snapshot stability and
+immutable false observations. Qualify the complete role-binding, skill-requirement,
+artifact-reference, archive, content and instruction-source module pairs plus
+configuration-reference and release-manifest modules in fresh source and ordinary
+installed environments. Preserve exact ordered cases, phase outcomes, input,
+dependency, fixture and origin guards. The prior 362-case qualification above
+covers the earlier narrowing contract only.
+
+The extended component is implemented and locally qualified. Fresh locked source
+and ordinary noneditable installed-wheel runs pass the same 1,217 ordered cases
+from all 14 complete modules above, with 3,651 passing setup/call/teardown phases
+each, no skips or expected failures, and 30 verified product-module origins. Input,
+dependency, fixture, package and before/after origin guards pass. The wheel is
+rebuilt from the ordinary source distribution and preserves all 394 product files,
+37 resources and 26 mandatory instruction sources; only the inspected generated
+source commit identifier is absent from that wheel. Focused types, lint,
+formatting, Markdown and independent code/security reviews pass. These are local
+component results. Broader FEAT-026 delivery remains unassessed, with the runtime
+authority boundaries above unchanged.
 
 #### Selected support skills — mandatory tool requirements
 

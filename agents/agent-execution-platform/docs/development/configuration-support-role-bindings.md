@@ -30,6 +30,29 @@ conditional support-resource requirements. This component adds no resource opens
 schema reloads, network requests or execution, and accepts no caller-provided
 trusted observation, ceiling, resource-root override or alternative source.
 
+## Typed tool resolution
+
+After all existing role, ceiling and subset checks pass, each selected profile
+must resolve to exactly one `RegistryBundle.tool_profiles` definition. Every
+tool ID in that definition must resolve to exactly one `RegistryBundle.tools`
+entry. A profile or tool may be shared, but one role's selected tools never
+satisfy another role's missing profile. Unselected ceiling profiles need no
+typed definition, and unselected profiles' tool references receive no new
+semantic resolution check. Their schema validation remains upstream.
+
+When any support role is selected, typed profile identities are unique across
+the complete typed inventory, including unselected profiles. Tool identity uses
+the existing shared compiler predicate: unique tool IDs and exact
+`(server_id, name)` pairs. MCP tools require a server ID; domain and runtime tools
+use null and share that name namespace. Distinct MCP servers may use the same
+local name. Names contain 1–128 characters matching `[A-Za-z0-9_.-]+` exactly;
+wildcard names are unsupported. All identifiers remain exact lookup keys.
+
+Typed inventories are checked even when a selected support role requests an
+empty profile subset. Empty and core-only role selections retain the earlier
+return before this component indexes typed profiles or tools. The existing
+upstream schema and tool identity checks still apply in the original verifier.
+
 ## Bounds and validation
 
 The component accepts at most 30 selected roles, 30 requested profiles per role,
@@ -46,16 +69,28 @@ only selected support roles' ceiling declarations are evaluated. Cancellation is
 checked around composition and during bounded processing. Errors use static
 `configuration_support_role_bindings_` reason codes without supplied content.
 
+Typed profile and tool inventories each contain at most 500 concrete rows.
+A selected typed profile contains 1–100 unique tool IDs. These bounds coexist
+with the logical inventory and per-role limits above; they do not imply every
+combination can succeed within the registry-byte ceiling. Consumed identity
+fields are checked before the shared predicate, with cancellation checked
+during indexing and resolution and around that bounded predicate call.
+
 ## Results and remaining boundaries
 
 The frozen, slotted result retains the original instruction-source verification
 and deterministic sorted binding observations. Each binding records its role ID,
-selected profile IDs, declared ceiling IDs and selected root-only profile IDs.
-The aggregate retains the joined registry SHA256 and unchecked core IDs. New
-records suppress their representations and fix `qualified_for_runtime` to `False`
-without accepting a constructor override.
+selected profile IDs, declared ceiling IDs and selected root-only profile IDs,
+plus required `resolved_tool_profiles` and `resolved_tool_ids`. Each resolved
+profile records its ID and sorted tool IDs; the role's tool IDs are its own
+sorted union. The aggregate retains the joined registry SHA256, binding the full
+typed definitions, and unchecked core IDs. Records suppress representations and
+fix `qualified_for_runtime` to `False` without a constructor override. The new
+observation fields are required; there is no legacy constructor path.
 
-This verifies declared support-role narrowing. The subsequent
+This verifies declared support-role narrowing and selected tool references.
+MCP server availability, trusted runtime/domain routes and schema or metadata
+artifact contents remain separate. The subsequent
 [skill requirement verifier](configuration-support-skill-requirements.md) joins
 mandatory skill dependencies and typed tool requirements to each role's actual
 selected profiles. Typed skill artifact digests and file manifests,
@@ -64,3 +99,15 @@ eligibility, mandatory runtime loading and activation remain separate. Core tool
 ceilings and policy-ID-to-instruction-file mapping remain unresolved. The existing
 support-only catalog compiler is not activated, and its catalog-only hash cannot
 stand in for the composed `role_catalog_digest`.
+
+## Local qualification
+
+Fresh locked source and ordinary noneditable installed-wheel runs pass the same
+1,217 ordered cases across 14 complete test modules, including the role-binding,
+skill-requirement, artifact-reference, archive, content and instruction-source
+pairs and the original configuration-reference and release-manifest modules.
+Every setup, call and teardown phase passes without skips or expected failures.
+Original signature paths and input, dependency, fixture, package and import-origin
+guards remain active. The wheel is rebuilt from its source distribution.
+This is component evidence; the runtime and broader design boundaries above
+remain unresolved.
