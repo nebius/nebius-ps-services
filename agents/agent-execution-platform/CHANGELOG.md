@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Reject unresolved service-binding references from every configured model after
+  the existing configuration reference checks. Retain exact immutable observations
+  of each model's service without inferring endpoint, credential or runtime authority.
+
 - Authenticate selected support tools' exact input/output schema bytes against
   signed release declarations. Validate canonical JSON and closed offline schema
   references with bounded content, shared-artifact accounting and cancellation;

@@ -12027,6 +12027,49 @@ The focused corpus passes 222 distinct cases, including 51 actual signed assembl
 cases. Thirty-two causal negative failures are retained. This establishes common
 reference integrity only, not complete configuration or runtime qualification.
 
+#### Common model-to-service reference integrity
+
+Every configured model's exact binding_id must resolve to a ServiceBinding in
+the same authenticated DeploymentProfile. Use the existing profile bytes,
+original signature paths and single captured schema snapshot. Check all configured
+models, including those without agent roles. Shared service bindings are valid;
+identity comparison has no case folding, whitespace normalization, aliases or
+inferred binding. Empty model inventories produce no model-service observations.
+
+Preserve all existing reference checks and their failure precedence, including
+complete service-inventory uniqueness, workload-identity declarations, wire and
+artifact joins, integrations, artifact access and project-model publication.
+Perform this additional required-reference join only after those checks pass.
+Missing exact service identity uses the static
+configuration_references_model_binding reason. Retain sorted immutable
+(model_profile_id, binding_id) pairs in the required model_service_references
+field of ConfigurationReferences, without a default compatibility field.
+
+This checks reference existence only. Do not infer a global service-kind mapping
+from model protocol or purpose: model, embedding and extraction remain distinct
+existing declarations. Service endpoint authority, credentials, current grants,
+provider availability, purpose qualification and runtime admission remain separate.
+No new input, resource access, credential operation, retrieval or execution is
+introduced; runtime qualification remains false. Existing bounded schema/input
+validation and cooperative cancellation boundaries remain in force.
+
+Verify exact, missing, alias, shared and distinct bindings; complete model
+coverage, empty inventories, deterministic immutable observations, unchanged
+inputs and prior-error precedence. Preserve existing duplicate-service rejection.
+Use explicit positive synthetic services and independently sign both original
+chains; leave schema-only and historical fixtures unchanged. Qualify matching
+source and ordinary sdist-built wheel test inventories with checked origins and
+stable inputs/dependencies before recording implementation evidence. The selected
+nine-module corpus passes the same 1,255 ordered cases in source and ordinary
+noneditable application-wheel environments, with 3,765 passed setup/call/teardown
+outcomes in each and no skips or expected failures. All 46 loaded package origins
+were checked; input bytes and the 95 installed distribution records stayed stable.
+The ordinary wheel was rebuilt from its sdist and all 395 shipped package files
+matched the reviewed source except the precisely verified generated version
+commit-attribution field. Actual original signatures, correctly re-signed dangling
+references and predecessor failures were exercised. This qualifies the reference
+component only; runtime authority and full-slice acceptance remain separate.
+
 #### Continuing Case-worker identity and qualification — 2026-12-04
 
 Use the existing protected deployment-control registrar and private TLS peer

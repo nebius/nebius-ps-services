@@ -812,8 +812,11 @@ Local tests compose its output with actual independent signatures; complete-tree
 selection, complete reference closure and desired import remain pending.
 The [declaration reference checker](docs/development/configuration-references.md)
 authenticates registry bytes through that same signature path, then checks exact
-model-wire and MCP integration, server, authentication-profile, tool and artifact
-references. Optional artifact mirrors resolve exact signed artifact IDs and
+model-wire and model-service references, plus MCP integration, server,
+authentication-profile, tool and artifact references. Every configured model must
+name an existing service; shared services are valid. This joins declarations
+without qualifying a service's purpose, endpoint or credentials.
+Optional artifact mirrors resolve exact signed artifact IDs and
 explicit pull-credential declarations, returning immutable metadata digests.
 The checker reuses the compiler's tool identity checks and reports REST/SMTP
 profiles as unchecked. RegistryBundle v3 additionally resolves workload-identity

@@ -18356,7 +18356,7 @@
         "source": "docs/design.md"
       },
       "FEAT-026": {
-        "definition_sha256": "13655202801ef2c537e68ea3e698b95f251541eec559d3596a1e0dc0b05b582d",
+        "definition_sha256": "e8462d6ce8bff9ff81555251201a944ec43d7d7e76be4e77c7cc6fce47973f1d",
         "first_packages": [],
         "locator": "#feat-026-packaging-configuration-and-deployment",
         "original_definition_relation": "no-retained-direct-definition",
@@ -117991,7 +117991,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "19e4323c77d1cfa6fbbda311f0287b8b8ede008e0270944cf139cf63d3240a92",
+      "sha256": "8505ada118bed6dddfbefb6352815af12f54878d191c0c1886b1cead8e1d28d0",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118003,8 +118003,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3217,
-      "unit_manifest_sha256": "932dd67bcf002cefa0970a2bbf53e83dd93b825d555e4312fed76edf5f02a513"
+      "unit_count": 3222,
+      "unit_manifest_sha256": "20f6337b5010782c5b358f9b6339d34486bc3f24d2b233e79ad7922c1f69bf77"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -118724,10 +118724,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "fabc4793da478d8c9eb95ac1fdaef5f418778a69b66bec0b37be93884e235a26",
+      "sha256": "c282e1d789e0de62ea5e2be7cd8279290314907415d1533a64b6052c8c882be3",
       "slices": [],
-      "unit_count": 33,
-      "unit_manifest_sha256": "a03812beae16a1591e559f667b39703327c553390fbb1e6e899a953436fabf00"
+      "unit_count": 38,
+      "unit_manifest_sha256": "b816bf9f6161a878e078f3a8126e0e1c14a64150a6fe2fae1003581f3bb639d2"
     },
     "docs/development/configuration-review-evidence.md": {
       "authority": "mixed",
@@ -122806,7 +122806,7 @@
       "requirements": 46
     },
     "documents": 635,
-    "frozen_structural_units": 737303,
+    "frozen_structural_units": 737313,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,

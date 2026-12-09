@@ -34,6 +34,21 @@ def documents():
     """Synthetic declarations; native consumers must independently sign them."""
     fixtures = json.loads((ROOT / "docs/contracts/fixtures/domain.json").read_text())["fixtures"]
     profile = next(r["value"] for r in fixtures if r["name"] == "DeploymentProfile-valid")
+    # Schema examples do not claim reference closure. Supply the explicit service
+    # for this positive graph; preserve the existing WIF-first and MCP-last rows.
+    assert {row["binding_id"] for row in profile["spec"]["model_profiles"]} == {"synthetic-example"}
+    profile["spec"]["services"].insert(
+        -1,
+        {
+            "binding_id": "synthetic-example",
+            "kind": "model",
+            "endpoint": "https://model.example.invalid",
+            "secret_refs": [],
+            "scope_profile_id": "scope",
+            "capability_profile_id": "capability",
+            "residency": "region",
+        },
+    )
     registry = next(r["value"] for r in fixtures if r["name"] == "RegistryBundle-valid")
     manifest = json.loads(
         (ROOT / "deployment/tests/fixtures/slice008/crypto/original-manifest.json").read_bytes()
@@ -186,6 +201,12 @@ def test_exact_immutable_private_observations(inputs):
         assert actual == sha(content)
     assert len(result.model_references) == 4 and len(result.artifact_references) == 6
     assert result.model_references == tuple(sorted(result.model_references))
+    profile = json.loads(inputs["profile_bytes"])
+    assert result.model_service_references == tuple(
+        sorted((row["profile_id"], row["binding_id"]) for row in profile["spec"]["model_profiles"])
+    )
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        result.model_service_references = ()
     assert result.artifact_references == tuple(sorted(result.artifact_references))
     assert (
         result.scope == "model-wire-mcp-artifact-access-and-workload-identity-declaration-guard"
@@ -195,6 +216,80 @@ def test_exact_immutable_private_observations(inputs):
     assert "registry-v2" not in repr(result)
     with pytest.raises(dataclasses.FrozenInstanceError):
         result.registry_artifact_id = "changed"
+
+
+@pytest.mark.parametrize(
+    "binding_id", ["missing", "SYNTHETIC-EXAMPLE", " synthetic-example", "synthetic-example "]
+)
+def test_every_model_requires_its_exact_service(binding_id):
+    profile, registry, manifest = documents()
+    # The last configured model has no agent roles; it still owns its reference.
+    model = profile["spec"]["model_profiles"][-1]
+    model["role_ids"] = []
+    model["binding_id"] = binding_id
+    args = arguments(profile, registry, manifest)
+    before = copy.deepcopy(args)
+    with pytest.raises(ValueError, match="^configuration_references_model_binding$") as raised:
+        _check_configuration_references(**args)
+    assert str(raised.value) == "configuration_references_model_binding"
+    assert raised.value.__cause__ is None
+    assert args == before
+
+
+@pytest.mark.parametrize("case", ["shared", "distinct", "empty", "reordered"])
+def test_model_service_observations_cover_exact_inventory(case, monkeypatch):
+    profile, registry, manifest = documents()
+    models, services = profile["spec"]["model_profiles"], profile["spec"]["services"]
+    if case == "distinct":
+        original = next(row for row in services if row["binding_id"] == "synthetic-example")
+        # This boundary does not impose an unselected protocol-to-kind mapping.
+        for index, model in enumerate(models):
+            row = copy.deepcopy(original)
+            row.update(
+                binding_id=f"model-service-{index}", kind="embedding" if index % 2 else "extraction"
+            )
+            model["binding_id"] = row["binding_id"]
+            services.append(row)
+    elif case == "empty":
+        models.clear()
+    elif case == "reordered":
+        models.reverse()
+        services.reverse()
+    args = arguments(profile, registry, manifest)
+    before = copy.deepcopy(args)
+    monkeypatch.setattr(Path, "read_bytes", lambda *_: pytest.fail("unexpected resource read"))
+    monkeypatch.setattr(Path, "read_text", lambda *_: pytest.fail("unexpected resource read"))
+    result = _check_configuration_references(**args)
+    assert result.model_service_references == tuple(
+        sorted((row["profile_id"], row["binding_id"]) for row in models)
+    )
+    assert result.model_references == tuple(
+        sorted((row["profile_id"], row["wire_contract_id"]) for row in models)
+    )
+    assert result.qualified_for_runtime is False and args == before
+
+
+@pytest.mark.parametrize("prior", ["wire", "artifact", "integration", "duplicate_service"])
+def test_model_service_join_preserves_prior_reference_failures(prior):
+    profile, registry, manifest = mcp_documents() if prior == "integration" else documents()
+    profile["spec"]["model_profiles"][-1]["binding_id"] = "missing-model-service"
+    expected = prior
+    if prior == "wire":
+        profile["spec"]["model_profiles"][0]["wire_contract_id"] = "missing-wire"
+    elif prior == "artifact":
+        registry["model_wire_contracts"][0]["request_schema_artifact_id"] = "missing-schema"
+    elif prior == "integration":
+        integration = profile["spec"]["integration_profiles"][0]
+        integration["binding_id"] = "missing-integration-service"
+        expected = (
+            "integration_binding" if integration["transport"] in {"rest", "smtp"} else "mcp_binding"
+        )
+    else:
+        profile["spec"]["services"].append(copy.deepcopy(profile["spec"]["services"][0]))
+        expected = "duplicate"
+    reseal(profile, registry, manifest["artifacts"][-1])
+    with pytest.raises(ValueError, match="^configuration_references_" + expected + "$"):
+        _check_configuration_references(**arguments(profile, registry, manifest))
 
 
 @pytest.mark.parametrize("field", ["profile_bytes", "raw_registry", "raw_manifest"])

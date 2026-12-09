@@ -141,6 +141,39 @@ or provider behavior, establish complete configuration closure, compare current
 bindings, traverse publisher/installer credentials, or authorize import/activation.
 It cannot satisfy `dependency_closure_verified` in the import predicate.
 
+## Model service references
+
+After all existing reference checks, every configured model's exact `binding_id`
+must resolve in the same authenticated profile's service inventory. This includes
+models without agent roles. Shared services are valid, and an empty model
+inventory produces no model-service observations. IDs are compared exactly,
+without aliases, case folding or whitespace normalization.
+
+`ConfigurationReferences.model_service_references` is a required immutable tuple
+of sorted `(model_profile_id, binding_id)` pairs. Existing complete-inventory
+duplicate-service rejection retains its original owner and priority, as do wire,
+artifact, integration, workload-identity, artifact-access and project-model
+reference failures. A missing model service uses the content-free
+`configuration_references_model_binding` reason. Original signature validation
+and schema/input bounds remain unchanged; there is no extra resource or schema
+read, public input, credential lookup or network operation.
+
+This is reference integrity only. It does not infer a mapping from model protocol
+or purpose to service kind, qualify an endpoint or credential, or confer current access or
+runtime authority. The existing qualification flag remains false. Positive tests
+explicitly declare their synthetic service; schema-only examples and historical
+signed fixtures retain their original scope.
+
+The selected nine-module regression corpus passed the same 1,255 ordered cases in
+source and ordinary noneditable application-wheel environments, with 3,765 passed
+setup/call/teardown outcomes in each, no skips or expected failures, and checked
+origins for all 46 loaded package modules. Input bytes and the 95 installed
+distribution records stayed stable. The wheel was rebuilt from its sdist; all 395
+shipped package files matched the reviewed inputs except the exact generated
+version commit-attribution field. Both original native signatures, correctly
+re-signed invalid references and downstream composition were exercised. This
+establishes component behavior, not full configuration or runtime qualification.
+
 ## Installed human permission vocabulary
 
 The required `raw_permission_catalog` is concrete immutable bytes, at most 1 MiB.

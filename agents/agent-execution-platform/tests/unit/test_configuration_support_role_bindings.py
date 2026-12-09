@@ -162,6 +162,7 @@ def candidate(requested=None, core_ids=("managed-agent",)):
         registry_artifact_id="registry-v2",
         # Constructed private observations only; native tests authenticate their mapping.
         model_references=(("synthetic-model", "synthetic-wire"),),
+        model_service_references=(("synthetic-model", model["binding_id"]),),
         artifact_references=(),
         mcp_references=(),
         mcp_artifact_references=(),

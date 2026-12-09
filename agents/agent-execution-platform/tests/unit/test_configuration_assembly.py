@@ -630,7 +630,17 @@ def reference_candidate(arguments, case="success", *, workload_identity=False):
         arguments["workload_identity_artifact_bytes_by_id"] = install_identity(
             profile, registry, manifest
         )
-    if case == "wire_missing":
+    if case in {"model_binding_missing", "model_binding_alias", "model_binding_prior_wire"}:
+        model = profile["spec"]["model_profiles"][-1]
+        model["role_ids"] = []
+        model["binding_id"] = (
+            "SYNTHETIC-EXAMPLE" if case == "model_binding_alias" else "missing-model-service"
+        )
+        if case == "model_binding_prior_wire":
+            profile["spec"]["model_profiles"][0]["wire_contract_id"] = "not-present"
+    elif case == "model_service_duplicate":
+        profile["spec"]["services"].append(copy.deepcopy(profile["spec"]["services"][0]))
+    elif case == "wire_missing":
         profile["spec"]["model_profiles"][0]["wire_contract_id"] = "not-present"
     elif case in {"protocol", "provider_revision"}:
         profile["spec"]["model_profiles"][0][case] = "messages" if case == "protocol" else "changed"
@@ -720,6 +730,10 @@ def reference_candidate(arguments, case="success", *, workload_identity=False):
         ("ambiguous_carrier", "carrier"),
         ("inner_digest", "digest"),
         ("profile_digest", "digest"),
+        ("model_binding_missing", "model_binding"),
+        ("model_binding_alias", "model_binding"),
+        ("model_binding_prior_wire", "wire"),
+        ("model_service_duplicate", "duplicate"),
     ],
 )
 def test_compiled_and_resigned_reference_graphs(native_inputs, case, expected):
@@ -745,6 +759,12 @@ def test_compiled_and_resigned_reference_graphs(native_inputs, case, expected):
         assert references.manifest_sha256 == assembly.release.manifest.manifest_sha256
         assert references.registry_sha256 == sha(native_inputs["raw_registry"])
         assert references.registry_artifact_id == "registry-v2"
+        profile = strict_json(assembly.profile_bytes)
+        assert references.model_service_references == tuple(
+            sorted(
+                (row["profile_id"], row["binding_id"]) for row in profile["spec"]["model_profiles"]
+            )
+        )
         assert len(references.artifact_references) == 6
         assert result.qualified_for_runtime is references.qualified_for_runtime is False
         assert assembly.release.artifact_payloads_verified is False
@@ -883,7 +903,11 @@ def test_compiled_resigned_model_artifact_contents(native_inputs, monkeypatch, c
 
 
 @pytest.mark.parametrize("which", ["configuration", "release"])
-def test_reference_facade_still_requires_both_original_signatures(native_inputs, which):
+def test_reference_facade_still_requires_both_original_signatures(
+    native_inputs, monkeypatch, which
+):
+    from ai_support import configuration_references as references_owner
+
     reference_candidate(native_inputs)
     field = which + "_bundle_bytes"
     forged = strict_json(native_inputs[field])
@@ -893,6 +917,11 @@ def test_reference_facade_still_requires_both_original_signatures(native_inputs,
     native_inputs[field] = canonical_json(forged)
     if which == "release":
         native_inputs["release_signature"]["bundle_digest"] = sha(native_inputs[field])
+    monkeypatch.setattr(
+        references_owner,
+        "_model_service_references",
+        lambda *_: pytest.fail("service join before authentication"),
+    )
     with pytest.raises(ValueError, match="^(configuration|release)_signature$"):
         owner.verify_configuration_references(**native_inputs, cancel_event=threading.Event())
 

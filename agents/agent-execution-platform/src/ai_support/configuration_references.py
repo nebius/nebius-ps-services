@@ -29,6 +29,7 @@ class ConfigurationReferences:
     registry_content_sha256: str
     registry_artifact_id: str
     model_references: tuple[tuple[str, str], ...]
+    model_service_references: tuple[tuple[str, str], ...]
     artifact_references: tuple[tuple[str, str, str, str], ...]
     mcp_references: tuple[tuple[str, str, str], ...]
     mcp_artifact_references: tuple[tuple[str, str, str, str, str, str, str], ...]
@@ -169,7 +170,20 @@ def _check_configuration_references(
             expected_environment_id=expected_environment_id,
             schema=schema_snapshot[0],
         ),
+        model_service_references=_model_service_references(models, profile["spec"]["services"]),
     )
+
+
+def _model_service_references(models, service_rows):
+    """Resolve exact declarations only, after every preceding reference check."""
+    services = _index(service_rows, "binding_id")
+    references = []
+    for identity, model in models.items():
+        binding_id = model["binding_id"]
+        if binding_id not in services:
+            raise ValueError("configuration_references_model_binding")
+        references.append((identity, binding_id))
+    return tuple(sorted(references))
 
 
 def _workload_identity_declarations(spec, expected_environment_id: str) -> None:
