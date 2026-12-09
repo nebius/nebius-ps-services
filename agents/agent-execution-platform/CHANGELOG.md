@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+- Accept packaged support-instruction Markdown during migration-wheel inspection
+  using the existing exact path grammar and resource limits, while retaining
+  non-executable regular-file, complete RECORD and sidecar verification. Reject
+  Markdown outside the supported instruction subtree.
+
+- Retain original signed configuration and independent merged-review evidence in
+  protected project history under current integration and credential permissions.
+  Bind exact immutable native revisions, authenticate replay and isolate historical
+  approval from enrollment, provider qualification and activation. Migration 56
+  adds immutable scoped storage; fresh-schema postconditions 6 verify its complete
+  constraints, grants, policies and foreign-key/immutability triggers.
+
 - Compile exact native-profile revisions into bounded, deterministic signed
   configuration declarations under current project and credential permissions.
   Retain authenticated declarations through the existing reference verifier;

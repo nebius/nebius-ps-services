@@ -124,8 +124,17 @@ print(json.dumps(dict(profile=r['profile'], manifest=json.loads(r['raw_manifest'
     catalog = (PROJECT / "docs/contracts/deployment.json").read_bytes()
     schema = configuration_artifacts._schemas()[2]
     spec = profile["spec"]
+    # The blueprint supplies installation bindings; documents() owns this
+    # positive graph's explicit model service closure. Keep both before signing.
+    model_bindings = {row["binding_id"] for row in spec["model_profiles"]}
+    model_services = [
+        copy.deepcopy(row) for row in spec["services"] if row["binding_id"] in model_bindings
+    ]
+    assert {row["binding_id"] for row in model_services} == model_bindings
     for name in ("installation", "namespace_bindings", "services", "integration_profiles"):
         spec[name] = copy.deepcopy(blueprint["profile"]["spec"][name])
+    assert not model_bindings.intersection(row["binding_id"] for row in spec["services"])
+    spec["services"].extend(model_services)
     if configuration_repository is not None:
         spec["configuration_repositories"] = [copy.deepcopy(configuration_repository)]
     if configuration_service is not None:

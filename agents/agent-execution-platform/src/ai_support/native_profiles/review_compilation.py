@@ -20,6 +20,32 @@ from .disablement import PERMISSIONS, current_authority
 from .service import NativeProfiles
 
 
+def _read_revision(connection, binding):
+    """Read exact immutable bytes; the caller owns current authorization."""
+    row = connection.execute(
+        "SELECT tenant_id,application_project_id,environment_id,profile_id,revision,"
+        "configuration_bytes,configuration_digest,connection_id,record "
+        "FROM aep.native_profile_revisions WHERE tenant_id=%s AND application_project_id=%s "
+        "AND environment_id=%s AND profile_id=%s AND revision=%s",
+        tuple(
+            binding[name]
+            for name in (
+                "tenant_id",
+                "application_project_id",
+                "environment_id",
+                "resource_id",
+                "revision",
+            )
+        ),
+    ).fetchone()
+    if row is None:
+        return None
+    raw = bytes(row[5])
+    if not 0 < len(raw) <= MAX_BYTES:
+        raise ValueError("native_review_bytes")
+    return _NativeProfileRevision(*row[:5], raw, row[6], row[7], canonical_json(row[8]))
+
+
 def compile_native_review_candidate(
     domain,
     request,
@@ -51,23 +77,14 @@ def compile_native_review_candidate(
         current_authority(service, request)
         revisions, used = [], 0
         for binding in selected:
-            row = context.db.execute(
-                "SELECT tenant_id,application_project_id,environment_id,profile_id,revision,"
-                "configuration_bytes,configuration_digest,connection_id,record "
-                "FROM aep.native_profile_revisions WHERE tenant_id=%s AND application_project_id=%s "
-                "AND environment_id=%s AND profile_id=%s AND revision=%s",
-                (*scope, binding["resource_id"], binding["revision"]),
-            ).fetchone()
+            revision = _read_revision(context.db, binding)
             current_authority(service, request)
-            if row is None:
+            if revision is None:
                 fail(404)
-            raw = bytes(row[5])
-            used += len(raw)
-            if not 0 < len(raw) <= MAX_BYTES or used > MAX_BYTES:
+            used += len(revision.configuration_bytes)
+            if used > MAX_BYTES:
                 raise ValueError("native_review_bytes")
-            revisions.append(
-                _NativeProfileRevision(*row[:5], raw, row[6], row[7], canonical_json(row[8]))
-            )
+            revisions.append(revision)
         candidate = _compile_native_resource_reviews(
             raw_payload=target_payload_bytes,
             raw_selection=raw_capability_selection,

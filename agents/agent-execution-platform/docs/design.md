@@ -2869,7 +2869,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-011 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=16 -->
+<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=17 -->
 ### FEAT-012: Git repositories, builds, and artifact publication
 
 #### Requirements Covered
@@ -3162,6 +3162,120 @@ Generator determinism and scoped review, security and lint checks pass. This
 qualifies only the declared compiler/representation component; project review,
 enrollment, provider qualification, activation and whole-slice acceptance remain
 open.
+
+#### Protected project configuration review evidence
+
+Select a separate internal native_profiles.review_evidence owner for historical
+project-scoped direct-Git approval. Keep deployment-only C10 evidence storage and
+resolution unchanged. The existing accepted direct-Git path requires no synthetic
+ConfigurationChange or publication receipt. Add no HTTP route or desired/active
+generation, import, enrollment, provider qualification or activation authority.
+
+The protected caller supplies the migration connection and exact application
+database binding, fixed trust policies, configuration repository/service bindings,
+reader SecretRef and ephemeral credential, pinned TLS CA and original signed
+inputs. A browser cannot choose verification policy. Accept only closed raw-input
+interfaces; reuse the actual independent-signature assembly owner, GitHub merged
+review reader and pure signed-revision/review join. Keep author exclusion, exact
+review head, merged content, independent reviewers and two agreeing observations.
+Unsupported provider provenance fails closed. External checks establish observed
+historical approval, not unchanged provider state through database commit.
+
+Require a genuine Domain and Request, exact tenant/project/environment and both
+project.integrations.manage and project.credentials.manage. Capture the actual
+principal/session reference through session_context(content=True, activity=False)
+and release it only after successful context exit. Keep the reference private,
+nonserializable and ephemeral; it grants no authority and is never retained.
+Authenticate the protected database owner independently. Resolve current authority
+from that writer connection's actual session/project rows before replay, after
+signature verification, after provider observation and immediately before commit.
+Match the original principal and exact scope; declaration/name matching does not
+prove physical database identity. Hold tenant/session authority locks before the
+operation and project/evidence locks. Check expiry, cancellation and transaction
+deadlines after waits and before commit on the same connection. Keep every SQL
+transaction and local privileged role closed during external signature/HTTP work.
+
+Read exact native declarations from authenticated content in the selected scope
+and compare them with actual immutable native_profile_revisions, including the
+canonical configuration bytes, digest, connection reference and original record.
+Reuse the existing declaration checker; never substitute mutable heads or a
+caller-created verified object. Declarations for other projects grant nothing.
+Historical revisions remain evidence after successors or local disablement;
+subsequent enrollment must independently establish current applicability.
+
+Migration 56 owns a separate project_configuration_evidence relation with real
+tenant/project foreign keys, deployment/environment identities, bounded original
+and observation bytes, immutable metadata, scoped review/artifact uniqueness and
+operation-intent identity. Enforce forced tenant/project RLS, revoke PUBLIC and
+runtime access, and prohibit update, delete and truncate. Fresh-only schema
+postconditions version 6 check the exact columns, constraints, index validity,
+policy, grants and guard/function definitions, including all four enabled internal
+foreign-key triggers on both related tables. Require a non-null metadata version.
+Preserve all historical migration source. Add no synthetic tenant, second desired head or cross-scope resolver.
+
+Bind replay identity to action/version, actor/scope, operation/evidence identities,
+original-byte digests, public trust and review intent. Exclude reader credentials,
+local executable paths and generated observations. Authenticate before exact replay
+returns its detached historical receipt without new external calls; conflicting
+intent or evidence identities reject. Store no session token/hash or credential
+value. Cancellation or failure before commit leaves no partial row. Return only
+after final transaction exit; an uncertain commit requires authenticated replay.
+
+Verify with actual signatures, controlled HTTPS review responses and real
+PostgreSQL sessions and product-created native revisions. Cover current grant
+loss and expiry across I/O and lock waits, foreign scope, substitutions, historical
+pins, replay conflicts and concurrency, SQL privilege/immutability failures,
+rollback, secret nonretention and independently verified cleanup. Check source
+and ordinary-wheel behavior plus complete affected regressions and fresh-schema
+faults. These local observations cannot qualify a real GitHub repository or
+complete GRA-01, W-01 or any whole delivery slice.
+
+Implementation evidence: the protected owner and exact-scope resolver are
+implemented with migration 56 and fresh-schema postconditions 6. All 30 actual
+project-session/signature/controlled-HTTPS/PostgreSQL cases pass, as do 90 fresh
+schema and catalog-fault cases and eleven deployment-retention regressions.
+Independent resource audits confirm the recorded database/container/volume and
+API process/directory owners are absent after fixture cleanup. Tests distinguish
+fixture setup, deliberate revocation/catalog faults and product-owned transitions.
+The missing metadata-version defect was reproduced and repaired. The foreign-key
+trigger verifier correction passes privileged catalog-fault trials; earlier
+fixture privilege and evidence-directory setup failures remain retained and are
+not counted as successful fault injection or product fixes.
+
+Eight complete affected modules pass the same 376 ordered cases from source and
+an ordinary sdist-built wheel, with 1,128 successful phases each,
+174 checked import origins and 95 stable distribution identities.
+Both earlier runs exposed the same two stale migration-inventory test expectations;
+those expectations were corrected before rebuilding and completing this proof.
+All 404 shipped application package files match source, apart from the exact
+generated version attribution.
+
+The ordinary wheel's bundled instruction Markdown exposed an overly narrow
+migration-package file policy. The inspector now uses the existing instruction
+path grammar and file, count and aggregate bounds only within the exact packaged
+instruction subtree. It requires non-executable regular files and retains complete
+RECORD and sidecar verification. Seventeen added cases cover valid resources,
+invalid paths, limits, permissions and byte tampering. This archive acceptance
+confers no instruction content qualification or catalog authority.
+
+Three original-installation regressions pass with real signatures, controlled
+HTTPS/Git review, versioned local object storage and PostgreSQL: normal creation
+and exact replay, competing independent roots, and the declared DDL rollback.
+Their original archive identity remains separate from the final rebuilt wheel;
+all 409 member names and bytes, including metadata, are identical. The final
+archive also passes its own migration-manifest producer and validator checks.
+An earlier fixture composition dropped its required model service and was
+correctly rejected before schema dispatch. The corrected fixture preserves that
+binding before ordinary compilation and signing; no product authority check was
+changed. Independent cleanup audits verify the recorded process, listener,
+container, volume and directory owners are absent and the protected fixture
+credential file is removed. Earlier failed and diagnostic trials remain evidence
+of their actual outcomes.
+
+Scoped source review, security and lint cover this component. This is historical
+project approval evidence only; configuration-change publication, enrollment,
+current applicability, provider qualification, activation and whole-slice
+acceptance remain separate obligations.
 
 #### Native integration draft WebUI — bounded authoring
 

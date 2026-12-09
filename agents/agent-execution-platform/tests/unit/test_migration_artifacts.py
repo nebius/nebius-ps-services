@@ -1,6 +1,7 @@
 """Adversarial archive/sidecar checks; these wheels are explicitly synthetic."""
 
 import hashlib
+import io
 import stat
 import zipfile
 
@@ -15,6 +16,84 @@ from ai_support.migration_artifacts import (
 )
 
 
+@pytest.mark.parametrize(
+    "relative", ["skills/support-example/SKILL.md", "skills/support-example/references/readme.md"]
+)
+def test_packaged_support_markdown_is_retained_in_exact_sidecar(relative):
+    contents = package_files()
+    path = "ai_support/data/support-agent-skills/" + relative
+    contents[path] = b"# Public support instruction\n"
+    raw = wheel(contents)
+    manifest = produce_migration_artifact(raw, "wheel:aep-python")
+    captured = validate_migration_artifact(manifest, raw, "wheel:aep-python")
+    assert dict(captured.files) == contents
+    assert manifest == produce_migration_artifact(raw, "wheel:aep-python")
+    assert {
+        "path": path,
+        "bytes": len(contents[path]),
+        "sha256": hashlib.sha256(contents[path]).hexdigest(),
+    } in strict_json(manifest)["files"]
+
+
+@pytest.mark.parametrize(
+    "relative",
+    [
+        "README.md",
+        "data/README.md",
+        "data/support-agent-skills-other/skills/x/SKILL.md",
+        "data/support-agent-skills/skills/SKILL.md",
+        "data/support-agent-skills/skills/.hidden/SKILL.md",
+        "data/support-agent-skills/skills/trailing./SKILL.md",
+        "data/support-agent-skills/skills/x/trailing./note.md",
+        "data/support-agent-skills/skills/x/SKILL.MD",
+    ],
+)
+def test_markdown_outside_exact_instruction_path_grammar_is_rejected(relative):
+    contents = package_files()
+    contents["ai_support/" + relative] = b"# Unqualified\n"
+    with pytest.raises(ValueError):
+        inspect_migration_wheel(wheel(contents))
+
+
+@pytest.mark.parametrize("fault", ["empty", "file", "count", "total", "executable", "untyped"])
+def test_instruction_members_preserve_resource_bounds_and_nonexecution(fault):
+    contents = package_files()
+    path = "ai_support/data/support-agent-skills/skills/example/SKILL.md"
+    if fault in {"executable", "untyped"}:
+        info = zipfile.ZipInfo(path)
+        info.external_attr = ((stat.S_IFREG | 0o755) if fault == "executable" else 0o644) << 16
+        raw = wheel(contents, extra=[(info, b"instruction")])
+    else:
+        count = 65 if fault == "count" else 9 if fault == "total" else 1
+        content = (
+            b""
+            if fault == "empty"
+            else b"x" * (1024**2 + 1)
+            if fault == "file"
+            else b"x" * 1024**2
+            if fault == "total"
+            else b"x"
+        )
+        contents.update({path.replace("SKILL", f"file-{i}"): content for i in range(count)})
+        raw = wheel(contents)
+    with pytest.raises(ValueError, match="^migration_wheel_instruction_member$"):
+        inspect_migration_wheel(raw)
+
+
+def test_instruction_byte_tampering_still_requires_complete_record_hashes():
+    path = "ai_support/data/support-agent-skills/skills/example/SKILL.md"
+    contents = package_files() | {path: b"original"}
+    target = io.BytesIO()
+    with (
+        zipfile.ZipFile(io.BytesIO(wheel(contents))) as source,
+        zipfile.ZipFile(target, "w") as changed,
+    ):
+        for entry in source.infolist():
+            changed.writestr(entry, b"tampered" if entry.filename == path else source.read(entry))
+    with pytest.raises(ValueError, match="^migration_wheel_record$"):
+        inspect_migration_wheel(target.getvalue())
+
+
 def test_exact_complete_package_join_and_deterministic_sidecar():
     raw = wheel()
     first = produce_migration_artifact(raw, "wheel:aep-python")
@@ -25,8 +104,8 @@ def test_exact_complete_package_join_and_deterministic_sidecar():
         "sha256": hashlib.sha256(raw).hexdigest(),
     }
     assert [row["path"] for row in manifest["files"]] == sorted(package_files())
-    assert len(manifest["units"]) == 55
-    assert manifest["postconditions_version"] == 5
+    assert len(manifest["units"]) == 56
+    assert manifest["postconditions_version"] == 6
     assert (
         dict(validate_migration_artifact(first, raw, "wheel:aep-python").files) == package_files()
     )

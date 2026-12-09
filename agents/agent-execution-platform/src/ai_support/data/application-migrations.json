@@ -1,7 +1,7 @@
 {
   "format": "aep.application-migration-inventory.v1",
   "domain": "application_db",
-  "target_version": 55,
+  "target_version": 56,
   "units": [
     {
       "version": 1,
@@ -386,6 +386,14 @@
       "entrypoint": "ai_support.extensions.qualification_migration:migrate_extension_qualification",
       "source_paths": [
         "ai_support/extensions/qualification_migration.py"
+      ]
+    },
+    {
+      "version": 56,
+      "entrypoint": "ai_support.native_profiles.review_evidence_migration:migrate_project_configuration_evidence",
+      "source_paths": [
+        "ai_support/deployment_control/configuration_evidence_migration.py",
+        "ai_support/native_profiles/review_evidence_migration.py"
       ]
     }
   ]

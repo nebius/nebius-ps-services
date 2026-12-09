@@ -5,6 +5,25 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
+## Protected project review history — 2026-12-09
+
+The [project review evidence owner](project-configuration-evidence.md) joins
+original configuration/release signatures, independent merged-review observations
+and exact immutable native revisions under current integration and credential
+permissions. It retains historical project approval through a protected database
+connection; direct Git review does not require a ConfigurationChange service.
+Migration 56 and fresh-schema postconditions 6 enforce separate immutable scoped
+storage, exact grants/policies/constraints and enabled foreign-key triggers.
+
+Local component tests cover signed inputs, historical revisions after head changes
+or disablement, current authorization and expiry, replay/concurrency, commit
+rollback and resolver isolation. Catalog-fault trials separately verify storage
+postconditions. These checks do not qualify a real GitHub repository or establish
+enrollment, current applicability or activation. Full GRA-01 and SLICE016 remain
+open; no new whole-slice acceptance is awarded. The delivery map's retained
+84-contribution evidence inventory is a historical baseline, distinct from later
+component verification.
+
 ## Tenant Foundation lifecycle UI — 2026-12-08
 
 The Tenant Foundation page exposes instruction-only upload, installation,

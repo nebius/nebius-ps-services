@@ -12,6 +12,18 @@ import zipfile
 from dataclasses import dataclass
 from email.parser import BytesParser
 
+from ai_support.configuration_support_instruction_sources import (
+    _FILE_BYTES as _INSTRUCTION_BYTES,
+)
+from ai_support.configuration_support_instruction_sources import (
+    _FILES as _INSTRUCTION_COUNT,
+)
+from ai_support.configuration_support_instruction_sources import (
+    _TOTAL_BYTES as _INSTRUCTION_TOTAL,
+)
+from ai_support.configuration_support_instruction_sources import (
+    _path as _instruction_path,
+)
 from ai_support.contracts import canonical_json, strict_json
 from ai_support.db.migration_inventory import RESOURCE, parse_inventory
 
@@ -23,6 +35,7 @@ MEMBER_LIMIT = 8 * 1024**2
 MEMBER_COUNT = 4096
 MANIFEST_LIMIT = 2 * 1024**2
 RUNTIME_LOCK = "ai_support/data/agent-runtime.uv.lock"
+_INSTRUCTION_ROOT = "ai_support/data/support-agent-skills/"
 _DIST = re.compile(r"agent_execution_platform-[A-Za-z0-9.+_]+\.dist-info")
 _PATH = re.compile(r"[A-Za-z0-9_.+/-]+")
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,254}")
@@ -49,6 +62,7 @@ def inspect_migration_wheel(raw: bytes) -> CapturedMigrationWheel:
             if not 0 < len(entries) <= MEMBER_COUNT:
                 raise ValueError("migration_wheel_members")
             names, folded, roots, total = set(), set(), set(), 0
+            instruction_count = instruction_total = 0
             for entry in entries:
                 path = entry.filename
                 mode = entry.external_attr >> 16
@@ -69,10 +83,23 @@ def inspect_migration_wheel(raw: bytes) -> CapturedMigrationWheel:
                     raise ValueError("migration_wheel_member")
                 if parts[0] != "ai_support" and _DIST.fullmatch(parts[0]) is None:
                     raise ValueError("migration_wheel_layout")
-                if parts[0] == "ai_support" and not (
-                    path.endswith((".py", ".json", ".uv.lock")) or path == "ai_support/py.typed"
-                ):
-                    raise ValueError("migration_wheel_package_file")
+                if parts[0] == "ai_support":
+                    if path.startswith(_INSTRUCTION_ROOT) and path.endswith(".md"):
+                        _instruction_path(path.removeprefix(_INSTRUCTION_ROOT))
+                        instruction_count += 1
+                        instruction_total += entry.file_size
+                        if (
+                            stat.S_IFMT(mode) != stat.S_IFREG
+                            or mode & 0o111
+                            or not 0 < entry.file_size <= _INSTRUCTION_BYTES
+                            or instruction_count > _INSTRUCTION_COUNT
+                            or instruction_total > _INSTRUCTION_TOTAL
+                        ):
+                            raise ValueError("migration_wheel_instruction_member")
+                    elif not (
+                        path.endswith((".py", ".json", ".uv.lock")) or path == "ai_support/py.typed"
+                    ):
+                        raise ValueError("migration_wheel_package_file")
                 total += entry.file_size
                 if total > PACKAGE_LIMIT:
                     raise ValueError("migration_wheel_limit")
@@ -173,13 +200,13 @@ def describe_migration_wheel(captured: CapturedMigrationWheel, wheel_artifact_id
             "format": "aep.application-migrations.v1",
             "domain": "application_db",
             "predecessor": "absent",
-            "target_version": 55,
+            "target_version": 56,
             "runner": "aep.application-schema.v1",
             "wheel": {"artifact_id": wheel_artifact_id, "sha256": captured.wheel_sha256},
             "runtime_lock_sha256": _digest(contents[RUNTIME_LOCK]),
             "files": list(records.values()),
             "units": units,
-            "postconditions_version": 5,
+            "postconditions_version": 6,
         }
     )
     if len(result) > MANIFEST_LIMIT:

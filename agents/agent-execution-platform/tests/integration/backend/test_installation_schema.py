@@ -3,6 +3,7 @@
 import threading
 from time import monotonic
 
+import psycopg
 import pytest
 from psycopg import sql
 from tests.fixtures.installation_database import TLSDatabaseFixture, synthetic_payload
@@ -52,6 +53,142 @@ def observe_anchor(schema, tmp_path):
 
 def test_pristine_schema_allows_anchor_preflight(schema, tmp_path):
     assert observe_anchor(schema, tmp_path) == "absent"
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "total",
+        "bound",
+        "hash",
+        "project_fk",
+        "disabled_fk_child",
+        "replica_fk_child",
+        "disabled_fk_parent",
+        "replica_fk_parent",
+        "operation_unique",
+        "policy_extra",
+        "policy_scope",
+        "runtime_column",
+        "public_column",
+        "migration_grant",
+        "function_body",
+        "definer",
+        "disabled_guard",
+        "replica_guard",
+        "conditional_guard",
+        "truncate_missing",
+        "unforced",
+    ],
+)
+def test_project_evidence_schema_drift_blocks_anchor(schema, tmp_path, fault):
+    database, payload = schema
+    # Declared catalog fault injection is separate from product observation.
+    table = "aep.project_configuration_evidence"
+    with (
+        psycopg.connect(database.admin_url, dbname=payload["binding"]["database_name"])
+        if fault
+        in {"disabled_fk_child", "replica_fk_child", "disabled_fk_parent", "replica_fk_parent"}
+        else database.connect()
+    ) as connection:
+        if fault in {"total", "bound", "hash", "project_fk", "operation_unique"}:
+            suffix = {
+                "total": "total",
+                "bound": "raw_payload_size",
+                "hash": "metadata_digest",
+                "project_fk": "project",
+                "operation_unique": "operation",
+            }[fault]
+            connection.execute(
+                sql.SQL("ALTER TABLE {} DROP CONSTRAINT {}").format(
+                    sql.Identifier("aep", "project_configuration_evidence"),
+                    sql.Identifier("project_evidence_" + suffix),
+                )
+            )
+            if fault == "bound":
+                connection.execute(
+                    "ALTER TABLE aep.project_configuration_evidence ADD CONSTRAINT "
+                    "project_evidence_raw_payload_size CHECK(octet_length(raw_payload) BETWEEN 1 AND 2097152)"
+                )
+            elif fault == "hash":
+                connection.execute(
+                    "ALTER TABLE aep.project_configuration_evidence ADD CONSTRAINT "
+                    "project_evidence_metadata_digest CHECK(length(metadata_sha256)=64)"
+                )
+        elif fault in {
+            "disabled_fk_child",
+            "replica_fk_child",
+            "disabled_fk_parent",
+            "replica_fk_parent",
+        }:
+            relation = (
+                "access_projects" if fault.endswith("parent") else "project_configuration_evidence"
+            )
+            trigger = connection.execute(
+                "SELECT t.tgname FROM pg_trigger t JOIN pg_constraint c ON c.oid=t.tgconstraint "
+                "WHERE c.conrelid='aep.project_configuration_evidence'::regclass "
+                "AND c.conname='project_evidence_project' AND t.tgrelid=%s::regclass "
+                "ORDER BY t.tgname LIMIT 1",
+                ("aep." + relation,),
+            ).fetchone()[0]
+            mode = "DISABLE" if fault.startswith("disabled") else "ENABLE REPLICA"
+            connection.execute(
+                sql.SQL("ALTER TABLE {} {} TRIGGER {}").format(
+                    sql.Identifier("aep", relation), sql.SQL(mode), sql.Identifier(trigger)
+                )
+            )
+        elif fault == "policy_extra":
+            connection.execute(
+                "CREATE POLICY extra ON aep.project_configuration_evidence USING (true)"
+            )
+        elif fault == "policy_scope":
+            connection.execute(
+                "ALTER POLICY scoped ON aep.project_configuration_evidence USING (true)"
+            )
+        elif fault in {"runtime_column", "public_column", "migration_grant"}:
+            role = (
+                sql.SQL("PUBLIC")
+                if fault == "public_column"
+                else sql.Identifier(
+                    payload["binding"][
+                        "migration_role" if fault == "migration_grant" else "runtime_role"
+                    ]
+                )
+            )
+            privilege = sql.SQL("SELECT" if fault == "migration_grant" else "SELECT(metadata)")
+            connection.execute(
+                sql.SQL("GRANT {} ON aep.project_configuration_evidence TO {}").format(
+                    privilege, role
+                )
+            )
+        elif fault == "function_body":
+            connection.execute(
+                "CREATE OR REPLACE FUNCTION aep.guard_project_configuration_evidence() "
+                "RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS 'BEGIN RETURN NEW; END'"
+            )
+        elif fault == "definer":
+            connection.execute(
+                "ALTER FUNCTION aep.guard_project_configuration_evidence() SECURITY DEFINER"
+            )
+        elif fault in {"disabled_guard", "replica_guard"}:
+            mode = "DISABLE" if fault == "disabled_guard" else "ENABLE REPLICA"
+            connection.execute(f"ALTER TABLE {table} {mode} TRIGGER immutable")
+        elif fault == "conditional_guard":
+            connection.execute("DROP TRIGGER immutable ON aep.project_configuration_evidence")
+            connection.execute(
+                "CREATE TRIGGER immutable BEFORE UPDATE OR DELETE ON aep.project_configuration_evidence "
+                "FOR EACH ROW WHEN (false) EXECUTE FUNCTION aep.guard_project_configuration_evidence()"
+            )
+        elif fault == "truncate_missing":
+            connection.execute(
+                "DROP TRIGGER immutable_truncate ON aep.project_configuration_evidence"
+            )
+        else:
+            assert fault == "unforced"
+            connection.execute(
+                "ALTER TABLE aep.project_configuration_evidence NO FORCE ROW LEVEL SECURITY"
+            )
+    assert observe_anchor(schema, tmp_path) == "unresolved"
 
 
 @pytest.mark.parametrize(
@@ -187,7 +324,7 @@ def test_schema_catalog_drift_blocks_anchor(schema, tmp_path, fault):
             )
         elif fault == "extra_ledger":
             ledger = sql.Identifier(*payload["binding"]["migration_ledger"].split("."))
-            connection.execute(sql.SQL("INSERT INTO {} (version) VALUES (56)").format(ledger))
+            connection.execute(sql.SQL("INSERT INTO {} (version) VALUES (57)").format(ledger))
         elif fault in {"missing_checksum", "checksum_mismatch"}:
             connection.execute(
                 "ALTER TABLE aep.application_migration_checksums DISABLE TRIGGER immutable_schema_origin"

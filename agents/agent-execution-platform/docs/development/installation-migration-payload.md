@@ -8,7 +8,7 @@ enrollment, activation or runtime admission.
 
 ## One application sequence
 
-`ai_support/data/application-migrations.json` declares versions 1–53 in execution
+`ai_support/data/application-migrations.json` declares versions 1–56 in execution
 order. The database-owned application runner consumes that same inventory.
 The three-domain development orchestrator retains connection preflight, checked
 roles, advisory locking, schema/ledger preparation and transaction ownership.
@@ -58,6 +58,23 @@ Explicit ceilings are 32 MiB compressed, 64 MiB expanded, 8 MiB per member,
 4,096 members and 2 MiB for the sidecar. An initial ordinary-wheel measurement was
 approximately 1 MiB compressed and 4.5 MiB expanded; the ceilings are limits,
 not measured usage or a host-memory reservation.
+
+## Packaged instruction resources
+
+The complete wheel includes non-executable support Markdown under exactly
+`ai_support/data/support-agent-skills/skills/`. Migration artifact inspection
+uses the existing support-instruction path grammar: a skill directory and safe
+ASCII components, lowercase `.md`, no hidden or trailing-dot components. Members
+must be regular and non-executable. The same instruction limits apply: 1 MiB per
+file, 64 files and 8 MiB in total. Other Markdown locations and prefix lookalikes
+remain unsupported.
+
+Instruction bytes participate in complete RECORD checks and deterministic sidecar
+file records like the rest of the package. This fixes the mismatch between shipped
+application resources and migration preparation; it does not admit a skill or
+validate catalog membership, instruction content or runtime authority. Those
+decisions remain with the existing support-instruction owners. Synthetic tests
+cover rejection cases; ordinary sdist-built wheels verify actual package closure.
 
 ## Captured description and custody
 

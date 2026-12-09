@@ -96,11 +96,12 @@ scope and digest. The original-input reference verifier retains declarations onl
 through its existing configuration/release authentication and earlier reference
 checks, using the captured schema without new I/O. Cancellation prevents return.
 
-This component adds no project review-evidence retention, approval, publication,
-credential enrollment, provider operation or activation. The configuration-change
-service and the later project evidence owner must compose this representation
-with their own current authorization and independent review. Signed declarations
-alone do not prove that a particular project approved their contents.
+The compiler itself grants no approval, retention, publication, credential
+enrollment, provider operation or activation. The separate
+[project evidence owner](project-configuration-evidence.md) composes this signed
+representation with current authorization, immutable native history and independent
+review. Its direct-Git path does not depend on the still-missing ConfigurationChange
+service. Signed declarations alone do not prove project approval.
 
 Unit tests distinguish constructed observations from current admission and cover
 scope replacement, empty selections, duplicate identities, canonical bytes,

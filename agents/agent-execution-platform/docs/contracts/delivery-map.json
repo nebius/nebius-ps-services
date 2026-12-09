@@ -18244,7 +18244,7 @@
         "source": "docs/design.md"
       },
       "FEAT-011": {
-        "definition_sha256": "3ad2fbf9810881191e300603aa691fa55281cbe9830f55bef85bd046a067fe4c",
+        "definition_sha256": "c5595b988d2f0ac5b31fa671c70bdbe1f8636b6be5b370261fd121929a637fad",
         "first_packages": [],
         "locator": "#feat-011-corporate-sso-administrator-guide",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18252,7 +18252,7 @@
         "source": "docs/design.md"
       },
       "FEAT-012": {
-        "definition_sha256": "b9c113527a38ade9f4172dd98dc24729f80dccdf70cbb853211624787f61729d",
+        "definition_sha256": "d5a30e5c381b0b08c10eb1f40b833ae11404b5437c492a90ea915264e4a5ea18",
         "first_packages": [],
         "locator": "#feat-012-git-repositories-builds-and-artifact-publication",
         "original_definition_relation": "no-retained-direct-definition",
@@ -52857,7 +52857,7 @@
       "blocked_claim": "The unresolved relation or evidence described above is current, equivalent or independently qualified.",
       "id": "unit-88fe33ae69ca3d3d",
       "owner": "design and qualification owners for REQ-012, REQ-026",
-      "scope": "docs/development/configuration-evidence-retention.md: Historical immutable retention does not publish desired/current state, prove current provider state at commit or qualify import/runtime admission."
+      "scope": "docs/development/configuration-evidence-retention.md: Historical immutable retention does not publish desired/current state, prove current provider state at commit or qualify import/runtime admission. Project-scoped historical retention in docs/development/project-configuration-evidence.md preserves the same current-authority and provider-qualification limitation."
     },
     {
       "action": "Resolve this specific source/evidence limitation at the declared owner; retain original revisions and failed trials, then rerun affected checks before claiming acceptance.",
@@ -53270,7 +53270,7 @@
       "blocked_claim": "The unresolved relation or evidence described above is current, equivalent or independently qualified.",
       "id": "unit-22c211ff3a5024b5",
       "owner": "design and qualification owners for W-01-C-GRA",
-      "scope": "docs/development/native-profile-drafts.md: Draft declaration checks are only part of GRA-01/SLICE-016; allowlists, current resource authority, adapter ceilings and provider activation remain unqualified."
+      "scope": "docs/development/native-profile-drafts.md: Draft declaration checks are only part of GRA-01/SLICE-016; allowlists, current resource authority, adapter ceilings and provider activation remain unqualified. Project-scoped historical retention in docs/development/project-configuration-evidence.md preserves the same current-authority and provider-qualification limitation."
     },
     {
       "action": "Resolve this specific source/evidence limitation at the declared owner; retain original revisions and failed trials, then rerun affected checks before claiming acceptance.",
@@ -118022,7 +118022,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "266e0904a141d779328caa2cb714d1e139801fd3e2ba97b0bde3253d38c34a94",
+      "sha256": "74406e60fa47ae52644746ac2a8223de7e22258715dabad9c3c2f1ea0aaacbf9",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118034,8 +118034,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3247,
-      "unit_manifest_sha256": "377b98b2456ec01a989d6fa418c5fcb2ee3be8608448eafc04e8e05496fba6c1"
+      "unit_count": 3260,
+      "unit_manifest_sha256": "bb53d18670bdd0469958c4f7c68286a3076988a28e8c56f0aa0f73bad38a3b02"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -119087,7 +119087,11 @@
       "criteria": [],
       "features": [
         "FEAT-005",
-        "FEAT-014"
+        "FEAT-012",
+        "FEAT-014",
+        "FEAT-017",
+        "FEAT-026",
+        "FEAT-034"
       ],
       "gaps": [
         "semantic-clause-review"
@@ -119096,14 +119100,18 @@
       "rationale": "Implemented behavior, operations and historical trials coexist; preserve source/installed/deployment proof boundaries.",
       "requirements": [
         "REQ-005",
-        "REQ-014"
+        "REQ-012",
+        "REQ-014",
+        "REQ-017",
+        "REQ-026",
+        "REQ-034"
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "399fbf608b358e67f04fbedd4a1908061991374018e19bd99fe37db6d126aff1",
+      "sha256": "7e80b3734e6f35d1c2bc31b2670994c5e39e6ee3ea8339e43b674cc8ec45c411",
       "slices": [],
-      "unit_count": 161,
-      "unit_manifest_sha256": "8e46bfcfaa95b1df679a9348ba7f44a4857a30440e878dd40fcdaafd334bf693"
+      "unit_count": 164,
+      "unit_manifest_sha256": "d100e75e9bf8f233c92ce3c18164ed7e298ff7bf23d238d02ddeffcb49faca46"
     },
     "docs/development/custom-access-roles.md": {
       "authority": "mixed",
@@ -119922,12 +119930,12 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "347299c50b387a107c57ebde678e153fd871d0ba6f74908a30708cd6373cd385",
+      "sha256": "ac47cc1f4aa94e09de778d8134b13f0d7e8d8a8d8df937ff41d713d590bda904",
       "slices": [
         "SLICE-024"
       ],
-      "unit_count": 20,
-      "unit_manifest_sha256": "e5ec0e5fb800ec3c4f3cb6767fcc235573e650a48a0d2c4a1bd9d06d832da9b1"
+      "unit_count": 23,
+      "unit_manifest_sha256": "785620d3dbe48df0e01274cf809e3e99f065103c6001ab7d781e8ef8ba23a785"
     },
     "docs/development/installation-mutation-seal.md": {
       "authority": "mixed",
@@ -120147,10 +120155,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "6131bd15897c558ce08b7f2c804053041cde1b42ffd98af2622c33d8b8d92d11",
+      "sha256": "780c610c76690c5963bccfc624314bedda510edbf72298900df06f76df408758",
       "slices": [],
-      "unit_count": 20,
-      "unit_manifest_sha256": "cc5157cc63b49d0ba26d494c6fce11f2420aa48965343c5846cc78e284bc2549"
+      "unit_count": 21,
+      "unit_manifest_sha256": "3a5c5a46e0366b65084ddc19856e25e500ad874b1106ed0996e938654f80572c"
     },
     "docs/development/installation-sealed-source.md": {
       "authority": "mixed",
@@ -120811,13 +120819,13 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "4556e8d06d20463c4b0945f506608eaac07bbfb9158846b34ede15cdc1a1ec06",
+      "sha256": "2b8cf04c3831113f7a7daa53efee60d8388dd1040386a06b58d39cfe1cd0413e",
       "slices": [
         "SLICE-016",
         "SLICE-172"
       ],
       "unit_count": 21,
-      "unit_manifest_sha256": "bee99bda5c0acb59e9be6796361109e867c94cc605b3642a0bbf7df72eab0b26"
+      "unit_manifest_sha256": "b95bad802c1b986d8a6e6f1893db6903cfd24622d71a1767aff1aa0ac9ad5e74"
     },
     "docs/development/oidc-login.md": {
       "authority": "mixed",
@@ -120928,6 +120936,37 @@
       "slices": [],
       "unit_count": 34,
       "unit_manifest_sha256": "5da5cfba01871b2d85988547a8bef50702eaafd2c4f80378e051061dbae62d96"
+    },
+    "docs/development/project-configuration-evidence.md": {
+      "authority": "mixed",
+      "binding": "frozen",
+      "criteria": [],
+      "features": [
+        "FEAT-012",
+        "FEAT-026",
+        "FEAT-034"
+      ],
+      "gaps": [
+        "unit-22c211ff3a5024b5",
+        "unit-88fe33ae69ca3d3d"
+      ],
+      "packages": [
+        "W-01"
+      ],
+      "rationale": "Protected historical project review retention, current authorization and local proof limits have explicit structural routes without whole-slice acceptance.",
+      "requirements": [
+        "REQ-012",
+        "REQ-026",
+        "REQ-034"
+      ],
+      "role": "implementation-operations-evidence",
+      "semantic_status": "mapped-at-unit-scope",
+      "sha256": "a24e87b52a851a1782081a4813d893b0a4df1f552b855c3c1b51be853777cb2e",
+      "slices": [
+        "SLICE-016"
+      ],
+      "unit_count": 16,
+      "unit_manifest_sha256": "5604589eb32b9632b3dc020c4a0c46dd8ae266839925e75d9761215587e17f24"
     },
     "docs/development/project-lifecycle.md": {
       "authority": "mixed",
@@ -122836,8 +122875,8 @@
       "readiness": 23,
       "requirements": 46
     },
-    "documents": 635,
-    "frozen_structural_units": 737380,
+    "documents": 636,
+    "frozen_structural_units": 737416,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -122860,7 +122899,7 @@
       "historical-planning-projection": 1,
       "historical-preview-validation": 2,
       "historical-provenance-index": 1,
-      "implementation-operations-evidence": 141,
+      "implementation-operations-evidence": 142,
       "machine-contract": 22,
       "mixed-provider-profile": 1,
       "navigation": 2,
@@ -122875,8 +122914,8 @@
       "synthetic-contract-fixtures": 27,
       "system-architecture": 1
     },
-    "unit_routed_documents": 174,
-    "unit_routed_structural_units": 119168,
+    "unit_routed_documents": 175,
+    "unit_routed_structural_units": 119187,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -372783,7 +372822,7 @@
           "gap": "unit-7c862970ca2ecdc8",
           "gates": [],
           "packages": [],
-          "rationale": "Current versus predecessor applicability is unresolved: `ai_support/data/application-migrations.json` declares versions 1–53 in execution order. The database-owned application runner consumes that same inventory. The three-domain development orchestrator retains connection preflight, checked rol… Listed criteria/checks identify semantic scope or a prerequisite only; they are not passing credit.",
+          "rationale": "The current application inventory contains versions1-56. Historical migration evidence keeps its original scope; current/predecessor applicability still requires its declared original-installation evidence.",
           "requirements": [
             "REQ-017",
             "REQ-026"
@@ -373103,9 +373142,67 @@
             "REQ-026"
           ],
           "selector": "#verification-boundaries/block-4"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-017",
+            "FEAT-026"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Heading for shipped instruction-resource archive policy.",
+          "requirements": [
+            "REQ-017",
+            "REQ-026"
+          ],
+          "selector": "#packaged-instruction-resources/block-1"
+        },
+        {
+          "checks": [
+            "W-02-C3"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-017",
+            "FEAT-026"
+          ],
+          "gap": "unit-daf4dfc12180d3ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Migration inspection uses the existing support-instruction grammar and ceilings only within the exact packaged subtree and requires non-executable regular files.",
+          "requirements": [
+            "REQ-017",
+            "REQ-026"
+          ],
+          "selector": "#packaged-instruction-resources/block-2"
+        },
+        {
+          "checks": [
+            "W-02-C3"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-017",
+            "FEAT-026"
+          ],
+          "gap": "unit-daf4dfc12180d3ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Complete RECORD and sidecar hashes retain instruction bytes; package closure grants no content qualification, catalog admission or runtime authority.",
+          "requirements": [
+            "REQ-017",
+            "REQ-026"
+          ],
+          "selector": "#packaged-instruction-resources/block-3"
         }
       ],
-      "source_sha256": "347299c50b387a107c57ebde678e153fd871d0ba6f74908a30708cd6373cd385"
+      "source_sha256": "ac47cc1f4aa94e09de778d8134b13f0d7e8d8a8d8df937ff41d713d590bda904"
     },
     "docs/development/installation-mutation-seal.md": {
       "routes": [
@@ -382345,7 +382442,7 @@
           "gap": "unit-22c211ff3a5024b5",
           "gates": [],
           "packages": [],
-          "rationale": "Project review retention, enrollment, provider qualification and activation remain separate missing owners.",
+          "rationale": "The compiler supplies no approval authority. Protected project retention is implemented separately; configuration-change publication, credential enrollment, provider qualification, current applicability and activation remain separate boundaries.",
           "requirements": [
             "REQ-012"
           ],
@@ -382371,7 +382468,327 @@
           "selector": "#review-compilation-and-signed-declarations/block-8"
         }
       ],
-      "source_sha256": "4556e8d06d20463c4b0945f506608eaac07bbfb9158846b34ede15cdc1a1ec06"
+      "source_sha256": "2b8cf04c3831113f7a7daa53efee60d8388dd1040386a06b58d39cfe1cd0413e"
+    },
+    "docs/development/project-configuration-evidence.md": {
+      "routes": [
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012",
+            "FEAT-026"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Heading navigation.",
+          "requirements": [
+            "REQ-012",
+            "REQ-026"
+          ],
+          "selector": "#protected-project-configuration-review-evidence/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA",
+            "W-01-C2"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012",
+            "FEAT-026"
+          ],
+          "gap": "unit-88fe33ae69ca3d3d",
+          "gates": [],
+          "packages": [],
+          "rationale": "Reviewed protected-project-configuration-review-evidence paragraph 2; historical project evidence grants no current enrollment, provider qualification or activation.",
+          "requirements": [
+            "REQ-012",
+            "REQ-026"
+          ],
+          "selector": "#protected-project-configuration-review-evidence/block-2"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Heading navigation.",
+          "requirements": [
+            "REQ-034"
+          ],
+          "selector": "#current-authority/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-034"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Reviewed current-authority paragraph 2; historical project evidence grants no current enrollment, provider qualification or activation.",
+          "requirements": [
+            "REQ-034"
+          ],
+          "selector": "#current-authority/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA",
+            "W-01-C2"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-88fe33ae69ca3d3d",
+          "gates": [],
+          "packages": [],
+          "rationale": "Reviewed current-authority paragraph 3; historical project evidence grants no current enrollment, provider qualification or activation.",
+          "requirements": [
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#current-authority/block-3"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012",
+            "FEAT-026"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Heading navigation.",
+          "requirements": [
+            "REQ-012",
+            "REQ-026"
+          ],
+          "selector": "#original-signatures-and-review/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C2"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012",
+            "FEAT-026"
+          ],
+          "gap": "unit-88fe33ae69ca3d3d",
+          "gates": [],
+          "packages": [],
+          "rationale": "Reviewed original-signatures-and-review paragraph 2; historical project evidence grants no current enrollment, provider qualification or activation.",
+          "requirements": [
+            "REQ-012",
+            "REQ-026"
+          ],
+          "selector": "#original-signatures-and-review/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012",
+            "FEAT-034"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Reviewed original-signatures-and-review paragraph 3; historical project evidence grants no current enrollment, provider qualification or activation.",
+          "requirements": [
+            "REQ-012",
+            "REQ-034"
+          ],
+          "selector": "#original-signatures-and-review/block-3"
+        },
+        {
+          "checks": [
+            "W-01-C2"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-88fe33ae69ca3d3d",
+          "gates": [],
+          "packages": [],
+          "rationale": "Reviewed original-signatures-and-review paragraph 4; historical project evidence grants no current enrollment, provider qualification or activation.",
+          "requirements": [
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#original-signatures-and-review/block-4"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Heading navigation.",
+          "requirements": [
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#immutable-storage-and-replay/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C2"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-88fe33ae69ca3d3d",
+          "gates": [],
+          "packages": [],
+          "rationale": "Reviewed immutable-storage-and-replay paragraph 2; historical project evidence grants no current enrollment, provider qualification or activation.",
+          "requirements": [
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#immutable-storage-and-replay/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C2"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-026"
+          ],
+          "gap": "unit-88fe33ae69ca3d3d",
+          "gates": [],
+          "packages": [],
+          "rationale": "Reviewed immutable-storage-and-replay paragraph 3; historical project evidence grants no current enrollment, provider qualification or activation.",
+          "requirements": [
+            "REQ-026"
+          ],
+          "selector": "#immutable-storage-and-replay/block-3"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA",
+            "W-01-C2"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-88fe33ae69ca3d3d",
+          "gates": [],
+          "packages": [],
+          "rationale": "Reviewed immutable-storage-and-replay paragraph 4; historical project evidence grants no current enrollment, provider qualification or activation.",
+          "requirements": [
+            "REQ-012",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#immutable-storage-and-replay/block-4"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Heading navigation.",
+          "requirements": [
+            "REQ-012",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#verification-boundary/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA",
+            "W-01-C2"
+          ],
+          "criteria": [],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-012",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Reviewed verification-boundary paragraph 2; historical project evidence grants no current enrollment, provider qualification or activation.",
+          "requirements": [
+            "REQ-012",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#verification-boundary/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA",
+            "W-01-C2"
+          ],
+          "criteria": [],
+          "disposition": "future-work",
+          "features": [
+            "FEAT-012",
+            "FEAT-026"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Reviewed verification-boundary paragraph 3; historical project evidence grants no current enrollment, provider qualification or activation.",
+          "requirements": [
+            "REQ-012",
+            "REQ-026"
+          ],
+          "selector": "#verification-boundary/block-3"
+        }
+      ],
+      "source_sha256": "a24e87b52a851a1782081a4813d893b0a4df1f552b855c3c1b51be853777cb2e"
     },
     "docs/development/project-model-publication.md": {
       "routes": [

@@ -1,4 +1,4 @@
-"""Fresh-only authenticated application schema and fixed version-five predicates.
+"""Fresh-only authenticated application schema and fixed version-six predicates.
 
 The private lifecycle owns dispatch. These transaction-local functions never
 adopt, repair, upgrade or authorize an existing schema.
@@ -14,7 +14,7 @@ from ai_support.db.mutation_seal import create_seal, verify_seal
 CHECKSUMS = "application_migration_checksums"
 PROVENANCE = "application_schema_origin"
 
-# Fixed postconditions v5: M1-M55 source-owned RLS relations, including the
+# Fixed postconditions v6: M1-M56 source-owned RLS relations, including the
 # M7 replacement and the task-permission helper callers. Non-application
 # domain_records and deployment-authority tables are deliberately excluded.
 RLS_TABLES = (
@@ -84,6 +84,7 @@ RLS_TABLES = (
     "native_profile_revisions",
     "oidc_transactions",
     "principals",
+    "project_configuration_evidence",
     "project_model_configurations",
     "project_model_connection_disablements",
     "project_model_disablement_audit",
@@ -239,9 +240,186 @@ def _qualification_policy(connection, table):
     )
 
 
+def _project_evidence(connection, owner, runtime):
+    """Exact M56 protected history, including constraints and truncate protection."""
+    from ai_support.deployment_control.configuration_evidence_migration import (
+        BLOB_LIMITS,
+        RETAINED_LIMIT,
+    )
+    from ai_support.native_profiles.review_evidence_migration import (
+        FUNCTION_BODY,
+        IDENTITIES,
+        TABLE,
+    )
+
+    _require(
+        _columns(connection, TABLE)
+        == [
+            *((name, "text", True) for name in IDENTITIES),
+            ("request_sha256", "text", True),
+            ("metadata", "jsonb", True),
+            ("metadata_bytes", "bytea", True),
+            ("metadata_sha256", "text", True),
+            *((name, "bytea", True) for name in BLOB_LIMITS),
+        ]
+    )
+    _require(
+        connection.execute(
+            "SELECT c.relkind,c.relpersistence,c.relrowsecurity,c.relforcerowsecurity,"
+            "c.relispartition,pg_get_userbyid(c.relowner) FROM pg_class c "
+            "WHERE c.oid='aep.project_configuration_evidence'::regclass"
+        ).fetchone()
+        == ("r", "p", True, True, False, owner)
+    )
+    _require(
+        connection.execute(
+            "SELECT count(*) FROM pg_attribute WHERE attrelid='aep.project_configuration_evidence'::regclass "
+            "AND attnum>0 AND NOT attisdropped AND (atthasdef OR attidentity<>'' OR attgenerated<>'')"
+        ).fetchone()
+        == (0,)
+    )
+    _public_excluded(connection, TABLE)
+    _runtime_metadata_reads(connection, runtime, TABLE, set())
+    _require(
+        connection.execute(
+            "SELECT count(*) FROM pg_class c, LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) a "
+            "WHERE c.oid='aep.project_configuration_evidence'::regclass AND a.grantee<>c.relowner"
+        ).fetchone()
+        == (0,)
+    )
+    _require(
+        connection.execute(
+            "SELECT count(*) FROM pg_attribute col JOIN pg_class c ON c.oid=col.attrelid, "
+            "LATERAL aclexplode(col.attacl) a WHERE c.oid='aep.project_configuration_evidence'::regclass "
+            "AND col.attnum>0 AND NOT col.attisdropped AND a.grantee<>c.relowner"
+        ).fetchone()
+        == (0,)
+    )
+    predicate = (
+        "((tenant_id = NULLIF(current_setting('aep.tenant_id'::text, true), ''::text)) "
+        "AND (application_project_id = NULLIF(current_setting('aep.project_id'::text, true), ''::text)))"
+    )
+    _require(
+        connection.execute(
+            "SELECT polname,polcmd,polpermissive,polroles,pg_get_expr(polqual,polrelid,false),"
+            "pg_get_expr(polwithcheck,polrelid,false) FROM pg_policy "
+            "WHERE polrelid='aep.project_configuration_evidence'::regclass ORDER BY polname"
+        ).fetchall()
+        == [("scoped", "*", True, [0], predicate, predicate)]
+    )
+    expected = {
+        "project_evidence_pk": "PRIMARY KEY (tenant_id, application_project_id, environment_id, review_evidence_id)",
+        "project_evidence_artifact": "UNIQUE (tenant_id, application_project_id, environment_id, evidence_artifact_id)",
+        "project_evidence_operation": "UNIQUE (operation_id)",
+        "project_evidence_project": "FOREIGN KEY (tenant_id, application_project_id) REFERENCES aep.access_projects(tenant_id, application_project_id)",
+        "project_evidence_request_digest": "CHECK ((request_sha256 ~ '^[a-f0-9]{64}$'::text))",
+        "project_evidence_metadata_digest": "CHECK ((metadata_sha256 = encode(sha256(metadata_bytes), 'hex'::text)))",
+        "project_evidence_metadata": "CHECK (((jsonb_typeof(metadata) = 'object'::text) AND (metadata = (convert_from(metadata_bytes, 'UTF8'::name))::jsonb) AND (NOT ((metadata -> 'version'::text) IS DISTINCT FROM '1'::jsonb))))",
+        "project_evidence_metadata_size": f"CHECK (((octet_length(metadata_bytes) >= 1) AND (octet_length(metadata_bytes) <= {RETAINED_LIMIT})))",
+        "project_evidence_request_identity": "CHECK ((NOT ((metadata ->> 'request_sha256'::text) IS DISTINCT FROM request_sha256)))",
+    }
+    for name in IDENTITIES:
+        expected["project_evidence_" + name + "_size"] = (
+            f"CHECK (((length({name}) >= 1) AND (length({name}) <= 128)))"
+        )
+        expected["project_evidence_" + name + "_identity"] = (
+            f"CHECK ((NOT ((metadata ->> '{name}'::text) IS DISTINCT FROM {name})))"
+        )
+    for name, limit in BLOB_LIMITS.items():
+        expected["project_evidence_" + name + "_size"] = (
+            f"CHECK (((octet_length({name}) >= 1) AND (octet_length({name}) <= {limit})))"
+        )
+        expected["project_evidence_" + name + "_digest"] = (
+            f"CHECK ((NOT ((metadata #>> '{{byte_sha256,{name}}}'::text[]) IS DISTINCT FROM encode(sha256({name}), 'hex'::text))))"
+        )
+    total = "octet_length(metadata_bytes)"
+    for name in BLOB_LIMITS:
+        total = f"({total} + octet_length({name}))"
+    expected["project_evidence_total"] = f"CHECK (({total} <= {RETAINED_LIMIT}))"
+    actual = connection.execute(
+        "SELECT conname,pg_get_constraintdef(oid,false),convalidated,conenforced,condeferrable,condeferred "
+        "FROM pg_constraint WHERE conrelid='aep.project_configuration_evidence'::regclass "
+        "AND contype<>'n' ORDER BY conname"
+    ).fetchall()
+    _require(
+        actual
+        == [(name, value, True, True, False, False) for name, value in sorted(expected.items())]
+    )
+    # A validated/enforced constraint can still have disabled internal triggers.
+    # Inspect both referencing and referenced relations through the exact FK OID.
+    _require(
+        connection.execute(
+            "SELECT t.tgrelid=c.conrelid,t.tgconstrrelid=CASE WHEN t.tgrelid=c.conrelid "
+            "THEN c.confrelid ELSE c.conrelid END,n.nspname,p.proname,t.tgtype,"
+            "t.tgisinternal,t.tgenabled IN ('O','A'),t.tgdeferrable,t.tginitdeferred,"
+            "t.tgqual IS NULL,t.tgnargs,t.tgattr::text,t.tgrelid IN (c.conrelid,c.confrelid) "
+            "FROM pg_constraint c JOIN pg_trigger t ON t.tgconstraint=c.oid "
+            "JOIN pg_proc p ON p.oid=t.tgfoid JOIN pg_namespace n ON n.oid=p.pronamespace "
+            "WHERE c.conrelid='aep.project_configuration_evidence'::regclass "
+            "AND c.conname='project_evidence_project' ORDER BY p.proname"
+        ).fetchall()
+        == [
+            (child, True, "pg_catalog", function, mask, True, True, False, False, True, 0, "", True)
+            for child, function, mask in (
+                (True, "RI_FKey_check_ins", 5),
+                (True, "RI_FKey_check_upd", 17),
+                (False, "RI_FKey_noaction_del", 9),
+                (False, "RI_FKey_noaction_upd", 17),
+            )
+        ]
+    )
+    _require(
+        connection.execute(
+            "SELECT c.conname,i.indisunique,i.indisvalid,i.indisready,i.indislive,i.indimmediate "
+            "FROM pg_constraint c JOIN pg_index i ON i.indexrelid=c.conindid "
+            "WHERE c.conrelid='aep.project_configuration_evidence'::regclass AND c.contype IN ('p','u') "
+            "ORDER BY c.conname"
+        ).fetchall()
+        == [
+            (name, True, True, True, True, True)
+            for name in (
+                "project_evidence_artifact",
+                "project_evidence_operation",
+                "project_evidence_pk",
+            )
+        ]
+    )
+    _require(
+        connection.execute(
+            "SELECT p.prosrc,p.prosecdef,p.proconfig,p.provolatile,p.prorettype::regtype::text,"
+            "l.lanname,pg_get_userbyid(p.proowner),NOT EXISTS(SELECT 1 FROM "
+            "aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee<>p.proowner) "
+            "FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang "
+            "WHERE p.oid='aep.guard_project_configuration_evidence()'::regprocedure"
+        ).fetchone()
+        == (
+            FUNCTION_BODY,
+            False,
+            ["search_path=pg_catalog"],
+            "v",
+            "trigger",
+            "plpgsql",
+            owner,
+            True,
+        )
+    )
+    _require(
+        connection.execute(
+            "SELECT tgname,tgdeferrable,tginitdeferred FROM pg_trigger "
+            "WHERE tgrelid='aep.project_configuration_evidence'::regclass AND NOT tgisinternal ORDER BY tgname"
+        ).fetchall()
+        == [("immutable", False, False), ("immutable_truncate", False, False)]
+    )
+    _guard(connection, TABLE, "immutable", "guard_project_configuration_evidence", 27, owner)
+    _guard(
+        connection, TABLE, "immutable_truncate", "guard_project_configuration_evidence", 34, owner
+    )
+
+
 def verify_schema(connection, binding, projection):
     """Exact records plus targeted catalogs; caller holds foundation lock."""
     owner, runtime = binding["owner_role"], binding["runtime_role"]
+    _project_evidence(connection, owner, runtime)
     _require(
         connection.execute(
             "SELECT count(*) FROM pg_auth_members WHERE member=to_regrole(%s)", (runtime,)
@@ -539,7 +717,7 @@ def create_schema(connection, binding, projection):
     migrate_application(connection, ledger, binding["runtime_role"])
     connection.execute(
         "CREATE TABLE aep.application_migration_checksums ("
-        "version integer PRIMARY KEY CHECK(version BETWEEN 1 AND 55), "
+        "version integer PRIMARY KEY CHECK(version BETWEEN 1 AND 56), "
         "checksum text NOT NULL CHECK(checksum ~ '^[a-f0-9]{64}$'))"
     )
     connection.execute(
@@ -570,7 +748,7 @@ def create_schema(connection, binding, projection):
                 "EXECUTE FUNCTION aep.immutable_schema_origin()"
             ).format(sql.Identifier("aep", name))
         )
-    # Fresh-only postconditions v5; historical migration source stays immutable.
+    # Fresh-only postconditions v6; historical migration source stays immutable.
     create_seal(connection, binding["runtime_role"])
     for table, columns in (
         (ledger, ("version",)),

@@ -7,13 +7,13 @@ The [recovered projection](../planning/recovered-program.json) retains original 
 
 ## Coverage and proof boundaries
 
-- Documents: **635**, with **737,380** frozen structural units.
+- Documents: **636**, with **737,416** frozen structural units.
 - Derived documents bound by the enclosing validation result: **3**.
 - Original slices: **190**; recovered definitions: **180**; unavailable definitions: **10**.
 - Component evidence: **84** native contributions plus **1** separately unallocated delivered commit.
 - New full-slice acceptance credit from this map: **0**. Current product acceptance is **not reverified**.
 - Open accounting and qualification gaps: **109**; see their owners and actions below.
-- Reviewed structural routing: **174** documents / **119,168** units; **11** explicitly unresolved routes.
+- Reviewed structural routing: **175** documents / **119,187** units; **11** explicitly unresolved routes.
 
 The inherited 12/190 checkpoint is historical and not freshly reverified. The recovered migration has ten whole-slice records; later SLICE-006/021 context must not be fabricated from task admissions.
 
@@ -275,12 +275,12 @@ or establish per-clause completion-check equivalence.
 | [REQ-009](../requirements.md#req-009-cloud-workspaces-sustained-work-and-automations) / FEAT-009 | 44 | W-06 | Q-WORKFLOW, Q-API, Q-HUMAN-ACCESS, Q-CLOUD-WORKSPACE | 30 |
 | [REQ-010](../requirements.md#req-010-distributed-agent-runs) / FEAT-010 | 35 | W-04 | Q-DISTRIBUTED, Q-AEP-PLATFORM | 13 |
 | [REQ-011](../requirements.md#req-011-corporate-sso-administrator-guide) / FEAT-011 | 15 | W-01 | Q-HUMAN-ACCESS | 13 |
-| [REQ-012](../requirements.md#req-012-git-repositories-builds-and-artifact-publication) / FEAT-012 | 47 | W-06 | Q-GIT-CONNECTIONS, Q-AEP-BUILDS, Q-ARTIFACT-PUBLICATION | 4 |
+| [REQ-012](../requirements.md#req-012-git-repositories-builds-and-artifact-publication) / FEAT-012 | 49 | W-06 | Q-GIT-CONNECTIONS, Q-AEP-BUILDS, Q-ARTIFACT-PUBLICATION | 4 |
 | [REQ-013](../requirements.md#req-013-hosted-extensions) / FEAT-013 | 30 | W-04 | Q-HOSTED-EXTENSIONS | 5 |
 | [REQ-014](../requirements.md#req-014-human-access-and-federation) / FEAT-014 | 61 | W-01 | Q-HUMAN-ACCESS | 13 |
 | [REQ-015](../requirements.md#req-015-identity-and-access-management) / FEAT-015 | 64 | W-01 | Q-HUMAN-ACCESS, Q-PROJECT-ISOLATION | 24 |
 | [REQ-016](../requirements.md#req-016-information-boundaries-and-handling) / FEAT-016 | 44 | W-01 | Q-RELEASE | 7 |
-| [REQ-017](../requirements.md#req-017-whole-system-installation-and-upgrade-contract) / FEAT-017 | 54 | W-01 | Q-RELEASE | 7 |
+| [REQ-017](../requirements.md#req-017-whole-system-installation-and-upgrade-contract) / FEAT-017 | 55 | W-01 | Q-RELEASE | 7 |
 | [REQ-018](../requirements.md#req-018-integrations-and-credentials) / FEAT-018 | 32 | W-04 | Q-INTEGRATION | 1 |
 | [REQ-019](../requirements.md#req-019-knowledge-retrieval-and-memory) / FEAT-019 | 31 | W-03 | Q-KNOWLEDGE, Q-MEMORY | 4 |
 | [REQ-020](../requirements.md#req-020-model-provider-administration) / FEAT-020 | 54 | W-01 | Q-ADMIN-CONNECTIONS, Q-AEP-PLATFORM | 10 |
@@ -289,7 +289,7 @@ or establish per-clause completion-check equivalence.
 | [REQ-023](../requirements.md#req-023-observability-runbooks) / FEAT-023 | 18 | W-08 | Q-OBSERVABILITY, Q-RESOURCE-SAFETY | 10 |
 | [REQ-024](../requirements.md#req-024-observability) / FEAT-024 | 29 | W-01 | Q-OBSERVABILITY | 5 |
 | [REQ-025](../requirements.md#req-025-operations-ha-and-recovery) / FEAT-025 | 34 | W-08 | Q-WORKFLOW, Q-HA, Q-RELEASE | 11 |
-| [REQ-026](../requirements.md#req-026-packaging-configuration-and-deployment) / FEAT-026 | 86 | W-01 | Q-RELEASE | 7 |
+| [REQ-026](../requirements.md#req-026-packaging-configuration-and-deployment) / FEAT-026 | 88 | W-01 | Q-RELEASE | 7 |
 | [REQ-027](../requirements.md#req-027-integrated-aep-and-asa) / FEAT-027 | 61 | W-04 | Q-AEP-PLATFORM | 5 |
 | [REQ-028](../requirements.md#req-028-prompt-prefix-caching-and-model-selection-controls) / FEAT-028 | 21 | W-04 | Q-CONTEXT, Q-PROMPT-CACHE | 7 |
 | [REQ-029](../requirements.md#req-029-governed-public-web-research) / FEAT-029 | 22 | W-04 | Q-PUBLIC-WEB, Q-PUBLIC-WEB-RESEARCH | 5 |
@@ -297,7 +297,7 @@ or establish per-clause completion-check equivalence.
 | [REQ-031](../requirements.md#req-031-openai-agents-sdk-integration) / FEAT-031 | 24 | W-04 | Q-AGENT-RUNTIME, Q-CONTEXT | 6 |
 | [REQ-032](../requirements.md#req-032-security-and-governance) / FEAT-032 | 42 | W-06 | Q-TASK-ACCESS, Q-PROJECT-ISOLATION | 17 |
 | [REQ-033](../requirements.md#req-033-task-permissions-and-sandboxing) / FEAT-033 | 50 | W-06 | Q-TASK-ACCESS | 4 |
-| [REQ-034](../requirements.md#req-034-tenants-projects-and-execution-isolation) / FEAT-034 | 35 | W-01 | Q-PROJECT-ISOLATION | 13 |
+| [REQ-034](../requirements.md#req-034-tenants-projects-and-execution-isolation) / FEAT-034 | 37 | W-01 | Q-PROJECT-ISOLATION | 13 |
 | [REQ-035](../requirements.md#req-035-troubleshooting-method-routing-and-specialist-roles) / FEAT-035 | 56 | W-04 | Q-QUALITY | 1 |
 | [REQ-036](../requirements.md#req-036-web-ui-and-agent-workspace) / FEAT-036 | 59 | W-06 | Q-API, Q-HUMAN-ACCESS, Q-WEB-UI | 20 |
 | [REQ-037](../requirements.md#req-037-workflows-and-effects) / FEAT-037 | 41 | W-02 | Q-WORKFLOW, Q-TEMPORAL-AUTH | 6 |
@@ -906,7 +906,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/task-permissions.json](../contracts/task-permissions.json) | current | mapped-at-unit-scope | 56 |
 | [contracts/tenancy.json](../contracts/tenancy.json) | current | mapped-at-unit-scope | 95 |
 | [contracts/ui/README.md](../contracts/ui/README.md) | historical | historical | 61 |
-| [design.md](../design.md) | mixed | mapped-at-document-scope | 3247 |
+| [design.md](../design.md) | mixed | mapped-at-document-scope | 3260 |
 | [development/admission-predicates.md](../development/admission-predicates.md) | mixed | mapped-at-document-scope | 40 |
 | [development/agent-authoring-options.md](../development/agent-authoring-options.md) | mixed | mapped-at-unit-scope | 22 |
 | [development/agent-configuration.md](../development/agent-configuration.md) | mixed | mapped-at-document-scope | 17 |
@@ -947,7 +947,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/connection-reservations-ui.md](../development/connection-reservations-ui.md) | mixed | mapped-at-unit-scope | 16 |
 | [development/controlled-model-qualification.md](../development/controlled-model-qualification.md) | mixed | mapped-at-unit-scope | 7 |
 | [development/credential-connections.md](../development/credential-connections.md) | mixed | mapped-at-unit-scope | 14 |
-| [development/current-status.md](../development/current-status.md) | mixed | mapped-at-document-scope | 161 |
+| [development/current-status.md](../development/current-status.md) | mixed | mapped-at-document-scope | 164 |
 | [development/custom-access-roles.md](../development/custom-access-roles.md) | mixed | mapped-at-unit-scope | 15 |
 | [development/delivery-map.md](../development/delivery-map.md) | derived | derived | snapshot |
 | [development/deployment-coordination.md](../development/deployment-coordination.md) | mixed | mapped-at-document-scope | 14 |
@@ -979,14 +979,14 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/installation-local-key.md](../development/installation-local-key.md) | mixed | mapped-at-unit-scope | 15 |
 | [development/installation-local-operators.md](../development/installation-local-operators.md) | mixed | mapped-at-unit-scope | 23 |
 | [development/installation-migration-journal.md](../development/installation-migration-journal.md) | mixed | mapped-at-unit-scope | 18 |
-| [development/installation-migration-payload.md](../development/installation-migration-payload.md) | mixed | mapped-at-unit-scope | 20 |
+| [development/installation-migration-payload.md](../development/installation-migration-payload.md) | mixed | mapped-at-unit-scope | 23 |
 | [development/installation-mutation-seal.md](../development/installation-mutation-seal.md) | mixed | mapped-at-unit-scope | 12 |
 | [development/installation-observation.md](../development/installation-observation.md) | mixed | mapped-at-unit-scope | 14 |
 | [development/installation-observed-denials.md](../development/installation-observed-denials.md) | mixed | mapped-at-unit-scope | 13 |
 | [development/installation-originals.md](../development/installation-originals.md) | mixed | mapped-at-unit-scope | 16 |
 | [development/installation-preview.md](../development/installation-preview.md) | mixed | mapped-at-unit-scope | 17 |
 | [development/installation-runtime-journal.md](../development/installation-runtime-journal.md) | mixed | mapped-at-unit-scope | 21 |
-| [development/installation-schema-initialization.md](../development/installation-schema-initialization.md) | mixed | mapped-at-document-scope | 20 |
+| [development/installation-schema-initialization.md](../development/installation-schema-initialization.md) | mixed | mapped-at-document-scope | 21 |
 | [development/installation-sealed-source.md](../development/installation-sealed-source.md) | mixed | mapped-at-unit-scope | 16 |
 | [development/installation-target.md](../development/installation-target.md) | mixed | mapped-at-unit-scope | 15 |
 | [development/integration-identities-ui.md](../development/integration-identities-ui.md) | mixed | mapped-at-unit-scope | 11 |
@@ -1015,6 +1015,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/private-workspace-uploads.md](../development/private-workspace-uploads.md) | mixed | mapped-at-document-scope | 22 |
 | [development/project-access-ui.md](../development/project-access-ui.md) | mixed | mapped-at-document-scope | 25 |
 | [development/project-access.md](../development/project-access.md) | mixed | mapped-at-document-scope | 34 |
+| [development/project-configuration-evidence.md](../development/project-configuration-evidence.md) | mixed | mapped-at-unit-scope | 16 |
 | [development/project-lifecycle.md](../development/project-lifecycle.md) | mixed | mapped-at-document-scope | 17 |
 | [development/project-model-configuration-ui.md](../development/project-model-configuration-ui.md) | mixed | mapped-at-document-scope | 30 |
 | [development/project-model-configurations.md](../development/project-model-configurations.md) | mixed | mapped-at-document-scope | 21 |
@@ -1171,7 +1172,7 @@ accounted for, including historical extractions. A review-needed route remains a
 - **unit-4b20331bb9e8b616** — docs/development/configuration-agent-catalog-sources.md: Catalog-source identity does not establish compiled role catalogs, grants, full dependency closure, import/activation or hosted execution.
   Owner: design and qualification owners for REQ-007, REQ-026. Action: Resolve this specific source/evidence limitation at the declared owner; retain original revisions and failed trials, then rerun affected checks before claiming acceptance.
   Blocked claim: The unresolved relation or evidence described above is current, equivalent or independently qualified.
-- **unit-88fe33ae69ca3d3d** — docs/development/configuration-evidence-retention.md: Historical immutable retention does not publish desired/current state, prove current provider state at commit or qualify import/runtime admission.
+- **unit-88fe33ae69ca3d3d** — docs/development/configuration-evidence-retention.md: Historical immutable retention does not publish desired/current state, prove current provider state at commit or qualify import/runtime admission. Project-scoped historical retention in docs/development/project-configuration-evidence.md preserves the same current-authority and provider-qualification limitation.
   Owner: design and qualification owners for REQ-012, REQ-026. Action: Resolve this specific source/evidence limitation at the declared owner; retain original revisions and failed trials, then rerun affected checks before claiming acceptance.
   Blocked claim: The unresolved relation or evidence described above is current, equivalent or independently qualified.
 - **unit-75d166379a2fbde2** — docs/development/configuration-publication.md: Original installation provenance/current policy producers and genuine executing-gateway publication verification remain unavailable; no positive whole publication or provider inference proof.
@@ -1348,7 +1349,7 @@ accounted for, including historical extractions. A review-needed route remains a
 - **unit-4118348bd3580e07** — docs/development/native-profile-drafts-ui.md: The ordinary browser trial proves only its declared inert create/revise/connection flow; negative provider, credential, activation and deployment qualification remain separate.
   Owner: design and qualification owners for W-01-C-GRA, W-06-C-UI. Action: Resolve this specific source/evidence limitation at the declared owner; retain original revisions and failed trials, then rerun affected checks before claiming acceptance.
   Blocked claim: The unresolved relation or evidence described above is current, equivalent or independently qualified.
-- **unit-22c211ff3a5024b5** — docs/development/native-profile-drafts.md: Draft declaration checks are only part of GRA-01/SLICE-016; allowlists, current resource authority, adapter ceilings and provider activation remain unqualified.
+- **unit-22c211ff3a5024b5** — docs/development/native-profile-drafts.md: Draft declaration checks are only part of GRA-01/SLICE-016; allowlists, current resource authority, adapter ceilings and provider activation remain unqualified. Project-scoped historical retention in docs/development/project-configuration-evidence.md preserves the same current-authority and provider-qualification limitation.
   Owner: design and qualification owners for W-01-C-GRA. Action: Resolve this specific source/evidence limitation at the declared owner; retain original revisions and failed trials, then rerun affected checks before claiming acceptance.
   Blocked claim: The unresolved relation or evidence described above is current, equivalent or independently qualified.
 - **unit-30a1136d2d0ea3ea** — docs/development/project-model-publication.md: Supplied qualification bytes or hashes grant no authority; real immutable readers, current final-commit checks, whole-publication verification and gateway activation remain required.

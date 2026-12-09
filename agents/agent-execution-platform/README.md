@@ -81,6 +81,9 @@ The private [migration payload preparation](docs/development/installation-migrat
 binds an ordinary wheel and deterministic migration sidecar to authenticated
 release artifact instances. It captures and describes the complete first-party
 package in a fresh child. Description grants no database or installation permission.
+Its wheel inspection retains shipped support Markdown under the exact instruction
+subtree and shared path/size limits, with regular non-executable files and complete
+RECORD verification. Package acceptance does not qualify instruction content.
 
 The private [database initializer](docs/development/installation-database-initialization.md)
 now composes [fresh application schema creation](docs/development/installation-schema-initialization.md)
@@ -350,6 +353,8 @@ and publishes no current head. All eleven PostgreSQL criteria pass on the frozen
 retention candidate with manual migration 31. The central dispatcher registers
 migrations 30 and 31; seven separate storage/upgrade criteria pass on the combined
 candidate. These proofs do not grant current runtime authority.
+Project-scoped history has a separate
+[protected owner](docs/development/project-configuration-evidence.md).
 
 Initial Case application storage now has immutable transition, projection and
 Event history with a scoped head, preserving existing intake and command owners.
@@ -524,6 +529,10 @@ requires both current native-management grants and returns only after session
 checks complete. The existing signed reference verifier retains the exact
 declarations; neither a candidate nor an authenticated declaration grants review
 approval, credential enrollment or activation.
+The separate [project review evidence owner](docs/development/project-configuration-evidence.md)
+joins original signatures, independent merged-review observations and exact native
+revision history under current project authority. It retains immutable historical
+approval; enrollment, provider qualification and activation remain separate.
 The [native draft disablement owner](docs/development/native-profile-disablement.md)
 adds reviewed disablement of a saved never-active draft, a durable SQL fence,
 bound operation status and exact retry. It preserves configuration and connection
@@ -856,8 +865,11 @@ pending.
 The [merged-review observer](docs/development/configuration-review-evidence.md)
 checks exact GitHub merge ancestry, eligible approvals and immutable source bytes
 over two bounded observations. Local HTTPS and installed-wheel checks pass.
-Its private evidence grants no durable review or import authority; live-provider
-qualification, protected retention and desired-state import remain pending.
+Its observations feed separately protected
+[deployment retention](docs/development/configuration-evidence-retention.md) and
+[project retention](docs/development/project-configuration-evidence.md).
+The observer itself grants no durable review or import authority; live-provider
+qualification and desired-state import remain separate obligations.
 
 The [registered lifecycle identity component](docs/development/deployment-identity.md)
 adds operator-owned certificate registrations, immutable command receipts and

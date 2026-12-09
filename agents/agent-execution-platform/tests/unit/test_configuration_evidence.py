@@ -19,6 +19,7 @@ from tests.unit import test_configuration_review_evidence as review_tests
 from tests.unit.test_case_registration import Rows
 from tests.unit.test_configuration_review_reader import certificate_material
 
+from ai_support.configuration_evidence_inputs import ASSEMBLY_BYTES, REVIEW_BYTES
 from ai_support.contracts import ContractRegistry, canonical_json, strict_json
 from ai_support.deployment_control import configuration_evidence as owner
 from ai_support.deployment_control import configuration_evidence_migration as migration
@@ -132,7 +133,7 @@ def inputs():
         expected_deployment_id="deployment",
         expected_environment_id="environment",
     )
-    assembly = {name: b"{}" for name in owner._ASSEMBLY_BYTES}
+    assembly = {name: b"{}" for name in ASSEMBLY_BYTES}
     assembly.update(
         scope,
         configuration_trust_policy={"keys": []},
@@ -148,7 +149,7 @@ def inputs():
             configuration_digest=owner._sha(assembly["raw_payload"]),
         )
     )
-    review = {name: b"{}" for name in owner._REVIEW_BYTES}
+    review = {name: b"{}" for name in REVIEW_BYTES}
     review.update(
         scope,
         raw_manifest=assembly["raw_manifest"],
@@ -336,7 +337,7 @@ def test_replay_and_resolver_still_require_current_operator(monkeypatch):
 @pytest.mark.parametrize("case", ["empty", "mutable", "oversize"])
 def test_original_byte_boundaries_precede_database(monkeypatch, field, case):
     args, store = inputs(), Store()
-    source = args["assembly_inputs"] if field in owner._ASSEMBLY_BYTES else args["review_inputs"]
+    source = args["assembly_inputs"] if field in ASSEMBLY_BYTES else args["review_inputs"]
     source[field] = (
         b""
         if case == "empty"
