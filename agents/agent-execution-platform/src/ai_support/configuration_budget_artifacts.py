@@ -17,7 +17,6 @@ _LIMIT = 1024 * 1024
 class _TenantBudgetPolicyContent:
     """Authenticated content observations, never an import or admission grant."""
 
-    artifact_id: str
     policy_bytes: bytes
     policy_sha256: str
     qualified_for_runtime: bool = field(default=False, init=False)
@@ -30,7 +29,6 @@ def _check_tenant_budget_policy(
     raw_tenant_budget_policy: bytes,
     schema_snapshot: tuple[dict, dict, bytes],
     expected_deployment_id: str,
-    registry_artifact_id: str,
 ) -> _TenantBudgetPolicyContent:
     """Use only the facade's authenticated inputs and single captured schema.
 
@@ -41,7 +39,7 @@ def _check_tenant_budget_policy(
         if type(raw) is not bytes or not 0 < len(raw) <= _LIMIT:
             raise ValueError("configuration_tenant_budget_bytes")
     try:
-        for value in (expected_deployment_id, registry_artifact_id):
+        for value in (expected_deployment_id,):
             if type(value) is not str or not 1 <= len(value) <= 512 or "\x00" in value:
                 raise ValueError
             value.encode("utf-8", errors="strict")
@@ -72,33 +70,14 @@ def _check_tenant_budget_policy(
         artifacts = manifest["artifacts"]
         if type(artifacts) is not list or not 1 <= len(artifacts) <= 200:
             raise ValueError
-        identities = set()
-        selected = []
         for artifact in artifacts:
             if type(artifact) is not dict:
                 raise ValueError
-            identity = artifact["artifact_id"]
-            if type(identity) is not str or not 1 <= len(identity) <= 512:
+            # Private bytes are authenticated by the signed configuration.
+            # This rejects exact exposure, not transformed or embedded copies.
+            if artifact["digest"] == digest:
                 raise ValueError
-            if identity in identities:
-                raise ValueError
-            identities.add(identity)
-            if artifact["catalog_id"] == "policy:aep-policy" and artifact["digest"] == digest:
-                selected.append(artifact)
-        if registry_artifact_id not in identities or len(selected) != 1:
-            raise ValueError
-        artifact = selected[0]
-        if artifact["artifact_id"] == registry_artifact_id or any(
-            artifact[key] != expected
-            for key, expected in (
-                ("kind", "policy"),
-                ("origin", "first_party"),
-                ("transport", "https"),
-                ("digest_kind", "blob"),
-            )
-        ):
-            raise ValueError
     except (KeyError, TypeError, ValueError):
-        raise ValueError("configuration_tenant_budget_artifact") from None
+        raise ValueError("configuration_tenant_budget_public_artifact") from None
 
-    return _TenantBudgetPolicyContent(artifact["artifact_id"], raw_tenant_budget_policy, digest)
+    return _TenantBudgetPolicyContent(raw_tenant_budget_policy, digest)

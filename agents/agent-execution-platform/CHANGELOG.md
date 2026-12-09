@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Authenticate tenant-budget bytes through the private signed configuration
+  digest, and reject exact exposure in any public release artifact family.
+  Remove the obsolete public budget artifact identity and keep public release
+  verification independent. This does not grant current allocation authority.
+
 - Project one tenant-budget revision over a bounded declared accounting snapshot.
   Check shared global and domain capacity, preserve settled/held/unknown charges,
   and reject policy renaming, window changes and unsupported domain reductions.
@@ -969,11 +974,11 @@
   exact byte parity. Preserve the separate historical SDK proof limitations;
   installed declaration checking does not establish complete runtime closure.
 
-- Verify selected tenant-budget content through the existing signed configuration
-  facade, with canonical bytes, exact deployment/carrier joins, safe integers and
-  shared allocation checks. Verify 404 focused and 203 native-enabled cases,
-  including 14 new signed-budget cases. Current allocation and runtime admission
-  remain unqualified.
+- Add the initial tenant-budget content checks with canonical bytes, exact
+  deployment joins, safe integers and shared allocation checks. Historical
+  validation covered 404 focused and 203 native-enabled cases, including 14
+  signed-budget cases. The public carrier requirement is superseded by private
+  configuration authentication above; current allocation remains unqualified.
 
 - Reject coerced agent draft revisions before admitted-command replay and enforce
   the safe-integer ceiling under the existing lock. Verify 20 causal cases,

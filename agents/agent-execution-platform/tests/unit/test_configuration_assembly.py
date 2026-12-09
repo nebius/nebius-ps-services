@@ -618,11 +618,6 @@ def reference_candidate(arguments, case="success", *, workload_identity=False):
     budget["deployment_id"] = profile["metadata"]["name"]
     budget_raw = canonical_json(budget)
     profile["spec"]["project_execution"]["tenant_budget_policy_digest"] = sha(budget_raw)
-    budget_artifact = copy.deepcopy(carrier)
-    budget_artifact.update(artifact_id="tenant-budget", version="0.0.96", digest=sha(budget_raw))
-    for evidence in budget_artifact["evidence"]:
-        evidence["subject_digest"] = budget_artifact["digest"]
-    manifest["artifacts"].append(budget_artifact)
     arguments["raw_tenant_budget_policy"] = budget_raw
     if workload_identity:
         from tests.fixtures.workload_identity_declarations import install_identity

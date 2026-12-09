@@ -1245,11 +1245,10 @@ not a later independent archive reinspection. Exact cleanup and source/runtime
 checks pass. This does not requalify the SDK or replace its four failed smoke runs.
 Configuration consumer enforcement, Linux and runtime authority remain pending.
 
-The seven-file [tenant-budget content checker](tenant-budget-content.md) is now
-integrated after independent source and evidence review. It binds one canonical
-policy to the authenticated configuration and unique release carrier, checks the
-independently verified deployment, and shares numeric/allocation semantics with
-the existing compiler. All 607 distinct cases pass: 404 focused and 203
+The seven-file [tenant-budget content checker](tenant-budget-content.md) was
+integrated after independent source and evidence review. Its former public carrier requirement is superseded by private configuration
+digest authentication. The historical implementation checked the
+independently verified deployment and shared compiler allocation semantics. All 607 distinct cases pass: 404 focused and 203
 native-enabled, including 14 new signed-budget cases and two preexisting pure
 cases previously excluded by a name filter. Several negatives stop before
 cryptography; 203 is not a native-operation count. Separately, 205 actual Cosign
@@ -1258,6 +1257,16 @@ Source and runtime integrity, schema capture and scoped quality checks pass.
 Earlier admission denials and the corrected import-order failure remain retained.
 Tenant/window authority, cross-tenant conservation, reservation continuity,
 activation and complete configuration closure remain pending.
+
+The corrected private budget boundary passes identical 314-case source and
+ordinary-installed selections, including all 13 signed budget cases. All 406
+installed application files match the ordinary wheel. Each selection observes
+253 actual signature-verifier processes under OS network denial and 759 process,
+group and directory cleanup checks. One genuine original-owned initialization,
+desired import and inert replay also passes, followed by 262 independent resource
+cleanup checks. Private policy updates leave public release bytes and signatures
+unchanged; exact public digest exposure is refused. These component results do
+not establish current allocation, global capacity, spending or activation.
 
 The pure [agent configuration compiler](agent-configuration.md) resolves exact
 release and deployment references without defaults; 45 new and 36 existing

@@ -7,7 +7,7 @@ The [recovered projection](../planning/recovered-program.json) retains original 
 
 ## Coverage and proof boundaries
 
-- Documents: **639**, with **737,489** frozen structural units.
+- Documents: **639**, with **737,491** frozen structural units.
 - Derived documents bound by the enclosing validation result: **3**.
 - Original slices: **190**; recovered definitions: **180**; unavailable definitions: **10**.
 - Component evidence: **84** native contributions plus **1** separately unallocated delivered commit.
@@ -906,7 +906,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/task-permissions.json](../contracts/task-permissions.json) | current | mapped-at-unit-scope | 56 |
 | [contracts/tenancy.json](../contracts/tenancy.json) | current | mapped-at-unit-scope | 95 |
 | [contracts/ui/README.md](../contracts/ui/README.md) | historical | historical | 61 |
-| [design.md](../design.md) | mixed | mapped-at-document-scope | 3284 |
+| [design.md](../design.md) | mixed | mapped-at-document-scope | 3285 |
 | [development/admission-predicates.md](../development/admission-predicates.md) | mixed | mapped-at-document-scope | 40 |
 | [development/agent-authoring-options.md](../development/agent-authoring-options.md) | mixed | mapped-at-unit-scope | 22 |
 | [development/agent-configuration.md](../development/agent-configuration.md) | mixed | mapped-at-document-scope | 17 |
@@ -950,7 +950,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/connection-reservations-ui.md](../development/connection-reservations-ui.md) | mixed | mapped-at-unit-scope | 16 |
 | [development/controlled-model-qualification.md](../development/controlled-model-qualification.md) | mixed | mapped-at-unit-scope | 7 |
 | [development/credential-connections.md](../development/credential-connections.md) | mixed | mapped-at-unit-scope | 14 |
-| [development/current-status.md](../development/current-status.md) | mixed | mapped-at-document-scope | 172 |
+| [development/current-status.md](../development/current-status.md) | mixed | mapped-at-document-scope | 173 |
 | [development/custom-access-roles.md](../development/custom-access-roles.md) | mixed | mapped-at-unit-scope | 15 |
 | [development/delivery-map.md](../development/delivery-map.md) | derived | derived | snapshot |
 | [development/deployment-coordination.md](../development/deployment-coordination.md) | mixed | mapped-at-document-scope | 14 |

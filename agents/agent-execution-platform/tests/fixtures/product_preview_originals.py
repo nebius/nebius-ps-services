@@ -170,10 +170,7 @@ print(json.dumps(dict(profile=r['profile'], manifest=json.loads(r['raw_manifest'
     budget["deployment_id"] = profile["metadata"]["name"]
     budget_raw = canonical_json(budget)
     spec["project_execution"]["tenant_budget_policy_digest"] = digest(budget_raw)
-    for name, version, raw in (
-        ("human-permissions", "0.0.94", permission),
-        ("tenant-budget", "0.0.96", budget_raw),
-    ):
+    for name, version, raw in (("human-permissions", "0.0.94", permission),):
         row = copy.deepcopy(carrier)
         row.update(artifact_id=name, version=version, digest=digest(raw))
         manifest["artifacts"].append(row)
@@ -248,7 +245,6 @@ print(json.dumps(dict(profile=r['profile'], manifest=json.loads(r['raw_manifest'
         else b"synthetic unexecuted wheel bytes",
         "registry-v2": registry_raw,
         "human-permissions": permission,
-        "tenant-budget": budget_raw,
         **model_contents,
     }
     if application_wheel is not None:

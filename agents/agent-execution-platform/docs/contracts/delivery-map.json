@@ -18356,7 +18356,7 @@
         "source": "docs/design.md"
       },
       "FEAT-025": {
-        "definition_sha256": "bbc5128c6be23bf865c6bf397c505db3ceecd240f9dedcbe4a32c652654c1c8f",
+        "definition_sha256": "087edd7fca3d8eff6f3ddfc0c29699d5218fa45de0d04ff8bab0daef7c062d1e",
         "first_packages": [],
         "locator": "#feat-025-operations-ha-and-recovery",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18364,7 +18364,7 @@
         "source": "docs/design.md"
       },
       "FEAT-026": {
-        "definition_sha256": "761532aae72573cd71a14bbf0cebdd45ed90a5090b1e10544617d0d5da62d7a8",
+        "definition_sha256": "4b401b943cbc48f8e0ffc4e8f80df6a1d650cdddc75869b344fcbb9a69c6ea37",
         "first_packages": [],
         "locator": "#feat-026-packaging-configuration-and-deployment",
         "original_definition_relation": "no-retained-direct-definition",
@@ -118022,7 +118022,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "78a1bcaa0a57662d66b4429c791caaab88f40ba2e8d1bd60651d4e28e6b9d419",
+      "sha256": "ea3e4e35c5ca0d1e3d64b259ad6c809f51d8683af35daed7053bcd73c14f6db4",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118034,8 +118034,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3284,
-      "unit_manifest_sha256": "735d46776165d35d61e76ee96a0b2e8d34b88de79b8fecd78d64b02c64478c0f"
+      "unit_count": 3285,
+      "unit_manifest_sha256": "d5158006be5b859a696a0f76ec0fc4b9f2753851e9342f9c5b58d3752fb5dd37"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -119212,10 +119212,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "bb27d18d1b1118fbf2bd4434dd6c21d4ed428e1479763afea152ef0822ab68f3",
+      "sha256": "f9c2c7cb42b5e39423831a92b10bb86bce26c6f36c7bae7f96119be049e1c11a",
       "slices": [],
-      "unit_count": 172,
-      "unit_manifest_sha256": "2d625f148f2adb8a241db633fb1f885d85f37733d15609e1337b768f369f3916"
+      "unit_count": 173,
+      "unit_manifest_sha256": "a098a2eb921797e42ad1fa2c626afbb3fdf32e1355ce458f50d564fb5abe3eef"
     },
     "docs/development/custom-access-roles.md": {
       "authority": "mixed",
@@ -121789,12 +121789,12 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "34f747d4a45c3402b03da5899b6e25bfa88847af2635591f69104fefa4120bdb",
+      "sha256": "306ae5fde3ec6458033c911294fe5f13cc4b76565c51eb795657d09f9e219dd7",
       "slices": [
         "SLICE-172"
       ],
       "unit_count": 9,
-      "unit_manifest_sha256": "e8917c5186eddf7feabbb1e2d23e2accbc0fd272bf082b262896873dc69ae5e9"
+      "unit_manifest_sha256": "2d50fb691823c45a0aa95c58ea46283897c8f6b9848089ebd89fbdf4b436ab3a"
     },
     "docs/development/tenant-group-commands.md": {
       "authority": "mixed",
@@ -122980,7 +122980,7 @@
       "requirements": 46
     },
     "documents": 639,
-    "frozen_structural_units": 737489,
+    "frozen_structural_units": 737491,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -387421,7 +387421,7 @@
           "gap": "unit-d1e0f4cdb10089ce",
           "gates": [],
           "packages": [],
-          "rationale": "Documented implemented component: Authenticated canonical tenant-budget content and exact signed carrier joins. The returned `tenant_budget_policy` observation contains detached immutable original bytes, artifact ID and digest. This is the documented component behavior, not a fresh execution or whole-criterion pass.",
+          "rationale": "Detached private bytes and digest have no public artifact identity or runtime authority.",
           "requirements": [
             "REQ-004",
             "REQ-026",
@@ -387466,7 +387466,7 @@
           "gap": "unit-d1e0f4cdb10089ce",
           "gates": [],
           "packages": [],
-          "rationale": "Declared qualification scope and oracle: Authenticated canonical tenant-budget content and exact signed carrier joins. Focused tests cover concrete byte bounds, canonical JSON, closed shape, exact numeric bounds, conservation, scope and carrier joins, immutable observations, and schema capture. Test setup, authored controls and scoped evidence do not imply that every named acceptance criterion passed.",
+          "rationale": "Private digest and update checks preserve independent release trust; exact public digest exposure is refused without broader privacy or current allocation claims.",
           "requirements": [
             "REQ-004",
             "REQ-026",
@@ -387500,7 +387500,7 @@
           "selector": "#verification/block-3"
         }
       ],
-      "source_sha256": "34f747d4a45c3402b03da5899b6e25bfa88847af2635591f69104fefa4120bdb"
+      "source_sha256": "306ae5fde3ec6458033c911294fe5f13cc4b76565c51eb795657d09f9e219dd7"
     },
     "docs/development/tenant-group-commands.md": {
       "routes": [

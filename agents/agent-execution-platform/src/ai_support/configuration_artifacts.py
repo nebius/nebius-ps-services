@@ -1444,7 +1444,6 @@ def _verify_configuration_references(
         raw_tenant_budget_policy=raw_tenant_budget_policy,
         schema_snapshot=snapshot,
         expected_deployment_id=assembly.configuration.deployment_id,
-        registry_artifact_id=references.registry_artifact_id,
     )
     _protected_key.check_cancelled(cancel_event)
     return (

@@ -11106,7 +11106,7 @@ adapter.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=112 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=114 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -14675,11 +14675,16 @@ Extend the existing authenticated configuration-reference facade with required
 immutable raw_tenant_budget_policy bytes, bounded to 1 MiB. They encode exactly
 one TenantBudgetPolicy object and must equal its canonical JSON bytes. Their
 SHA-256 must equal the assembled ProjectExecutionPolicy.tenant_budget_policy_digest.
-Require exactly one authenticated release artifact with that digest in the
-existing policy:aep-policy family, with policy kind, first-party distribution,
-HTTPS location and blob digest kind. Its carrier must differ from the registry
-carrier. Do not select by name, infer a default, retrieve bytes or create another
-registry, service, lock authority or verification override.
+The selected bytes belong to the private configuration bundle. Their exact digest
+is authenticated transitively through the signed private configuration payload;
+they must not require a customer-specific public release artifact. The public
+release supplies reusable schema and validation rules and retains its independent
+signature and reference checks. Remove the obsolete public artifact identity from
+the budget observation, without a compatibility alias. Reject an exact policy
+digest match in any artifact family of the authenticated public release manifest.
+This check detects that exact exposure only; it does not prove that transformed
+or embedded private information is absent from other public artifacts. Do not
+retrieve bytes, infer a default or create another authority or verification override.
 
 Validate the complete closed contract against the facade's single captured
 schema. Factor the existing compiler's semantic checks into one private helper:
@@ -14703,14 +14708,18 @@ representations. Full configuration dependency closure remains pending.
 
 Preserve the existing model, foundation and human-permission negative cases.
 Exercise bounds, canonical bytes, numeric types, conservation, deployment and
-digest mismatches, absent/ambiguous/wrong-family carriers, immutable observations
-and single-schema capture. Independently sign original configuration and release
-bytes for native positive and re-signed invalid-content controls, with wrong
-trust and tampering retained and network denied. Component evidence must not be
+digest mismatches, exact private-policy digest exposure across public artifact
+families, immutable observations and single-schema capture. Independently sign
+original configuration and release bytes. Demonstrate a private policy update
+with only configuration-owner re-signing while public release bytes, key and
+signature remain identical; retain invalid-content, wrong-trust and tampering
+controls with network denied. Component evidence must not be
 reported as current budget admission, runtime or deployed qualification.
 
-The seven-file tenant-budget implementation is integrated after independent source
-and final evidence review. All 607 distinct cases pass: 404 focused cases and a
+The earlier seven-file tenant-budget implementation was integrated after
+independent source and final evidence review. Its public release-carrier
+requirement is superseded by the private configuration boundary above; its
+historical checks do not verify this correction. All 607 distinct cases pass: 404 focused cases and a
 203-case native-enabled selection, including 14 new signed budget cases and two
 preexisting pure cases previously excluded by a name filter. Some negative cases
 stop before cryptography; the selection count is not a count of native operations.
@@ -14718,6 +14727,18 @@ Separately, 205 actual pinned Cosign processes ran under OS network denial, with
 615 independent process/group/directory cleanup checks. Exact source, runtime and
 single-schema capture checks pass. Current tenant/window allocation, global
 conservation, reservation continuity, activation and full closure remain unproven.
+
+The private configuration correction is implemented and verified with identical
+314-case source and ordinary-installed selections, including 13 signed budget
+cases. All 406 installed application files match the ordinary wheel, and the
+source archive carries the changed source and tests. Each selection observes
+253 actual signature-verifier processes under OS network denial and independently
+checks their process, group and directory cleanup. A separate genuine
+original-owned initialization, desired import and inert replay passes with 262
+independent resource cleanup checks. A private budget update succeeds with
+byte-identical public release bytes, key and signature; exact public digest
+exposure is refused. No current allocation, global capacity, spending or runtime
+authority follows. Broader FEAT-026 delivery remains unassessed.
 
 #### Authenticated runner and installed-lock declarations
 

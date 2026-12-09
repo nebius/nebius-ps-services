@@ -7,11 +7,13 @@ through the existing independent trust chains before checking budget content.
 No artifact is retrieved and no default budget is inferred.
 
 The policy's raw SHA-256 must match the assembled
-`project_execution.tenant_budget_policy_digest`. Exactly one release artifact in
-`policy:aep-policy` must carry that digest, with policy kind, first-party origin,
-HTTPS transport and blob digest kind. Its artifact ID must differ from the
-registry carrier. Neither an artifact name nor another family's equal digest is
-a substitute.
+`project_execution.tenant_budget_policy_digest` in the authenticated private
+configuration. The bytes belong to the private configuration bundle; the public
+release supplies reusable schema and validation rules. No public artifact is
+required to carry the customer policy. An exact policy digest match in any
+public release artifact family is refused. This detects exact exposure only,
+not transformed or embedded private information. Independent public release
+signature and reference verification remains mandatory.
 
 The facade uses its single captured schema. The direct `compile_tenant_budget`
 entry point retains its own contract validation; both paths share the same
@@ -27,19 +29,23 @@ check does not establish current tenant/window authority, global cross-tenant
 conservation, reservation continuity, import, activation or Run admission.
 
 The returned `tenant_budget_policy` observation contains detached immutable
-original bytes, artifact ID and digest. Its representation omits private content
+original bytes and digest; there is no public artifact ID. Its representation omits private content
 and `qualified_for_runtime` remains false. Full configuration dependency closure
 is still pending; this component supplies one necessary content predicate.
 
 ## Verification
 
 Focused tests cover concrete byte bounds, canonical JSON, closed shape, exact
-numeric bounds, conservation, scope and carrier joins, immutable observations,
+numeric bounds, conservation, scope and private digest joins, immutable observations,
 and schema capture. Existing model, foundation and human-permission negatives
 remain in the verification set. Native tests use independently signed original
-configuration and release bytes, including re-signed invalid budgets, wrong
-trust and tampering. Run those with the pinned `AEP_COSIGN_EXECUTABLE` and OS
-network denial. Local cryptographic proof does not qualify deployed accounting.
+configuration and release bytes, including private budget updates with unchanged
+public release bytes and signatures, exact public digest exposure, re-signed
+invalid budgets, wrong trust and tampering. Run those with the pinned `AEP_COSIGN_EXECUTABLE` and OS
+network denial. The corrected boundary passes matching 314-case source and
+ordinary-installed selections, including 13 signed budget cases, plus one
+genuine original-owned desired-import/replay trial with independent cleanup.
+Local cryptographic and import proof does not qualify deployed accounting.
 
 The separate [conservation projection](budget-conservation.md) composes supplied
 tenant policies and retained liabilities against a declared global ceiling. Its

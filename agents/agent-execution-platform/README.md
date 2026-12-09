@@ -643,10 +643,11 @@ independent cleanup checks. Subsequent contract changes have separate focused
 validation; this result does not qualify deployment or the complete foundation slice.
 
 The [tenant-budget content check](docs/development/tenant-budget-content.md)
-binds canonical policy bytes to the signed configuration and release, verifies
-deployment identity, and reuses the existing allocation checks. Its 404 focused
-and 203 native-enabled cases pass, including 14 new signed-budget cases. Current
-budget allocation, reservation accounting and runtime admission remain separate.
+binds canonical private policy bytes to signed configuration, verifies deployment
+identity, and reuses the existing allocation checks. Public release signatures
+and generic artifacts are independently verified; customer policy bytes cannot
+be selected through a public release artifact. Current budget allocation,
+reservation accounting and runtime admission remain separate.
 
 The [allocation conservation projection](docs/development/budget-conservation.md)
 checks shared global ceilings and declared retained liabilities across tenants.
