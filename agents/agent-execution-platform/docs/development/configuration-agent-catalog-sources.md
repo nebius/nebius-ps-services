@@ -72,3 +72,7 @@ requests nor capability availability supplies a role grant. Human permissions
 retain their separate owner. The result cannot satisfy
 `dependency_closure_verified`, authorize import or activation, or prove mandatory
 inheritance or hosted execution.
+
+The [selected support instruction source verifier](configuration-support-instruction-sources.md)
+extends this original-input path with exact mandatory instruction/reference file
+observations. Its separate content boundary still provides no runtime authority.

@@ -43,6 +43,13 @@ from ai_support.configuration_references import (
     ConfigurationReferences,
     _check_configuration_references,
 )
+from ai_support.configuration_support_instruction_sources import (
+    _capture_support_instruction_resources,
+    _check_support_instruction_sources,
+    _select_support_instruction_sources,
+    _snapshot_support_instruction_inputs,
+    _SupportInstructionSources,
+)
 from ai_support.configuration_workload_identity import (
     WorkloadIdentityDeclarations,
     _check_workload_identity_artifacts,
@@ -109,6 +116,15 @@ class VerifiedConfigurationAgentCatalogSources:
 
     references: VerifiedConfigurationReferences
     catalog_sources: _AgentCatalogSources
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class VerifiedConfigurationSupportInstructionSources:
+    """Authenticated selected instruction bytes, never whole-bundle admission."""
+
+    catalogs: VerifiedConfigurationAgentCatalogSources
+    support_instruction_sources: _SupportInstructionSources
     qualified_for_runtime: bool = dataclass_field(default=False, init=False)
 
 
@@ -524,6 +540,89 @@ def verify_configuration_agent_catalog_sources(
         cancel_event=cancel_event,
     )
     return VerifiedConfigurationAgentCatalogSources(references, catalog_sources)
+
+
+def verify_configuration_support_instruction_sources(
+    *,
+    raw_support_instruction_sources_by_path: dict[str, bytes],
+    raw_agent_catalog_sources_by_path: dict[str, bytes],
+    raw_registry: bytes,
+    artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
+    raw_permission_catalog: bytes,
+    raw_tenant_budget_policy: bytes,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+) -> VerifiedConfigurationSupportInstructionSources:
+    """Authenticate selected mandatory instruction sources from original inputs.
+
+    Selection uses only authenticated catalog observations. Required packaged
+    files are captured after that selection; supplied bytes never execute and
+    cannot declare additional paths, roles, resource roots or admission flags.
+    """
+    sources = _snapshot_support_instruction_inputs(
+        raw_support_instruction_sources_by_path=raw_support_instruction_sources_by_path,
+        cancel_event=cancel_event,
+    )
+    catalogs = verify_configuration_agent_catalog_sources(
+        raw_agent_catalog_sources_by_path=raw_agent_catalog_sources_by_path,
+        raw_registry=raw_registry,
+        artifact_bytes_by_id=artifact_bytes_by_id,
+        workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
+        raw_permission_catalog=raw_permission_catalog,
+        raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_revision=raw_revision,
+        raw_payload=raw_payload,
+        configuration_trust_policy=configuration_trust_policy,
+        configuration_signer_identity=configuration_signer_identity,
+        configuration_public_key_pem=configuration_public_key_pem,
+        configuration_bundle_bytes=configuration_bundle_bytes,
+        expected_repository_binding_id=expected_repository_binding_id,
+        expected_environment_id=expected_environment_id,
+        expected_deployment_id=expected_deployment_id,
+        raw_manifest=raw_manifest,
+        release_signature=release_signature,
+        release_trust_policy=release_trust_policy,
+        release_public_key_pem=release_public_key_pem,
+        release_bundle_bytes=release_bundle_bytes,
+        packaging_catalog_bytes=packaging_catalog_bytes,
+        deployment_catalog_bytes=deployment_catalog_bytes,
+        cosign_executable=cosign_executable,
+        cancel_event=cancel_event,
+    )
+    selection = _select_support_instruction_sources(
+        catalog_sources=catalogs.catalog_sources, cancel_event=cancel_event
+    )
+    packaged_sources = _capture_support_instruction_resources(
+        data=DATA, selection=selection, sources=sources, cancel_event=cancel_event
+    )
+    instructions = _check_support_instruction_sources(
+        raw_manifest=catalogs.references.assembly.release.manifest.manifest_bytes,
+        registry_artifact_id=catalogs.references.references.registry_artifact_id,
+        catalog_sources=catalogs.catalog_sources,
+        selection=selection,
+        sources=sources,
+        packaged_sources=packaged_sources,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    return VerifiedConfigurationSupportInstructionSources(catalogs, instructions)
 
 
 def _verify_configuration_references(

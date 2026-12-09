@@ -10663,7 +10663,7 @@ adapter.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=92 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=93 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -12822,6 +12822,89 @@ This evidence verifies authenticated catalog source content and the composed
 original signature paths. General-role ceilings, combined catalog compilation,
 instruction dependency closure, current selection, activation and hosted behavior
 remain open. Broader FEAT-026 delivery remains unassessed.
+
+#### Selected support instruction source authentication
+
+Add verify_configuration_support_instruction_sources to the existing original-input
+configuration_artifacts facade. Preserve every explicit argument of the catalog
+source verifier and require raw_support_instruction_sources_by_path as a concrete
+dictionary of immutable bytes. Detach that map before invoking the catalog source
+verifier exactly once; preserve both independent original signatures and all
+existing content checks. Derive mandatory source paths only from its authenticated
+catalog snapshots and selected support-role IDs. No caller-selected roles,
+preverified observations, trusted flags or replacement packaged resources enter
+this public boundary.
+
+For each selected support role, close required_skills through the authenticated
+capability dependency graph, collect their entrypoints and add the role's explicit
+required_references. Deduplicate shared dependencies and files deterministically.
+Reject duplicate or malformed identities, unknown mandatory skills, reachable
+cycles, conflicting entrypoint identities, unsafe paths and non-instruction_only
+declarations. Optional skills are not implicitly selected; a dependency reached
+from a mandatory root is required. Do not infer dependencies from arbitrary
+Markdown links or execute instruction text or frontmatter. General-only and empty
+selections require an empty map and no support instruction resource reads.
+
+Use exact normalized ASCII relative POSIX paths rooted beneath the fixed packaged
+support-agent-skills directory, beginning with skills/ and the declared skill
+identifier, followed by a normalized path to a Markdown leaf. Reject
+absolute, empty, dot, parent, backslash, encoded and aliased components or custom
+conversion hooks. Bound paths to 256 characters, input to 64 files, each nonempty
+and at most 1 MiB, and total content to 8 MiB. Bound catalog identity inventories
+to 256 skills and 256 roles, mandatory closure to 64 skills and dependency depth
+to 32. Require exact equality between supplied and derived required path sets.
+
+After authenticated selection, capture every required packaged file once through
+bounded descriptor-relative no-follow reads of regular non-executable leaves.
+Check file identity stability and cancellation during reads and before return;
+close descriptors on every exit and return static sanitized errors. Captured
+bytes remain stable across later path replacement. There is no checkout fallback,
+caller resource-root override, network fetch, hook or instruction execution.
+
+For each required path, require supplied and packaged bytes to agree exactly,
+including formatting. Join the raw SHA256 to exactly one individually signed
+source-blob carrier with catalog_id=skill_bundle:aep-skills, kind=skill_bundle,
+origin=first_party, transport=https and digest_kind=blob. Retain its actual artifact
+ID; carriers are distinct from each other and all catalog and registry carriers.
+Missing, ambiguous, mismatched or reused carriers reject. This explicitly uses
+the existing single-blob convention, not a whole bundle digest or unverified
+SkillDefinition.files declaration as individual file proof.
+
+Return immutable private exact-source observations containing path, artifact ID,
+bytes, raw SHA256 and packaged SHA256; deterministic selected support-role IDs,
+required skill IDs and explicit reference paths; and the original verified
+catalog result. Suppress content representations and fix qualified_for_runtime
+to false with a noninitializable field. No tool grant, ceiling, compiled catalog
+digest/admission, current selection, mandatory runtime inclusion, activation,
+inheritance, behavioral effectiveness or dependency_closure_verified claim follows.
+The separate core policy-ID-to-file mapping remains unresolved; existing inline
+core template content retains only its prior authenticated-source boundary.
+
+Make the orchestration skill's existing delegation.md prerequisite explicit in
+the eight applicable role required_references declarations: general, compute,
+GPU, network, storage, Kubernetes and workload troubleshooters, and code-fixer.
+Advance the support bundle from 0.4.0 to 0.4.1, preserving schema 3 and every tool
+profile. Align its README. Extend the existing generator to project the exact
+structured mandatory source union, currently 26 Markdown files, without new
+dependencies, services or runtime discovery. Validate inputs before writing;
+--check remains read-only and detects missing or stale extra projected files.
+Verify exact source-distribution, wheel and installed inventory and bytes.
+
+Acceptance covers pure hostile input, selection/dependency/path/carrier bounds,
+immutable observations, genuine original signatures and correctly re-signed
+semantic negatives. Include missing references/resources, unsafe links/modes,
+cycles, cancellation, caller-map mutation during verification, single capture,
+replacement after capture and general-only success without support files.
+Run affected source and ordinary installed-wheel regressions without skipped
+claimed cases, with frozen input, dependency and package-origin checks. Preserve
+failed evidence and distinguish qualification-helper repairs from product fixes.
+This contribution is ready but not yet delivered; broader delivery is unassessed.
+
+The existing filesystem boundary follows the supported Unix descriptor behavior
+in the [Python os reference](https://docs.python.org/3.13/library/os.html).
+The [resource API](https://docs.python.org/3.13/library/importlib.resources.html)
+also supports non-filesystem resources; this component deliberately retains the
+ordinary installed-filesystem package boundary and tests that actual environment.
 
 #### Human permission catalog content — installed vocabulary binding
 

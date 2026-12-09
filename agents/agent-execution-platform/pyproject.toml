@@ -73,6 +73,8 @@ ai_support = [
   "data/agent-templates.json",
   "data/capabilities.json",
   "data/support-agent-skills/catalog.json",
+  "data/support-agent-skills/skills/*/SKILL.md",
+  "data/support-agent-skills/skills/*/references/*.md",
   "data/schemas/*.json",
 ]
 

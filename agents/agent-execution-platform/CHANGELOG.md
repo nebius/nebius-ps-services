@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Authenticate the exact packaged instruction and reference bytes required by
+  selected support roles through the original configuration signature paths.
+  Declare the existing orchestration delegation reference in the eight applicable
+  roles and advance the support bundle to 0.4.1. Keep general-only selections free
+  of support-file requirements and preserve the separate runtime authority boundary.
+
 - Add authenticated agent-catalog source composition over the original independent
   configuration and release signatures. Bind exact installed core catalogs and
   conditionally required support content to signed release carriers, with bounded

@@ -9,6 +9,7 @@ include src/ai_support/data/human-access.json
 include src/ai_support/data/agent-templates.json
 include src/ai_support/data/capabilities.json
 include src/ai_support/data/support-agent-skills/catalog.json
+recursive-include src/ai_support/data/support-agent-skills/skills *.md
 include src/ai_support/data/schemas/capabilities.schema.json
 include src/ai_support/data/schemas/domain.schema.json
 include src/ai_support/data/schemas/model-credential-approvals.schema.json

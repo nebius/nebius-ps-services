@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import runpy
 import stat
 import subprocess
 import sys
@@ -19,6 +20,7 @@ from zipfile import ZipFile
 
 PACKAGE = "ai_support"
 RUNTIME_LOCK = "data/agent-runtime.uv.lock"
+SUPPORT_INSTRUCTIONS = "data/support-agent-skills/skills/"
 CATALOG_SOURCES = (
     "agent-templates.json",
     "capabilities.json",
@@ -264,6 +266,32 @@ pathlib.Path(report_file).write_text(json.dumps(report, sort_keys=True) + '\\n')
 print(json.dumps(report, sort_keys=True))
 """
 
+VERIFY_SUPPORT_INSTRUCTIONS = """
+import hashlib, importlib.resources, json, os, pathlib, stat, sys
+package, expected_files, report_file = json.loads(sys.argv[1])
+base = pathlib.Path(str(importlib.resources.files(package).joinpath('data', 'support-agent-skills')))
+root = base / 'skills'
+assert root.resolve().is_relative_to(pathlib.Path(sys.prefix).resolve()), 'foreign support resources'
+assert not any(path.is_symlink() for path in (root, *root.parents)), 'linked support resources'
+assert root.is_dir(), 'missing support resources'
+actual_paths = set()
+for directory, folders, files in os.walk(root, followlinks=False):
+    assert not any((pathlib.Path(directory) / name).is_symlink() for name in (*folders, *files)), 'linked instruction'
+    actual_paths.update(str((pathlib.Path(directory) / name).relative_to(base)) for name in files)
+assert actual_paths == set(expected_files), 'support instruction inventory mismatch'
+report = {}
+for name, expected_file in expected_files.items():
+    path = base / name
+    mode = path.stat(follow_symlinks=False).st_mode
+    assert stat.S_ISREG(mode) and not mode & 0o111, 'non-instruction resource'
+    with path.open('rb') as stream:
+        actual = stream.read(1024 * 1024 + 1)
+    assert 0 < len(actual) <= 1024 * 1024 and actual == pathlib.Path(expected_file).read_bytes(), 'instruction bytes differ'
+    report[name] = {'sha256': hashlib.sha256(actual).hexdigest(), 'size': len(actual)}
+pathlib.Path(report_file).write_text(json.dumps(report, sort_keys=True) + '\\n')
+print(json.dumps(report, sort_keys=True))
+"""
+
 
 def run(args: list[str], *, cwd: Path, env: dict[str, str]) -> None:
     subprocess.run(args, cwd=cwd, env=env, check=True, timeout=180)
@@ -271,7 +299,11 @@ def run(args: list[str], *, cwd: Path, env: dict[str, str]) -> None:
 
 def package_member(path: PurePosixPath) -> bool:
     return not any(part.startswith(".") or part == "__pycache__" for part in path.parts) and (
-        path.suffix in {".py", ".pyi"} or path.name == "py.typed" or path.as_posix() in RESOURCES
+        path.suffix in {".py", ".pyi"}
+        or path.name == "py.typed"
+        or path.as_posix() in RESOURCES
+        or path.as_posix().startswith(SUPPORT_INSTRUCTIONS)
+        and path.suffix == ".md"
     )
 
 
@@ -413,6 +445,105 @@ def verify_catalog_archives(
     }
 
 
+def support_instruction_source_bytes(project: Path) -> dict[str, bytes]:
+    generator = runpy.run_path(str(project / "tools/specialist-contracts/generate.py"))
+    sources = generator["source_bytes"](project)
+    prefix = "support-agent-skills/"
+    expected = {
+        name.removeprefix(prefix): content
+        for name, content in sources.items()
+        if name.startswith(prefix + "skills/")
+    }
+    data = project / "src" / PACKAGE / "data"
+    actual = generator["projected_instruction_paths"](data)
+    if actual != {prefix + name for name in expected}:
+        raise RuntimeError("support instruction source inventory")
+    for name, content in expected.items():
+        if generator["read_instruction"](data / prefix / name) != content:
+            raise RuntimeError("support instruction source bytes")
+    return expected
+
+
+def verify_support_instruction_archives(
+    source: Path, wheel: Path, expected: dict[str, bytes]
+) -> dict[str, dict[str, str | int]]:
+    if (
+        not expected
+        or len(expected) > 64
+        or any(
+            not name.startswith("skills/")
+            or not name.endswith(".md")
+            or ".." in PurePosixPath(name).parts
+            or type(content) is not bytes
+            or not 0 < len(content) <= 1024 * 1024
+            for name, content in expected.items()
+        )
+        or sum(map(len, expected.values())) > 8 * 1024 * 1024
+    ):
+        raise RuntimeError("support instruction source inputs")
+    with tarfile.open(source) as archive, ZipFile(wheel) as installed:
+        members = archive.getmembers()
+        roots = {PurePosixPath(member.name).parts[0] for member in members}
+        if len(roots) != 1:
+            raise RuntimeError("support instruction source archive")
+        source_prefix = roots.pop() + f"/src/{PACKAGE}/data/support-agent-skills/"
+        wheel_prefix = f"{PACKAGE}/data/support-agent-skills/"
+        if any(
+            member.filename.startswith(wheel_prefix + "skills/")
+            and member.is_dir()
+            and stat.S_IFMT(member.external_attr >> 16) not in {0, stat.S_IFDIR}
+            for member in installed.infolist()
+        ):
+            raise RuntimeError("support instruction wheel directory")
+        source_members = [
+            member
+            for member in members
+            if member.name.startswith(source_prefix + "skills/") and not member.isdir()
+        ]
+        wheel_members = [
+            member
+            for member in installed.infolist()
+            if member.filename.startswith(wheel_prefix + "skills/") and not member.is_dir()
+        ]
+        if (
+            len(source_members) != len(expected)
+            or len(wheel_members) != len(expected)
+            or {member.name.removeprefix(source_prefix) for member in source_members}
+            != set(expected)
+            or {member.filename.removeprefix(wheel_prefix) for member in wheel_members}
+            != set(expected)
+        ):
+            raise RuntimeError("support instruction archive inventory")
+        for member in source_members:
+            content = expected[member.name.removeprefix(source_prefix)]
+            if not member.isfile() or member.mode & 0o111 or member.size != len(content):
+                raise RuntimeError("support instruction source archive")
+            stream = archive.extractfile(member)
+            assert stream is not None
+            with stream:
+                if stream.read(len(content) + 1) != content:
+                    raise RuntimeError("support instruction source archive")
+        for member in wheel_members:
+            content = expected[member.filename.removeprefix(wheel_prefix)]
+            mode = member.external_attr >> 16
+            if (
+                stat.S_IFMT(mode) not in {0, stat.S_IFREG}
+                or mode & 0o111
+                or member.file_size != len(content)
+                or installed.read(member) != content
+            ):
+                raise RuntimeError("support instruction wheel archive")
+    return {
+        name: {
+            "source_sha256": hashlib.sha256(content).hexdigest(),
+            "sdist_sha256": hashlib.sha256(content).hexdigest(),
+            "wheel_sha256": hashlib.sha256(content).hexdigest(),
+            "size": len(content),
+        }
+        for name, content in expected.items()
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -423,6 +554,7 @@ def main() -> None:
     args = parser.parse_args()
     project = Path(__file__).resolve().parents[1]
     source_catalogs = catalog_source_bytes(project)
+    source_instructions = support_instruction_source_bytes(project)
     descriptor = os.open(project / "uv.lock", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(descriptor, "rb") as stream:
         info = os.fstat(stream.fileno())
@@ -480,14 +612,24 @@ def main() -> None:
             raise RuntimeError("Expected exactly one freshly built wheel")
         lock_identity = verify_lock_archives(sources[0], wheels[0], source_lock)
         catalog_identity = verify_catalog_archives(sources[0], wheels[0], source_catalogs)
+        instruction_identity = verify_support_instruction_archives(
+            sources[0], wheels[0], source_instructions
+        )
         print(json.dumps({"runtime_lock_archives": lock_identity}, sort_keys=True), flush=True)
         print(json.dumps({"catalog_source_archives": catalog_identity}, sort_keys=True), flush=True)
+        print(
+            json.dumps({"support_instruction_archives": instruction_identity}, sort_keys=True),
+            flush=True,
+        )
         if evidence is not None:
             (evidence / "runtime-lock-archives.json").write_text(
                 json.dumps(lock_identity, sort_keys=True) + "\n"
             )
             (evidence / "catalog-source-archives.json").write_text(
                 json.dumps(catalog_identity, sort_keys=True) + "\n"
+            )
+            (evidence / "support-instruction-archives.json").write_text(
+                json.dumps(instruction_identity, sort_keys=True) + "\n"
             )
         with ZipFile(wheels[0]) as archive:
             entries = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
@@ -626,6 +768,31 @@ def main() -> None:
                         PACKAGE,
                         expected_catalogs,
                         str((evidence or temporary) / "catalog-source-installed.json"),
+                    ]
+                ),
+            ],
+            cwd=temporary,
+            env=env,
+        )
+        expected_instructions = {}
+        for name, content in source_instructions.items():
+            expected_file = temporary / "expected-instructions" / name
+            expected_file.parent.mkdir(parents=True, exist_ok=True)
+            expected_file.write_bytes(content)
+            expected_instructions[name] = str(expected_file)
+        run(
+            [
+                *(sandbox if args.agent_runtime else []),
+                str(python),
+                "-I",
+                "-B",
+                "-c",
+                VERIFY_SUPPORT_INSTRUCTIONS,
+                json.dumps(
+                    [
+                        PACKAGE,
+                        expected_instructions,
+                        str((evidence or temporary) / "support-instruction-installed.json"),
                     ]
                 ),
             ],

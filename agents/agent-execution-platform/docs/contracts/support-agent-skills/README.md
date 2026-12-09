@@ -2,7 +2,7 @@
 
 > Active design revision 2026-11-25. Runtime qualification remains not-run.
 
-This is the first-party support subsystem source bundle accompanying [system design](../system-design.md). It contains 17 instruction-only skills and a candidate binding catalog for 15 specialist roles, schema 3 / bundle 0.4.0. It is not installed into this workstation and does not create an agent service, tool, credential or Kubernetes resource.
+This is the first-party support subsystem source bundle accompanying [system design](../system-design.md). It contains 17 instruction-only skills and a candidate binding catalog for 15 specialist roles, schema 3 / bundle 0.4.1. It is not installed into this workstation and does not create an agent service, tool, credential or Kubernetes resource.
 
 General AEP agents use the [platform template catalog](../agent-templates.json) and do not depend on this support bundle.
 
@@ -11,6 +11,10 @@ General AEP agents use the [platform template catalog](../agent-templates.json) 
 `catalog.json` is an **application-owned design candidate**, not a vendor runtime configuration. Each role lists mandatory skills, domain references and logical tool profiles. Troubleshooting roles additionally carry a signed diagnostic profile with mission, domain, scope boundaries and input/output definitions. The launcher compiles that role into trusted instructions and records its digest; the application owns route admission. The future application validator must compile those profiles to approved exact MCP tool IDs and resource grants. The catalog limits are selected baseline ceilings; runtime enforcement must be qualified. All child execution is application-managed.
 
 Mandatory skills and references are compiled from the signed role catalog into each trusted prepared input. Optional skill selection uses approved metadata and requires a newly admitted context revision. The `agents/openai.yaml` files remain editor metadata, not runtime loading or permission authority. Instruction inclusion, behavioral use and runtime quality are qualified separately.
+
+Bundle 0.4.1 explicitly requires the orchestration [delegation reference](skills/support-orchestration/references/delegation.md) for the seven troubleshooting roles and code-fixer. The ordinary application package carries exact canonical copies of the structured mandatory union: 17 skill entrypoints and nine references. The existing specialist-contracts generator follows required skills, their declared dependencies and explicit required references; it never discovers instructions by scraping Markdown links. Its read-only check rejects missing, altered or extra projected instruction files.
+
+Selected support instruction verification binds each required file to its own authenticated source-blob carrier and its exact packaged bytes. This content check does not establish compiled catalog admission, tool grants, current selection, activation, inheritance or runtime behavior. Optional skills are not selected implicitly, and reference inclusion does not grant the referenced skill's tools or add its entrypoint.
 
 The release builder selects only the approved role closure, mounts it read-only at `/opt/aep/skills` and records exact digests. Reject symlink escapes, duplicate names, writable instructions and missing references. Repository skills and attachments remain data until separately admitted; never load a developer home.
 

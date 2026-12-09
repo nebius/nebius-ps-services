@@ -537,6 +537,11 @@ and conditionally required support-catalog bytes. It checks role identities and
 signed digest declarations without granting tools or claiming compiled-catalog
 admission, current selection or activation.
 
+The [support instruction source verifier](docs/development/configuration-support-instruction-sources.md)
+adds exact signed file-byte checks for the mandatory skills and references of
+selected support roles. General-only selections require no support instruction
+files. These observations do not grant tools or establish runtime inclusion.
+
 The [installed runtime declaration check](docs/development/configuration-runtime-bindings.md)
 binds signed policies to the ordinary wheel's fixed lock resource and selected
 release image identity. Its 205 unit cases and nine installed signature cases
