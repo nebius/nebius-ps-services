@@ -553,6 +553,12 @@ skill declarations. Required tools must fit that role's actual selected profiles
 dependencies cannot expand its permissions. Skill archive qualification and
 runtime admission remain separate.
 
+The [skill artifact reference verifier](docs/development/configuration-support-skill-artifact-references.md)
+checks selected mandatory skills' signed artifact IDs and digests, and binds
+their exact entrypoint file hashes to authenticated instruction bytes. Both
+carrier IDs are retained; they may be equal or different. Archive membership,
+complete file coverage and runtime qualification require separate verification.
+
 The [installed runtime declaration check](docs/development/configuration-runtime-bindings.md)
 binds signed policies to the ordinary wheel's fixed lock resource and selected
 release image identity. Its 205 unit cases and nine installed signature cases

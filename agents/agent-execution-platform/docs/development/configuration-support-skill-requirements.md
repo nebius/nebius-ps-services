@@ -77,3 +77,8 @@ complete file manifests, whole archives or version semantics. Core ceilings,
 compiled role-catalog admission, workspace/model/policy/resource restrictions,
 current grants, task-root eligibility, mandatory runtime loading and activation
 remain separate. The existing support-only catalog compiler is not activated.
+
+The subsequent [artifact reference verifier](configuration-support-skill-artifact-references.md)
+checks the selected typed artifact references and exact entrypoint hashes while
+preserving this verifier's behavior. Complete archives and runtime authority
+remain separate even after those additional checks.

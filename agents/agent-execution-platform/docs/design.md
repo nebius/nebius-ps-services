@@ -10663,7 +10663,7 @@ adapter.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=97 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=99 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -13083,6 +13083,104 @@ from its source distribution. Focused types, lint, formatting, Markdown and
 code/security review pass. These results verify the selected local component;
 typed artifact/file/archive proof and runtime authority remain separate, and
 broader FEAT-026 delivery stays unassessed.
+
+#### Selected skill artifact references and entrypoint hashes
+
+Add the original-input
+`verify_configuration_support_skill_artifact_references` facade after the
+selected skill-requirement verifier. Preserve its same 25 explicit keyword
+arguments, capture concrete immutable registry bytes of at most 1 MiB before
+composition, and call the prior verifier exactly once. Retain its exact result
+and both original signature chains. The new checker uses the authenticated
+manifest retained by that result; it never reads a second caller-selected
+manifest or mutable instruction-source map after composition.
+
+Join the registry SHA256 with the retained configuration and skill-requirement
+hashes before parsing. Recompute the retained manifest bytes' SHA256 and require
+agreement with both its verified-manifest hash and configuration reference.
+Retain the existing strict JSON member, depth and node limits. Require selected
+support-role identities to agree with the instruction observations, and compare
+the union of each role's required skills with the authenticated instruction
+selection. Preserve explicit unchecked core roles. Empty and core-only choices
+add no support inventory, typed-file or resource requirements.
+
+For each reached mandatory skill, resolve its typed artifact ID to one unique
+signed manifest artifact with kind `skill_bundle` and matching artifact digest.
+Index at most 500 typed skills and 200 manifest artifacts with unique identities.
+Inspect artifact and file declarations only for the reached skill union; an
+optional dependency becomes mandatory when reached. Definition shape remains
+with the existing schema validator. Dependencies still confer no profiles.
+
+Each selected definition declares between 1 and 500 closed path/hash records.
+Check exact relative ASCII paths of at most 512 characters using the schema's
+character grammar; reject empty, dot and parent components, absolute paths,
+backslashes, percent escapes and duplicate paths even when their hashes differ.
+Do not normalize paths or extract content. Require exactly one file row for the
+established canonical entrypoint under that skill's source directory. Preserve
+the existing 256-character Markdown source-path constraints. Resolve that exact
+path to one retained authenticated instruction blob and recompute its SHA256;
+require agreement with both retained source hashes and the file declaration.
+Other file rows remain declarations whose contents have not been checked.
+
+The declared skill artifact and individual entrypoint carrier are independent
+identities. Retain both IDs; neither require their equality nor infer artifact
+membership from their separate authentication. A selected bundle can have a
+different carrier from its individually authenticated instruction blob. This
+boundary does not fetch or verify archive bytes, prove that the artifact contains
+the entrypoint, or establish complete file coverage. Those remain required by
+the full capability-registration contract before complete qualification.
+
+Preserve bounds of 30 selected roles, 64 reached skills per role and in their
+union, 64 retained instruction blobs, 1 MiB per blob and 8 MiB in aggregate.
+Use concrete containers, exact nonempty UTF8 identifiers bounded to 512
+characters without NUL, lowercase SHA256 values and static content-free errors.
+Reject conflicting source paths and selection identities. Check cancellation
+before and after composition, throughout bounded loops and before return.
+The added checker performs no resource or schema reads, network requests or
+execution; the composed earlier owners retain their established behavior.
+
+Return deterministic frozen and slotted observations with suppressed
+representations and `qualified_for_runtime` fixed to false without a constructor
+override. Each skill observation records its skill ID, declared artifact ID and
+digest, entrypoint path and hash, and separate instruction artifact ID. The
+aggregate retains selected support roles, unchecked core roles and both joined
+registry and manifest hashes. Preserve the unchanged prior verification result.
+
+Test same-carrier and distinct-carrier positives, signed missing/wrong artifact
+references, wrong artifact kind or digest, missing entrypoint rows, duplicate
+paths including non-entrypoint paths, source/file hash mismatches and bounds.
+Keep optional and unselected declarations outside this check; test shared
+dependencies without duplicate observations. Re-sign both original inputs after
+semantic mutations and demonstrate the previous verifier completed before the
+new rejection. Separate original-signature failures and earlier schema/source
+failures from this check. Verify snapshot isolation, exactly-once forwarding,
+no added I/O, cancellation and immutable false observations. Run the same actual
+case selection against fresh source and an ordinary installed wheel, with
+content, dependency, phase-outcome and module-origin guards.
+
+The [selected component](development/configuration-support-skill-artifact-references.md)
+is implemented and locally verified. The same 824 focused cases pass against
+fresh source and an ordinary installed wheel, with all 2,472 setup, call and
+teardown phases passing in each run and no errors, failures, skips or expected
+failures. Correctly re-signed semantic negatives reach the new boundary after
+both original signatures and the prior verifier succeed. Equal and different
+bundle/instruction carriers, exact file declarations, selected closure, retained
+snapshot isolation, cancellation and immutable false observations are covered.
+All 22 earlier facade definitions and inherited fixture modules remain unchanged.
+
+Source-distribution, wheel and ordinary-install checks cover 392 product files,
+37 resources and 26 instruction files. All 93 observed third-party versions
+match the frozen lock; dependency checks and all 19 loaded product-module origins
+pass. The package version remains identical. The wheel rebuilt from the source
+distribution omits only the inspected generated source commit identifier;
+all other generated-version bytes remain identical. Focused types, lint,
+formatting, Markdown and independent code/security review pass.
+
+These are local component results. Complete archive contents, membership,
+non-entrypoint files, individual version semantics, composed roles, core ceilings,
+current grants, task-root eligibility, mandatory runtime loading and activation
+remain separate. No schema, dependency, service or public runtime-dispatch change
+is introduced. Broader FEAT-026 delivery remains unassessed.
 
 #### Human permission catalog content — installed vocabulary binding
 

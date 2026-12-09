@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Check selected mandatory skills' artifact references against the signed release
+  manifest and their entrypoint hashes against authenticated instruction bytes.
+  Reject conflicting file paths while retaining separate bundle and instruction
+  carrier identities; archive membership and runtime qualification remain open.
+
 - Check each selected support role's mandatory skill dependencies against signed
   typed definitions and its actual selected tool profiles. Preserve independent
   role closures and original signature checks; dependency requirements never
