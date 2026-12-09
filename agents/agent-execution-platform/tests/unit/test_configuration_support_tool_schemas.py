@@ -6,6 +6,7 @@ import threading
 
 import pytest
 
+from ai_support import configuration_schema_content as content_owner
 from ai_support import configuration_support_tool_schemas as owner
 from ai_support.configuration_support_role_bindings import (
     _SupportRoleBinding,
@@ -159,7 +160,7 @@ def test_offline_schema_profile(schema):
 )
 def test_snapshot_rejects_unsafe_values(value):
     with pytest.raises(ValueError, match=PREFIX):
-        owner._snapshot_support_tool_schemas(value, threading.Event())
+        owner._snapshot_schema_bytes(value, threading.Event(), prefix=owner._PREFIX)
 
 
 def test_snapshot_rejects_subclasses_without_calling_them():
@@ -173,7 +174,7 @@ def test_snapshot_rejects_subclasses_without_calling_them():
 
     for value in (HostileDict(), {"x": HostileBytes(b"{}")}):
         with pytest.raises(ValueError, match=PREFIX):
-            owner._snapshot_support_tool_schemas(value, threading.Event())
+            owner._snapshot_schema_bytes(value, threading.Event(), prefix=owner._PREFIX)
 
 
 @pytest.mark.parametrize(
@@ -191,11 +192,11 @@ def test_snapshot_exact_limits(count, size, accepted):
     raw = b"x" * size
     value = {str(i): raw for i in range(count)}
     if accepted:
-        snapshot = owner._snapshot_support_tool_schemas(value, threading.Event())
+        snapshot = owner._snapshot_schema_bytes(value, threading.Event(), prefix=owner._PREFIX)
         assert snapshot == value and snapshot is not value
     else:
         with pytest.raises(ValueError, match=PREFIX):
-            owner._snapshot_support_tool_schemas(value, threading.Event())
+            owner._snapshot_schema_bytes(value, threading.Event(), prefix=owner._PREFIX)
 
 
 @pytest.mark.parametrize("depth,accepted", [(32, True), (33, False)])
@@ -267,12 +268,12 @@ def test_cancellation_before_and_during_schema_check(monkeypatch):
     with pytest.raises(RuntimeError, match="^verification_cancelled$"):
         owner._check_support_tool_schemas(**args)
     args["cancel_event"].clear()
-    original = owner._schema_object
+    original = content_owner._schema_object
 
     def cancel(value):
         original(value)
         args["cancel_event"].set()
 
-    monkeypatch.setattr(owner, "_schema_object", cancel)
+    monkeypatch.setattr(content_owner, "_schema_object", cancel)
     with pytest.raises(RuntimeError, match="^verification_cancelled$"):
         owner._check_support_tool_schemas(**args)

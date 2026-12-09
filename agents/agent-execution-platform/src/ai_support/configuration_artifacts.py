@@ -34,6 +34,13 @@ from ai_support.configuration_human_permissions import (
     _check_human_permission_catalog,
     _HumanPermissionCatalog,
 )
+from ai_support.configuration_mcp_schemas import (
+    _PREFIX as _MCP_SCHEMA_PREFIX,
+)
+from ai_support.configuration_mcp_schemas import (
+    _check_mcp_schemas,
+    _McpSchemas,
+)
 from ai_support.configuration_model_artifacts import (
     ConfigurationModelArtifacts,
     _check_model_artifacts,
@@ -43,6 +50,7 @@ from ai_support.configuration_references import (
     ConfigurationReferences,
     _check_configuration_references,
 )
+from ai_support.configuration_schema_content import _snapshot_schema_bytes
 from ai_support.configuration_support_instruction_sources import (
     _capture_support_instruction_resources,
     _check_support_instruction_sources,
@@ -76,8 +84,10 @@ from ai_support.configuration_support_skill_requirements import (
     _SupportSkillRequirements,
 )
 from ai_support.configuration_support_tool_schemas import (
+    _PREFIX as _SUPPORT_SCHEMA_PREFIX,
+)
+from ai_support.configuration_support_tool_schemas import (
     _check_support_tool_schemas,
-    _snapshot_support_tool_schemas,
     _SupportToolSchemas,
 )
 from ai_support.configuration_workload_identity import (
@@ -138,6 +148,15 @@ class VerifiedConfigurationReferences:
     tenant_budget_policy: _TenantBudgetPolicyContent
     workload_identity: WorkloadIdentityDeclarations
     qualified_for_runtime: bool = False
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class VerifiedConfigurationMcpSchemas:
+    """Authenticated MCP schema content, never server or runtime admission."""
+
+    references: VerifiedConfigurationReferences
+    mcp_schemas: _McpSchemas
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -788,6 +807,70 @@ def verify_configuration_support_role_bindings(
     return VerifiedConfigurationSupportRoleBindings(instructions, bindings)
 
 
+def verify_configuration_mcp_schemas(
+    *,
+    raw_mcp_schema_bytes_by_artifact_id: dict[str, bytes],
+    raw_registry: bytes,
+    artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
+    raw_permission_catalog: bytes,
+    raw_tenant_budget_policy: bytes,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+) -> VerifiedConfigurationMcpSchemas:
+    """Authenticate selected MCP schema content after the original reference path."""
+    artifacts = _snapshot_schema_bytes(
+        raw_mcp_schema_bytes_by_artifact_id, cancel_event, prefix=_MCP_SCHEMA_PREFIX
+    )
+    references = verify_configuration_references(
+        raw_registry=raw_registry,
+        artifact_bytes_by_id=artifact_bytes_by_id,
+        workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
+        raw_permission_catalog=raw_permission_catalog,
+        raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_revision=raw_revision,
+        raw_payload=raw_payload,
+        configuration_trust_policy=configuration_trust_policy,
+        configuration_signer_identity=configuration_signer_identity,
+        configuration_public_key_pem=configuration_public_key_pem,
+        configuration_bundle_bytes=configuration_bundle_bytes,
+        expected_repository_binding_id=expected_repository_binding_id,
+        expected_environment_id=expected_environment_id,
+        expected_deployment_id=expected_deployment_id,
+        raw_manifest=raw_manifest,
+        release_signature=release_signature,
+        release_trust_policy=release_trust_policy,
+        release_public_key_pem=release_public_key_pem,
+        release_bundle_bytes=release_bundle_bytes,
+        packaging_catalog_bytes=packaging_catalog_bytes,
+        deployment_catalog_bytes=deployment_catalog_bytes,
+        cosign_executable=cosign_executable,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    schemas = _check_mcp_schemas(
+        artifacts=artifacts, references=references.references, cancel_event=cancel_event
+    )
+    _protected_key.check_cancelled(cancel_event)
+    return VerifiedConfigurationMcpSchemas(references, schemas)
+
+
 def verify_configuration_support_tool_schemas(
     *,
     raw_tool_schema_bytes_by_artifact_id: dict[str, bytes],
@@ -818,7 +901,9 @@ def verify_configuration_support_tool_schemas(
     cancel_event: threading.Event,
 ) -> VerifiedConfigurationSupportToolSchemas:
     """Verify selected input/output schemas after the original role-binding path."""
-    artifacts = _snapshot_support_tool_schemas(raw_tool_schema_bytes_by_artifact_id, cancel_event)
+    artifacts = _snapshot_schema_bytes(
+        raw_tool_schema_bytes_by_artifact_id, cancel_event, prefix=_SUPPORT_SCHEMA_PREFIX
+    )
     bindings = verify_configuration_support_role_bindings(
         raw_support_instruction_sources_by_path=raw_support_instruction_sources_by_path,
         raw_agent_catalog_sources_by_path=raw_agent_catalog_sources_by_path,

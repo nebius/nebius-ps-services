@@ -538,6 +538,13 @@ binds exact packaged vocabulary through the same authenticated facade. Its 105
 pure cases and 111 composition/regression cases pass; current permission grants
 and runtime qualification remain separate.
 
+`verify_configuration_mcp_schemas` adds exact selected MCP server configuration
+and tool input/output schema bytes to the original reference-verification path.
+It verifies signed digests and the same bounded closed offline Draft 2020-12
+profile used by model and support-tool schemas. Shared artifacts preserve each
+consuming edge and integration membership; metadata, executables, configuration
+instances and live MCP compatibility require separate qualification.
+
 The [agent-catalog source verifier](docs/development/configuration-agent-catalog-sources.md)
 composes the original signature paths with exact installed template, capability
 and conditionally required support-catalog bytes. It checks role identities and

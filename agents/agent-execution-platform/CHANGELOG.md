@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Authenticate selected MCP servers' configuration schemas and tools' input/output
+  schemas through the original configuration and release signatures. Check exact
+  canonical bytes with the shared bounded offline schema validator, preserving
+  integration membership and consuming edges without qualifying live servers.
+
 - Reject unresolved service-binding references from every configured model after
   the existing configuration reference checks. Retain exact immutable observations
   of each model's service without inferring endpoint, credential or runtime authority.

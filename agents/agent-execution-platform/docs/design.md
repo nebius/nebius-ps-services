@@ -12027,6 +12027,64 @@ The focused corpus passes 222 distinct cases, including 51 actual signed assembl
 cases. Thirty-two causal negative failures are retained. This establishes common
 reference integrity only, not complete configuration or runtime qualification.
 
+#### Selected MCP schema content
+
+The implemented verify_configuration_mcp_schemas is an original-input successor of the
+reference verifier, retaining its 23 explicit keyword-only arguments plus required
+raw_mcp_schema_bytes_by_artifact_id. Detach the bounded concrete byte map before
+calling that predecessor exactly once. Content interpretation follows both
+original signatures and every predecessor check; retain its actual result.
+
+Derive selected servers and tools from retained MCP integration membership.
+Each selected server has one configuration_schema edge; each selected tool has
+input_schema, output_schema and model_metadata declarations. Optional executable
+edges belong only to servers. Validate exact owners, fields, uniqueness and
+consistent digests. Existing per-integration membership is retained separately
+from deduplicated server/tool consuming edges. Limits are 30 profiles, 100 tools
+per profile, 500 unique tools, 30 selected servers, 3,090 membership triples,
+1,560 artifact edges and 1,030 schema-consuming edges. Original deployment and
+authentication checks remain authoritative; retained tuples do not expose every
+server deployment property. The original IntegrationProfile schema still requires
+at least one selected tool; content validation does not relax that contract.
+
+The raw key set must equal selected configuration/input/output schema artifact
+IDs exactly. Each schema declaration requires kind schema, blob semantics and
+its signed lowercase SHA256. Shared IDs are validated once, preserving every
+distinct consuming edge. Metadata and executable edges add no payload requirement.
+If their ID also occurs as a schema edge, that schema use alone is validated.
+No MCP selection, including REST/SMTP-only profiles, requires an empty map and
+preserves the predecessor's explicit unchecked integration IDs.
+
+For this new content boundary, select the same closed offline Draft 2020-12
+profile as model and support-tool schemas: strict canonical JSON with an object
+root, nested boolean schemas, resolved local schema-node references, and no IDs,
+anchors, dynamic/external references, unknown keywords or containment/reference
+cycles. Inspect all schema nodes, including unused definitions. Share one private
+byte/content implementation with support tools while preserving their public
+behavior and diagnostics; remove superseded private paths without aliases.
+
+Reuse the 200-entry, 1-MiB-per-artifact and 16-MiB-total bounds, exact nonempty
+UTF8 IDs of at most 512 characters without NUL, strict JSON depth 32 and 100,000
+nodes per payload, and 100,000 aggregate nodes across unique artifact IDs. Snapshot
+only concrete dictionaries and immutable concrete bytes. Records are frozen,
+slotted and representation-suppressed; runtime qualification is fixed false.
+Preserve cooperative cancellation and static reason codes. This verifies schema
+documents, not configuration instances, tool responses, live MCP compatibility,
+executables, metadata, effects or current endpoint/credential authority. Do not
+recompute tool_schema_digest; its aggregate serialization remains unspecified.
+
+Verification covers selected/shared/empty graphs, exact keys and bytes, bounds,
+signed semantic negatives, prior-error precedence, both original signatures,
+snapshot isolation, no additional I/O and cancellation. Dedicated synthetic
+schema artifacts leave the assembly's canonical schema artifact unchanged.
+The same seven complete modules pass 674 ordered cases and 2,022 passed phases
+in each source and ordinary noneditable application-wheel environment, with no
+skips or expected failures, 33 checked package origins and 95 stable installed
+distribution records. The wheel rebuilt from its sdist contains 397 package
+files matching source, except the exact generated version commit-attribution
+field. Shared support-tool behavior passes the same corpus. These are component
+checks only; no whole-slice, live-server or runtime acceptance follows.
+
 #### Common model-to-service reference integrity
 
 Every configured model's exact binding_id must resolve to a ServiceBinding in

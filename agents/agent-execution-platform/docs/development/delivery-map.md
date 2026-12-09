@@ -7,7 +7,7 @@ The [recovered projection](../planning/recovered-program.json) retains original 
 
 ## Coverage and proof boundaries
 
-- Documents: **635**, with **737,313** frozen structural units.
+- Documents: **635**, with **737,327** frozen structural units.
 - Derived documents bound by the enclosing validation result: **3**.
 - Original slices: **190**; recovered definitions: **180**; unavailable definitions: **10**.
 - Component evidence: **84** native contributions plus **1** separately unallocated delivered commit.
@@ -905,7 +905,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/task-permissions.json](../contracts/task-permissions.json) | current | mapped-at-unit-scope | 56 |
 | [contracts/tenancy.json](../contracts/tenancy.json) | current | mapped-at-unit-scope | 95 |
 | [contracts/ui/README.md](../contracts/ui/README.md) | historical | historical | 61 |
-| [design.md](../design.md) | mixed | mapped-at-document-scope | 3222 |
+| [design.md](../design.md) | mixed | mapped-at-document-scope | 3229 |
 | [development/admission-predicates.md](../development/admission-predicates.md) | mixed | mapped-at-document-scope | 40 |
 | [development/agent-authoring-options.md](../development/agent-authoring-options.md) | mixed | mapped-at-unit-scope | 22 |
 | [development/agent-configuration.md](../development/agent-configuration.md) | mixed | mapped-at-document-scope | 17 |
@@ -932,7 +932,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/configuration-evidence-retention.md](../development/configuration-evidence-retention.md) | mixed | mapped-at-unit-scope | 9 |
 | [development/configuration-provenance.md](../development/configuration-provenance.md) | mixed | mapped-at-document-scope | 24 |
 | [development/configuration-publication.md](../development/configuration-publication.md) | mixed | mapped-at-unit-scope | 26 |
-| [development/configuration-references.md](../development/configuration-references.md) | mixed | mapped-at-document-scope | 38 |
+| [development/configuration-references.md](../development/configuration-references.md) | mixed | mapped-at-document-scope | 45 |
 | [development/configuration-review-evidence.md](../development/configuration-review-evidence.md) | mixed | mapped-at-unit-scope | 11 |
 | [development/configuration-review.md](../development/configuration-review.md) | mixed | mapped-at-unit-scope | 24 |
 | [development/configuration-runtime-bindings.md](../development/configuration-runtime-bindings.md) | mixed | mapped-at-unit-scope | 8 |

@@ -174,6 +174,66 @@ version commit-attribution field. Both original native signatures, correctly
 re-signed invalid references and downstream composition were exercised. This
 establishes component behavior, not full configuration or runtime qualification.
 
+## Selected MCP schema content
+
+`verify_configuration_mcp_schemas` requires every original reference-verifier
+argument plus `raw_mcp_schema_bytes_by_artifact_id`. It captures that concrete
+dictionary of immutable bytes before calling the original verifier exactly once.
+Both original signatures and all existing reference and content checks must pass
+before the new schema stage. The result retains the actual predecessor under
+`references` and frozen content observations under `mcp_schemas`, with runtime
+qualification fixed false.
+
+The dictionary must contain exactly the artifact IDs selected by MCP servers'
+`configuration_schema` and tools' `input_schema` and `output_schema` edges. Each
+declaration must name a schema blob and match its signed lowercase SHA256. The
+same ID is hashed and parsed once while every consuming edge remains visible;
+identical bytes under distinct IDs count separately. Integration membership stays
+separate from deduplicated server/tool edges, including integrations sharing the
+same server and tools. Metadata and executable declarations require no payload
+here. If either also names a schema artifact, only that artifact's schema use is
+checked. No MCP selection, including REST/SMTP-only selection, requires an empty
+map and preserves the predecessor's explicitly unchecked native integration IDs.
+
+The shared private schema-content checker enforces at most 200 artifacts, 1 MiB
+per artifact, 16 MiB total, strict JSON depth 32 and 100,000 parsed nodes across
+distinct artifact IDs. IDs are exact nonempty UTF-8 strings of at most 512
+characters without NUL. It checks canonical JSON and the same closed offline
+Draft 2020-12 profile described below for model schemas: object roots, nested
+boolean schemas and local schema-node references, with all unused definitions
+inspected and no external references, IDs, anchors or cycles. The added stage
+does no retrieval or instance validation. Cancellation remains observable before
+capture, between verification stages, during content checking and before result
+publication; diagnostics contain no supplied content.
+
+Private graph validation preserves the original inventory limits: 30 integration
+profiles, 100 selected tools per profile, 500 unique tools, 30 servers, 3,090
+membership triples, 1,560 artifact declarations and 1,030 schema-consuming edges.
+It rejects duplicate edges, missing selected owners or fields, foreign owners and
+inconsistent declarations. Original schema and reference checks remain
+authoritative for transport, deployment, authentication and tool selection;
+for example, a selected MCP integration must still declare at least one tool.
+The retained tuples do not expose every deployment property. This stage does not
+derive an aggregate `tool_schema_digest`, qualify metadata or executables, check
+configuration instances or responses, or establish current endpoint, credential,
+effect or runtime authority.
+
+Focused verification uses dedicated synthetic schema artifacts, leaving the
+assembly's canonical schema artifact intact. Native cases compile source and
+independently sign both original inputs. They cover hosted and managed servers,
+anonymous authentication, shared artifacts and integrations, native-only and
+empty selection, signed invalid content, unsigned substitutions, prior failures,
+signature rejection, snapshot isolation, no added I/O and cancellation. These
+component checks do not qualify a live MCP server or the whole configuration.
+
+The same seven complete modules passed 674 ordered cases and 2,022
+setup/call/teardown outcomes in both source and ordinary noneditable application
+wheel environments, with no skips or expected failures. All 33 loaded package
+module origins were checked; input bytes and 95 installed distribution records
+stayed stable. The wheel rebuilt from its sdist contained 397 package files
+matching the reviewed source except the exact generated version commit-attribution
+field. The corpus includes the shared support-tool validator's regression cases.
+
 ## Installed human permission vocabulary
 
 The required `raw_permission_catalog` is concrete immutable bytes, at most 1 MiB.
