@@ -18420,7 +18420,7 @@
         "source": "docs/design.md"
       },
       "FEAT-033": {
-        "definition_sha256": "17963879ed4f16d4cb2094c598918d2cd77efe86e78ae85ac7c79913d67c223f",
+        "definition_sha256": "991b7d21a5f90368a215eedcc0cbe44ae2d2bb11bf667018888bd79baad65a7e",
         "first_packages": [],
         "locator": "#feat-033-task-permissions-and-sandboxing",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18428,7 +18428,7 @@
         "source": "docs/design.md"
       },
       "FEAT-034": {
-        "definition_sha256": "cfe7bab22bfd4a4fde2fdc6233eae96767797cbf0b2644c96f974946159d053d",
+        "definition_sha256": "84f3b077e4b100d3547635738cf9d8b69aa0745d4c2a4721c217907e2b27595d",
         "first_packages": [],
         "locator": "#feat-034-tenants-projects-and-execution-isolation",
         "original_definition_relation": "no-retained-direct-definition",
@@ -118022,7 +118022,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "fe4e018e2adf66ad7e9382fe741994d64e2e3a5764a3cdef70ad1f1eebf30982",
+      "sha256": "78a1bcaa0a57662d66b4429c791caaab88f40ba2e8d1bd60651d4e28e6b9d419",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118034,8 +118034,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3278,
-      "unit_manifest_sha256": "68ae2ada6b1765508f1152a8082aff0ce255bc6b6140d087948d6104f2db8588"
+      "unit_count": 3284,
+      "unit_manifest_sha256": "735d46776165d35d61e76ee96a0b2e8d34b88de79b8fecd78d64b02c64478c0f"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -118349,6 +118349,36 @@
       "slices": [],
       "unit_count": 11,
       "unit_manifest_sha256": "6a3a79f139702dcbeb77210c4a64650b62069dd7bf8183d715251efc62a9f667"
+    },
+    "docs/development/budget-conservation.md": {
+      "authority": "mixed",
+      "binding": "frozen",
+      "criteria": [],
+      "features": [
+        "FEAT-004",
+        "FEAT-026",
+        "FEAT-034"
+      ],
+      "gaps": [
+        "unit-d1e0f4cdb10089ce"
+      ],
+      "packages": [
+        "W-01"
+      ],
+      "rationale": "Pure supplied-state conservation and policy-revision projection; authoritative global capacity, current accounting, transfers and admission remain open.",
+      "requirements": [
+        "REQ-004",
+        "REQ-026",
+        "REQ-034"
+      ],
+      "role": "implementation-operations-evidence",
+      "semantic_status": "mapped-at-unit-scope",
+      "sha256": "f94b0b505830582c8277ec55bf1634dbd39ab1bf3b75ac8d631ea054c92d3baa",
+      "slices": [
+        "SLICE-172"
+      ],
+      "unit_count": 13,
+      "unit_manifest_sha256": "3ac9663ac621042a24b1d30475b75cfa76cc540c625ed0ae445986f8cb8fe15a"
     },
     "docs/development/case-application.md": {
       "authority": "mixed",
@@ -119182,10 +119212,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "a7a941828eb54a65d4ea2dc3448da54d8a2e520667f88fe82ceb172d94ac07a1",
+      "sha256": "bb27d18d1b1118fbf2bd4434dd6c21d4ed428e1479763afea152ef0822ab68f3",
       "slices": [],
-      "unit_count": 169,
-      "unit_manifest_sha256": "fcb61cfdc541de44295fcdc2634ce4de69e06d3c9e6e8b1c9bf9300f5badde02"
+      "unit_count": 172,
+      "unit_manifest_sha256": "2d625f148f2adb8a241db633fb1f885d85f37733d15609e1337b768f369f3916"
     },
     "docs/development/custom-access-roles.md": {
       "authority": "mixed",
@@ -121759,12 +121789,12 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "7f9702ee6048ebbbdadcfb9b50f79907193bb44adb12486d11dbf0080181d767",
+      "sha256": "34f747d4a45c3402b03da5899b6e25bfa88847af2635591f69104fefa4120bdb",
       "slices": [
         "SLICE-172"
       ],
-      "unit_count": 8,
-      "unit_manifest_sha256": "07f70eb11dc8ab99ad52f84010e388e4ead11d623c61b556f359439a40896ddb"
+      "unit_count": 9,
+      "unit_manifest_sha256": "e8917c5186eddf7feabbb1e2d23e2accbc0fd272bf082b262896873dc69ae5e9"
     },
     "docs/development/tenant-group-commands.md": {
       "authority": "mixed",
@@ -122949,8 +122979,8 @@
       "readiness": 23,
       "requirements": 46
     },
-    "documents": 638,
-    "frozen_structural_units": 737466,
+    "documents": 639,
+    "frozen_structural_units": 737489,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -122973,7 +123003,7 @@
       "historical-planning-projection": 1,
       "historical-preview-validation": 2,
       "historical-provenance-index": 1,
-      "implementation-operations-evidence": 144,
+      "implementation-operations-evidence": 145,
       "machine-contract": 22,
       "mixed-provider-profile": 1,
       "navigation": 2,
@@ -122988,8 +123018,8 @@
       "synthetic-contract-fixtures": 27,
       "system-architecture": 1
     },
-    "unit_routed_documents": 177,
-    "unit_routed_structural_units": 119214,
+    "unit_routed_documents": 178,
+    "unit_routed_structural_units": 119228,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -358775,6 +358805,316 @@
       ],
       "source_sha256": "1b5be106d4ea4a72054d345da8ca9b9edcac209ccb0f87f82e5fed25ea42217a"
     },
+    "docs/development/budget-conservation.md": {
+      "routes": [
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Guide navigation.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#tenant-allocation-conservation-projection/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Pure detached proposal with no publication, reservation or runtime permission.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#tenant-allocation-conservation-projection/block-2"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Guide navigation.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#declared-snapshot/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Bounded declared tenant and disjoint liability composition; arithmetic does not authenticate completeness.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#declared-snapshot/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Bounded declared tenant and disjoint liability composition; arithmetic does not authenticate completeness.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#declared-snapshot/block-3"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Bounded declared tenant and disjoint liability composition; arithmetic does not authenticate completeness.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#declared-snapshot/block-4"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Guide navigation.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#one-policy-transition/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Stable identity and exact revision preserve every liability; unsupported domain reductions remain refused.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#one-policy-transition/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Stable identity and exact revision preserve every liability; unsupported domain reductions remain refused.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#one-policy-transition/block-3"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Guide navigation.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#authority-and-evidence-boundary/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "future-work",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Protected global source, complete accounting, current CAS and transfer owners remain required.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#authority-and-evidence-boundary/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Existing accounting is unconverted and current authority stays closed; no whole-criterion acceptance.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#authority-and-evidence-boundary/block-3"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Pure component checks do not qualify concurrent publication, current allocation, TEN-08 or any full slice.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#authority-and-evidence-boundary/block-4"
+        }
+      ],
+      "source_sha256": "f94b0b505830582c8277ec55bf1634dbd39ab1bf3b75ac8d631ea054c92d3baa"
+    },
     "docs/development/case-audiences.md": {
       "routes": [
         {
@@ -387133,9 +387473,34 @@
             "REQ-034"
           ],
           "selector": "#verification/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Separate pure projection checks declared conservation without authenticating state or converting existing accounting.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#verification/block-3"
         }
       ],
-      "source_sha256": "7f9702ee6048ebbbdadcfb9b50f79907193bb44adb12486d11dbf0080181d767"
+      "source_sha256": "34f747d4a45c3402b03da5899b6e25bfa88847af2635591f69104fefa4120bdb"
     },
     "docs/development/tenant-group-commands.md": {
       "routes": [

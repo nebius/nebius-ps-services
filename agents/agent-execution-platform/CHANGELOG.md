@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Project one tenant-budget revision over a bounded declared accounting snapshot.
+  Check shared global and domain capacity, preserve settled/held/unknown charges,
+  and reject policy renaming, window changes and unsupported domain reductions.
+  This pure proposal does not publish allocation or grant spending authority.
+
 - Import desired configuration through the live original database owner with
   authenticated signed inputs, reviewed ancestry and actual acquired coordination.
   Bind initial generation to the retained installation and atomically update import

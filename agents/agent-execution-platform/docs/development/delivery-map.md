@@ -7,13 +7,13 @@ The [recovered projection](../planning/recovered-program.json) retains original 
 
 ## Coverage and proof boundaries
 
-- Documents: **638**, with **737,466** frozen structural units.
+- Documents: **639**, with **737,489** frozen structural units.
 - Derived documents bound by the enclosing validation result: **3**.
 - Original slices: **190**; recovered definitions: **180**; unavailable definitions: **10**.
 - Component evidence: **84** native contributions plus **1** separately unallocated delivered commit.
 - New full-slice acceptance credit from this map: **0**. Current product acceptance is **not reverified**.
 - Open accounting and qualification gaps: **109**; see their owners and actions below.
-- Reviewed structural routing: **177** documents / **119,214** units; **11** explicitly unresolved routes.
+- Reviewed structural routing: **178** documents / **119,228** units; **11** explicitly unresolved routes.
 
 The inherited 12/190 checkpoint is historical and not freshly reverified. The recovered migration has ten whole-slice records; later SLICE-006/021 context must not be fabricated from task admissions.
 
@@ -267,7 +267,7 @@ or establish per-clause completion-check equivalence.
 | [REQ-001](../requirements.md#req-001-administrator-capabilities-and-connections) / FEAT-001 | 28 | W-01 | Q-ADMIN-CONNECTIONS | 5 |
 | [REQ-002](../requirements.md#req-002-agent-execution-and-skills) / FEAT-002 | 42 | W-04 | Q-AGENT-RUNTIME, Q-QUALITY | 8 |
 | [REQ-003](../requirements.md#req-003-agent-feature-and-context-engineering-roadmap) / FEAT-003 | 11 | W-04 | Q-AGENT-RUNTIME, Q-CONTEXT | 6 |
-| [REQ-004](../requirements.md#req-004-agent-resource-management-and-self-monitoring) / FEAT-004 | 45 | W-04 | Q-RESOURCE-SAFETY | 5 |
+| [REQ-004](../requirements.md#req-004-agent-resource-management-and-self-monitoring) / FEAT-004 | 46 | W-04 | Q-RESOURCE-SAFETY | 5 |
 | [REQ-005](../requirements.md#req-005-built-in-specialist-agents-and-independent-model-bindings) / FEAT-005 | 105 | W-04 | Q-AGENT-RUNTIME, Q-QUALITY, Q-SPECIALIST-AGENTS | 13 |
 | [REQ-006](../requirements.md#req-006-cache-and-redis) / FEAT-006 | 14 | W-07 | Q-CACHE | 1 |
 | [REQ-007](../requirements.md#req-007-capability-registration-and-configuration) / FEAT-007 | 37 | W-01 | Q-CAPABILITIES | 5 |
@@ -289,7 +289,7 @@ or establish per-clause completion-check equivalence.
 | [REQ-023](../requirements.md#req-023-observability-runbooks) / FEAT-023 | 18 | W-08 | Q-OBSERVABILITY, Q-RESOURCE-SAFETY | 10 |
 | [REQ-024](../requirements.md#req-024-observability) / FEAT-024 | 29 | W-01 | Q-OBSERVABILITY | 5 |
 | [REQ-025](../requirements.md#req-025-operations-ha-and-recovery) / FEAT-025 | 37 | W-08 | Q-WORKFLOW, Q-HA, Q-RELEASE | 11 |
-| [REQ-026](../requirements.md#req-026-packaging-configuration-and-deployment) / FEAT-026 | 90 | W-01 | Q-RELEASE | 7 |
+| [REQ-026](../requirements.md#req-026-packaging-configuration-and-deployment) / FEAT-026 | 91 | W-01 | Q-RELEASE | 7 |
 | [REQ-027](../requirements.md#req-027-integrated-aep-and-asa) / FEAT-027 | 61 | W-04 | Q-AEP-PLATFORM | 5 |
 | [REQ-028](../requirements.md#req-028-prompt-prefix-caching-and-model-selection-controls) / FEAT-028 | 21 | W-04 | Q-CONTEXT, Q-PROMPT-CACHE | 7 |
 | [REQ-029](../requirements.md#req-029-governed-public-web-research) / FEAT-029 | 22 | W-04 | Q-PUBLIC-WEB, Q-PUBLIC-WEB-RESEARCH | 5 |
@@ -297,7 +297,7 @@ or establish per-clause completion-check equivalence.
 | [REQ-031](../requirements.md#req-031-openai-agents-sdk-integration) / FEAT-031 | 24 | W-04 | Q-AGENT-RUNTIME, Q-CONTEXT | 6 |
 | [REQ-032](../requirements.md#req-032-security-and-governance) / FEAT-032 | 42 | W-06 | Q-TASK-ACCESS, Q-PROJECT-ISOLATION | 17 |
 | [REQ-033](../requirements.md#req-033-task-permissions-and-sandboxing) / FEAT-033 | 50 | W-06 | Q-TASK-ACCESS | 4 |
-| [REQ-034](../requirements.md#req-034-tenants-projects-and-execution-isolation) / FEAT-034 | 37 | W-01 | Q-PROJECT-ISOLATION | 13 |
+| [REQ-034](../requirements.md#req-034-tenants-projects-and-execution-isolation) / FEAT-034 | 38 | W-01 | Q-PROJECT-ISOLATION | 13 |
 | [REQ-035](../requirements.md#req-035-troubleshooting-method-routing-and-specialist-roles) / FEAT-035 | 56 | W-04 | Q-QUALITY | 1 |
 | [REQ-036](../requirements.md#req-036-web-ui-and-agent-workspace) / FEAT-036 | 59 | W-06 | Q-API, Q-HUMAN-ACCESS, Q-WEB-UI | 20 |
 | [REQ-037](../requirements.md#req-037-workflows-and-effects) / FEAT-037 | 41 | W-02 | Q-WORKFLOW, Q-TEMPORAL-AUTH | 6 |
@@ -906,7 +906,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/task-permissions.json](../contracts/task-permissions.json) | current | mapped-at-unit-scope | 56 |
 | [contracts/tenancy.json](../contracts/tenancy.json) | current | mapped-at-unit-scope | 95 |
 | [contracts/ui/README.md](../contracts/ui/README.md) | historical | historical | 61 |
-| [design.md](../design.md) | mixed | mapped-at-document-scope | 3278 |
+| [design.md](../design.md) | mixed | mapped-at-document-scope | 3284 |
 | [development/admission-predicates.md](../development/admission-predicates.md) | mixed | mapped-at-document-scope | 40 |
 | [development/agent-authoring-options.md](../development/agent-authoring-options.md) | mixed | mapped-at-unit-scope | 22 |
 | [development/agent-configuration.md](../development/agent-configuration.md) | mixed | mapped-at-document-scope | 17 |
@@ -917,6 +917,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/agent-validation-ui.md](../development/agent-validation-ui.md) | mixed | mapped-at-unit-scope | 8 |
 | [development/authoring-contracts.md](../development/authoring-contracts.md) | mixed | mapped-at-document-scope | 7 |
 | [development/browser-session-idle.md](../development/browser-session-idle.md) | mixed | mapped-at-document-scope | 11 |
+| [development/budget-conservation.md](../development/budget-conservation.md) | mixed | mapped-at-unit-scope | 13 |
 | [development/case-application.md](../development/case-application.md) | mixed | mapped-at-document-scope | 26 |
 | [development/case-audiences.md](../development/case-audiences.md) | mixed | mapped-at-unit-scope | 14 |
 | [development/case-cancellation.md](../development/case-cancellation.md) | mixed | mapped-at-unit-scope | 15 |
@@ -949,7 +950,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/connection-reservations-ui.md](../development/connection-reservations-ui.md) | mixed | mapped-at-unit-scope | 16 |
 | [development/controlled-model-qualification.md](../development/controlled-model-qualification.md) | mixed | mapped-at-unit-scope | 7 |
 | [development/credential-connections.md](../development/credential-connections.md) | mixed | mapped-at-unit-scope | 14 |
-| [development/current-status.md](../development/current-status.md) | mixed | mapped-at-document-scope | 169 |
+| [development/current-status.md](../development/current-status.md) | mixed | mapped-at-document-scope | 172 |
 | [development/custom-access-roles.md](../development/custom-access-roles.md) | mixed | mapped-at-unit-scope | 15 |
 | [development/delivery-map.md](../development/delivery-map.md) | derived | derived | snapshot |
 | [development/deployment-coordination.md](../development/deployment-coordination.md) | mixed | mapped-at-document-scope | 14 |
@@ -1040,7 +1041,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/task-graphs.md](../development/task-graphs.md) | mixed | mapped-at-document-scope | 18 |
 | [development/task-permissions.md](../development/task-permissions.md) | mixed | mapped-at-document-scope | 44 |
 | [development/tenancy-isolation.md](../development/tenancy-isolation.md) | mixed | mapped-at-document-scope | 22 |
-| [development/tenant-budget-content.md](../development/tenant-budget-content.md) | mixed | mapped-at-unit-scope | 8 |
+| [development/tenant-budget-content.md](../development/tenant-budget-content.md) | mixed | mapped-at-unit-scope | 9 |
 | [development/tenant-group-commands.md](../development/tenant-group-commands.md) | mixed | mapped-at-unit-scope | 12 |
 | [development/tenant-group-membership.md](../development/tenant-group-membership.md) | mixed | mapped-at-document-scope | 16 |
 | [development/tenant-membership-ui.md](../development/tenant-membership-ui.md) | mixed | mapped-at-unit-scope | 25 |

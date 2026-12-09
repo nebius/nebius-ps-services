@@ -16234,7 +16234,7 @@ The deadline uses [Python asyncio.timeout](https://docs.python.org/3.12/library/
 <!-- /FEATURE: FEAT-033 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-034 reqs=REQ-034 status=ready delivery=unassessed priority=P0 version=6 -->
+<!-- FEATURE: FEAT-034 reqs=REQ-034 status=ready delivery=unassessed priority=P0 version=8 -->
 ### FEAT-034: Tenants, projects and execution isolation
 
 #### Requirements Covered
@@ -16402,6 +16402,53 @@ runtime lock. This installed smoke does not execute the HTTP/database workflow.
 Scoped lint, formatting and independent code/security review pass. The local
 transaction evidence does not qualify readiness, running-task termination,
 distributed enforcement, aggregate quotas or full W-02-C7/TEN acceptance.
+
+#### Bounded allocation conservation projection
+
+Implement a pure prerequisite for the protected allocation publisher. One
+canonical snapshot declares deployment/window identity, revision, finite global
+limits, at most 256 tenant policies and at most 4,096 disjoint obligations. Each
+obligation has a globally unique ID, one tenant/window/domain, an explicit
+settled, held or unknown state, and all six exact integer dimension quantities.
+Reject orphaned or duplicate obligations, incomplete dimensions, wrong scope,
+non-application execution charges and any global, tenant or domain overcommit.
+Reuse TenantBudgetPolicy schema and semantic validation. Concrete input bytes
+are bounded to 1 MiB, JSON to depth 32 and 100,000 nodes, identifiers to 512
+Unicode code points, and integers to the inclusive safe range through 2^53-1.
+
+The one projection replaces or introduces one tenant policy in that same
+window. New policies start at revision 1; successors preserve policy/tenant
+identity and advance by exactly one. Exact current policy replay is inert.
+All other policies and every liability remain unchanged; the caller cannot
+replace usage, rename the policy, reset a window or change global limits.
+Domain reductions refuse until a genuine donor-fence/reduction-acknowledgment
+owner exists. Increases must fit conserved tenant/global capacity. No existing
+C10 counters or physical occupancy records are converted: their conservative
+charges cannot be split into disjoint entries without their own reconciliation.
+
+A detached immutable projection is not a reservation, current head, signed
+artifact or permission. Supplied snapshots cannot prove authoritative
+completeness or provenance. The later publisher must authenticate the global
+ceiling and tenant policy, read complete durable accounting under current
+locks/CAS, fence stale revisions and own transfers. Current configuration
+issuance, dispatch and activation remain closed. This component adds no public
+route, database migration, current-allocation producer or runtime grant.
+
+Validate composition and boundary failures, deterministic immutable output,
+replay, revision conflicts, unknown/held retention and conservative transfer
+refusal from source and an ordinary installed package. Pure local checks do not
+qualify concurrent publication, domain admission, TEN-08 or a full delivery slice.
+
+The pure allocation projection is implemented and passes the same 152 selected
+cases from source and an ordinary sdist-built wheel: 143 new projection cases and
+nine existing tenant-budget compilation cases. Both modes retain 456 successful
+phases, eight checked import origins, 95 dependency identities and 1,418 unchanged
+guarded inputs. All 406 installed application files match the verified archive;
+source differs only in generated commit attribution. Bounds include an input just
+under 1 MiB whose proposed expansion is refused, and repeat projection/replay on a
+large retained-obligation set.
+No database, concurrent allocation publisher, transfer, current source or runtime
+admission is qualified by this pure component. TEN-08 and full delivery remain open.
 
 <!-- /FEATURE: FEAT-034 -->
 

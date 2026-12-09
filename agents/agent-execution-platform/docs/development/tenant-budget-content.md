@@ -40,3 +40,8 @@ remain in the verification set. Native tests use independently signed original
 configuration and release bytes, including re-signed invalid budgets, wrong
 trust and tampering. Run those with the pinned `AEP_COSIGN_EXECUTABLE` and OS
 network denial. Local cryptographic proof does not qualify deployed accounting.
+
+The separate [conservation projection](budget-conservation.md) composes supplied
+tenant policies and retained liabilities against a declared global ceiling. Its
+arithmetic does not authenticate that snapshot, publish a current allocation or
+convert existing C10/physical occupancy accounting.

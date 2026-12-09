@@ -5,6 +5,22 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
+## Tenant allocation conservation projection — 2026-12-09
+
+The pure [allocation projection](budget-conservation.md) checks a declared global
+ceiling, tenant/domain allocations and disjoint settled, held and unknown charges.
+One policy revision retains all obligations and other tenants; unsupported domain
+reductions, identity changes, stale revisions and overcommit refuse. Both source
+and the ordinary installed wheel pass the same 152 selected cases, including 143
+new component cases, with exact input, dependency and import checks. All 406
+installed application files match the verified wheel.
+
+This is arithmetic over supplied state, not authoritative allocation publication.
+The global ceiling producer, complete current-accounting reader, durable current
+head and transfer acknowledgments remain unfinished. Existing C10 and physical
+occupancy charges are not converted or reset; configuration issuance, dispatch
+and activation remain closed. No TEN-08 or whole-slice acceptance is awarded.
+
 ## Original-owned desired import — 2026-12-09
 
 The private [desired importer](configuration-import.md) now composes signed

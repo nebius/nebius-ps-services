@@ -648,6 +648,11 @@ deployment identity, and reuses the existing allocation checks. Its 404 focused
 and 203 native-enabled cases pass, including 14 new signed-budget cases. Current
 budget allocation, reservation accounting and runtime admission remain separate.
 
+The [allocation conservation projection](docs/development/budget-conservation.md)
+checks shared global ceilings and declared retained liabilities across tenants.
+One policy revision preserves all charges and refuses unsupported domain reductions.
+Its immutable proposal grants no current allocation or spending authority.
+
 The [runtime-content compiler](docs/development/runtime-content-templates.md)
 renders a fixed C-21 template with explicit image and resource bindings. Its 208
 focused cases and installed-package CLI smoke pass; the output remains unqualified
