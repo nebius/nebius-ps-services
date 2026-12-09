@@ -20,6 +20,7 @@ from psycopg.pq import TransactionStatus
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from starlette.exceptions import HTTPException
+from tests.integration.backend import test_artifact_destinations as destinations
 from tests.integration.backend import test_configuration_evidence as c10
 from tests.integration.backend import test_native_profile_disablement as disablement
 from tests.integration.backend import test_native_profiles as profiles
@@ -42,13 +43,15 @@ protocol = profiles.protocol
 def scenario(protocol, tmp_path, monkeypatch, request):
     kind = getattr(request, "param", "native_integration_profile")
     reserved = None
-    if kind == "repository_binding":
-        reserved = repositories.reserve(
+    if kind in {"repository_binding", "artifact_destination"}:
+        resource = repositories if kind == "repository_binding" else destinations
+        reserved = resource.reserve(
             protocol, environment_id="production", identity_id=None, auth_profile="none"
         )
-        config = repositories.configuration(reserved)
-        protocol.base = f"/v1/tenants/{protocol.tenant}/projects/{protocol.project}/repositories"
-        created = repositories.create(protocol, config)
+        config = resource.configuration(reserved)
+        collection = "repositories" if kind == "repository_binding" else "artifact-destinations"
+        protocol.base = f"/v1/tenants/{protocol.tenant}/projects/{protocol.project}/{collection}"
+        created = resource.create(protocol, config)
     else:
         config = profiles.configuration(environment_id="production")
         created = profiles.create(protocol, config)
@@ -63,7 +66,11 @@ def scenario(protocol, tmp_path, monkeypatch, request):
             "environment_id": record["environment_id"],
             "resource_kind": kind,
             "resource_id": record[
-                "repository_id" if kind == "repository_binding" else "profile_id"
+                {
+                    "repository_binding": "repository_id",
+                    "artifact_destination": "destination_id",
+                    "native_integration_profile": "profile_id",
+                }[kind]
             ],
             "revision": record["revision"],
             "configuration_digest": record["configuration_digest"],
@@ -174,17 +181,34 @@ def snapshot(protocol):
 
 
 @pytest.mark.parametrize(
-    "scenario", ["native_integration_profile", "repository_binding"], indirect=True
+    "scenario",
+    ["native_integration_profile", "repository_binding", "artifact_destination"],
+    indirect=True,
 )
 def test_actual_signed_project_approval_historical_pin_and_detached_storage(protocol, scenario):
-    if scenario.kind == "repository_binding":
-        successor = repositories.revise(
+    if scenario.kind in {"repository_binding", "artifact_destination"}:
+        resource = repositories if scenario.kind == "repository_binding" else destinations
+        change = (
+            {"allowed_refs": ["refs/heads/review"]}
+            if scenario.kind == "repository_binding"
+            else {"visibility": "public", "conflict_control": "server_immutable"}
+        )
+        successor = resource.revise(
             protocol,
             scenario.original,
-            {**scenario.native["configuration"], "allowed_refs": ["refs/heads/review"]},
+            {**scenario.native["configuration"], **change},
         )
         assert successor.status_code == 200
-        assert repositories.disconnect(protocol, scenario.connection).status_code == 202
+        assert resource.disconnect(protocol, scenario.connection).status_code == 202
+        if scenario.kind == "artifact_destination":
+            assert all(
+                successor.json()[field] is None
+                for field in (
+                    "conflict_evidence_ref",
+                    "publisher_ownership_evidence_ref",
+                    "configuration_review_evidence_ref",
+                )
+            )
     else:
         successor = profiles.revise(
             protocol,
@@ -239,7 +263,9 @@ def test_actual_signed_project_approval_historical_pin_and_detached_storage(prot
 @pytest.mark.parametrize("role", ["integration-administrator", "credential-administrator"])
 @pytest.mark.parametrize("replay", [False, True])
 @pytest.mark.parametrize(
-    "scenario", ["native_integration_profile", "repository_binding"], indirect=True
+    "scenario",
+    ["native_integration_profile", "repository_binding", "artifact_destination"],
+    indirect=True,
 )
 def test_new_and_replayed_evidence_require_both_current_grants(protocol, scenario, role, replay):
     if replay:
@@ -424,7 +450,9 @@ def test_cancellation_after_provider_observation_never_inserts(protocol, scenari
 
 @pytest.mark.parametrize("case", ["revision", "configuration", "resource"])
 @pytest.mark.parametrize(
-    "scenario", ["native_integration_profile", "repository_binding"], indirect=True
+    "scenario",
+    ["native_integration_profile", "repository_binding", "artifact_destination"],
+    indirect=True,
 )
 def test_signed_approved_false_native_membership_is_rejected(protocol, scenario, case):
     profile = strict_json(scenario.args["assembly_inputs"]["raw_payload"])
@@ -436,6 +464,8 @@ def test_signed_approved_false_native_membership_is_rejected(protocol, scenario,
     else:
         if scenario.kind == "repository_binding":
             native["configuration"]["allowed_refs"] = ["refs/heads/forged"]
+        elif scenario.kind == "artifact_destination":
+            native["configuration"]["visibility"] = "public"
         else:
             native["configuration"]["deadline_seconds"] += 1
         native["binding"]["configuration_digest"] = owner._sha(

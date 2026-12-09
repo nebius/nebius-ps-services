@@ -284,7 +284,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/git-repositories-and-artifact-registries.md",
       "active": "contracts/behavior/git-repositories-and-artifact-registries.md",
       "source_sha256": "256f9246242c4a7af1d1445659125f3da1b10af28af61fb01f6365d9175b0957",
-      "active_sha256": "5c7f4b2c43e8f02f2396c4b608b091ea3aa1b897653d6c60a8b4d6cba4725ab0"
+      "active_sha256": "c0b3384fd3376b654c5146352386ff34470f07d71f462992fcce03716d19794e"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/security-and-governance.md",
@@ -608,7 +608,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/domain.schema.json",
       "active": "contracts/schemas/domain.schema.json",
       "source_sha256": "6f191d54137dbf830847f32504e93b8f5f7899993c35f270c4508cb1d1e15c81",
-      "active_sha256": "9b3ceb8650a165194dd2280ead80ac3c10f4eed33a9958ee3bcdf2e15c30b8e3"
+      "active_sha256": "06564d6ceac97cdd4f65ad91f81e94cfcb8974f78884c5c1e91f1d376fc35dc4"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/observability.schema.json",
@@ -698,7 +698,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/native-delivery.json",
       "active": "contracts/fixtures/native-delivery.json",
       "source_sha256": "f5af5ee37196a808a56c35a634f06f1ce9fde533dca0e55fca6697e81543fc24",
-      "active_sha256": "83d64c24a1c8169eac85bcd9de90b0ed366fdce97694fd099420762f413c5c84"
+      "active_sha256": "35da473fe04fe66e498bb465385d7a00d0ca343f212605592759e6f94d1ab308"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/memory.json",
@@ -1430,7 +1430,7 @@
     {
       "active": "contracts/delivery-map.json",
       "origin": "Current delivery accounting and validation; historical planning and runtime acceptance remain distinct.",
-      "active_sha256": "fb684cb865c47fc02804e7a41f92ffeda28e87110aa840536081bc4c887ed4ac"
+      "active_sha256": "db99d99e0374b4710e0af8db864169773ecee85cc0e069940a1b82ce48700a14"
     },
     {
       "active": "contracts/schemas/delivery-map.schema.json",
@@ -1495,7 +1495,7 @@
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/fixture-registry.json",
-        "sha256": "535c5c2c2e305303af1f5d8e3ff19ed8f45f29177651ab739afbc3fd7e48b499"
+        "sha256": "1f30d6da003249d43937893bff8fe34678300735d1311815637acd6c038b5ced"
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/predicates/__init__.py",
@@ -1651,7 +1651,7 @@
       },
       {
         "project_relative": "tools/design-validation/tests/unit/test_validation.py",
-        "sha256": "a459159a912512319962cb799818ceed7f6a7204fab82938d08ff2320bff9be4"
+        "sha256": "659204cd24aab4a37844e1c59031922de7cf86df536ccb7020ebc74744396d98"
       },
       {
         "project_relative": "tools/design-validation/uv.lock",
@@ -1665,6 +1665,6 @@
   },
   "canonical_pair": {
     "docs/requirements.md": "4f69f3a3dca3b2d846ea4d38bb8c1dd559de6afed5dc85e0edf2b9ae03bc5f63",
-    "docs/design.md": "8467767e0ab97521a1effb4631a049e8580257d7dc18b6b88570916902cedf7b"
+    "docs/design.md": "c82751aa11774377e26836179e28d5188abb98cc02f4188f2c12518fbba259fe"
   }
 }

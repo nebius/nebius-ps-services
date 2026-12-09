@@ -200,13 +200,13 @@ def describe_migration_wheel(captured: CapturedMigrationWheel, wheel_artifact_id
             "format": "aep.application-migrations.v1",
             "domain": "application_db",
             "predecessor": "absent",
-            "target_version": 58,
+            "target_version": 59,
             "runner": "aep.application-schema.v1",
             "wheel": {"artifact_id": wheel_artifact_id, "sha256": captured.wheel_sha256},
             "runtime_lock_sha256": _digest(contents[RUNTIME_LOCK]),
             "files": list(records.values()),
             "units": units,
-            "postconditions_version": 8,
+            "postconditions_version": 9,
         }
     )
     if len(result) > MANIFEST_LIMIT:

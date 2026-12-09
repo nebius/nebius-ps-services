@@ -15502,7 +15502,7 @@
         "source": "docs/contracts/schemas/domain.schema.json"
       },
       "NativeResourceReviewDeclaration": {
-        "definition_sha256": "ffe8914ca0e22a8877fc661377fd6768775f6c915e003c1e7748d1fd069b617c",
+        "definition_sha256": "e05ce86096d3d0034ef8b135264a851ca716385e9f894a45eac8ca4f65f9a97a",
         "first_packages": [],
         "locator": "/$defs/NativeResourceReviewDeclaration",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18252,7 +18252,7 @@
         "source": "docs/design.md"
       },
       "FEAT-011": {
-        "definition_sha256": "fe32c59787f4a4b01669a62481954f1c41aa09c1b1b25734c4570eb461b50915",
+        "definition_sha256": "3ccf5fe272c9c42b38806d4c0e3fb0d8a96ec32341b32e1e564d8231cc74f4d4",
         "first_packages": [],
         "locator": "#feat-011-corporate-sso-administrator-guide",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18260,7 +18260,7 @@
         "source": "docs/design.md"
       },
       "FEAT-012": {
-        "definition_sha256": "f53a0dc87798d475050784fc99d9e1799d1f29fb0ef1809d5f816b1334775dc5",
+        "definition_sha256": "1db92c9e1826fe8da7c6acad6bd67499f606f73c3cdecd1447037fd818d169ec",
         "first_packages": [],
         "locator": "#feat-012-git-repositories-builds-and-artifact-publication",
         "original_definition_relation": "no-retained-direct-definition",
@@ -38805,6 +38805,78 @@
         "original_primary_slices": [],
         "source": "docs/contracts/fixtures/native-delivery.json"
       },
+      "docs/contracts/fixtures/native-delivery.json#/schemas:artifact-review-embedded-environment": {
+        "definition_sha256": "41ecba931071088f2bb9b522fddf7535c3ae81c3878f61a8de1f5c036822aba9",
+        "first_packages": [],
+        "locator": "/schemas/67",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/native-delivery.json"
+      },
+      "docs/contracts/fixtures/native-delivery.json#/schemas:artifact-review-forged-evidence": {
+        "definition_sha256": "de3bc91e20d51d904dbd15fd28d95e9993c0aee5db9d81680e5223efa9326884",
+        "first_packages": [],
+        "locator": "/schemas/68",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/native-delivery.json"
+      },
+      "docs/contracts/fixtures/native-delivery.json#/schemas:artifact-review-helm-chart": {
+        "definition_sha256": "da814a387822cf264c64f53cef20f4e1a68284b9f0ace4c7943a4f2a0d0035ea",
+        "first_packages": [],
+        "locator": "/schemas/64",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/native-delivery.json"
+      },
+      "docs/contracts/fixtures/native-delivery.json#/schemas:artifact-review-missing-intent": {
+        "definition_sha256": "2941819f92cdb1653b7a305aa308c73da951271970e00f15644746ec0b975876",
+        "first_packages": [],
+        "locator": "/schemas/70",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/native-delivery.json"
+      },
+      "docs/contracts/fixtures/native-delivery.json#/schemas:artifact-review-oci-chart": {
+        "definition_sha256": "3261356045fe9985b2b204431f2c6c1f76c738acdd87558e81109a77483cbf6b",
+        "first_packages": [],
+        "locator": "/schemas/63",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/native-delivery.json"
+      },
+      "docs/contracts/fixtures/native-delivery.json#/schemas:artifact-review-oci-image": {
+        "definition_sha256": "d5da5de25cba60b89128bd655100a2ad84e295b1642674029bf17c77888d26fd",
+        "first_packages": [],
+        "locator": "/schemas/62",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/native-delivery.json"
+      },
+      "docs/contracts/fixtures/native-delivery.json#/schemas:artifact-review-release-asset": {
+        "definition_sha256": "febb3825afa45d30b0a6dc58561137665d662bd01f6f5e4a561438f6365bb265",
+        "first_packages": [],
+        "locator": "/schemas/65",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/native-delivery.json"
+      },
+      "docs/contracts/fixtures/native-delivery.json#/schemas:artifact-review-unsafe-revision": {
+        "definition_sha256": "f3eb497ddbe752b1e9bb225dc54bb51043b4ff2ed9660888d2e92835ce898dec",
+        "first_packages": [],
+        "locator": "/schemas/69",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/native-delivery.json"
+      },
+      "docs/contracts/fixtures/native-delivery.json#/schemas:artifact-review-wrong-kind": {
+        "definition_sha256": "6441e76a5d2caa474d6bef2ff851a2d4ad01bf70a7085971b33e59ad056f5d68",
+        "first_packages": [],
+        "locator": "/schemas/66",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/native-delivery.json"
+      },
       "docs/contracts/fixtures/native-delivery.json#/schemas:client-result-in-request": {
         "definition_sha256": "8d38227db2ad3a8d140e15acc4d4b93d1709011ef500ed32383318ad95dcaf73",
         "first_packages": [],
@@ -54414,6 +54486,15 @@
         "FEAT-012"
       ],
       "fixture_cases": [
+        "docs/contracts/fixtures/native-delivery.json#/schemas:artifact-review-embedded-environment",
+        "docs/contracts/fixtures/native-delivery.json#/schemas:artifact-review-forged-evidence",
+        "docs/contracts/fixtures/native-delivery.json#/schemas:artifact-review-helm-chart",
+        "docs/contracts/fixtures/native-delivery.json#/schemas:artifact-review-missing-intent",
+        "docs/contracts/fixtures/native-delivery.json#/schemas:artifact-review-oci-chart",
+        "docs/contracts/fixtures/native-delivery.json#/schemas:artifact-review-oci-image",
+        "docs/contracts/fixtures/native-delivery.json#/schemas:artifact-review-release-asset",
+        "docs/contracts/fixtures/native-delivery.json#/schemas:artifact-review-unsafe-revision",
+        "docs/contracts/fixtures/native-delivery.json#/schemas:artifact-review-wrong-kind",
         "docs/contracts/fixtures/native-delivery.json#/schemas:repository-review-artifact-kind",
         "docs/contracts/fixtures/native-delivery.json#/schemas:repository-review-embedded-environment",
         "docs/contracts/fixtures/native-delivery.json#/schemas:repository-review-extra",
@@ -54424,8 +54505,8 @@
       "gates": [],
       "id": "native-resource-review-declarations",
       "operations": [],
-      "rationale": "Exact immutable native-profile and repository review declarations share the signed configuration carrier; closed kind-specific schema fixtures test their distinct configuration shapes.",
-      "remaining_obligation": "Static shape checks and retained historical review do not establish current applicability, connection enrollment, provider qualification, source access, activation or whole GRA-01/SLICE016 acceptance.",
+      "rationale": "Exact immutable native-profile, repository and artifact destination review declarations share the signed configuration carrier; closed kind-specific schema fixtures test their distinct configuration shapes.",
+      "remaining_obligation": "Static shape checks and retained historical review do not establish current applicability, connection enrollment, provider qualification, source access, activation, publication or whole GRA-01/SLICE016 acceptance.",
       "requirements": [
         "REQ-012"
       ]
@@ -99341,10 +99422,10 @@
       ],
       "role": "behavior-contract",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "5c7f4b2c43e8f02f2396c4b608b091ea3aa1b897653d6c60a8b4d6cba4725ab0",
+      "sha256": "c0b3384fd3376b654c5146352386ff34470f07d71f462992fcce03716d19794e",
       "slices": [],
       "unit_count": 54,
-      "unit_manifest_sha256": "a8bb95f69b162a74f099161f60098f947dd281c52d7627036970d95967fae480"
+      "unit_manifest_sha256": "3d5faac578e36ac9ea54d436c01ba4dd6c36606671a67859900650b3740a0c4b"
     },
     "docs/contracts/behavior/hosted-extensions.md": {
       "authority": "current",
@@ -110596,7 +110677,7 @@
       ],
       "role": "synthetic-contract-fixtures",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "83d64c24a1c8169eac85bcd9de90b0ed366fdce97694fd099420762f413c5c84",
+      "sha256": "35da473fe04fe66e498bb465385d7a00d0ca343f212605592759e6f94d1ab308",
       "slices": [
         "SLICE-138",
         "SLICE-144",
@@ -110605,8 +110686,8 @@
         "SLICE-155",
         "SLICE-156"
       ],
-      "unit_count": 1685,
-      "unit_manifest_sha256": "7e0b062c506d685783205d7629301d375e08e13d4a9f317cae0d7e3659b8033a"
+      "unit_count": 1821,
+      "unit_manifest_sha256": "ec691defd3254f7081225cbbc8aeca93d24dc11c28ac741d1ab1b292d2b4aa90"
     },
     "docs/contracts/fixtures/packaging.json": {
       "authority": "evidence",
@@ -115079,7 +115160,7 @@
       ],
       "role": "schema-contract",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "9b3ceb8650a165194dd2280ead80ac3c10f4eed33a9958ee3bcdf2e15c30b8e3",
+      "sha256": "06564d6ceac97cdd4f65ad91f81e94cfcb8974f78884c5c1e91f1d376fc35dc4",
       "slices": [
         "SLICE-136",
         "SLICE-138",
@@ -115105,8 +115186,8 @@
         "SLICE-166",
         "SLICE-167"
       ],
-      "unit_count": 25031,
-      "unit_manifest_sha256": "3959d924983856f881aca2d933f93734737bf974ffad92d33b95d281a81f40da"
+      "unit_count": 25039,
+      "unit_manifest_sha256": "25afc4d10863bf8041f3ed708ecccb838023bd388d8015a5232466ea4d486ec5"
     },
     "docs/contracts/schemas/information-boundaries.schema.json": {
       "authority": "current",
@@ -118148,7 +118229,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "8467767e0ab97521a1effb4631a049e8580257d7dc18b6b88570916902cedf7b",
+      "sha256": "c82751aa11774377e26836179e28d5188abb98cc02f4188f2c12518fbba259fe",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118160,8 +118241,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3320,
-      "unit_manifest_sha256": "546c1ef14e52bb676b8e16f66545367873be0cb6dcaed95c263771a795821415"
+      "unit_count": 3329,
+      "unit_manifest_sha256": "9a26addedfc3bcc7221dadc8f83fbfe7755439f9001678a510fcbe0a10dc40e8"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -118431,6 +118512,32 @@
       ],
       "unit_count": 8,
       "unit_manifest_sha256": "9fb5e3e18fdb2f8ecdecebcaf16fa4a8ac46e2919120f15e134c9e4264455423"
+    },
+    "docs/development/artifact-destination-drafts.md": {
+      "authority": "mixed",
+      "binding": "frozen",
+      "criteria": [],
+      "features": [
+        "FEAT-012"
+      ],
+      "gaps": [
+        "unit-22c211ff3a5024b5"
+      ],
+      "packages": [
+        "W-01"
+      ],
+      "rationale": "Artifact destination draft storage and exact historical signed review components; provider qualification, activation, publication and whole-slice acceptance remain open.",
+      "requirements": [
+        "REQ-012"
+      ],
+      "role": "implementation-operations-evidence",
+      "semantic_status": "mapped-at-unit-scope",
+      "sha256": "19be6a4372caadf6d927ae58a3a67cb52fd063863a420fee9b0b125be773149e",
+      "slices": [
+        "SLICE-016"
+      ],
+      "unit_count": 18,
+      "unit_manifest_sha256": "71326c2b628927dc654496ad2232c9d054e2a1fc59a672ca4813857eb3b96029"
     },
     "docs/development/authoring-contracts.md": {
       "authority": "mixed",
@@ -119375,10 +119482,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "194c5be6fec7811e22f0df35e11f705a6813be1259b640eaddfecabfecd7db33",
+      "sha256": "dd4a2935264638e836c20ffb24f6b98db78a21b073f200f583d5c9c3cdcabf68",
       "slices": [],
-      "unit_count": 183,
-      "unit_manifest_sha256": "7dc88d25bd95bda8b638a0beb0921d15801ef55f6e91048a0cccc3ee81cfacc9"
+      "unit_count": 186,
+      "unit_manifest_sha256": "def991908cd1307b9357a79e0c4843bc94cd26c29a30a8e2a222baf038bc99a7"
     },
     "docs/development/custom-access-roles.md": {
       "authority": "mixed",
@@ -120259,12 +120366,12 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "d730c8aa0dd3fbae73cc67907e266962e5eeca0b36bc0550da38b7afe03f917f",
+      "sha256": "fa278ac012656e58c5b1f7c737ef3ce815c9792f2a2ccbbf8cc7549e298ff56a",
       "slices": [
         "SLICE-024"
       ],
-      "unit_count": 24,
-      "unit_manifest_sha256": "941f588ec03a3a1b98114d5eaf5a04adcc88b112974167a152a308e1fe55046d"
+      "unit_count": 25,
+      "unit_manifest_sha256": "709f5656c42b8ba81ac531fc9c3178d5ad2e52dc4d3546ed51ffda9fbc90fc42"
     },
     "docs/development/installation-mutation-seal.md": {
       "authority": "mixed",
@@ -120484,10 +120591,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "4b040cb87ee093bdaf57f3a096ee1812d3f9f55244e7088277d6af58678ab856",
+      "sha256": "d50dbf101385dea98778dbff36b5d081d97d2ec3f65cf5dabefc3b71ede3e441",
       "slices": [],
-      "unit_count": 23,
-      "unit_manifest_sha256": "0c7a4375eb3c0b7e0caea49d27ca3d810399c5d94294b66f0aaa1ab3ec5550dc"
+      "unit_count": 24,
+      "unit_manifest_sha256": "1cb8347ee2c6a0e1732adff612f5708ce5e9081d339040ac2ce467ca2b72ef40"
     },
     "docs/development/installation-sealed-source.md": {
       "authority": "mixed",
@@ -121148,13 +121255,13 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "81bd31f124c4088af3168422cc9f4dac4a36cccafb3d2f78feb9d32fe2f27a2e",
+      "sha256": "6f45f0523240b5a344708f796aae68757eab1d375cc60769fc4a8e599e6ec57a",
       "slices": [
         "SLICE-016",
         "SLICE-172"
       ],
       "unit_count": 21,
-      "unit_manifest_sha256": "32a873919a2fc632d83775738b4e36194604b423cd7e03c2223e7ffecabefe02"
+      "unit_manifest_sha256": "7a90be39b5ae9cc7ef5798e62a59f97ad2985114e9573c6221097763e0181f1a"
     },
     "docs/development/oidc-login.md": {
       "authority": "mixed",
@@ -121290,12 +121397,12 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "77cb4e4d71e72127e0b26444262e4de03dfa3809faf00ace0a297fb9f037bc7a",
+      "sha256": "061a028ac18adc5f613576e1c44fafbb4fdc518ab370f4a11c15667582bbcfaa",
       "slices": [
         "SLICE-016"
       ],
       "unit_count": 16,
-      "unit_manifest_sha256": "39831bb7dc76372b61b18569e3313a16ecf775f6a153155f40484439e4ac03ce"
+      "unit_manifest_sha256": "ec89597460e0c6bee76e5294db36d32a883c84b435f60ff3b541e0c8d84ce016"
     },
     "docs/development/project-lifecycle.md": {
       "authority": "mixed",
@@ -121711,12 +121818,12 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "558a5cfcc7624e669c8f3e732296f69cc75285de276a48564568efad9ce6f18a",
+      "sha256": "94546c8944f2e4204bd2e2fe05c35f42344e433622d6e0a57203d8cff8f59d2b",
       "slices": [
         "SLICE-016"
       ],
       "unit_count": 16,
-      "unit_manifest_sha256": "819645b033422a50d7dd8d0fc400684ff562853446c9da8dfa23570c0df0fe16"
+      "unit_manifest_sha256": "80be1b9f70672d5c7df31b1ef2d87d205031e68adb9c72cc2068918ec21d2de7"
     },
     "docs/development/resource-measurements.md": {
       "authority": "mixed",
@@ -123222,7 +123329,7 @@
       "checks": 134,
       "definitions": 611,
       "features": 46,
-      "fixture_cases": 3541,
+      "fixture_cases": 3550,
       "gates": 42,
       "operations": 423,
       "packages": 8,
@@ -123230,8 +123337,8 @@
       "readiness": 23,
       "requirements": 46
     },
-    "documents": 643,
-    "frozen_structural_units": 737803,
+    "documents": 644,
+    "frozen_structural_units": 737979,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -123254,7 +123361,7 @@
       "historical-planning-projection": 1,
       "historical-preview-validation": 2,
       "historical-provenance-index": 1,
-      "implementation-operations-evidence": 149,
+      "implementation-operations-evidence": 150,
       "machine-contract": 22,
       "mixed-provider-profile": 1,
       "navigation": 2,
@@ -123269,8 +123376,8 @@
       "synthetic-contract-fixtures": 27,
       "system-architecture": 1
     },
-    "unit_routed_documents": 182,
-    "unit_routed_structural_units": 119433,
+    "unit_routed_documents": 183,
+    "unit_routed_structural_units": 119588,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -235675,6 +235782,166 @@
           "selector": "/schemas/61"
         },
         {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "SchemaDefinition:NativeResourceReviewDeclaration"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "New declared artifact destination review schema fixture artifact-review-oci-image; static shape validation only, with no inherited historical acceptance or provider/runtime qualification.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "/schemas/62"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "SchemaDefinition:NativeResourceReviewDeclaration"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "New declared artifact destination review schema fixture artifact-review-oci-chart; static shape validation only, with no inherited historical acceptance or provider/runtime qualification.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "/schemas/63"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "SchemaDefinition:NativeResourceReviewDeclaration"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "New declared artifact destination review schema fixture artifact-review-helm-chart; static shape validation only, with no inherited historical acceptance or provider/runtime qualification.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "/schemas/64"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "SchemaDefinition:NativeResourceReviewDeclaration"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "New declared artifact destination review schema fixture artifact-review-release-asset; static shape validation only, with no inherited historical acceptance or provider/runtime qualification.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "/schemas/65"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "SchemaDefinition:NativeResourceReviewDeclaration"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "New declared artifact destination review schema fixture artifact-review-wrong-kind; static shape validation only, with no inherited historical acceptance or provider/runtime qualification.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "/schemas/66"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "SchemaDefinition:NativeResourceReviewDeclaration"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "New declared artifact destination review schema fixture artifact-review-embedded-environment; static shape validation only, with no inherited historical acceptance or provider/runtime qualification.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "/schemas/67"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "SchemaDefinition:NativeResourceReviewDeclaration"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "New declared artifact destination review schema fixture artifact-review-forged-evidence; static shape validation only, with no inherited historical acceptance or provider/runtime qualification.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "/schemas/68"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "SchemaDefinition:NativeResourceReviewDeclaration"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "New declared artifact destination review schema fixture artifact-review-unsafe-revision; static shape validation only, with no inherited historical acceptance or provider/runtime qualification.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "/schemas/69"
+        },
+        {
           "checks": [],
           "criteria": [
             "SchemaDefinition:BuildResult",
@@ -235694,6 +235961,26 @@
             "REQ-027"
           ],
           "selector": "/schemas/7"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "SchemaDefinition:NativeResourceReviewDeclaration"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "New declared artifact destination review schema fixture artifact-review-missing-intent; static shape validation only, with no inherited historical acceptance or provider/runtime qualification.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "/schemas/70"
         },
         {
           "checks": [],
@@ -235738,7 +236025,7 @@
           "selector": "/schemas/9"
         }
       ],
-      "source_sha256": "83d64c24a1c8169eac85bcd9de90b0ed366fdce97694fd099420762f413c5c84"
+      "source_sha256": "35da473fe04fe66e498bb465385d7a00d0ca343f212605592759e6f94d1ab308"
     },
     "docs/contracts/fixtures/packaging.json": {
       "routes": [
@@ -359362,6 +359649,351 @@
       ],
       "source_sha256": "1b5be106d4ea4a72054d345da8ca9b9edcac209ccb0f87f82e5fed25ea42217a"
     },
+    "docs/development/artifact-destination-drafts.md": {
+      "routes": [
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Artifact destination draft guide heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#artifact-destination-drafts/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Existing project routes persist inert drafts; reads independently require artifact read permission and writes require both management permissions.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#artifact-destination-drafts/block-2"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Configuration heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#configuration-and-connection-scope/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Exact five-field Create configuration, three null evidence references, canonical digest and bounded server-assigned revision identity.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#configuration-and-connection-scope/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Project-owned reserved undisconnected connection and immutable server-derived environment.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#configuration-and-connection-scope/block-3"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Four artifact kinds have explicit connection target-kind admission.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#configuration-and-connection-scope/block-4"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Connection lock and fresh disconnect fence; unresolved reservation metadata grants no provider proof or local repository relationship.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#configuration-and-connection-scope/block-5"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Explicit visibility and conflict-control intent does not establish publication permission or provider evidence.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#configuration-and-connection-scope/block-6"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "History and retry heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#atomic-history-and-retries/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "M59 immutable history and revision-only heads with exact application fresh-schema v9 catalog verification.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#atomic-history-and-retries/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Current authorization before historical replay and after waits, revision CAS and atomic receipt/audit/outbox without authorization-epoch changes.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#atomic-history-and-retries/block-3"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Bounded current-authority pagination without a public history route.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#atomic-history-and-retries/block-4"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Historical review heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#historical-review/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Third closed resource kind uses exact historical destination configuration and stored environment with kind-aware identities.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#historical-review/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Existing signed verification and protected retention preserve historical bytes without current applicability or publication authority.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#historical-review/block-3"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Verification heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#verification-boundary/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Component tests cover four kinds, current authorization, transactional races, RLS, catalogs and mixed history; fixture setup and faults remain separate.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#verification-boundary/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "future-work",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Provider qualification, current applicability, enrollment, activation, build and publication remain unavailable; no GRA-01 or SLICE016 acceptance.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#verification-boundary/block-3"
+        }
+      ],
+      "source_sha256": "19be6a4372caadf6d927ae58a3a67cb52fd063863a420fee9b0b125be773149e"
+    },
     "docs/development/budget-conservation.md": {
       "routes": [
         {
@@ -375836,9 +376468,49 @@
             "REQ-026"
           ],
           "selector": "#packaged-instruction-resources/block-3"
+        },
+        {
+          "checks": [
+            "W-02-C3"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-017",
+            "FEAT-026"
+          ],
+          "gap": "unit-daf4dfc12180d3ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "M58 repository draft storage and application-schema-v8 exact catalog checks; no provider authority.",
+          "requirements": [
+            "REQ-017",
+            "REQ-026"
+          ],
+          "selector": "#verification-boundaries/block-5"
+        },
+        {
+          "checks": [
+            "W-02-C3"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-017",
+            "FEAT-026"
+          ],
+          "gap": "unit-daf4dfc12180d3ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "M59 artifact destination draft storage and application-schema-v9 exact catalog checks; no qualification or publication authority.",
+          "requirements": [
+            "REQ-017",
+            "REQ-026"
+          ],
+          "selector": "#verification-boundaries/block-6"
         }
       ],
-      "source_sha256": "d730c8aa0dd3fbae73cc67907e266962e5eeca0b36bc0550da38b7afe03f917f"
+      "source_sha256": "fa278ac012656e58c5b1f7c737ef3ce815c9792f2a2ccbbf8cc7549e298ff56a"
     },
     "docs/development/installation-mutation-seal.md": {
       "routes": [
@@ -385021,7 +385693,7 @@
           "gap": "unit-22c211ff3a5024b5",
           "gates": [],
           "packages": [],
-          "rationale": "Closed signed declarations embed exact ten-field native-profile or four-field repository configuration by kind; repository environment is immutable stored scope and artifact destinations remain unavailable.",
+          "rationale": "Closed signed declarations embed exact ten-field native-profile, four-field repository or five-field artifact destination configuration by kind; repository and destination environments are immutable stored scope.",
           "requirements": [
             "REQ-012"
           ],
@@ -385104,7 +385776,7 @@
           "selector": "#review-compilation-and-signed-declarations/block-8"
         }
       ],
-      "source_sha256": "81bd31f124c4088af3168422cc9f4dac4a36cccafb3d2f78feb9d32fe2f27a2e"
+      "source_sha256": "6f45f0523240b5a344708f796aae68757eab1d375cc60769fc4a8e599e6ec57a"
     },
     "docs/development/project-configuration-evidence.md": {
       "routes": [
@@ -385424,7 +386096,7 @@
           "selector": "#verification-boundary/block-3"
         }
       ],
-      "source_sha256": "77cb4e4d71e72127e0b26444262e4de03dfa3809faf00ace0a297fb9f037bc7a"
+      "source_sha256": "061a028ac18adc5f613576e1c44fafbb4fdc518ab370f4a11c15667582bbcfaa"
     },
     "docs/development/project-model-publication.md": {
       "routes": [
@@ -387331,7 +388003,7 @@
           "gap": "unit-22c211ff3a5024b5",
           "gates": [],
           "packages": [],
-          "rationale": "Existing signed verification and protected retention preserve historical bytes and current management checks without applicability or runtime authority.",
+          "rationale": "Existing signed verification and protected retention share the artifact destination variant and preserve historical bytes and current management checks without applicability or runtime authority.",
           "requirements": [
             "REQ-012"
           ],
@@ -387394,7 +388066,7 @@
           "selector": "#verification-boundary/block-3"
         }
       ],
-      "source_sha256": "558a5cfcc7624e669c8f3e732296f69cc75285de276a48564568efad9ce6f18a"
+      "source_sha256": "94546c8944f2e4204bd2e2fe05c35f42344e433622d6e0a57203d8cff8f59d2b"
     },
     "docs/development/resource-measurements.md": {
       "routes": [

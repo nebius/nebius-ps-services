@@ -17,6 +17,7 @@ from types import SimpleNamespace
 import pytest
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
+from tests.integration.backend import test_artifact_destinations as destinations
 from tests.integration.backend import test_native_profile_disablement as disablement
 from tests.integration.backend import test_native_profiles as profiles
 from tests.integration.backend import test_repository_bindings as repositories
@@ -85,6 +86,8 @@ def snapshot(protocol):
     # Hash full rows in memory: even failed comparisons must not log session data.
     result = {}
     for table in (
+        "artifact_destination_heads",
+        "artifact_destination_revisions",
         "repository_heads",
         "repository_revisions",
         "native_profile_heads",
@@ -310,7 +313,7 @@ def test_empty_selection_returns_only_after_actual_admission_without_activity_wr
     assert snapshot(protocol) == before
 
 
-def test_mixed_repository_history_after_revision_and_connection_disconnect(protocol):
+def test_mixed_native_history_after_revision_and_connection_disconnect(protocol):
     native = profiles.create(protocol).json()
     native_domain, request, args = invocation(protocol, native)
     native_binding = strict_json(args["raw_capability_selection"])["native_resource_revisions"][0]
@@ -334,21 +337,62 @@ def test_mixed_repository_history_after_revision_and_connection_disconnect(proto
         "revision": 1,
         "configuration_digest": record["configuration_digest"],
     }
-    args["raw_capability_selection"] = selection([binding, native_binding])
+    protocol.base = (
+        f"/v1/tenants/{protocol.tenant}/projects/{protocol.project}/artifact-destinations"
+    )
+    destination_connection = destinations.reserve(protocol)
+    destination_value = destinations.configuration(
+        destination_connection, visibility="public", conflict_control="conditional_create"
+    )
+    destination_created = destinations.create(protocol, destination_value)
+    assert destination_created.status_code == 201
+    destination = destination_created.json()
+    assert all(
+        destination[field] is None
+        for field in (
+            "conflict_evidence_ref",
+            "publisher_ownership_evidence_ref",
+            "configuration_review_evidence_ref",
+        )
+    )
+    assert (
+        destinations.revise(
+            protocol, destination, {**destination_value, "visibility": "private"}
+        ).status_code
+        == 200
+    )
+    assert destinations.disconnect(protocol, destination_connection).status_code == 202
+    destination_binding = {
+        "tenant_id": protocol.tenant,
+        "application_project_id": protocol.project,
+        "environment_id": destination["environment_id"],
+        "resource_kind": "artifact_destination",
+        "resource_id": destination["destination_id"],
+        "revision": 1,
+        "configuration_digest": destination["configuration_digest"],
+    }
+    args["raw_capability_selection"] = selection([binding, native_binding, destination_binding])
     before = snapshot(protocol)
     result = owner.compile_native_review_candidate(native_domain, request, **args)
     assert [row.resource_kind for row in result.selected_declarations] == [
+        "artifact_destination",
         "native_integration_profile",
         "repository_binding",
     ]
-    assert strict_json(result.selected_declarations[1].declaration_bytes)["configuration"] == value
+    assert strict_json(result.selected_declarations[2].declaration_bytes)["configuration"] == value
+    assert (
+        strict_json(result.selected_declarations[0].declaration_bytes)["configuration"]
+        == destination_value
+    )
     assert snapshot(protocol) == before
     for field, wrong in [("revision", 3), ("resource_id", "missing")]:
-        args["raw_capability_selection"] = selection([{**binding, field: wrong}])
+        args["raw_capability_selection"] = selection([{**destination_binding, field: wrong}])
         with pytest.raises(HTTPException) as error:
             owner.compile_native_review_candidate(native_domain, request, **args)
         assert error.value.status_code == 404
-    args["raw_capability_selection"] = selection([{**binding, "configuration_digest": "f" * 64}])
+    args["raw_capability_selection"] = selection(
+        [{**destination_binding, "configuration_digest": "f" * 64}]
+    )
     with pytest.raises(ValueError):
         owner.compile_native_review_candidate(native_domain, request, **args)
     assert snapshot(protocol) == before

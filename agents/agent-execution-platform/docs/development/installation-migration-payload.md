@@ -8,7 +8,7 @@ enrollment, activation or runtime admission.
 
 ## One application sequence
 
-`ai_support/data/application-migrations.json` declares versions 1–58 in execution
+`ai_support/data/application-migrations.json` declares versions 1–59 in execution
 order. The database-owned application runner consumes that same inventory.
 The three-domain development orchestrator retains connection preflight, checked
 roles, advisory locking, schema/ledger preparation and transaction ownership.
@@ -124,3 +124,7 @@ Application migration 58 adds immutable repository drafts and revision-only head
 Its source inventory is included in the same complete wheel/checksum manifest.
 Fresh-schema postconditions 8 verify the repository catalogs independently; no
 repository fetch, credential enrollment or provider action is part of migration.
+
+Application migration 59 adds immutable artifact-destination drafts and revision-only
+heads. Fresh-schema postconditions 9 retain all predecessor checks and verify the
+exact destination catalogs. Migration performs no provider verification or publication.

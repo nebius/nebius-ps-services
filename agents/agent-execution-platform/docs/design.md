@@ -2869,7 +2869,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-011 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=19 -->
+<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=21 -->
 ### FEAT-012: Git repositories, builds, and artifact publication
 
 #### Requirements Covered
@@ -3079,19 +3079,19 @@ for exact native revision review declarations. Its optional array contains at
 most 100 closed NativeResourceReviewDeclaration objects. Each contains binding,
 using the existing NativeResourceReviewBinding identity, and configuration, the
 complete configuration selected by resource kind: NativeIntegrationProfileCreate
-for native_integration_profile or RepositoryBindingCreate for repository_binding.
-Artifact-destination declarations remain unavailable until their immutable source
-owner and exact compiler join exist.
+for native_integration_profile, RepositoryBindingCreate for repository_binding,
+or ArtifactDestinationCreate for artifact_destination.
 Neither an omitted nor empty collection authorizes a native resource.
 
 Bind tenant, project, environment, resource kind/ID, exact positive safe-integer
 revision and configuration digest. Embed the nonsecret configuration so review
 covers its actual settings; retain only the existing declared credential IDs,
 never credential values. The digest is SHA-256 over exact canonical configuration
-bytes: ten fields for native profiles and four for repository bindings, excluding
-public response identity/lifecycle fields. Require the native profile's embedded
-environment, or repository's authenticated stored environment, to agree with the
-binding and selected deployment environment. Keep canonical JSON, depth 32, 100,000 parsed nodes and the 1 MiB
+bytes: ten fields for native profiles, four for repository bindings and five for
+artifact destinations, excluding public response identity/lifecycle fields.
+Require the native profile's embedded environment, or repository/destination's
+authenticated stored environment, to agree with the binding and selected deployment
+environment. Keep canonical JSON, depth 32, 100,000 parsed nodes and the 1 MiB
 complete payload limit. Reject NUL, invalid Unicode, unsafe integers, unknown
 fields, duplicate or conflicting resource identities, and digest substitutions.
 Sort declarations by tenant/project/environment/kind/resource ID.
@@ -3110,8 +3110,9 @@ A fixed internal native_profiles.review_compilation owner accepts a Domain,
 genuine Request, exact tenant/project/environment, canonical target payload and
 capability selection. Use the existing session_context with content=True and
 activity=False, require both project.integrations.manage and
-project.credentials.manage, and resolve native_profile_revisions or
-repository_revisions directly by exact scoped kind, identity and revision. Verify stored canonical configuration bytes,
+project.credentials.manage, and resolve native_profile_revisions,
+repository_revisions or artifact_destination_revisions directly by exact scoped
+kind, identity and revision. Verify stored canonical configuration bytes,
 digest, connection reference and immutable public-record correspondence. Never
 select bytes through a mutable head or disabled-state response projection.
 Recheck the existing current-authority owner after reads and immediately before
@@ -3198,8 +3199,9 @@ deadlines after waits and before commit on the same connection. Keep every SQL
 transaction and local privileged role closed during external signature/HTTP work.
 
 Read exact native declarations from authenticated content in the selected scope
-and compare them with actual immutable native_profile_revisions, including the
-canonical configuration bytes, digest, connection reference and original record.
+and compare them with actual immutable native_profile_revisions,
+repository_revisions or artifact_destination_revisions, including the canonical
+configuration bytes, digest, connection reference and original record.
 Reuse the existing declaration checker; never substitute mutable heads or a
 caller-created verified object. Declarations for other projects grant nothing.
 Historical revisions remain evidence after successors or local disablement;
@@ -3503,13 +3505,14 @@ ACLs, function definitions and enabled triggers. Do not learn the expected catal
 from the live target. Application provenance does not extend to other databases.
 
 Extend the single NativeResourceReviewDeclaration carrier with disjoint closed
-variants: native_integration_profile uses NativeIntegrationProfileCreate, and
-repository_binding uses RepositoryBindingCreate. Use exact kind discrimination
-and [exclusive schema composition](https://json-schema.org/understanding-json-schema/reference/combining)
-so a configuration from another kind or an extra field refuses. Keep unsupported
-artifact-destination kinds unavailable. Native-profile environment remains embedded
-in its Create configuration; repository environment belongs to the authenticated
-stored revision and binding, never an extra client-supplied Create field.
+variants: native_integration_profile uses NativeIntegrationProfileCreate,
+repository_binding uses RepositoryBindingCreate, and the artifact destination
+extension below uses ArtifactDestinationCreate. Use exact kind discrimination and
+[exclusive schema composition](https://json-schema.org/understanding-json-schema/reference/combining)
+so a configuration from another kind or an extra field refuses. Native-profile
+environment remains embedded in its Create configuration; repository and destination
+environments belong to the authenticated stored revision and binding, never an
+extra client-supplied Create field.
 
 Extend the existing immutable revision reader, pure checker/compiler and protected
 project review-evidence membership join; introduce no second compiler or review
@@ -3550,6 +3553,92 @@ Fixture identity/custom-role setup does not qualify a repository provider, and
 historical signed review grants no current applicability or source authority.
 This advances the repository prerequisite within GRA-01/SLICE016; full repository
 qualification, core-role runtime composition and whole-slice acceptance stay open.
+
+#### Artifact destination draft and historical review prerequisite
+
+Implement the existing ArtifactDestinationCreate and ArtifactDestinationRevision
+contracts as immutable, inert project drafts. Preserve exactly five required
+Create fields: connection_id, repository_resource_id, artifact_kind, visibility,
+and conflict_control. Accept no defaults or caller-supplied environment, evidence,
+identity or lifecycle state. The canonical digest covers those five fields.
+Return draft state with null conflict_evidence_ref,
+publisher_ownership_evidence_ref and configuration_review_evidence_ref.
+Explicit public visibility describes intent; server_immutable and
+conditional_create describe requested conflict behavior. None is provider proof,
+publication permission or evidence of current applicability.
+
+Select an undisconnected project-owned reserved CredentialConnection in the
+current authenticated project. Derive environment from its stored scope and keep
+that environment fixed across all revisions. The selected artifact kind fixes the
+required target kind: oci_image and oci_chart require oci_registry, helm_chart
+requires helm_repository, and release_asset requires provider_api. This follows the
+existing generic OCI, classic Helm and release-asset provider operations in
+native-integrations.json. Matching a target kind does not qualify every provider,
+operation, offering, endpoint, visibility policy or conflict mechanism.
+
+repository_resource_id names a declared provider repository or namespace; it is
+not a local RepositoryBinding identity or a resolved provider resource. Reservation
+metadata may remain unresolved: do not consult mutable native-profile heads, infer
+resource allowlists, require equality with CredentialConnection.destination_binding_id,
+or invent a repository-head foreign key. Those relationships must be independently
+qualified before future activation or use. This is an explicit destination draft
+admission decision, separate from the repository draft admission above.
+
+Expose only the existing list/create/get/revise routes. Reads require
+project.artifacts.read independently of management roles. Writes require both
+project.integrations.manage and project.credentials.manage. Reuse current session
+authority, Origin/CSRF, retry admission, metadata-only audit/outbox and cursor
+bounds. Check current authority before historical receipts, after lock waits and
+before transaction completion. Lock the selected connection and use a fresh
+statement to observe disconnect fences. Preserve exact replay after disconnection
+or head advancement; new writes must satisfy current admission. CAS accepts one
+successor, safe integer revisions and an unchanged environment. Failures roll back
+revision, head, receipt and audit/outbox together; authorization epochs do not change.
+
+Application migration 59 owns immutable artifact-destination revisions and
+revision-only heads with forced RLS, scope foreign keys, canonical byte/projection
+checks, guarded connection admission and deferred committed-head consistency.
+Preserve M1-M58. Advance authenticated application migration inventory and exact
+fresh schema postconditions to version 9, including source-owned columns,
+constraints, indexes, policies, grants, functions and enabled triggers. No observed
+live catalog becomes its own expected schema, and no provenance claim extends to
+other database domains.
+
+Extend the existing NativeResourceReviewDeclaration closed discriminator with an
+artifact_destination variant containing exactly ArtifactDestinationCreate. Reuse
+the existing pure checker, immutable revision reader/compiler and protected review
+membership owner. Bind exact scoped kind, ID, revision, digest and canonical bytes;
+environment comes from the authenticated stored revision. Retain mixed-kind
+identity separation, current management grants, session rechecks, historical
+review after revision/disconnection, stable ordering, 100-entry/one-MiB limits and
+unrelated signed declarations. Caller observations and unsigned candidates confer
+no authority. Keep all schema mirrors and generated contract identity aligned.
+
+Qualify all four artifact kinds, explicit visibility/conflict intent, forbidden
+extra evidence/environment fields, connection kind/scope/owner/state mismatch,
+current grant separation, disconnect and expired-session races, replay/CAS,
+immutable history, SQL restrictions, atomic rollback, pagination and mixed review
+membership. Compare source and ordinary installed wheels, genuine M59 fresh
+installation/replay, and exact catalog fault refusal; independently verify owned
+fixture cleanup. No provider call, credential enrollment, qualification, activation,
+build or publication is selected. Full GRA-01/SLICE016 acceptance remains open.
+
+The artifact destination draft owner, M59/app-schema-v9 predicates, third closed
+review variant, exact revision reader and protected review membership are
+implemented. The same 475 selected cases pass from source and ordinary installed
+wheels: 246 unit cases, 228 actual HTTPS/PostgreSQL cases and one genuine
+original fresh-installation/replay trial. Ordered cases and all setup/call/teardown
+outcomes agree, with identical dependency versions, frozen inputs and verified
+package import bytes. Independent audits confirm exact owned fixture cleanup.
+Trials cover all four artifact kinds and mismatched connection kinds, explicit
+intent without evidence, current grant separation, disconnect and session-expiry
+races, exact replay/CAS, rollback, SQL restrictions, M59 catalog faults, historical
+M58 migration replay and mixed signed historical review. Earlier missing-tool and
+wrong-working-directory harness failures remain separate from the passing trials.
+Frontend generation, type checking and all 92 selected frontend cases pass.
+These observations establish draft/history components, not provider qualification,
+credential enrollment, current applicability, activation, publication or full
+GRA-01/SLICE016 acceptance.
 
 <!-- /FEATURE: FEAT-012 -->
 

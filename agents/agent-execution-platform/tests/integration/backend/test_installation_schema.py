@@ -324,7 +324,7 @@ def test_schema_catalog_drift_blocks_anchor(schema, tmp_path, fault):
             )
         elif fault == "extra_ledger":
             ledger = sql.Identifier(*payload["binding"]["migration_ledger"].split("."))
-            connection.execute(sql.SQL("INSERT INTO {} (version) VALUES (59)").format(ledger))
+            connection.execute(sql.SQL("INSERT INTO {} (version) VALUES (60)").format(ledger))
         elif fault in {"missing_checksum", "checksum_mismatch"}:
             connection.execute(
                 "ALTER TABLE aep.application_migration_checksums DISABLE TRIGGER immutable_schema_origin"

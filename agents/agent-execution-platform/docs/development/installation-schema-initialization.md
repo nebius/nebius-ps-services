@@ -50,10 +50,10 @@ partial, different or restored state remains unresolved for separately selected
 recovery. A local success receipt is never accepted as authority.
 
 The create transaction checks the migration role and database owner, takes the
-foundation migration advisory lock, requires schema absence, and runs all 58
+foundation migration advisory lock, requires schema absence, and runs all 59
 canonical application migrations. It writes the exact version/checksum pairs
 and singleton provenance in the same transaction. Fresh schema postconditions
-version 8 grant the runtime role SELECT only on ledger `version`, checksum
+version 9 grant the runtime role SELECT only on ledger `version`, checksum
 `version`/`checksum`, schema-origin `singleton`/`origin`, and platform
 `original_installation` and `mutation_seal`. Existing authentication column grants
 remain unchanged. The nullable seal and exact source-mutation guards enforce the
@@ -142,3 +142,8 @@ connection scope, forced RLS, immutable history and a deferred committed-head gu
 Postconditions 8 check their exact columns, constraints (including the deferred
 trigger constraint), indexes, policies, function definitions and runtime/PUBLIC
 privileges. Historical migrations remain unchanged.
+
+Migration 59 adds immutable artifact-destination revisions and heads. Postconditions
+9 retain predecessor checks and verify exact destination columns, constraints,
+trigger constraints, indexes, RLS, function bodies, triggers and grants. These checks
+prove draft storage shape, not provider qualification or publication authority.

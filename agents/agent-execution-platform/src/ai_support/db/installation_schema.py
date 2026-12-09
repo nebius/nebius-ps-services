@@ -8,6 +8,9 @@ from psycopg import sql
 from psycopg.pq import TransactionStatus
 from psycopg.types.json import Jsonb
 
+from ai_support.artifact_destinations.schema import (
+    verify_schema as verify_artifact_destination_schema,
+)
 from ai_support.db.application_migrations import migrate_application
 from ai_support.db.mutation_seal import create_seal, verify_seal
 from ai_support.domain_budgets.schema import verify_schema as verify_budget_schema
@@ -16,7 +19,7 @@ from ai_support.repositories.schema import verify_schema as verify_repository_sc
 CHECKSUMS = "application_migration_checksums"
 PROVENANCE = "application_schema_origin"
 
-# Fixed postconditions v8: M1-M58 source-owned RLS relations, including the
+# Fixed postconditions v9: M1-M59 source-owned RLS relations, including the
 # M7 replacement and the task-permission helper callers. Non-application
 # domain_records and deployment-authority tables are deliberately excluded.
 RLS_TABLES = (
@@ -29,6 +32,8 @@ RLS_TABLES = (
     "agent_definitions",
     "agent_tool_setup",
     "approvals",
+    "artifact_destination_heads",
+    "artifact_destination_revisions",
     "budget_allocations",
     "budget_envelopes",
     "budget_intents",
@@ -432,6 +437,7 @@ def verify_schema(connection, binding, projection):
     _project_evidence(connection, owner, runtime)
     verify_budget_schema(connection, owner, runtime)
     verify_repository_schema(connection, owner, runtime)
+    verify_artifact_destination_schema(connection, owner, runtime)
     _require(
         connection.execute(
             "SELECT count(*) FROM pg_auth_members WHERE member=to_regrole(%s)", (runtime,)
@@ -729,7 +735,7 @@ def create_schema(connection, binding, projection):
     migrate_application(connection, ledger, binding["runtime_role"])
     connection.execute(
         "CREATE TABLE aep.application_migration_checksums ("
-        "version integer PRIMARY KEY CHECK(version BETWEEN 1 AND 58), "
+        "version integer PRIMARY KEY CHECK(version BETWEEN 1 AND 59), "
         "checksum text NOT NULL CHECK(checksum ~ '^[a-f0-9]{64}$'))"
     )
     connection.execute(
@@ -760,7 +766,7 @@ def create_schema(connection, binding, projection):
                 "EXECUTE FUNCTION aep.immutable_schema_origin()"
             ).format(sql.Identifier("aep", name))
         )
-    # Fresh-only postconditions v8; historical migration source stays immutable.
+    # Fresh-only postconditions v9; historical migration source stays immutable.
     create_seal(connection, binding["runtime_role"])
     for table, columns in (
         (ledger, ("version",)),

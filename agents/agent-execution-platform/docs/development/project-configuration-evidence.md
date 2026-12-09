@@ -36,8 +36,10 @@ configuration to those observed repository bytes and the exact project scope.
 
 Each selected-scope native declaration is compared with its immutable database
 revision, including scope, identity, revision, canonical configuration, digest,
-connection and original stored record. Native profiles and repository bindings
-use distinct closed configuration shapes and exact revision readers. A later head,
+connection and original stored record. Native profiles, repository bindings and
+artifact destinations use distinct closed configuration shapes and exact revision
+readers. Destination visibility/conflict settings remain intent, with null draft
+evidence references. A later head,
 profile disablement or connection disconnection does not
 rewrite historical evidence. Other project declarations grant no authority to
 the selected project. Historical approval does not establish current applicability.

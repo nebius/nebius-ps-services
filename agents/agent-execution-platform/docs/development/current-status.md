@@ -5,6 +5,28 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
+## Artifact destination draft registration and review — 2026-12-09
+
+The [artifact destination owner](artifact-destination-drafts.md) implements the
+four existing project routes with five explicit configuration fields, immutable
+stored environment, draft state and three null evidence references. Artifact reads
+require their own permission; writes require both management grants. All four
+artifact kinds have explicit connection target-kind admission. M59 advances fresh
+application schema postconditions to v9. The existing compiler and protected review
+owner now retain exact native-profile, repository and destination revisions.
+
+The same 475 selected cases pass from source and ordinary installed wheels:
+246 unit cases, 228 actual HTTPS/PostgreSQL cases and one genuine original
+fresh-installation/replay trial. Ordered outcomes, phases, dependencies, frozen
+inputs and package bytes agree, with independent exact fixture cleanup. Trials
+cover current authority, disconnect/session-expiry races, replay/CAS, rollback,
+SQL restrictions, M59 catalogs, historical M58 replay and mixed signed review.
+Frontend generation, type checking and all 92 selected frontend tests pass.
+Identity/custom-role setup is separate from product operations. Explicit public
+visibility and conflict-control settings are intent only; provider qualification,
+enrollment, current applicability, activation and publication remain open.
+No GRA-01 or whole-slice acceptance is awarded.
+
 ## Repository draft registration and review — 2026-12-09
 
 The [repository binding owner](repository-binding-drafts.md) implements the four

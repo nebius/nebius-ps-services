@@ -11,6 +11,7 @@ from tests.integration.backend import test_installation_schema as installation
 from tests.integration.migration_support import migration_module
 
 from ai_support.db.migrate import migrate
+from ai_support.db.migration_inventory import application_inventory
 from ai_support.repositories.migration import migrate_repository_bindings
 from ai_support.repositories.schema import verify_schema
 
@@ -21,11 +22,11 @@ schema = installation.schema
 
 @pytest.fixture
 def database(monkeypatch):
-    monkeypatch.setattr(
-        migration_module("migrate_repository_bindings"),
-        "migrate_repository_bindings",
-        lambda *_: None,
-    )
+    # Freeze the declared M57 predecessor; later migrations are outside this trial.
+    for unit in application_inventory():
+        if unit.version >= 58:
+            name = unit.entrypoint.split(":")[1]
+            monkeypatch.setattr(migration_module(name), name, lambda *_: None)
     with connections.ObservedDatabase() as result:
         yield result
 

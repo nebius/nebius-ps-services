@@ -8,6 +8,7 @@ from starlette.requests import Request
 
 from ai_support.configuration_native_resources import (
     MAX_BYTES,
+    _ArtifactDestinationRevision,
     _compile_native_resource_reviews,
     _NativeProfileRevision,
     _RepositoryRevision,
@@ -31,6 +32,14 @@ def _read_revision(connection, binding):
             "AND environment_id=%s AND repository_id=%s AND revision=%s"
         )
         observation = _RepositoryRevision
+    elif binding["resource_kind"] == "artifact_destination":
+        statement = (
+            "SELECT tenant_id,application_project_id,environment_id,destination_id,revision,"
+            "configuration_bytes,configuration_digest,connection_id,record "
+            "FROM aep.artifact_destination_revisions WHERE tenant_id=%s AND application_project_id=%s "
+            "AND environment_id=%s AND destination_id=%s AND revision=%s"
+        )
+        observation = _ArtifactDestinationRevision
     elif binding["resource_kind"] == "native_integration_profile":
         statement = (
             "SELECT tenant_id,application_project_id,environment_id,profile_id,revision,"

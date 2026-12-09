@@ -67,7 +67,8 @@ Compilation preserves the existing current management-grant checks, stable order
 verifier and protected project-evidence owner retain those exact historical bytes.
 Head advancement and connection disconnection do not rewrite them. A retained
 review proves historical approval only, with no current applicability or execution
-authority. Artifact destinations remain unsupported by this compiler.
+authority. [Artifact destination drafts](artifact-destination-drafts.md) use this
+same compiler with a distinct five-field Create configuration.
 
 ## Verification boundary
 

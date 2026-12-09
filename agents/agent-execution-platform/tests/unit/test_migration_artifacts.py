@@ -104,8 +104,8 @@ def test_exact_complete_package_join_and_deterministic_sidecar():
         "sha256": hashlib.sha256(raw).hexdigest(),
     }
     assert [row["path"] for row in manifest["files"]] == sorted(package_files())
-    assert len(manifest["units"]) == 58
-    assert manifest["postconditions_version"] == 8
+    assert len(manifest["units"]) == 59
+    assert manifest["postconditions_version"] == 9
     assert (
         dict(validate_migration_artifact(first, raw, "wheel:aep-python").files) == package_files()
     )

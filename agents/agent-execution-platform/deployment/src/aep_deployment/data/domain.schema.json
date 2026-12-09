@@ -27190,7 +27190,7 @@
         "patch"
       ],
       "additionalProperties": false,
-      "description": "JSON function façade only; decoded string UTF-8 bytes reach the pinned SDK patch callback unchanged. No newline normalization, dedent, interpolation or alternate parser. Aggregate argument byte limit also applies."
+      "description": "JSON function fa\u00e7ade only; decoded string UTF-8 bytes reach the pinned SDK patch callback unchanged. No newline normalization, dedent, interpolation or alternate parser. Aggregate argument byte limit also applies."
     },
     "SandboxReadOperation": {
       "type": "object",
@@ -32812,7 +32812,7 @@
         "secret_value"
       ],
       "additionalProperties": false,
-      "description": "Write-only model API-key ingress for approved staging only. Preserve 1–65,536 characters exactly, without trimming or normalization; enforce at most 262,144 UTF-8 bytes and 1 MiB JSON ingress. Before consuming material, recheck owner credential authority, contract identity, Origin/CSRF, operation key, retained custody and approval. Never replay secret bodies; recover metadata by the original key or operation ID."
+      "description": "Write-only model API-key ingress for approved staging only. Preserve 1\u201365,536 characters exactly, without trimming or normalization; enforce at most 262,144 UTF-8 bytes and 1 MiB JSON ingress. Before consuming material, recheck owner credential authority, contract identity, Origin/CSRF, operation key, retained custody and approval. Never replay secret bodies; recover metadata by the original key or operation ID."
     },
     "ProjectModelConfiguration": {
       "type": "object",
@@ -51898,9 +51898,39 @@
             "configuration"
           ],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "binding": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/NativeResourceReviewBinding"
+                },
+                {
+                  "properties": {
+                    "resource_kind": {
+                      "const": "artifact_destination"
+                    },
+                    "revision": {
+                      "maximum": 9007199254740991
+                    }
+                  }
+                }
+              ]
+            },
+            "configuration": {
+              "$ref": "#/$defs/ArtifactDestinationCreate"
+            }
+          },
+          "required": [
+            "binding",
+            "configuration"
+          ],
+          "additionalProperties": false
         }
       ],
-      "description": "Reviewed immutable native-profile or repository draft configuration and exact scoped revision identity. Configuration digest covers its canonical Create bytes. Repository environment belongs to the stored revision scope; declarations confer no runtime authority."
+      "description": "Reviewed immutable native-profile, repository or artifact-destination draft configuration and exact scoped revision identity. Configuration digest covers its canonical Create bytes. Repository and destination environments belong to stored revision scope; declarations confer no runtime or publication authority."
     },
     "GlobalBudgetCapacityPolicy": {
       "type": "object",

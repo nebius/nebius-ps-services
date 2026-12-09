@@ -12,6 +12,7 @@ from tests.unit import test_configuration_review_evidence as reviews
 from tests.unit.test_configuration_assembly import configuration, signed
 from tests.unit.test_configuration_evidence import actual_inputs
 from tests.unit.test_configuration_native_resources import (
+    artifact_revision,
     declaration,
     repository_revision,
     revision,
@@ -67,9 +68,13 @@ def project_inputs(
     return args, data
 
 
-@pytest.fixture(params=["native_integration_profile", "repository_binding"])
+@pytest.fixture(params=["native_integration_profile", "repository_binding", "artifact_destination"])
 def arguments(tmp_path, monkeypatch, request):
-    make_revision = repository_revision if request.param == "repository_binding" else revision
+    make_revision = {
+        "repository_binding": repository_revision,
+        "artifact_destination": artifact_revision,
+        "native_integration_profile": revision,
+    }[request.param]
     binding, observed = make_revision(SCOPE)
     return project_inputs(
         tmp_path, monkeypatch, certificate_material()[0], native=declaration(binding, observed)

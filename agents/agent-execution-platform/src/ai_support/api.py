@@ -32,6 +32,9 @@ from ai_support.agent_profiles import install_routes as install_profile_routes
 from ai_support.agents.service import install_routes as install_agent_routes
 from ai_support.agents.tool_setup import install_routes as install_agent_tool_setup_routes
 from ai_support.agents.validation import load_validation_candidate
+from ai_support.artifact_destinations.service import (
+    install_routes as install_artifact_destination_routes,
+)
 from ai_support.auth import Authentication
 from ai_support.authoring_options import install_routes as install_authoring_routes
 from ai_support.authoring_options import load_startup_options
@@ -811,6 +814,15 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
         origin=config.public_origin,
     )
     install_repository_routes(
+        app,
+        domain,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+    install_artifact_destination_routes(
         app,
         domain,
         body=body,

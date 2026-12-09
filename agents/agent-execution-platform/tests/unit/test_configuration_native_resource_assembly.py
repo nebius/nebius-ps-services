@@ -12,6 +12,7 @@ from tests.unit.test_configuration_assembly import inputs as inputs
 from tests.unit.test_configuration_assembly import native_inputs as native_inputs
 from tests.unit.test_configuration_assembly import reference_candidate
 from tests.unit.test_configuration_native_resources import (
+    artifact_revision,
     declaration,
     repository_revision,
     revision,
@@ -28,7 +29,11 @@ def prepare(arguments, count=1, *, case="success", kind="native_integration_prof
     profile = strict_json(arguments["raw_payload"])
     rows = []
     for index in range(count):
-        make_revision = repository_revision if kind == "repository_binding" else revision
+        make_revision = {
+            "repository_binding": repository_revision,
+            "artifact_destination": artifact_revision,
+            "native_integration_profile": revision,
+        }[kind]
         binding, observed = make_revision(
             ("tenant-a", f"project-{index}", arguments["expected_environment_id"])
         )
@@ -39,7 +44,9 @@ def prepare(arguments, count=1, *, case="success", kind="native_integration_prof
     return profile, rows
 
 
-@pytest.mark.parametrize("kind", ["native_integration_profile", "repository_binding"])
+@pytest.mark.parametrize(
+    "kind", ["native_integration_profile", "repository_binding", "artifact_destination"]
+)
 @pytest.mark.parametrize("count", [0, 1, 2])
 def test_actual_independent_signatures_retain_exact_declarations(
     native_inputs, monkeypatch, count, kind

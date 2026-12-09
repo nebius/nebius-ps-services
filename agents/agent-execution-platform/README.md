@@ -545,7 +545,12 @@ The [repository draft owner](docs/development/repository-binding-drafts.md) adds
 project-scoped create/read/revise with an environment derived from reserved Git
 connections. Immutable revisions join the same compiler and protected review
 history; declarations confer no source access or provider qualification. Application
-migration 58 and fresh-schema postconditions 8 protect this storage.
+migration 58 and its retained fresh-schema checks protect this storage.
+The [artifact destination draft owner](docs/development/artifact-destination-drafts.md)
+adds explicit OCI, Helm and release-asset destination intent with immutable
+connection-derived environment and three null evidence references. Its exact
+five-field configuration joins the same historical review workflow. Application
+M59 and fresh-schema postconditions 9 protect storage; publishing remains unavailable.
 The [native draft disablement owner](docs/development/native-profile-disablement.md)
 adds reviewed disablement of a saved never-active draft, a durable SQL fence,
 bound operation status and exact retry. It preserves configuration and connection

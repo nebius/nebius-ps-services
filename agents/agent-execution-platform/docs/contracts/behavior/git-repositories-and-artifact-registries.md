@@ -168,8 +168,15 @@ scope, preserving unrelated declarations. The collection is bounded to 100 entri
 and the complete payload to 1 MiB with the existing strict JSON limits. Repository
 bindings use the same compiler and review-evidence membership owner, with their
 four-field Create configuration and server-derived immutable environment scope.
-The closed discriminator rejects configuration from another kind. Artifact
-destinations remain unavailable until their revision owner exists.
+Artifact destinations use the same owner with their exact five-field Create
+configuration and immutable stored environment. The closed discriminator rejects
+configuration from another kind. Draft visibility and conflict-control values are
+intent; all three destination evidence references remain null. OCI image/chart
+drafts require a reserved undisconnected oci_registry connection; classic Helm
+requires helm_repository and release assets require provider_api. The connection
+must belong to the authenticated project. Resource metadata remains unresolved;
+this admission neither joins a local RepositoryBinding nor qualifies providers.
+Verification, activation and publication remain separate unavailable operations.
 The internal reader checks both current management grants, reads exact immutable
 revisions and rechecks session authority before returning an unsigned candidate.
 Historical revisions remain reviewable after a head change, draft disablement or

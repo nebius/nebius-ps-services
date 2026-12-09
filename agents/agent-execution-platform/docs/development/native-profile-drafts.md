@@ -81,7 +81,9 @@ configuration. The configuration digest is SHA-256 of canonical configuration
 bytes, excluding the public record and lifecycle fields. The same compiler accepts
 [repository binding drafts](repository-binding-drafts.md) through a closed
 kind discriminator and their four-field Create configuration. Their environment
-comes from immutable stored scope. Artifact destinations remain unavailable.
+comes from immutable stored scope. [Artifact destination drafts](artifact-destination-drafts.md)
+use the same compiler with their five-field Create configuration and stored scope;
+explicit visibility/conflict intent supplies no qualification or publication proof.
 
 Compilation replaces only the selected tenant/project/environment scope and
 preserves other project declarations and profile content. Omitted or empty native

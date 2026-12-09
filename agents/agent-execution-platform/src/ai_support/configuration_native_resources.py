@@ -79,11 +79,28 @@ class _RepositoryRevision:
     record_bytes: bytes
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class _ArtifactDestinationRevision:
+    """Exact stored destination observation; declared intent grants no publication."""
+
+    tenant_id: str
+    application_project_id: str
+    environment_id: str
+    destination_id: str
+    revision: int
+    configuration_bytes: bytes
+    configuration_digest: str
+    connection_id: str
+    record_bytes: bytes
+
+
 def _revision_identity(revision):
     if type(revision) is _NativeProfileRevision:
         return "native_integration_profile", revision.profile_id
     if type(revision) is _RepositoryRevision:
         return "repository_binding", revision.repository_id
+    if type(revision) is _ArtifactDestinationRevision:
+        return "artifact_destination", revision.destination_id
     raise ValueError("native_review_observation")
 
 
@@ -140,7 +157,11 @@ def _scope(tenant_id, application_project_id, environment_id):
 def _binding(value, schema, *, scope=None):
     _validate("NativeResourceReviewBinding", value, schema)
     _scalars(value)
-    if value["resource_kind"] not in {"native_integration_profile", "repository_binding"}:
+    if value["resource_kind"] not in {
+        "native_integration_profile",
+        "repository_binding",
+        "artifact_destination",
+    }:
         raise ValueError("native_review_kind_unavailable")
     if type(value["revision"]) is not int or not 1 <= value["revision"] <= MAX_INTEGER:
         raise ValueError("native_review_revision")
@@ -235,9 +256,11 @@ def _revision_declaration(binding, revision, schema):
         raise ValueError("native_review_observation")
     configuration = _json(revision.configuration_bytes)
     _validate(
-        "NativeIntegrationProfileCreate"
-        if kind == "native_integration_profile"
-        else "RepositoryBindingCreate",
+        {
+            "native_integration_profile": "NativeIntegrationProfileCreate",
+            "repository_binding": "RepositoryBindingCreate",
+            "artifact_destination": "ArtifactDestinationCreate",
+        }[kind],
         configuration,
         schema,
     )
@@ -260,10 +283,17 @@ def _revision_declaration(binding, revision, schema):
         if configuration["environment_id"] != revision.environment_id:
             raise ValueError("native_review_observation")
         expected_record.update(profile_id=identity, qualification_evidence_ref=None)
-    else:
+    elif type(revision) is _RepositoryRevision:
         if configuration["provider_api_connection_id"] != revision.provider_api_connection_id:
             raise ValueError("native_review_observation")
         expected_record.update(repository_id=identity, environment_id=revision.environment_id)
+    else:
+        expected_record.update(
+            destination_id=identity,
+            environment_id=revision.environment_id,
+            conflict_evidence_ref=None,
+            publisher_ownership_evidence_ref=None,
+        )
     if _json(revision.record_bytes) != expected_record:
         raise ValueError("native_review_record")
     return {"binding": binding, "configuration": configuration}
@@ -277,7 +307,10 @@ def _compile_native_resource_reviews(
     requested = _select_native_revisions(raw_selection, scope=scope, schema=schema)
     if type(revisions) is not tuple or len(revisions) != len(requested):
         raise ValueError("native_review_observation")
-    if any(type(row) not in {_NativeProfileRevision, _RepositoryRevision} for row in revisions):
+    if any(
+        type(row) not in {_NativeProfileRevision, _RepositoryRevision, _ArtifactDestinationRevision}
+        for row in revisions
+    ):
         raise ValueError("native_review_observation")
     if (
         any(type(row.configuration_bytes) is not bytes for row in revisions)

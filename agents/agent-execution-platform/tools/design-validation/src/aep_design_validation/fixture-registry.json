@@ -2935,7 +2935,16 @@
           "repository-review-embedded-environment",
           "repository-review-extra",
           "repository-review-unsafe-revision",
-          "repository-review-artifact-kind"
+          "repository-review-artifact-kind",
+          "artifact-review-oci-image",
+          "artifact-review-oci-chart",
+          "artifact-review-helm-chart",
+          "artifact-review-release-asset",
+          "artifact-review-wrong-kind",
+          "artifact-review-embedded-environment",
+          "artifact-review-forged-evidence",
+          "artifact-review-unsafe-revision",
+          "artifact-review-missing-intent"
         ]
       },
       "/connection/cases": {

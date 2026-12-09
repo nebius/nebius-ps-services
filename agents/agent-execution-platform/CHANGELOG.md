@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Add immutable artifact-destination drafts for OCI images/charts, classic Helm
+  charts and release assets, with explicit visibility and conflict-control intent.
+  Reuse current authorization, exact historical native review and protected project
+  evidence; M59 and fresh-schema postconditions 9 guard storage. Qualification,
+  activation and publication remain unavailable.
+
 - Store inert project repository bindings with immutable revisions, independent
   transport/provider connection checks and current authorization on retries.
   Compile exact repository revisions into the existing signed native declarations

@@ -1,7 +1,7 @@
 {
   "format": "aep.application-migration-inventory.v1",
   "domain": "application_db",
-  "target_version": 58,
+  "target_version": 59,
   "units": [
     {
       "version": 1,
@@ -409,6 +409,13 @@
       "entrypoint": "ai_support.repositories.migration:migrate_repository_bindings",
       "source_paths": [
         "ai_support/repositories/migration.py"
+      ]
+    },
+    {
+      "version": 59,
+      "entrypoint": "ai_support.artifact_destinations.migration:migrate_artifact_destinations",
+      "source_paths": [
+        "ai_support/artifact_destinations/migration.py"
       ]
     }
   ]
