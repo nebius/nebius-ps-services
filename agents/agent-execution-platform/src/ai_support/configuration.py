@@ -12,6 +12,7 @@ from pathlib import PurePosixPath
 from jsonschema import Draft202012Validator, ValidationError
 
 from ai_support import _protected_key
+from ai_support.configuration_native_resources import _check_native_resource_reviews
 from ai_support.configuration_project_models import _check_project_model_publications
 from ai_support.contracts import DATA, ContractRegistry, canonical_json, strict_json
 from ai_support.release_manifest import verify_release_manifest
@@ -243,6 +244,10 @@ def agent_configuration_profile_policy(deployment_profile, *, schema=None):
     """
     _check_project_model_publications(deployment_profile, schema=schema)
     spec = deployment_profile["spec"]
+    if "native_resource_reviews" in spec:
+        _check_native_resource_reviews(
+            deployment_profile, schema=ContractRegistry().schema if schema is None else schema
+        )
     distributed = spec["distributed_execution"]
     if any(type(value) is not int for value in distributed.values()):
         raise ValueError("Finite integer distributed quantities required")

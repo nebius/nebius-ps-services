@@ -11,6 +11,10 @@ from dataclasses import dataclass
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 
 from ai_support.configuration import _tool_definition_identities
+from ai_support.configuration_native_resources import (
+    NativeReviewDeclaration,
+    _check_native_resource_reviews,
+)
 from ai_support.configuration_project_models import _check_project_model_references
 from ai_support.configuration_workload_identity import _select_workload_identities
 from ai_support.contracts import canonical_json, strict_json
@@ -35,9 +39,12 @@ class ConfigurationReferences:
     mcp_artifact_references: tuple[tuple[str, str, str, str, str, str, str], ...]
     mirror_references: tuple[tuple[str, str, str, str, str | None, str | None], ...]
     unchecked_integration_profile_ids: tuple[str, ...]
-    scope: str = "model-wire-mcp-artifact-access-and-workload-identity-declaration-guard"
+    scope: str = (
+        "model-wire-mcp-artifact-access-workload-identity-and-native-review-declaration-guard"
+    )
     qualified_for_runtime: bool = False
     project_model_references: tuple[tuple[str, str, str], ...] = ()
+    native_review_declarations: tuple[NativeReviewDeclaration, ...] = ()
 
 
 def _digest(value: bytes) -> str:
@@ -171,6 +178,9 @@ def _check_configuration_references(
             schema=schema_snapshot[0],
         ),
         model_service_references=_model_service_references(models, profile["spec"]["services"]),
+        native_review_declarations=_check_native_resource_reviews(
+            profile, schema=schema_snapshot[0], expected_environment_id=expected_environment_id
+        ),
     )
 
 

@@ -157,6 +157,21 @@ provider compatibility and cannot substitute for that review. New revision, cred
 generation or review-policy change invalidates the applicable proof. There is no
 new human-approval service or caller-written approval receipt.
 
+The native-profile compiler writes `DeploymentProfile.spec.native_resource_reviews`
+as closed `NativeResourceReviewDeclaration` entries containing the exact binding
+and complete nonsecret Create configuration. Its digest covers canonical
+configuration bytes, excluding identity/lifecycle overlays. Entries have a stable
+tenant/project/environment/kind/ID order and unique identities; compilation replaces
+only the selected project/environment scope. An empty selection removes that
+scope, preserving unrelated declarations. The collection is bounded to 100 entries
+and the complete payload to 1 MiB with the existing strict JSON limits. Repository
+and artifact-destination kinds remain unavailable until their revision owners exist.
+The internal reader checks both current management grants, reads exact immutable
+revisions and rechecks session authority before returning an unsigned candidate.
+Historical revisions remain reviewable after a head change or draft disablement;
+this makes no current applicability claim. Existing original-input signature
+verification retains the declarations without adding publication or activation.
+
 RepositoryBinding fixes tenant/project/environment, transport connection, canonical
 repository resource, allowed refs, optional independently authorized provider-API
 connection, and current revision. GitHub/GitLab private configuration publication

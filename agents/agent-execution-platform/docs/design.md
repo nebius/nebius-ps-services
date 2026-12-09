@@ -3072,6 +3072,97 @@ independently verified cleanup; earlier denied trials remain unexecuted evidence
 No provider or custody effects occurred. This qualifies the tested inert metadata
 workflow only; provider behavior, activation and complete SLICE016 remain open.
 
+#### Native-profile review compilation and signed declarations
+
+Use DeploymentProfile.spec.native_resource_reviews as the single signed carrier
+for exact native revision review declarations. Its optional array contains at
+most 100 closed NativeResourceReviewDeclaration objects. Each contains binding,
+using the existing NativeResourceReviewBinding identity, and configuration, the
+complete NativeIntegrationProfileCreate configuration. Initially only the
+native_integration_profile kind compiles. Repository and artifact-destination
+kinds reject until their immutable source owners and exact compiler joins exist.
+Neither an omitted nor empty collection authorizes a native resource.
+
+Bind tenant, project, environment, resource kind/ID, exact positive safe-integer
+revision and configuration digest. Embed the nonsecret configuration so review
+covers its actual settings; retain only the existing declared credential IDs,
+never credential values. The digest is SHA-256 over the exact canonical ten-field
+configuration bytes, excluding public response identity/lifecycle fields. Require
+the embedded environment to agree with the binding and the selected deployment
+environment. Keep canonical JSON, depth 32, 100,000 parsed nodes and the 1 MiB
+complete payload limit. Reject NUL, invalid Unicode, unsafe integers, unknown
+fields, duplicate or conflicting resource identities, and digest substitutions.
+Sort declarations by tenant/project/environment/kind/resource ID.
+
+The pure configuration_native_resources checker and compiler return immutable
+bounded observations and an unsigned canonical candidate. They are not evidence
+of database ownership, signature verification, review approval or current grants.
+Compile one exact project/environment scope from CapabilitySelection's existing
+native_resource_revisions. Replace only that scope, preserve unrelated profile
+content and other project declarations, and enforce bounds on the final merged
+payload. An omitted or empty scoped selection removes that scope's declarations;
+if none remain, the canonical producer omits the optional carrier. Preserve the
+existing capability selection's other families without claiming to compile them.
+
+A fixed internal native_profiles.review_compilation owner accepts a Domain,
+genuine Request, exact tenant/project/environment, canonical target payload and
+capability selection. Use the existing session_context with content=True and
+activity=False, require both project.integrations.manage and
+project.credentials.manage, and resolve native_profile_revisions directly by
+exact scoped identity and revision. Verify stored canonical configuration bytes,
+digest, connection reference and immutable public-record correspondence. Never
+select bytes through a mutable head or disabled-state response projection.
+Recheck the existing current-authority owner after reads and immediately before
+return, then release the candidate only after the session context exits
+successfully. Permission loss, suspension, expiry, actor change or exit failure
+prevents publication of the candidate. No new admission token, public route,
+mutation receipt, configuration publication, provider call or custody read is added.
+
+Exact historical revision selection remains possible after a successor or local
+disablement. It retains the original configuration; it does not make that revision
+currently applicable. Enrollment, qualification and activation retain their
+separate current-head, connection, disconnect/disable, review-policy and proof
+checks. Compilation changes no connection/profile state, evidence reference,
+credential, desired generation or active configuration.
+
+Integrate shared declaration semantics into the existing configuration policy
+and original-input reference-verification path. Both original signatures and
+all predecessor checks remain required before authenticated reference projection.
+Retain exact declarations without substituting caller verification objects or
+performing new I/O in the pure reference stage. New result records suppress
+content in repr and fix runtime qualification false. Complete schema mirrors and
+generated identities through their current owners, preserving historical fixtures.
+
+Verify schema and compiler boundaries, scoped empty replacement, final aggregate
+limits, deterministic ordering, wrong scope/revision/digest and unsupported kinds.
+Use product-created immutable revisions and genuine current sessions for native
+HTTPS/PostgreSQL checks, including a successor and disabled projection, each
+missing grant, current authority/expiry failure before return, and unchanged
+persistent/effect state. Separately verify original-input signed declarations,
+unsigned substitutions and signed invalid content through the existing verifier.
+Require source/ordinary-wheel parity, application/deployment schema mirrors,
+generator determinism, focused regressions and design alignment. This component
+supplies the representation/compiler prerequisite; project review retention,
+enrollment, provider qualification, activation and complete GRA-01 remain open.
+
+Implementation and component evidence: the exact compiler, current-session reader
+and original-input declaration projection are implemented. Fifty-five focused
+compiler/context cases and eighteen independently signed assembly cases pass.
+Eighteen actual local HTTPS/PostgreSQL cases pass with unchanged full-row hashes
+for native, credential, session/activity and effect state, plus independently
+verified fixture cleanup. These trials distinguish fixture authority setup from
+the read-only product call and preserve earlier failed test-fixture attempts.
+Seven complete affected modules pass the same 632 ordered cases in source and an
+ordinary sdist-built application wheel, with 1,896 successful phases per run,
+60 checked application import origins, 95 stable distribution identities and no
+skips or expected failures. Application and explicitly rebuilt deployment archives
+preserve 401 and 24 package files respectively, except their exact generated
+version attribution; both installed schema resources match canonical bytes.
+Generator determinism and scoped review, security and lint checks pass. This
+qualifies only the declared compiler/representation component; project review,
+enrollment, provider qualification, activation and whole-slice acceptance remain
+open.
+
 #### Native integration draft WebUI — bounded authoring
 
 Add one Native integration drafts panel beside the existing model configuration

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Compile exact native-profile revisions into bounded, deterministic signed
+  configuration declarations under current project and credential permissions.
+  Retain authenticated declarations through the existing reference verifier;
+  historical revisions remain review candidates without granting review approval,
+  credential enrollment, provider qualification or activation.
+
 - Verify selected core roles' model eligibility, typed tool-profile dependencies,
   signed tool-artifact references and exact input/output schema contents through
   the original catalog authentication path. Share staged dependency checks with

@@ -13898,7 +13898,7 @@
         "source": "docs/contracts/schemas/domain.schema.json"
       },
       "DeploymentProfile": {
-        "definition_sha256": "86107d700c02a1490fd52090f9f7d99af77d7ef29edee96cf13fd2304cbb870e",
+        "definition_sha256": "c82724b0f0c9dca29591c46865ccf911026cd00a2857a8b91028500a1252159f",
         "first_packages": [],
         "locator": "/$defs/DeploymentProfile",
         "original_definition_relation": "no-retained-direct-definition",
@@ -15491,6 +15491,14 @@
         "original_primary_slices": [
           "SLICE-138"
         ],
+        "source": "docs/contracts/schemas/domain.schema.json"
+      },
+      "NativeResourceReviewDeclaration": {
+        "definition_sha256": "0002b38bfe6a9adcf50e9499943861a717ca9fe0f4f63718da6dec17778cb51a",
+        "first_packages": [],
+        "locator": "/$defs/NativeResourceReviewDeclaration",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
         "source": "docs/contracts/schemas/domain.schema.json"
       },
       "NebiusWorkloadIdentityBinding": {
@@ -18244,7 +18252,7 @@
         "source": "docs/design.md"
       },
       "FEAT-012": {
-        "definition_sha256": "54f3bcf8a1b0f44ae621cfcfad1493a201a1da9dcc509a7024d76b90ec507088",
+        "definition_sha256": "b9c113527a38ade9f4172dd98dc24729f80dccdf70cbb853211624787f61729d",
         "first_packages": [],
         "locator": "#feat-012-git-repositories-builds-and-artifact-publication",
         "original_definition_relation": "no-retained-direct-definition",
@@ -54302,6 +54310,29 @@
       "remaining_obligation": "Preserve current authority, effects, audience, credential, isolation and native-builder sections. Canonical W-01 foundation traceability coexists with readiness effects/W-06 delivery ownership; both require explicit edges.",
       "requirements": [
         "REQ-032"
+      ]
+    },
+    {
+      "acceptance": [],
+      "basis": "reviewed-current-relation",
+      "checks": [
+        "W-01-C-GRA",
+        "W-01-C2"
+      ],
+      "definitions": [
+        "NativeResourceReviewDeclaration"
+      ],
+      "features": [
+        "FEAT-012"
+      ],
+      "fixture_cases": [],
+      "gates": [],
+      "id": "native-resource-review-declarations",
+      "operations": [],
+      "rationale": "Exact immutable native-profile review declarations are compiled into the signed deployment configuration carrier.",
+      "remaining_obligation": "Declaration compilation and signature verification do not establish independent project review, connection enrollment, provider qualification or activation.",
+      "requirements": [
+        "REQ-012"
       ]
     }
   ],
@@ -99184,10 +99215,10 @@
       ],
       "role": "behavior-contract",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "a0a9105a7f4a5876b0c38adbde89fd30dc0106b7daf90a6b8e6b75c3704a0efe",
+      "sha256": "b7d5e1e33f3e65108a48a7df3b964666a572b727d0d4abcdf768a0677c0ac45b",
       "slices": [],
-      "unit_count": 53,
-      "unit_manifest_sha256": "12c516ccf416cc2a8c7fd9d2d2b72d0107cb5250dba3fd839982300d815662a7"
+      "unit_count": 54,
+      "unit_manifest_sha256": "c34a054ef25965def3c9b2cf9b62961a6dfa4b441568319c018d11f7580ca661"
     },
     "docs/contracts/behavior/hosted-extensions.md": {
       "authority": "current",
@@ -112121,7 +112152,7 @@
       ],
       "role": "machine-contract",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "db45b8bf55fcf50b051062b7a4e542d8544ed855f31b8e3c44f4b74f50e5c6ce",
+      "sha256": "db412b39ce4943fe2637e154e88f27f2d70f9ceba8c105a07743ca92bb32244b",
       "slices": [
         "SLICE-016",
         "SLICE-064",
@@ -112131,8 +112162,8 @@
         "SLICE-144",
         "SLICE-184"
       ],
-      "unit_count": 251,
-      "unit_manifest_sha256": "40373094819ac1a20c245dba5c41ced51afef452b4c072153102a92fc8601cbf"
+      "unit_count": 252,
+      "unit_manifest_sha256": "e38f1a7303634d65e3d463f95f97bea4ca7145c950a1f5cb117ae4ff80432c3d"
     },
     "docs/contracts/observability.json": {
       "authority": "current",
@@ -114922,7 +114953,7 @@
       ],
       "role": "schema-contract",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "19f2194cd9e7c5d0552b305677da53db8ff99ac71530bafc63a2eaeaad48345a",
+      "sha256": "6f648a8afd7f5aa4b161437e36b9365bd1051e254c3131fcab7b6f9aadd25bb8",
       "slices": [
         "SLICE-136",
         "SLICE-138",
@@ -114948,8 +114979,8 @@
         "SLICE-166",
         "SLICE-167"
       ],
-      "unit_count": 24956,
-      "unit_manifest_sha256": "099b368dd13b52bfcfa882a44c018926eabe1704d23ec5a081355b19f5f1c1f0"
+      "unit_count": 24971,
+      "unit_manifest_sha256": "d4decae03df335018490d263e9065f751575bbd62f84ff3ca34793df4392ac3a"
     },
     "docs/contracts/schemas/information-boundaries.schema.json": {
       "authority": "current",
@@ -117991,7 +118022,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "90bfd1032b7de2ae3098e8843f760fe79dcaa3497b31ffe23f0ba460215aba03",
+      "sha256": "266e0904a141d779328caa2cb714d1e139801fd3e2ba97b0bde3253d38c34a94",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118003,8 +118034,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3238,
-      "unit_manifest_sha256": "9c033ab823cd628d4b30014e7e4449c09bb4b9b07bdbfb44a657ef3240f1c31b"
+      "unit_count": 3247,
+      "unit_manifest_sha256": "377b98b2456ec01a989d6fa418c5fcb2ee3be8608448eafc04e8e05496fba6c1"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -120780,13 +120811,13 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "9adb5d74f08a39ce8b7c6271120767ed7b82cd63bcf827071e9ff6e6eb390940",
+      "sha256": "4556e8d06d20463c4b0945f506608eaac07bbfb9158846b34ede15cdc1a1ec06",
       "slices": [
         "SLICE-016",
         "SLICE-172"
       ],
-      "unit_count": 13,
-      "unit_manifest_sha256": "a2c4366c73db79fe22807daf5ea708bd2d8870b880e4efbbd6f275e299038fe4"
+      "unit_count": 21,
+      "unit_manifest_sha256": "bee99bda5c0acb59e9be6796361109e867c94cc605b3642a0bbf7df72eab0b26"
     },
     "docs/development/oidc-login.md": {
       "authority": "mixed",
@@ -122795,7 +122826,7 @@
     "current_catalogs": {
       "acceptance": 605,
       "checks": 134,
-      "definitions": 609,
+      "definitions": 610,
       "features": 46,
       "fixture_cases": 3531,
       "gates": 42,
@@ -122806,7 +122837,7 @@
       "requirements": 46
     },
     "documents": 635,
-    "frozen_structural_units": 737346,
+    "frozen_structural_units": 737380,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -122845,7 +122876,7 @@
       "system-architecture": 1
     },
     "unit_routed_documents": 174,
-    "unit_routed_structural_units": 119159,
+    "unit_routed_structural_units": 119168,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -300013,9 +300044,42 @@
             "REQ-043"
           ],
           "selector": "/smtp_notification_contract/handshake_receipt_definition"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA",
+            "W-01-C1",
+            "W-04-C-GRA",
+            "W-06-C-GRA",
+            "W-06-C15",
+            "W-06-C16",
+            "W-08-C-GRA"
+          ],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-012",
+            "FEAT-042",
+            "FEAT-043"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-04",
+            "W-06",
+            "W-08"
+          ],
+          "rationale": "Explicit member required_definitions/26 is reviewed within its current required_definitions contract scope. All nested values remain covered; no narrower check equivalence or runtime result is inferred.",
+          "requirements": [
+            "REQ-012",
+            "REQ-042",
+            "REQ-043"
+          ],
+          "selector": "/required_definitions/26"
         }
       ],
-      "source_sha256": "db45b8bf55fcf50b051062b7a4e542d8544ed855f31b8e3c44f4b74f50e5c6ce"
+      "source_sha256": "db412b39ce4943fe2637e154e88f27f2d70f9ceba8c105a07743ca92bb32244b"
     },
     "docs/contracts/observability.json": {
       "routes": [
@@ -382156,9 +382220,158 @@
             "REQ-018"
           ],
           "selector": "#verification-boundary/block-3"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Section heading for exact native-profile review compilation.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#review-compilation-and-signed-declarations/"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA",
+            "W-01-C2"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Internal current-session owner requires both native management grants and does not refresh activity.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#review-compilation-and-signed-declarations/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA",
+            "W-01-C2"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Immutable scoped revision reads and original record comparison precede final authority and context-exit checks.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#review-compilation-and-signed-declarations/block-3"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA",
+            "W-01-C2"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Closed signed declarations embed exact nonsecret native-profile configuration; unsupported resource kinds remain unavailable.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#review-compilation-and-signed-declarations/block-4"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA",
+            "W-01-C2"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Deterministic scoped replacement preserves unrelated content and enforces final aggregate bounds.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#review-compilation-and-signed-declarations/block-5"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA",
+            "W-01-C2"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Original-input signature verification retains immutable unqualified declarations without new pure-stage I/O.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#review-compilation-and-signed-declarations/block-6"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA",
+            "W-01-C2"
+          ],
+          "criteria": [],
+          "disposition": "future-work",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Project review retention, enrollment, provider qualification and activation remain separate missing owners.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#review-compilation-and-signed-declarations/block-7"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA",
+            "W-01-C2"
+          ],
+          "criteria": [],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Constructed, independently signed and actual PostgreSQL session tests cover separate declared boundaries without provider qualification.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#review-compilation-and-signed-declarations/block-8"
         }
       ],
-      "source_sha256": "9adb5d74f08a39ce8b7c6271120767ed7b82cd63bcf827071e9ff6e6eb390940"
+      "source_sha256": "4556e8d06d20463c4b0945f506608eaac07bbfb9158846b34ede15cdc1a1ec06"
     },
     "docs/development/project-model-publication.md": {
       "routes": [

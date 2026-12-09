@@ -7,13 +7,13 @@ The [recovered projection](../planning/recovered-program.json) retains original 
 
 ## Coverage and proof boundaries
 
-- Documents: **635**, with **737,346** frozen structural units.
+- Documents: **635**, with **737,380** frozen structural units.
 - Derived documents bound by the enclosing validation result: **3**.
 - Original slices: **190**; recovered definitions: **180**; unavailable definitions: **10**.
 - Component evidence: **84** native contributions plus **1** separately unallocated delivered commit.
 - New full-slice acceptance credit from this map: **0**. Current product acceptance is **not reverified**.
 - Open accounting and qualification gaps: **109**; see their owners and actions below.
-- Reviewed structural routing: **174** documents / **119,159** units; **11** explicitly unresolved routes.
+- Reviewed structural routing: **174** documents / **119,168** units; **11** explicitly unresolved routes.
 
 The inherited 12/190 checkpoint is historical and not freshly reverified. The recovered migration has ten whole-slice records; later SLICE-006/021 context must not be fabricated from task admissions.
 
@@ -29,7 +29,7 @@ Historical material, research, fixtures and component evidence remain distinct f
 | --- | ---: |
 | acceptance | 605 |
 | checks | 134 |
-| definitions | 609 |
+| definitions | 610 |
 | features | 46 |
 | fixture_cases | 3531 |
 | gates | 42 |
@@ -334,6 +334,7 @@ These additions and refinements retain existing package and acceptance ownership
 | workspace-binding-intersection | W-01-C-WT, W-04-C141, W-06-C-WT | 0 / 0 / 32 | Each attachment intersects current workspace selection, exact agent revision and principal scope; capability/execution identity joins reject silent unions. |
 | active-req011 | W-01-C6, W-06-C9, W-08-C10 | 0 / 0 / 0 | Current canonical requirement and complete federation onboarding guide remain active; their prose obligations were absent from the recovered criterion requirement union. |
 | active-req032 | W-01-C10, W-01-C7, W-01-C9, W-04-C10, W-04-C8, W-06-C11, W-06-C7, W-08-C7, W-08-C9 | 0 / 0 / 0 | Cross-cutting security has explicit active canonical scope; coverage under other IDs does not remove its own prose obligations. |
+| native-resource-review-declarations | W-01-C-GRA, W-01-C2 | 1 / 0 / 0 | Exact immutable native-profile review declarations are compiled into the signed deployment configuration carrier. |
 
 ## Component evidence index
 
@@ -452,7 +453,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/behavior/contract-consistency.md](../contracts/behavior/contract-consistency.md) | current | mapped-at-document-scope | 18 |
 | [contracts/behavior/distributed-agent-runs.md](../contracts/behavior/distributed-agent-runs.md) | current | mapped-at-document-scope | 33 |
 | [contracts/behavior/federation-onboarding.md](../contracts/behavior/federation-onboarding.md) | current | mapped-at-document-scope | 18 |
-| [contracts/behavior/git-repositories-and-artifact-registries.md](../contracts/behavior/git-repositories-and-artifact-registries.md) | current | mapped-at-document-scope | 53 |
+| [contracts/behavior/git-repositories-and-artifact-registries.md](../contracts/behavior/git-repositories-and-artifact-registries.md) | current | mapped-at-document-scope | 54 |
 | [contracts/behavior/hosted-extensions.md](../contracts/behavior/hosted-extensions.md) | current | mapped-at-document-scope | 38 |
 | [contracts/behavior/human-access-and-federation.md](../contracts/behavior/human-access-and-federation.md) | current | mapped-at-document-scope | 103 |
 | [contracts/behavior/identity-and-access-management.md](../contracts/behavior/identity-and-access-management.md) | current | mapped-at-document-scope | 66 |
@@ -756,7 +757,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/implementation.json](../contracts/implementation.json) | current | mapped-at-document-scope | 2037 |
 | [contracts/information-boundaries.json](../contracts/information-boundaries.json) | current | mapped-at-unit-scope | 653 |
 | [contracts/interactions.json](../contracts/interactions.json) | current | mapped-at-unit-scope | 1299 |
-| [contracts/native-integrations.json](../contracts/native-integrations.json) | current | mapped-at-unit-scope | 251 |
+| [contracts/native-integrations.json](../contracts/native-integrations.json) | current | mapped-at-unit-scope | 252 |
 | [contracts/observability.json](../contracts/observability.json) | current | mapped-at-unit-scope | 3050 |
 | [contracts/openapi.json](../contracts/openapi.json) | current | mapped-at-unit-scope | 27114 |
 | [contracts/packaging.json](../contracts/packaging.json) | current | mapped-at-unit-scope | 1174 |
@@ -813,7 +814,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/schemas/delivery-map.schema.json](../contracts/schemas/delivery-map.schema.json) | derived | derived | 660 |
 | [contracts/schemas/deployment-plan.schema.json](../contracts/schemas/deployment-plan.schema.json) | current | mapped-at-unit-scope | 437 |
 | [contracts/schemas/deployment.schema.json](../contracts/schemas/deployment.schema.json) | current | mapped-at-unit-scope | 148 |
-| [contracts/schemas/domain.schema.json](../contracts/schemas/domain.schema.json) | current | mapped-at-document-scope | 24956 |
+| [contracts/schemas/domain.schema.json](../contracts/schemas/domain.schema.json) | current | mapped-at-document-scope | 24971 |
 | [contracts/schemas/information-boundaries.schema.json](../contracts/schemas/information-boundaries.schema.json) | current | mapped-at-unit-scope | 135 |
 | [contracts/schemas/model-catalog-approvals.schema.json](../contracts/schemas/model-catalog-approvals.schema.json) | current | mapped-at-document-scope | 64 |
 | [contracts/schemas/model-credential-approvals.schema.json](../contracts/schemas/model-credential-approvals.schema.json) | current | mapped-at-document-scope | 57 |
@@ -905,7 +906,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/task-permissions.json](../contracts/task-permissions.json) | current | mapped-at-unit-scope | 56 |
 | [contracts/tenancy.json](../contracts/tenancy.json) | current | mapped-at-unit-scope | 95 |
 | [contracts/ui/README.md](../contracts/ui/README.md) | historical | historical | 61 |
-| [design.md](../design.md) | mixed | mapped-at-document-scope | 3238 |
+| [design.md](../design.md) | mixed | mapped-at-document-scope | 3247 |
 | [development/admission-predicates.md](../development/admission-predicates.md) | mixed | mapped-at-document-scope | 40 |
 | [development/agent-authoring-options.md](../development/agent-authoring-options.md) | mixed | mapped-at-unit-scope | 22 |
 | [development/agent-configuration.md](../development/agent-configuration.md) | mixed | mapped-at-document-scope | 17 |
@@ -1008,7 +1009,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/namespace-quotas.md](../development/namespace-quotas.md) | mixed | mapped-at-unit-scope | 11 |
 | [development/native-profile-disablement.md](../development/native-profile-disablement.md) | mixed | mapped-at-unit-scope | 10 |
 | [development/native-profile-drafts-ui.md](../development/native-profile-drafts-ui.md) | mixed | mapped-at-unit-scope | 11 |
-| [development/native-profile-drafts.md](../development/native-profile-drafts.md) | mixed | mapped-at-unit-scope | 13 |
+| [development/native-profile-drafts.md](../development/native-profile-drafts.md) | mixed | mapped-at-unit-scope | 21 |
 | [development/oidc-login.md](../development/oidc-login.md) | mixed | mapped-at-document-scope | 28 |
 | [development/oidc-profile.md](../development/oidc-profile.md) | mixed | mapped-at-document-scope | 29 |
 | [development/private-workspace-uploads.md](../development/private-workspace-uploads.md) | mixed | mapped-at-document-scope | 22 |

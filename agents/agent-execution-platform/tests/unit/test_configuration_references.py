@@ -209,7 +209,8 @@ def test_exact_immutable_private_observations(inputs):
         result.model_service_references = ()
     assert result.artifact_references == tuple(sorted(result.artifact_references))
     assert (
-        result.scope == "model-wire-mcp-artifact-access-and-workload-identity-declaration-guard"
+        result.scope
+        == "model-wire-mcp-artifact-access-workload-identity-and-native-review-declaration-guard"
         and result.qualified_for_runtime is False
     )
     assert not hasattr(result, "dependency_closure_verified")

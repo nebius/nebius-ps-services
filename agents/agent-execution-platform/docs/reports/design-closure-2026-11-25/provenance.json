@@ -122,7 +122,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/native-integrations.json",
       "active": "contracts/native-integrations.json",
       "source_sha256": "a32884380af2c81bce160fbc7edd177770338c5a787b055f927fe94d70bf474c",
-      "active_sha256": "db45b8bf55fcf50b051062b7a4e542d8544ed855f31b8e3c44f4b74f50e5c6ce"
+      "active_sha256": "db412b39ce4943fe2637e154e88f27f2d70f9ceba8c105a07743ca92bb32244b"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/context-policy.json",
@@ -284,7 +284,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/git-repositories-and-artifact-registries.md",
       "active": "contracts/behavior/git-repositories-and-artifact-registries.md",
       "source_sha256": "256f9246242c4a7af1d1445659125f3da1b10af28af61fb01f6365d9175b0957",
-      "active_sha256": "a0a9105a7f4a5876b0c38adbde89fd30dc0106b7daf90a6b8e6b75c3704a0efe"
+      "active_sha256": "b7d5e1e33f3e65108a48a7df3b964666a572b727d0d4abcdf768a0677c0ac45b"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/security-and-governance.md",
@@ -608,7 +608,7 @@
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/domain.schema.json",
       "active": "contracts/schemas/domain.schema.json",
       "source_sha256": "6f191d54137dbf830847f32504e93b8f5f7899993c35f270c4508cb1d1e15c81",
-      "active_sha256": "19f2194cd9e7c5d0552b305677da53db8ff99ac71530bafc63a2eaeaad48345a"
+      "active_sha256": "6f648a8afd7f5aa4b161437e36b9365bd1051e254c3131fcab7b6f9aadd25bb8"
     },
     {
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/observability.schema.json",
@@ -1430,7 +1430,7 @@
     {
       "active": "contracts/delivery-map.json",
       "origin": "Current delivery accounting and validation; historical planning and runtime acceptance remain distinct.",
-      "active_sha256": "ada04632d9d8cf08e61819de503a874232270c7627637636172191281fcf3545"
+      "active_sha256": "d113b8b970cc34c152308deb082465c62b054ca70c01c419a326dc3c19fe8947"
     },
     {
       "active": "contracts/schemas/delivery-map.schema.json",
@@ -1665,6 +1665,6 @@
   },
   "canonical_pair": {
     "docs/requirements.md": "4f69f3a3dca3b2d846ea4d38bb8c1dd559de6afed5dc85e0edf2b9ae03bc5f63",
-    "docs/design.md": "90bfd1032b7de2ae3098e8843f760fe79dcaa3497b31ffe23f0ba460215aba03"
+    "docs/design.md": "266e0904a141d779328caa2cb714d1e139801fd3e2ba97b0bde3253d38c34a94"
   }
 }

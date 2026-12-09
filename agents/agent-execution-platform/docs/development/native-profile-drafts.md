@@ -56,6 +56,62 @@ limit/cursor, defaults to 50, caps at 100, and bounds response bytes. Its opaque
 cursor is tied to the current tenant/principal/project/authorization scope.
 There is no environment filter or history endpoint.
 
+## Review compilation and signed declarations
+
+`compile_native_review_candidate` is an internal read-only owner accepting the
+actual Domain, authenticated Request, explicit tenant/project/environment, complete
+target configuration payload and authoring CapabilitySelection. It resolves only
+`native_resource_revisions`; other selection families remain uncompiled. There is
+no new HTTP route or caller-supplied admission proof. Both
+`project.integrations.manage` and `project.credentials.manage` are required, even
+for an empty native selection. Session activity is not refreshed.
+
+The owner reads each selected immutable revision directly, compares the full
+scope/ID/revision/digest tuple and checks its canonical configuration against the
+stored original draft record. It rechecks current authority after reads and
+compilation and returns only after the actual session context exits successfully.
+Current heads and disabled projections are not substituted for historical bytes.
+A historical revision can form a read-only candidate after head advancement or
+disablement; current applicability remains a later decision.
+
+The compiler writes closed `NativeResourceReviewDeclaration` entries into optional
+`DeploymentProfile.spec.native_resource_reviews`. Each entry contains its exact
+NativeResourceReviewBinding and complete ten-field NativeIntegrationProfileCreate
+configuration. The configuration digest is SHA-256 of canonical configuration
+bytes, excluding the public record and lifecycle fields. Repository-binding and
+artifact-destination entries are rejected until their immutable owners exist.
+
+Compilation replaces only the selected tenant/project/environment scope and
+preserves other project declarations and profile content. Omitted or empty native
+selection removes the selected scope; an empty final collection omits the carrier.
+Entries sort by tenant, project, environment, resource kind and resource ID, with
+duplicate or conflicting identities rejected. Limits apply to the final merged
+output: 100 declarations, 1 MiB of complete payload, depth 32 and 100,000 JSON
+nodes. Revisions are exact safe integers and configuration scalars remain bounded.
+
+The pure compiler and parser produce immutable records whose runtime qualification
+flag is fixed false. Constructing private observations does not establish database
+ownership. Shared configuration validation checks declaration shape, ordering,
+scope and digest. The original-input reference verifier retains declarations only
+through its existing configuration/release authentication and earlier reference
+checks, using the captured schema without new I/O. Cancellation prevents return.
+
+This component adds no project review-evidence retention, approval, publication,
+credential enrollment, provider operation or activation. The configuration-change
+service and the later project evidence owner must compose this representation
+with their own current authorization and independent review. Signed declarations
+alone do not prove that a particular project approved their contents.
+
+Unit tests distinguish constructed observations from current admission and cover
+scope replacement, empty selections, duplicate identities, canonical bytes,
+configuration digests, aggregate limits and context-exit denial. Independently
+signed original-input tests cover retained declarations, tampering, prior-check
+precedence, pure projection and cancellation. Native tests use actual project
+sessions, product-created revisions and PostgreSQL observations to check exact
+history, current grants, authority changes while waiting and session expiry.
+Full-row hashes include session/activity and credential state without exposing
+private row values. These checks do not establish provider qualification.
+
 ## Verification boundary
 
 Focused unit tests cover declaration and digest semantics, independent connection

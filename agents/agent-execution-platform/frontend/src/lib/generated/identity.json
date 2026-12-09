@@ -1,6 +1,6 @@
 {
   "openapi_sha256": "fffcf268205dbd52396a87c195467628988d712c4795ff0ebb490827e9e266e2",
-  "domain_schema_sha256": "19f2194cd9e7c5d0552b305677da53db8ff99ac71530bafc63a2eaeaad48345a",
+  "domain_schema_sha256": "6f648a8afd7f5aa4b161437e36b9365bd1051e254c3131fcab7b6f9aadd25bb8",
   "generator": "openapi-typescript@7.13.0",
   "generator_typescript": "5.9.3"
 }

@@ -518,6 +518,12 @@ implements project-scoped create, list, get and revision metadata with immutable
 history and reserved-connection checks. Source review, 61 unit cases and 21 actual
 database/HTTPS cases pass, with independent SQL and cleanup verification. Profiles
 remain inert declarations, with provider verification and activation pending.
+The same owner now compiles exact immutable revisions into the signed
+`DeploymentProfile.spec.native_resource_reviews` carrier. Its internal reader
+requires both current native-management grants and returns only after session
+checks complete. The existing signed reference verifier retains the exact
+declarations; neither a candidate nor an authenticated declaration grants review
+approval, credential enrollment or activation.
 The [native draft disablement owner](docs/development/native-profile-disablement.md)
 adds reviewed disablement of a saved never-active draft, a durable SQL fence,
 bound operation status and exact retry. It preserves configuration and connection
