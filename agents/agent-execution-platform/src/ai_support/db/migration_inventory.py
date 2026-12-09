@@ -29,7 +29,7 @@ def parse_inventory(raw: bytes) -> tuple[MigrationUnit, ...]:
         or value["format"] != "aep.application-migration-inventory.v1"
         or value["domain"] != "application_db"
         or type(value["target_version"]) is not int
-        or value["target_version"] != 57
+        or value["target_version"] != 58
         or type(value["units"]) is not list
         or len(value["units"]) != value["target_version"]
     ):

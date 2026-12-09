@@ -10,6 +10,7 @@ from ai_support.configuration_native_resources import (
     MAX_BYTES,
     _compile_native_resource_reviews,
     _NativeProfileRevision,
+    _RepositoryRevision,
     _scope,
     _select_native_revisions,
 )
@@ -22,11 +23,26 @@ from .service import NativeProfiles
 
 def _read_revision(connection, binding):
     """Read exact immutable bytes; the caller owns current authorization."""
+    if binding["resource_kind"] == "repository_binding":
+        statement = (
+            "SELECT tenant_id,application_project_id,environment_id,repository_id,revision,"
+            "configuration_bytes,configuration_digest,connection_id,provider_api_connection_id,record "
+            "FROM aep.repository_revisions WHERE tenant_id=%s AND application_project_id=%s "
+            "AND environment_id=%s AND repository_id=%s AND revision=%s"
+        )
+        observation = _RepositoryRevision
+    elif binding["resource_kind"] == "native_integration_profile":
+        statement = (
+            "SELECT tenant_id,application_project_id,environment_id,profile_id,revision,"
+            "configuration_bytes,configuration_digest,connection_id,record "
+            "FROM aep.native_profile_revisions WHERE tenant_id=%s AND application_project_id=%s "
+            "AND environment_id=%s AND profile_id=%s AND revision=%s"
+        )
+        observation = _NativeProfileRevision
+    else:
+        raise ValueError("native_review_kind_unavailable")
     row = connection.execute(
-        "SELECT tenant_id,application_project_id,environment_id,profile_id,revision,"
-        "configuration_bytes,configuration_digest,connection_id,record "
-        "FROM aep.native_profile_revisions WHERE tenant_id=%s AND application_project_id=%s "
-        "AND environment_id=%s AND profile_id=%s AND revision=%s",
+        statement,
         tuple(
             binding[name]
             for name in (
@@ -43,7 +59,7 @@ def _read_revision(connection, binding):
     raw = bytes(row[5])
     if not 0 < len(raw) <= MAX_BYTES:
         raise ValueError("native_review_bytes")
-    return _NativeProfileRevision(*row[:5], raw, row[6], row[7], canonical_json(row[8]))
+    return observation(*row[:5], raw, *row[6:-1], canonical_json(row[-1]))
 
 
 def compile_native_review_candidate(

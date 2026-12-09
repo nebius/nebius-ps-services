@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Store inert project repository bindings with immutable revisions, independent
+  transport/provider connection checks and current authorization on retries.
+  Compile exact repository revisions into the existing signed native declarations
+  and protected project review history. Application M58 and fresh-schema
+  postconditions 8 protect storage; source access and activation remain unavailable.
+
 - Add private domain-local token, tool-call and cost reservations with conserved
   owner envelopes, exact replay, immutable intents and one-way fencing. Install
   through application M57 and knowledge/memory M2; advance authenticated application

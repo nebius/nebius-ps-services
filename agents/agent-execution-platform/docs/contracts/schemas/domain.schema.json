@@ -51838,35 +51838,69 @@
       "additionalProperties": false
     },
     "NativeResourceReviewDeclaration": {
-      "type": "object",
-      "properties": {
-        "binding": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/NativeResourceReviewBinding"
-            },
-            {
-              "properties": {
-                "resource_kind": {
-                  "const": "native_integration_profile"
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "binding": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/NativeResourceReviewBinding"
                 },
-                "revision": {
-                  "maximum": 9007199254740991
+                {
+                  "properties": {
+                    "resource_kind": {
+                      "const": "native_integration_profile"
+                    },
+                    "revision": {
+                      "maximum": 9007199254740991
+                    }
+                  }
                 }
-              }
+              ]
+            },
+            "configuration": {
+              "$ref": "#/$defs/NativeIntegrationProfileCreate"
             }
-          ]
+          },
+          "required": [
+            "binding",
+            "configuration"
+          ],
+          "additionalProperties": false
         },
-        "configuration": {
-          "$ref": "#/$defs/NativeIntegrationProfileCreate"
+        {
+          "type": "object",
+          "properties": {
+            "binding": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/NativeResourceReviewBinding"
+                },
+                {
+                  "properties": {
+                    "resource_kind": {
+                      "const": "repository_binding"
+                    },
+                    "revision": {
+                      "maximum": 9007199254740991
+                    }
+                  }
+                }
+              ]
+            },
+            "configuration": {
+              "$ref": "#/$defs/RepositoryBindingCreate"
+            }
+          },
+          "required": [
+            "binding",
+            "configuration"
+          ],
+          "additionalProperties": false
         }
-      },
-      "required": [
-        "binding",
-        "configuration"
       ],
-      "additionalProperties": false,
-      "description": "Reviewed immutable native-profile configuration and exact scoped revision identity. Configuration digest covers its canonical configuration bytes; other native resource kinds remain unavailable."
+      "description": "Reviewed immutable native-profile or repository draft configuration and exact scoped revision identity. Configuration digest covers its canonical Create bytes. Repository environment belongs to the stored revision scope; declarations confer no runtime authority."
     },
     "GlobalBudgetCapacityPolicy": {
       "type": "object",

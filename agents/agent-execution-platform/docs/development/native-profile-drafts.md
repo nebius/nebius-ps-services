@@ -75,11 +75,13 @@ A historical revision can form a read-only candidate after head advancement or
 disablement; current applicability remains a later decision.
 
 The compiler writes closed `NativeResourceReviewDeclaration` entries into optional
-`DeploymentProfile.spec.native_resource_reviews`. Each entry contains its exact
+`DeploymentProfile.spec.native_resource_reviews`. Each native-profile entry contains its exact
 NativeResourceReviewBinding and complete ten-field NativeIntegrationProfileCreate
 configuration. The configuration digest is SHA-256 of canonical configuration
-bytes, excluding the public record and lifecycle fields. Repository-binding and
-artifact-destination entries are rejected until their immutable owners exist.
+bytes, excluding the public record and lifecycle fields. The same compiler accepts
+[repository binding drafts](repository-binding-drafts.md) through a closed
+kind discriminator and their four-field Create configuration. Their environment
+comes from immutable stored scope. Artifact destinations remain unavailable.
 
 Compilation replaces only the selected tenant/project/environment scope and
 preserves other project declarations and profile content. Omitted or empty native

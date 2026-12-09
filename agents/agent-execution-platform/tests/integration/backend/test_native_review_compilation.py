@@ -19,6 +19,7 @@ from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from tests.integration.backend import test_native_profile_disablement as disablement
 from tests.integration.backend import test_native_profiles as profiles
+from tests.integration.backend import test_repository_bindings as repositories
 from tests.unit.test_configuration_native_resources import candidate, selection
 
 from ai_support.contracts import ContractRegistry, canonical_json, strict_json
@@ -84,6 +85,8 @@ def snapshot(protocol):
     # Hash full rows in memory: even failed comparisons must not log session data.
     result = {}
     for table in (
+        "repository_heads",
+        "repository_revisions",
         "native_profile_heads",
         "native_profile_revisions",
         "native_profile_disablements",
@@ -304,4 +307,48 @@ def test_empty_selection_returns_only_after_actual_admission_without_activity_wr
     result = owner.compile_native_review_candidate(domain, request, **arguments)
     assert result.payload_bytes == arguments["target_payload_bytes"]
     assert result.selected_declarations == () and result.qualified_for_runtime is False
+    assert snapshot(protocol) == before
+
+
+def test_mixed_repository_history_after_revision_and_connection_disconnect(protocol):
+    native = profiles.create(protocol).json()
+    native_domain, request, args = invocation(protocol, native)
+    native_binding = strict_json(args["raw_capability_selection"])["native_resource_revisions"][0]
+    protocol.base = f"/v1/tenants/{protocol.tenant}/projects/{protocol.project}/repositories"
+    connection = repositories.reserve(protocol)
+    value = repositories.configuration(connection)
+    created = repositories.create(protocol, value)
+    assert created.status_code == 201
+    record = created.json()
+    successor = repositories.revise(
+        protocol, record, {**value, "allowed_refs": ["refs/heads/review"]}
+    )
+    assert successor.status_code == 200
+    assert repositories.disconnect(protocol, connection).status_code == 202
+    binding = {
+        "tenant_id": protocol.tenant,
+        "application_project_id": protocol.project,
+        "environment_id": record["environment_id"],
+        "resource_kind": "repository_binding",
+        "resource_id": record["repository_id"],
+        "revision": 1,
+        "configuration_digest": record["configuration_digest"],
+    }
+    args["raw_capability_selection"] = selection([binding, native_binding])
+    before = snapshot(protocol)
+    result = owner.compile_native_review_candidate(native_domain, request, **args)
+    assert [row.resource_kind for row in result.selected_declarations] == [
+        "native_integration_profile",
+        "repository_binding",
+    ]
+    assert strict_json(result.selected_declarations[1].declaration_bytes)["configuration"] == value
+    assert snapshot(protocol) == before
+    for field, wrong in [("revision", 3), ("resource_id", "missing")]:
+        args["raw_capability_selection"] = selection([{**binding, field: wrong}])
+        with pytest.raises(HTTPException) as error:
+            owner.compile_native_review_candidate(native_domain, request, **args)
+        assert error.value.status_code == 404
+    args["raw_capability_selection"] = selection([{**binding, "configuration_digest": "f" * 64}])
+    with pytest.raises(ValueError):
+        owner.compile_native_review_candidate(native_domain, request, **args)
     assert snapshot(protocol) == before

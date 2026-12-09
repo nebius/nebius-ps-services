@@ -1407,6 +1407,152 @@
         }
       },
       "valid": true
+    },
+    {
+      "name": "repository-review-valid",
+      "definition": "NativeResourceReviewDeclaration",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-fixture",
+          "application_project_id": "project-fixture",
+          "environment_id": "test",
+          "resource_kind": "repository_binding",
+          "resource_id": "repository-fixture",
+          "revision": 1,
+          "configuration_digest": "7155d12e9be887fcad44a858e8c72c4eefc21cdd46ab3e128db2b3ca87cf7beb"
+        },
+        "configuration": {
+          "connection_id": "declared-git",
+          "provider_api_connection_id": null,
+          "repository_resource_id": "declared-repository",
+          "allowed_refs": [
+            "refs/heads/main"
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "repository-review-wrong-kind",
+      "definition": "NativeResourceReviewDeclaration",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-fixture",
+          "application_project_id": "project-fixture",
+          "environment_id": "test",
+          "resource_kind": "native_integration_profile",
+          "resource_id": "repository-fixture",
+          "revision": 1,
+          "configuration_digest": "7155d12e9be887fcad44a858e8c72c4eefc21cdd46ab3e128db2b3ca87cf7beb"
+        },
+        "configuration": {
+          "connection_id": "declared-git",
+          "provider_api_connection_id": null,
+          "repository_resource_id": "declared-repository",
+          "allowed_refs": [
+            "refs/heads/main"
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "repository-review-embedded-environment",
+      "definition": "NativeResourceReviewDeclaration",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-fixture",
+          "application_project_id": "project-fixture",
+          "environment_id": "test",
+          "resource_kind": "repository_binding",
+          "resource_id": "repository-fixture",
+          "revision": 1,
+          "configuration_digest": "7155d12e9be887fcad44a858e8c72c4eefc21cdd46ab3e128db2b3ca87cf7beb"
+        },
+        "configuration": {
+          "connection_id": "declared-git",
+          "provider_api_connection_id": null,
+          "repository_resource_id": "declared-repository",
+          "allowed_refs": [
+            "refs/heads/main"
+          ],
+          "environment_id": "test"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "repository-review-extra",
+      "definition": "NativeResourceReviewDeclaration",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-fixture",
+          "application_project_id": "project-fixture",
+          "environment_id": "test",
+          "resource_kind": "repository_binding",
+          "resource_id": "repository-fixture",
+          "revision": 1,
+          "configuration_digest": "7155d12e9be887fcad44a858e8c72c4eefc21cdd46ab3e128db2b3ca87cf7beb"
+        },
+        "configuration": {
+          "connection_id": "declared-git",
+          "provider_api_connection_id": null,
+          "repository_resource_id": "declared-repository",
+          "allowed_refs": [
+            "refs/heads/main"
+          ]
+        },
+        "approved": true
+      },
+      "valid": false
+    },
+    {
+      "name": "repository-review-unsafe-revision",
+      "definition": "NativeResourceReviewDeclaration",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-fixture",
+          "application_project_id": "project-fixture",
+          "environment_id": "test",
+          "resource_kind": "repository_binding",
+          "resource_id": "repository-fixture",
+          "revision": 9007199254740992,
+          "configuration_digest": "7155d12e9be887fcad44a858e8c72c4eefc21cdd46ab3e128db2b3ca87cf7beb"
+        },
+        "configuration": {
+          "connection_id": "declared-git",
+          "provider_api_connection_id": null,
+          "repository_resource_id": "declared-repository",
+          "allowed_refs": [
+            "refs/heads/main"
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "repository-review-artifact-kind",
+      "definition": "NativeResourceReviewDeclaration",
+      "value": {
+        "binding": {
+          "tenant_id": "tenant-fixture",
+          "application_project_id": "project-fixture",
+          "environment_id": "test",
+          "resource_kind": "artifact_destination",
+          "resource_id": "repository-fixture",
+          "revision": 1,
+          "configuration_digest": "7155d12e9be887fcad44a858e8c72c4eefc21cdd46ab3e128db2b3ca87cf7beb"
+        },
+        "configuration": {
+          "connection_id": "declared-git",
+          "provider_api_connection_id": null,
+          "repository_resource_id": "declared-repository",
+          "allowed_refs": [
+            "refs/heads/main"
+          ]
+        }
+      },
+      "valid": false
     }
   ],
   "connection": {

@@ -5,6 +5,25 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
+## Repository draft registration and review — 2026-12-09
+
+The [repository binding owner](repository-binding-drafts.md) implements the four
+existing project routes with immutable scoped history, exact retries and current
+authorization. Repository reads require their own permission. Connection scope and
+disconnect fences protect new attachments; the existing signed-review compiler and
+protected evidence owner retain exact historical repository revisions alongside
+native profiles. Application M58 advances fresh schema postconditions to v8.
+
+The same 414 selected cases pass from source and ordinary installed wheels:
+210 unit cases, 203 actual HTTPS/PostgreSQL cases and one genuine original
+fresh-installation/replay trial. Ordered outcomes, all phases, dependencies,
+frozen product/test inputs and package bytes agree, with independent fixture cleanup.
+Catalog-fault checks include the corrected deferred-trigger constraint. Frontend
+contract generation, type checking and all 92 selected frontend tests pass.
+Identity/custom-role setup is separate from product operations; provider
+qualification, credential enrollment, activation, source access, build and runtime
+composition remain open. No GRA-01 or whole-slice acceptance is awarded.
+
 ## Domain-local spending reservations — 2026-12-09
 
 The private [domain spending participant](domain-budget-reservations.md) implements

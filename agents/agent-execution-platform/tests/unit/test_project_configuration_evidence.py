@@ -11,7 +11,11 @@ import pytest
 from tests.unit import test_configuration_review_evidence as reviews
 from tests.unit.test_configuration_assembly import configuration, signed
 from tests.unit.test_configuration_evidence import actual_inputs
-from tests.unit.test_configuration_native_resources import declaration, revision
+from tests.unit.test_configuration_native_resources import (
+    declaration,
+    repository_revision,
+    revision,
+)
 from tests.unit.test_configuration_review_reader import certificate_material
 
 from ai_support.contracts import ContractRegistry, canonical_json, strict_json
@@ -63,9 +67,10 @@ def project_inputs(
     return args, data
 
 
-@pytest.fixture
-def arguments(tmp_path, monkeypatch):
-    binding, observed = revision(SCOPE)
+@pytest.fixture(params=["native_integration_profile", "repository_binding"])
+def arguments(tmp_path, monkeypatch, request):
+    make_revision = repository_revision if request.param == "repository_binding" else revision
+    binding, observed = make_revision(SCOPE)
     return project_inputs(
         tmp_path, monkeypatch, certificate_material()[0], native=declaration(binding, observed)
     )

@@ -201,6 +201,7 @@ def _declarations(raw_payload, scope):
 
 
 def _native_membership(connection, admission, raw_payload, scope):
+    """Bind every supported kind to exact retained revisions, never current heads."""
     declarations = _declarations(raw_payload, scope)
     for declaration in declarations:
         binding = declaration["binding"]

@@ -11,7 +11,11 @@ import pytest
 from tests.unit.test_configuration_assembly import inputs as inputs
 from tests.unit.test_configuration_assembly import native_inputs as native_inputs
 from tests.unit.test_configuration_assembly import reference_candidate
-from tests.unit.test_configuration_native_resources import declaration, revision
+from tests.unit.test_configuration_native_resources import (
+    declaration,
+    repository_revision,
+    revision,
+)
 from tests.unit.test_configuration_permission_assembly import resign
 
 from ai_support import configuration_artifacts as owner
@@ -19,12 +23,13 @@ from ai_support import configuration_references as references
 from ai_support.contracts import canonical_json, strict_json
 
 
-def prepare(arguments, count=1, *, case="success"):
+def prepare(arguments, count=1, *, case="success", kind="native_integration_profile"):
     reference_candidate(arguments, case=case)
     profile = strict_json(arguments["raw_payload"])
     rows = []
     for index in range(count):
-        binding, observed = revision(
+        make_revision = repository_revision if kind == "repository_binding" else revision
+        binding, observed = make_revision(
             ("tenant-a", f"project-{index}", arguments["expected_environment_id"])
         )
         rows.append(declaration(binding, observed))
@@ -34,9 +39,12 @@ def prepare(arguments, count=1, *, case="success"):
     return profile, rows
 
 
+@pytest.mark.parametrize("kind", ["native_integration_profile", "repository_binding"])
 @pytest.mark.parametrize("count", [0, 1, 2])
-def test_actual_independent_signatures_retain_exact_declarations(native_inputs, monkeypatch, count):
-    profile, rows = prepare(native_inputs, count)
+def test_actual_independent_signatures_retain_exact_declarations(
+    native_inputs, monkeypatch, count, kind
+):
+    profile, rows = prepare(native_inputs, count, kind=kind)
     before = copy.deepcopy(native_inputs)
     verify = owner._protected_key.verify_blob
     checks, signatures = [], []

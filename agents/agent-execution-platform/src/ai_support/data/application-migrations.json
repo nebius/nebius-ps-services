@@ -1,7 +1,7 @@
 {
   "format": "aep.application-migration-inventory.v1",
   "domain": "application_db",
-  "target_version": 57,
+  "target_version": 58,
   "units": [
     {
       "version": 1,
@@ -402,6 +402,13 @@
       "source_paths": [
         "ai_support/domain_budgets/migration.py",
         "ai_support/domain_budgets/transitions.py"
+      ]
+    },
+    {
+      "version": 58,
+      "entrypoint": "ai_support.repositories.migration:migrate_repository_bindings",
+      "source_paths": [
+        "ai_support/repositories/migration.py"
       ]
     }
   ]

@@ -2929,7 +2929,13 @@
           "release-tag-not-tag-ref",
           "host-manifest-desktop-forbidden",
           "BuildRecord-verified-without-result",
-          "BuildRecord-queued-without-result"
+          "BuildRecord-queued-without-result",
+          "repository-review-valid",
+          "repository-review-wrong-kind",
+          "repository-review-embedded-environment",
+          "repository-review-extra",
+          "repository-review-unsafe-revision",
+          "repository-review-artifact-kind"
         ]
       },
       "/connection/cases": {

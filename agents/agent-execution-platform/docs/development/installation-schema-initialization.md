@@ -50,10 +50,10 @@ partial, different or restored state remains unresolved for separately selected
 recovery. A local success receipt is never accepted as authority.
 
 The create transaction checks the migration role and database owner, takes the
-foundation migration advisory lock, requires schema absence, and runs all 57
+foundation migration advisory lock, requires schema absence, and runs all 58
 canonical application migrations. It writes the exact version/checksum pairs
 and singleton provenance in the same transaction. Fresh schema postconditions
-version 7 grant the runtime role SELECT only on ledger `version`, checksum
+version 8 grant the runtime role SELECT only on ledger `version`, checksum
 `version`/`checksum`, schema-origin `singleton`/`origin`, and platform
 `original_installation` and `mutation_seal`. Existing authentication column grants
 remain unchanged. The nullable seal and exact source-mutation guards enforce the
@@ -136,3 +136,9 @@ establish synthetic prerequisites explicitly, but do not prove authenticated
 schema creation. Source and ordinary installed-package results are separate.
 Operational custodian issuance, live Kubernetes/Nebius, retention, recovery,
 enrollment and combined installation remain outside these local proofs.
+
+Migration 58 adds repository revisions and heads with exact canonical configuration,
+connection scope, forced RLS, immutable history and a deferred committed-head guard.
+Postconditions 8 check their exact columns, constraints (including the deferred
+trigger constraint), indexes, policies, function definitions and runtime/PUBLIC
+privileges. Historical migrations remain unchanged.

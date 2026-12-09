@@ -7,16 +7,22 @@ from types import SimpleNamespace
 import pytest
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
-from tests.unit.test_configuration_native_resources import candidate, selection
+from tests.unit.test_configuration_native_resources import candidate, repository_revision, selection
 
 from ai_support.contracts import ContractRegistry
 from ai_support.domain import Domain
 from ai_support.native_profiles import review_compilation as owner
 
 
-def invocation(monkeypatch, *, deny=None, missing=False):
+def invocation(monkeypatch, *, deny=None, missing=False, kind="native_integration_profile"):
+
     case = candidate()
+    if kind == "repository_binding":
+        binding, observed = repository_revision(case["scope"])
+        case.update(raw_selection=selection([binding]), revisions=(observed,))
     revision = case["revisions"][0]
+    repository = kind == "repository_binding"
+    identity = revision.repository_id if repository else revision.profile_id
     domain = object.__new__(Domain)
     domain.registry = ContractRegistry()
     request = Request({"type": "http", "headers": []})
@@ -25,21 +31,27 @@ def invocation(monkeypatch, *, deny=None, missing=False):
         revision.tenant_id,
         revision.application_project_id,
         revision.environment_id,
-        revision.profile_id,
+        identity,
         revision.revision,
         revision.configuration_bytes,
         revision.configuration_digest,
         revision.connection_id,
+        *((revision.provider_api_connection_id,) if repository else ()),
         json.loads(revision.record_bytes),
     )
 
     class Database:
         def execute(self, statement, values):
             assert statement.startswith("SELECT ")
-            assert "FROM aep.native_profile_revisions " in statement
+            table, column = (
+                ("repository_revisions", "repository_id")
+                if repository
+                else ("native_profile_revisions", "profile_id")
+            )
+            assert f"FROM aep.{table} " in statement
             assert "native_profile_heads" not in statement and "disablements" not in statement
-            assert "environment_id=%s AND profile_id=%s AND revision=%s" in statement
-            assert values == (*case["scope"], revision.profile_id, revision.revision)
+            assert f"environment_id=%s AND {column}=%s AND revision=%s" in statement
+            assert values == (*case["scope"], identity, revision.revision)
             events.append("read")
             return SimpleNamespace(fetchone=lambda: None if missing else row)
 
@@ -92,8 +104,9 @@ def invocation(monkeypatch, *, deny=None, missing=False):
     )
 
 
-def test_exact_revision_read_current_checks_and_context_exit_before_return(monkeypatch):
-    domain, request, args, events = invocation(monkeypatch)
+@pytest.mark.parametrize("kind", ["native_integration_profile", "repository_binding"])
+def test_exact_revision_read_current_checks_and_context_exit_before_return(monkeypatch, kind):
+    domain, request, args, events = invocation(monkeypatch, kind=kind)
     result = owner.compile_native_review_candidate(domain, request, **args)
     events.append("returned")
     assert events == [
@@ -110,8 +123,9 @@ def test_exact_revision_read_current_checks_and_context_exit_before_return(monke
 
 
 @pytest.mark.parametrize("deny", [*sorted(owner.PERMISSIONS), 1, 2, 3, "exit"])
-def test_each_authority_boundary_and_exit_failure_prevents_return(monkeypatch, deny):
-    domain, request, args, events = invocation(monkeypatch, deny=deny)
+@pytest.mark.parametrize("kind", ["native_integration_profile", "repository_binding"])
+def test_each_authority_boundary_and_exit_failure_prevents_return(monkeypatch, deny, kind):
+    domain, request, args, events = invocation(monkeypatch, deny=deny, kind=kind)
     with pytest.raises(HTTPException) as error:
         owner.compile_native_review_candidate(domain, request, **args)
     assert error.value.status_code == (401 if deny == "exit" else 403)

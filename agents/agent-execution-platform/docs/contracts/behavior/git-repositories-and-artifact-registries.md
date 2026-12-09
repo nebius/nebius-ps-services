@@ -16,8 +16,9 @@ This contract extends [connections](administration-and-connections.md),
 records vendor evidence. [Native profiles](../native-integrations.json),
 [schemas](../schemas/domain.schema.json), [API](../openapi.json),
 [protocols](../protocols.json), and [acceptance](../acceptance.json) are normative.
-Application delivery is not-started; provider, builder and runtime qualification
-is not-run. Synthetic fixtures and previews do not activate any capability.
+Repository draft registration and exact historical review are implemented as
+components. Provider, builder and runtime qualification remains not-run. Synthetic
+fixtures and previews do not activate any capability.
 
 ## Contents
 
@@ -165,10 +166,14 @@ tenant/project/environment/kind/ID order and unique identities; compilation repl
 only the selected project/environment scope. An empty selection removes that
 scope, preserving unrelated declarations. The collection is bounded to 100 entries
 and the complete payload to 1 MiB with the existing strict JSON limits. Repository
-and artifact-destination kinds remain unavailable until their revision owners exist.
+bindings use the same compiler and review-evidence membership owner, with their
+four-field Create configuration and server-derived immutable environment scope.
+The closed discriminator rejects configuration from another kind. Artifact
+destinations remain unavailable until their revision owner exists.
 The internal reader checks both current management grants, reads exact immutable
 revisions and rechecks session authority before returning an unsigned candidate.
-Historical revisions remain reviewable after a head change or draft disablement;
+Historical revisions remain reviewable after a head change, draft disablement or
+connection disconnection;
 this makes no current applicability claim. Existing original-input signature
 verification retains the declarations without adding publication or activation.
 

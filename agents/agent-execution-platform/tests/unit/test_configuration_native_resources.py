@@ -166,7 +166,7 @@ def test_no_remaining_declarations_omit_carrier(omitted):
     assert result.selected_declarations == ()
 
 
-@pytest.mark.parametrize("kind", ["repository_binding", "artifact_destination"])
+@pytest.mark.parametrize("kind", ["artifact_destination"])
 def test_unimplemented_resource_kinds_are_explicitly_rejected(kind):
     args = candidate()
     selected = json.loads(args["raw_selection"])
@@ -174,6 +174,107 @@ def test_unimplemented_resource_kinds_are_explicitly_rejected(kind):
     args["raw_selection"] = canonical_json(selected)
     with pytest.raises(ValueError, match="native_review_kind_unavailable"):
         owner._compile_native_resource_reviews(**args)
+
+
+def repository_revision(scope, identity="repository-a", number=1, **changes):
+    config = {
+        "connection_id": "declared-git",
+        "provider_api_connection_id": None,
+        "repository_resource_id": "declared-repository",
+        "allowed_refs": ["refs/heads/main"],
+        **changes,
+    }
+    raw = canonical_json(config)
+    digest = hashlib.sha256(raw).hexdigest()
+    binding = dict(zip(owner._SCOPE, scope, strict=True)) | {
+        "resource_kind": "repository_binding",
+        "resource_id": identity,
+        "revision": number,
+        "configuration_digest": digest,
+    }
+    record = {
+        **config,
+        **dict(zip(owner._SCOPE, scope, strict=True)),
+        "repository_id": identity,
+        "revision": number,
+        "configuration_digest": digest,
+        "state": "draft",
+        "configuration_review_evidence_ref": None,
+    }
+    return binding, owner._RepositoryRevision(
+        *scope,
+        identity,
+        number,
+        raw,
+        digest,
+        config["connection_id"],
+        config["provider_api_connection_id"],
+        canonical_json(record),
+    )
+
+
+def test_mixed_kind_same_identity_and_repository_external_environment():
+    args = candidate()
+    pairs = [repository_revision(args["scope"], "shared"), revision(args["scope"], "shared")]
+    args.update(
+        raw_selection=selection([p[0] for p in pairs]), revisions=tuple(p[1] for p in pairs)
+    )
+    result = owner._compile_native_resource_reviews(**args)
+    rows = owner.parse_native_resource_reviews(raw_payload=result.payload_bytes)
+    assert [r.resource_kind for r in rows] == ["native_integration_profile", "repository_binding"]
+    assert all(r.resource_id == "shared" and not r.qualified_for_runtime for r in rows)
+    assert "environment_id" not in json.loads(rows[1].declaration_bytes)["configuration"]
+    assert rows[1].environment_id == args["scope"][2]
+
+
+@pytest.mark.parametrize(
+    "fault",
+    ["connection", "provider", "environment", "record", "kind", "digest", "extra", "boolean"],
+)
+def test_repository_observation_and_discriminator_reject_mismatches(fault):
+    args = candidate()
+    binding, observed = repository_revision(args["scope"])
+    if fault in {"connection", "provider", "environment"}:
+        key = {
+            "connection": "connection_id",
+            "provider": "provider_api_connection_id",
+            "environment": "environment_id",
+        }[fault]
+        observed = dataclasses.replace(observed, **{key: "other"})
+    elif fault == "record":
+        record = json.loads(observed.record_bytes)
+        record["state"] = "active"
+        observed = dataclasses.replace(observed, record_bytes=canonical_json(record))
+    elif fault == "kind":
+        binding["resource_kind"] = "native_integration_profile"
+    elif fault == "digest":
+        observed = dataclasses.replace(observed, configuration_digest="a" * 64)
+    elif fault == "boolean":
+        observed = dataclasses.replace(observed, revision=True)
+    else:
+        config = json.loads(observed.configuration_bytes)
+        config["environment_id"] = args["scope"][2]
+        observed = dataclasses.replace(observed, configuration_bytes=canonical_json(config))
+    args.update(raw_selection=selection([binding]), revisions=(observed,))
+    with pytest.raises(ValueError):
+        owner._compile_native_resource_reviews(**args)
+
+
+def test_replacing_mixed_selected_scope_retains_foreign_repository_declaration():
+    args = candidate()
+    foreign = (args["scope"][0], "project-z", args["scope"][2])
+    retained = declaration(*repository_revision(foreign))
+    profile = json.loads(args["raw_payload"])
+    profile["spec"]["native_resource_reviews"] = [retained]
+    binding, observed = repository_revision(args["scope"])
+    args.update(
+        raw_payload=canonical_json(profile),
+        raw_selection=selection([binding]),
+        revisions=(observed,),
+    )
+    result = owner._compile_native_resource_reviews(**args)
+    assert json.loads(result.payload_bytes)["spec"]["native_resource_reviews"][-1] == retained
+    assert len(result.selected_declarations) == 1
 
 
 @pytest.mark.parametrize(

@@ -87,6 +87,7 @@ from ai_support.model_connections.service import install_routes as install_model
 from ai_support.native_profiles.service import install_routes as install_native_profile_routes
 from ai_support.pagination import Page
 from ai_support.project_lifecycle import suspend_project
+from ai_support.repositories.service import install_routes as install_repository_routes
 from ai_support.security import IssuerHTTP, digest
 from ai_support.task_permissions.service import TaskPermissions
 
@@ -801,6 +802,15 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
     )
 
     install_native_profile_routes(
+        app,
+        domain,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+    install_repository_routes(
         app,
         domain,
         body=body,

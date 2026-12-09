@@ -2869,7 +2869,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-011 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=17 -->
+<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=19 -->
 ### FEAT-012: Git repositories, builds, and artifact publication
 
 #### Requirements Covered
@@ -3078,18 +3078,20 @@ Use DeploymentProfile.spec.native_resource_reviews as the single signed carrier
 for exact native revision review declarations. Its optional array contains at
 most 100 closed NativeResourceReviewDeclaration objects. Each contains binding,
 using the existing NativeResourceReviewBinding identity, and configuration, the
-complete NativeIntegrationProfileCreate configuration. Initially only the
-native_integration_profile kind compiles. Repository and artifact-destination
-kinds reject until their immutable source owners and exact compiler joins exist.
+complete configuration selected by resource kind: NativeIntegrationProfileCreate
+for native_integration_profile or RepositoryBindingCreate for repository_binding.
+Artifact-destination declarations remain unavailable until their immutable source
+owner and exact compiler join exist.
 Neither an omitted nor empty collection authorizes a native resource.
 
 Bind tenant, project, environment, resource kind/ID, exact positive safe-integer
 revision and configuration digest. Embed the nonsecret configuration so review
 covers its actual settings; retain only the existing declared credential IDs,
-never credential values. The digest is SHA-256 over the exact canonical ten-field
-configuration bytes, excluding public response identity/lifecycle fields. Require
-the embedded environment to agree with the binding and the selected deployment
-environment. Keep canonical JSON, depth 32, 100,000 parsed nodes and the 1 MiB
+never credential values. The digest is SHA-256 over exact canonical configuration
+bytes: ten fields for native profiles and four for repository bindings, excluding
+public response identity/lifecycle fields. Require the native profile's embedded
+environment, or repository's authenticated stored environment, to agree with the
+binding and selected deployment environment. Keep canonical JSON, depth 32, 100,000 parsed nodes and the 1 MiB
 complete payload limit. Reject NUL, invalid Unicode, unsafe integers, unknown
 fields, duplicate or conflicting resource identities, and digest substitutions.
 Sort declarations by tenant/project/environment/kind/resource ID.
@@ -3108,8 +3110,8 @@ A fixed internal native_profiles.review_compilation owner accepts a Domain,
 genuine Request, exact tenant/project/environment, canonical target payload and
 capability selection. Use the existing session_context with content=True and
 activity=False, require both project.integrations.manage and
-project.credentials.manage, and resolve native_profile_revisions directly by
-exact scoped identity and revision. Verify stored canonical configuration bytes,
+project.credentials.manage, and resolve native_profile_revisions or
+repository_revisions directly by exact scoped kind, identity and revision. Verify stored canonical configuration bytes,
 digest, connection reference and immutable public-record correspondence. Never
 select bytes through a mutable head or disabled-state response projection.
 Recheck the existing current-authority owner after reads and immediately before
@@ -3449,6 +3451,105 @@ SQL attachment races in both winner orders. A frozen local browser trial also
 rejects an otherwise matching native-profile attachment after disconnection,
 without rewriting earlier profile or connection history. This supplements the
 selected local draft owner; it does not qualify active Git consumers or W-07.
+
+#### Repository binding drafts and exact review declarations
+
+Implement the existing project repository list/create/get/revision routes as an
+inert metadata workflow. Keep RepositoryBindingCreate's exact four fields:
+connection_id, nullable provider_api_connection_id, repository_resource_id and
+allowed_refs. Derive tenant/project from current authenticated scope and environment
+from the stored transport connection. Assign repository identity and positive safe
+integer revision server-side. Every new immutable revision is draft with null
+configuration_review_evidence_ref. Hash canonical RFC 8785 bytes of the complete
+four-field Create object, excluding the command's expected_revision and all response
+identity, scope and lifecycle overlays. Preserve environment across revisions.
+
+Resolve each referenced connection independently through the existing project
+reservation owner. Require project-owned, undisconnected reserved metadata with
+exact tenant/project identity. Transport must have target.kind git; an optional
+provider API connection must have target.kind provider_api and the same environment.
+Their target definition IDs need not match. Lock distinct connection IDs in sorted
+order, then read disconnect fences in a fresh statement; recheck session authority
+after waits. A new attachment or revision cannot bypass a completed disconnect.
+Historical exact command replay remains the original result after a head or
+connection change, once current caller authority has been established.
+
+These connection reservations may still contain unresolved native-profile,
+authentication-profile and destination IDs. Do not consult mutable native-profile
+heads or resource allowlists as a substitute for qualification. Registration fixes
+bounded declared repository/resource/ref metadata, not provider existence, ref
+availability, resource permission or checkout authority. Profile closure, adapter
+operations, reviewed configuration, current credential generations and provider
+qualification remain mandatory before future activation or use. Do not add live
+provider calls, credential custody, enrollment, resolve/fetch, verify/activate,
+disable/revoke, build, source grant or publication behavior in this contribution.
+
+Reuse existing session/project authorization, Origin/CSRF, strict command parsing,
+single Idempotency-Key, Domain.admitted, byte-bounded pagination and canonical GET
+locations. Create/revise require both integration and credential management; list
+and get use project.repositories.read. Authorize before historical receipts and
+recheck current authority after lock waits and before transaction completion.
+One transaction commits revision, head, receipt and metadata-only audit/outbox.
+CAS accepts exactly one next revision and refuses unsafe revision counters;
+failure leaves every effect unchanged. Reads and history remain scoped by forced
+RLS and relational ownership. Do not change authorization epochs.
+
+Application migration 58 installs immutable repository revisions and mutable
+revision-only heads with guarded scope, digest, connection joins and committed-head
+consistency. Preserve all historical migrations. Advance the authenticated
+application wheel inventory and exact fresh schema postconditions to version 8,
+including fixed source-owned repository columns, constraints, indexes, policies,
+ACLs, function definitions and enabled triggers. Do not learn the expected catalog
+from the live target. Application provenance does not extend to other databases.
+
+Extend the single NativeResourceReviewDeclaration carrier with disjoint closed
+variants: native_integration_profile uses NativeIntegrationProfileCreate, and
+repository_binding uses RepositoryBindingCreate. Use exact kind discrimination
+and [exclusive schema composition](https://json-schema.org/understanding-json-schema/reference/combining)
+so a configuration from another kind or an extra field refuses. Keep unsupported
+artifact-destination kinds unavailable. Native-profile environment remains embedded
+in its Create configuration; repository environment belongs to the authenticated
+stored revision and binding, never an extra client-supplied Create field.
+
+Extend the existing immutable revision reader, pure checker/compiler and protected
+project review-evidence membership join; introduce no second compiler or review
+owner. Bind exact tenant/project/environment/kind/ID/revision/digest and canonical
+configuration bytes. Key mixed-kind observations by kind as well as resource ID.
+Historical repository revisions remain reviewable after head advancement or
+connection disconnection, without claiming current applicability. Retain both
+current management grants and session rechecks, one-MiB/100-entry limits, stable
+scope/kind/ID ordering and preservation of unrelated signed declarations. Caller
+constructed observations and unsigned candidates confer no review or runtime
+permission. Keep application/deployment schema mirrors and generated frontend
+contract identity aligned through their existing owners.
+
+Qualify create/list/get/revise, independent persistence, permissions and cross-scope
+refusal, target-kind/environment discrimination, sorted connection locks versus
+disconnect, session expiry after waits, exact replay, conflicts, concurrent CAS,
+atomic rollback, runtime SQL restrictions and bounded pagination. Test mixed-kind
+compilation, exact historical reads, invalid discriminators/digests, preservation
+of other scopes and protected review retention. Compare source and ordinary-wheel
+behavior, fresh M58/original replay and exact catalog fault refusals; independently
+verify owned fixture cleanup. Use product connection reservations as setup while
+keeping enrollment, provider proof and source access explicitly untested.
+
+The repository draft owner, M58/app-schema-v8 predicates, kind-discriminated
+carrier, exact revision compiler and protected review membership are implemented.
+The same 414 selected cases pass from source and ordinary installed wheels:
+210 unit cases, 203 actual HTTPS/PostgreSQL cases and one genuine original
+fresh-installation/replay trial. Ordered cases, all setup/call/teardown outcomes,
+dependency versions, frozen inputs and package import bytes agree. Independent
+audits verify exact owned process, listener, directory, container and volume cleanup.
+Actual trials cover disconnect races, authority expiry after waits, immutable
+history, catalog substitutions, rollback and signed historical review retention.
+The fresh-schema trigger constraint is checked separately from ordinary constraints;
+earlier catalog, fixture and private-harness failures remain recorded. The final
+backend trials distinguish parent-module imports from verified API-child imports.
+Frontend generation, type checking and all 92 selected frontend cases pass.
+Fixture identity/custom-role setup does not qualify a repository provider, and
+historical signed review grants no current applicability or source authority.
+This advances the repository prerequisite within GRA-01/SLICE016; full repository
+qualification, core-role runtime composition and whole-slice acceptance stay open.
 
 <!-- /FEATURE: FEAT-012 -->
 

@@ -63,6 +63,30 @@ class _NativeProfileRevision:
     record_bytes: bytes
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class _RepositoryRevision:
+    """Exact stored draft observation; its environment is server-owned scope."""
+
+    tenant_id: str
+    application_project_id: str
+    environment_id: str
+    repository_id: str
+    revision: int
+    configuration_bytes: bytes
+    configuration_digest: str
+    connection_id: str
+    provider_api_connection_id: str | None
+    record_bytes: bytes
+
+
+def _revision_identity(revision):
+    if type(revision) is _NativeProfileRevision:
+        return "native_integration_profile", revision.profile_id
+    if type(revision) is _RepositoryRevision:
+        return "repository_binding", revision.repository_id
+    raise ValueError("native_review_observation")
+
+
 def _sha(raw):
     return hashlib.sha256(raw).hexdigest()
 
@@ -116,7 +140,7 @@ def _scope(tenant_id, application_project_id, environment_id):
 def _binding(value, schema, *, scope=None):
     _validate("NativeResourceReviewBinding", value, schema)
     _scalars(value)
-    if value["resource_kind"] != "native_integration_profile":
+    if value["resource_kind"] not in {"native_integration_profile", "repository_binding"}:
         raise ValueError("native_review_kind_unavailable")
     if type(value["revision"]) is not int or not 1 <= value["revision"] <= MAX_INTEGER:
         raise ValueError("native_review_revision")
@@ -173,7 +197,8 @@ def _check_native_resource_reviews(profile, *, schema, expected_environment_id=N
             keys.append(_binding(binding, schema))
             _scalars(configuration)
             if (
-                configuration["environment_id"] != binding["environment_id"]
+                binding["resource_kind"] == "native_integration_profile"
+                and configuration["environment_id"] != binding["environment_id"]
                 or expected_environment_id is not None
                 and binding["environment_id"] != expected_environment_id
             ):
@@ -195,14 +220,13 @@ def parse_native_resource_reviews(*, raw_payload: bytes) -> tuple[NativeReviewDe
 
 
 def _revision_declaration(binding, revision, schema):
-    if type(revision) is not _NativeProfileRevision:
-        raise ValueError("native_review_observation")
+    kind, identity = _revision_identity(revision)
     expected = {
         "tenant_id": revision.tenant_id,
         "application_project_id": revision.application_project_id,
         "environment_id": revision.environment_id,
-        "resource_kind": "native_integration_profile",
-        "resource_id": revision.profile_id,
+        "resource_kind": kind,
+        "resource_id": identity,
         "revision": revision.revision,
         "configuration_digest": revision.configuration_digest,
     }
@@ -210,25 +234,36 @@ def _revision_declaration(binding, revision, schema):
     if binding != expected:
         raise ValueError("native_review_observation")
     configuration = _json(revision.configuration_bytes)
-    _validate("NativeIntegrationProfileCreate", configuration, schema)
+    _validate(
+        "NativeIntegrationProfileCreate"
+        if kind == "native_integration_profile"
+        else "RepositoryBindingCreate",
+        configuration,
+        schema,
+    )
     _scalars(configuration)
     if (
         _sha(revision.configuration_bytes) != revision.configuration_digest
-        or configuration["environment_id"] != revision.environment_id
         or configuration["connection_id"] != revision.connection_id
     ):
         raise ValueError("native_review_observation")
     expected_record = {
         **configuration,
-        "profile_id": revision.profile_id,
         "tenant_id": revision.tenant_id,
         "application_project_id": revision.application_project_id,
         "revision": revision.revision,
         "configuration_digest": revision.configuration_digest,
         "state": "draft",
-        "qualification_evidence_ref": None,
         "configuration_review_evidence_ref": None,
     }
+    if type(revision) is _NativeProfileRevision:
+        if configuration["environment_id"] != revision.environment_id:
+            raise ValueError("native_review_observation")
+        expected_record.update(profile_id=identity, qualification_evidence_ref=None)
+    else:
+        if configuration["provider_api_connection_id"] != revision.provider_api_connection_id:
+            raise ValueError("native_review_observation")
+        expected_record.update(repository_id=identity, environment_id=revision.environment_id)
     if _json(revision.record_bytes) != expected_record:
         raise ValueError("native_review_record")
     return {"binding": binding, "configuration": configuration}
@@ -242,7 +277,7 @@ def _compile_native_resource_reviews(
     requested = _select_native_revisions(raw_selection, scope=scope, schema=schema)
     if type(revisions) is not tuple or len(revisions) != len(requested):
         raise ValueError("native_review_observation")
-    if any(type(row) is not _NativeProfileRevision for row in revisions):
+    if any(type(row) not in {_NativeProfileRevision, _RepositoryRevision} for row in revisions):
         raise ValueError("native_review_observation")
     if (
         any(type(row.configuration_bytes) is not bytes for row in revisions)
@@ -251,7 +286,12 @@ def _compile_native_resource_reviews(
         raise ValueError("native_review_bytes")
     keyed = {}
     for row in revisions:
-        key = (row.tenant_id, row.application_project_id, row.environment_id, row.profile_id)
+        key = (
+            row.tenant_id,
+            row.application_project_id,
+            row.environment_id,
+            *_revision_identity(row),
+        )
         if key in keyed:
             raise ValueError("native_review_duplicate")
         keyed[key] = row
@@ -259,7 +299,7 @@ def _compile_native_resource_reviews(
     _check_native_resource_reviews(profile, schema=schema, expected_environment_id=scope[2])
     selected = []
     for binding in requested:
-        key = tuple(binding[name] for name in (*_SCOPE, "resource_id"))
+        key = tuple(binding[name] for name in _IDENTITY)
         if key not in keyed:
             raise ValueError("native_review_observation")
         selected.append(_revision_declaration(binding, keyed[key], schema))

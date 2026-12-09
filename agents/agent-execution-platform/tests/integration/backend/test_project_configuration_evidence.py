@@ -24,6 +24,7 @@ from tests.integration.backend import test_configuration_evidence as c10
 from tests.integration.backend import test_native_profile_disablement as disablement
 from tests.integration.backend import test_native_profiles as profiles
 from tests.integration.backend import test_native_review_compilation as compiler
+from tests.integration.backend import test_repository_bindings as repositories
 from tests.unit import test_configuration_review_evidence as reviews
 from tests.unit.test_project_configuration_evidence import project_inputs, replace_project_profile
 
@@ -38,8 +39,19 @@ protocol = profiles.protocol
 
 
 @pytest.fixture
-def scenario(protocol, tmp_path, monkeypatch):
-    created = profiles.create(protocol, profiles.configuration(environment_id="production"))
+def scenario(protocol, tmp_path, monkeypatch, request):
+    kind = getattr(request, "param", "native_integration_profile")
+    reserved = None
+    if kind == "repository_binding":
+        reserved = repositories.reserve(
+            protocol, environment_id="production", identity_id=None, auth_profile="none"
+        )
+        config = repositories.configuration(reserved)
+        protocol.base = f"/v1/tenants/{protocol.tenant}/projects/{protocol.project}/repositories"
+        created = repositories.create(protocol, config)
+    else:
+        config = profiles.configuration(environment_id="production")
+        created = profiles.create(protocol, config)
     assert created.status_code == 201
     record = created.json()
     domain, request, _ = compiler.invocation(protocol)
@@ -49,14 +61,18 @@ def scenario(protocol, tmp_path, monkeypatch):
             "tenant_id": protocol.tenant,
             "application_project_id": protocol.project,
             "environment_id": record["environment_id"],
-            "resource_kind": "native_integration_profile",
-            "resource_id": record["profile_id"],
+            "resource_kind": kind,
+            "resource_id": record[
+                "repository_id" if kind == "repository_binding" else "profile_id"
+            ],
             "revision": record["revision"],
             "configuration_digest": record["configuration_digest"],
         },
-        "configuration": {name: record[name] for name in profiles.configuration()},
+        "configuration": config,
     }
     state = SimpleNamespace(
+        kind=kind,
+        connection=reserved,
         args=None,
         data=None,
         observe=lambda: None,
@@ -157,14 +173,26 @@ def snapshot(protocol):
     return result
 
 
+@pytest.mark.parametrize(
+    "scenario", ["native_integration_profile", "repository_binding"], indirect=True
+)
 def test_actual_signed_project_approval_historical_pin_and_detached_storage(protocol, scenario):
-    successor = profiles.revise(
-        protocol,
-        scenario.original,
-        profiles.configuration(environment_id="production", deadline_seconds=61),
-    )
-    assert successor.status_code == 200
-    assert disablement.disable(protocol, successor.json()).status_code == 202
+    if scenario.kind == "repository_binding":
+        successor = repositories.revise(
+            protocol,
+            scenario.original,
+            {**scenario.native["configuration"], "allowed_refs": ["refs/heads/review"]},
+        )
+        assert successor.status_code == 200
+        assert repositories.disconnect(protocol, scenario.connection).status_code == 202
+    else:
+        successor = profiles.revise(
+            protocol,
+            scenario.original,
+            profiles.configuration(environment_id="production", deadline_seconds=61),
+        )
+        assert successor.status_code == 200
+        assert disablement.disable(protocol, successor.json()).status_code == 202
     before = snapshot(protocol)
     with (
         connection(protocol) as db,
@@ -210,6 +238,9 @@ def test_actual_signed_project_approval_historical_pin_and_detached_storage(prot
 
 @pytest.mark.parametrize("role", ["integration-administrator", "credential-administrator"])
 @pytest.mark.parametrize("replay", [False, True])
+@pytest.mark.parametrize(
+    "scenario", ["native_integration_profile", "repository_binding"], indirect=True
+)
 def test_new_and_replayed_evidence_require_both_current_grants(protocol, scenario, role, replay):
     if replay:
         retain(protocol, scenario)
@@ -392,6 +423,9 @@ def test_cancellation_after_provider_observation_never_inserts(protocol, scenari
 
 
 @pytest.mark.parametrize("case", ["revision", "configuration", "resource"])
+@pytest.mark.parametrize(
+    "scenario", ["native_integration_profile", "repository_binding"], indirect=True
+)
 def test_signed_approved_false_native_membership_is_rejected(protocol, scenario, case):
     profile = strict_json(scenario.args["assembly_inputs"]["raw_payload"])
     native = profile["spec"]["native_resource_reviews"][0]
@@ -400,7 +434,10 @@ def test_signed_approved_false_native_membership_is_rejected(protocol, scenario,
     elif case == "resource":
         native["binding"]["resource_id"] = "missing-native-profile"
     else:
-        native["configuration"]["deadline_seconds"] += 1
+        if scenario.kind == "repository_binding":
+            native["configuration"]["allowed_refs"] = ["refs/heads/forged"]
+        else:
+            native["configuration"]["deadline_seconds"] += 1
         native["binding"]["configuration_digest"] = owner._sha(
             canonical_json(native["configuration"])
         )
