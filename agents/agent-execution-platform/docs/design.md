@@ -62,6 +62,40 @@ verification evidence for the exact declared scope. The validator is supporting
 tooling,
 not an application runtime or a new authority owner.
 
+## Delivery traceability and evidence map
+
+A portable [delivery map](development/delivery-map.md) reconciles the recovered
+190-slice identities and retained criteria with current requirements, design,
+behavior and machine contracts. The sanitized historical projection preserves
+original phase and slice dependencies, criterion definitions where retained,
+source provenance and historical completion metadata. Missing original
+definitions remain explicit; newly reviewed current assignments never masquerade
+as recovered historical definitions.
+
+The current map classifies the entire documentation inventory, including
+historical, supporting and generated evidence. It records normative sections
+and contract identities, current definition changes, first-package ownership,
+final acceptance ownership, readiness inputs and compatibility gates. It keeps
+W-08 candidate Phase8A and production Phase8B separate. Component contributions
+and additional implementation commits link to bounded criteria and proof;
+namespace coincidences and test counts never establish whole-slice acceptance.
+
+The existing design-validation tool owns deterministic coverage, source-drift,
+reference and dependency checks over one immutable snapshot. Independent
+semantic review establishes whether assigned criteria actually cover each
+source obligation. Derived reports remain separate from their source inputs
+to avoid circular hash bindings. No static success advances product delivery,
+qualification, production readiness or execution authority.
+
+The implemented map inventories all documentation and the recovered slice graph,
+with exact current catalogs, reviewed requirement/readiness ownership, component
+evidence and explicit structural-unit routes for the mixed or ambiguous source
+surfaces. Focused negative controls verify omissions, source drift, pointer and
+heading boundaries, unknown owners, supersessions and evidence limits. The
+human view is derived from the same machine map. Unavailable historical
+definitions and identified source-interpretation conflicts remain visible;
+this tooling evidence does not advance any product feature or phase acceptance.
+
 <!-- markdownlint-disable-next-line MD013 -->
 <!-- FEATURE: FEAT-001 reqs=REQ-001 status=ready delivery=unassessed priority=P0 version=14 -->
 ### FEAT-001: Administrator capabilities and connections

@@ -18,6 +18,11 @@ The application design is in
 
 ## Development status
 
+The [design and delivery map](docs/development/delivery-map.md) preserves all 190
+original slice IDs, current design obligations and the component delivery index.
+It distinguishes complete document accounting from unresolved semantic joins and
+runtime acceptance. Run `make check-design` to detect document or mapping drift.
+
 The pure [denial planner](docs/development/installation-denial-reconciliation.md)
 reconciles exact supplied journal history with a closed destination snapshot.
 It proposes only restrictive changes, preserves stronger denials and retains

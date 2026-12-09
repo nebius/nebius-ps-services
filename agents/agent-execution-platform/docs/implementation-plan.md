@@ -1,5 +1,13 @@
 # Implementation plan
 
+The [design and delivery map](development/delivery-map.md) reconciles every
+document with the recovered original slice graph and current obligation catalogs.
+Its [machine map](contracts/delivery-map.json) and
+[historical projection](planning/recovered-program.json) preserve source bindings,
+phase exits, first implementation owners and final acceptance owners separately.
+The ten unavailable original definitions remain explicit gaps. Component commits
+and static mapping checks award no whole-slice or phase-exit acceptance credit.
+
 The selected [product installation design](contracts/behavior/product-installation.md)
 replaces separate first-party charts and mandatory Helmfile with one product chart,
 exclusive Helm/Flux delivery and finite product lifecycle operations. W-01 must

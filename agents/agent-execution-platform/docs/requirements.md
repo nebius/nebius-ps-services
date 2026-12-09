@@ -25,6 +25,23 @@ and toolchain. Static success never advances application delivery or runtime
 acceptance. Validation requires no private source folder, cloud credentials,
 archived executable or network access after dependency installation.
 
+## Delivery traceability
+
+The delivery map must account for every current design document and normative
+obligation, implementation package, phase and recovered slice. Preserve stable
+slice and criterion identities, declared dependencies, phase exits and the
+separate candidate and production qualification boundaries. Every source needs
+an explicit role; every current obligation needs an owner or a visible, scoped
+reconciliation gap. Historical definitions and completion evidence remain
+distinct from current requirements and verified delivery.
+
+Completeness checks must detect omitted or newly added documents, sections,
+contract identities, stale source bindings and unresolved mappings. A counted
+file, matching identifier or component test cannot by itself prove semantic
+coverage or full-slice completion. Missing historical definitions and unverified
+evidence must remain visible. The map must be portable without private workflow
+state and must never start an archived scheduler or authorize runtime effects.
+
 <!-- REQUIREMENT: REQ-001 status=active priority=P0 type=feature -->
 ### REQ-001: Administrator capabilities and connections
 

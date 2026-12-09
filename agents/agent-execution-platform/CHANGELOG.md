@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Preserve the recovered 190-slice delivery graph and reconcile current design
+  documents, obligation catalogs and component evidence in an auditable map.
+  Validate every document and structural-unit inventory, current ownership and
+  phase boundaries; expose missing historical definitions and semantic gaps
+  without promoting static checks to runtime acceptance.
+
 - Require each selected support role in its chosen authenticated model profile's
   eligibility list after model-reference resolution. Bind the retained profile
   bytes, preserve zero-tool and shared-model checks, and keep declared eligibility
