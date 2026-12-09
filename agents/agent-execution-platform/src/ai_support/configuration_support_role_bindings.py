@@ -5,7 +5,8 @@ from __future__ import annotations
 import hashlib
 import re
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 
 from ai_support import _protected_key
 from ai_support.configuration import _tool_definition_identities
@@ -13,6 +14,7 @@ from ai_support.configuration_agent_catalog_sources import _AgentCatalogSource, 
 from ai_support.configuration_references import ConfigurationReferences
 from ai_support.configuration_support_instruction_sources import _SupportInstructionSources
 from ai_support.contracts import strict_json
+from ai_support.release_manifest import VerifiedManifest
 
 _PREFIX = "configuration_support_role_bindings_"
 _JSON_BYTES = 1024 * 1024
@@ -24,6 +26,11 @@ _CATALOG_ROLES = 256
 _TYPED_PROFILES = 500
 _TOOLS = 500
 _PROFILE_TOOLS = 100
+_ARTIFACTS = 200
+_ARTIFACT_KINDS = frozenset(
+    {"image", "chart", "wheel", "skill_bundle", "policy", "schema", "tool", "dataset", "codec"}
+)
+_DIGEST_KINDS = frozenset({"oci_manifest", "blob"})
 _CATALOG_PATHS = frozenset(
     {"agent-templates.json", "capabilities.json", "support-agent-skills/catalog.json"}
 )
@@ -36,7 +43,7 @@ class _SupportToolProfileBinding:
 
     profile_id: str
     tool_ids: tuple[str, ...]
-    qualified_for_runtime: bool = field(default=False, init=False)
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -51,7 +58,20 @@ class _SupportRoleBinding:
     resolved_tool_ids: tuple[str, ...]
     selected_workspace: str
     declared_workspace_ceiling: str
-    qualified_for_runtime: bool = field(default=False, init=False)
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class _SupportToolArtifactReference:
+    """One exact release declaration, not artifact payload or runtime validation."""
+
+    tool_id: str
+    field: str
+    artifact_id: str
+    digest: str
+    kind: str
+    digest_kind: str
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -61,7 +81,8 @@ class _SupportRoleBindings:
     bindings: tuple[_SupportRoleBinding, ...]
     unchecked_core_role_ids: tuple[str, ...]
     registry_sha256: str
-    qualified_for_runtime: bool = field(default=False, init=False)
+    tool_artifact_references: tuple[_SupportToolArtifactReference, ...]
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
 
 
 def _bytes(raw: object) -> None:
@@ -250,10 +271,80 @@ def _workspace(value: object) -> str:
     return value
 
 
+def _declared_digest(value: object) -> str:
+    if type(value) is not str or re.fullmatch(r"[a-f0-9]{64}", value) is None:
+        raise ValueError(_PREFIX + "artifact_digest")
+    return value
+
+
+def _tool_artifacts(
+    tool_ids: tuple[str, ...],
+    tools: dict[str, dict],
+    manifest: VerifiedManifest,
+    references: ConfigurationReferences,
+    cancel_event: threading.Event,
+) -> tuple[_SupportToolArtifactReference, ...]:
+    _protected_key.check_cancelled(cancel_event)
+    if not tool_ids:
+        return ()
+    if type(manifest) is not VerifiedManifest:
+        raise ValueError(_PREFIX + "manifest")
+    _bytes(manifest.manifest_bytes)
+    manifest_sha256 = hashlib.sha256(manifest.manifest_bytes).hexdigest()
+    if (
+        type(manifest.manifest_sha256) is not str
+        or manifest.manifest_sha256 != manifest_sha256
+        or type(references.manifest_sha256) is not str
+        or references.manifest_sha256 != manifest_sha256
+    ):
+        raise ValueError(_PREFIX + "manifest_digest")
+    _protected_key.check_cancelled(cancel_event)
+    rows = _object(manifest.manifest_bytes).get("artifacts")
+    if type(rows) is not list or not 1 <= len(rows) <= _ARTIFACTS:
+        raise ValueError(_PREFIX + "artifacts")
+    artifacts = {}
+    for row in rows:
+        _protected_key.check_cancelled(cancel_event)
+        if type(row) is not dict:
+            raise ValueError(_PREFIX + "artifacts")
+        artifact_id = _identity(row.get("artifact_id"))
+        if artifact_id in artifacts:
+            raise ValueError(_PREFIX + "duplicate_artifact")
+        artifacts[artifact_id] = row
+    carrier_id = _identity(references.registry_artifact_id)
+    observations = []
+    for tool_id in tool_ids:
+        _protected_key.check_cancelled(cancel_event)
+        tool = tools[tool_id]
+        for name in ("input_schema", "model_metadata", "output_schema"):
+            _protected_key.check_cancelled(cancel_event)
+            artifact_id = _identity(tool.get(name + "_artifact_id"))
+            digest = _declared_digest(tool.get(name + "_digest"))
+            artifact = artifacts.get(artifact_id)
+            if artifact is None or _declared_digest(artifact.get("digest")) != digest:
+                raise ValueError(_PREFIX + "artifact")
+            kind, digest_kind = artifact.get("kind"), artifact.get("digest_kind")
+            if (
+                type(kind) is not str
+                or kind not in _ARTIFACT_KINDS
+                or type(digest_kind) is not str
+                or digest_kind not in _DIGEST_KINDS
+                or (name != "model_metadata" and (kind != "schema" or digest_kind != "blob"))
+                or (name == "model_metadata" and artifact_id == carrier_id)
+            ):
+                raise ValueError(_PREFIX + "artifact")
+            observations.append(
+                _SupportToolArtifactReference(tool_id, name, artifact_id, digest, kind, digest_kind)
+            )
+    _protected_key.check_cancelled(cancel_event)
+    return tuple(observations)
+
+
 def _check_support_role_bindings(
     *,
     raw_registry: bytes,
     references: ConfigurationReferences,
+    manifest: VerifiedManifest,
     catalog_sources: _AgentCatalogSources,
     instruction_sources: _SupportInstructionSources,
     cancel_event: threading.Event,
@@ -305,7 +396,7 @@ def _check_support_role_bindings(
         raise ValueError(_PREFIX + "selection")
     if not support:
         _protected_key.check_cancelled(cancel_event)
-        return _SupportRoleBindings((), core, registry_sha256)
+        return _SupportRoleBindings((), core, registry_sha256, ())
 
     catalogs = _catalog_bytes(catalog_sources, cancel_event)
     inventory = _inventory(catalogs["capabilities.json"], cancel_event)
@@ -394,5 +485,14 @@ def _check_support_role_bindings(
                 workspace_ceiling,
             )
         )
+    selected_tools: set[str] = set()
+    for binding in bindings:
+        _protected_key.check_cancelled(cancel_event)
+        for tool_id in binding.resolved_tool_ids:
+            _protected_key.check_cancelled(cancel_event)
+            selected_tools.add(tool_id)
+    artifact_references = _tool_artifacts(
+        tuple(sorted(selected_tools)), tools, manifest, references, cancel_event
+    )
     _protected_key.check_cancelled(cancel_event)
-    return _SupportRoleBindings(tuple(bindings), core, registry_sha256)
+    return _SupportRoleBindings(tuple(bindings), core, registry_sha256, artifact_references)

@@ -15,6 +15,7 @@ from ai_support import configuration_support_role_bindings as owner
 from ai_support.configuration_references import ConfigurationReferences
 from ai_support.configuration_support_instruction_sources import _SupportInstructionSources
 from ai_support.contracts import canonical_json, strict_json
+from ai_support.release_manifest import VerifiedManifest
 
 LIMIT = 1024 * 1024
 PREFIX = r"^configuration_support_role_bindings_[a-z_]+$"
@@ -83,6 +84,21 @@ def typed_inventory(profile_ids):
     return {"tools": tools, "tool_profiles": profiles}
 
 
+def add_tool_artifact_declarations(manifest):
+    """Schema-shaped release declarations, deliberately without payload qualification."""
+    for identity, kind, digest, version in (
+        ("unqualified-input-schema", "schema", "a" * 64, "0.0.181"),
+        ("unqualified-output-schema", "schema", "b" * 64, "0.0.182"),
+        ("unqualified-model-metadata", "policy", "c" * 64, "0.0.183"),
+    ):
+        assert not any(row["artifact_id"] == identity for row in manifest["artifacts"])
+        row = copy.deepcopy(next(row for row in manifest["artifacts"] if row["kind"] == kind))
+        row.update(artifact_id=identity, digest=digest, version=version)
+        for evidence in row["evidence"]:
+            evidence["subject_digest"] = digest
+        manifest["artifacts"].append(row)
+
+
 def encoded(value):
     # Escaped surrogates are deliberate malformed identifier fixtures.
     return json.dumps(value, ensure_ascii=True, separators=(",", ":"), sort_keys=True).encode()
@@ -132,6 +148,7 @@ def candidate(requested=None, core_ids=("managed-agent",)):
         typed_inventory(identity for selected in requested.values() for identity in selected)
     )
     reseal(payload, registry, manifest["artifacts"][-1])
+    add_tool_artifact_declarations(manifest)
     raw = canonical_json(registry)
     references = ConfigurationReferences(
         profile_sha256=sha(canonical_json(payload)),
@@ -186,6 +203,13 @@ def candidate(requested=None, core_ids=("managed-agent",)):
     selected = tuple(sorted(requested))
     return dict(
         raw_registry=raw,
+        manifest=VerifiedManifest(
+            canonical_json(manifest),
+            sha(canonical_json(manifest)),
+            "release",
+            "signer",
+            *(["a" * 64] * 5),
+        ),
         references=references,
         catalog_sources=catalogs._AgentCatalogSources(
             observations, tuple(sorted(core_ids)), selected, "a" * 64
@@ -1211,3 +1235,417 @@ def test_cancellation_inside_workspace_pass_prevents_publication(monkeypatch):
     with pytest.raises(RuntimeError, match="^verification_cancelled$"):
         owner._check_support_role_bindings(**arguments)
     assert checked
+
+
+def replace_retained_manifest(arguments, value):
+    """Align constructed record hashes, without signing or authenticating anything."""
+    raw = value if type(value) is bytes else encoded(value)
+    arguments["manifest"] = dataclasses.replace(
+        arguments["manifest"], manifest_bytes=raw, manifest_sha256=sha(raw)
+    )
+    arguments["references"] = dataclasses.replace(arguments["references"], manifest_sha256=sha(raw))
+
+
+@pytest.mark.parametrize("kind", ["mcp", "domain", "runtime"])
+def test_selected_tool_artifact_declarations_preserve_field_edges_and_shared_consumers(kind):
+    arguments = candidate({"role-a": ("root", "read"), "role-b": ("read", "other")})
+    tool = typed_tool("shared", kind=kind, server_id="server" if kind == "mcp" else None)
+    install_typed_inventory(
+        arguments,
+        tools=[tool],
+        profiles=[typed_profile(identity, ("shared",)) for identity in ("read", "root", "other")],
+    )
+    before = copy.deepcopy(
+        {key: value for key, value in arguments.items() if key != "cancel_event"}
+    )
+    result = owner._check_support_role_bindings(**arguments)
+    refs = result.tool_artifact_references
+    assert tuple(
+        (row.tool_id, row.field, row.artifact_id, row.digest, row.kind, row.digest_kind)
+        for row in refs
+    ) == (
+        ("shared", "input_schema", "unqualified-input-schema", "a" * 64, "schema", "blob"),
+        ("shared", "model_metadata", "unqualified-model-metadata", "c" * 64, "policy", "blob"),
+        ("shared", "output_schema", "unqualified-output-schema", "b" * 64, "schema", "blob"),
+    )
+    assert all(binding.resolved_tool_ids == ("shared",) for binding in result.bindings)
+    for row in refs:
+        assert row.qualified_for_runtime is False and not hasattr(row, "__dict__")
+        assert "unqualified-" not in repr(row) and "shared" not in repr(row)
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            row.artifact_id = "different"
+        # Supported CPython3.12/3.13 differ in the init=False refusal class.
+        with pytest.raises((TypeError, ValueError), match="init=False"):
+            dataclasses.replace(row, qualified_for_runtime=True)
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        result.tool_artifact_references = ()
+    with pytest.raises(TypeError, match="tool_artifact_references"):
+        owner._SupportRoleBindings((), (), "a" * 64)
+    assert before == {key: value for key, value in arguments.items() if key != "cancel_event"}
+
+
+def test_distinct_fields_and_tools_sharing_one_artifact_keep_all_six_observations():
+    arguments = candidate({"role-a": ("read",)})
+    tools = [typed_tool(identity, name=identity) for identity in ("a", "b")]
+    for tool in tools:
+        for field in ("input_schema", "output_schema", "model_metadata"):
+            tool[field + "_artifact_id"] = "shared-schema"
+            tool[field + "_digest"] = "a" * 64
+    install_typed_inventory(arguments, tools=tools, profiles=[typed_profile("read", ("b", "a"))])
+    replace_retained_manifest(
+        arguments,
+        {
+            "artifacts": [
+                {
+                    "artifact_id": "shared-schema",
+                    "digest": "a" * 64,
+                    "kind": "schema",
+                    "digest_kind": "blob",
+                }
+            ]
+        },
+    )
+    refs = owner._check_support_role_bindings(**arguments).tool_artifact_references
+    assert tuple((row.tool_id, row.field) for row in refs) == tuple(
+        (identity, field)
+        for identity in ("a", "b")
+        for field in ("input_schema", "model_metadata", "output_schema")
+    )
+    assert all(row.artifact_id == "shared-schema" for row in refs)
+
+
+@pytest.mark.parametrize(
+    "kind,digest_kind",
+    [("policy", "blob"), ("image", "oci_manifest"), ("schema", "blob"), ("tool", "blob")],
+)
+def test_metadata_retains_declared_kind_without_a_blob_only_or_content_format_policy(
+    kind, digest_kind
+):
+    arguments = candidate({"role-a": ("read",)})
+    manifest = strict_json(arguments["manifest"].manifest_bytes)
+    row = next(
+        row for row in manifest["artifacts"] if row["artifact_id"] == "unqualified-model-metadata"
+    )
+    row.update(kind=kind, digest_kind=digest_kind)
+    replace_retained_manifest(arguments, manifest)
+    refs = owner._check_support_role_bindings(**arguments).tool_artifact_references
+    metadata = next(row for row in refs if row.field == "model_metadata")
+    assert (metadata.kind, metadata.digest_kind) == (kind, digest_kind)
+
+
+@pytest.mark.parametrize("field", ["input_schema", "output_schema", "model_metadata"])
+@pytest.mark.parametrize(
+    "case", ["missing-id", "lookalike-id", "different-declared-digest", "different-manifest-digest"]
+)
+def test_selected_artifacts_resolve_by_exact_id_and_digest(field, case):
+    arguments = candidate({"role-a": ("read",)})
+    registry, manifest = (
+        strict_json(arguments["raw_registry"]),
+        strict_json(arguments["manifest"].manifest_bytes),
+    )
+    tool = registry["tools"][0]
+    row = next(
+        row for row in manifest["artifacts"] if row["artifact_id"] == tool[field + "_artifact_id"]
+    )
+    if case == "missing-id":
+        tool[field + "_artifact_id"] = "missing"
+    elif case == "lookalike-id":
+        row["artifact_id"] = "same-digest-catalog-name-version-different-id"
+    elif case == "different-declared-digest":
+        tool[field + "_digest"] = "f" * 64
+    else:
+        row["digest"] = "f" * 64
+    replace_registry(arguments, registry)
+    replace_retained_manifest(arguments, manifest)
+    with pytest.raises(ValueError, match=PREFIX):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize("field", ["input_schema", "output_schema"])
+@pytest.mark.parametrize("case", ["kind", "digest-kind"])
+def test_schema_references_require_schema_blob_declarations(field, case):
+    arguments = candidate({"role-a": ("read",)})
+    registry, manifest = (
+        strict_json(arguments["raw_registry"]),
+        strict_json(arguments["manifest"].manifest_bytes),
+    )
+    identity = registry["tools"][0][field + "_artifact_id"]
+    row = next(row for row in manifest["artifacts"] if row["artifact_id"] == identity)
+    row["kind" if case == "kind" else "digest_kind"] = (
+        "policy" if case == "kind" else "oci_manifest"
+    )
+    replace_retained_manifest(arguments, manifest)
+    with pytest.raises(ValueError, match=PREFIX):
+        owner._check_support_role_bindings(**arguments)
+
+
+def test_constructed_matching_digest_carrier_reference_is_rejected_independently():
+    """A forged reference record isolates the predicate, not a native self-hash fixed point."""
+    arguments = candidate({"role-a": ("read",)})
+    arguments["references"] = dataclasses.replace(
+        arguments["references"], registry_artifact_id="unqualified-model-metadata"
+    )
+    tool = strict_json(arguments["raw_registry"])["tools"][0]
+    row = next(
+        row
+        for row in strict_json(arguments["manifest"].manifest_bytes)["artifacts"]
+        if row["artifact_id"] == tool["model_metadata_artifact_id"]
+    )
+    assert row["digest"] == tool["model_metadata_digest"]
+    with pytest.raises(ValueError, match=PREFIX):
+        owner._check_support_role_bindings(**arguments)
+
+
+def test_unselected_tools_and_artifact_fields_receive_no_new_semantic_resolution():
+    arguments = candidate({"role-a": ("read",)})
+    registry = strict_json(arguments["raw_registry"])
+    unused = typed_tool("unused", name="unused")
+    unused.update(
+        input_schema_artifact_id="missing",
+        input_schema_digest="f" * 64,
+        model_metadata_artifact_id="registry-v2",
+    )
+    registry["tools"].append(unused)
+    replace_registry(arguments, registry)
+    manifest = strict_json(arguments["manifest"].manifest_bytes)
+    manifest["artifacts"].append(
+        {"artifact_id": "unused-row", "digest": None, "kind": None, "digest_kind": None}
+    )
+    replace_retained_manifest(arguments, manifest)
+    assert {
+        row.tool_id
+        for row in owner._check_support_role_bindings(**arguments).tool_artifact_references
+    } == {"fixture-tool-0"}
+
+
+@pytest.mark.parametrize("selection", ["empty", "core", "support-empty"])
+@pytest.mark.parametrize(
+    "manifest", [None, object(), HostileBytes(b"not a record")], ids=["null", "object", "hostile"]
+)
+def test_no_selected_tools_add_no_manifest_semantics(selection, manifest):
+    arguments = (
+        candidate({"role-a": ()})
+        if selection == "support-empty"
+        else candidate({}, ("managed-agent",) if selection == "core" else ())
+    )
+    arguments["manifest"] = manifest
+    arguments["references"] = dataclasses.replace(
+        arguments["references"], manifest_sha256="not newly consumed"
+    )
+    result = owner._check_support_role_bindings(**arguments)
+    assert result.tool_artifact_references == ()
+    if selection == "support-empty":
+        assert result.bindings[0].selected_workspace == "read-only"
+        set_workspaces(arguments, {"role-a": "isolated-write"}, {"role-a": "read-only"})
+        with pytest.raises(
+            ValueError, match="^configuration_support_role_bindings_workspace_expansion$"
+        ):
+            owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "record-type",
+        "record-hash",
+        "reference-hash",
+        "bytes-hash",
+        "mutable-bytes",
+        "hostile-bytes",
+        "oversized-bytes",
+    ],
+)
+def test_manifest_identity_and_hashes_are_checked_before_manifest_parsing(monkeypatch, case):
+    arguments = candidate({"role-a": ("read",)})
+    original = arguments["manifest"]
+    if case == "record-type":
+        arguments["manifest"] = object()
+    elif case == "record-hash":
+        arguments["manifest"] = dataclasses.replace(original, manifest_sha256="f" * 64)
+    elif case == "reference-hash":
+        arguments["references"] = dataclasses.replace(
+            arguments["references"], manifest_sha256="f" * 64
+        )
+    else:
+        raw = {
+            "bytes-hash": b"different",
+            "mutable-bytes": bytearray(original.manifest_bytes),
+            "hostile-bytes": HostileBytes(original.manifest_bytes),
+            "oversized-bytes": b"x" * (LIMIT + 1),
+        }[case]
+        arguments["manifest"] = dataclasses.replace(original, manifest_bytes=raw)
+    parser = owner.strict_json
+    blocked = [original.manifest_bytes]
+    if type(arguments["manifest"]) is VerifiedManifest:
+        blocked.append(arguments["manifest"].manifest_bytes)
+
+    def parse(raw):
+        if any(raw is value for value in blocked):
+            pytest.fail("failed manifest join parsed its content")
+        return parser(raw)
+
+    monkeypatch.setattr(owner, "strict_json", parse)
+    with pytest.raises(ValueError, match=PREFIX):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "object",
+        "rows-object",
+        "empty",
+        "row-type",
+        "duplicate-id",
+        "empty-id",
+        "nul-id",
+        "overlong-id",
+    ],
+)
+def test_all_manifest_artifact_identities_are_bounded_and_unique(case):
+    arguments = candidate({"role-a": ("read",)})
+    manifest = strict_json(arguments["manifest"].manifest_bytes)
+    if case == "object":
+        manifest = []
+    elif case == "rows-object":
+        manifest["artifacts"] = {}
+    elif case == "empty":
+        manifest["artifacts"] = []
+    elif case == "row-type":
+        manifest["artifacts"].append([])
+    elif case == "duplicate-id":
+        manifest["artifacts"].append({"artifact_id": manifest["artifacts"][0]["artifact_id"]})
+    else:
+        manifest["artifacts"].append(
+            {"artifact_id": {"empty-id": "", "nul-id": "bad\x00id", "overlong-id": "x" * 513}[case]}
+        )
+    replace_retained_manifest(arguments, manifest)
+    with pytest.raises(ValueError, match=PREFIX):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize("count,accepted", [(1, True), (200, True), (201, False)])
+def test_real_artifact_count_limit_without_monkeypatching_constants(count, accepted):
+    arguments = candidate({"role-a": ("read",)})
+    registry = strict_json(arguments["raw_registry"])
+    for field in ("input_schema", "output_schema", "model_metadata"):
+        registry["tools"][0][field + "_artifact_id"] = "one"
+        registry["tools"][0][field + "_digest"] = "a" * 64
+    replace_registry(arguments, registry)
+    rows = [{"artifact_id": "one", "digest": "a" * 64, "kind": "schema", "digest_kind": "blob"}]
+    rows.extend({"artifact_id": "unused-" + str(i)} for i in range(count - 1))
+    replace_retained_manifest(arguments, {"artifacts": rows})
+    if accepted:
+        assert len(owner._check_support_role_bindings(**arguments).tool_artifact_references) == 3
+    else:
+        with pytest.raises(ValueError, match=PREFIX):
+            owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize("extra,accepted", [(0, True), (1, False)], ids=["1mib", "1mib-plus-one"])
+def test_retained_manifest_exact_byte_limit_with_consistent_hash_joins(extra, accepted):
+    arguments = candidate({"role-a": ("read",)})
+    raw = arguments["manifest"].manifest_bytes
+    replace_retained_manifest(arguments, raw + b" " * (LIMIT + extra - len(raw)))
+    if accepted:
+        assert len(owner._check_support_role_bindings(**arguments).tool_artifact_references) == 3
+    else:
+        with pytest.raises(ValueError, match=PREFIX):
+            owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("kind", "unknown"),
+        ("kind", None),
+        ("digest_kind", "sha256"),
+        ("digest_kind", 1),
+        ("digest", "A" * 64),
+        ("digest", None),
+    ],
+    ids=[
+        "unknown-kind",
+        "null-kind",
+        "unknown-digest-kind",
+        "numeric-digest-kind",
+        "uppercase-digest",
+        "null-digest",
+    ],
+)
+def test_selected_metadata_consumed_fields_are_concrete_schema_enums(field, value):
+    arguments = candidate({"role-a": ("read",)})
+    manifest = strict_json(arguments["manifest"].manifest_bytes)
+    row = next(
+        row for row in manifest["artifacts"] if row["artifact_id"] == "unqualified-model-metadata"
+    )
+    row[field] = value
+    replace_retained_manifest(arguments, manifest)
+    with pytest.raises(ValueError, match=PREFIX):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize(
+    "stage,reason",
+    [("logical", "subset"), ("typed", "unknown_tool"), ("workspace", "workspace_expansion")],
+)
+def test_prior_rejections_take_precedence_over_invalid_manifest(monkeypatch, stage, reason):
+    arguments = candidate({"role-a": ("read",)})
+    arguments["manifest"] = object()
+    if stage == "logical":
+        registry = strict_json(arguments["raw_registry"])
+        registry["roles"][0]["tool_profile_ids"] = ["other"]
+        replace_registry(arguments, registry)
+    elif stage == "typed":
+        registry = strict_json(arguments["raw_registry"])
+        registry["tool_profiles"][0]["tool_ids"] = ["missing"]
+        replace_registry(arguments, registry)
+    else:
+        set_workspaces(arguments, {"role-a": "isolated-write"}, {"role-a": "read-only"})
+    monkeypatch.setattr(
+        owner,
+        "_tool_artifacts",
+        lambda *args, **kwargs: pytest.fail("artifact work preceded prior failure"),
+    )
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_" + reason + "$"):
+        owner._check_support_role_bindings(**arguments)
+
+
+def test_cancellation_during_manifest_indexing_is_preserved(monkeypatch):
+    arguments = candidate({"role-a": ("read",)})
+    original = owner._identity
+    reached = []
+
+    def identity(value):
+        result = original(value)
+        if value == "unqualified-input-schema":
+            reached.append(value)
+            arguments["cancel_event"].set()
+        return result
+
+    monkeypatch.setattr(owner, "_identity", identity)
+    with pytest.raises(RuntimeError, match="^verification_cancelled$"):
+        owner._check_support_role_bindings(**arguments)
+    assert reached
+
+
+@pytest.mark.parametrize("field", ["input_schema", "output_schema", "model_metadata"])
+@pytest.mark.parametrize("value", [None, "A" * 64, "a" * 63], ids=["null", "uppercase", "short"])
+def test_selected_declared_digests_are_concrete_lowercase64hex(field, value):
+    arguments = candidate({"role-a": ("read",)})
+    registry = strict_json(arguments["raw_registry"])
+    registry["tools"][0][field + "_digest"] = value
+    replace_registry(arguments, registry)
+    with pytest.raises(ValueError, match=PREFIX):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize("field", ["input_schema", "output_schema", "model_metadata"])
+@pytest.mark.parametrize("value", [None, "bad\x00id", "x" * 513], ids=["null", "nul", "513"])
+def test_selected_declared_artifact_ids_keep_the_exact_identity_contract(field, value):
+    arguments = candidate({"role-a": ("read",)})
+    registry = strict_json(arguments["raw_registry"])
+    registry["tools"][0][field + "_artifact_id"] = value
+    replace_registry(arguments, registry)
+    with pytest.raises(ValueError, match=PREFIX):
+        owner._check_support_role_bindings(**arguments)

@@ -22,6 +22,7 @@ from tests.unit.test_configuration_support_instruction_assembly import (
 from tests.unit.test_configuration_support_role_bindings import (
     LIMIT,
     PREFIX,
+    add_tool_artifact_declarations,
     profile,
     typed_inventory,
     typed_profile,
@@ -72,6 +73,7 @@ def binding_candidate(arguments, requested=None, core_ids=()):
     registry.update(
         typed_inventory(identity for selected in requested.values() for identity in selected)
     )
+    add_tool_artifact_declarations(manifest)
     carrier = next(row for row in manifest["artifacts"] if row["artifact_id"] == "registry-v2")
     reseal(payload, registry, carrier)
     arguments["raw_registry"] = canonical_json(registry)
@@ -991,3 +993,350 @@ def test_native_workspace_uses_retained_registry_and_catalog_after_original_owne
     assert binding.declared_workspace_ceiling == "isolated-write"
     assert result.support_role_bindings.registry_sha256 == sha(before["raw_registry"])
     assert len(tools) == 1 and tuple(row.profile_id for row in profiles) == ("repository-read",)
+
+
+def reseal_artifact_fixture(arguments, registry, manifest):
+    payload = strict_json(arguments["raw_payload"])
+    carrier = next(row for row in manifest["artifacts"] if row["artifact_id"] == "registry-v2")
+    reseal(payload, registry, carrier)
+    arguments["raw_registry"] = canonical_json(registry)
+    resign(arguments, payload, manifest)
+
+
+def observe_artifact_predecessors(monkeypatch):
+    completed, verified, tools, profiles = observe_workspace_predecessors(monkeypatch)
+    original = role_owner._workspace
+    workspaces = []
+
+    def workspace(value):
+        result = original(value)
+        workspaces.append(result)
+        return result
+
+    monkeypatch.setattr(role_owner, "_workspace", workspace)
+    return completed, verified, tools, profiles, workspaces
+
+
+def assert_artifact_predecessors(arguments, completed, verified, tools, profiles, workspaces):
+    assert_originals_completed(arguments, completed, verified)
+    assert len(tools) == 1
+    assert tuple(row.profile_id for row in profiles) == ("repository-read",)
+    assert workspaces == ["read-only", "isolated-write"]
+
+
+@pytest.mark.parametrize("kind", ["mcp", "domain", "runtime"])
+@pytest.mark.parametrize("metadata", ["policy-blob", "image-oci"])
+def test_native_support_tool_artifacts_outside_integrations_keep_declaration_only_scope(
+    native_inputs, monkeypatch, kind, metadata
+):
+    binding_candidate(native_inputs, {"code-fixer": ("repository-read",)})
+    registry, manifest = (
+        strict_json(native_inputs["raw_registry"]),
+        strict_json(native_inputs["raw_manifest"]),
+    )
+    tool = registry["tools"][0]
+    tool.update(kind=kind, server_id="unqualified-server" if kind == "mcp" else None)
+    if metadata == "image-oci":
+        artifact = next(row for row in manifest["artifacts"] if row["kind"] == "image")
+        tool.update(
+            model_metadata_artifact_id=artifact["artifact_id"],
+            model_metadata_digest=artifact["digest"],
+        )
+    reseal_artifact_fixture(native_inputs, registry, manifest)
+    integrations = strict_json(native_inputs["raw_payload"])["spec"]["integration_profiles"]
+    assert all(tool["tool_id"] not in row.get("tool_definition_ids", ()) for row in integrations)
+    before = copy.deepcopy(native_inputs)
+    observed = observe_artifact_predecessors(monkeypatch)
+    result = facade.verify_configuration_support_role_bindings(
+        **native_inputs, cancel_event=threading.Event()
+    )
+    assert_artifact_predecessors(before, *observed)
+    refs = result.support_role_bindings.tool_artifact_references
+    assert tuple((row.tool_id, row.field) for row in refs) == tuple(
+        (tool["tool_id"], field) for field in ("input_schema", "model_metadata", "output_schema")
+    )
+    artifacts = {row["artifact_id"]: row for row in manifest["artifacts"]}
+    for row in refs:
+        assert row.artifact_id == tool[row.field + "_artifact_id"]
+        assert row.digest == tool[row.field + "_digest"] == artifacts[row.artifact_id]["digest"]
+        assert (row.kind, row.digest_kind) == (
+            artifacts[row.artifact_id]["kind"],
+            artifacts[row.artifact_id]["digest_kind"],
+        )
+        assert row.qualified_for_runtime is False and not hasattr(row, "__dict__")
+        assert row.artifact_id not in repr(row)
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            row.digest = "f" * 64
+        with pytest.raises((TypeError, ValueError), match="init=False"):
+            dataclasses.replace(row, qualified_for_runtime=True)
+    assert native_inputs == before
+
+
+def test_native_shared_tool_and_artifact_preserve_three_field_rows_once(native_inputs, monkeypatch):
+    binding_candidate(
+        native_inputs,
+        {"code-fixer": ("repository-read", "agent-control"), "verifier": ("repository-read",)},
+    )
+    registry, manifest = (
+        strict_json(native_inputs["raw_registry"]),
+        strict_json(native_inputs["raw_manifest"]),
+    )
+    tool = registry["tools"][0]
+    registry["tools"] = [tool]
+    for selected_profile in registry["tool_profiles"]:
+        selected_profile["tool_ids"] = [tool["tool_id"]]
+    for field in ("output_schema", "model_metadata"):
+        tool[field + "_artifact_id"] = tool["input_schema_artifact_id"]
+        tool[field + "_digest"] = tool["input_schema_digest"]
+    reseal_artifact_fixture(native_inputs, registry, manifest)
+    completed, verified, tools, profiles, workspaces = observe_artifact_predecessors(monkeypatch)
+    result = facade.verify_configuration_support_role_bindings(
+        **native_inputs, cancel_event=threading.Event()
+    )
+    assert_originals_completed(native_inputs, completed, verified)
+    assert len(tools) == 1 and len(profiles) == 2 and len(workspaces) == 4
+    assert all(
+        row.resolved_tool_ids == (tool["tool_id"],) for row in result.support_role_bindings.bindings
+    )
+    refs = result.support_role_bindings.tool_artifact_references
+    assert tuple(row.field for row in refs) == ("input_schema", "model_metadata", "output_schema")
+    assert all(row.artifact_id == tool["input_schema_artifact_id"] for row in refs)
+
+
+@pytest.mark.parametrize("field", ["input_schema", "output_schema", "model_metadata"])
+@pytest.mark.parametrize("case", ["missing-id", "lookalike-id", "digest-mismatch"])
+def test_native_selected_artifact_join_failures_follow_real_predecessors(
+    native_inputs, monkeypatch, field, case
+):
+    binding_candidate(native_inputs, {"code-fixer": ("repository-read",)})
+    registry, manifest = (
+        strict_json(native_inputs["raw_registry"]),
+        strict_json(native_inputs["raw_manifest"]),
+    )
+    tool = registry["tools"][0]
+    if case == "missing-id":
+        tool[field + "_artifact_id"] = "missing-artifact"
+    elif case == "lookalike-id":
+        row = next(
+            row
+            for row in manifest["artifacts"]
+            if row["artifact_id"] == tool[field + "_artifact_id"]
+        )
+        row["artifact_id"] = "same-content-and-coordinates-different-id"
+    else:
+        tool[field + "_digest"] = "f" * 64
+    reseal_artifact_fixture(native_inputs, registry, manifest)
+    observed = observe_artifact_predecessors(monkeypatch)
+    with pytest.raises(ValueError, match=PREFIX):
+        facade.verify_configuration_support_role_bindings(
+            **native_inputs, cancel_event=threading.Event()
+        )
+    assert_artifact_predecessors(native_inputs, *observed)
+
+
+@pytest.mark.parametrize("field", ["input_schema", "output_schema"])
+@pytest.mark.parametrize("case", ["policy-kind", "schema-oci-digest-kind"])
+def test_native_schema_field_restrictions_are_new_semantic_rejections(
+    native_inputs, monkeypatch, field, case
+):
+    binding_candidate(native_inputs, {"code-fixer": ("repository-read",)})
+    registry, manifest = (
+        strict_json(native_inputs["raw_registry"]),
+        strict_json(native_inputs["raw_manifest"]),
+    )
+    tool = registry["tools"][0]
+    if case == "policy-kind":
+        policy = next(
+            row
+            for row in manifest["artifacts"]
+            if row["artifact_id"] == "unqualified-model-metadata"
+        )
+        tool[field + "_artifact_id"], tool[field + "_digest"] = (
+            policy["artifact_id"],
+            policy["digest"],
+        )
+    else:
+        row = next(
+            row
+            for row in manifest["artifacts"]
+            if row["artifact_id"] == tool[field + "_artifact_id"]
+        )
+        row.update(
+            transport="oci",
+            repository="fixtures.example.invalid/artifacts/selected-schema",
+            digest_kind="oci_manifest",
+        )
+    reseal_artifact_fixture(native_inputs, registry, manifest)
+    observed = observe_artifact_predecessors(monkeypatch)
+    with pytest.raises(ValueError, match=PREFIX):
+        facade.verify_configuration_support_role_bindings(
+            **native_inputs, cancel_event=threading.Event()
+        )
+    assert_artifact_predecessors(native_inputs, *observed)
+
+
+def test_native_registry_carrier_self_reference_is_compound_rejection_evidence(
+    native_inputs, monkeypatch
+):
+    """No digest fixed point is fabricated; the isolated carrier guard is tested privately."""
+    binding_candidate(native_inputs, {"code-fixer": ("repository-read",)})
+    registry, manifest = (
+        strict_json(native_inputs["raw_registry"]),
+        strict_json(native_inputs["raw_manifest"]),
+    )
+    carrier = next(row for row in manifest["artifacts"] if row["artifact_id"] == "registry-v2")
+    registry["tools"][0].update(
+        model_metadata_artifact_id="registry-v2", model_metadata_digest=carrier["digest"]
+    )
+    reseal_artifact_fixture(native_inputs, registry, manifest)
+    observed = observe_artifact_predecessors(monkeypatch)
+    with pytest.raises(ValueError, match=PREFIX):
+        facade.verify_configuration_support_role_bindings(
+            **native_inputs, cancel_event=threading.Event()
+        )
+    assert_artifact_predecessors(native_inputs, *observed)
+
+
+def test_native_unselected_tool_missing_artifacts_are_not_newly_resolved(
+    native_inputs, monkeypatch
+):
+    binding_candidate(native_inputs, {"code-fixer": ("repository-read",)})
+    registry = strict_json(native_inputs["raw_registry"])
+    unused = typed_tool("unused", name="unused")
+    for field in ("input_schema", "output_schema", "model_metadata"):
+        unused[field + "_artifact_id"] = "missing-unused-" + field
+    registry["tools"].append(unused)
+    reseal_typed_registry(native_inputs, registry)
+    observed = observe_artifact_predecessors(monkeypatch)
+    result = facade.verify_configuration_support_role_bindings(
+        **native_inputs, cancel_event=threading.Event()
+    )
+    assert_artifact_predecessors(native_inputs, *observed)
+    assert {row.tool_id for row in result.support_role_bindings.tool_artifact_references} == {
+        "fixture-tool-0"
+    }
+
+
+@pytest.mark.parametrize("selection", ["empty", "core", "support-empty"])
+def test_native_empty_tool_union_returns_no_additional_artifact_observations(
+    native_inputs, monkeypatch, selection
+):
+    binding_candidate(
+        native_inputs,
+        {"code-fixer": ()} if selection == "support-empty" else {},
+        ("managed-agent",) if selection == "core" else (),
+    )
+    completed, verified = observe_instructions_and_signatures(monkeypatch)
+    result = facade.verify_configuration_support_role_bindings(
+        **native_inputs, cancel_event=threading.Event()
+    )
+    assert_originals_completed(native_inputs, completed, verified)
+    assert result.support_role_bindings.tool_artifact_references == ()
+    if selection == "support-empty":
+        assert result.support_role_bindings.bindings[0].selected_workspace == "read-only"
+
+
+def test_native_workspace_failure_precedes_missing_tool_artifact(native_inputs, monkeypatch):
+    _, ids = binding_candidate(native_inputs, {"code-fixer": ("repository-read",)})
+    native_workspaces(
+        native_inputs, ids, {"code-fixer": "isolated-write"}, {"code-fixer": "read-only"}
+    )
+    registry = strict_json(native_inputs["raw_registry"])
+    registry["tools"][0]["input_schema_artifact_id"] = "missing"
+    reseal_typed_registry(native_inputs, registry)
+    observed = observe_artifact_predecessors(monkeypatch)
+    monkeypatch.setattr(
+        role_owner,
+        "_tool_artifacts",
+        lambda *a, **k: pytest.fail("artifact join preceded workspace failure"),
+    )
+    with pytest.raises(
+        ValueError, match="^configuration_support_role_bindings_workspace_expansion$"
+    ):
+        facade.verify_configuration_support_role_bindings(
+            **native_inputs, cancel_event=threading.Event()
+        )
+    completed, verified, tools, profiles, workspaces = observed
+    assert_originals_completed(native_inputs, completed, verified)
+    assert len(tools) == 1 and len(profiles) == 1 and workspaces == ["isolated-write", "read-only"]
+
+
+def test_native_retains_exact_verified_manifest_without_new_io_or_caller_reread(
+    native_inputs, monkeypatch
+):
+    binding_candidate(native_inputs, {"code-fixer": ("repository-read",)})
+    before = copy.deepcopy(native_inputs)
+    observed = observe_artifact_predecessors(monkeypatch)
+    original_previous = facade.verify_configuration_support_instruction_sources
+    original_artifacts = role_owner._tool_artifacts
+    retained, joined = [], []
+
+    def deny(*args, **kwargs):
+        pytest.fail("tool artifact phase attempted I/O or schema reload")
+
+    def previous(**kwargs):
+        result = original_previous(**kwargs)
+        retained.append(result)
+        native_inputs["raw_manifest"] = b"caller replaced manifest after original owner"
+        for module, name in ((builtins, "open"), (io, "open"), (os, "open"), (facade, "_schemas")):
+            closed.setattr(module, name, deny)
+        return result
+
+    def artifacts(tool_ids, tools, manifest, references, cancel_event):
+        assert manifest is retained[0].catalogs.references.assembly.release.manifest
+        assert references is retained[0].catalogs.references.references
+        joined.append(manifest)
+        return original_artifacts(tool_ids, tools, manifest, references, cancel_event)
+
+    monkeypatch.setattr(facade, "verify_configuration_support_instruction_sources", previous)
+    monkeypatch.setattr(role_owner, "_tool_artifacts", artifacts)
+    with monkeypatch.context() as closed:
+        result = facade.verify_configuration_support_role_bindings(
+            **native_inputs, cancel_event=threading.Event()
+        )
+    assert_artifact_predecessors(before, *observed)
+    assert len(retained) == len(joined) == 1
+    assert len(result.support_role_bindings.tool_artifact_references) == 3
+
+
+def test_native_cancellation_after_artifact_join_prevents_result_publication(
+    native_inputs, monkeypatch
+):
+    binding_candidate(native_inputs, {"code-fixer": ("repository-read",)})
+    event = threading.Event()
+    observed = observe_artifact_predecessors(monkeypatch)
+    original, joined = role_owner._tool_artifacts, []
+
+    def cancel(*args, **kwargs):
+        result = original(*args, **kwargs)
+        joined.append(result)
+        event.set()
+        return result
+
+    monkeypatch.setattr(role_owner, "_tool_artifacts", cancel)
+    with pytest.raises(RuntimeError, match="^verification_cancelled$"):
+        facade.verify_configuration_support_role_bindings(**native_inputs, cancel_event=event)
+    assert_artifact_predecessors(native_inputs, *observed)
+    assert len(joined) == 1 and len(joined[0]) == 3
+
+
+def test_native_schema_invalid_tool_digest_never_reaches_new_artifact_join(
+    native_inputs, monkeypatch
+):
+    binding_candidate(native_inputs, {"code-fixer": ("repository-read",)})
+    registry = strict_json(native_inputs["raw_registry"])
+    registry["tools"][0]["input_schema_digest"] = "A" * 64
+    reseal_typed_registry(native_inputs, registry)
+    completed, verified = observe_instructions_and_signatures(monkeypatch)
+    monkeypatch.setattr(
+        role_owner,
+        "_tool_artifacts",
+        lambda *a, **k: pytest.fail("invalid schema reached artifact join"),
+    )
+    with pytest.raises(ValueError) as caught:
+        facade.verify_configuration_support_role_bindings(
+            **native_inputs, cancel_event=threading.Event()
+        )
+    assert completed == []
+    assert verified == [sha(native_inputs["raw_revision"]), sha(native_inputs["raw_manifest"])]
+    assert not str(caught.value).startswith("configuration_support_role_bindings_")

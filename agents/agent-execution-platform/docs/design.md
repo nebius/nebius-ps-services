@@ -10663,7 +10663,7 @@ adapter.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=106 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=108 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -13125,6 +13125,78 @@ commit identifier is absent from the wheel. Focused types, lint, formatting,
 Markdown and independent source, test and security reviews pass. These results
 qualify this local declaration boundary; broader FEAT-026 delivery remains
 unassessed.
+
+#### Selected support tools — release artifact references
+
+Extend the existing selected support-role binding checker to join each selected
+tool's input schema, output schema and model metadata declarations to the exact
+authenticated release. The integration-reference checker already performs these
+joins for integration-selected tools; support-role tools outside those selections
+must receive the same declaration checks, including domain and runtime tools.
+
+Complete every preceding role partition, profile ceiling/subset, typed tool and
+workspace check before the new pass. Derive the sorted union of resolved selected
+tool IDs. Empty/core-only and selected-empty-tool selections return empty artifact
+observations without new manifest semantics; selected roles still receive all
+workspace checks. Preserve prior rejection precedence and unselected semantics.
+
+Pass the existing retained VerifiedManifest privately from the instruction
+verification result into the role checker. For a nonempty tool union, require its
+exact record type, concrete bounded manifest bytes and equality of the computed
+SHA256 with both the record and original ConfigurationReferences manifest hashes
+before parsing. Add no public input, verifier, caller override, resource open,
+network call or schema reload. Index one to 200 concrete artifact rows by unique
+bounded exact artifact ID; semantically inspect only the selected references.
+
+Require each selected tool's three artifact IDs to exist with matching concrete
+lowercase 64-hex declared digests. Equal digests, names, versions or catalog IDs
+cannot substitute for identity. Input/output schema artifacts require kind schema
+and digest_kind blob. Model metadata preserves the manifest kind and digest kind,
+including OCI manifests, and cannot reference the RegistryBundle carrier. Validate
+consumed enum fields without adding a metadata format or blob-only restriction.
+Payload contents, schema validity and metadata interpretation remain separate.
+
+Return required tool_artifact_references on the existing role aggregate. Each
+frozen, slotted, representation-suppressed observation retains tool_id, field,
+artifact_id, digest, kind and digest_kind with noninitializable runtime-false state.
+Sort by tool ID then field; field spellings are input_schema, model_metadata and
+output_schema. Deduplicate shared selected tool IDs while retaining distinct rows
+when tools or fields share an artifact. Existing per-role tool mappings preserve
+the consumers. Check cancellation in bounded loops and before return; use static
+configuration_support_role_bindings_ errors without supplied values. No defaults,
+legacy constructors or compatibility shims are added.
+
+Preserve predecessor tests while enriching only required fixtures and constructors.
+Cover selected tools outside IntegrationProfiles, all tool kinds, exact-ID and
+digest failures, schema kind/digest-kind mismatches, metadata policy-blob and OCI
+acceptance, carrier refusal, shared tools and artifacts, unselected and empty
+cases, retained records, type/hash/bound guards, immutable outputs, cancellation
+and predecessor-error order. Independently signed original-input cases must reach
+the actual preceding verifiers. Constructed-record checks prove only defensive
+behavior. Qualify the complete fourteen predecessor modules with new cases in
+fresh locked source and an ordinary sdist-built installed wheel, retaining all
+input, dependency, fixture, outcome, origin and generated-attribution guards.
+
+The selected-tool artifact-reference extension is implemented and locally qualified.
+Fresh locked source and an ordinary noneditable wheel rebuilt from its source
+distribution pass the same 1,400 ordered cases across all fourteen complete
+modules. Each run passes 4,200 setup, call and teardown phases, without failures,
+errors, skips or expected failures, with 30 verified product-module origins.
+The extension adds 112 cases: 83 constructed-record and 29 original-input native
+cases. Native composition retains both original signature verifiers. Isolated
+RegistryBundle carrier-predicate coverage uses constructed records; the native
+self-reference case is explicitly compound digest/self-reference rejection.
+
+Input, dependency, fixture, outcome and origin guards pass before and after both
+runs. The ordinary package contains 394 product files, 37 resources and 26
+mandatory instruction files; 93 third-party distributions match the frozen lock.
+Version 0.0.1.dev461+unknown is unchanged, with only the inspected generated
+commit identifier absent in the wheel rebuilt from the source distribution.
+Focused lint, formatting, types and independent code/security/evidence reviews
+pass. This evidence proves release declarations only. Artifact payloads, current grants, routes,
+tool availability, runtime activation, tool_schema_digest serialization, core
+ceilings, policy-file mapping and composed catalog identity remain separate.
+Broader FEAT-026 delivery stays unassessed and the full-slice count is unchanged.
 
 #### Selected support skills — mandatory tool requirements
 

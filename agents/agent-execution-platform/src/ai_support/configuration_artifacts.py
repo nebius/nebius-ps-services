@@ -761,6 +761,7 @@ def verify_configuration_support_role_bindings(
     bindings = _check_support_role_bindings(
         raw_registry=registry,
         references=instructions.catalogs.references.references,
+        manifest=instructions.catalogs.references.assembly.release.manifest,
         catalog_sources=instructions.catalogs.catalog_sources,
         instruction_sources=instructions.support_instruction_sources,
         cancel_event=cancel_event,

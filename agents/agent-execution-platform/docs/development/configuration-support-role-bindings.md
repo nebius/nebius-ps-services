@@ -73,6 +73,30 @@ upstream schema validation remains in place. Earlier role and tool failures keep
 their original precedence. This checks declarations, not mounted filesystem
 permissions or sandbox containment.
 
+## Release artifact references
+
+After every role, typed-tool and workspace check, the verifier joins the selected
+tool union to the retained authenticated release. This covers MCP, domain and
+runtime tools, including tools outside `IntegrationProfile` selections.
+
+| Tool field | Required release declaration |
+| --- | --- |
+| `input_schema` | Exact artifact ID and digest; kind `schema`, digest kind `blob` |
+| `output_schema` | Exact artifact ID and digest; kind `schema`, digest kind `blob` |
+| `model_metadata` | Exact artifact ID and digest; preserve kind and digest kind; exclude registry carrier |
+
+Matching content digests, catalog IDs, names or versions cannot replace exact
+artifact identity. Metadata may reference an OCI manifest; this does not qualify
+its payload contents. The checker receives the original verifier's retained
+`VerifiedManifest` privately and joins its bytes to both recorded manifest hashes.
+It introduces no public argument, artifact fetch or schema reload.
+
+Empty and core-only selections, or selected roles resolving no tools, produce
+empty artifact observations without new manifest semantics. Shared tool IDs are
+checked once; different fields or tools sharing one artifact retain distinct
+observations. Earlier failures retain their precedence, and unselected reference
+fields gain no new semantics.
+
 ## Bounds and validation
 
 The component accepts at most 30 selected roles, 30 requested profiles per role,
@@ -96,6 +120,12 @@ combination can succeed within the registry-byte ceiling. Consumed identity
 fields are checked before the shared predicate, with cancellation checked
 during indexing and resolution and around that bounded predicate call.
 
+For nonempty tool selections, the manifest uses the existing 1 MiB byte limit
+and contains 1–200 concrete artifact rows with unique bounded IDs. Consumed
+digests are concrete lowercase 64-hex strings. Selected artifact kinds and digest
+kinds retain the existing release schema enums. Cancellation is checked while
+indexing and joining these bounded inputs.
+
 ## Results and remaining boundaries
 
 The frozen, slotted result retains the original instruction-source verification
@@ -105,9 +135,13 @@ plus required `resolved_tool_profiles`, `resolved_tool_ids`, `selected_workspace
 and `declared_workspace_ceiling`. Each resolved profile records its ID and sorted
 tool IDs; the role's tool IDs are its own
 sorted union. The aggregate retains the joined registry SHA256, binding the full
-typed definitions, and unchecked core IDs. Records suppress representations and
-fix `qualified_for_runtime` to `False` without a constructor override. The new
-observation fields are required; there is no legacy constructor path.
+typed definitions, and unchecked core IDs. Its required `tool_artifact_references`
+tuple records `tool_id`, `field`, `artifact_id`, `digest`, `kind` and `digest_kind`,
+sorted by tool ID then field. Field names are `input_schema`, `model_metadata` and
+`output_schema`. Existing per-role tool mappings identify the consumers.
+Records suppress representations and fix `qualified_for_runtime` to `False`
+without a constructor override. The new observation fields are required; there
+is no legacy constructor path.
 
 This verifies declared support-role narrowing and selected tool references.
 MCP server availability, trusted runtime/domain routes and schema or metadata
@@ -123,17 +157,24 @@ stand in for the composed `role_catalog_digest`.
 
 ## Local qualification
 
-Fresh locked source and ordinary noneditable installed-wheel runs passed the same
-1,288 ordered cases across 14 complete test modules, including the role-binding,
+Fresh locked source and ordinary noneditable installed-wheel runs pass the same
+1,400 ordered cases across 14 complete test modules, including the role-binding,
 skill-requirement, artifact-reference, archive, content and instruction-source
 pairs and the original configuration-reference and release-manifest modules.
-Each run passed all 3,864 setup, call and teardown phases without skips or expected
-failures, with 30 verified product-module origins.
+Each run passes all 4,200 setup, call and teardown phases without failures, errors,
+skips or expected failures, with 30 verified product-module origins.
 Original signature paths and input, dependency, fixture, package and import-origin
-guards remained active. The wheel was rebuilt from its source distribution.
+guards remain active. The wheel is rebuilt from its source distribution.
+
+The artifact-reference extension adds 83 constructed-record cases and 29
+original-input native cases, covering selected tools outside integration profiles,
+exact retained-manifest and artifact joins, schema and metadata kinds, shared
+references, empty selections, cancellation and prior-error precedence. Isolated
+RegistryBundle carrier-predicate coverage uses constructed records; the native
+self-reference case is compound digest/self-reference rejection evidence.
 
 The workspace cases cover all four ceiling/selection combinations, empty subsets,
 role isolation, preceding-error priority, immutable observations, cancellation and
 retained snapshots. Schema-invalid values still fail at the original schema owner.
-This qualifies local declaration narrowing. Runtime and the broader design
-boundaries above remain unresolved.
+These results qualify local declaration checks. Artifact payloads, current grants,
+runtime behavior and the broader design boundaries above remain unresolved.

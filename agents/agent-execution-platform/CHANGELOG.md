@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Join selected support tools' input/output schema and model-metadata artifact
+  references to exact authenticated release IDs and digests, including tools
+  outside integration selections. Preserve schema-blob requirements and metadata
+  digest kinds without claiming artifact payload or runtime qualification.
+
 - Enforce selected support roles' declared workspace ceilings after tool-profile
   resolution. Reject isolated-write expansion from a read-only role, allow a
   narrower read-only choice, and retain each role's selected and ceiling values.
