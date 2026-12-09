@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Bind selected skill archive files to the exact authenticated packaged mandatory
+  Markdown sources, validate their native names and canonical headers, and retain
+  opaque signed version labels. Report reference-only owners separately; extra
+  assets and runtime admission remain outside this curated-content profile.
+
 - Verify selected skill archive membership and complete declared file contents
   against original signed inputs. Inspect strict bounded gzip/USTAR bytes without
   extraction, preserve independent instruction carriers and shared bundles, and

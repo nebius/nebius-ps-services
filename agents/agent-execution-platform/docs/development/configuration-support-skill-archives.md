@@ -99,6 +99,10 @@ eligibility, individual version semantics, compiled roles, core ceilings, curren
 grants, task-root eligibility, mandatory loading and activation remain separate.
 It does not qualify all unselected content in a shared bundle.
 
+The subsequent [curated mandatory-file check](configuration-support-skill-content.md)
+joins these observations to exact reviewed packaged instruction sources. That
+separate supported profile does not change this verifier's opaque-file behavior.
+
 The profile accounts for the standard library's automatic TAR-format detection
 and explicit decoder state described in the official
 [Python TAR documentation](https://docs.python.org/3.13/library/tarfile.html)

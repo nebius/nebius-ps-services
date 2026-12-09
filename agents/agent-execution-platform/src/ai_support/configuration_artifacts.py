@@ -65,6 +65,11 @@ from ai_support.configuration_support_skill_artifact_references import (
     _snapshot_support_skill_artifact_registry,
     _SupportSkillArtifactReferences,
 )
+from ai_support.configuration_support_skill_content import (
+    _check_support_skill_content,
+    _snapshot_support_skill_content,
+    _SupportSkillContent,
+)
 from ai_support.configuration_support_skill_requirements import (
     _check_support_skill_requirements,
     _snapshot_support_skill_registry,
@@ -181,6 +186,15 @@ class VerifiedConfigurationSupportSkillArchives:
 
     references: VerifiedConfigurationSupportSkillArtifactReferences
     support_skill_archives: _SupportSkillArchives
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class VerifiedConfigurationSupportSkillContent:
+    """Exact curated mandatory Markdown, without runtime admission or activation."""
+
+    archives: VerifiedConfigurationSupportSkillArchives
+    support_skill_content: _SupportSkillContent
     qualified_for_runtime: bool = dataclass_field(default=False, init=False)
 
 
@@ -983,6 +997,82 @@ def verify_configuration_support_skill_archives(
     )
     _protected_key.check_cancelled(cancel_event)
     return VerifiedConfigurationSupportSkillArchives(references, verified_archives)
+
+
+def verify_configuration_support_skill_content(
+    *,
+    raw_support_instruction_sources_by_path: dict[str, bytes],
+    raw_agent_catalog_sources_by_path: dict[str, bytes],
+    raw_registry: bytes,
+    artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
+    raw_permission_catalog: bytes,
+    raw_tenant_budget_policy: bytes,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+    raw_skill_bundle_bytes_by_artifact_id: dict[str, bytes],
+) -> VerifiedConfigurationSupportSkillContent:
+    """Join selected archive files to retained reviewed mandatory Markdown sources.
+
+    Preserve the original authentication and archive verifier exactly once.
+    Opaque version labels remain declarations; no runtime authority is added.
+    """
+    registry = _snapshot_support_skill_content(raw_registry, cancel_event)
+    archives = verify_configuration_support_skill_archives(
+        raw_support_instruction_sources_by_path=raw_support_instruction_sources_by_path,
+        raw_agent_catalog_sources_by_path=raw_agent_catalog_sources_by_path,
+        raw_registry=registry,
+        artifact_bytes_by_id=artifact_bytes_by_id,
+        workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
+        raw_permission_catalog=raw_permission_catalog,
+        raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_revision=raw_revision,
+        raw_payload=raw_payload,
+        configuration_trust_policy=configuration_trust_policy,
+        configuration_signer_identity=configuration_signer_identity,
+        configuration_public_key_pem=configuration_public_key_pem,
+        configuration_bundle_bytes=configuration_bundle_bytes,
+        expected_repository_binding_id=expected_repository_binding_id,
+        expected_environment_id=expected_environment_id,
+        expected_deployment_id=expected_deployment_id,
+        raw_manifest=raw_manifest,
+        release_signature=release_signature,
+        release_trust_policy=release_trust_policy,
+        release_public_key_pem=release_public_key_pem,
+        release_bundle_bytes=release_bundle_bytes,
+        packaging_catalog_bytes=packaging_catalog_bytes,
+        deployment_catalog_bytes=deployment_catalog_bytes,
+        cosign_executable=cosign_executable,
+        cancel_event=cancel_event,
+        raw_skill_bundle_bytes_by_artifact_id=raw_skill_bundle_bytes_by_artifact_id,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    instructions = archives.references.requirements.bindings.instructions
+    content = _check_support_skill_content(
+        raw_registry=registry,
+        manifest=instructions.catalogs.references.assembly.release.manifest,
+        archives=archives.support_skill_archives,
+        instruction_sources=instructions.support_instruction_sources,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    return VerifiedConfigurationSupportSkillContent(archives, content)
 
 
 def _verify_configuration_references(

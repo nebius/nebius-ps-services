@@ -10663,7 +10663,7 @@ adapter.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=101 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=103 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -13313,6 +13313,128 @@ FEAT-026 delivery remains unassessed. The archive policy follows the documented
 distinction between automatic TAR reading and bounded decompression in the official
 [Python TAR documentation](https://docs.python.org/3.13/library/tarfile.html)
 and [zlib documentation](https://docs.python.org/3.13/library/zlib.html).
+
+#### Curated mandatory support-file content
+
+Add `verify_configuration_support_skill_content` after the selected archive
+verifier, preserving its 26 explicit keyword arguments. Capture bounded concrete
+registry bytes before invoking the previous verifier exactly once; that owner
+continues to capture archive inputs. Retain its exact result and both original
+signature chains. Preserve all 26 existing top-level facade function and class
+definitions, including decorators. Add no resource reads, archive reparsing,
+extraction, execution or runtime admission.
+
+The initial `curated-mandatory-markdown-v1` profile qualifies only the exact
+reviewed packaged mandatory instruction sources already authenticated by the
+same invocation. It does not classify arbitrary text as inert. Recompute registry
+and retained manifest hashes and join the archive observations. Validate concrete
+bounded observation types and unique identities. Selected roles and skills must
+agree with the retained instruction selection; preserve unchecked core roles.
+Recompute every retained source hash and require agreement with both its source
+and packaged-source hashes. Keep its independent instruction carrier identity.
+
+Each selected skill uses exactly `skills/<skill_id>/SKILL.md`. Its archive file
+set must equal the retained mandatory source paths within that exact namespace.
+Compare every path, hash and size with the actual retained source bytes, and
+join entrypoint identity, hash and carrier with the preceding archive result.
+The signed typed definition must agree on skill ID, artifact ID and digest,
+entrypoint, instruction-only kind and exact declared file paths and hashes.
+An extra declared file cannot qualify from its suffix, mode or hash alone;
+missing mandatory references within a selected namespace also fail.
+
+Non-entrypoint files in this profile are retained mandatory `.md` references
+under that skill's `references/` directory. Additional assets, editor metadata,
+scripts and evaluation files are unsupported. The retained source set must equal
+selected entrypoints plus the unique declared required-reference paths. Required
+references owned by skills outside the mandatory skill set remain explicitly
+reported as unarchived required references. Their independent source
+authentication does not establish archive membership or curated-file eligibility
+here. Unselected archive members retain structural-only treatment. Empty and
+core-only selections add no support sources or resource reads.
+
+Typed skill-ID indexing applies when support roles are selected. The original
+input chain always validates the registry schema. Empty or core-only results
+preserve the preceding behavior without adding a global uniqueness claim for
+unselected skill IDs.
+
+Inspect actual selected source bytes as nonempty strict UTF-8 text. Reject a
+leading byte-order mark, a leading shebang and C0/C1 control characters except
+tab, carriage return and line feed. Permit ordinary Markdown code blocks and
+command examples: exact reviewed source identity supplies the content boundary,
+and this component never executes text.
+
+The native header uses the current first-party canonical subset: four exact
+LF-delimited lines containing the opening delimiter, a plain `name` field, a
+JSON-string `description` field and the closing delimiter, followed by a newline
+and a non-whitespace Markdown body. Bound the complete header to 8,192 UTF-8
+bytes including its closing line feed. Require exactly those fields in that
+order. Reject extra or duplicate fields, comments, tags, aliases, block scalars,
+multiple documents and general YAML interpretation. Decode the description as
+one JSON string of 1–1,024 Unicode characters, with non-whitespace content and no
+control characters or trailing tokens. The native name is 1–64 ASCII lowercase
+letters, digits and hyphens, without leading, trailing or consecutive hyphens.
+It equals the selected skill ID and parent directory and is unique across the
+selected skills. Metadata-looking body text cannot replace frontmatter. This is
+a narrow application profile, not full Agent Skills YAML conformance.
+
+Retain each exact signed `SkillDefinition.version` label as a nonempty concrete
+UTF-8-encodable string of at most 512 characters without NUL. Do not trim,
+normalize, impose semantic-version ordering, compare it with a catalog bundle
+version or claim rollback protection. The current contracts define no such
+version relationship; content digests remain decisive.
+
+Keep the existing 1 MiB registry, manifest and per-source bounds, 8 MiB aggregate
+source limit, 64 sources and skills, 30 selected roles and 500 declared files per
+skill. Reject duplicate paths and identities, malformed tuples, boolean or
+out-of-range sizes, invalid hashes and inconsistent projections. Check
+cancellation before and after composition, through bounded loops and before
+return. Errors use static `configuration_support_skill_content_` reasons without
+supplied values or parser exception text. Return deterministic frozen, slotted
+observations with suppressed representations, fixed profile identity and
+runtime qualification fixed false without a constructor override.
+
+Per-file observations retain path, hash, size and instruction carrier. Per-skill
+observations retain skill and exact version, native name and description,
+artifact identity and digest, entrypoint and ordered file observations. The
+aggregate retains selected roles, unchecked core roles, unarchived required
+references and joined registry/manifest hashes. The public result retains the
+preceding archive verification unchanged.
+
+Tests preserve the earlier opaque-file and shebang positive controls. New signed
+semantic negatives must observe the actual preceding verifier return before
+the new boundary rejects them. Update all affected source, archive, registry,
+carrier and evidence digests and independently re-sign both original inputs.
+Cover exact mandatory reference membership, extra files, shared skills/bundles,
+reference-only owners, unselected content, empty/core-only input, native headers,
+text bounds, opaque version labels, snapshots, cancellation and immutable false
+observations. Separate forged-observation predicates from signature evidence.
+Qualify the actual new and relevant unchanged predecessor cases against fresh
+source and an ordinary installed wheel rebuilt from a source distribution, with
+byte, dependency, outcome and origin guards. Runtime loading, current grants,
+role composition, activation, behavioral compliance and whole-slice acceptance
+remain separate.
+
+The component is implemented and locally verified. The same 753 ordered cases
+pass in fresh source and ordinary installed-wheel environments, including 128
+new defensive cases and 70 new assembly cases. Each run records 2,259 passing
+setup, call and teardown phases with no failures, skips or xfails. Signed
+new-boundary negatives observe the actual archive verifier return and both
+original signatures before rejecting content. Earlier-owner limits remain
+separately labelled; constructed-record bounds are not signature evidence.
+
+The ordinary build produces a source distribution and rebuilds its wheel from
+that distribution. Byte, dependency, fixture, outcome and module-origin guards
+pass before and after the trials. The package contains 394 product files,
+37 resources and 26 mandatory instruction files; its 93 third-party distributions
+match the lock. The only generated-version exception is the inspected source
+commit identifier becoming absent in the wheel, with the version unchanged.
+Scoped lint, format, type, documentation and independent code/security reviews
+pass. This evidence qualifies the local component only; broader FEAT-026
+delivery remains unassessed.
+
+The native identity fields follow the current
+[Agent Skills specification](https://agentskills.io/specification), with the
+explicitly narrower first-party header and reviewed-source profile above.
 
 #### Human permission catalog content — installed vocabulary binding
 

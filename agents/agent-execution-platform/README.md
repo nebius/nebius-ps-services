@@ -565,6 +565,12 @@ membership and every declared file under each selected skill's namespace.
 Shared bundles retain separate selected-skill observations. Unselected content,
 curated instruction eligibility and runtime qualification remain separate.
 
+The [curated skill-content verifier](docs/development/configuration-support-skill-content.md)
+joins selected archive files to the exact authenticated packaged mandatory
+instruction sources. It validates the supported native header and retains each
+signed version label without imposing version ordering. Required references
+outside selected skill archives remain explicit; runtime admission is separate.
+
 The [installed runtime declaration check](docs/development/configuration-runtime-bindings.md)
 binds signed policies to the ordinary wheel's fixed lock resource and selected
 release image identity. Its 205 unit cases and nine installed signature cases
