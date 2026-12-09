@@ -121,6 +121,7 @@ def install_graph(arguments, rows, roots, required_ids, requirements=None):
 def candidate():
     arguments = role_candidate({"role-a": ("read",), "role-b": ("other",)})
     arguments.pop("manifest")
+    arguments.pop("profile_bytes")
     bindings = (
         _SupportRoleBinding(
             "role-a",
@@ -567,6 +568,7 @@ def test_retained_role_partitions_must_agree(part):
 def test_empty_core_only_requires_no_support_catalog_or_typed_skills(core):
     arguments = role_candidate({}, core)
     arguments.pop("manifest")
+    arguments.pop("profile_bytes")
     arguments["role_bindings"] = _SupportRoleBindings(
         (), tuple(core), sha(arguments["raw_registry"]), (), ()
     )

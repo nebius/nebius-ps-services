@@ -73,6 +73,10 @@ def binding_candidate(arguments, requested=None, core_ids=()):
     registry.update(
         typed_inventory(identity for selected in requested.values() for identity in selected)
     )
+    main = next(
+        row for row in payload["spec"]["model_profiles"] if row["profile_id"] == "main-agent"
+    )
+    main["role_ids"] = sorted(set(main["role_ids"]) | set(requested))
     add_tool_artifact_declarations(manifest)
     carrier = next(row for row in manifest["artifacts"] if row["artifact_id"] == "registry-v2")
     reseal(payload, registry, carrier)
@@ -1386,24 +1390,46 @@ def test_native_role_model_closure_retains_independent_authentication_and_consum
     native_role_models(native_inputs, selected)
     before = copy.deepcopy(native_inputs)
     observed, artifacts = observe_model_predecessors(monkeypatch)
-    result = facade.verify_configuration_support_role_bindings(
-        **native_inputs, cancel_event=threading.Event()
-    )
+    original_models, joined = role_owner._role_model_references, []
+
+    def models(*args, **kwargs):
+        result = original_models(*args, **kwargs)
+        joined.append(result)
+        return result
+
+    monkeypatch.setattr(role_owner, "_role_model_references", models)
+    if case == "shared-model":
+        result = facade.verify_configuration_support_role_bindings(
+            **native_inputs, cancel_event=threading.Event()
+        )
+    else:
+        # 83 proved these references exist. Their retained role lists grant no eligibility.
+        with pytest.raises(
+            ValueError, match="^configuration_support_role_bindings_model_eligibility$"
+        ):
+            facade.verify_configuration_support_role_bindings(
+                **native_inputs, cancel_event=threading.Event()
+            )
     completed, verified, tools, profiles, workspaces = observed
     assert_originals_completed(before, completed, verified)
     assert len(tools) == 1 and len(profiles) == (2 if with_tools else 0) and len(workspaces) == 4
     assert len(artifacts) == 1 and len(artifacts[0]) == (6 if with_tools else 0)
     mapping = dict(completed[0].catalogs.references.references.model_references)
     expected = tuple((role, model, mapping[model]) for role, model in sorted(selected.items()))
-    rows = result.support_role_bindings.model_references
+    assert len(joined) == 1
+    rows = joined[0]
     assert (
         tuple((row.role_id, row.model_profile_id, row.wire_contract_id) for row in rows) == expected
     )
     assert (rows[0].wire_contract_id == rows[1].wire_contract_id) is (case != "distinct-wires")
     assert len(rows) == 2 and all(row.qualified_for_runtime is False for row in rows)
-    assert (
-        result.qualified_for_runtime is result.support_role_bindings.qualified_for_runtime is False
-    )
+    if case == "shared-model":
+        assert result.support_role_bindings.model_references is rows
+        assert (
+            result.qualified_for_runtime
+            is result.support_role_bindings.qualified_for_runtime
+            is False
+        )
     assert all(
         not hasattr(row, "__dict__") and row.model_profile_id not in repr(row) for row in rows
     )
@@ -1578,3 +1604,196 @@ def test_native_cancellation_after_real_model_join_prevents_result_publication(
     assert_originals_completed(native_inputs, completed, verified)
     assert len(tools) == 1 and profiles == [] and workspaces == ["read-only", "isolated-write"]
     assert artifacts == [()] and len(joined) == 1 and len(joined[0]) == 1
+
+
+def native_model_eligibilities(arguments, declarations):
+    """Change only explicit fixture declarations, then independently sign both originals."""
+    payload = strict_json(arguments["raw_payload"])
+    for row in payload["spec"]["model_profiles"]:
+        if row["profile_id"] in declarations:
+            row["role_ids"] = list(declarations[row["profile_id"]])
+    resign(arguments, payload, strict_json(arguments["raw_manifest"]))
+
+
+def observe_eligibility_predecessors(monkeypatch):
+    observed, artifacts = observe_model_predecessors(monkeypatch)
+    original, models = role_owner._role_model_references, []
+
+    def join(*args, **kwargs):
+        result = original(*args, **kwargs)
+        models.append(result)
+        return result
+
+    monkeypatch.setattr(role_owner, "_role_model_references", join)
+    return observed, artifacts, models
+
+
+@pytest.mark.parametrize(
+    "other", ["memory-extraction", "knowledge-embedding"], ids=["shared-wire", "distinct-wire"]
+)
+@pytest.mark.parametrize("with_tools", [False, True], ids=["empty-tools", "selected-tools"])
+def test_native_multiple_models_pass_only_with_explicit_signed_role_eligibility(
+    native_inputs, monkeypatch, other, with_tools
+):
+    binding_candidate(
+        native_inputs,
+        {
+            "code-fixer": ("repository-read",) if with_tools else (),
+            "verifier": ("knowledge",) if with_tools else (),
+        },
+    )
+    native_role_models(native_inputs, {"code-fixer": "main-agent", "verifier": other})
+    native_model_eligibilities(native_inputs, {"main-agent": ["code-fixer"], other: ["verifier"]})
+    before = copy.deepcopy(native_inputs)
+    observed, artifacts, models = observe_eligibility_predecessors(monkeypatch)
+    result = facade.verify_configuration_support_role_bindings(
+        **native_inputs, cancel_event=threading.Event()
+    )
+    completed, verified, tools, profiles, workspaces = observed
+    assert_originals_completed(before, completed, verified)
+    assert len(tools) == 1 and len(profiles) == (2 if with_tools else 0) and len(workspaces) == 4
+    assert len(artifacts) == len(models) == 1 and len(artifacts[0]) == (6 if with_tools else 0)
+    assert result.support_role_bindings.model_references is models[0]
+    assert tuple((row.role_id, row.model_profile_id) for row in models[0]) == (
+        ("code-fixer", "main-agent"),
+        ("verifier", other),
+    )
+    assert all(row.qualified_for_runtime is False for row in models[0])
+    assert (
+        result.qualified_for_runtime is result.support_role_bindings.qualified_for_runtime is False
+    )
+    assert native_inputs == before
+
+
+@pytest.mark.parametrize(
+    "case", ["empty", "other-role", "case", "space", "prefix", "wildcard", "other-model"]
+)
+@pytest.mark.parametrize("with_tools", [False, True], ids=["empty-tools", "selected-tools"])
+def test_native_ineligible_role_rejects_after_genuine_model_and_all_predecessor_returns(
+    native_inputs, monkeypatch, case, with_tools
+):
+    binding_candidate(native_inputs, {"code-fixer": ("repository-read",) if with_tools else ()})
+    roles = {
+        "empty": [],
+        "other-role": ["general-troubleshooter"],
+        "case": ["Code-fixer"],
+        "space": ["code-fixer "],
+        "prefix": ["team/code-fixer"],
+        "wildcard": ["*"],
+        "other-model": [],
+    }[case]
+    declarations = {"main-agent": roles}
+    if case == "other-model":
+        declarations["memory-extraction"] = ["code-fixer"]
+    native_model_eligibilities(native_inputs, declarations)
+    before = copy.deepcopy(native_inputs)
+    observed, artifacts, models = observe_eligibility_predecessors(monkeypatch)
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_model_eligibility$"):
+        facade.verify_configuration_support_role_bindings(
+            **native_inputs, cancel_event=threading.Event()
+        )
+    completed, verified, tools, profiles, workspaces = observed
+    assert_originals_completed(before, completed, verified)
+    assert len(tools) == 1 and len(profiles) == (1 if with_tools else 0)
+    assert workspaces == ["read-only", "isolated-write"]
+    assert len(artifacts) == len(models) == 1 and len(artifacts[0]) == (3 if with_tools else 0)
+    assert tuple(
+        (row.role_id, row.model_profile_id, row.wire_contract_id) for row in models[0]
+    ) == (("code-fixer", "main-agent", "wire-responses"),)
+    assert native_inputs == before
+
+
+def test_native_duplicate_eligibility_entries_are_retained_at_real_thirty_bound(
+    native_inputs, monkeypatch
+):
+    binding_candidate(native_inputs, {"code-fixer": ()})
+    native_model_eligibilities(native_inputs, {"main-agent": ["code-fixer"] * 30})
+    observed, artifacts, models = observe_eligibility_predecessors(monkeypatch)
+    result = facade.verify_configuration_support_role_bindings(
+        **native_inputs, cancel_event=threading.Event()
+    )
+    assert_originals_completed(native_inputs, observed[0], observed[1])
+    assert artifacts == [()] and len(models) == 1
+    retained = strict_json(result.instructions.catalogs.references.assembly.profile_bytes)
+    main = next(
+        row for row in retained["spec"]["model_profiles"] if row["profile_id"] == "main-agent"
+    )
+    assert main["role_ids"] == ["code-fixer"] * 30
+    assert result.support_role_bindings.model_references is models[0]
+
+
+def test_native_profile_binding_uses_exact_retained_assembly_bytes_without_extra_io(
+    native_inputs, monkeypatch
+):
+    binding_candidate(native_inputs, {"code-fixer": ("repository-read",)})
+    before = copy.deepcopy(native_inputs)
+    observed, artifacts, models = observe_eligibility_predecessors(monkeypatch)
+    original_previous = facade.verify_configuration_support_instruction_sources
+    original_stage = role_owner._check_role_model_eligibility
+    retained, qualified = [], []
+
+    def deny(*args, **kwargs):
+        pytest.fail("eligibility performed additional I/O or schema loading")
+
+    def previous(**kwargs):
+        result = original_previous(**kwargs)
+        retained.append(result)
+        native_inputs["raw_payload"] = b"caller replaced profile after authentication"
+        native_inputs["raw_registry"] = b"caller replaced registry after authentication"
+        for module, name in ((builtins, "open"), (io, "open"), (os, "open"), (facade, "_schemas")):
+            closed.setattr(module, name, deny)
+        return result
+
+    def stage(profile_bytes, references, model_references, cancel_event):
+        assert profile_bytes is retained[0].catalogs.references.assembly.profile_bytes
+        expected_profile = strict_json(before["raw_payload"])
+        expected_profile["spec"]["configuration_digest"] = sha(before["raw_payload"])
+        expected_profile["spec"]["release_manifest_digest"] = sha(before["raw_manifest"])
+        assert profile_bytes == canonical_json(expected_profile)
+        assert references is retained[0].catalogs.references.references
+        assert references.profile_sha256 == sha(profile_bytes)
+        assert len(artifacts) == len(models) == 1 and model_references is models[0]
+        result = original_stage(profile_bytes, references, model_references, cancel_event)
+        qualified.append(result)
+        return result
+
+    monkeypatch.setattr(facade, "verify_configuration_support_instruction_sources", previous)
+    monkeypatch.setattr(role_owner, "_check_role_model_eligibility", stage)
+    with monkeypatch.context() as closed:
+        result = facade.verify_configuration_support_role_bindings(
+            **native_inputs, cancel_event=threading.Event()
+        )
+    assert_artifact_predecessors(before, *observed)
+    assert len(retained) == 1 and qualified == [None]
+    assert result.support_role_bindings.model_references is models[0]
+    assert result.qualified_for_runtime is False
+
+
+def test_native_cancellation_after_actual_eligibility_prevents_publication(
+    native_inputs, monkeypatch
+):
+    binding_candidate(native_inputs, {"code-fixer": ()})
+    event = threading.Event()
+    observed, artifacts, models = observe_eligibility_predecessors(monkeypatch)
+    original, completed = role_owner._check_role_model_eligibility, []
+
+    def cancel(*args, **kwargs):
+        result = original(*args, **kwargs)
+        completed.append(result)
+        event.set()
+        return result
+
+    monkeypatch.setattr(role_owner, "_check_role_model_eligibility", cancel)
+    with pytest.raises(RuntimeError, match="^verification_cancelled$"):
+        facade.verify_configuration_support_role_bindings(**native_inputs, cancel_event=event)
+    assert_originals_completed(native_inputs, observed[0], observed[1])
+    assert artifacts == [()] and len(models) == 1 and completed == [None]
+
+
+def test_private_profile_bytes_are_not_an_additional_public_override(inputs):
+    arguments = _unchecked_arguments(inputs, {})
+    arguments["raw_support_instruction_sources_by_path"] = {}
+    with pytest.raises(TypeError, match="profile_bytes"):
+        facade.verify_configuration_support_role_bindings(
+            **arguments, profile_bytes=b"{}", cancel_event=threading.Event()
+        )

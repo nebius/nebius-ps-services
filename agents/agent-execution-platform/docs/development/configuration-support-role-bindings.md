@@ -118,6 +118,38 @@ core-only selections retain the earlier return without inspecting this mapping.
 Unselected roles gain no new checks. All preceding failures keep their priority,
 with cancellation checked throughout the bounded join and before publication.
 
+## Model eligibility
+
+After model-reference resolution, each selected support role must occur exactly
+in its chosen authenticated model profile's `role_ids`. The facade passes the
+profile bytes already retained by the original assembly through a required
+private argument. Public inputs and output shapes are unchanged; the checker
+opens no resource and does not repeat wire or protocol verification.
+
+The profile must be concrete nonempty bytes of at most 1 MiB. Its raw SHA256 must
+match `ConfigurationReferences.profile_sha256` before strict JSON parsing.
+The root and `spec` must be objects, with a concrete `model_profiles` list of at
+most 30 concrete rows. Profile IDs use the existing identity predicate and must
+be unique, including unused rows. All selected model IDs must resolve before
+their eligibility lists are checked, in sorted unique model-ID order.
+
+Only selected models' `role_ids` lists are inspected by this stage. Each must be
+a concrete list of at most 30 valid identities; every selected list is validated
+before membership decisions. Duplicate role entries are valid and count toward
+the raw bound. An empty list permits no selected role. Matching is exact, without
+case folding, aliases or wildcard meaning. Roles sharing a model each require
+their own membership, including roles with no tools.
+
+Static reasons under the existing error prefix are `profile_bytes` for the byte
+bound, `profile_digest` for the authenticated byte join, `model_profiles` for
+parsing, structure, duplicate IDs and selected-list defects, `model_profile` for
+a missing selected profile row, and `model_eligibility` for absent membership.
+All earlier checks retain priority. Empty/core-only selections return without
+inspecting this input. Cancellation is checked around hashing/parsing, throughout
+bounded loops and before publication, and is never translated into validation
+failure. The existing observations remain immutable and runtime qualification
+remains false.
+
 ## Bounds and validation
 
 The component accepts at most 30 selected roles, 30 requested profiles per role,
@@ -167,13 +199,14 @@ Records suppress representations and fix `qualified_for_runtime` to `False`
 without a constructor override. The new observation fields are required; there
 is no legacy constructor path.
 
-This verifies declared support-role narrowing and selected tool/model references.
+This verifies declared support-role narrowing, selected tool/model references and
+model role eligibility.
 MCP server availability, trusted runtime/domain routes and schema or metadata
 artifact contents remain separate. The subsequent
 [skill requirement verifier](configuration-support-skill-requirements.md) joins
 mandatory skill dependencies and typed tool requirements to each role's actual
-selected profiles. Typed skill artifact digests and file manifests,
-model/policy/resource-scope narrowing, provider availability, current grants, task-root
+selected profiles. Typed skill artifact digests and file manifests, other model,
+policy and resource-scope narrowing, provider availability, current grants, task-root
 eligibility, mandatory runtime loading and activation remain separate. Core tool
 ceilings and policy-ID-to-instruction-file mapping remain unresolved. The existing
 support-only catalog compiler is not activated, and its catalog-only hash cannot
@@ -182,26 +215,33 @@ stand in for the composed `role_catalog_digest`.
 ## Local qualification
 
 Fresh locked source and ordinary noneditable installed-wheel runs pass the same
-1,490 ordered cases across 14 complete test modules, including the role-binding,
+1,589 ordered cases across 14 complete test modules, including the role-binding,
 skill-requirement, artifact-reference, archive, content and instruction-source
 pairs and the original configuration-reference and release-manifest modules.
-Each run passes all 4,470 setup, call and teardown phases without failures, errors,
-skips or expected failures, with 30 verified product-module origins.
+Each run passes all 4,767 setup, call and teardown phases without failures, errors,
+skips or expected failures, with 30 verified final product-module origins.
 Original signature paths and input, dependency, fixture, package and import-origin
 guards remain active. The wheel is rebuilt from its source distribution.
 
-The model-reference extension adds 90 cases: 70 constructed-record cases and
-20 original-input native cases. They cover exact model-to-wire joins, shared
-models and wires, complete mapping validation, unused duplicates, 30/31 bounds,
-empty/core-only selections, selected roles with no tools, immutable detached
-observations, cancellation and preceding-error priority. Native composition
-retains the actual predecessor chain and both original signature verifiers;
-constructed records establish defensive behavior only.
+The model-eligibility extension adds 99 cases: 77 constructed-record cases and
+22 original-input native cases. They cover the exact retained profile-byte and
+digest joins, strict parsing and indexing, selected-model resolution, selected-only
+eligibility lists, exact role membership, shared models, duplicate eligibility
+entries, 30/31 bounds, empty/core and zero-tool behavior, cancellation, preceding-error
+priority and no additional I/O. Native composition retains actual predecessors
+and both original signature verifiers; constructed records establish defensive
+behavior only. The retained-profile assertion independently accounts for the
+configuration and release-manifest digest fields added by assembly.
+
+The preceding model-reference extension's 90 cases remain: 70 constructed-record
+cases and 20 original-input native cases covering model-to-wire joins, shared
+models and wires, complete mapping validation, unused duplicates, bounds,
+immutable observations, cancellation and preceding-error priority.
 
 The ordinary package contains 394 product files, 37 resources and 26 mandatory
 instruction files; 93 third-party distributions match the frozen lock. Both
-package modes retain version `0.0.1.dev463+unknown`. The only generated difference
-is `commit_id`, from `g2ef87569b` in source to `None` in the sdist-built wheel.
+package modes retain version `0.0.1.dev464+unknown`. The only generated difference
+is `commit_id`, from `g66f0da254` in source to `None` in the sdist-built wheel.
 
 The preceding artifact-reference cases cover selected tools outside integration
 profiles, exact retained-manifest and artifact joins, schema and metadata kinds,
@@ -211,7 +251,7 @@ native self-reference case is compound digest/self-reference rejection evidence.
 Workspace cases retain all four ceiling/selection combinations and role isolation.
 Schema-invalid values still fail at the original schema owner.
 
-These results qualify local declaration checks and existence in authenticated
-configuration. Artifact payloads, model permissions, provider availability,
-current grants, runtime activation and the broader design boundaries above
-remain unresolved.
+These results qualify local declaration checks, reference existence and role
+membership in authenticated configuration. Artifact payloads, current model
+permissions and grants, provider availability, runtime activation and the broader
+design boundaries above remain unresolved.

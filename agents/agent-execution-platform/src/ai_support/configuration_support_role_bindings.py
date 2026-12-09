@@ -386,9 +386,82 @@ def _role_model_references(
     return tuple(observations)
 
 
+def _check_role_model_eligibility(
+    profile_bytes: bytes,
+    references: ConfigurationReferences,
+    model_references: tuple[_SupportRoleModelReference, ...],
+    cancel_event: threading.Event,
+) -> None:
+    """Check exact declared role eligibility, without current grants or admission."""
+    _protected_key.check_cancelled(cancel_event)
+    if type(profile_bytes) is not bytes or not 0 < len(profile_bytes) <= _JSON_BYTES:
+        raise ValueError(_PREFIX + "profile_bytes")
+    profile_sha256 = hashlib.sha256(profile_bytes).hexdigest()
+    _protected_key.check_cancelled(cancel_event)
+    if type(references.profile_sha256) is not str or references.profile_sha256 != profile_sha256:
+        raise ValueError(_PREFIX + "profile_digest")
+    _protected_key.check_cancelled(cancel_event)
+    try:
+        profile = strict_json(profile_bytes)
+    except (ValueError, TypeError, RecursionError, UnicodeError):
+        raise ValueError(_PREFIX + "model_profiles") from None
+    _protected_key.check_cancelled(cancel_event)
+    if type(profile) is not dict:
+        raise ValueError(_PREFIX + "model_profiles")
+    spec = profile.get("spec")
+    if type(spec) is not dict:
+        raise ValueError(_PREFIX + "model_profiles")
+    rows = spec.get("model_profiles")
+    if type(rows) is not list or len(rows) > _MODEL_PROFILES:
+        raise ValueError(_PREFIX + "model_profiles")
+    models: dict[str, dict] = {}
+    for row in rows:
+        _protected_key.check_cancelled(cancel_event)
+        if type(row) is not dict:
+            raise ValueError(_PREFIX + "model_profiles")
+        try:
+            model_id = _identity(row.get("profile_id"))
+        except ValueError:
+            raise ValueError(_PREFIX + "model_profiles") from None
+        if model_id in models:
+            raise ValueError(_PREFIX + "model_profiles")
+        models[model_id] = row
+
+    selected_models: set[str] = set()
+    for reference in model_references:
+        _protected_key.check_cancelled(cancel_event)
+        selected_models.add(reference.model_profile_id)
+    selected = sorted(selected_models)
+    for model_id in selected:
+        _protected_key.check_cancelled(cancel_event)
+        if model_id not in models:
+            raise ValueError(_PREFIX + "model_profile")
+
+    allowed_roles: dict[str, set[str]] = {}
+    for model_id in selected:
+        _protected_key.check_cancelled(cancel_event)
+        role_ids = models[model_id].get("role_ids")
+        if type(role_ids) is not list or len(role_ids) > _ROLES:
+            raise ValueError(_PREFIX + "model_profiles")
+        eligible: set[str] = set()
+        for role_id in role_ids:
+            _protected_key.check_cancelled(cancel_event)
+            try:
+                eligible.add(_identity(role_id))
+            except ValueError:
+                raise ValueError(_PREFIX + "model_profiles") from None
+        allowed_roles[model_id] = eligible
+    for reference in model_references:
+        _protected_key.check_cancelled(cancel_event)
+        if reference.role_id not in allowed_roles[reference.model_profile_id]:
+            raise ValueError(_PREFIX + "model_eligibility")
+    _protected_key.check_cancelled(cancel_event)
+
+
 def _check_support_role_bindings(
     *,
     raw_registry: bytes,
+    profile_bytes: bytes,
     references: ConfigurationReferences,
     manifest: VerifiedManifest,
     catalog_sources: _AgentCatalogSources,
@@ -543,6 +616,7 @@ def _check_support_role_bindings(
     model_references = _role_model_references(
         support, roles, references.model_references, cancel_event
     )
+    _check_role_model_eligibility(profile_bytes, references, model_references, cancel_event)
     _protected_key.check_cancelled(cancel_event)
     return _SupportRoleBindings(
         tuple(bindings), core, registry_sha256, artifact_references, model_references

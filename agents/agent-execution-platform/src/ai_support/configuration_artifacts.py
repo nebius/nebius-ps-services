@@ -729,7 +729,8 @@ def verify_configuration_support_role_bindings(
     The retained registry bytes join those observations before their roles are
     read; declared root-only constraints establish no task-root eligibility.
     Retained model references establish existence in configuration, not model
-    permission or provider availability.
+    permission or provider availability. Selected support-role eligibility is
+    checked against the same authenticated profile without granting runtime access.
     """
     registry = _snapshot_support_role_registry(raw_registry, cancel_event)
     instructions = verify_configuration_support_instruction_sources(
@@ -762,6 +763,7 @@ def verify_configuration_support_role_bindings(
     _protected_key.check_cancelled(cancel_event)
     bindings = _check_support_role_bindings(
         raw_registry=registry,
+        profile_bytes=instructions.catalogs.references.assembly.profile_bytes,
         references=instructions.catalogs.references.references,
         manifest=instructions.catalogs.references.assembly.release.manifest,
         catalog_sources=instructions.catalogs.catalog_sources,

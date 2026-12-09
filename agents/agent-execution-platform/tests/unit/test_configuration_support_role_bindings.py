@@ -139,6 +139,9 @@ def candidate(requested=None, core_ids=("managed-agent",)):
         {"role-a": ("root", "read"), "role-b": ("read",)} if requested is None else requested
     )
     payload, registry, manifest = documents()
+    model = copy.deepcopy(payload["spec"]["model_profiles"][0])
+    model.update(profile_id="synthetic-model", role_ids=list(requested))
+    payload["spec"]["model_profiles"] = [model]
     registry["roles"] = []
     for identity, selected in [*requested.items(), *((identity, ()) for identity in core_ids)]:
         row = role_binding(identity, "a" * 64)
@@ -204,6 +207,7 @@ def candidate(requested=None, core_ids=("managed-agent",)):
     selected = tuple(sorted(requested))
     return dict(
         raw_registry=raw,
+        profile_bytes=canonical_json(payload),
         manifest=VerifiedManifest(
             canonical_json(manifest),
             sha(canonical_json(manifest)),
@@ -1688,6 +1692,7 @@ def test_model_observations_preserve_sorted_role_consumers_and_exact_mapping(
     install_model_observations(
         arguments, dict(zip(("role-a", "role-b"), models, strict=True)), mapping
     )
+    install_eligible_model_profiles(arguments, dict(zip(("role-a", "role-b"), models, strict=True)))
     before = copy.deepcopy(
         {key: value for key, value in arguments.items() if key != "cancel_event"}
     )
@@ -1852,6 +1857,7 @@ def test_profile_and_wire_identity_limits_count_unicode_characters_not_utf8_byte
     profile_id, wire_id = "é" * 512, "界" * 512
     assert len(profile_id) == len(wire_id) == 512 and len(wire_id.encode()) > 512
     install_model_observations(arguments, {"role-a": profile_id}, ((profile_id, wire_id),))
+    install_eligible_model_profiles(arguments, {"role-a": profile_id})
     row = owner._check_support_role_bindings(**arguments).model_references[0]
     assert (row.model_profile_id, row.wire_contract_id) == (profile_id, wire_id)
 
@@ -1997,3 +2003,424 @@ def test_cancellation_between_selected_model_roles_stops_before_the_second(monke
     with pytest.raises(RuntimeError, match="^verification_cancelled$"):
         owner._check_support_role_bindings(**arguments)
     assert tuple(row.role_id for row in observed) == ("role-a",)
+
+
+def replace_profile_observation(arguments, value):
+    """Rebind constructed bytes only; native cases independently sign original profiles."""
+    raw = value if type(value) is bytes else encoded(value)
+    arguments["profile_bytes"] = raw
+    arguments["references"] = dataclasses.replace(arguments["references"], profile_sha256=sha(raw))
+
+
+def install_eligible_model_profiles(arguments, selected):
+    """Explicit positive fixture declarations, never inferred production eligibility."""
+    rows = [
+        {
+            "profile_id": identity,
+            "role_ids": sorted(role for role, model in selected.items() if model == identity),
+        }
+        for identity in sorted(set(selected.values()))
+    ]
+    replace_profile_observation(arguments, {"spec": {"model_profiles": rows}})
+
+
+@pytest.mark.parametrize(
+    "roles",
+    [[], ["Role-a"], ["role-a "], ["prefix/role-a"], ["*"], ["role-b"]],
+    ids=["empty", "case", "whitespace", "prefix", "wildcard", "other-role"],
+)
+@pytest.mark.parametrize("with_tools", [False, True], ids=["empty-tools", "selected-tools"])
+def test_exact_role_membership_is_required_even_after_model_existence(
+    roles, with_tools, monkeypatch
+):
+    arguments = candidate({"role-a": ("read",) if with_tools else ()})
+    replace_profile_observation(
+        arguments,
+        {"spec": {"model_profiles": [{"profile_id": "synthetic-model", "role_ids": roles}]}},
+    )
+    original, joined = owner._role_model_references, []
+
+    def observe(*args, **kwargs):
+        result = original(*args, **kwargs)
+        joined.append(result)
+        return result
+
+    monkeypatch.setattr(owner, "_role_model_references", observe)
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_model_eligibility$"):
+        owner._check_support_role_bindings(**arguments)
+    assert len(joined) == 1 and joined[0][0].model_profile_id == "synthetic-model"
+
+
+@pytest.mark.parametrize("count,accepted", [(1, True), (30, True), (31, False)])
+def test_duplicate_role_entries_are_preserved_and_count_toward_raw_limit(count, accepted):
+    arguments = candidate({"role-a": ()})
+    value = {
+        "spec": {
+            "model_profiles": [{"profile_id": "synthetic-model", "role_ids": ["role-a"] * count}]
+        }
+    }
+    replace_profile_observation(arguments, value)
+    before = arguments["profile_bytes"]
+    if accepted:
+        assert (
+            owner._check_support_role_bindings(**arguments).model_references[0].role_id == "role-a"
+        )
+        assert (
+            strict_json(arguments["profile_bytes"])["spec"]["model_profiles"][0]["role_ids"]
+            == ["role-a"] * count
+        )
+    else:
+        with pytest.raises(
+            ValueError, match="^configuration_support_role_bindings_model_profiles$"
+        ):
+            owner._check_support_role_bindings(**arguments)
+    assert arguments["profile_bytes"] is before
+
+
+def test_each_shared_model_consumer_needs_its_own_eligibility():
+    arguments = candidate({"role-a": (), "role-b": ()})
+    install_eligible_model_profiles(arguments, {"role-a": "synthetic-model"})
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_model_eligibility$"):
+        owner._check_support_role_bindings(**arguments)
+    install_eligible_model_profiles(
+        arguments, {"role-a": "synthetic-model", "role-b": "synthetic-model"}
+    )
+    result = owner._check_support_role_bindings(**arguments)
+    assert tuple(row.role_id for row in result.model_references) == ("role-a", "role-b")
+    assert result.qualified_for_runtime is False
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [None, "{}", bytearray(b"{}"), memoryview(b"{}"), HostileBytes(b"{}"), b"", b"x" * (LIMIT + 1)],
+    ids=["null", "text", "mutable", "view", "subclass", "empty", "oversized"],
+)
+def test_retained_profile_requires_concrete_bounded_bytes_before_parsing(raw, monkeypatch):
+    arguments = candidate({"role-a": ()})
+    arguments["profile_bytes"] = raw
+    original = owner.strict_json
+
+    def parse(value, *args, **kwargs):
+        if value is raw:
+            pytest.fail("invalid profile bytes reached parsing")
+        return original(value, *args, **kwargs)
+
+    monkeypatch.setattr(owner, "strict_json", parse)
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_profile_bytes$"):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize(
+    "digest", [None, "f" * 64, HostileModelText("a" * 64)], ids=["null", "mismatch", "nonconcrete"]
+)
+def test_profile_digest_join_precedes_any_profile_parsing(digest, monkeypatch):
+    arguments = candidate({"role-a": ()})
+    arguments["references"] = dataclasses.replace(arguments["references"], profile_sha256=digest)
+    original = owner.strict_json
+
+    def parse(value, *args, **kwargs):
+        if value is arguments["profile_bytes"]:
+            pytest.fail("unbound profile parsed")
+        return original(value, *args, **kwargs)
+
+    monkeypatch.setattr(owner, "strict_json", parse)
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_profile_digest$"):
+        owner._check_support_role_bindings(**arguments)
+
+
+def test_profile_byte_replacement_with_the_old_digest_is_rejected():
+    arguments = candidate({"role-a": ()})
+    arguments["profile_bytes"] += b" "
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_profile_digest$"):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize("extra,accepted", [(0, True), (1, False)], ids=["1mib", "1mib-plus-one"])
+def test_actual_profile_byte_limit_with_matching_digest(extra, accepted):
+    arguments = candidate({"role-a": ()})
+    raw = arguments["profile_bytes"]
+    replace_profile_observation(arguments, raw + b" " * (LIMIT + extra - len(raw)))
+    if accepted:
+        assert len(owner._check_support_role_bindings(**arguments).model_references) == 1
+    else:
+        with pytest.raises(ValueError, match="^configuration_support_role_bindings_profile_bytes$"):
+            owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        b"{",
+        b'{"spec":{},"spec":{}}',
+        b"NaN",
+        b"\xff",
+        [],
+        {},
+        {"spec": []},
+        {"spec": {}},
+        {"spec": {"model_profiles": {}}},
+        {"spec": {"model_profiles": [None]}},
+    ],
+    ids=[
+        "malformed",
+        "duplicate-json-key",
+        "nonfinite",
+        "nonutf8",
+        "root-list",
+        "missing-spec",
+        "spec-list",
+        "missing-models",
+        "models-object",
+        "row-null",
+    ],
+)
+def test_bound_profile_json_and_container_failures_are_static(value):
+    arguments = candidate({"role-a": ()})
+    replace_profile_observation(arguments, value)
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_model_profiles$"):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize(
+    "identity",
+    [None, "", "x\x00y", "\ud800", "x" * 513],
+    ids=["null", "empty", "nul", "surrogate", "513"],
+)
+def test_even_unused_profile_row_identities_are_validated(identity):
+    arguments = candidate({"role-a": ()})
+    rows = [{"profile_id": "synthetic-model", "role_ids": ["role-a"]}, {"profile_id": identity}]
+    replace_profile_observation(arguments, {"spec": {"model_profiles": rows}})
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_model_profiles$"):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize("selected", [False, True], ids=["unused-duplicate", "selected-duplicate"])
+def test_duplicate_profile_ids_reject_even_identical_rows(selected):
+    arguments = candidate({"role-a": ()})
+    row = {"profile_id": "synthetic-model", "role_ids": ["role-a"]}
+    duplicate = row if selected else {"profile_id": "unused", "role_ids": []}
+    rows = (
+        [row, copy.deepcopy(duplicate)] if selected else [row, duplicate, copy.deepcopy(duplicate)]
+    )
+    replace_profile_observation(arguments, {"spec": {"model_profiles": rows}})
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_model_profiles$"):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize("count,reason", [(0, "model_profile"), (30, None), (31, "model_profiles")])
+def test_model_profile_index_uses_actual_thirty_row_bound(count, reason):
+    arguments = candidate({"role-a": ()})
+    rows = [{"profile_id": "synthetic-model", "role_ids": ["role-a"]}] if count else []
+    rows.extend({"profile_id": f"unused-{index}"} for index in range(count - 1))
+    replace_profile_observation(arguments, {"spec": {"model_profiles": rows}})
+    if reason is None:
+        assert (
+            owner._check_support_role_bindings(**arguments).model_references[0].role_id == "role-a"
+        )
+    else:
+        with pytest.raises(
+            ValueError, match="^configuration_support_role_bindings_" + reason + "$"
+        ):
+            owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize(
+    "roles",
+    [None, {}, "role-a", [None], [""], ["x\x00y"], ["x" * 513]],
+    ids=["null", "object", "text", "null-id", "empty-id", "nul-id", "513-id"],
+)
+def test_only_selected_role_lists_are_validated(roles):
+    arguments = candidate({"role-a": ()})
+    rows = [
+        {"profile_id": "synthetic-model", "role_ids": ["role-a", "unknown-unselected-role"]},
+        {"profile_id": "unused", "role_ids": roles},
+    ]
+    replace_profile_observation(arguments, {"spec": {"model_profiles": rows}})
+    assert len(owner._check_support_role_bindings(**arguments).model_references) == 1
+    rows[0]["role_ids"] = roles
+    replace_profile_observation(arguments, {"spec": {"model_profiles": rows}})
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_model_profiles$"):
+        owner._check_support_role_bindings(**arguments)
+
+
+class HostileEligibilityList(list):
+    def __len__(self):
+        raise AssertionError("nonconcrete eligibility list measured")
+
+    def __iter__(self):
+        raise AssertionError("nonconcrete eligibility list iterated")
+
+
+@pytest.mark.parametrize(
+    "roles", [("role-a",), HostileEligibilityList(["role-a"])], ids=["tuple", "list-subclass"]
+)
+def test_defensive_parser_observations_cannot_supply_nonconcrete_role_lists(monkeypatch, roles):
+    """A parser seam isolates concrete-container defenses, not a native JSON scenario."""
+    arguments = candidate({"role-a": ()})
+    original = owner.strict_json
+
+    def parse(raw, *args, **kwargs):
+        value = original(raw, *args, **kwargs)
+        if raw is arguments["profile_bytes"]:
+            value["spec"]["model_profiles"][0]["role_ids"] = roles
+        return value
+
+    monkeypatch.setattr(owner, "strict_json", parse)
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_model_profiles$"):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["missing-before-malformed-list", "all-lists-before-membership", "duplicate-before-missing"],
+)
+def test_complete_index_resolution_and_list_validation_precede_membership(case):
+    arguments = candidate({"role-a": (), "role-b": ()})
+    install_model_observations(
+        arguments, {"role-a": "a", "role-b": "z"}, (("a", "wire"), ("z", "wire"))
+    )
+    if case == "missing-before-malformed-list":
+        rows, reason = [{"profile_id": "a", "role_ids": None}], "model_profile"
+    elif case == "all-lists-before-membership":
+        rows, reason = (
+            [{"profile_id": "a", "role_ids": []}, {"profile_id": "z", "role_ids": None}],
+            "model_profiles",
+        )
+    else:
+        rows, reason = [{"profile_id": "unused"}, {"profile_id": "unused"}], "model_profiles"
+    replace_profile_observation(arguments, {"spec": {"model_profiles": rows}})
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_" + reason + "$"):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize("core", [(), ("managed-agent",)], ids=["empty", "core"])
+@pytest.mark.parametrize("raw", [None, HostileBytes(b"not-profile")], ids=["null", "hostile-bytes"])
+def test_empty_and_core_selections_ignore_new_profile_input(core, raw, monkeypatch):
+    arguments = candidate({}, core)
+    arguments["profile_bytes"] = raw
+    monkeypatch.setattr(
+        owner,
+        "_check_role_model_eligibility",
+        lambda *a, **k: pytest.fail("core eligibility inspected"),
+    )
+    assert owner._check_support_role_bindings(**arguments).model_references == ()
+
+
+@pytest.mark.parametrize(
+    "stage,reason",
+    [
+        ("mapping", "model_references"),
+        ("model-identity", "identity"),
+        ("missing-model", "model_reference"),
+        ("artifact", "artifact"),
+        ("workspace", "workspace_expansion"),
+    ],
+)
+def test_every_last_predecessor_stage_retains_priority_over_invalid_profile(
+    stage, reason, monkeypatch
+):
+    arguments = candidate({"role-a": ("read",)})
+    arguments["profile_bytes"] = None
+    if stage == "mapping":
+        arguments["references"] = dataclasses.replace(arguments["references"], model_references=[])
+    elif stage == "workspace":
+        set_workspaces(arguments, {"role-a": "isolated-write"}, {"role-a": "read-only"})
+    else:
+        registry = strict_json(arguments["raw_registry"])
+        if stage == "artifact":
+            registry["tools"][0]["input_schema_artifact_id"] = "missing"
+        else:
+            registry["roles"][0]["model_profile_id"] = (
+                None if stage == "model-identity" else "missing"
+            )
+        replace_registry(arguments, registry)
+    monkeypatch.setattr(
+        owner,
+        "_check_role_model_eligibility",
+        lambda *a, **k: pytest.fail("eligibility preceded83 failure"),
+    )
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_" + reason + "$"):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize("phase", ["hash", "parse"])
+def test_cancellation_after_profile_hash_or_parse_prevents_publication(phase, monkeypatch):
+    arguments = candidate({"role-a": ()})
+    original = owner.hashlib.sha256 if phase == "hash" else owner.strict_json
+    reached = []
+
+    def observe(raw, *args, **kwargs):
+        result = original(raw, *args, **kwargs)
+        if raw is arguments["profile_bytes"]:
+            reached.append(phase)
+            arguments["cancel_event"].set()
+        return result
+
+    monkeypatch.setattr(
+        owner.hashlib if phase == "hash" else owner,
+        "sha256" if phase == "hash" else "strict_json",
+        observe,
+    )
+    with pytest.raises(RuntimeError, match="^verification_cancelled$"):
+        owner._check_support_role_bindings(**arguments)
+    assert reached == [phase]
+
+
+@pytest.mark.parametrize(
+    "target", ["synthetic-model", "role-a"], ids=["profile-index", "selected-role-list"]
+)
+def test_cancellation_in_eligibility_identity_work_is_not_translated(target, monkeypatch):
+    arguments = candidate({"role-a": ()})
+    original_stage, original_identity = owner._check_role_model_eligibility, owner._identity
+    entered, reached = [], []
+
+    def stage(*args, **kwargs):
+        entered.append(True)
+        return original_stage(*args, **kwargs)
+
+    def identity(value):
+        result = original_identity(value)
+        if entered and value == target:
+            reached.append(value)
+            arguments["cancel_event"].set()
+            owner._protected_key.check_cancelled(arguments["cancel_event"])
+        return result
+
+    monkeypatch.setattr(owner, "_check_role_model_eligibility", stage)
+    monkeypatch.setattr(owner, "_identity", identity)
+    with pytest.raises(RuntimeError, match="^verification_cancelled$"):
+        owner._check_support_role_bindings(**arguments)
+    assert reached == [target]
+
+
+@pytest.mark.parametrize("shared", [False, True], ids=["sorted-models", "shared-model-once"])
+def test_selected_role_list_validation_uses_sorted_unique_model_ids(shared, monkeypatch):
+    arguments = candidate({"role-a": (), "role-b": ()})
+    install_model_observations(
+        arguments, {"role-a": "z", "role-b": "z" if shared else "a"}, (("z", "wire"), ("a", "wire"))
+    )
+    rows = [
+        {"profile_id": "z", "role_ids": ["list-z", "role-a", "role-b"]},
+        {"profile_id": "unused", "role_ids": ["list-unused"]},
+        {"profile_id": "a", "role_ids": ["list-a", "role-b"]},
+    ]
+    replace_profile_observation(arguments, {"spec": {"model_profiles": rows}})
+    original, seen = owner._identity, []
+
+    def identity(value):
+        result = original(value)
+        if value in {"list-a", "list-z", "list-unused"}:
+            seen.append(value)
+        return result
+
+    monkeypatch.setattr(owner, "_identity", identity)
+    result = owner._check_support_role_bindings(**arguments)
+    assert seen == (["list-z"] if shared else ["list-a", "list-z"])
+    assert tuple(row.role_id for row in result.model_references) == ("role-a", "role-b")
+
+
+def test_private_profile_bytes_argument_is_required_even_for_empty_selection():
+    arguments = candidate({}, ())
+    del arguments["profile_bytes"]
+    with pytest.raises(TypeError, match="profile_bytes"):
+        owner._check_support_role_bindings(**arguments)

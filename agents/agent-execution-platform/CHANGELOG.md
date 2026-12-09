@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Require each selected support role in its chosen authenticated model profile's
+  eligibility list after model-reference resolution. Bind the retained profile
+  bytes, preserve zero-tool and shared-model checks, and keep declared eligibility
+  separate from current grants, provider availability and runtime activation.
+
 - Resolve each selected support role's model profile through the authenticated
   model-to-wire mapping, including roles with no tools. Preserve exact identities,
   shared models and prior failure precedence without granting model permissions

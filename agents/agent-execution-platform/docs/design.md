@@ -10716,7 +10716,7 @@ adapter.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=110 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=112 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -13310,6 +13310,62 @@ This evidence proves existence in authenticated configuration only; model
 permissions, narrowing ceilings, provider availability, runtime activation, core
 ceilings, policy-file mapping and composed catalog identity remain separate.
 Broader FEAT-026 delivery remains unassessed and the full-slice count is unchanged.
+
+#### Selected support roles — model eligibility
+
+Require each selected support role's exact identity in its selected authenticated
+ModelProfile.role_ids. This implements the declared eligibility boundary in the
+agent-execution contract. Keep the public verifier arguments and existing frozen
+observations unchanged. The facade supplies its retained assembly profile bytes
+through a required private argument; add no fallback, resource read or schema
+reload, and do not repeat model-to-wire or protocol verification.
+
+Run eligibility only after every existing role, tool, workspace, artifact and
+model-reference check completes. Empty/core-only selections retain their earlier
+return without inspecting profile bytes; selected roles with no tools still
+require eligibility. Preserve every predecessor failure's priority.
+
+Require concrete nonempty profile bytes of at most 1 MiB, then join their raw
+SHA256 to the retained configuration reference before parsing. Strictly parse a
+root/spec object with at most 30 model-profile rows. Index concrete rows by valid
+bounded profile ID and reject duplicate IDs, including unused or identical rows,
+consistent with the original reference owner. Resolve all selected models before
+validating their eligibility lists, using sorted unique model IDs for these checks.
+
+Inspect only selected models' role_ids: a concrete list of at most 30 bounded
+identities. Validate all selected lists before membership decisions. Duplicate
+role entries remain valid and count toward the raw bound; an empty list permits
+no selected role. Use exact membership without case folding, aliases or wildcard
+meaning, retaining each shared-model consumer's separate eligibility requirement.
+
+Use the existing sanitized error prefix with profile_bytes for the input bound,
+profile_digest for the byte join, model_profiles for parsing, shape, index and
+selected-list defects, model_profile for a missing selected row, and
+model_eligibility for absent role membership. Preserve cooperative cancellation
+around hashing/parsing and throughout bounded loops; never translate cancellation
+into a validation error. Inputs and output shapes remain unchanged and runtime
+qualification remains false. This declares eligibility, not current grants,
+provider availability, budget admission, core-role ceilings or activation.
+
+Cover structural defenses, exact joins, shared models, duplicate eligibility
+entries, 30/31 bounds, selected-only inspection, zero-tool and empty/core behavior,
+cancellation and prior-error precedence. Original-input cases must retain both
+genuine signatures and observe the actual model-reference predecessor succeeding
+before eligibility rejection. Explicit fixture declarations replace assumptions
+of unrestricted models; earlier existence-only qualification remains historical.
+Qualify the complete relevant predecessor modules in fresh locked source and an
+ordinary noneditable wheel rebuilt from its source distribution, retaining input,
+dependency, fixture, outcome, origin, archive and generated-attribution guards.
+Implemented and locally qualified in fresh locked source and an ordinary
+noneditable wheel rebuilt from its source distribution. Both runs pass the same
+1,589 ordered cases across 14 complete modules, all 4,767 setup/call/teardown
+phases, and 30 final product-module origins, without failures, errors, skips or
+expected failures. The extension adds 99 cases: 77 constructed-record cases and
+22 original-input native cases. Input, dependency, fixture, outcome, origin,
+archive and generated-attribution guards pass. These results qualify declared
+role membership in authenticated model profiles; current grants, provider
+availability and runtime activation remain separate. Broader FEAT-026 delivery
+remains unassessed and the full-slice count is unchanged.
 
 #### Selected support skills — mandatory tool requirements
 
