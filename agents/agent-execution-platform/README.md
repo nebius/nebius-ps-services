@@ -551,6 +551,13 @@ and conditionally required support-catalog bytes. It checks role identities and
 signed digest declarations without granting tools or claiming compiled-catalog
 admission, current selection or activation.
 
+Its successor `verify_configuration_core_role_dependencies` resolves each
+selected core role's model eligibility and tool-profile dependencies, then checks
+the selected tools' signed artifact references and exact input/output schema
+bytes. It preserves shared dependencies and root-only constraints. Core templates
+still grant no tools; instance ceilings, effective authority, mandatory platform
+policy content and compiled role bundles require separate verification.
+
 The [support instruction source verifier](docs/development/configuration-support-instruction-sources.md)
 adds exact signed file-byte checks for the mandatory skills and references of
 selected support roles. General-only selections require no support instruction

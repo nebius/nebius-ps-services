@@ -11,6 +11,7 @@ from tests.unit.test_configuration_agent_catalog_sources import HostileBytes, ro
 from tests.unit.test_configuration_references import documents, reseal
 
 from ai_support import configuration_agent_catalog_sources as catalogs
+from ai_support import configuration_role_dependencies as dependency_owner
 from ai_support import configuration_support_role_bindings as owner
 from ai_support.configuration_references import ConfigurationReferences
 from ai_support.configuration_support_instruction_sources import _SupportInstructionSources
@@ -513,7 +514,9 @@ def test_complete_registry_selection_must_equal_both_authenticated_partitions(ca
 def test_registry_digest_join_precedes_any_json_role_inspection(monkeypatch):
     arguments = candidate()
     arguments["raw_registry"] = b"private invalid JSON"
-    monkeypatch.setattr(owner, "strict_json", lambda *_: pytest.fail("unjoined registry parsed"))
+    monkeypatch.setattr(
+        dependency_owner, "strict_json", lambda *_: pytest.fail("unjoined registry parsed")
+    )
     with pytest.raises(ValueError, match=PREFIX):
         owner._check_support_role_bindings(**arguments)
 
@@ -547,7 +550,7 @@ def test_precancelled_work_is_not_a_semantic_error(boundary):
 
 def test_cancellation_during_bounded_inventory_processing(monkeypatch):
     arguments = candidate()
-    original = owner.strict_json
+    original = dependency_owner.strict_json
 
     def parse(raw, **kwargs):
         result = original(raw, **kwargs)
@@ -555,7 +558,7 @@ def test_cancellation_during_bounded_inventory_processing(monkeypatch):
             arguments["cancel_event"].set()
         return result
 
-    monkeypatch.setattr(owner, "strict_json", parse)
+    monkeypatch.setattr(dependency_owner, "strict_json", parse)
     with pytest.raises(RuntimeError, match="^verification_cancelled$"):
         owner._check_support_role_bindings(**arguments)
 
@@ -608,7 +611,7 @@ def test_resolved_fields_are_required_without_legacy_constructor_defaults():
     with pytest.raises(TypeError, match="resolved_tool_profiles"):
         owner._SupportRoleBinding("role", (), (), ())
     with pytest.raises(TypeError, match="qualified_for_runtime"):
-        owner._SupportToolProfileBinding("read", ("tool",), qualified_for_runtime=True)
+        dependency_owner._ToolProfileBinding("read", ("tool",), qualified_for_runtime=True)
 
 
 @pytest.mark.parametrize("core", [(), ("managed-agent",)], ids=["empty", "core"])
@@ -618,7 +621,7 @@ def test_core_only_skips_typed_inventory_and_the_shared_predicate(core, monkeypa
     registry.update(tool_profiles=None, tools="unchecked")
     replace_registry(arguments, registry)
     monkeypatch.setattr(
-        owner, "_tool_definition_identities", lambda _: pytest.fail("core indexed tools")
+        dependency_owner, "_tool_definition_identities", lambda _: pytest.fail("core indexed tools")
     )
     result = owner._check_support_role_bindings(**arguments)
     assert result.bindings == () and result.unchecked_core_role_ids == core
@@ -734,7 +737,7 @@ def test_consumed_tool_fields_are_checked_before_shared_predicate(field, value, 
     tool[field] = value
     install_typed_inventory(arguments, tools=[tool], profiles=[typed_profile("read", ("first",))])
     monkeypatch.setattr(
-        owner,
+        dependency_owner,
         "_tool_definition_identities",
         lambda _: pytest.fail("malformed tool reached shared predicate"),
     )
@@ -752,7 +755,9 @@ def test_mcp_server_identity_is_required_before_shared_predicate(server, monkeyp
     tool = typed_tool("first", kind="mcp", server_id=server)
     install_typed_inventory(arguments, tools=[tool], profiles=[typed_profile("read", ("first",))])
     monkeypatch.setattr(
-        owner, "_tool_definition_identities", lambda _: pytest.fail("bad server reached predicate")
+        dependency_owner,
+        "_tool_definition_identities",
+        lambda _: pytest.fail("bad server reached predicate"),
     )
     with pytest.raises(ValueError, match=PREFIX):
         owner._check_support_role_bindings(**arguments)
@@ -867,7 +872,7 @@ def test_selected_profile_edges_use_exact_real_100_bound(count, valid):
 def test_all_old_role_checks_finish_before_new_typed_indexing(monkeypatch):
     arguments = candidate({"role-a": ("read",), "role-b": ("unknown",)})
     monkeypatch.setattr(
-        owner,
+        dependency_owner,
         "_tool_definition_identities",
         lambda _: pytest.fail("typed checks preceded later role failure"),
     )
@@ -879,7 +884,10 @@ def test_all_old_role_checks_finish_before_new_typed_indexing(monkeypatch):
 def test_cancellation_during_typed_work_preserves_the_cancellation_exception(monkeypatch, phase):
     arguments = candidate({"role-a": ("read",)})
     event = arguments["cancel_event"]
-    original_shared, original_identity = owner._tool_definition_identities, owner._identity
+    original_shared, original_identity = (
+        dependency_owner._tool_definition_identities,
+        owner._checks.identity,
+    )
     called, triggered = [], []
 
     def shared(definitions):
@@ -898,8 +906,8 @@ def test_cancellation_during_typed_work_preserves_the_cancellation_exception(mon
             event.set()
         return result
 
-    monkeypatch.setattr(owner, "_tool_definition_identities", shared)
-    monkeypatch.setattr(owner, "_identity", identity)
+    monkeypatch.setattr(dependency_owner, "_tool_definition_identities", shared)
+    monkeypatch.setattr(owner._checks, "identity", identity)
     with pytest.raises(RuntimeError, match="^verification_cancelled$"):
         owner._check_support_role_bindings(**arguments)
     assert len(called) == (0 if phase == "identity-index" else 1)
@@ -908,21 +916,21 @@ def test_cancellation_during_typed_work_preserves_the_cancellation_exception(mon
 
 def test_shared_identity_predicate_runs_once_and_parser_failures_do_not_leak_values(monkeypatch):
     arguments = candidate()
-    original = owner._tool_definition_identities
+    original = dependency_owner._tool_definition_identities
     calls = []
 
     def shared(definitions):
         calls.append(definitions)
         return original(definitions)
 
-    monkeypatch.setattr(owner, "_tool_definition_identities", shared)
+    monkeypatch.setattr(dependency_owner, "_tool_definition_identities", shared)
     owner._check_support_role_bindings(**arguments)
     assert len(calls) == 1
 
     def failing(definitions):
         raise ValueError("synthetic-untrusted-tool-marker")
 
-    monkeypatch.setattr(owner, "_tool_definition_identities", failing)
+    monkeypatch.setattr(dependency_owner, "_tool_definition_identities", failing)
     with pytest.raises(ValueError, match=PREFIX) as caught:
         owner._check_support_role_bindings(**arguments)
     assert "synthetic-untrusted-tool-marker" not in "".join(
@@ -937,7 +945,7 @@ def test_shared_identity_failure_cannot_hide_concurrent_cancellation(monkeypatch
     install_typed_inventory(
         arguments, tools=[first, second], profiles=[typed_profile("read", ("duplicate",))]
     )
-    original = owner._tool_definition_identities
+    original = dependency_owner._tool_definition_identities
     observed = []
 
     def cancel_when_shared_fails(definitions):
@@ -948,7 +956,7 @@ def test_shared_identity_failure_cannot_hide_concurrent_cancellation(monkeypatch
             arguments["cancel_event"].set()
             raise
 
-    monkeypatch.setattr(owner, "_tool_definition_identities", cancel_when_shared_fails)
+    monkeypatch.setattr(dependency_owner, "_tool_definition_identities", cancel_when_shared_fails)
     with pytest.raises(RuntimeError, match="^verification_cancelled$"):
         owner._check_support_role_bindings(**arguments)
     assert observed == [True]
@@ -984,7 +992,7 @@ def test_workspace_truth_table_runs_after_typed_checks_even_for_empty_subset(
 ):
     arguments = candidate({"role-a": profiles})
     set_workspaces(arguments, {"role-a": selected}, {"role-a": ceiling})
-    original_tools, original_profile = owner._typed_tools, owner._resolve_profile
+    original_tools, original_profile = owner._checks.typed_tools, owner._checks.resolve_profile
     tools, edges = [], []
 
     def inspect_tools(value, cancel_event):
@@ -997,8 +1005,8 @@ def test_workspace_truth_table_runs_after_typed_checks_even_for_empty_subset(
         edges.append(result)
         return result
 
-    monkeypatch.setattr(owner, "_typed_tools", inspect_tools)
-    monkeypatch.setattr(owner, "_resolve_profile", inspect_profile)
+    monkeypatch.setattr(owner._checks, "typed_tools", inspect_tools)
+    monkeypatch.setattr(owner._checks, "resolve_profile", inspect_profile)
     if accepted:
         binding = owner._check_support_role_bindings(**arguments).bindings[0]
         assert binding.selected_workspace == selected
@@ -1128,7 +1136,7 @@ def test_nonconcrete_workspace_from_constructed_parser_seam_never_runs_conversio
             if row.source_path == "support-agent-skills/catalog.json"
         )
     )
-    original = owner.strict_json
+    original = dependency_owner.strict_json
 
     def parse(data):
         result = original(data)
@@ -1136,7 +1144,7 @@ def test_nonconcrete_workspace_from_constructed_parser_seam_never_runs_conversio
             next(row for row in result["roles"] if row["role_id"] == "role-a")["workspace"] = value
         return result
 
-    monkeypatch.setattr(owner, "strict_json", parse)
+    monkeypatch.setattr(dependency_owner, "strict_json", parse)
     with pytest.raises(ValueError, match="^configuration_support_role_bindings_workspace$"):
         owner._check_support_role_bindings(**arguments)
 
@@ -1148,7 +1156,9 @@ def test_empty_core_selections_do_not_read_workspace_or_support_fields(monkeypat
     for row in registry["roles"]:
         row["workspace"] = {"not": "a support declaration"}
     replace_registry(arguments, registry)
-    monkeypatch.setattr(owner, "_workspace", lambda _: pytest.fail("core workspace inspected"))
+    monkeypatch.setattr(
+        owner._checks, "workspace", lambda _: pytest.fail("core workspace inspected")
+    )
     result = owner._check_support_role_bindings(**arguments)
     assert result.bindings == () and result.unchecked_core_role_ids == core
 
@@ -1202,7 +1212,9 @@ def test_all_predecessor_checks_win_over_workspace_failure(monkeypatch, case, re
             registry["tools"][1]["name"] = registry["tools"][0]["name"]
         replace_registry(arguments, registry)
     monkeypatch.setattr(
-        owner, "_workspace", lambda _: pytest.fail("workspace ran before preceding rejection")
+        owner._checks,
+        "workspace",
+        lambda _: pytest.fail("workspace ran before preceding rejection"),
     )
     with pytest.raises(ValueError, match="^configuration_support_role_bindings_" + reason + "$"):
         owner._check_support_role_bindings(**arguments)
@@ -1228,7 +1240,7 @@ def test_workspace_observations_are_required_immutable_and_suppressed():
 
 def test_cancellation_inside_workspace_pass_prevents_publication(monkeypatch):
     arguments = candidate({"role-a": ("read",), "role-b": ("other",)})
-    original = owner._workspace
+    original = owner._checks.workspace
     checked = []
 
     def cancel(value):
@@ -1237,7 +1249,7 @@ def test_cancellation_inside_workspace_pass_prevents_publication(monkeypatch):
         arguments["cancel_event"].set()
         return result
 
-    monkeypatch.setattr(owner, "_workspace", cancel)
+    monkeypatch.setattr(owner._checks, "workspace", cancel)
     with pytest.raises(RuntimeError, match="^verification_cancelled$"):
         owner._check_support_role_bindings(**arguments)
     assert checked
@@ -1480,7 +1492,7 @@ def test_manifest_identity_and_hashes_are_checked_before_manifest_parsing(monkey
             "oversized-bytes": b"x" * (LIMIT + 1),
         }[case]
         arguments["manifest"] = dataclasses.replace(original, manifest_bytes=raw)
-    parser = owner.strict_json
+    parser = dependency_owner.strict_json
     blocked = [original.manifest_bytes]
     if type(arguments["manifest"]) is VerifiedManifest:
         blocked.append(arguments["manifest"].manifest_bytes)
@@ -1490,7 +1502,7 @@ def test_manifest_identity_and_hashes_are_checked_before_manifest_parsing(monkey
             pytest.fail("failed manifest join parsed its content")
         return parser(raw)
 
-    monkeypatch.setattr(owner, "strict_json", parse)
+    monkeypatch.setattr(dependency_owner, "strict_json", parse)
     with pytest.raises(ValueError, match=PREFIX):
         owner._check_support_role_bindings(**arguments)
 
@@ -1609,8 +1621,8 @@ def test_prior_rejections_take_precedence_over_invalid_manifest(monkeypatch, sta
     else:
         set_workspaces(arguments, {"role-a": "isolated-write"}, {"role-a": "read-only"})
     monkeypatch.setattr(
-        owner,
-        "_tool_artifacts",
+        owner._checks,
+        "tool_artifacts",
         lambda *args, **kwargs: pytest.fail("artifact work preceded prior failure"),
     )
     with pytest.raises(ValueError, match="^configuration_support_role_bindings_" + reason + "$"):
@@ -1619,7 +1631,7 @@ def test_prior_rejections_take_precedence_over_invalid_manifest(monkeypatch, sta
 
 def test_cancellation_during_manifest_indexing_is_preserved(monkeypatch):
     arguments = candidate({"role-a": ("read",)})
-    original = owner._identity
+    original = owner._checks.identity
     reached = []
 
     def identity(value):
@@ -1629,7 +1641,7 @@ def test_cancellation_during_manifest_indexing_is_preserved(monkeypatch):
             arguments["cancel_event"].set()
         return result
 
-    monkeypatch.setattr(owner, "_identity", identity)
+    monkeypatch.setattr(owner._checks, "identity", identity)
     with pytest.raises(RuntimeError, match="^verification_cancelled$"):
         owner._check_support_role_bindings(**arguments)
     assert reached
@@ -1729,7 +1741,7 @@ def test_model_observations_preserve_sorted_role_consumers_and_exact_mapping(
     with pytest.raises(TypeError, match="model_references"):
         owner._SupportRoleBindings((), (), "a" * 64, ())
     with pytest.raises(TypeError, match="wire_contract_id"):
-        owner._SupportRoleModelReference("role", "model")
+        dependency_owner._RoleModelReference("role", "model")
     install_model_observations(
         arguments, {"role-a": "replacement"}, (("replacement", "different"),)
     )
@@ -1881,7 +1893,7 @@ def test_selected_role_model_identity_retains_the_existing_identity_error(value)
 def test_constructed_role_records_cannot_bypass_exact_identity_validation(value):
     """Defensive stage inputs only: JSON cannot preserve a hostile string subclass."""
     with pytest.raises(ValueError, match="^configuration_support_role_bindings_identity$"):
-        owner._role_model_references(
+        owner._checks.role_model_references(
             ("role",),
             {"role": {"model_profile_id": value}},
             (("synthetic-model", "wire"),),
@@ -1904,8 +1916,8 @@ def test_empty_and_core_only_paths_ignore_mapping_and_role_model_semantics(
     arguments = candidate({}, core)
     install_model_observations(arguments, dict.fromkeys(core), mapping)
     monkeypatch.setattr(
-        owner,
-        "_role_model_references",
+        owner._checks,
+        "role_model_references",
         lambda *a, **k: pytest.fail("empty/core path inspected models"),
     )
     result = owner._check_support_role_bindings(**arguments)
@@ -1957,8 +1969,8 @@ def test_all_preceding_failures_win_over_model_closure(monkeypatch, stage, reaso
             registry["tools"][-1]["input_schema_artifact_id"] = "missing"
         replace_registry(arguments, registry)
     monkeypatch.setattr(
-        owner,
-        "_role_model_references",
+        owner._checks,
+        "role_model_references",
         lambda *a, **k: pytest.fail("models ran before prior rejection"),
     )
     with pytest.raises(ValueError, match="^configuration_support_role_bindings_" + reason + "$"):
@@ -1972,7 +1984,7 @@ def test_cancellation_inside_mapping_identity_work_is_not_translated_to_mapping_
     monkeypatch, target
 ):
     arguments = candidate({"role-a": ()})
-    original = owner._identity
+    original = owner._checks.identity
     checked = []
 
     def identity(value):
@@ -1983,7 +1995,7 @@ def test_cancellation_inside_mapping_identity_work_is_not_translated_to_mapping_
             owner._protected_key.check_cancelled(arguments["cancel_event"])
         return result
 
-    monkeypatch.setattr(owner, "_identity", identity)
+    monkeypatch.setattr(owner._checks, "identity", identity)
     with pytest.raises(RuntimeError, match="^verification_cancelled$"):
         owner._check_support_role_bindings(**arguments)
     assert checked == [target]
@@ -1991,7 +2003,7 @@ def test_cancellation_inside_mapping_identity_work_is_not_translated_to_mapping_
 
 def test_cancellation_between_selected_model_roles_stops_before_the_second(monkeypatch):
     arguments = candidate({"role-a": (), "role-b": ()})
-    original = owner._SupportRoleModelReference
+    original = dependency_owner._RoleModelReference
     observed = []
 
     def observe(*args, **kwargs):
@@ -2000,7 +2012,7 @@ def test_cancellation_between_selected_model_roles_stops_before_the_second(monke
         arguments["cancel_event"].set()
         return result
 
-    monkeypatch.setattr(owner, "_SupportRoleModelReference", observe)
+    monkeypatch.setattr(dependency_owner, "_RoleModelReference", observe)
     with pytest.raises(RuntimeError, match="^verification_cancelled$"):
         owner._check_support_role_bindings(**arguments)
     assert tuple(row.role_id for row in observed) == ("role-a",)
@@ -2039,14 +2051,14 @@ def test_exact_role_membership_is_required_even_after_model_existence(
         arguments,
         {"spec": {"model_profiles": [{"profile_id": "synthetic-model", "role_ids": roles}]}},
     )
-    original, joined = owner._role_model_references, []
+    original, joined = owner._checks.role_model_references, []
 
     def observe(*args, **kwargs):
         result = original(*args, **kwargs)
         joined.append(result)
         return result
 
-    monkeypatch.setattr(owner, "_role_model_references", observe)
+    monkeypatch.setattr(owner._checks, "role_model_references", observe)
     with pytest.raises(ValueError, match="^configuration_support_role_bindings_model_eligibility$"):
         owner._check_support_role_bindings(**arguments)
     assert len(joined) == 1 and joined[0][0].model_profile_id == "synthetic-model"
@@ -2099,14 +2111,14 @@ def test_each_shared_model_consumer_needs_its_own_eligibility():
 def test_retained_profile_requires_concrete_bounded_bytes_before_parsing(raw, monkeypatch):
     arguments = candidate({"role-a": ()})
     arguments["profile_bytes"] = raw
-    original = owner.strict_json
+    original = dependency_owner.strict_json
 
     def parse(value, *args, **kwargs):
         if value is raw:
             pytest.fail("invalid profile bytes reached parsing")
         return original(value, *args, **kwargs)
 
-    monkeypatch.setattr(owner, "strict_json", parse)
+    monkeypatch.setattr(dependency_owner, "strict_json", parse)
     with pytest.raises(ValueError, match="^configuration_support_role_bindings_profile_bytes$"):
         owner._check_support_role_bindings(**arguments)
 
@@ -2117,14 +2129,14 @@ def test_retained_profile_requires_concrete_bounded_bytes_before_parsing(raw, mo
 def test_profile_digest_join_precedes_any_profile_parsing(digest, monkeypatch):
     arguments = candidate({"role-a": ()})
     arguments["references"] = dataclasses.replace(arguments["references"], profile_sha256=digest)
-    original = owner.strict_json
+    original = dependency_owner.strict_json
 
     def parse(value, *args, **kwargs):
         if value is arguments["profile_bytes"]:
             pytest.fail("unbound profile parsed")
         return original(value, *args, **kwargs)
 
-    monkeypatch.setattr(owner, "strict_json", parse)
+    monkeypatch.setattr(dependency_owner, "strict_json", parse)
     with pytest.raises(ValueError, match="^configuration_support_role_bindings_profile_digest$"):
         owner._check_support_role_bindings(**arguments)
 
@@ -2258,7 +2270,7 @@ class HostileEligibilityList(list):
 def test_defensive_parser_observations_cannot_supply_nonconcrete_role_lists(monkeypatch, roles):
     """A parser seam isolates concrete-container defenses, not a native JSON scenario."""
     arguments = candidate({"role-a": ()})
-    original = owner.strict_json
+    original = dependency_owner.strict_json
 
     def parse(raw, *args, **kwargs):
         value = original(raw, *args, **kwargs)
@@ -2266,7 +2278,7 @@ def test_defensive_parser_observations_cannot_supply_nonconcrete_role_lists(monk
             value["spec"]["model_profiles"][0]["role_ids"] = roles
         return value
 
-    monkeypatch.setattr(owner, "strict_json", parse)
+    monkeypatch.setattr(dependency_owner, "strict_json", parse)
     with pytest.raises(ValueError, match="^configuration_support_role_bindings_model_profiles$"):
         owner._check_support_role_bindings(**arguments)
 
@@ -2300,8 +2312,8 @@ def test_empty_and_core_selections_ignore_new_profile_input(core, raw, monkeypat
     arguments = candidate({}, core)
     arguments["profile_bytes"] = raw
     monkeypatch.setattr(
-        owner,
-        "_check_role_model_eligibility",
+        owner._checks,
+        "check_role_model_eligibility",
         lambda *a, **k: pytest.fail("core eligibility inspected"),
     )
     assert owner._check_support_role_bindings(**arguments).model_references == ()
@@ -2336,8 +2348,8 @@ def test_every_last_predecessor_stage_retains_priority_over_invalid_profile(
             )
         replace_registry(arguments, registry)
     monkeypatch.setattr(
-        owner,
-        "_check_role_model_eligibility",
+        owner._checks,
+        "check_role_model_eligibility",
         lambda *a, **k: pytest.fail("eligibility preceded83 failure"),
     )
     with pytest.raises(ValueError, match="^configuration_support_role_bindings_" + reason + "$"):
@@ -2347,7 +2359,7 @@ def test_every_last_predecessor_stage_retains_priority_over_invalid_profile(
 @pytest.mark.parametrize("phase", ["hash", "parse"])
 def test_cancellation_after_profile_hash_or_parse_prevents_publication(phase, monkeypatch):
     arguments = candidate({"role-a": ()})
-    original = owner.hashlib.sha256 if phase == "hash" else owner.strict_json
+    original = dependency_owner.hashlib.sha256 if phase == "hash" else dependency_owner.strict_json
     reached = []
 
     def observe(raw, *args, **kwargs):
@@ -2358,7 +2370,7 @@ def test_cancellation_after_profile_hash_or_parse_prevents_publication(phase, mo
         return result
 
     monkeypatch.setattr(
-        owner.hashlib if phase == "hash" else owner,
+        dependency_owner.hashlib if phase == "hash" else dependency_owner,
         "sha256" if phase == "hash" else "strict_json",
         observe,
     )
@@ -2372,7 +2384,10 @@ def test_cancellation_after_profile_hash_or_parse_prevents_publication(phase, mo
 )
 def test_cancellation_in_eligibility_identity_work_is_not_translated(target, monkeypatch):
     arguments = candidate({"role-a": ()})
-    original_stage, original_identity = owner._check_role_model_eligibility, owner._identity
+    original_stage, original_identity = (
+        owner._checks.check_role_model_eligibility,
+        owner._checks.identity,
+    )
     entered, reached = [], []
 
     def stage(*args, **kwargs):
@@ -2387,8 +2402,8 @@ def test_cancellation_in_eligibility_identity_work_is_not_translated(target, mon
             owner._protected_key.check_cancelled(arguments["cancel_event"])
         return result
 
-    monkeypatch.setattr(owner, "_check_role_model_eligibility", stage)
-    monkeypatch.setattr(owner, "_identity", identity)
+    monkeypatch.setattr(owner._checks, "check_role_model_eligibility", stage)
+    monkeypatch.setattr(owner._checks, "identity", identity)
     with pytest.raises(RuntimeError, match="^verification_cancelled$"):
         owner._check_support_role_bindings(**arguments)
     assert reached == [target]
@@ -2406,7 +2421,7 @@ def test_selected_role_list_validation_uses_sorted_unique_model_ids(shared, monk
         {"profile_id": "a", "role_ids": ["list-a", "role-b"]},
     ]
     replace_profile_observation(arguments, {"spec": {"model_profiles": rows}})
-    original, seen = owner._identity, []
+    original, seen = owner._checks.identity, []
 
     def identity(value):
         result = original(value)
@@ -2414,7 +2429,7 @@ def test_selected_role_list_validation_uses_sorted_unique_model_ids(shared, monk
             seen.append(value)
         return result
 
-    monkeypatch.setattr(owner, "_identity", identity)
+    monkeypatch.setattr(owner._checks, "identity", identity)
     result = owner._check_support_role_bindings(**arguments)
     assert seen == (["list-z"] if shared else ["list-a", "list-z"])
     assert tuple(row.role_id for row in result.model_references) == ("role-a", "role-b")

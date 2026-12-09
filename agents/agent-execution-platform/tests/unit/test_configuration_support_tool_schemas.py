@@ -8,11 +8,8 @@ import pytest
 
 from ai_support import configuration_schema_content as content_owner
 from ai_support import configuration_support_tool_schemas as owner
-from ai_support.configuration_support_role_bindings import (
-    _SupportRoleBinding,
-    _SupportRoleBindings,
-    _SupportToolArtifactReference,
-)
+from ai_support.configuration_role_dependencies import _ToolArtifactReference
+from ai_support.configuration_support_role_bindings import _SupportRoleBinding, _SupportRoleBindings
 from ai_support.contracts import canonical_json
 
 PREFIX = r"^configuration_support_tool_schemas_[a-z_]+$"
@@ -37,12 +34,12 @@ def candidate(raw=None, *, shared=False, tools=("tool-a", "tool-b")):
         for field, identity in (("input_schema", "input"), ("output_schema", "output")):
             identity = "shared" if shared else identity
             references.append(
-                _SupportToolArtifactReference(
+                _ToolArtifactReference(
                     tool, field, identity, sha(artifacts[identity]), "schema", "blob"
                 )
             )
         references.append(
-            _SupportToolArtifactReference(
+            _ToolArtifactReference(
                 tool, "model_metadata", "metadata", "f" * 64, "image", "oci_manifest"
             )
         )

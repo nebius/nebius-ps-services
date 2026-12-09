@@ -15,15 +15,12 @@ from tests.unit.test_configuration_support_role_bindings import (
 )
 
 from ai_support import configuration_support_skill_requirements as owner
+from ai_support.configuration_role_dependencies import _ToolProfileBinding
 from ai_support.configuration_support_instruction_sources import (
     _SupportInstructionSource,
     _SupportInstructionSources,
 )
-from ai_support.configuration_support_role_bindings import (
-    _SupportRoleBinding,
-    _SupportRoleBindings,
-    _SupportToolProfileBinding,
-)
+from ai_support.configuration_support_role_bindings import _SupportRoleBinding, _SupportRoleBindings
 from ai_support.contracts import strict_json
 
 LIMIT = 1024 * 1024
@@ -128,7 +125,7 @@ def candidate():
             ("read",),
             ("read", "root"),
             (),
-            (_SupportToolProfileBinding("read", ("fixture-tool-0",)),),
+            (_ToolProfileBinding("read", ("fixture-tool-0",)),),
             ("fixture-tool-0",),
             "read-only",
             "isolated-write",
@@ -138,7 +135,7 @@ def candidate():
             ("other",),
             ("other", "read"),
             (),
-            (_SupportToolProfileBinding("other", ("fixture-tool-1",)),),
+            (_ToolProfileBinding("other", ("fixture-tool-1",)),),
             ("fixture-tool-1",),
             "read-only",
             "read-only",

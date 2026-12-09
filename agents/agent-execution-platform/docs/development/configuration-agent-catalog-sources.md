@@ -76,3 +76,84 @@ inheritance or hosted execution.
 The [selected support instruction source verifier](configuration-support-instruction-sources.md)
 extends this original-input path with exact mandatory instruction/reference file
 observations. Its separate content boundary still provides no runtime authority.
+
+## Selected core-role dependencies
+
+`verify_configuration_core_role_dependencies` retains all 24 required arguments
+of the catalog-source verifier and adds the required concrete dictionary
+`raw_core_tool_schema_bytes_by_artifact_id`. It detaches that map and the bounded
+immutable registry before invoking the catalog verifier exactly once. Both
+original signatures and every predecessor check run before the added dependency
+stage. The result retains the actual predecessor under `catalogs` and private
+frozen observations under `dependencies`.
+
+The checker binds registry and profile bytes to their authenticated digests and
+requires exact agreement between registry roles and the selected core/support
+sets. For each core role, it resolves requested tool profiles through the
+authenticated capabilities inventory, rejects external-contributor profiles,
+and joins exact typed profiles and tool definitions. Per-role profile/tool
+mappings and shared tools remain explicit. Root-only profiles remain constraints;
+they do not prove that the role is currently a root or authorize delegation.
+
+Each selected core role's model must resolve through the authenticated model-to-
+wire mapping, and that exact model profile must list the role in `role_ids`.
+This applies even with no optional tools. Shared models are valid; case folding,
+aliases and inferred models are not used. The check establishes declared model
+eligibility, not current model access or provider qualification.
+
+All selected tools' input/output schema and model-metadata IDs and digests must
+match the authenticated release. This includes domain/runtime tools outside MCP
+integration selections. Input/output declarations require schema blobs; metadata
+retains its declared artifact kind and digest semantics and cannot name the
+registry carrier. The schema map must equal the exact selected input/output ID
+union. Shared IDs are hashed and parsed once, while every consuming tool edge is
+retained. Metadata payloads and other uses of a shared artifact remain outside
+the content claim.
+
+Schema content uses the same closed offline Draft 2020-12 profile as the model,
+support-tool and MCP checks: canonical JSON, object roots, nested boolean schemas
+and local schema-node references, with no IDs, anchors, external/dynamic
+references, unsupported keywords or cycles. Bounds remain 200 artifacts, 1 MiB
+each, 16 MiB total, strict depth 32 and 100,000 aggregate parsed nodes. Exact
+nonempty UTF-8 IDs are limited to 512 characters and exclude NUL. Role and typed
+inventory bounds follow the existing contracts: 30 roles, 30 requested profiles
+per role, 100 capability profiles, 500 typed profiles/tools, 100 tools per profile,
+200 release artifacts and 30 model profiles.
+
+The shared `configuration_role_dependencies` owner supplies staged checks and
+generic immutable records with a fixed diagnostic prefix per caller. The support
+verifier preserves its established order: registry/selection agreement, the
+empty-support return, every ceiling/subset check, typed resolution, every
+workspace check, artifact references, model mapping and model eligibility.
+Moved private definitions have one canonical owner with no aliases. The core
+result leaves support roles explicitly unchecked; an empty core set requires an
+empty schema map and adds no support dependency claim.
+
+Core templates provide no fixed tool or workspace ceilings. This component does
+not fabricate them or interpret instance/attachment authority. It does not prove
+mandatory platform-policy content, effective extension closure, compiled catalog
+or task-bundle digests, current tool availability or runtime admission. The added
+stage performs no I/O, retrieval or execution. New results fix runtime
+qualification false and suppress content in representations; cancellation and
+static errors remain observable throughout the original-input composition.
+
+Focused tests use constructed private observations and separately compiled,
+independently signed original inputs. They cover all four core role IDs, mixed
+and empty selections, shared dependencies, zero optional tools, missing joins,
+model eligibility, unsigned substitutions, signed invalid content, original
+signature failures, snapshot retention, no added I/O and cancellation. These
+component observations are distinct from full configuration or runtime proof.
+
+Local qualification passed the same 1,052 ordered tests across 12 complete
+modules against source and the ordinary application wheel built through its
+source distribution. Each run passed all 3,156 test phases without skips or
+expected failures, checked 35 application import origins and retained 95 unchanged
+installed dependencies. Source, tests and authenticated fixture bytes stayed
+unchanged throughout both runs. All 399 shipped package files matched source
+apart from the precisely checked generated version commit attribution. The
+65 focused core tests include 27 original-input signed assembly cases; the
+broader run also exercises support roles, support schemas, skill requirements,
+catalog sources and MCP schema consumers. The earlier test-only stale monkeypatch
+failure remains separate retained evidence. These results qualify this component
+boundary locally; full role bundles, current authority and runtime admission
+remain unproven.

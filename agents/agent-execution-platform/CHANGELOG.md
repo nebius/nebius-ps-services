@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Verify selected core roles' model eligibility, typed tool-profile dependencies,
+  signed tool-artifact references and exact input/output schema contents through
+  the original catalog authentication path. Share staged dependency checks with
+  support roles while preserving their error order and separate authority limits.
+
 - Authenticate selected MCP servers' configuration schemas and tools' input/output
   schemas through the original configuration and release signatures. Check exact
   canonical bytes with the shared bounded offline schema validator, preserving

@@ -13011,6 +13011,83 @@ original signature paths. General-role ceilings, combined catalog compilation,
 instruction dependency closure, current selection, activation and hosted behavior
 remain open. Broader FEAT-026 delivery remains unassessed.
 
+#### Selected core-role authenticated dependencies
+
+Add verify_configuration_core_role_dependencies as an original-input successor
+of verify_configuration_agent_catalog_sources, retaining all 24 required
+keyword-only inputs and adding required raw_core_tool_schema_bytes_by_artifact_id.
+Capture the concrete bounded schema map and immutable registry before calling
+the predecessor exactly once. Interpret new content only after every predecessor
+check and both original signatures. Retain its actual result and selected core
+identities; no caller-supplied verification record substitutes for authentication.
+
+Bind the raw registry and profile bytes to the retained authenticated digests.
+Require exact registry-role selection agreement with the retained core and support
+sets. For each selected core role, resolve its requested tool_profile_ids through
+the exact authenticated capabilities inventory and typed ToolProfileDefinition
+and ToolDefinition records. Reject unknown and external-contributor profiles;
+retain root-only constraints, per-role resolved profiles/tools and shared edges.
+Resolve model_profile_id through the authenticated model-to-wire mapping and
+require the role in that exact model profile's declared role_ids. Empty optional
+tool selections remain valid and still require model eligibility.
+
+Core templates do not supply fixed tool or workspace ceilings. Do not reuse the
+support catalog's ceilings or fabricate workspace narrowing. These observations
+resolve authenticated RoleBinding dependencies only. Immutable AgentDefinition,
+effective extension and attachment authority, mandatory platform-policy content,
+and compiled role-catalog and task-bundle digests require their own inputs and
+verification. No declarations grant tools or prove current model eligibility.
+
+Join all selected tools' exact input_schema, output_schema and model_metadata
+artifact IDs/digests to the authenticated release, including domain/runtime tools
+outside MCP integrations. Input/output schemas require schema/blob declarations;
+metadata retains its separate declared kind/digest semantics and cannot name the
+registry carrier. Require the supplied schema map to equal the exact schema-ID
+union, verify signed hashes and use the existing closed offline Draft 2020-12
+content profile. Hash/parse shared IDs once and preserve every consuming tool
+edge. Metadata is reference-checked only; schema use does not qualify other uses.
+
+One canonical configuration_role_dependencies owner supplies generic profile,
+tool-artifact and role-model records plus staged checks with a fixed caller
+reason prefix. Move shared code and update consumers directly, without aliases
+or copied support/core implementations. Preserve the support verifier's current
+sequence: registry/selection agreement; empty-support return; all ceilings and
+subsets; complete typed inventories and selected resolution; all workspace
+checks; artifact joins; model mapping; model-role eligibility. Its core roles
+remain explicitly unchecked by that support-only result. The core boundary
+retains support IDs as unchecked; empty core sets require an empty schema map.
+
+Preserve exact limits from the existing contracts: 30 roles, 30 requested
+profiles per role, 100 capability inventory profiles, 500 typed profiles/tools,
+100 tools per profile, 200 release artifacts and 30 model profiles. Schema maps
+remain at most 200 artifacts, 1 MiB each, 16 MiB total, strict depth 32 and
+100,000 aggregate parsed nodes. Exact nonempty UTF-8 IDs are at most 512
+characters and exclude NUL. Freeze result records, suppress content in repr,
+fix qualified_for_runtime false, preserve cancellation and use static errors.
+The new dependency stage performs no additional I/O, retrieval or execution.
+
+Verify core-only, mixed and empty selections, all four core role identities,
+shared and absent dependencies, zero optional tools, model eligibility, root-only
+constraints, external-contributor rejection, artifact/schema substitutions,
+signed invalid graphs and both original signature failures. Prove snapshot
+isolation, no added I/O, cancellation and unchanged support/downstream behavior.
+Matching complete-module source and ordinary sdist-built application-wheel
+qualification is required before claiming this component verified. No full
+configuration, core bundle, runtime or whole-slice acceptance follows.
+
+Local source and ordinary sdist-built application-wheel qualification passed the
+same 1,052 ordered tests across 12 complete modules. Both runs passed all 3,156
+phases without skips or expected failures, checked 35 application import origins
+and retained 95 unchanged installed dependencies. Source, tests and authenticated
+fixture inputs remained unchanged. All 399 shipped package files matched source
+except the precisely checked generated version commit attribution. The 65 focused
+core tests include 27 independently signed original-input assembly cases. The
+broader checks also cover support roles, schemas, skill requirements, catalog
+sources and MCP consumers. The earlier test-only stale monkeypatch failure is
+retained separately. This verifies the bounded dependency component locally;
+instance authority, mandatory policy content, composed role closure and runtime
+admission remain separate obligations.
+
 #### Selected support instruction source authentication
 
 Add verify_configuration_support_instruction_sources to the existing original-input

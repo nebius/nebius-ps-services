@@ -758,7 +758,10 @@ def native_workspaces(arguments, catalog_ids, selected, ceilings):
 
 def observe_workspace_predecessors(monkeypatch):
     completed, verified = observe_instructions_and_signatures(monkeypatch)
-    original_tools, original_profile = role_owner._typed_tools, role_owner._resolve_profile
+    original_tools, original_profile = (
+        role_owner._checks.typed_tools,
+        role_owner._checks.resolve_profile,
+    )
     tools, profiles = [], []
 
     def typed_tools(value, cancel_event):
@@ -771,8 +774,8 @@ def observe_workspace_predecessors(monkeypatch):
         profiles.append(result)
         return result
 
-    monkeypatch.setattr(role_owner, "_typed_tools", typed_tools)
-    monkeypatch.setattr(role_owner, "_resolve_profile", typed_profile)
+    monkeypatch.setattr(role_owner._checks, "typed_tools", typed_tools)
+    monkeypatch.setattr(role_owner._checks, "resolve_profile", typed_profile)
     return completed, verified, tools, profiles
 
 
@@ -885,7 +888,9 @@ def test_native_later_role_tool_error_precedes_first_role_workspace_expansion(
     reseal_typed_registry(native_inputs, registry)
     completed, verified, tools, profiles = observe_workspace_predecessors(monkeypatch)
     monkeypatch.setattr(
-        role_owner, "_workspace", lambda _: pytest.fail("workspace preceded remaining typed checks")
+        role_owner._checks,
+        "workspace",
+        lambda _: pytest.fail("workspace preceded remaining typed checks"),
     )
     with pytest.raises(ValueError, match="^configuration_support_role_bindings_" + reason + "$"):
         facade.verify_configuration_support_role_bindings(
@@ -934,7 +939,9 @@ def test_native_core_workspace_retains_only_unchecked_core_observation(native_in
     registry["roles"][0]["workspace"] = "isolated-write"
     reseal_typed_registry(native_inputs, registry)
     completed, verified, tools, profiles = observe_workspace_predecessors(monkeypatch)
-    monkeypatch.setattr(role_owner, "_workspace", lambda _: pytest.fail("core workspace inspected"))
+    monkeypatch.setattr(
+        role_owner._checks, "workspace", lambda _: pytest.fail("core workspace inspected")
+    )
     result = facade.verify_configuration_support_role_bindings(
         **native_inputs, cancel_event=threading.Event()
     )
@@ -949,7 +956,7 @@ def test_native_workspace_cancellation_follows_real_typed_checks(native_inputs, 
     binding_candidate(native_inputs, {"code-fixer": ("repository-read",)})
     event = threading.Event()
     completed, verified, tools, profiles = observe_workspace_predecessors(monkeypatch)
-    original = role_owner._workspace
+    original = role_owner._checks.workspace
     checked = []
 
     def cancel(value):
@@ -958,7 +965,7 @@ def test_native_workspace_cancellation_follows_real_typed_checks(native_inputs, 
         event.set()
         return result
 
-    monkeypatch.setattr(role_owner, "_workspace", cancel)
+    monkeypatch.setattr(role_owner._checks, "workspace", cancel)
     with pytest.raises(RuntimeError, match="^verification_cancelled$"):
         facade.verify_configuration_support_role_bindings(**native_inputs, cancel_event=event)
     assert_originals_completed(native_inputs, completed, verified)
@@ -1009,7 +1016,7 @@ def reseal_artifact_fixture(arguments, registry, manifest):
 
 def observe_artifact_predecessors(monkeypatch):
     completed, verified, tools, profiles = observe_workspace_predecessors(monkeypatch)
-    original = role_owner._workspace
+    original = role_owner._checks.workspace
     workspaces = []
 
     def workspace(value):
@@ -1017,7 +1024,7 @@ def observe_artifact_predecessors(monkeypatch):
         workspaces.append(result)
         return result
 
-    monkeypatch.setattr(role_owner, "_workspace", workspace)
+    monkeypatch.setattr(role_owner._checks, "workspace", workspace)
     return completed, verified, tools, profiles, workspaces
 
 
@@ -1250,8 +1257,8 @@ def test_native_workspace_failure_precedes_missing_tool_artifact(native_inputs, 
     reseal_typed_registry(native_inputs, registry)
     observed = observe_artifact_predecessors(monkeypatch)
     monkeypatch.setattr(
-        role_owner,
-        "_tool_artifacts",
+        role_owner._checks,
+        "tool_artifacts",
         lambda *a, **k: pytest.fail("artifact join preceded workspace failure"),
     )
     with pytest.raises(
@@ -1272,7 +1279,7 @@ def test_native_retains_exact_verified_manifest_without_new_io_or_caller_reread(
     before = copy.deepcopy(native_inputs)
     observed = observe_artifact_predecessors(monkeypatch)
     original_previous = facade.verify_configuration_support_instruction_sources
-    original_artifacts = role_owner._tool_artifacts
+    original_artifacts = role_owner._checks.tool_artifacts
     retained, joined = [], []
 
     def deny(*args, **kwargs):
@@ -1293,7 +1300,7 @@ def test_native_retains_exact_verified_manifest_without_new_io_or_caller_reread(
         return original_artifacts(tool_ids, tools, manifest, references, cancel_event)
 
     monkeypatch.setattr(facade, "verify_configuration_support_instruction_sources", previous)
-    monkeypatch.setattr(role_owner, "_tool_artifacts", artifacts)
+    monkeypatch.setattr(role_owner._checks, "tool_artifacts", artifacts)
     with monkeypatch.context() as closed:
         result = facade.verify_configuration_support_role_bindings(
             **native_inputs, cancel_event=threading.Event()
@@ -1309,7 +1316,7 @@ def test_native_cancellation_after_artifact_join_prevents_result_publication(
     binding_candidate(native_inputs, {"code-fixer": ("repository-read",)})
     event = threading.Event()
     observed = observe_artifact_predecessors(monkeypatch)
-    original, joined = role_owner._tool_artifacts, []
+    original, joined = role_owner._checks.tool_artifacts, []
 
     def cancel(*args, **kwargs):
         result = original(*args, **kwargs)
@@ -1317,7 +1324,7 @@ def test_native_cancellation_after_artifact_join_prevents_result_publication(
         event.set()
         return result
 
-    monkeypatch.setattr(role_owner, "_tool_artifacts", cancel)
+    monkeypatch.setattr(role_owner._checks, "tool_artifacts", cancel)
     with pytest.raises(RuntimeError, match="^verification_cancelled$"):
         facade.verify_configuration_support_role_bindings(**native_inputs, cancel_event=event)
     assert_artifact_predecessors(native_inputs, *observed)
@@ -1333,8 +1340,8 @@ def test_native_schema_invalid_tool_digest_never_reaches_new_artifact_join(
     reseal_typed_registry(native_inputs, registry)
     completed, verified = observe_instructions_and_signatures(monkeypatch)
     monkeypatch.setattr(
-        role_owner,
-        "_tool_artifacts",
+        role_owner._checks,
+        "tool_artifacts",
         lambda *a, **k: pytest.fail("invalid schema reached artifact join"),
     )
     with pytest.raises(ValueError) as caught:
@@ -1357,7 +1364,7 @@ def native_role_models(arguments, selected):
 def observe_model_predecessors(monkeypatch):
     """Retain actual signature/instruction/tool/workspace/artifact results only."""
     observed = observe_artifact_predecessors(monkeypatch)
-    original = role_owner._tool_artifacts
+    original = role_owner._checks.tool_artifacts
     artifacts = []
 
     def join(*args, **kwargs):
@@ -1365,7 +1372,7 @@ def observe_model_predecessors(monkeypatch):
         artifacts.append(result)
         return result
 
-    monkeypatch.setattr(role_owner, "_tool_artifacts", join)
+    monkeypatch.setattr(role_owner._checks, "tool_artifacts", join)
     return observed, artifacts
 
 
@@ -1390,14 +1397,14 @@ def test_native_role_model_closure_retains_independent_authentication_and_consum
     native_role_models(native_inputs, selected)
     before = copy.deepcopy(native_inputs)
     observed, artifacts = observe_model_predecessors(monkeypatch)
-    original_models, joined = role_owner._role_model_references, []
+    original_models, joined = role_owner._checks.role_model_references, []
 
     def models(*args, **kwargs):
         result = original_models(*args, **kwargs)
         joined.append(result)
         return result
 
-    monkeypatch.setattr(role_owner, "_role_model_references", models)
+    monkeypatch.setattr(role_owner._checks, "role_model_references", models)
     if case == "shared-model":
         result = facade.verify_configuration_support_role_bindings(
             **native_inputs, cancel_event=threading.Event()
@@ -1468,7 +1475,9 @@ def test_native_empty_and_core_models_remain_outside_new_claim(native_inputs, mo
     native_role_models(native_inputs, dict.fromkeys(core, "unresolved-core-model"))
     completed, verified = observe_instructions_and_signatures(monkeypatch)
     monkeypatch.setattr(
-        role_owner, "_role_model_references", lambda *a, **k: pytest.fail("core models inspected")
+        role_owner._checks,
+        "role_model_references",
+        lambda *a, **k: pytest.fail("core models inspected"),
     )
     result = facade.verify_configuration_support_role_bindings(
         **native_inputs, cancel_event=threading.Event()
@@ -1486,8 +1495,8 @@ def test_native_artifact_rejection_precedes_missing_role_model(native_inputs, mo
     reseal_typed_registry(native_inputs, registry)
     observed, artifacts = observe_model_predecessors(monkeypatch)
     monkeypatch.setattr(
-        role_owner,
-        "_role_model_references",
+        role_owner._checks,
+        "role_model_references",
         lambda *a, **k: pytest.fail("model closure preceded artifact failure"),
     )
     with pytest.raises(ValueError, match="^configuration_support_role_bindings_artifact$"):
@@ -1522,8 +1531,8 @@ def test_native_original_model_or_role_failures_do_not_claim_new_join_coverage(
         reseal_typed_registry(native_inputs, registry)
     completed, verified = observe_instructions_and_signatures(monkeypatch)
     monkeypatch.setattr(
-        role_owner,
-        "_role_model_references",
+        role_owner._checks,
+        "role_model_references",
         lambda *a, **k: pytest.fail("unverified model mapping reached new stage"),
     )
     with pytest.raises(ValueError) as raised:
@@ -1542,7 +1551,7 @@ def test_native_model_join_uses_exact_retained_mapping_after_caller_replacement_
     before = copy.deepcopy(native_inputs)
     observed, artifacts = observe_model_predecessors(monkeypatch)
     original_previous = facade.verify_configuration_support_instruction_sources
-    original_join = role_owner._role_model_references
+    original_join = role_owner._checks.role_model_references
     retained, joined = [], []
 
     def deny(*args, **kwargs):
@@ -1565,7 +1574,7 @@ def test_native_model_join_uses_exact_retained_mapping_after_caller_replacement_
         return result
 
     monkeypatch.setattr(facade, "verify_configuration_support_instruction_sources", previous)
-    monkeypatch.setattr(role_owner, "_role_model_references", join)
+    monkeypatch.setattr(role_owner._checks, "role_model_references", join)
     with monkeypatch.context() as closed:
         result = facade.verify_configuration_support_role_bindings(
             **native_inputs, cancel_event=threading.Event()
@@ -1588,7 +1597,7 @@ def test_native_cancellation_after_real_model_join_prevents_result_publication(
     binding_candidate(native_inputs, {"code-fixer": ()})
     event = threading.Event()
     observed, artifacts = observe_model_predecessors(monkeypatch)
-    original = role_owner._role_model_references
+    original = role_owner._checks.role_model_references
     joined = []
 
     def cancel(*args, **kwargs):
@@ -1597,7 +1606,7 @@ def test_native_cancellation_after_real_model_join_prevents_result_publication(
         event.set()
         return result
 
-    monkeypatch.setattr(role_owner, "_role_model_references", cancel)
+    monkeypatch.setattr(role_owner._checks, "role_model_references", cancel)
     with pytest.raises(RuntimeError, match="^verification_cancelled$"):
         facade.verify_configuration_support_role_bindings(**native_inputs, cancel_event=event)
     completed, verified, tools, profiles, workspaces = observed
@@ -1617,14 +1626,14 @@ def native_model_eligibilities(arguments, declarations):
 
 def observe_eligibility_predecessors(monkeypatch):
     observed, artifacts = observe_model_predecessors(monkeypatch)
-    original, models = role_owner._role_model_references, []
+    original, models = role_owner._checks.role_model_references, []
 
     def join(*args, **kwargs):
         result = original(*args, **kwargs)
         models.append(result)
         return result
 
-    monkeypatch.setattr(role_owner, "_role_model_references", join)
+    monkeypatch.setattr(role_owner._checks, "role_model_references", join)
     return observed, artifacts, models
 
 
@@ -1729,7 +1738,7 @@ def test_native_profile_binding_uses_exact_retained_assembly_bytes_without_extra
     before = copy.deepcopy(native_inputs)
     observed, artifacts, models = observe_eligibility_predecessors(monkeypatch)
     original_previous = facade.verify_configuration_support_instruction_sources
-    original_stage = role_owner._check_role_model_eligibility
+    original_stage = role_owner._checks.check_role_model_eligibility
     retained, qualified = [], []
 
     def deny(*args, **kwargs):
@@ -1758,7 +1767,7 @@ def test_native_profile_binding_uses_exact_retained_assembly_bytes_without_extra
         return result
 
     monkeypatch.setattr(facade, "verify_configuration_support_instruction_sources", previous)
-    monkeypatch.setattr(role_owner, "_check_role_model_eligibility", stage)
+    monkeypatch.setattr(role_owner._checks, "check_role_model_eligibility", stage)
     with monkeypatch.context() as closed:
         result = facade.verify_configuration_support_role_bindings(
             **native_inputs, cancel_event=threading.Event()
@@ -1775,7 +1784,7 @@ def test_native_cancellation_after_actual_eligibility_prevents_publication(
     binding_candidate(native_inputs, {"code-fixer": ()})
     event = threading.Event()
     observed, artifacts, models = observe_eligibility_predecessors(monkeypatch)
-    original, completed = role_owner._check_role_model_eligibility, []
+    original, completed = role_owner._checks.check_role_model_eligibility, []
 
     def cancel(*args, **kwargs):
         result = original(*args, **kwargs)
@@ -1783,7 +1792,7 @@ def test_native_cancellation_after_actual_eligibility_prevents_publication(
         event.set()
         return result
 
-    monkeypatch.setattr(role_owner, "_check_role_model_eligibility", cancel)
+    monkeypatch.setattr(role_owner._checks, "check_role_model_eligibility", cancel)
     with pytest.raises(RuntimeError, match="^verification_cancelled$"):
         facade.verify_configuration_support_role_bindings(**native_inputs, cancel_event=event)
     assert_originals_completed(native_inputs, observed[0], observed[1])

@@ -7,13 +7,13 @@ The [recovered projection](../planning/recovered-program.json) retains original 
 
 ## Coverage and proof boundaries
 
-- Documents: **635**, with **737,327** frozen structural units.
+- Documents: **635**, with **737,346** frozen structural units.
 - Derived documents bound by the enclosing validation result: **3**.
 - Original slices: **190**; recovered definitions: **180**; unavailable definitions: **10**.
 - Component evidence: **84** native contributions plus **1** separately unallocated delivered commit.
 - New full-slice acceptance credit from this map: **0**. Current product acceptance is **not reverified**.
 - Open accounting and qualification gaps: **109**; see their owners and actions below.
-- Reviewed structural routing: **174** documents / **119,149** units; **11** explicitly unresolved routes.
+- Reviewed structural routing: **174** documents / **119,159** units; **11** explicitly unresolved routes.
 
 The inherited 12/190 checkpoint is historical and not freshly reverified. The recovered migration has ten whole-slice records; later SLICE-006/021 context must not be fabricated from task admissions.
 
@@ -905,7 +905,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/task-permissions.json](../contracts/task-permissions.json) | current | mapped-at-unit-scope | 56 |
 | [contracts/tenancy.json](../contracts/tenancy.json) | current | mapped-at-unit-scope | 95 |
 | [contracts/ui/README.md](../contracts/ui/README.md) | historical | historical | 61 |
-| [design.md](../design.md) | mixed | mapped-at-document-scope | 3229 |
+| [design.md](../design.md) | mixed | mapped-at-document-scope | 3238 |
 | [development/admission-predicates.md](../development/admission-predicates.md) | mixed | mapped-at-document-scope | 40 |
 | [development/agent-authoring-options.md](../development/agent-authoring-options.md) | mixed | mapped-at-unit-scope | 22 |
 | [development/agent-configuration.md](../development/agent-configuration.md) | mixed | mapped-at-document-scope | 17 |
@@ -928,7 +928,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/case-start-handoffs.md](../development/case-start-handoffs.md) | mixed | mapped-at-document-scope | 16 |
 | [development/case-worker-target.md](../development/case-worker-target.md) | mixed | mapped-at-unit-scope | 21 |
 | [development/cloud-workspaces.md](../development/cloud-workspaces.md) | mixed | mapped-at-document-scope | 45 |
-| [development/configuration-agent-catalog-sources.md](../development/configuration-agent-catalog-sources.md) | mixed | mapped-at-unit-scope | 16 |
+| [development/configuration-agent-catalog-sources.md](../development/configuration-agent-catalog-sources.md) | mixed | mapped-at-unit-scope | 26 |
 | [development/configuration-evidence-retention.md](../development/configuration-evidence-retention.md) | mixed | mapped-at-unit-scope | 9 |
 | [development/configuration-provenance.md](../development/configuration-provenance.md) | mixed | mapped-at-document-scope | 24 |
 | [development/configuration-publication.md](../development/configuration-publication.md) | mixed | mapped-at-unit-scope | 26 |

@@ -18356,7 +18356,7 @@
         "source": "docs/design.md"
       },
       "FEAT-026": {
-        "definition_sha256": "bb4603fc9a9b0373d3c3e7cf9313ee06bcf3ee0bb5aaaf47611d549b6f14f7c6",
+        "definition_sha256": "761532aae72573cd71a14bbf0cebdd45ed90a5090b1e10544617d0d5da62d7a8",
         "first_packages": [],
         "locator": "#feat-026-packaging-configuration-and-deployment",
         "original_definition_relation": "no-retained-direct-definition",
@@ -117991,7 +117991,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "3d48d5cf33973b45b8119615e027b7c333ddce9e0afbabadb73c8a57a86a8648",
+      "sha256": "90bfd1032b7de2ae3098e8843f760fe79dcaa3497b31ffe23f0ba460215aba03",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118003,8 +118003,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3229,
-      "unit_manifest_sha256": "dfccd421c3413c058ab6614c44ba8076a9a4579f49018d1403ada041f748692a"
+      "unit_count": 3238,
+      "unit_manifest_sha256": "9c033ab823cd628d4b30014e7e4449c09bb4b9b07bdbfb44a657ef3240f1c31b"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -118632,10 +118632,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "627bbe7c97303b2cb96fcde78e8b9eaaf4e9354e3193fc5cd126e29e7dc2101a",
+      "sha256": "fdc872b00f09f6316522bb8d91cd05f0bf523487c232774eb9dd9dee46dd53cc",
       "slices": [],
-      "unit_count": 16,
-      "unit_manifest_sha256": "8b853f25862adf4f15030e103c17670f829be5a5c3c0613dbf337240205e696a"
+      "unit_count": 26,
+      "unit_manifest_sha256": "67d70b6eb8ac4d73f76e6488dd0b08a0d528ff213457d95f927a8e99af01a717"
     },
     "docs/development/configuration-evidence-retention.md": {
       "authority": "mixed",
@@ -122806,7 +122806,7 @@
       "requirements": 46
     },
     "documents": 635,
-    "frozen_structural_units": 737327,
+    "frozen_structural_units": 737346,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -122845,7 +122845,7 @@
       "system-architecture": 1
     },
     "unit_routed_documents": 174,
-    "unit_routed_structural_units": 119149,
+    "unit_routed_structural_units": 119159,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -360201,9 +360201,189 @@
             "REQ-026"
           ],
           "selector": "#packaging-and-proof-boundary/block-4"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-007",
+            "FEAT-026"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Section heading for selected core-role dependencies.",
+          "requirements": [
+            "REQ-007",
+            "REQ-026"
+          ],
+          "selector": "#selected-core-role-dependencies/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-007",
+            "FEAT-026"
+          ],
+          "gap": "unit-4b20331bb9e8b616",
+          "gates": [],
+          "packages": [],
+          "rationale": "Original-input facade captures bounded inputs and retains the actual authenticated predecessor.",
+          "requirements": [
+            "REQ-007",
+            "REQ-026"
+          ],
+          "selector": "#selected-core-role-dependencies/block-2"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-007",
+            "FEAT-026"
+          ],
+          "gap": "unit-4b20331bb9e8b616",
+          "gates": [],
+          "packages": [],
+          "rationale": "Exact selected role, capability, profile and tool joins preserve root-only constraints without granting authority.",
+          "requirements": [
+            "REQ-007",
+            "REQ-026"
+          ],
+          "selector": "#selected-core-role-dependencies/block-3"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-007",
+            "FEAT-026"
+          ],
+          "gap": "unit-4b20331bb9e8b616",
+          "gates": [],
+          "packages": [],
+          "rationale": "Exact model-wire mapping and declared model-role eligibility apply even with zero optional tools.",
+          "requirements": [
+            "REQ-007",
+            "REQ-026"
+          ],
+          "selector": "#selected-core-role-dependencies/block-4"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-007",
+            "FEAT-026"
+          ],
+          "gap": "unit-4b20331bb9e8b616",
+          "gates": [],
+          "packages": [],
+          "rationale": "Authenticated artifact references and exact schema content union preserve per-tool consuming edges.",
+          "requirements": [
+            "REQ-007",
+            "REQ-026"
+          ],
+          "selector": "#selected-core-role-dependencies/block-5"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-007",
+            "FEAT-026"
+          ],
+          "gap": "unit-4b20331bb9e8b616",
+          "gates": [],
+          "packages": [],
+          "rationale": "Closed offline schema profile and exact input limits bound local interpretation.",
+          "requirements": [
+            "REQ-007",
+            "REQ-026"
+          ],
+          "selector": "#selected-core-role-dependencies/block-6"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-007",
+            "FEAT-026"
+          ],
+          "gap": "unit-4b20331bb9e8b616",
+          "gates": [],
+          "packages": [],
+          "rationale": "Canonical shared checks preserve support stage order and explicitly leave unselected role families unchecked.",
+          "requirements": [
+            "REQ-007",
+            "REQ-026"
+          ],
+          "selector": "#selected-core-role-dependencies/block-7"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "future-work",
+          "features": [
+            "FEAT-007",
+            "FEAT-026"
+          ],
+          "gap": "unit-4b20331bb9e8b616",
+          "gates": [],
+          "packages": [],
+          "rationale": "Instance authority, mandatory policy content, composed closure and runtime admission remain outside this component.",
+          "requirements": [
+            "REQ-007",
+            "REQ-026"
+          ],
+          "selector": "#selected-core-role-dependencies/block-8"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-007",
+            "FEAT-026"
+          ],
+          "gap": "unit-4b20331bb9e8b616",
+          "gates": [],
+          "packages": [],
+          "rationale": "Constructed observations and independently signed original-input tests cover the declared component boundaries.",
+          "requirements": [
+            "REQ-007",
+            "REQ-026"
+          ],
+          "selector": "#selected-core-role-dependencies/block-9"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-007",
+            "FEAT-026"
+          ],
+          "gap": "unit-4b20331bb9e8b616",
+          "gates": [],
+          "packages": [],
+          "rationale": "Local 1052-case source and ordinary-wheel qualification verifies this component only; no whole-slice acceptance is added.",
+          "requirements": [
+            "REQ-007",
+            "REQ-026"
+          ],
+          "selector": "#selected-core-role-dependencies/block-10"
         }
       ],
-      "source_sha256": "627bbe7c97303b2cb96fcde78e8b9eaaf4e9354e3193fc5cd126e29e7dc2101a"
+      "source_sha256": "fdc872b00f09f6316522bb8d91cd05f0bf523487c232774eb9dd9dee46dd53cc"
     },
     "docs/development/configuration-evidence-retention.md": {
       "routes": [
