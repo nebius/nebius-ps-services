@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Check selected support-role tool-profile bindings against authenticated catalog
+  ceilings through the original configuration signature paths. Preserve empty
+  subsets, explicit root-only constraints and unchecked core roles, without
+  treating these declarations as current tool grants or runtime qualification.
+
 - Authenticate the exact packaged instruction and reference bytes required by
   selected support roles through the original configuration signature paths.
   Declare the existing orchestration delegation reference in the eight applicable

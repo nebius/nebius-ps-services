@@ -10663,7 +10663,7 @@ adapter.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=93 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=95 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -12898,13 +12898,99 @@ replacement after capture and general-only success without support files.
 Run affected source and ordinary installed-wheel regressions without skipped
 claimed cases, with frozen input, dependency and package-origin checks. Preserve
 failed evidence and distinguish qualification-helper repairs from product fixes.
-This contribution is ready but not yet delivered; broader delivery is unassessed.
+This instruction-source contribution is implemented and locally verified.
+The same 1,297 selected cases pass against fresh source and an ordinary installed
+wheel, with all setup, call and teardown phases passing and no skipped claims.
+Independent checks confirm exact source, source-distribution, wheel and installed
+instruction bytes, 389 product files, all 105 installed third-party versions
+against the frozen lock, ordinary wheel origin and successful dependency checks.
+The version string remains identical; only the source commit identifier is absent
+from the wheel rebuilt from its source distribution. Focused types, lint,
+formatting, generator, Markdown and code/security review checks pass. Earlier
+private qualification-helper inventory failures remain separate retained evidence;
+their repair does not establish a product defect. The result remains authenticated
+content only, with broader feature delivery unassessed.
 
 The existing filesystem boundary follows the supported Unix descriptor behavior
 in the [Python os reference](https://docs.python.org/3.13/library/os.html).
 The [resource API](https://docs.python.org/3.13/library/importlib.resources.html)
 also supports non-filesystem resources; this component deliberately retains the
 ordinary installed-filesystem package boundary and tests that actual environment.
+
+#### Selected support-role tool-profile binding limits
+
+Add verify_configuration_support_role_bindings with every explicit keyword-only
+argument of the instruction-source facade and no additional caller inputs.
+Capture concrete immutable nonempty raw_registry bytes, bounded to 1 MiB, before
+invoking that facade exactly once with the same bytes. Preserve both original
+signature paths and all prior content checks. Require the raw registry SHA256 to
+equal the returned authenticated registry observation before inspecting roles.
+Use only the retained authenticated catalog sources and selected-role identities.
+No caller-selected role, ceiling, preverified result, resource root or trust flag
+enters this public boundary.
+
+For each selected support role, require RoleBinding.tool_profile_ids to be a
+duplicate-free subset of that role's explicit catalog tool_profiles. Empty
+subsets are valid. Every declared ceiling profile resolves in the authenticated
+capabilities inventory with consumer_class=agent_role. A profile belonging only
+to another role or an external contributor cannot widen this role. Skills,
+dependency closure and requested capabilities never grant profiles implicitly.
+
+Use the existing schema bounds: at most 30 registry roles, 30 requested profiles
+per binding, 20 profiles per declared role ceiling and 1 through 100 capability
+profile rows. IDs are exact nonempty UTF8 strings of at most 512 characters,
+without NUL. Reject duplicate identities and profile selections. Inventory rows
+contain exactly profile_id, resolution, root_only and consumer_class; resolution
+is exact-reviewed-release-definitions, root_only is a boolean, and consumer_class
+is agent_role or external_contributor. Validate inventory shape and identity when
+support is selected, and validate only selected support roles' ceiling lists.
+Retain root_only as an observed constraint, without establishing task-root status
+or current permission.
+
+Require the registry's selected role set to equal the retained core/support
+partition and the instruction result's support selection. Empty and core-only
+selections return no support-binding observations and explicitly retain unchecked
+core role IDs. Preserve the existing absence of support resource reads and signed
+support artifacts for those cases. General-role ceilings and core policy-file
+mapping remain unresolved; the component must not invent or certify them.
+
+Return sorted immutable private observations containing role ID, selected profile
+IDs, declared ceiling IDs and selected root-only profile IDs, plus the joined raw
+registry SHA256 and unchecked core IDs. Retain the unchanged original instruction
+result. Suppress representations and fix new qualified_for_runtime fields to false
+with init disabled. Use bounded parsing, cancellation checks and static errors.
+The new checker opens no resources, reloads no schema and fetches or executes
+nothing.
+
+This source-declaration check does not activate the existing support-shaped pure
+compiler or treat its catalog-only digest as the composed role_catalog_digest.
+Typed release SkillDefinition tool requirements, workspace/model/policy/resource
+limits, current grants, task-root eligibility, compiled admission, mandatory
+runtime loading and activation remain separate. No new schema, dependency,
+service, public HTTP route or mutable authority record is introduced.
+
+Verify real independently signed positive subsets and correctly re-signed
+expansion negatives, duplicate/unknown/other-role profiles, external consumer
+classes, bounded malformed inventories, selected versus unselected declarations,
+exact forwarding and one-time composition, registry SHA joins, immutable retained
+sources, cancellation and core-only operation without support resources. Execute
+affected source and ordinary installed-wheel cases with identical case identities,
+no skipped claims, exact installed module origins and frozen dependency/input
+guards. Keep earlier owner evidence distinct.
+
+This selected contribution is implemented and locally verified. The same 362
+focused cases pass against fresh source and an ordinary installed wheel, with
+all setup, call and teardown phases passing and no failures, errors or skips.
+The cases include independently signed original inputs, correctly re-signed
+semantic negatives, bounded selection, immutable observations and retained-source
+stability. Exact source-distribution, wheel and installed content checks cover
+390 packaged product files, 37 resources and 26 instruction files; the 93 observed
+third-party versions match the frozen lock and the ordinary installation passes
+dependency and module-origin checks. The version remains identical; only the
+generated source commit identifier is absent from the wheel rebuilt from its
+source distribution. Focused types, lint, formatting, Markdown and code/security
+review checks pass. These are local component results, with broader FEAT-026
+delivery still unassessed and runtime authority boundaries unchanged.
 
 #### Human permission catalog content — installed vocabulary binding
 

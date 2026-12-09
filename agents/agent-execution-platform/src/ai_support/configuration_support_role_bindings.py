@@ -1,0 +1,252 @@
+"""Private selected support-profile observations, without grants or admission."""
+
+from __future__ import annotations
+
+import hashlib
+import threading
+from dataclasses import dataclass, field
+
+from ai_support import _protected_key
+from ai_support.configuration_agent_catalog_sources import _AgentCatalogSource, _AgentCatalogSources
+from ai_support.configuration_references import ConfigurationReferences
+from ai_support.configuration_support_instruction_sources import _SupportInstructionSources
+from ai_support.contracts import strict_json
+
+_PREFIX = "configuration_support_role_bindings_"
+_JSON_BYTES = 1024 * 1024
+_ROLES = 30
+_REQUESTED_PROFILES = 30
+_CEILING_PROFILES = 20
+_INVENTORY_PROFILES = 100
+_CATALOG_ROLES = 256
+_CATALOG_PATHS = frozenset(
+    {"agent-templates.json", "capabilities.json", "support-agent-skills/catalog.json"}
+)
+_PROFILE_FIELDS = frozenset({"profile_id", "resolution", "root_only", "consumer_class"})
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class _SupportRoleBinding:
+    """One selected role's declared subset; root-only remains a constraint."""
+
+    role_id: str
+    selected_tool_profile_ids: tuple[str, ...]
+    declared_tool_profile_ceiling_ids: tuple[str, ...]
+    root_only_tool_profile_ids: tuple[str, ...]
+    qualified_for_runtime: bool = field(default=False, init=False)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class _SupportRoleBindings:
+    """Registry-joined observations, never current authority or compiled closure."""
+
+    bindings: tuple[_SupportRoleBinding, ...]
+    unchecked_core_role_ids: tuple[str, ...]
+    registry_sha256: str
+    qualified_for_runtime: bool = field(default=False, init=False)
+
+
+def _bytes(raw: object) -> None:
+    if type(raw) is not bytes or not 0 < len(raw) <= _JSON_BYTES:
+        raise ValueError(_PREFIX + "bytes")
+
+
+def _snapshot_support_role_registry(raw_registry: bytes, cancel_event: threading.Event) -> bytes:
+    """Retain bounded concrete immutable bytes before the original verifier."""
+    _protected_key.check_cancelled(cancel_event)
+    _bytes(raw_registry)
+    _protected_key.check_cancelled(cancel_event)
+    return raw_registry
+
+
+def _object(raw: bytes) -> dict:
+    _bytes(raw)
+    try:
+        value = strict_json(raw)
+        if type(value) is not dict:
+            raise ValueError
+        return value
+    except (ValueError, TypeError, RecursionError, UnicodeError):
+        raise ValueError(_PREFIX + "json") from None
+
+
+def _identity(value: object) -> str:
+    if type(value) is not str or not 0 < len(value) <= 512 or "\x00" in value:
+        raise ValueError(_PREFIX + "identity")
+    try:
+        value.encode("utf-8", errors="strict")
+    except UnicodeError:
+        raise ValueError(_PREFIX + "identity") from None
+    return value
+
+
+def _identities(
+    value: object, *, container: type, limit: int, cancel_event: threading.Event
+) -> tuple[str, ...]:
+    if not isinstance(value, (list, tuple)) or type(value) is not container or len(value) > limit:
+        raise ValueError(_PREFIX + "identities")
+    result = set()
+    for item in value:
+        _protected_key.check_cancelled(cancel_event)
+        identity = _identity(item)
+        if identity in result:
+            raise ValueError(_PREFIX + "duplicate_identity")
+        result.add(identity)
+    return tuple(sorted(result))
+
+
+def _roles(value: object, *, limit: int, cancel_event: threading.Event) -> dict[str, dict]:
+    if type(value) is not list or len(value) > limit:
+        raise ValueError(_PREFIX + "roles")
+    result = {}
+    for row in value:
+        _protected_key.check_cancelled(cancel_event)
+        if type(row) is not dict:
+            raise ValueError(_PREFIX + "roles")
+        identity = _identity(row.get("role_id"))
+        if identity in result:
+            raise ValueError(_PREFIX + "duplicate_role")
+        result[identity] = row
+    return result
+
+
+def _catalog_bytes(
+    catalog_sources: _AgentCatalogSources, cancel_event: threading.Event
+) -> dict[str, bytes]:
+    if type(catalog_sources.sources) is not tuple or len(catalog_sources.sources) != 3:
+        raise ValueError(_PREFIX + "catalogs")
+    result = {}
+    for source in catalog_sources.sources:
+        _protected_key.check_cancelled(cancel_event)
+        if (
+            type(source) is not _AgentCatalogSource
+            or type(source.source_path) is not str
+            or source.source_path not in _CATALOG_PATHS
+            or source.source_path in result
+        ):
+            raise ValueError(_PREFIX + "catalogs")
+        _bytes(source.source_bytes)
+        result[source.source_path] = source.source_bytes
+    if result.keys() != _CATALOG_PATHS:
+        raise ValueError(_PREFIX + "catalogs")
+    return result
+
+
+def _inventory(raw: bytes, cancel_event: threading.Event) -> dict[str, dict]:
+    rows = _object(raw).get("tool_profiles")
+    if type(rows) is not list or not 1 <= len(rows) <= _INVENTORY_PROFILES:
+        raise ValueError(_PREFIX + "inventory")
+    result = {}
+    for row in rows:
+        _protected_key.check_cancelled(cancel_event)
+        if (
+            type(row) is not dict
+            or row.keys() != _PROFILE_FIELDS
+            or type(row["resolution"]) is not str
+            or row["resolution"] != "exact-reviewed-release-definitions"
+            or type(row["root_only"]) is not bool
+            or type(row["consumer_class"]) is not str
+            or row["consumer_class"] not in ("agent_role", "external_contributor")
+        ):
+            raise ValueError(_PREFIX + "inventory")
+        identity = _identity(row["profile_id"])
+        if identity in result:
+            raise ValueError(_PREFIX + "duplicate_profile")
+        result[identity] = row
+    return result
+
+
+def _check_support_role_bindings(
+    *,
+    raw_registry: bytes,
+    references: ConfigurationReferences,
+    catalog_sources: _AgentCatalogSources,
+    instruction_sources: _SupportInstructionSources,
+    cancel_event: threading.Event,
+) -> _SupportRoleBindings:
+    """Check retained authenticated content without I/O or admission authority.
+
+    Only the original-input facade supplies these private observations. The raw
+    registry join precedes parsing; core roles retain no certified profile limit
+    or ceiling. No skill dependency or instruction text can introduce a grant.
+    """
+    _protected_key.check_cancelled(cancel_event)
+    _bytes(raw_registry)
+    if (
+        type(references) is not ConfigurationReferences
+        or type(catalog_sources) is not _AgentCatalogSources
+        or type(instruction_sources) is not _SupportInstructionSources
+    ):
+        raise ValueError(_PREFIX + "observations")
+    registry_sha256 = hashlib.sha256(raw_registry).hexdigest()
+    if type(references.registry_sha256) is not str or references.registry_sha256 != registry_sha256:
+        raise ValueError(_PREFIX + "registry_digest")
+    _protected_key.check_cancelled(cancel_event)
+    roles = _roles(_object(raw_registry).get("roles"), limit=_ROLES, cancel_event=cancel_event)
+    core = _identities(
+        catalog_sources.selected_core_role_ids,
+        container=tuple,
+        limit=_ROLES,
+        cancel_event=cancel_event,
+    )
+    support = _identities(
+        catalog_sources.selected_support_role_ids,
+        container=tuple,
+        limit=_ROLES,
+        cancel_event=cancel_event,
+    )
+    instruction_support = _identities(
+        instruction_sources.selected_support_role_ids,
+        container=tuple,
+        limit=_ROLES,
+        cancel_event=cancel_event,
+    )
+    if (
+        set(core) & set(support)
+        or set(core) | set(support) != roles.keys()
+        or support != instruction_support
+    ):
+        raise ValueError(_PREFIX + "selection")
+    if not support:
+        _protected_key.check_cancelled(cancel_event)
+        return _SupportRoleBindings((), core, registry_sha256)
+
+    catalogs = _catalog_bytes(catalog_sources, cancel_event)
+    inventory = _inventory(catalogs["capabilities.json"], cancel_event)
+    declared_roles = _roles(
+        _object(catalogs["support-agent-skills/catalog.json"]).get("roles"),
+        limit=_CATALOG_ROLES,
+        cancel_event=cancel_event,
+    )
+    bindings = []
+    for role_id in support:
+        _protected_key.check_cancelled(cancel_event)
+        if role_id not in declared_roles:
+            raise ValueError(_PREFIX + "unknown_role")
+        ceiling = _identities(
+            declared_roles[role_id].get("tool_profiles"),
+            container=list,
+            limit=_CEILING_PROFILES,
+            cancel_event=cancel_event,
+        )
+        for profile_id in ceiling:
+            _protected_key.check_cancelled(cancel_event)
+            if (
+                profile_id not in inventory
+                or inventory[profile_id]["consumer_class"] != "agent_role"
+            ):
+                raise ValueError(_PREFIX + "ceiling")
+        selected = _identities(
+            roles[role_id].get("tool_profile_ids"),
+            container=list,
+            limit=_REQUESTED_PROFILES,
+            cancel_event=cancel_event,
+        )
+        if not set(selected) <= set(ceiling):
+            raise ValueError(_PREFIX + "subset")
+        root_only = tuple(
+            profile_id for profile_id in selected if inventory[profile_id]["root_only"]
+        )
+        bindings.append(_SupportRoleBinding(role_id, selected, ceiling, root_only))
+    _protected_key.check_cancelled(cancel_event)
+    return _SupportRoleBindings(tuple(bindings), core, registry_sha256)

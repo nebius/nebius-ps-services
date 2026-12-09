@@ -69,3 +69,8 @@ inclusion, activation, inheritance or behavioral effectiveness. They cannot sati
 `dependency_closure_verified`. Separate core policy IDs still lack a concrete
 instruction-file mapping; prior authenticated inline template content does not
 resolve that missing mapping.
+
+The separate [support-role binding verifier](configuration-support-role-bindings.md)
+composes this verifier to check selected support-role tool-profile subsets against
+authenticated declared ceilings. It retains this source evidence and adds no
+runtime grants or core-role ceiling proof.

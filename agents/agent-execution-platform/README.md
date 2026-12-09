@@ -542,6 +542,11 @@ adds exact signed file-byte checks for the mandatory skills and references of
 selected support roles. General-only selections require no support instruction
 files. These observations do not grant tools or establish runtime inclusion.
 
+The [support-role binding verifier](docs/development/configuration-support-role-bindings.md)
+checks that each selected support role requests only tool profiles within its
+authenticated catalog ceiling. Empty subsets are valid; core-role ceilings remain
+unchecked. The result records declared constraints without granting runtime access.
+
 The [installed runtime declaration check](docs/development/configuration-runtime-bindings.md)
 binds signed policies to the ordinary wheel's fixed lock resource and selected
 release image identity. Its 205 unit cases and nine installed signature cases
