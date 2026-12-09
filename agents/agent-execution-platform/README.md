@@ -545,9 +545,11 @@ files. These observations do not grant tools or establish runtime inclusion.
 The [support-role binding verifier](docs/development/configuration-support-role-bindings.md)
 checks that each selected support role requests only tool profiles within its
 authenticated catalog ceiling, then resolves those profiles to exact typed tool
-definitions. It preserves each role's profile-to-tool mappings and shared tools.
-Empty subsets are valid; core-role ceilings remain unchecked. Declaration
-resolution grants no runtime access or tool availability.
+definitions. It also limits the selected workspace to that role's declared
+read-only or isolated-write ceiling. It preserves per-role mappings, shared tools
+and narrower read-only choices. Empty subsets are valid; core-role ceilings
+remain unchecked. These declarations grant no runtime access or tool availability
+and do not establish filesystem containment.
 
 The [skill requirement verifier](docs/development/configuration-support-skill-requirements.md)
 joins each selected support role's mandatory dependency closure to signed typed

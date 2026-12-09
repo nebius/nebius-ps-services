@@ -10663,7 +10663,7 @@ adapter.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=104 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=106 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -13068,6 +13068,63 @@ source commit identifier is absent from that wheel. Focused types, lint,
 formatting, Markdown and independent code/security reviews pass. These are local
 component results. Broader FEAT-026 delivery remains unassessed, with the runtime
 authority boundaries above unchanged.
+
+#### Selected support roles — declared workspace narrowing
+
+Extend the existing authenticated support role-binding checker to enforce each
+selected role's workspace ceiling from the retained support catalog. Complete
+all preceding partition, logical profile, subset and typed profile/tool checks
+before evaluating this boundary, preserving their rejection precedence.
+
+Read the selected RoleBinding.workspace and the same role's catalog workspace.
+Both must be concrete strings exactly equal to read-only or isolated-write;
+do not normalize, coerce or supply a default. A read-only ceiling permits only
+read-only selection. An isolated-write ceiling permits either isolated-write or
+the narrower read-only selection. Missing or malformed values reject with static
+configuration_support_role_bindings_ errors without supplied content.
+
+Check every selected support role, including an empty tool-profile subset. A
+different role's write ceiling cannot authorize expansion. Do not introduce
+workspace semantics for unselected support rows or core roles. Empty and
+core-only selections preserve the existing early return, unchecked core IDs and
+conditional support-resource requirements; upstream schema checks still apply.
+
+Each frozen, slotted and representation-suppressed role observation adds required
+selected_workspace and declared_workspace_ceiling fields after resolved_tool_ids.
+Preserve exact registry binding, deterministic ordering and noninitializable
+qualified_for_runtime=false. No legacy defaults, additional public argument,
+schema/resource read, network access or caller-trusted input path is introduced.
+Check cancellation during the bounded workspace pass and before return.
+
+Preserve existing test coverage and enrich only necessary fixtures and required
+constructors. Cover all four ceiling/selection combinations, empty subsets,
+multiple roles, cross-role expansion, unselected/core treatment, malformed values,
+immutable observations, retained input snapshots, cancellation and predecessor
+error ordering. Signed semantic expansion cases must use both original signature
+paths and reach the actual preceding instruction and role/tool checks. Invalid
+schema values retain their earlier-owner outcome; defensive constructed-record
+tests are not authentication evidence. Qualify the integrated cases and affected
+predecessors from fresh locked source and an ordinary sdist-built wheel with
+exact input, dependency, fixture, outcome and module-origin guards.
+
+This selected boundary proves declared workspace narrowing only. Mounted access,
+sandbox containment, execution, current grants, task-root eligibility, model and
+policy/resource ceilings, core role assignments, policy-file mapping and composed
+role_catalog_digest remain separate. It does not advance broader FEAT-026 or the
+full-slice acceptance count. The workspace check is implemented and locally
+qualified.
+
+Fresh locked source and ordinary noneditable installed-wheel runs pass the same
+1,288 ordered cases across the 14 complete modules above, with 3,864 passing
+setup/call/teardown phases each, no skips or expected failures, and 30 verified
+product-module origins. Original signature paths and input, dependency, fixture,
+package and before/after origin guards remain active. The ordinary wheel is
+rebuilt from its source distribution and preserves all 394 product files,
+37 resources and 26 mandatory instruction sources; only the inspected generated
+commit identifier is absent from the wheel. Focused types, lint, formatting,
+Markdown and independent source, test and security reviews pass. These results
+qualify this local declaration boundary; broader FEAT-026 delivery remains
+unassessed.
 
 #### Selected support skills — mandatory tool requirements
 

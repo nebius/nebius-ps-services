@@ -53,6 +53,26 @@ empty profile subset. Empty and core-only role selections retain the earlier
 return before this component indexes typed profiles or tools. The existing
 upstream schema and tool identity checks still apply in the original verifier.
 
+## Workspace narrowing
+
+After all role and typed tool checks pass, the selected `RoleBinding.workspace`
+must fit that role's authenticated catalog `workspace`:
+
+| Catalog ceiling | Selected workspace | Result |
+| --- | --- | --- |
+| `read-only` | `read-only` | Accept |
+| `read-only` | `isolated-write` | Reject |
+| `isolated-write` | `read-only` | Accept narrower choice |
+| `isolated-write` | `isolated-write` | Accept |
+
+Both values must be concrete strings with exactly these spellings. Missing or
+malformed values fail without defaults or coercion. Empty tool-profile subsets
+still receive this check, and another role's ceiling cannot authorize expansion.
+Unselected support rows and core roles receive no new workspace semantics;
+upstream schema validation remains in place. Earlier role and tool failures keep
+their original precedence. This checks declarations, not mounted filesystem
+permissions or sandbox containment.
+
 ## Bounds and validation
 
 The component accepts at most 30 selected roles, 30 requested profiles per role,
@@ -81,8 +101,9 @@ during indexing and resolution and around that bounded predicate call.
 The frozen, slotted result retains the original instruction-source verification
 and deterministic sorted binding observations. Each binding records its role ID,
 selected profile IDs, declared ceiling IDs and selected root-only profile IDs,
-plus required `resolved_tool_profiles` and `resolved_tool_ids`. Each resolved
-profile records its ID and sorted tool IDs; the role's tool IDs are its own
+plus required `resolved_tool_profiles`, `resolved_tool_ids`, `selected_workspace`
+and `declared_workspace_ceiling`. Each resolved profile records its ID and sorted
+tool IDs; the role's tool IDs are its own
 sorted union. The aggregate retains the joined registry SHA256, binding the full
 typed definitions, and unchecked core IDs. Records suppress representations and
 fix `qualified_for_runtime` to `False` without a constructor override. The new
@@ -94,7 +115,7 @@ artifact contents remain separate. The subsequent
 [skill requirement verifier](configuration-support-skill-requirements.md) joins
 mandatory skill dependencies and typed tool requirements to each role's actual
 selected profiles. Typed skill artifact digests and file manifests,
-workspace/model/policy/resource-scope narrowing, current grants, task-root
+model/policy/resource-scope narrowing, current grants, task-root
 eligibility, mandatory runtime loading and activation remain separate. Core tool
 ceilings and policy-ID-to-instruction-file mapping remain unresolved. The existing
 support-only catalog compiler is not activated, and its catalog-only hash cannot
@@ -102,12 +123,17 @@ stand in for the composed `role_catalog_digest`.
 
 ## Local qualification
 
-Fresh locked source and ordinary noneditable installed-wheel runs pass the same
-1,217 ordered cases across 14 complete test modules, including the role-binding,
+Fresh locked source and ordinary noneditable installed-wheel runs passed the same
+1,288 ordered cases across 14 complete test modules, including the role-binding,
 skill-requirement, artifact-reference, archive, content and instruction-source
 pairs and the original configuration-reference and release-manifest modules.
-Every setup, call and teardown phase passes without skips or expected failures.
+Each run passed all 3,864 setup, call and teardown phases without skips or expected
+failures, with 30 verified product-module origins.
 Original signature paths and input, dependency, fixture, package and import-origin
-guards remain active. The wheel is rebuilt from its source distribution.
-This is component evidence; the runtime and broader design boundaries above
-remain unresolved.
+guards remained active. The wheel was rebuilt from its source distribution.
+
+The workspace cases cover all four ceiling/selection combinations, empty subsets,
+role isolation, preceding-error priority, immutable observations, cancellation and
+retained snapshots. Schema-invalid values still fail at the original schema owner.
+This qualifies local declaration narrowing. Runtime and the broader design
+boundaries above remain unresolved.

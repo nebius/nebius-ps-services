@@ -49,6 +49,8 @@ class _SupportRoleBinding:
     root_only_tool_profile_ids: tuple[str, ...]
     resolved_tool_profiles: tuple[_SupportToolProfileBinding, ...]
     resolved_tool_ids: tuple[str, ...]
+    selected_workspace: str
+    declared_workspace_ceiling: str
     qualified_for_runtime: bool = field(default=False, init=False)
 
 
@@ -242,6 +244,12 @@ def _resolve_profile(
     return _SupportToolProfileBinding(profile_id, tool_ids)
 
 
+def _workspace(value: object) -> str:
+    if type(value) is not str or value not in ("read-only", "isolated-write"):
+        raise ValueError(_PREFIX + "workspace")
+    return value
+
+
 def _check_support_role_bindings(
     *,
     raw_registry: bytes,
@@ -341,7 +349,7 @@ def _check_support_role_bindings(
     profiles = _typed_profiles(registry.get("tool_profiles"), cancel_event)
     tools = _typed_tools(registry.get("tools"), cancel_event)
     resolved: dict[str, _SupportToolProfileBinding] = {}
-    bindings = []
+    resolved_selections = []
     for role_id, selected, ceiling, root_only in selections:
         _protected_key.check_cancelled(cancel_event)
         role_profiles = []
@@ -355,14 +363,35 @@ def _check_support_role_bindings(
             for tool_id in profile.tool_ids:
                 _protected_key.check_cancelled(cancel_event)
                 role_tools.add(tool_id)
-        bindings.append(
-            _SupportRoleBinding(
+        resolved_selections.append(
+            (
                 role_id,
                 selected,
                 ceiling,
                 root_only,
                 tuple(role_profiles),
                 tuple(sorted(role_tools)),
+            )
+        )
+
+    # Complete every role's typed checks before inspecting workspace narrowing.
+    bindings = []
+    for role_id, selected, ceiling, root_only, resolved_profiles, tool_ids in resolved_selections:
+        _protected_key.check_cancelled(cancel_event)
+        workspace = _workspace(roles[role_id].get("workspace"))
+        workspace_ceiling = _workspace(declared_roles[role_id].get("workspace"))
+        if workspace_ceiling == "read-only" and workspace != "read-only":
+            raise ValueError(_PREFIX + "workspace_expansion")
+        bindings.append(
+            _SupportRoleBinding(
+                role_id,
+                selected,
+                ceiling,
+                root_only,
+                resolved_profiles,
+                tool_ids,
+                workspace,
+                workspace_ceiling,
             )
         )
     _protected_key.check_cancelled(cancel_event)

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Enforce selected support roles' declared workspace ceilings after tool-profile
+  resolution. Reject isolated-write expansion from a read-only role, allow a
+  narrower read-only choice, and retain each role's selected and ceiling values.
+  This declaration check does not qualify runtime filesystem containment.
+
 - Resolve selected support-role tool profiles to exact typed tool definitions in
   the existing verifier. Reject missing selected references and conflicting
   identities, preserve per-role mappings and shared tools, and keep declaration

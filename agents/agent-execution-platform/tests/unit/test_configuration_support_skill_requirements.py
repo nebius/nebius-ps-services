@@ -128,6 +128,8 @@ def candidate():
             (),
             (_SupportToolProfileBinding("read", ("fixture-tool-0",)),),
             ("fixture-tool-0",),
+            "read-only",
+            "isolated-write",
         ),
         _SupportRoleBinding(
             "role-b",
@@ -136,6 +138,8 @@ def candidate():
             (),
             (_SupportToolProfileBinding("other", ("fixture-tool-1",)),),
             ("fixture-tool-1",),
+            "read-only",
+            "read-only",
         ),
     )
     arguments["role_bindings"] = _SupportRoleBindings(

@@ -29,6 +29,7 @@ from tests.unit.test_configuration_support_role_bindings import (
 )
 
 from ai_support import configuration_artifacts as facade
+from ai_support import configuration_support_role_bindings as role_owner
 from ai_support.contracts import canonical_json, strict_json
 
 inputs = assembly_fixtures.inputs
@@ -67,6 +68,7 @@ def binding_candidate(arguments, requested=None, core_ids=()):
     manifest = strict_json(arguments["raw_manifest"])
     for row in registry["roles"]:
         row["tool_profile_ids"] = list(requested.get(row["role_id"], ("unchecked-core-profile",)))
+        row["workspace"] = "read-only"
     registry.update(
         typed_inventory(identity for selected in requested.values() for identity in selected)
     )
@@ -724,3 +726,268 @@ def test_native_real_resolution_bounds_and_namespaces(native_inputs, monkeypatch
     assert binding.resolved_tool_ids == expected
     assert binding.resolved_tool_profiles[0].tool_ids == expected
     assert binding.qualified_for_runtime is False
+
+
+def native_workspaces(arguments, catalog_ids, selected, ceilings):
+    """Reseal all changed fixture inputs, including the independently carried catalog."""
+    registry, manifest = (
+        strict_json(arguments["raw_registry"]),
+        strict_json(arguments["raw_manifest"]),
+    )
+    for row in registry["roles"]:
+        if row["role_id"] in selected:
+            row["workspace"] = selected[row["role_id"]]
+    path = "support-agent-skills/catalog.json"
+    support = strict_json(arguments["raw_agent_catalog_sources_by_path"][path])
+    for row in support["roles"]:
+        if row["role_id"] in ceilings:
+            row["workspace"] = ceilings[row["role_id"]]
+    replace_authenticated_catalog(arguments, manifest, catalog_ids, path, support)
+    payload = strict_json(arguments["raw_payload"])
+    carrier = next(row for row in manifest["artifacts"] if row["artifact_id"] == "registry-v2")
+    reseal(payload, registry, carrier)
+    arguments["raw_registry"] = canonical_json(registry)
+    resign(arguments, payload, manifest)
+
+
+def observe_workspace_predecessors(monkeypatch):
+    completed, verified = observe_instructions_and_signatures(monkeypatch)
+    original_tools, original_profile = role_owner._typed_tools, role_owner._resolve_profile
+    tools, profiles = [], []
+
+    def typed_tools(value, cancel_event):
+        result = original_tools(value, cancel_event)
+        tools.append(result)
+        return result
+
+    def typed_profile(profile_id, definitions, tools, cancel_event):
+        result = original_profile(profile_id, definitions, tools, cancel_event)
+        profiles.append(result)
+        return result
+
+    monkeypatch.setattr(role_owner, "_typed_tools", typed_tools)
+    monkeypatch.setattr(role_owner, "_resolve_profile", typed_profile)
+    return completed, verified, tools, profiles
+
+
+@pytest.mark.parametrize("with_tools", [False, True], ids=["empty-subset", "resolved-tools"])
+@pytest.mark.parametrize(
+    "ceiling,selected,accepted",
+    [
+        ("read-only", "read-only", True),
+        ("read-only", "isolated-write", False),
+        ("isolated-write", "read-only", True),
+        ("isolated-write", "isolated-write", True),
+    ],
+    ids=["read-equal", "write-expansion", "narrower-read", "write-equal"],
+)
+def test_native_workspace_truth_table_after_actual_originals_and_typed_resolution(
+    native_inputs, monkeypatch, with_tools, ceiling, selected, accepted
+):
+    requested = ("repository-read",) if with_tools else ()
+    _, catalog_ids = binding_candidate(native_inputs, {"code-fixer": requested})
+    native_workspaces(native_inputs, catalog_ids, {"code-fixer": selected}, {"code-fixer": ceiling})
+    before = copy.deepcopy(native_inputs)
+    completed, verified, tools, profiles = observe_workspace_predecessors(monkeypatch)
+    if accepted:
+        result = facade.verify_configuration_support_role_bindings(
+            **native_inputs, cancel_event=threading.Event()
+        )
+        binding = result.support_role_bindings.bindings[0]
+        assert binding.selected_workspace == selected
+        assert binding.declared_workspace_ceiling == ceiling
+        assert binding.selected_tool_profile_ids == requested
+        assert binding.resolved_tool_ids == (("fixture-tool-0",) if with_tools else ())
+        assert binding.qualified_for_runtime is False and not hasattr(binding, "__dict__")
+        assert selected not in repr(binding) and ceiling not in repr(binding)
+        for field in ("selected_workspace", "declared_workspace_ceiling"):
+            with pytest.raises(dataclasses.FrozenInstanceError):
+                setattr(binding, field, "isolated-write")
+        assert result.instructions is completed[0]
+        assert result.support_role_bindings.registry_sha256 == sha(before["raw_registry"])
+    else:
+        with pytest.raises(
+            ValueError, match="^configuration_support_role_bindings_workspace_expansion$"
+        ):
+            facade.verify_configuration_support_role_bindings(
+                **native_inputs, cancel_event=threading.Event()
+            )
+    assert_originals_completed(before, completed, verified)
+    assert len(tools) == 1
+    assert tuple(row.profile_id for row in profiles) == requested
+    assert native_inputs == before
+
+
+@pytest.mark.parametrize("expanded", [False, True], ids=["mixed-valid", "cross-role-expansion"])
+def test_native_workspace_authority_is_not_borrowed_from_other_role(
+    native_inputs, monkeypatch, expanded
+):
+    _, catalog_ids = binding_candidate(
+        native_inputs, {"verifier": ("knowledge",), "code-fixer": ("repository-read",)}
+    )
+    selected = {
+        "code-fixer": "isolated-write",
+        "verifier": "isolated-write" if expanded else "read-only",
+    }
+    ceilings = {"code-fixer": "isolated-write", "verifier": "read-only"}
+    native_workspaces(native_inputs, catalog_ids, selected, ceilings)
+    completed, verified, tools, profiles = observe_workspace_predecessors(monkeypatch)
+    if expanded:
+        with pytest.raises(
+            ValueError, match="^configuration_support_role_bindings_workspace_expansion$"
+        ):
+            facade.verify_configuration_support_role_bindings(
+                **native_inputs, cancel_event=threading.Event()
+            )
+    else:
+        result = facade.verify_configuration_support_role_bindings(
+            **native_inputs, cancel_event=threading.Event()
+        )
+        assert tuple(
+            (row.role_id, row.selected_workspace, row.declared_workspace_ceiling)
+            for row in result.support_role_bindings.bindings
+        ) == (
+            ("code-fixer", "isolated-write", "isolated-write"),
+            ("verifier", "read-only", "read-only"),
+        )
+    assert_originals_completed(native_inputs, completed, verified)
+    assert len(tools) == 1
+    assert tuple(row.profile_id for row in profiles) == ("repository-read", "knowledge")
+
+
+@pytest.mark.parametrize("case", ["missing-profile", "missing-tool"])
+def test_native_later_role_tool_error_precedes_first_role_workspace_expansion(
+    native_inputs, monkeypatch, case
+):
+    _, catalog_ids = binding_candidate(
+        native_inputs, {"code-fixer": ("repository-read",), "verifier": ("knowledge",)}
+    )
+    native_workspaces(
+        native_inputs, catalog_ids, {"code-fixer": "isolated-write"}, {"code-fixer": "read-only"}
+    )
+    registry = strict_json(native_inputs["raw_registry"])
+    if case == "missing-profile":
+        registry["tool_profiles"] = [
+            row for row in registry["tool_profiles"] if row["profile_id"] != "knowledge"
+        ]
+        reason = "unknown_typed_profile"
+    else:
+        next(row for row in registry["tool_profiles"] if row["profile_id"] == "knowledge")[
+            "tool_ids"
+        ] = ["missing"]
+        reason = "unknown_tool"
+    reseal_typed_registry(native_inputs, registry)
+    completed, verified, tools, profiles = observe_workspace_predecessors(monkeypatch)
+    monkeypatch.setattr(
+        role_owner, "_workspace", lambda _: pytest.fail("workspace preceded remaining typed checks")
+    )
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_" + reason + "$"):
+        facade.verify_configuration_support_role_bindings(
+            **native_inputs, cancel_event=threading.Event()
+        )
+    assert_originals_completed(native_inputs, completed, verified)
+    assert len(tools) == 1
+    assert tuple(row.profile_id for row in profiles) == ("repository-read",)
+
+
+@pytest.mark.parametrize("case", ["missing", "null", "boolean", "alias", "trailing-space"])
+def test_native_invalid_registry_workspace_stays_an_original_schema_failure(
+    native_inputs, monkeypatch, case
+):
+    binding_candidate(native_inputs, {"code-fixer": ()})
+    registry = strict_json(native_inputs["raw_registry"])
+    row = registry["roles"][0]
+    if case == "missing":
+        del row["workspace"]
+    else:
+        row["workspace"] = {
+            "null": None,
+            "boolean": True,
+            "alias": "readonly",
+            "trailing-space": "read-only ",
+        }[case]
+    reseal_typed_registry(native_inputs, registry)
+    completed, verified, tools, profiles = observe_workspace_predecessors(monkeypatch)
+    monkeypatch.setattr(
+        facade,
+        "_check_support_role_bindings",
+        lambda **_: pytest.fail("schema-invalid workspace reached80"),
+    )
+    with pytest.raises(ValueError) as caught:
+        facade.verify_configuration_support_role_bindings(
+            **native_inputs, cancel_event=threading.Event()
+        )
+    assert completed == [] and tools == [] and profiles == []
+    assert verified == [sha(native_inputs["raw_revision"]), sha(native_inputs["raw_manifest"])]
+    assert not str(caught.value).startswith("configuration_support_role_bindings_")
+
+
+def test_native_core_workspace_retains_only_unchecked_core_observation(native_inputs, monkeypatch):
+    binding_candidate(native_inputs, {}, ("managed-agent",))
+    registry = strict_json(native_inputs["raw_registry"])
+    registry["roles"][0]["workspace"] = "isolated-write"
+    reseal_typed_registry(native_inputs, registry)
+    completed, verified, tools, profiles = observe_workspace_predecessors(monkeypatch)
+    monkeypatch.setattr(role_owner, "_workspace", lambda _: pytest.fail("core workspace inspected"))
+    result = facade.verify_configuration_support_role_bindings(
+        **native_inputs, cancel_event=threading.Event()
+    )
+    assert_originals_completed(native_inputs, completed, verified)
+    assert result.support_role_bindings.bindings == ()
+    assert result.support_role_bindings.unchecked_core_role_ids == ("managed-agent",)
+    assert tools == [] and profiles == []
+    assert not (facade.DATA / "support-agent-skills").exists()
+
+
+def test_native_workspace_cancellation_follows_real_typed_checks(native_inputs, monkeypatch):
+    binding_candidate(native_inputs, {"code-fixer": ("repository-read",)})
+    event = threading.Event()
+    completed, verified, tools, profiles = observe_workspace_predecessors(monkeypatch)
+    original = role_owner._workspace
+    checked = []
+
+    def cancel(value):
+        result = original(value)
+        checked.append(result)
+        event.set()
+        return result
+
+    monkeypatch.setattr(role_owner, "_workspace", cancel)
+    with pytest.raises(RuntimeError, match="^verification_cancelled$"):
+        facade.verify_configuration_support_role_bindings(**native_inputs, cancel_event=event)
+    assert_originals_completed(native_inputs, completed, verified)
+    assert len(tools) == 1 and tuple(row.profile_id for row in profiles) == ("repository-read",)
+    assert checked
+
+
+def test_native_workspace_uses_retained_registry_and_catalog_after_original_owner_return(
+    native_inputs, monkeypatch
+):
+    _, catalog_ids = binding_candidate(native_inputs, {"code-fixer": ("repository-read",)})
+    native_workspaces(
+        native_inputs, catalog_ids, {"code-fixer": "read-only"}, {"code-fixer": "isolated-write"}
+    )
+    before = copy.deepcopy(native_inputs)
+    completed, verified, tools, profiles = observe_workspace_predecessors(monkeypatch)
+    original = facade.verify_configuration_support_instruction_sources
+
+    def instructions(**kwargs):
+        result = original(**kwargs)
+        native_inputs["raw_registry"] = b"replacement after captured registry"
+        path = "support-agent-skills/catalog.json"
+        native_inputs["raw_agent_catalog_sources_by_path"][path] = (
+            b"replacement after captured catalog"
+        )
+        (facade.DATA / path).write_bytes(b"replacement fixture bytes after73")
+        return result
+
+    monkeypatch.setattr(facade, "verify_configuration_support_instruction_sources", instructions)
+    result = facade.verify_configuration_support_role_bindings(
+        **native_inputs, cancel_event=threading.Event()
+    )
+    assert_originals_completed(before, completed, verified)
+    binding = result.support_role_bindings.bindings[0]
+    assert binding.selected_workspace == "read-only"
+    assert binding.declared_workspace_ceiling == "isolated-write"
+    assert result.support_role_bindings.registry_sha256 == sha(before["raw_registry"])
+    assert len(tools) == 1 and tuple(row.profile_id for row in profiles) == ("repository-read",)

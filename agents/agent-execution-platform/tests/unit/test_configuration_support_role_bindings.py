@@ -162,8 +162,9 @@ def candidate(requested=None, core_ids=("managed-agent",)):
                 "role_id": "role-a",
                 "tool_profiles": ["root", "read"],
                 "required_skills": ["dependency-skill"],
+                "workspace": "isolated-write",
             },
-            {"role_id": "role-b", "tool_profiles": ["other", "read"]},
+            {"role_id": "role-b", "tool_profiles": ["other", "read"], "workspace": "read-only"},
             {"role_id": "unused", "tool_profiles": ["unresolved-unused"]},
         ]
     }
@@ -921,3 +922,292 @@ def test_shared_identity_failure_cannot_hide_concurrent_cancellation(monkeypatch
     with pytest.raises(RuntimeError, match="^verification_cancelled$"):
         owner._check_support_role_bindings(**arguments)
     assert observed == [True]
+
+
+def set_workspaces(arguments, selected, ceilings):
+    """Private fixture data only; retain exact registry and catalog snapshot joins."""
+    registry = strict_json(arguments["raw_registry"])
+    for row in registry["roles"]:
+        if row["role_id"] in selected:
+            row["workspace"] = selected[row["role_id"]]
+    replace_registry(arguments, registry)
+    support = catalog_content(arguments, "support-agent-skills/catalog.json")
+    for row in support["roles"]:
+        if row["role_id"] in ceilings:
+            row["workspace"] = ceilings[row["role_id"]]
+    replace_catalog(arguments, "support-agent-skills/catalog.json", support)
+
+
+@pytest.mark.parametrize("profiles", [(), ("read",)], ids=["empty-tools", "selected-tools"])
+@pytest.mark.parametrize(
+    "ceiling,selected,accepted",
+    [
+        ("read-only", "read-only", True),
+        ("read-only", "isolated-write", False),
+        ("isolated-write", "read-only", True),
+        ("isolated-write", "isolated-write", True),
+    ],
+    ids=["read-equal", "write-expansion", "narrower-read", "write-equal"],
+)
+def test_workspace_truth_table_runs_after_typed_checks_even_for_empty_subset(
+    monkeypatch, profiles, ceiling, selected, accepted
+):
+    arguments = candidate({"role-a": profiles})
+    set_workspaces(arguments, {"role-a": selected}, {"role-a": ceiling})
+    original_tools, original_profile = owner._typed_tools, owner._resolve_profile
+    tools, edges = [], []
+
+    def inspect_tools(value, cancel_event):
+        result = original_tools(value, cancel_event)
+        tools.append(result)
+        return result
+
+    def inspect_profile(profile_id, profiles, tools, cancel_event):
+        result = original_profile(profile_id, profiles, tools, cancel_event)
+        edges.append(result)
+        return result
+
+    monkeypatch.setattr(owner, "_typed_tools", inspect_tools)
+    monkeypatch.setattr(owner, "_resolve_profile", inspect_profile)
+    if accepted:
+        binding = owner._check_support_role_bindings(**arguments).bindings[0]
+        assert binding.selected_workspace == selected
+        assert binding.declared_workspace_ceiling == ceiling
+        assert binding.selected_tool_profile_ids == profiles
+        assert binding.qualified_for_runtime is False
+    else:
+        with pytest.raises(
+            ValueError, match="^configuration_support_role_bindings_workspace_expansion$"
+        ):
+            owner._check_support_role_bindings(**arguments)
+    assert len(tools) == 1
+    assert tuple(row.profile_id for row in edges) == profiles
+
+
+@pytest.mark.parametrize(
+    "expanded_role",
+    [None, "role-a", "role-b"],
+    ids=["valid-mixed", "first-expanded", "second-expanded"],
+)
+def test_workspace_ceilings_are_role_local_and_cannot_be_borrowed(expanded_role):
+    arguments = candidate({"role-b": ("other",), "role-a": ("read",)})
+    ceilings = {"role-a": "isolated-write", "role-b": "read-only"}
+    selected = {"role-a": "isolated-write", "role-b": "read-only"}
+    if expanded_role:
+        other = "role-b" if expanded_role == "role-a" else "role-a"
+        ceilings.update({expanded_role: "read-only", other: "isolated-write"})
+        selected.update({expanded_role: "isolated-write", other: "isolated-write"})
+    set_workspaces(arguments, selected, ceilings)
+    if expanded_role:
+        with pytest.raises(
+            ValueError, match="^configuration_support_role_bindings_workspace_expansion$"
+        ):
+            owner._check_support_role_bindings(**arguments)
+    else:
+        result = owner._check_support_role_bindings(**arguments)
+        assert tuple(
+            (row.role_id, row.selected_workspace, row.declared_workspace_ceiling)
+            for row in result.bindings
+        ) == (("role-a", "isolated-write", "isolated-write"), ("role-b", "read-only", "read-only"))
+
+
+@pytest.mark.parametrize("side", ["selected", "ceiling"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        None,
+        False,
+        0,
+        [],
+        {},
+        "",
+        "readonly",
+        "READ-ONLY",
+        "read-only ",
+        " isolated-write",
+        "read-only\n",
+        "write",
+    ],
+    ids=[
+        "null",
+        "bool",
+        "integer",
+        "list",
+        "object",
+        "empty",
+        "alias",
+        "case",
+        "trailing-space",
+        "leading-space",
+        "newline",
+        "unknown",
+    ],
+)
+def test_workspace_values_reject_without_coercion_or_normalization(side, value):
+    arguments = candidate({"role-a": ()})
+    set_workspaces(
+        arguments,
+        {"role-a": value if side == "selected" else "read-only"},
+        {"role-a": value if side == "ceiling" else "isolated-write"},
+    )
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_workspace$"):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize("side", ["selected", "ceiling"])
+def test_missing_selected_workspace_has_no_implicit_default(side):
+    arguments = candidate({"role-a": ()})
+    if side == "selected":
+        registry = strict_json(arguments["raw_registry"])
+        del next(row for row in registry["roles"] if row["role_id"] == "role-a")["workspace"]
+        replace_registry(arguments, registry)
+    else:
+        support = catalog_content(arguments, "support-agent-skills/catalog.json")
+        del support["roles"][0]["workspace"]
+        replace_catalog(arguments, "support-agent-skills/catalog.json", support)
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_workspace$"):
+        owner._check_support_role_bindings(**arguments)
+
+
+class HostileWorkspace(str):
+    def __str__(self):
+        raise AssertionError("workspace converted to string")
+
+    def __eq__(self, other):
+        raise AssertionError("nonconcrete workspace compared")
+
+    def __hash__(self):
+        raise AssertionError("nonconcrete workspace hashed")
+
+
+@pytest.mark.parametrize("side", ["selected", "ceiling"])
+@pytest.mark.parametrize(
+    "value", [HostileWorkspace("read-only"), b"read-only"], ids=["hostile-subclass", "bytes"]
+)
+def test_nonconcrete_workspace_from_constructed_parser_seam_never_runs_conversion_hooks(
+    monkeypatch, side, value
+):
+    """Parser substitution is defensive evidence only, never authenticated JSON."""
+    arguments = candidate({"role-a": ()})
+    raw = (
+        arguments["raw_registry"]
+        if side == "selected"
+        else next(
+            row.source_bytes
+            for row in arguments["catalog_sources"].sources
+            if row.source_path == "support-agent-skills/catalog.json"
+        )
+    )
+    original = owner.strict_json
+
+    def parse(data):
+        result = original(data)
+        if data == raw:
+            next(row for row in result["roles"] if row["role_id"] == "role-a")["workspace"] = value
+        return result
+
+    monkeypatch.setattr(owner, "strict_json", parse)
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_workspace$"):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize("core", [(), ("managed-agent",)], ids=["empty", "core"])
+def test_empty_core_selections_do_not_read_workspace_or_support_fields(monkeypatch, core):
+    arguments = candidate({}, core)
+    registry = strict_json(arguments["raw_registry"])
+    for row in registry["roles"]:
+        row["workspace"] = {"not": "a support declaration"}
+    replace_registry(arguments, registry)
+    monkeypatch.setattr(owner, "_workspace", lambda _: pytest.fail("core workspace inspected"))
+    result = owner._check_support_role_bindings(**arguments)
+    assert result.bindings == () and result.unchecked_core_role_ids == core
+
+
+def test_mixed_core_and_unselected_support_workspace_fields_remain_unchecked():
+    arguments = candidate({"role-a": ("read",)})
+    registry = strict_json(arguments["raw_registry"])
+    next(row for row in registry["roles"] if row["role_id"] == "managed-agent")["workspace"] = None
+    replace_registry(arguments, registry)
+    support = catalog_content(arguments, "support-agent-skills/catalog.json")
+    next(row for row in support["roles"] if row["role_id"] == "unused")["workspace"] = ["invalid"]
+    replace_catalog(arguments, "support-agent-skills/catalog.json", support)
+    result = owner._check_support_role_bindings(**arguments)
+    assert result.unchecked_core_role_ids == ("managed-agent",)
+    assert tuple(row.role_id for row in result.bindings) == ("role-a",)
+    assert result.bindings[0].selected_workspace == "read-only"
+
+
+@pytest.mark.parametrize(
+    "case,reason",
+    [
+        ("partition", "selection"),
+        ("logical-ceiling", "ceiling"),
+        ("missing-profile-later-role", "unknown_typed_profile"),
+        ("missing-tool-later-role", "unknown_tool"),
+        ("duplicate-tool-name", "tool_identity"),
+    ],
+)
+def test_all_predecessor_checks_win_over_workspace_failure(monkeypatch, case, reason):
+    arguments = candidate({"role-a": ("read",), "role-b": ("other",)})
+    set_workspaces(arguments, {"role-a": "isolated-write"}, {"role-a": "read-only"})
+    if case == "partition":
+        arguments["instruction_sources"] = dataclasses.replace(
+            arguments["instruction_sources"], selected_support_role_ids=()
+        )
+    elif case == "logical-ceiling":
+        support = catalog_content(arguments, "support-agent-skills/catalog.json")
+        support["roles"][0]["tool_profiles"].append("unresolved")
+        replace_catalog(arguments, "support-agent-skills/catalog.json", support)
+    else:
+        registry = strict_json(arguments["raw_registry"])
+        if case == "missing-profile-later-role":
+            registry["tool_profiles"] = [
+                row for row in registry["tool_profiles"] if row["profile_id"] != "other"
+            ]
+        elif case == "missing-tool-later-role":
+            next(row for row in registry["tool_profiles"] if row["profile_id"] == "other")[
+                "tool_ids"
+            ] = ["missing"]
+        else:
+            registry["tools"][1]["name"] = registry["tools"][0]["name"]
+        replace_registry(arguments, registry)
+    monkeypatch.setattr(
+        owner, "_workspace", lambda _: pytest.fail("workspace ran before preceding rejection")
+    )
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_" + reason + "$"):
+        owner._check_support_role_bindings(**arguments)
+
+
+def test_workspace_observations_are_required_immutable_and_suppressed():
+    arguments = candidate({"role-a": ()})
+    binding = owner._check_support_role_bindings(**arguments).bindings[0]
+    assert (
+        binding.selected_workspace == "read-only"
+        and binding.declared_workspace_ceiling == "isolated-write"
+    )
+    assert "read-only" not in repr(binding) and "isolated-write" not in repr(binding)
+    for field in ("selected_workspace", "declared_workspace_ceiling"):
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            setattr(binding, field, "isolated-write")
+    with pytest.raises(TypeError, match="selected_workspace"):
+        owner._SupportRoleBinding("role", (), (), (), (), ())
+    with pytest.raises(TypeError, match="declared_workspace_ceiling"):
+        owner._SupportRoleBinding("role", (), (), (), (), (), "read-only")
+    assert binding.qualified_for_runtime is False and not hasattr(binding, "__dict__")
+
+
+def test_cancellation_inside_workspace_pass_prevents_publication(monkeypatch):
+    arguments = candidate({"role-a": ("read",), "role-b": ("other",)})
+    original = owner._workspace
+    checked = []
+
+    def cancel(value):
+        result = original(value)
+        checked.append(result)
+        arguments["cancel_event"].set()
+        return result
+
+    monkeypatch.setattr(owner, "_workspace", cancel)
+    with pytest.raises(RuntimeError, match="^verification_cancelled$"):
+        owner._check_support_role_bindings(**arguments)
+    assert checked
