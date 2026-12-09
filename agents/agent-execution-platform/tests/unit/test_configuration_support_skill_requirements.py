@@ -144,7 +144,7 @@ def candidate():
         ),
     )
     arguments["role_bindings"] = _SupportRoleBindings(
-        bindings, ("managed-agent",), sha(arguments["raw_registry"]), ()
+        bindings, ("managed-agent",), sha(arguments["raw_registry"]), (), ()
     )
     rows = [
         source_skill("alpha", ("common",)),
@@ -568,7 +568,7 @@ def test_empty_core_only_requires_no_support_catalog_or_typed_skills(core):
     arguments = role_candidate({}, core)
     arguments.pop("manifest")
     arguments["role_bindings"] = _SupportRoleBindings(
-        (), tuple(core), sha(arguments["raw_registry"]), ()
+        (), tuple(core), sha(arguments["raw_registry"]), (), ()
     )
     result = owner._check_support_skill_requirements(**arguments)
     assert result.roles == () and result.unchecked_core_role_ids == tuple(core)

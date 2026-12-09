@@ -157,7 +157,8 @@ def candidate(requested=None, core_ids=("managed-agent",)):
         registry_sha256=sha(raw),
         registry_content_sha256=registry["digest"],
         registry_artifact_id="registry-v2",
-        model_references=(),
+        # Constructed private observations only; native tests authenticate their mapping.
+        model_references=(("synthetic-model", "synthetic-wire"),),
         artifact_references=(),
         mcp_references=(),
         mcp_artifact_references=(),
@@ -1649,3 +1650,350 @@ def test_selected_declared_artifact_ids_keep_the_exact_identity_contract(field, 
     replace_registry(arguments, registry)
     with pytest.raises(ValueError, match=PREFIX):
         owner._check_support_role_bindings(**arguments)
+
+
+def install_model_observations(arguments, selected, mapping):
+    """Constructed observations only; no signature or wire verification occurs here."""
+    registry = strict_json(arguments["raw_registry"])
+    for row in registry["roles"]:
+        if row["role_id"] in selected:
+            row["model_profile_id"] = selected[row["role_id"]]
+    replace_registry(arguments, registry)
+    arguments["references"] = dataclasses.replace(arguments["references"], model_references=mapping)
+
+
+@pytest.mark.parametrize(
+    "models,mapping",
+    [
+        (("shared", "shared"), (("shared", "wire-a"),)),
+        (
+            ("model-a", "model-b"),
+            (
+                ("model-b", "shared-wire"),
+                ("unused", "uninspected-wire"),
+                ("model-a", "shared-wire"),
+            ),
+        ),
+        (("model-a", "model-b"), (("model-b", "wire-b"), ("model-a", "wire-a"))),
+    ],
+    ids=["shared-model", "shared-wire-unsorted", "distinct-wires"],
+)
+@pytest.mark.parametrize("with_tools", [False, True], ids=["empty-tools", "selected-tools"])
+def test_model_observations_preserve_sorted_role_consumers_and_exact_mapping(
+    models, mapping, with_tools
+):
+    arguments = candidate(
+        {"role-b": ("other",) if with_tools else (), "role-a": ("read",) if with_tools else ()}
+    )
+    install_model_observations(
+        arguments, dict(zip(("role-a", "role-b"), models, strict=True)), mapping
+    )
+    before = copy.deepcopy(
+        {key: value for key, value in arguments.items() if key != "cancel_event"}
+    )
+    result = owner._check_support_role_bindings(**arguments)
+    expected = tuple(
+        (role, model, dict(mapping)[model])
+        for role, model in zip(("role-a", "role-b"), models, strict=True)
+    )
+    assert (
+        tuple(
+            (row.role_id, row.model_profile_id, row.wire_contract_id)
+            for row in result.model_references
+        )
+        == expected
+    )
+    assert type(result.model_references) is tuple and len(result.model_references) == 2
+    assert arguments["references"].model_references is mapping
+    assert before == {key: value for key, value in arguments.items() if key != "cancel_event"}
+    for row in result.model_references:
+        assert row.qualified_for_runtime is False and not hasattr(row, "__dict__")
+        assert (
+            row.role_id not in repr(row)
+            and row.model_profile_id not in repr(row)
+            and row.wire_contract_id not in repr(row)
+        )
+        for field in ("role_id", "model_profile_id", "wire_contract_id"):
+            with pytest.raises(dataclasses.FrozenInstanceError):
+                setattr(row, field, "changed")
+        with pytest.raises((TypeError, ValueError), match="init=False"):
+            dataclasses.replace(row, qualified_for_runtime=True)
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        result.model_references = ()
+    with pytest.raises(TypeError, match="model_references"):
+        owner._SupportRoleBindings((), (), "a" * 64, ())
+    with pytest.raises(TypeError, match="wire_contract_id"):
+        owner._SupportRoleModelReference("role", "model")
+    install_model_observations(
+        arguments, {"role-a": "replacement"}, (("replacement", "different"),)
+    )
+    assert (
+        tuple(
+            (row.role_id, row.model_profile_id, row.wire_contract_id)
+            for row in result.model_references
+        )
+        == expected
+    )
+
+
+@pytest.mark.parametrize(
+    "case", ["empty-map", "different-id-same-wire", "case-different", "wire-id-is-not-profile"]
+)
+@pytest.mark.parametrize("with_tools", [False, True], ids=["empty-tools", "selected-tools"])
+def test_missing_selected_model_is_not_resolved_by_alias_or_wire_identity(case, with_tools):
+    arguments = candidate({"role-a": ("read",) if with_tools else ()})
+    selected, mapping = "synthetic-model", (("synthetic-model", "synthetic-wire"),)
+    if case == "empty-map":
+        mapping = ()
+    elif case == "different-id-same-wire":
+        mapping = (("other-profile", "synthetic-wire"),)
+    elif case == "case-different":
+        selected = "Synthetic-model"
+    else:
+        selected = "synthetic-wire"
+    install_model_observations(arguments, {"role-a": selected}, mapping)
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_model_reference$"):
+        owner._check_support_role_bindings(**arguments)
+
+
+class HostileModelTuple(tuple):
+    def __len__(self):
+        raise AssertionError("nonconcrete model tuple length consumed")
+
+    def __iter__(self):
+        raise AssertionError("nonconcrete model tuple iterated")
+
+
+class HostileModelText(str):
+    def __len__(self):
+        raise AssertionError("nonconcrete identity length consumed")
+
+    def encode(self, *args, **kwargs):
+        raise AssertionError("nonconcrete identity encoded")
+
+
+@pytest.mark.parametrize(
+    "mapping",
+    [
+        None,
+        {},
+        [],
+        HostileModelTuple((("synthetic-model", "wire"),)),
+        (["synthetic-model", "wire"],),
+        ((),),
+        (("synthetic-model",),),
+        (("synthetic-model", "wire", "extra"),),
+        (HostileModelTuple(("synthetic-model", "wire")),),
+        (("synthetic-model", "wire"), ("synthetic-model", "wire")),
+        (("synthetic-model", "wire"), ("synthetic-model", "other-wire")),
+        (("synthetic-model", "wire"), ("unused", "a"), ("unused", "b")),
+    ],
+    ids=[
+        "null",
+        "object",
+        "list",
+        "tuple-subclass",
+        "row-list",
+        "row-empty",
+        "row-short",
+        "row-long",
+        "row-subclass",
+        "duplicate-same",
+        "duplicate-different",
+        "duplicate-unused",
+    ],
+)
+def test_complete_model_mapping_shape_and_profile_uniqueness_are_checked(mapping):
+    arguments = candidate({"role-a": ()})
+    # A malformed complete mapping wins even when the selected role is also missing.
+    install_model_observations(arguments, {"role-a": "absent"}, mapping)
+    with pytest.raises(
+        ValueError, match="^configuration_support_role_bindings_model_references$"
+    ) as raised:
+        owner._check_support_role_bindings(**arguments)
+    assert "synthetic-model" not in str(raised.value)
+
+
+@pytest.mark.parametrize("position", [0, 1], ids=["profile", "wire"])
+@pytest.mark.parametrize(
+    "value",
+    [None, 7, "", "bad\x00identity", "\ud800", "x" * 513, HostileModelText("private-model")],
+    ids=["null", "integer", "empty", "nul", "surrogate", "513", "string-subclass"],
+)
+def test_mapping_identity_failures_use_mapping_error_even_on_unused_rows(position, value):
+    arguments = candidate({"role-a": ()})
+    row = ["unused-profile", "unused-wire"]
+    row[position] = value
+    mapping = (("synthetic-model", "synthetic-wire"), tuple(row))
+    install_model_observations(arguments, {}, mapping)
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_model_references$"):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize("count,accepted", [(30, True), (31, False)])
+def test_model_mapping_uses_actual_thirty_row_bound(count, accepted):
+    arguments = candidate({"role-a": ()})
+    mapping = (("synthetic-model", "synthetic-wire"),) + tuple(
+        (f"unused-{i}", "shared-wire") for i in range(count - 1)
+    )
+    install_model_observations(arguments, {}, mapping)
+    assert len(mapping) == count
+    if accepted:
+        assert len(owner._check_support_role_bindings(**arguments).model_references) == 1
+    else:
+        with pytest.raises(
+            ValueError, match="^configuration_support_role_bindings_model_references$"
+        ):
+            owner._check_support_role_bindings(**arguments)
+
+
+def test_profile_and_wire_identity_limits_count_unicode_characters_not_utf8_bytes():
+    arguments = candidate({"role-a": ()})
+    profile_id, wire_id = "é" * 512, "界" * 512
+    assert len(profile_id) == len(wire_id) == 512 and len(wire_id.encode()) > 512
+    install_model_observations(arguments, {"role-a": profile_id}, ((profile_id, wire_id),))
+    row = owner._check_support_role_bindings(**arguments).model_references[0]
+    assert (row.model_profile_id, row.wire_contract_id) == (profile_id, wire_id)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [None, 1, [], "", "bad\x00model", "x" * 513],
+    ids=["null", "integer", "list", "empty", "nul", "513"],
+)
+def test_selected_role_model_identity_retains_the_existing_identity_error(value):
+    arguments = candidate({"role-a": ()})
+    install_model_observations(arguments, {"role-a": value}, (("synthetic-model", "wire"),))
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_identity$"):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize(
+    "value", ["\ud800", HostileModelText("synthetic-model")], ids=["surrogate", "string-subclass"]
+)
+def test_constructed_role_records_cannot_bypass_exact_identity_validation(value):
+    """Defensive stage inputs only: JSON cannot preserve a hostile string subclass."""
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_identity$"):
+        owner._role_model_references(
+            ("role",),
+            {"role": {"model_profile_id": value}},
+            (("synthetic-model", "wire"),),
+            threading.Event(),
+        )
+
+
+def test_complete_mapping_validation_precedes_selected_role_identity_validation():
+    arguments = candidate({"role-a": ()})
+    install_model_observations(arguments, {"role-a": None}, [])
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_model_references$"):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize("core", [(), ("managed-agent",)], ids=["empty", "core-only"])
+@pytest.mark.parametrize("mapping", [None, HostileModelTuple(())], ids=["null", "hostile-tuple"])
+def test_empty_and_core_only_paths_ignore_mapping_and_role_model_semantics(
+    core, mapping, monkeypatch
+):
+    arguments = candidate({}, core)
+    install_model_observations(arguments, dict.fromkeys(core), mapping)
+    monkeypatch.setattr(
+        owner,
+        "_role_model_references",
+        lambda *a, **k: pytest.fail("empty/core path inspected models"),
+    )
+    result = owner._check_support_role_bindings(**arguments)
+    assert result.model_references == () and result.unchecked_core_role_ids == core
+
+
+def test_selected_support_does_not_add_core_or_unselected_catalog_role_model_checks():
+    arguments = candidate({"role-a": ()})
+    install_model_observations(
+        arguments,
+        {"managed-agent": None},
+        (("synthetic-model", "synthetic-wire"), ("unselected-model", "wire-not-in-registry")),
+    )
+    support = catalog_content(arguments, "support-agent-skills/catalog.json")
+    next(row for row in support["roles"] if row["role_id"] == "unused")["model_profile_id"] = None
+    replace_catalog(arguments, "support-agent-skills/catalog.json", support)
+    result = owner._check_support_role_bindings(**arguments)
+    assert tuple(row.role_id for row in result.model_references) == ("role-a",)
+    assert result.unchecked_core_role_ids == ("managed-agent",)
+
+
+@pytest.mark.parametrize(
+    "stage,reason",
+    [
+        ("selection", "selection"),
+        ("logical", "subset"),
+        ("typed", "unknown_tool"),
+        ("workspace", "workspace_expansion"),
+        ("artifact", "artifact"),
+    ],
+)
+@pytest.mark.parametrize("mapping", [(), []], ids=["missing-model", "malformed-map"])
+def test_all_preceding_failures_win_over_model_closure(monkeypatch, stage, reason, mapping):
+    arguments = candidate({"role-a": ("read",), "role-b": ("other",)})
+    arguments["references"] = dataclasses.replace(arguments["references"], model_references=mapping)
+    if stage == "selection":
+        arguments["instruction_sources"] = dataclasses.replace(
+            arguments["instruction_sources"], selected_support_role_ids=()
+        )
+    elif stage == "workspace":
+        set_workspaces(arguments, {"role-b": "isolated-write"}, {"role-b": "read-only"})
+    else:
+        registry = strict_json(arguments["raw_registry"])
+        if stage == "logical":
+            registry["roles"][0]["tool_profile_ids"] = ["other"]
+        elif stage == "typed":
+            registry["tool_profiles"][-1]["tool_ids"] = ["missing"]
+        else:
+            registry["tools"][-1]["input_schema_artifact_id"] = "missing"
+        replace_registry(arguments, registry)
+    monkeypatch.setattr(
+        owner,
+        "_role_model_references",
+        lambda *a, **k: pytest.fail("models ran before prior rejection"),
+    )
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_" + reason + "$"):
+        owner._check_support_role_bindings(**arguments)
+
+
+@pytest.mark.parametrize(
+    "target", ["synthetic-model", "synthetic-wire"], ids=["mapping-profile", "mapping-wire"]
+)
+def test_cancellation_inside_mapping_identity_work_is_not_translated_to_mapping_error(
+    monkeypatch, target
+):
+    arguments = candidate({"role-a": ()})
+    original = owner._identity
+    checked = []
+
+    def identity(value):
+        result = original(value)
+        if value == target:
+            checked.append(value)
+            arguments["cancel_event"].set()
+            owner._protected_key.check_cancelled(arguments["cancel_event"])
+        return result
+
+    monkeypatch.setattr(owner, "_identity", identity)
+    with pytest.raises(RuntimeError, match="^verification_cancelled$"):
+        owner._check_support_role_bindings(**arguments)
+    assert checked == [target]
+
+
+def test_cancellation_between_selected_model_roles_stops_before_the_second(monkeypatch):
+    arguments = candidate({"role-a": (), "role-b": ()})
+    original = owner._SupportRoleModelReference
+    observed = []
+
+    def observe(*args, **kwargs):
+        result = original(*args, **kwargs)
+        observed.append(result)
+        arguments["cancel_event"].set()
+        return result
+
+    monkeypatch.setattr(owner, "_SupportRoleModelReference", observe)
+    with pytest.raises(RuntimeError, match="^verification_cancelled$"):
+        owner._check_support_role_bindings(**arguments)
+    assert tuple(row.role_id for row in observed) == ("role-a",)

@@ -27,6 +27,7 @@ _TYPED_PROFILES = 500
 _TOOLS = 500
 _PROFILE_TOOLS = 100
 _ARTIFACTS = 200
+_MODEL_PROFILES = 30
 _ARTIFACT_KINDS = frozenset(
     {"image", "chart", "wheel", "skill_bundle", "policy", "schema", "tool", "dataset", "codec"}
 )
@@ -75,6 +76,16 @@ class _SupportToolArtifactReference:
 
 
 @dataclass(frozen=True, slots=True, repr=False)
+class _SupportRoleModelReference:
+    """One role's authenticated model declaration, not permission or availability."""
+
+    role_id: str
+    model_profile_id: str
+    wire_contract_id: str
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
 class _SupportRoleBindings:
     """Registry-joined observations, never current authority or compiled closure."""
 
@@ -82,6 +93,7 @@ class _SupportRoleBindings:
     unchecked_core_role_ids: tuple[str, ...]
     registry_sha256: str
     tool_artifact_references: tuple[_SupportToolArtifactReference, ...]
+    model_references: tuple[_SupportRoleModelReference, ...]
     qualified_for_runtime: bool = dataclass_field(default=False, init=False)
 
 
@@ -340,6 +352,40 @@ def _tool_artifacts(
     return tuple(observations)
 
 
+def _role_model_references(
+    support: tuple[str, ...],
+    roles: dict[str, dict],
+    mapping: object,
+    cancel_event: threading.Event,
+) -> tuple[_SupportRoleModelReference, ...]:
+    _protected_key.check_cancelled(cancel_event)
+    if type(mapping) is not tuple or len(mapping) > _MODEL_PROFILES:
+        raise ValueError(_PREFIX + "model_references")
+    models: dict[str, str] = {}
+    for row in mapping:
+        _protected_key.check_cancelled(cancel_event)
+        if type(row) is not tuple or len(row) != 2:
+            raise ValueError(_PREFIX + "model_references")
+        try:
+            model_id = _identity(row[0])
+            wire_id = _identity(row[1])
+        except ValueError:
+            raise ValueError(_PREFIX + "model_references") from None
+        _protected_key.check_cancelled(cancel_event)
+        if model_id in models:
+            raise ValueError(_PREFIX + "model_references")
+        models[model_id] = wire_id
+    observations = []
+    for role_id in support:
+        _protected_key.check_cancelled(cancel_event)
+        model_id = _identity(roles[role_id].get("model_profile_id"))
+        if model_id not in models:
+            raise ValueError(_PREFIX + "model_reference")
+        observations.append(_SupportRoleModelReference(role_id, model_id, models[model_id]))
+    _protected_key.check_cancelled(cancel_event)
+    return tuple(observations)
+
+
 def _check_support_role_bindings(
     *,
     raw_registry: bytes,
@@ -396,7 +442,7 @@ def _check_support_role_bindings(
         raise ValueError(_PREFIX + "selection")
     if not support:
         _protected_key.check_cancelled(cancel_event)
-        return _SupportRoleBindings((), core, registry_sha256, ())
+        return _SupportRoleBindings((), core, registry_sha256, (), ())
 
     catalogs = _catalog_bytes(catalog_sources, cancel_event)
     inventory = _inventory(catalogs["capabilities.json"], cancel_event)
@@ -494,5 +540,10 @@ def _check_support_role_bindings(
     artifact_references = _tool_artifacts(
         tuple(sorted(selected_tools)), tools, manifest, references, cancel_event
     )
+    model_references = _role_model_references(
+        support, roles, references.model_references, cancel_event
+    )
     _protected_key.check_cancelled(cancel_event)
-    return _SupportRoleBindings(tuple(bindings), core, registry_sha256, artifact_references)
+    return _SupportRoleBindings(
+        tuple(bindings), core, registry_sha256, artifact_references, model_references
+    )

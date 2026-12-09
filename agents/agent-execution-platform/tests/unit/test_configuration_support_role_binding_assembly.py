@@ -1340,3 +1340,241 @@ def test_native_schema_invalid_tool_digest_never_reaches_new_artifact_join(
     assert completed == []
     assert verified == [sha(native_inputs["raw_revision"]), sha(native_inputs["raw_manifest"])]
     assert not str(caught.value).startswith("configuration_support_role_bindings_")
+
+
+def native_role_models(arguments, selected):
+    registry = strict_json(arguments["raw_registry"])
+    for row in registry["roles"]:
+        if row["role_id"] in selected:
+            row["model_profile_id"] = selected[row["role_id"]]
+    reseal_typed_registry(arguments, registry)
+
+
+def observe_model_predecessors(monkeypatch):
+    """Retain actual signature/instruction/tool/workspace/artifact results only."""
+    observed = observe_artifact_predecessors(monkeypatch)
+    original = role_owner._tool_artifacts
+    artifacts = []
+
+    def join(*args, **kwargs):
+        result = original(*args, **kwargs)
+        artifacts.append(result)
+        return result
+
+    monkeypatch.setattr(role_owner, "_tool_artifacts", join)
+    return observed, artifacts
+
+
+@pytest.mark.parametrize("case", ["shared-model", "shared-wire", "distinct-wires"])
+@pytest.mark.parametrize("with_tools", [False, True], ids=["empty-tools", "selected-tools"])
+def test_native_role_model_closure_retains_independent_authentication_and_consumers(
+    native_inputs, monkeypatch, case, with_tools
+):
+    binding_candidate(
+        native_inputs,
+        {
+            "verifier": ("knowledge",) if with_tools else (),
+            "code-fixer": ("repository-read",) if with_tools else (),
+        },
+    )
+    other = {
+        "shared-model": "main-agent",
+        "shared-wire": "memory-extraction",
+        "distinct-wires": "knowledge-embedding",
+    }[case]
+    selected = {"code-fixer": "main-agent", "verifier": other}
+    native_role_models(native_inputs, selected)
+    before = copy.deepcopy(native_inputs)
+    observed, artifacts = observe_model_predecessors(monkeypatch)
+    result = facade.verify_configuration_support_role_bindings(
+        **native_inputs, cancel_event=threading.Event()
+    )
+    completed, verified, tools, profiles, workspaces = observed
+    assert_originals_completed(before, completed, verified)
+    assert len(tools) == 1 and len(profiles) == (2 if with_tools else 0) and len(workspaces) == 4
+    assert len(artifacts) == 1 and len(artifacts[0]) == (6 if with_tools else 0)
+    mapping = dict(completed[0].catalogs.references.references.model_references)
+    expected = tuple((role, model, mapping[model]) for role, model in sorted(selected.items()))
+    rows = result.support_role_bindings.model_references
+    assert (
+        tuple((row.role_id, row.model_profile_id, row.wire_contract_id) for row in rows) == expected
+    )
+    assert (rows[0].wire_contract_id == rows[1].wire_contract_id) is (case != "distinct-wires")
+    assert len(rows) == 2 and all(row.qualified_for_runtime is False for row in rows)
+    assert (
+        result.qualified_for_runtime is result.support_role_bindings.qualified_for_runtime is False
+    )
+    assert all(
+        not hasattr(row, "__dict__") and row.model_profile_id not in repr(row) for row in rows
+    )
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        rows[0].wire_contract_id = "changed"
+    with pytest.raises((TypeError, ValueError), match="init=False"):
+        dataclasses.replace(rows[0], qualified_for_runtime=True)
+    assert native_inputs == before
+
+
+@pytest.mark.parametrize("model", ["missing-model", "MAIN-AGENT", "wire-responses"])
+@pytest.mark.parametrize("with_tools", [False, True], ids=["empty-tools", "selected-tools"])
+def test_native_missing_role_model_fails_after_every_actual_predecessor(
+    native_inputs, monkeypatch, model, with_tools
+):
+    binding_candidate(native_inputs, {"code-fixer": ("repository-read",) if with_tools else ()})
+    native_role_models(native_inputs, {"code-fixer": model})
+    before = copy.deepcopy(native_inputs)
+    observed, artifacts = observe_model_predecessors(monkeypatch)
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_model_reference$"):
+        facade.verify_configuration_support_role_bindings(
+            **native_inputs, cancel_event=threading.Event()
+        )
+    completed, verified, tools, profiles, workspaces = observed
+    assert_originals_completed(before, completed, verified)
+    assert len(tools) == 1 and len(profiles) == (1 if with_tools else 0)
+    assert workspaces == ["read-only", "isolated-write"]
+    assert len(artifacts) == 1 and len(artifacts[0]) == (3 if with_tools else 0)
+    assert model not in dict(completed[0].catalogs.references.references.model_references)
+    assert native_inputs == before
+
+
+@pytest.mark.parametrize("core", [(), ("managed-agent",)], ids=["empty", "core-only"])
+def test_native_empty_and_core_models_remain_outside_new_claim(native_inputs, monkeypatch, core):
+    binding_candidate(native_inputs, {}, core)
+    native_role_models(native_inputs, dict.fromkeys(core, "unresolved-core-model"))
+    completed, verified = observe_instructions_and_signatures(monkeypatch)
+    monkeypatch.setattr(
+        role_owner, "_role_model_references", lambda *a, **k: pytest.fail("core models inspected")
+    )
+    result = facade.verify_configuration_support_role_bindings(
+        **native_inputs, cancel_event=threading.Event()
+    )
+    assert_originals_completed(native_inputs, completed, verified)
+    assert result.support_role_bindings.model_references == ()
+    assert result.support_role_bindings.unchecked_core_role_ids == core
+
+
+def test_native_artifact_rejection_precedes_missing_role_model(native_inputs, monkeypatch):
+    binding_candidate(native_inputs, {"code-fixer": ("repository-read",)})
+    registry = strict_json(native_inputs["raw_registry"])
+    registry["roles"][0]["model_profile_id"] = "missing-model"
+    registry["tools"][0]["input_schema_artifact_id"] = "missing-artifact"
+    reseal_typed_registry(native_inputs, registry)
+    observed, artifacts = observe_model_predecessors(monkeypatch)
+    monkeypatch.setattr(
+        role_owner,
+        "_role_model_references",
+        lambda *a, **k: pytest.fail("model closure preceded artifact failure"),
+    )
+    with pytest.raises(ValueError, match="^configuration_support_role_bindings_artifact$"):
+        facade.verify_configuration_support_role_bindings(
+            **native_inputs, cancel_event=threading.Event()
+        )
+    assert_artifact_predecessors(native_inputs, *observed)
+    assert artifacts == []
+
+
+@pytest.mark.parametrize(
+    "case", ["missing-wire", "different-provider-revision", "invalid-role-schema"]
+)
+def test_native_original_model_or_role_failures_do_not_claim_new_join_coverage(
+    native_inputs, monkeypatch, case
+):
+    binding_candidate(native_inputs, {"code-fixer": ()})
+    payload = strict_json(native_inputs["raw_payload"])
+    registry = strict_json(native_inputs["raw_registry"])
+    manifest = strict_json(native_inputs["raw_manifest"])
+    if case == "missing-wire":
+        payload["spec"]["model_profiles"][0]["wire_contract_id"] = "missing-wire"
+        resign(native_inputs, payload, manifest)
+    elif case == "different-provider-revision":
+        wire_id = payload["spec"]["model_profiles"][0]["wire_contract_id"]
+        next(row for row in registry["model_wire_contracts"] if row["wire_contract_id"] == wire_id)[
+            "provider_revision"
+        ] = "different-provider"
+        reseal_typed_registry(native_inputs, registry)
+    else:
+        registry["roles"][0]["model_profile_id"] = None
+        reseal_typed_registry(native_inputs, registry)
+    completed, verified = observe_instructions_and_signatures(monkeypatch)
+    monkeypatch.setattr(
+        role_owner,
+        "_role_model_references",
+        lambda *a, **k: pytest.fail("unverified model mapping reached new stage"),
+    )
+    with pytest.raises(ValueError) as raised:
+        facade.verify_configuration_support_role_bindings(
+            **native_inputs, cancel_event=threading.Event()
+        )
+    assert completed == []
+    assert verified == [sha(native_inputs["raw_revision"]), sha(native_inputs["raw_manifest"])]
+    assert not str(raised.value).startswith("configuration_support_role_bindings_")
+
+
+def test_native_model_join_uses_exact_retained_mapping_after_caller_replacement_without_io(
+    native_inputs, monkeypatch
+):
+    binding_candidate(native_inputs, {"code-fixer": ("repository-read",)})
+    before = copy.deepcopy(native_inputs)
+    observed, artifacts = observe_model_predecessors(monkeypatch)
+    original_previous = facade.verify_configuration_support_instruction_sources
+    original_join = role_owner._role_model_references
+    retained, joined = [], []
+
+    def deny(*args, **kwargs):
+        pytest.fail("model closure performed an additional resource or schema read")
+
+    def previous(**kwargs):
+        result = original_previous(**kwargs)
+        retained.append(result)
+        native_inputs["raw_registry"] = b"replaced caller registry"
+        native_inputs["raw_payload"] = b"replaced caller profile"
+        for module, name in ((builtins, "open"), (io, "open"), (os, "open"), (facade, "_schemas")):
+            closed.setattr(module, name, deny)
+        return result
+
+    def join(support, roles, mapping, cancel_event):
+        assert mapping is retained[0].catalogs.references.references.model_references
+        assert len(artifacts) == 1
+        result = original_join(support, roles, mapping, cancel_event)
+        joined.append(result)
+        return result
+
+    monkeypatch.setattr(facade, "verify_configuration_support_instruction_sources", previous)
+    monkeypatch.setattr(role_owner, "_role_model_references", join)
+    with monkeypatch.context() as closed:
+        result = facade.verify_configuration_support_role_bindings(
+            **native_inputs, cancel_event=threading.Event()
+        )
+    assert_artifact_predecessors(before, *observed)
+    assert len(retained) == len(joined) == 1
+    assert result.support_role_bindings.model_references is joined[0]
+    row = joined[0][0]
+    assert (row.role_id, row.model_profile_id, row.wire_contract_id) == (
+        "code-fixer",
+        "main-agent",
+        "wire-responses",
+    )
+    assert result.support_role_bindings.registry_sha256 == sha(before["raw_registry"])
+
+
+def test_native_cancellation_after_real_model_join_prevents_result_publication(
+    native_inputs, monkeypatch
+):
+    binding_candidate(native_inputs, {"code-fixer": ()})
+    event = threading.Event()
+    observed, artifacts = observe_model_predecessors(monkeypatch)
+    original = role_owner._role_model_references
+    joined = []
+
+    def cancel(*args, **kwargs):
+        result = original(*args, **kwargs)
+        joined.append(result)
+        event.set()
+        return result
+
+    monkeypatch.setattr(role_owner, "_role_model_references", cancel)
+    with pytest.raises(RuntimeError, match="^verification_cancelled$"):
+        facade.verify_configuration_support_role_bindings(**native_inputs, cancel_event=event)
+    completed, verified, tools, profiles, workspaces = observed
+    assert_originals_completed(native_inputs, completed, verified)
+    assert len(tools) == 1 and profiles == [] and workspaces == ["read-only", "isolated-write"]
+    assert artifacts == [()] and len(joined) == 1 and len(joined[0]) == 1

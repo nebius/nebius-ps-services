@@ -10716,7 +10716,7 @@ adapter.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=108 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=110 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -13250,6 +13250,66 @@ pass. This evidence proves release declarations only. Artifact payloads, current
 tool availability, runtime activation, tool_schema_digest serialization, core
 ceilings, policy-file mapping and composed catalog identity remain separate.
 Broader FEAT-026 delivery stays unassessed and the full-slice count is unchanged.
+
+#### Selected support roles — model references
+
+Resolve each selected support role's required model_profile_id against the
+original authenticated ConfigurationReferences.model_references. That owner
+already joins model profiles to exact registry wire contracts and checks protocol
+and provider-revision agreement. Reuse its retained mapping through the existing
+facade; add no public input, second verifier, artifact open or schema reload.
+
+Run this stage only after all existing role, ceiling, subset, typed-tool,
+workspace and release-artifact checks complete. Empty/core-only selections keep
+the earlier return and produce an empty model observation tuple without examining
+the mapping. Selected support roles with no tools still require model resolution.
+Preserve every preceding failure's priority and unselected-role semantics.
+
+Before joining selected roles, validate the entire retained mapping as a concrete
+tuple of at most 30 concrete two-element tuples containing valid bounded identity
+strings. Reject duplicate model-profile IDs, including unused or identical pairs.
+Accept unsorted rows, shared wire IDs and structurally empty mappings. Malformed
+mapping, row, row-identity and duplicate failures use the static model_references
+reason. Validate selected role model IDs with the existing identity predicate;
+a valid absent ID uses model_reference. Preserve the existing sanitized error
+prefix and cooperative cancellation before, within and after bounded processing.
+
+Return one private frozen, slotted, representation-suppressed model observation
+per selected support role, sorted by role ID, with required role_id,
+model_profile_id and wire_contract_id. Shared models retain each consumer. Add a
+required model_references tuple to the existing aggregate. Both records keep
+qualified_for_runtime fixed false without constructor overrides; no defaults,
+legacy constructors or compatibility shims are introduced.
+
+Preserve predecessor assertions while enriching required fixtures and aggregate
+constructors. Cover exact-ID joins, shared models and wires, malformed and
+unused duplicate mappings, 30/31 bounds, empty/core-only selection, selected
+zero-tool roles, deterministic detached observations, cancellation and prior-error
+precedence. Independently signed original-input cases must traverse the actual
+predecessor chain; constructed private records establish defensive behavior only.
+Qualify all fourteen predecessor modules in fresh locked source and an ordinary
+noneditable wheel rebuilt from its source distribution, retaining input,
+dependency, fixture, outcome, origin, archive and generated-attribution guards.
+
+The selected-role model-reference extension is implemented and locally qualified.
+Fresh locked source and an ordinary noneditable wheel rebuilt from its source
+distribution pass the same 1,490 ordered cases across all fourteen complete
+modules. Each run passes 4,470 setup, call and teardown phases without failures,
+errors, skips or expected failures, with 30 verified product-module origins.
+The extension adds 90 cases: 70 constructed-record and 20 original-input native
+cases. Native composition retains the actual predecessor chain and both original
+signature verifiers; constructed records establish defensive behavior only.
+
+Input, dependency, fixture, outcome, origin and package guards pass for both runs.
+The ordinary package contains 394 product files, 37 resources and 26 mandatory
+instruction files; 93 third-party distributions match the frozen lock. Version
+0.0.1.dev463+unknown is retained in both package modes. The only generated
+difference is commit_id, from g2ef87569b in source to None in the sdist-built wheel.
+
+This evidence proves existence in authenticated configuration only; model
+permissions, narrowing ceilings, provider availability, runtime activation, core
+ceilings, policy-file mapping and composed catalog identity remain separate.
+Broader FEAT-026 delivery remains unassessed and the full-slice count is unchanged.
 
 #### Selected support skills — mandatory tool requirements
 

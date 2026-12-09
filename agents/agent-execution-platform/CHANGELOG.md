@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Resolve each selected support role's model profile through the authenticated
+  model-to-wire mapping, including roles with no tools. Preserve exact identities,
+  shared models and prior failure precedence without granting model permissions
+  or qualifying provider availability and runtime activation.
+
 - Inspect tools-view availability rows against the exact selected extension
   bundle. Preserve original revision types, row order and duplicate observations;
   keep structural membership separate from current availability and permissions.

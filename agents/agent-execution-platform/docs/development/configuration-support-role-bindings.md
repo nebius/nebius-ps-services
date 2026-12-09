@@ -97,6 +97,27 @@ checked once; different fields or tools sharing one artifact retain distinct
 observations. Earlier failures retain their precedence, and unselected reference
 fields gain no new semantics.
 
+## Model references
+
+After all release-artifact checks, each selected support role's
+`model_profile_id` must resolve in the original authenticated
+`ConfigurationReferences.model_references` mapping. The reference owner already
+joins each model profile to its exact registry wire contract and checks protocol
+and provider-revision agreement. This stage consumes that retained result without
+another wire verifier, public input, resource open or schema reload.
+
+The complete mapping must be a concrete tuple of at most 30 concrete two-element
+tuples containing valid identity strings. Model-profile IDs must be unique, even
+for unused or identical rows. Unsorted rows and shared wire IDs are valid. Every
+mapping row is validated before selected-role resolution. Malformed mappings use
+the `model_references` reason code; a malformed selected model ID retains the
+existing `identity` reason, and a valid missing ID uses `model_reference`.
+
+Selected support roles with no tools still require a model reference. Empty and
+core-only selections retain the earlier return without inspecting this mapping.
+Unselected roles gain no new checks. All preceding failures keep their priority,
+with cancellation checked throughout the bounded join and before publication.
+
 ## Bounds and validation
 
 The component accepts at most 30 selected roles, 30 requested profiles per role,
@@ -139,17 +160,20 @@ typed definitions, and unchecked core IDs. Its required `tool_artifact_reference
 tuple records `tool_id`, `field`, `artifact_id`, `digest`, `kind` and `digest_kind`,
 sorted by tool ID then field. Field names are `input_schema`, `model_metadata` and
 `output_schema`. Existing per-role tool mappings identify the consumers.
+The required `model_references` tuple retains each selected role's `role_id`,
+`model_profile_id` and `wire_contract_id`, sorted by role ID. Roles sharing a model
+retain separate observations.
 Records suppress representations and fix `qualified_for_runtime` to `False`
 without a constructor override. The new observation fields are required; there
 is no legacy constructor path.
 
-This verifies declared support-role narrowing and selected tool references.
+This verifies declared support-role narrowing and selected tool/model references.
 MCP server availability, trusted runtime/domain routes and schema or metadata
 artifact contents remain separate. The subsequent
 [skill requirement verifier](configuration-support-skill-requirements.md) joins
 mandatory skill dependencies and typed tool requirements to each role's actual
 selected profiles. Typed skill artifact digests and file manifests,
-model/policy/resource-scope narrowing, current grants, task-root
+model/policy/resource-scope narrowing, provider availability, current grants, task-root
 eligibility, mandatory runtime loading and activation remain separate. Core tool
 ceilings and policy-ID-to-instruction-file mapping remain unresolved. The existing
 support-only catalog compiler is not activated, and its catalog-only hash cannot
@@ -158,23 +182,36 @@ stand in for the composed `role_catalog_digest`.
 ## Local qualification
 
 Fresh locked source and ordinary noneditable installed-wheel runs pass the same
-1,400 ordered cases across 14 complete test modules, including the role-binding,
+1,490 ordered cases across 14 complete test modules, including the role-binding,
 skill-requirement, artifact-reference, archive, content and instruction-source
 pairs and the original configuration-reference and release-manifest modules.
-Each run passes all 4,200 setup, call and teardown phases without failures, errors,
+Each run passes all 4,470 setup, call and teardown phases without failures, errors,
 skips or expected failures, with 30 verified product-module origins.
 Original signature paths and input, dependency, fixture, package and import-origin
 guards remain active. The wheel is rebuilt from its source distribution.
 
-The artifact-reference extension adds 83 constructed-record cases and 29
-original-input native cases, covering selected tools outside integration profiles,
-exact retained-manifest and artifact joins, schema and metadata kinds, shared
-references, empty selections, cancellation and prior-error precedence. Isolated
-RegistryBundle carrier-predicate coverage uses constructed records; the native
-self-reference case is compound digest/self-reference rejection evidence.
+The model-reference extension adds 90 cases: 70 constructed-record cases and
+20 original-input native cases. They cover exact model-to-wire joins, shared
+models and wires, complete mapping validation, unused duplicates, 30/31 bounds,
+empty/core-only selections, selected roles with no tools, immutable detached
+observations, cancellation and preceding-error priority. Native composition
+retains the actual predecessor chain and both original signature verifiers;
+constructed records establish defensive behavior only.
 
-The workspace cases cover all four ceiling/selection combinations, empty subsets,
-role isolation, preceding-error priority, immutable observations, cancellation and
-retained snapshots. Schema-invalid values still fail at the original schema owner.
-These results qualify local declaration checks. Artifact payloads, current grants,
-runtime behavior and the broader design boundaries above remain unresolved.
+The ordinary package contains 394 product files, 37 resources and 26 mandatory
+instruction files; 93 third-party distributions match the frozen lock. Both
+package modes retain version `0.0.1.dev463+unknown`. The only generated difference
+is `commit_id`, from `g2ef87569b` in source to `None` in the sdist-built wheel.
+
+The preceding artifact-reference cases cover selected tools outside integration
+profiles, exact retained-manifest and artifact joins, schema and metadata kinds,
+shared references, empty selections, cancellation and prior-error precedence.
+Isolated RegistryBundle carrier-predicate coverage uses constructed records; the
+native self-reference case is compound digest/self-reference rejection evidence.
+Workspace cases retain all four ceiling/selection combinations and role isolation.
+Schema-invalid values still fail at the original schema owner.
+
+These results qualify local declaration checks and existence in authenticated
+configuration. Artifact payloads, model permissions, provider availability,
+current grants, runtime activation and the broader design boundaries above
+remain unresolved.

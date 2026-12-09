@@ -549,8 +549,10 @@ checks that each selected support role requests only tool profiles within its
 authenticated catalog ceiling, then resolves those profiles to exact typed tool
 definitions and joins each selected tool's schema and model-metadata references
 to the authenticated release. It also limits the selected workspace to that role's
-declared read-only or isolated-write ceiling. It preserves per-role mappings,
-shared tools and narrower read-only choices. Empty subsets are valid; core-role
+declared read-only or isolated-write ceiling and resolves each selected role's
+model profile through the authenticated model-to-wire mapping. It preserves
+per-role mappings, shared tools and models, and narrower read-only choices.
+Empty tool subsets are valid and still require a model reference; core-role
 ceilings remain unchecked. These declarations grant no runtime access or tool
 availability and do not establish filesystem containment or artifact contents.
 

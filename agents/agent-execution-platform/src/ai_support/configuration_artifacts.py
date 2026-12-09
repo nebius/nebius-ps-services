@@ -723,11 +723,13 @@ def verify_configuration_support_role_bindings(
     cosign_executable: Path,
     cancel_event: threading.Event,
 ) -> VerifiedConfigurationSupportRoleBindings:
-    """Authenticate selected support-profile subsets from the original inputs.
+    """Authenticate selected support-role declarations from the original inputs.
 
     Preserve the original signature and instruction-content checks exactly once.
     The retained registry bytes join those observations before their roles are
     read; declared root-only constraints establish no task-root eligibility.
+    Retained model references establish existence in configuration, not model
+    permission or provider availability.
     """
     registry = _snapshot_support_role_registry(raw_registry, cancel_event)
     instructions = verify_configuration_support_instruction_sources(
