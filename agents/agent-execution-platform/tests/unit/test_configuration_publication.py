@@ -195,10 +195,20 @@ def test_original_receipt_replay_is_not_current_head():
         owner._same_operation(("a" * 64, raw, inputs.digest(raw)), "b" * 64)
 
 
-def test_unproduced_installation_origin_cannot_be_replaced_by_sql_or_flags():
-    with pytest.raises(ValueError, match="installation_origin_unavailable"):
-        owner._require_installation_origin(
-            object(), {"verified": True}, "deployment", "environment"
+def test_caller_connection_import_is_not_a_supported_path():
+    with pytest.raises(ValueError):
+        asyncio.run(
+            owner._import_revision(
+                object(),
+                operation_id="import",
+                review_evidence_id="review",
+                evidence_artifact_id="evidence",
+                original=object(),
+                model_profile_id="model",
+                expected_prior_generation=None,
+                coordination_owner=object(),
+                cancel_event=object(),
+            )
         )
 
 

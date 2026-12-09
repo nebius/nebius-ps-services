@@ -104,7 +104,7 @@ def session(tmp_path, monkeypatch):
         "lock_schema",
         "verify_schema",
         "lock_platform",
-        "require_mutable",
+        "_require_unsealed",
     ):
         monkeypatch.setattr(product, name, lambda *args, name=name: connection.events.append(name))
     monkeypatch.setattr(
@@ -135,7 +135,7 @@ def test_same_connection_lock_order_and_diagnostic_only(session):
             "verify_schema",
             "lock_platform",
             "pair",
-            "require_mutable",
+            "_require_unsealed",
             "commit",
         ]
         * 2
@@ -148,7 +148,8 @@ def test_same_connection_lock_order_and_diagnostic_only(session):
 
 
 @pytest.mark.parametrize(
-    "phase", ["_owner", "lock_schema", "verify_schema", "lock_platform", "_pair", "require_mutable"]
+    "phase",
+    ["_owner", "lock_schema", "verify_schema", "lock_platform", "_pair", "_require_unsealed"],
 )
 def test_sql_failure_rolls_back_closes_and_hides_driver_details(session, monkeypatch, phase):
     owner, _, borrow, connection = session

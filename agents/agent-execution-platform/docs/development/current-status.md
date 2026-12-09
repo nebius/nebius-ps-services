@@ -5,6 +5,26 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
+## Original-owned desired import — 2026-12-09
+
+The private [desired importer](configuration-import.md) now composes signed
+candidate verification, actual acquired coordination and atomic desired storage
+on the live original database connection. Current allocation, spending and
+activation remain explicitly unavailable. Source unit checks and an initial
+controlled original-installation import/replay established the path; a real
+two-connection trial then reproduced an incompatible platform-row lock. The
+shared-lock repair passes that same interleaving, and the ordinary installed wheel
+passes actual initial import and exact replay with independent module-byte checks.
+
+The same 264 selected cases pass from source and the ordinary installed wheel,
+with exact ordered outcomes, dependencies and application bytes. Six PostgreSQL
+storage cases pass separately. Genuine-original trials reject wrong repository
+or coordination scope, missing acquisition and a product-sealed installation.
+Cancelling a blocked final insert, then releasing it, rolls back both rows before
+custody release; this trial supersedes earlier timeout-held cancellation evidence.
+Independent state and resource cleanup checks pass. Current allocation and
+project-draft composition remain unfinished; no whole-slice credit is awarded.
+
 ## Original configuration database custody — 2026-12-09
 
 The private [configuration database owner](configuration-database.md) implements
@@ -15,8 +35,9 @@ connection is closed. The same 224 selected cases pass from source and an ordina
 installed wheel, with exact input, dependency and import checks. Eleven genuine
 original-installation source trials and a separate installed-package observation
 pass; independent audits confirm unchanged persistent state and owned cleanup.
-Desired import and current project-draft composition remain unfinished. No
-whole-slice acceptance is awarded by this prerequisite.
+At that checkpoint, desired import and current project-draft composition remained
+unfinished. The separate import contribution above does not inherit this
+observation proof. No whole-slice acceptance is awarded by this prerequisite.
 
 ## Protected project review history — 2026-12-09
 

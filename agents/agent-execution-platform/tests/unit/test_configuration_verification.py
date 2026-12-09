@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from ai_support.contracts import ContractRegistry, canonical_json, strict_json
+from ai_support.contracts import canonical_json
 from ai_support.deployment_control import configuration_inputs as values
 from ai_support.deployment_control import configuration_verification as owner
 
@@ -426,8 +426,8 @@ class Ledger:
         return SimpleNamespace(rowcount=int(allowed))
 
 
-def test_actual_issuer_constructs_schema_valid_tool_free_grant(monkeypatch):
-    """Synthetic authority/SQL only; the issuer and ContractRegistry are real."""
+def test_imported_policy_content_cannot_issue_current_allocation(monkeypatch):
+    """Even modeled original content cannot substitute for allocation authority."""
     from ai_support.deployment_control import configuration_publication as publication
 
     selected_plan = plan()
@@ -524,31 +524,21 @@ def test_actual_issuer_constructs_schema_valid_tool_free_grant(monkeypatch):
     )
     monkeypatch.setattr(owner.VerificationAttemptOwner, "_recheck_candidate", lambda *_: None)
     try:
-        result = asyncio.run(
-            owner.issue_verification(
-                db,
-                binding,
-                deployment_id="deployment",
-                environment_id="environment",
-                operation_id=selected_plan["operation_id"],
-                attempt_owner=attempt,
-                coordination_owner=SimpleNamespace(publication_lease=publication_lease),
-                cancel_event=threading.Event(),
+        with pytest.raises(ValueError, match="configuration_current_policy_unavailable"):
+            asyncio.run(
+                owner.issue_verification(
+                    db,
+                    binding,
+                    deployment_id="deployment",
+                    environment_id="environment",
+                    operation_id=selected_plan["operation_id"],
+                    attempt_owner=attempt,
+                    coordination_owner=SimpleNamespace(publication_lease=publication_lease),
+                    cancel_event=threading.Event(),
+                )
             )
-        )
-        produced = strict_json(db.inserted)["grant"]
-        ContractRegistry().validate("ConfigurationVerificationGrant", produced)
-        assert result.record["grant"] == produced
-        assert produced["authority_scope"] == "staged_verification"
-        assert produced["ordinary_intake"] is False
-        assert produced["budget"]["max_tool_calls"] == 1
-        assert (
-            produced["budget"]["max_children"] == produced["budget"]["max_parallel_children"] == 0
-        )
-        assert produced["budget"]["deadline"] == selected_plan["budget"]["deadline"]
-        assert produced["expires_at"] == selected_plan["expires_at"]
-        assert next(iter(db.rows.values()))[4:] == [10, 1, 0]
-        assert admissions == ["synthetic-current-authority"] * 3
+        assert db.inserted is None and db.rows == {}
+        assert admissions == ["synthetic-current-authority"]
         assert attempt._raw_plan == raw_plan and attempt._attempt_bytes is None
     finally:
         owner._ATTEMPTS.discard(attempt)

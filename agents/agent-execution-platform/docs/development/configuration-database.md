@@ -2,10 +2,10 @@
 
 `deployment_control.configuration_database.original_configuration_database` is a
 private context owner for one actual connection to an original installation's
-application database. It exposes a fixed `observe()` operation and cleanup. Its
-diagnostic result grants no import, enrollment, publication or runtime authority.
-The C10 configuration importer remains unavailable until its final transaction
-is composed with this original-custody boundary.
+application database. It exposes fixed `observe()` and `import_configuration()`
+operations and cleanup. Observation grants no permission; the separate
+[desired import](configuration-import.md) authenticates its own inputs and stores
+inert desired state without spending, enrollment, activation or runtime authority.
 
 ## Original inputs and connection ownership
 
@@ -20,7 +20,7 @@ The owner opens one psycopg connection using the existing binary libpq18 transpo
 policy: hostname-verifying TLS, the exact CA, SCRAM, required channel binding,
 disabled client certificate/GSS negotiation and bounded connection establishment.
 It keeps that connection private and closes the exact object it created, even if
-an internal reference has been replaced. Each observation rejects replacement,
+an internal reference has been replaced. Each operation rejects replacement,
 concurrent use, expired custody, cancellation and use after closure.
 
 ## Fixed SQL operation
@@ -31,14 +31,17 @@ postconditions, and the original platform/pin pair with its exact recovery
 generation. It requires an unset mutation seal under a platform-row lock.
 
 Lock ordering is schema guard, schema verification, platform guard, original pair
-and platform row. A future C10 consumer must take its deployment lifecycle guard
-after these locks in this same transaction. Calling a separate observer from
-inside the existing C10 guard cannot establish that composition.
+and a shared platform row lock. Both initial import lookup and final import CAS
+take the deployment lifecycle guard after those checks in the same transaction.
+The [shared row lock](https://www.postgresql.org/docs/18/explicit-locking.html#LOCKING-ROWS)
+blocks platform changes while allowing historical C10 readers
+to finish before releasing their lifecycle guard. A separate observation cannot
+replace these transaction-local checks.
 
-The operation uses a normal transaction because `SELECT FOR UPDATE` cannot run
-inside a read-only transaction. Its fixed statements change no persistent rows,
-but its locks can affect other operations. It is not a non-intervening observer
-for contention or timing criteria. Local protected inputs and deadlines are
+Operations use normal transactions because row-locking SELECTs cannot run inside
+a read-only transaction. Observation changes no persistent rows; import writes
+its receipt and desired head atomically. Their locks can affect other operations,
+so observation is not non-intervening for contention or timing criteria. Local protected inputs and deadlines are
 rechecked after waits and before transaction exit; external refresh never runs
 under these SQL locks. The owner lifetime is at most 60 seconds after original
 authentication, bounded further by original custody and current target expiry.
@@ -60,4 +63,5 @@ original-installation tests use signed inputs, controlled TLS Git/API, versioned
 object storage and PostgreSQL; they independently compare persistent state and
 check exact backend PID/start-time disappearance. Genuine product sealing and
 declared negative faults remain separate trials. These tests do not qualify a
-remote repository, a cloud installation or the still-unwired desired import.
+remote repository or cloud installation. Desired import has its own separate
+qualification described in the import guide.

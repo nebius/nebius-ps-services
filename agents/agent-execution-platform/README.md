@@ -25,10 +25,11 @@ runtime acceptance. Run `make check-design` to detect document or mapping drift.
 
 The private [configuration database owner](docs/development/configuration-database.md)
 opens one migration connection from authenticated original installation custody.
-Its fixed observation checks schema provenance, the original platform/pin pair
-and an unset mutation seal while retaining custody through connection cleanup.
-Desired configuration import remains unwired; diagnostic success grants no import
-or runtime authority.
+Its observation and [desired import](docs/development/configuration-import.md)
+check schema provenance, the original platform/pin pair and an unset mutation
+seal while retaining custody through connection cleanup. Import authenticates the
+signed candidate and acquired coordinator, then atomically stores inert desired
+state. Current allocation, spending and activation remain unavailable.
 
 The pure [denial planner](docs/development/installation-denial-reconciliation.md)
 reconciles exact supplied journal history with a closed destination snapshot.

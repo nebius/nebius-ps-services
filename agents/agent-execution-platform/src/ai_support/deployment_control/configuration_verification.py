@@ -630,6 +630,16 @@ def _read_verification_plan(connection, *, deployment_id, environment_id, operat
     return raw
 
 
+def _require_current_policy():
+    """Desired policy bytes are not a genuine current allocation publication.
+
+    Keep new spending and cutover unavailable until the protected revisioned
+    allocation producer and its same-transaction current read are composed.
+    Historical completion/reconciliation cannot call this as dispatch admission.
+    """
+    require(False, "configuration_current_policy_unavailable")
+
+
 async def issue_verification(
     connection,
     binding,
@@ -654,6 +664,7 @@ async def issue_verification(
     # Current protected DB authority always precedes an original receipt lookup.
     with _transaction(connection, binding):
         attempt_owner._admit_current_operation(connection)
+        _require_current_policy()
         require(
             _read_verification_plan(
                 connection,
@@ -931,6 +942,7 @@ def _current(connection, record, state, now, *, dispatch):
         row is not None and row[0] == grant["recovery_generation"], "configuration_recovery_changed"
     )
     if dispatch:
+        _require_current_policy()
         from .configuration_publication import _head
 
         head = _head(connection, grant["deployment_id"], grant["environment_id"])

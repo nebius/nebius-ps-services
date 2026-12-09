@@ -6,7 +6,7 @@ import asyncio
 import os
 import stat
 import sys
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from threading import Event
@@ -19,7 +19,7 @@ from psycopg.rows import dict_row
 from ai_support._protected_key import check_cancelled
 from ai_support.contracts import strict_json
 from ai_support.db.installation_schema import lock_schema, verify_schema
-from ai_support.local_operators.installation import lock_platform, require_mutable
+from ai_support.local_operators.installation import lock_platform
 
 from .installation_database_child import _pair, connection_parameters
 from .installation_database_custody import InstallationDatabaseCleanupPending
@@ -34,6 +34,17 @@ from .registry import _bounds, _owner
 class ConfigurationDatabaseError(ValueError):
     def __init__(self):
         super().__init__("configuration_database_unresolved")
+
+
+def _require_unsealed(connection, key):
+    # This owner never writes the platform row. SHARE blocks seal/recovery
+    # changes without conflicting with lifecycle-first historical readers.
+    row = connection.execute(
+        "SELECT mutation_seal FROM aep.local_platforms WHERE deployment_id=%s "
+        "AND environment_id=%s FOR SHARE",
+        key,
+    ).fetchone()
+    require(row is not None and row["mutation_seal"] is None)
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -135,23 +146,27 @@ class _ConfigurationDatabase:
         self._local()
         require(self._opened_connection.pgconn.ssl_in_use)
 
-    async def _observe(self):
+    async def _refresh(self):
         self._local()
         # External refresh cannot execute while the SQL transaction holds locks.
         await self._lineage.readback()
         await self._lineage.journal.threaded(self._lineage.completed)
         self._local()
+
+    async def _observe(self):
+        await self._refresh()
         result = await asyncio.to_thread(self._transaction)
         self._local()
         return result
 
-    def _transaction(self):
+    @contextmanager
+    def _original_transaction(self):
         self._local()
         connection = self._opened_connection
         payload = validate_payload(strict_json(self._lineage.payload_raw))
         started = monotonic()
         with connection.transaction():
-            # FOR UPDATE requires a normal transaction; fixed SELECTs change no rows.
+            # Row locking requires a normal transaction; the prologue changes no rows.
             _bounds(connection)
             _owner(connection, payload["binding"])
             self._local()
@@ -165,10 +180,16 @@ class _ConfigurationDatabase:
             self._local()
             with connection.cursor(row_factory=dict_row) as cursor:
                 require(_pair(cursor, payload) == "present")
-                require_mutable(cursor, key)
+                _require_unsealed(cursor, key)
+            self._local()
+            yield connection
             self._local()
             require(monotonic() - started < 10)
         self._local()
+
+    def _transaction(self):
+        with self._original_transaction():
+            payload = validate_payload(strict_json(self._lineage.payload_raw))
         return ConfigurationDatabaseObservation(
             "present", payload["origin"]["operation_id"], pq.__impl__, pq.version()
         )
@@ -194,10 +215,45 @@ class _ConfigurationDatabase:
             self._busy = False
 
     async def observe(self):
+        return await self._invoke(self._observe)
+
+    async def import_configuration(
+        self,
+        *,
+        operation_id,
+        review_evidence_id,
+        evidence_artifact_id,
+        original,
+        model_profile_id,
+        expected_prior_generation,
+        coordination_owner,
+    ):
+        """Import inert desired state through this actual original connection."""
+        from .configuration_publication import _import_revision
+
+        async def operation():
+            return await _import_revision(
+                self,
+                operation_id=operation_id,
+                review_evidence_id=review_evidence_id,
+                evidence_artifact_id=evidence_artifact_id,
+                original=original,
+                model_profile_id=model_profile_id,
+                expected_prior_generation=expected_prior_generation,
+                coordination_owner=coordination_owner,
+                cancel_event=self._cancel,
+            )
+
+        return await self._invoke(operation)
+
+    async def _invoke(self, operation):
+        from .configuration_inputs import PublicationError
+
         try:
-            return await self._run(self._observe)
+            return await self._run(operation)
         except (
             asyncio.CancelledError,
+            PublicationError,
             InstallationDatabaseCleanupPending,
             InstallationJournalCleanupPending,
             *_CUSTODY,
@@ -319,7 +375,7 @@ async def original_configuration_database(
     cancel_event,
     expires_at,
 ):
-    """Own a finite original connection. No initialization, import or arbitrary SQL."""
+    """Own a finite original connection; no initialization or arbitrary SQL."""
     borrowed = _borrow_original_custody(
         environment_root=environment_root,
         private_directory=private_directory,

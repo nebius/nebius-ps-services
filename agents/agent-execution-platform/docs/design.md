@@ -6783,7 +6783,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=60 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=62 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -7981,12 +7981,12 @@ existing binary libpq18, verify-full TLS, SCRAM and required channel-binding
 policy. No caller connection, alternate target, arbitrary SQL callback or
 serialized observation can replace that construction.
 
-Expose only a fixed bounded observation on the live private owner. The same
+Expose a fixed bounded observation on the live private owner. The same
 connection verifies the migration identity, complete current schema provenance
 and postconditions, exact original platform/pin pair and recovery generation,
 and an unset mutation seal under its platform-row lock. Preserve the lock order:
 schema guard, schema verification, platform guard, exact pair and platform row;
-a future C10 transaction acquires its deployment lifecycle guard afterwards.
+the desired importer below acquires its deployment lifecycle guard afterwards.
 The observation changes no persistent rows. Its locks can affect contention and
 are not non-intervening evidence for a concurrent trial.
 
@@ -8009,8 +8009,8 @@ establish the connection prerequisite only: desired import, project draft CRUD,
 configuration publication, runtime qualification and whole-slice acceptance
 remain separate obligations.
 
-The private connection owner is implemented. Six affected unit modules pass the
-same 224 ordered cases from source and an ordinary sdist-built wheel, with
+The preceding connection-only component was qualified with six affected unit
+modules passing the same 224 ordered cases from source and an ordinary sdist-built wheel, with
 672 successful phases per mode, 188 checked import origins, 95 stable dependency
 identities and 1,413 unchanged guarded inputs. All 405 shipped application files
 match source apart from the exact generated version attribution. Unit mechanics
@@ -8033,6 +8033,86 @@ four runs, 2,651 resource checks pass and protected fixture credential files are
 removed. These are bounded local controlled-peer results; remote repository,
 cloud installation, desired import, execution, allocation and whole-slice
 qualification remain separate. FEAT-017 stays ready/unassessed.
+
+#### Original-owned desired configuration import
+
+Compose the private C10 desired importer as one fixed operation on the live
+original configuration database owner. Replace the caller-connection import
+path; do not retain a compatibility overload or use a separate successful
+observation as permission. Both the initial replay/head lookup and final import
+transaction use the actual captured connection, schema and original platform/pin
+checks, and unsealed platform row before the deployment lifecycle guard.
+The platform row uses `FOR SHARE`: it blocks seal and platform changes while
+remaining compatible with historical lifecycle-first C10 readers. Import never
+updates the platform row. An exclusive row lock here creates a lock-order cycle
+with those historical readers. Original custody, cancellation and deadlines
+remain active through every wait, transaction and concrete worker cleanup.
+
+Join candidate deployment, environment and configuration repository identity to
+the authenticated original installation. Initial generation 1 matches its
+retained reviewed configuration and release. Subsequent imports retain verified
+prior-commit ancestry and desired-generation CAS. Preserve exact operation replay
+and changed-request refusal, monotonically increasing fence, original recovery
+generation equality and atomic import/head publication. Every new import verifies
+the complete signed configuration/reference/release closure and independently
+approved review before effects; retained loader bytes omit reader credentials.
+
+The real coordinator must have acquired its Namespace, Lease and attempt receipt.
+Refresh those actual objects and join original target origin, CA and namespace UID
+with the reviewed candidate scope, operation and relevant configuration digests.
+A constructed lease or coordinator type alone cannot supply this join. External
+review, signature, release and coordination I/O occurs outside SQL locks; refresh
+original lineage before each SQL phase, then check captured local custody and
+lease lifetime after waits and immediately before commit. Observation of external
+state remains sampled and does not claim an atomic Kubernetes/SQL transaction.
+
+An imported policy digest identifies authenticated desired content. It is not a
+current effective allocation generation or permission to spend. Until the genuine
+revisioned allocation owner is composed, explicit current-policy guards reject
+new grant issuance, execution/reservation dispatch and activation, including
+retained-grant replay as new authority. Historical completion and reconciliation
+remain available without creating dispatch permission. Model qualification stops
+implicitly importing from its independent SQL connection and consumes an already
+imported desired state; this change must not open its missing allocation boundary.
+
+Qualification requires a product-created original installation, genuine signed
+candidate/review and actual acquired coordination on the same controlled target,
+followed by independent desired import/head readback. Verify replay, conflicts,
+wrong scope or original lineage, seals, stale leases/fences, ancestry, cancellation
+and expiry. Confirm active generation remains absent and no grant, budget or
+reservation row is created by desired import. Fixture setup and explicit faults
+remain separate from product-owned transitions; no positive desired state or
+lease is seeded. Local source/installed-package and controlled-peer proof remains
+separate from cloud, remote repository, spending, cutover and whole-slice acceptance.
+
+The desired-import component is implemented. Seven selected unit modules pass the
+same 264 ordered cases from source and an ordinary sdist-built wheel, with 792
+successful phases per mode, 122 checked import origins, 95 stable dependency
+identities and 1,416 unchanged guarded inputs. All 405 installed application files
+match the verified wheel; source differs only in generated version attribution.
+Six PostgreSQL storage cases separately verify relational controls and explicit
+allocation refusal without claiming genuine qualification from seeded history.
+
+An actual signed original-installation source trial establishes initial import
+and exact replay with no activation or spending rows. A two-connection trial
+then reproduces the exclusive platform-row/lifecycle conflict; the shared-lock
+repair lets the same interleaving finish. The final ordinary installed wheel
+repeats initial import and exact replay with all 146 application module origins
+and bytes independently checked. A genuinely product-sealed installation remains
+refused after the shared-lock change.
+
+Fresh original-backed fault trials reject a foreign repository selector, a
+foreign coordination operation and an unacquired coordinator without desired
+state changes. Final-write cancellation releases the fixture blocker while the
+actual SQL query is younger than one second, before its two-second lock timeout;
+the resumed operation rolls back both import and head and joins its worker.
+This supersedes the earlier timeout-held cancellation trial as causal evidence.
+Independent persistent-state and PostgreSQL backend PID/start-time observations
+precede fixture cleanup; exact process, listener, container, volume and directory
+absence and protected credential-file removal are verified afterward. These are
+local controlled-peer and package results. Allocation publication, current
+project-draft composition, execution, activation, cloud/remote qualification and
+whole-slice acceptance remain open; FEAT-017 remains ready/unassessed.
 
 #### Original local binding-key custody
 

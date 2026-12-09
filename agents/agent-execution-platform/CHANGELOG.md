@@ -2,11 +2,17 @@
 
 ## [Unreleased]
 
+- Import desired configuration through the live original database owner with
+  authenticated signed inputs, reviewed ancestry and actual acquired coordination.
+  Bind initial generation to the retained installation and atomically update import
+  and desired head. Keep current allocation, spending and activation closed;
+  model qualification consumes existing desired state without importing implicitly.
+
 - Own a finite configuration database connection from authenticated original
   installation custody. Verify actual migration identity, complete schema and
   original platform/pin correspondence with an unset mutation seal; retain
   credentials and witnesses until owned connection cleanup is confirmed.
-  Fixed observations grant no import authority; C10 import remains unavailable.
+  Fixed observations grant no import authority.
 
 - Accept packaged support-instruction Markdown during migration-wheel inspection
   using the existing exact path grammar and resource limits, while retaining
