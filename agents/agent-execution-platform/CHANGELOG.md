@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Authenticate selected support tools' exact input/output schema bytes against
+  signed release declarations. Validate canonical JSON and closed offline schema
+  references with bounded content, shared-artifact accounting and cancellation;
+  retain every consuming edge without granting tool or runtime authority.
+
 - Preserve the recovered 190-slice delivery graph and reconcile current design
   documents, obligation catalogs and component evidence in an auditable map.
   Validate every document and structural-unit inventory, current ownership and

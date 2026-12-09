@@ -562,6 +562,13 @@ Empty tool subsets are valid and still require an eligible model profile; core-r
 ceilings remain unchecked. These declarations grant no runtime access or tool
 availability and do not establish filesystem containment or artifact contents.
 
+The successor `verify_configuration_support_tool_schemas` accepts the exact
+selected input/output schema bytes, verifies their signed artifact digests and
+checks canonical JSON against the existing closed offline Draft 2020-12 profile.
+It preserves shared artifacts and every consuming tool reference. The added
+schema-content stage performs no retrieval or schema execution; metadata
+payloads, tool availability and runtime admission remain separate.
+
 The [skill requirement verifier](docs/development/configuration-support-skill-requirements.md)
 joins each selected support role's mandatory dependency closure to signed typed
 skill declarations. Required tools must fit that role's actual selected profiles;

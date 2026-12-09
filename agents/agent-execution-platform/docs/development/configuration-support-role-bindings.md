@@ -150,6 +150,58 @@ bounded loops and before publication, and is never translated into validation
 failure. The existing observations remain immutable and runtime qualification
 remains false.
 
+## Selected schema content
+
+`configuration_artifacts.verify_configuration_support_tool_schemas` is the
+original-input successor for input/output schema payloads. It accepts all
+support-role verifier arguments plus the required keyword-only
+`raw_tool_schema_bytes_by_artifact_id`. The concrete dictionary is detached before
+the original verifier runs exactly once. Both signature chains and every earlier
+role, workspace, tool-artifact and model check retain their precedence over new
+content validation. Invalid byte-map shape fails before authentication.
+
+The key set must equal the distinct selected input/output artifact IDs exactly.
+Shared schemas are checked once; every tool/field reference is retained separately.
+Empty, core-only and zero-tool selections require an empty map. Model-metadata
+references do not add payloads. Their content interpretation remains separate.
+
+Each schema must match its signed raw SHA256, parse as strict canonical JSON and
+pass the existing configuration model-artifact owner's closed offline Draft
+2020-12 profile. The root is an object; nested boolean schemas are allowed.
+All schema nodes and references are checked, including unused definitions.
+References must resolve to schema nodes in the same document. External references,
+IDs, anchors, dynamic references, unknown keywords and containment/reference
+cycles are rejected. Annotation values remain data; this does not validate tool
+instances, enforce formats or qualify an execution route.
+
+Inputs are bounded to 200 entries, 1 MiB each and 16 MiB total. IDs are concrete
+nonempty UTF8 strings of at most 512 characters without NUL. Existing strict JSON
+parsing enforces depth 32, with the root at zero, and 100,000 nodes per payload
+before canonicalization. The new stage additionally limits total inspected JSON
+nodes to 100,000 across distinct artifact IDs before schema inspection. The
+authenticated manifest's separate 200-artifact ceiling includes other carriers;
+the byte-map limit does not promise 200 selected schemas fit every configuration.
+
+The immutable result retains the original role-binding result, sorted schema
+observations with exact bytes and hashes, all sorted input/output consuming
+references and the aggregate node count. Records suppress content representations
+and fix `qualified_for_runtime=False` without a constructor override. Static
+errors use the `configuration_support_tool_schemas_` prefix. Cancellation is
+cooperative around bounded synchronous parsing/schema checks and within loops.
+The added stage opens no resources, reloads no schemas, fetches nothing and
+executes no schema content. It does not establish complete dependency closure,
+core-role ceilings, current grants, provider availability or activation.
+
+Local qualification exercised this successor and its role-binding predecessor
+with 661 identical ordered cases in fresh locked source and ordinary noneditable
+wheel environments. Each recorded 1,983 passed setup/call/teardown outcomes, no
+skips or expected failures, stable input bytes and 95 installed distribution
+records, and checked origins for all 31 loaded package modules. Both original
+native signatures and correctly signed negative cases were exercised. The wheel
+was rebuilt from its sdist, with all 395 shipped package files checked against
+the reviewed inputs; only the exact generated version commit-attribution field
+differed. This is component evidence, not tool execution or runtime qualification.
+
 ## Bounds and validation
 
 The component accepts at most 30 selected roles, 30 requested profiles per role,

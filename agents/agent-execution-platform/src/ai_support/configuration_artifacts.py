@@ -75,6 +75,11 @@ from ai_support.configuration_support_skill_requirements import (
     _snapshot_support_skill_registry,
     _SupportSkillRequirements,
 )
+from ai_support.configuration_support_tool_schemas import (
+    _check_support_tool_schemas,
+    _snapshot_support_tool_schemas,
+    _SupportToolSchemas,
+)
 from ai_support.configuration_workload_identity import (
     WorkloadIdentityDeclarations,
     _check_workload_identity_artifacts,
@@ -159,6 +164,15 @@ class VerifiedConfigurationSupportRoleBindings:
 
     instructions: VerifiedConfigurationSupportInstructionSources
     support_role_bindings: _SupportRoleBindings
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class VerifiedConfigurationSupportToolSchemas:
+    """Authenticated selected schema content, never tool or runtime admission."""
+
+    bindings: VerifiedConfigurationSupportRoleBindings
+    support_tool_schemas: _SupportToolSchemas
     qualified_for_runtime: bool = dataclass_field(default=False, init=False)
 
 
@@ -772,6 +786,72 @@ def verify_configuration_support_role_bindings(
     )
     _protected_key.check_cancelled(cancel_event)
     return VerifiedConfigurationSupportRoleBindings(instructions, bindings)
+
+
+def verify_configuration_support_tool_schemas(
+    *,
+    raw_tool_schema_bytes_by_artifact_id: dict[str, bytes],
+    raw_support_instruction_sources_by_path: dict[str, bytes],
+    raw_agent_catalog_sources_by_path: dict[str, bytes],
+    raw_registry: bytes,
+    artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
+    raw_permission_catalog: bytes,
+    raw_tenant_budget_policy: bytes,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+) -> VerifiedConfigurationSupportToolSchemas:
+    """Verify selected input/output schemas after the original role-binding path."""
+    artifacts = _snapshot_support_tool_schemas(raw_tool_schema_bytes_by_artifact_id, cancel_event)
+    bindings = verify_configuration_support_role_bindings(
+        raw_support_instruction_sources_by_path=raw_support_instruction_sources_by_path,
+        raw_agent_catalog_sources_by_path=raw_agent_catalog_sources_by_path,
+        raw_registry=raw_registry,
+        artifact_bytes_by_id=artifact_bytes_by_id,
+        workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
+        raw_permission_catalog=raw_permission_catalog,
+        raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_revision=raw_revision,
+        raw_payload=raw_payload,
+        configuration_trust_policy=configuration_trust_policy,
+        configuration_signer_identity=configuration_signer_identity,
+        configuration_public_key_pem=configuration_public_key_pem,
+        configuration_bundle_bytes=configuration_bundle_bytes,
+        expected_repository_binding_id=expected_repository_binding_id,
+        expected_environment_id=expected_environment_id,
+        expected_deployment_id=expected_deployment_id,
+        raw_manifest=raw_manifest,
+        release_signature=release_signature,
+        release_trust_policy=release_trust_policy,
+        release_public_key_pem=release_public_key_pem,
+        release_bundle_bytes=release_bundle_bytes,
+        packaging_catalog_bytes=packaging_catalog_bytes,
+        deployment_catalog_bytes=deployment_catalog_bytes,
+        cosign_executable=cosign_executable,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    schemas = _check_support_tool_schemas(
+        artifacts=artifacts, bindings=bindings.support_role_bindings, cancel_event=cancel_event
+    )
+    _protected_key.check_cancelled(cancel_event)
+    return VerifiedConfigurationSupportToolSchemas(bindings, schemas)
 
 
 def verify_configuration_support_skill_requirements(

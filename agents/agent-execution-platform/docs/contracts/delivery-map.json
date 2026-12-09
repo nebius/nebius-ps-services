@@ -18356,7 +18356,7 @@
         "source": "docs/design.md"
       },
       "FEAT-026": {
-        "definition_sha256": "6d9eea6debc81cbce13915d03d5971b4153d101c9a31a9d39cc910df2bc47e86",
+        "definition_sha256": "13655202801ef2c537e68ea3e698b95f251541eec559d3596a1e0dc0b05b582d",
         "first_packages": [],
         "locator": "#feat-026-packaging-configuration-and-deployment",
         "original_definition_relation": "no-retained-direct-definition",
@@ -117991,7 +117991,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "bf12a669bb2509cfc31ea61c3900c8d22f27d137e3901ea8bfaa711d3c8e14e0",
+      "sha256": "19e4323c77d1cfa6fbbda311f0287b8b8ede008e0270944cf139cf63d3240a92",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118003,8 +118003,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3211,
-      "unit_manifest_sha256": "b60fd5e6d58b88d88396d09edc0464932b9efdcc3209aa95e81d81141a77e37b"
+      "unit_count": 3217,
+      "unit_manifest_sha256": "932dd67bcf002cefa0970a2bbf53e83dd93b825d555e4312fed76edf5f02a513"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -118873,10 +118873,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "140a83329c116b4cdec9d84260a3548979521327d1c9e42878f61a6a6a23c954",
+      "sha256": "682c1acfcda72d77a801378edd64baa633431c44963e0f46795892c6e098a368",
       "slices": [],
-      "unit_count": 43,
-      "unit_manifest_sha256": "ec2cb82424aa11c2abb20265ee507b63f2e6590a5467c380cca39975167df2d1"
+      "unit_count": 50,
+      "unit_manifest_sha256": "52b371bb4aeb6166e86e3ae3736931eb0e4f79ec210edd8875c5ff93beccf692"
     },
     "docs/development/configuration-support-skill-archives.md": {
       "authority": "mixed",
@@ -122806,7 +122806,7 @@
       "requirements": 46
     },
     "documents": 635,
-    "frozen_structural_units": 737290,
+    "frozen_structural_units": 737303,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -122845,7 +122845,7 @@
       "system-architecture": 1
     },
     "unit_routed_documents": 174,
-    "unit_routed_structural_units": 119142,
+    "unit_routed_structural_units": 119149,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -362886,9 +362886,27 @@
             "REQ-026"
           ],
           "selector": "#local-qualification/block-7"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-007",
+            "FEAT-026"
+          ],
+          "gap": "unit-d79697bb8827a4b4",
+          "gates": [],
+          "packages": [],
+          "rationale": "Selected schema-content implementation and exact scope limits; no runtime or full-slice acceptance is awarded.",
+          "requirements": [
+            "REQ-007",
+            "REQ-026"
+          ],
+          "selector": "#selected-schema-content/"
         }
       ],
-      "source_sha256": "140a83329c116b4cdec9d84260a3548979521327d1c9e42878f61a6a6a23c954"
+      "source_sha256": "682c1acfcda72d77a801378edd64baa633431c44963e0f46795892c6e098a368"
     },
     "docs/development/configuration-support-skill-content.md": {
       "routes": [

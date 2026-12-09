@@ -13401,6 +13401,59 @@ role membership in authenticated model profiles; current grants, provider
 availability and runtime activation remain separate. Broader FEAT-026 delivery
 remains unassessed and the full-slice count is unchanged.
 
+#### Selected support tools — authenticated schema content
+
+Add an original-input successor of support-role binding verification with one
+required keyword-only raw_tool_schema_bytes_by_artifact_id map. Snapshot the
+concrete dictionary before invoking the predecessor exactly once. Accept at most
+200 entries, each nonempty concrete bytes of at most 1 MiB, and at most 16 MiB in
+total. Exact artifact IDs are nonempty UTF8 strings of at most 512 characters
+without NUL. Reject custom containers, mutable buffers and byte subclasses.
+Snapshot validation precedes authentication; semantic content checks follow all
+predecessor signature, role, tool, artifact, workspace and model checks.
+
+Derive the exact required artifact union from retained selected tool input_schema
+and output_schema references. Require schema/blob declarations with consistent
+lowercase SHA256 digests and retain every tool/field consuming edge. Validate each
+distinct artifact once; shared input/output schemas and shared tools are valid.
+Require the supplied key set to match exactly, including an empty map for empty,
+core-only or zero-tool selections. Model-metadata references add no payloads.
+
+Each payload must match its signed raw digest, parse as strict canonical JSON,
+and use the existing configuration model-artifact owner's closed offline Draft
+2020-12 profile: object root, nested boolean schemas, local resolved schema-node
+references, no external retrieval, IDs, anchors, dynamic references, unknown
+keywords or containment/reference cycles. Validate all schema nodes, including
+unused definitions. Apply a 100,000-node aggregate JSON budget across unique
+artifacts before schema inspection. Reuse strict_json with its per-payload
+100,000-node and depth-32 bounds before canonicalization; the root is at zero.
+
+Retain exact bytes, digests, sorted artifact observations and sorted consumer
+edges in frozen slotted records with suppressed representations and runtime
+qualification fixed to false without a constructor override. Reuse the unchanged
+predecessor result. The new checker performs no resource/schema reads, retrieval,
+execution or instance validation. Schema validity does not establish tool route
+availability, permissions, response conformance or complete dependency closure.
+Cancellation remains cooperative around bounded parsing/schema calls and within
+loops, and is never translated to a validation failure. Errors expose static
+reason codes only. No compatibility alias or alternate authority input is added.
+
+Verify exact/shared unions, authenticated content and identity mismatch, signed
+semantic negatives, canonicalization, local/external/dangling/cyclic references,
+empty/core/zero-tool choices, bounds, cancellation, prior-error precedence and
+single predecessor forwarding with original signatures. Qualify fresh locked
+source and a noneditable wheel rebuilt from its sdist using the same selected
+tests and checked import origins. Local qualification passed the same 661 ordered
+cases in fresh locked source and ordinary wheel environments, with 1,983 passed
+setup/call/teardown outcomes in each, no skips or expected failures, and checked
+origins for all 31 loaded package modules. Input bytes and the 95 installed
+distribution records remained stable. The ordinary wheel was built through its
+sdist; all 395 shipped package files matched the reviewed inputs except the
+precisely verified generated version commit-attribution field. Both original
+native signatures and correctly signed negative cases were exercised. This
+qualifies this content boundary only; broader FEAT-026 delivery and the original
+full-slice count remain unchanged.
+
 #### Selected support skills — mandatory tool requirements
 
 Add a bounded original-input verifier after selected support-role binding
