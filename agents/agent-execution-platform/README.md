@@ -660,6 +660,8 @@ The [allocation conservation projection](docs/development/budget-conservation.md
 checks shared global ceilings and declared retained liabilities across tenants.
 One policy revision preserves all charges and refuses unsupported domain reductions.
 Its immutable proposal grants no current allocation or spending authority.
+The retained C10 ledger selects token, call and cost ceilings independently from
+the application-domain allocations; its current-policy gate remains closed.
 
 The [runtime-content compiler](docs/development/runtime-content-templates.md)
 renders a fixed C-21 template with explicit image and resource bindings. Its 208

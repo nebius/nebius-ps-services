@@ -80,7 +80,11 @@ before grant issuance. Supplied fixture expectations are not observations.
 
 `issue_verification` currently refuses without a genuine current allocation
 producer, before grant replay or budget debit. Its retained accounting path uses
-a stable tenant/window ledger under signed caps. A policy revision does not create
+a stable tenant/window ledger under signed application-domain caps, selecting
+`tokens`, `tool_calls` and `cost_microunits` independently. Each reservation
+charges one call; a zero call allocation therefore refuses issuance even when
+token and cost capacity remain. This is a conservative reservation charge, not
+an observed tool invocation or tool capability. A policy revision does not create
 a fresh ledger. A reservation
 shares that same deployment/tenant/window capacity across environments. It
 names one original request, and `claim_verification_send` commits the sole

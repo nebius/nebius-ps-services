@@ -599,6 +599,15 @@ def _budget_identity(policy, environment):
     )
 
 
+def _application_budget_caps(policy):
+    """Read independently allocated ceilings in the protected ledger's order."""
+    limits = {
+        row["dimension"]: integer(row["domain_allocations"]["application_db"], 0)
+        for row in policy["dimensions"]
+    }
+    return limits["tokens"], limits["tool_calls"], limits["cost_microunits"]
+
+
 def _debit_budget(connection, *, deployment_id, root_ledger, policy_sha256, caps, amount, cost):
     """One tenant/window ledger is shared by all environments of this deployment."""
     connection.execute(
@@ -741,12 +750,8 @@ async def issue_verification(
         require(
             policy["deployment_id"] == deployment_id and policy["tenant_id"] == plan["tenant_id"]
         )
-        limits = {
-            row["dimension"]: integer(row["domain_allocations"]["application_db"], 0)
-            for row in policy["dimensions"]
-        }
         root_ledger = _budget_identity(policy, environment_id)
-        caps = (limits["tokens"], limits["tokens"], limits["cost_microunits"])
+        caps = _application_budget_caps(policy)
         amount, cost = plan["budget"]["max_tokens"], plan["budget"]["max_cost_microunits"]
         check_cancellation(cancel_event)
         _debit_budget(

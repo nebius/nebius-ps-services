@@ -19,7 +19,10 @@ This is arithmetic over supplied state, not authoritative allocation publication
 The global ceiling producer, complete current-accounting reader, durable current
 head and transfer acknowledgments remain unfinished. Existing C10 and physical
 occupancy charges are not converted or reset; configuration issuance, dispatch
-and activation remain closed. No TEN-08 or whole-slice acceptance is awarded.
+and activation remain closed. The retained C10 cap mapping now selects its
+application-domain `tool_calls` ceiling independently from tokens and cost;
+this correction does not enable issuance or qualify current allocation.
+No TEN-08 or whole-slice acceptance is awarded.
 
 ## Original-owned desired import — 2026-12-09
 

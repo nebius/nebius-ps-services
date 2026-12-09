@@ -544,6 +544,40 @@ def test_imported_policy_content_cannot_issue_current_allocation(monkeypatch):
         owner._ATTEMPTS.discard(attempt)
 
 
+@pytest.mark.parametrize("max_calls", [0, 1, 2])
+def test_application_call_allocation_exhausts_with_token_and_cost_headroom(max_calls):
+    db = Ledger()
+    policy = {
+        "deployment_id": "d",
+        "tenant_id": "t",
+        "policy_id": "p",
+        "window_id": "w",
+        "dimensions": [
+            {"dimension": name, "domain_allocations": {"application_db": cap}}
+            for name, cap in (("cost_microunits", 20), ("tool_calls", max_calls), ("tokens", 100))
+        ],
+    }
+    caps = owner._application_budget_caps(policy)
+    root = owner._budget_identity(policy, "environment")
+    debit = dict(
+        deployment_id="d",
+        root_ledger=root,
+        policy_sha256="a" * 64,
+        caps=caps,
+        amount=5,
+        cost=1,
+    )
+    for _ in range(max_calls):
+        owner._debit_budget(db, **debit)
+    with pytest.raises(ValueError, match="configuration_budget_exhausted"):
+        owner._debit_budget(db, **debit)
+    row = db.rows[("d", root)]
+    assert row[1:4] == [100, max_calls, 20]
+    assert row[4:] == [5 * max_calls, max_calls, max_calls]
+    assert row[4] + debit["amount"] < row[1]
+    assert row[6] + debit["cost"] < row[3]
+
+
 def test_environments_share_one_finite_root_ledger_without_refill():
     db = Ledger()
     policy = {"deployment_id": "d", "tenant_id": "t", "policy_id": "p", "window_id": "w"}

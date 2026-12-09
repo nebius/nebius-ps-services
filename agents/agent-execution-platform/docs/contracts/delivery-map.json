@@ -118904,10 +118904,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "dd34dac7a82b83027ae5a831aa368348e11dd8723955415aa23d6b4cead07ec2",
+      "sha256": "59cafbbdb0e9b4d51ccc5cea646f5749a8e5f8b7bc098dff93f7777f7d88165a",
       "slices": [],
       "unit_count": 27,
-      "unit_manifest_sha256": "6127cd15d96c6502ede77cc463f2e26922fcf323595129eb1b5ef31f1006572f"
+      "unit_manifest_sha256": "a849387b6b3f312f0bef531e029c18ec85ec0be197d817efd589d97b61f486c1"
     },
     "docs/development/configuration-references.md": {
       "authority": "mixed",
@@ -119283,10 +119283,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "d76fda39d9a65f6352befa9c58ee7b5d1004bbed99eeef4eeea9feccb897bd7a",
+      "sha256": "614dc20cee937b62333e31107e35ec623b590bef3979f6c7a7935a80784c2b78",
       "slices": [],
       "unit_count": 174,
-      "unit_manifest_sha256": "133584752f5ab434a72f7d281320f01268cfbba44456d19f025b3764bac834c3"
+      "unit_manifest_sha256": "fc017073553d5fc6ccd7436307bd06c68154e64687a36e74bd77c19aa5434712"
     },
     "docs/development/custom-access-roles.md": {
       "authority": "mixed",
@@ -362451,7 +362451,7 @@
           "selector": "#original-inputs-and-current-state/block-6"
         }
       ],
-      "source_sha256": "dd34dac7a82b83027ae5a831aa368348e11dd8723955415aa23d6b4cead07ec2"
+      "source_sha256": "59cafbbdb0e9b4d51ccc5cea646f5749a8e5f8b7bc098dff93f7777f7d88165a"
     },
     "docs/development/configuration-review-evidence.md": {
       "routes": [

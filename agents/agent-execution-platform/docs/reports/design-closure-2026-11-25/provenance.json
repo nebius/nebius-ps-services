@@ -1430,7 +1430,7 @@
     {
       "active": "contracts/delivery-map.json",
       "origin": "Current delivery accounting and validation; historical planning and runtime acceptance remain distinct.",
-      "active_sha256": "c9f805904b6129745d4a412249bd23101b352cdf889a3bd4a87cf31c4ea31875"
+      "active_sha256": "ec38232872c0107d8a7b0ac0bf35ebf626f24c5a1160c1279a1e11abe926991b"
     },
     {
       "active": "contracts/schemas/delivery-map.schema.json",

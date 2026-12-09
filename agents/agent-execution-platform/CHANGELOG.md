@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Correct the retained C10 verification ledger's call ceiling to use the signed
+  `tool_calls` application allocation instead of the token allocation. Zero call
+  capacity refuses a reservation even with remaining token and cost capacity.
+  Current allocation, issuance, dispatch and activation remain unavailable.
+
 - Require private `GlobalBudgetCapacityPolicy` bytes and their signed configuration
   digest. Join deployment and window with the selected tenant policy, bound all
   six exact integer ceilings, refuse tenant limits above those ceilings and exact
