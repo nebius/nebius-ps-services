@@ -1911,7 +1911,11 @@
           "CredentialConnection-disconnected-never-enrolled-nebius-federated-oidc-v1",
           "CredentialConnection-disconnected-never-enrolled-nebius-federated-oidc-v1-reject-binding",
           "CredentialConnection-disconnected-never-enrolled-nebius-compute-metadata-v1",
-          "CredentialConnection-disconnected-never-enrolled-nebius-compute-metadata-v1-reject-binding"
+          "CredentialConnection-disconnected-never-enrolled-nebius-compute-metadata-v1-reject-binding",
+          "GlobalBudgetCapacityPolicy-valid",
+          "GlobalBudgetCapacityPolicy-missing-dimension-invalid",
+          "GlobalBudgetCapacityPolicy-negative-limit-invalid",
+          "GlobalBudgetCapacityPolicy-unknown-identity-invalid"
         ]
       },
       "/http_fixtures": {

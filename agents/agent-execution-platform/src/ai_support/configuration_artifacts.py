@@ -27,7 +27,9 @@ from ai_support.configuration_agent_catalog_sources import (
     _snapshot_agent_catalog_inputs,
 )
 from ai_support.configuration_budget_artifacts import (
+    _check_global_budget_policy,
     _check_tenant_budget_policy,
+    _GlobalBudgetPolicyContent,
     _TenantBudgetPolicyContent,
 )
 from ai_support.configuration_core_role_dependencies import (
@@ -151,6 +153,7 @@ class VerifiedConfigurationReferences:
     model_artifacts: ConfigurationModelArtifacts
     human_permission_catalog: _HumanPermissionCatalog
     tenant_budget_policy: _TenantBudgetPolicyContent
+    global_budget_policy: _GlobalBudgetPolicyContent
     workload_identity: WorkloadIdentityDeclarations
     qualified_for_runtime: bool = False
 
@@ -554,6 +557,7 @@ def verify_configuration_references(
     workload_identity_artifact_bytes_by_id: dict[str, bytes],
     raw_permission_catalog: bytes,
     raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
     raw_revision: bytes,
     raw_payload: bytes,
     configuration_trust_policy: object,
@@ -589,6 +593,7 @@ def verify_configuration_agent_catalog_sources(
     workload_identity_artifact_bytes_by_id: dict[str, bytes],
     raw_permission_catalog: bytes,
     raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
     raw_revision: bytes,
     raw_payload: bytes,
     configuration_trust_policy: object,
@@ -628,6 +633,7 @@ def verify_configuration_agent_catalog_sources(
         workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
         raw_permission_catalog=raw_permission_catalog,
         raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
         raw_revision=raw_revision,
         raw_payload=raw_payload,
         configuration_trust_policy=configuration_trust_policy,
@@ -668,6 +674,7 @@ def verify_configuration_core_role_dependencies(
     workload_identity_artifact_bytes_by_id: dict[str, bytes],
     raw_permission_catalog: bytes,
     raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
     raw_revision: bytes,
     raw_payload: bytes,
     configuration_trust_policy: object,
@@ -700,6 +707,7 @@ def verify_configuration_core_role_dependencies(
         workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
         raw_permission_catalog=raw_permission_catalog,
         raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
         raw_revision=raw_revision,
         raw_payload=raw_payload,
         configuration_trust_policy=configuration_trust_policy,
@@ -742,6 +750,7 @@ def verify_configuration_support_instruction_sources(
     workload_identity_artifact_bytes_by_id: dict[str, bytes],
     raw_permission_catalog: bytes,
     raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
     raw_revision: bytes,
     raw_payload: bytes,
     configuration_trust_policy: object,
@@ -778,6 +787,7 @@ def verify_configuration_support_instruction_sources(
         workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
         raw_permission_catalog=raw_permission_catalog,
         raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
         raw_revision=raw_revision,
         raw_payload=raw_payload,
         configuration_trust_policy=configuration_trust_policy,
@@ -825,6 +835,7 @@ def verify_configuration_support_role_bindings(
     workload_identity_artifact_bytes_by_id: dict[str, bytes],
     raw_permission_catalog: bytes,
     raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
     raw_revision: bytes,
     raw_payload: bytes,
     configuration_trust_policy: object,
@@ -862,6 +873,7 @@ def verify_configuration_support_role_bindings(
         workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
         raw_permission_catalog=raw_permission_catalog,
         raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
         raw_revision=raw_revision,
         raw_payload=raw_payload,
         configuration_trust_policy=configuration_trust_policy,
@@ -903,6 +915,7 @@ def verify_configuration_mcp_schemas(
     workload_identity_artifact_bytes_by_id: dict[str, bytes],
     raw_permission_catalog: bytes,
     raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
     raw_revision: bytes,
     raw_payload: bytes,
     configuration_trust_policy: object,
@@ -932,6 +945,7 @@ def verify_configuration_mcp_schemas(
         workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
         raw_permission_catalog=raw_permission_catalog,
         raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
         raw_revision=raw_revision,
         raw_payload=raw_payload,
         configuration_trust_policy=configuration_trust_policy,
@@ -969,6 +983,7 @@ def verify_configuration_support_tool_schemas(
     workload_identity_artifact_bytes_by_id: dict[str, bytes],
     raw_permission_catalog: bytes,
     raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
     raw_revision: bytes,
     raw_payload: bytes,
     configuration_trust_policy: object,
@@ -1000,6 +1015,7 @@ def verify_configuration_support_tool_schemas(
         workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
         raw_permission_catalog=raw_permission_catalog,
         raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
         raw_revision=raw_revision,
         raw_payload=raw_payload,
         configuration_trust_policy=configuration_trust_policy,
@@ -1036,6 +1052,7 @@ def verify_configuration_support_skill_requirements(
     workload_identity_artifact_bytes_by_id: dict[str, bytes],
     raw_permission_catalog: bytes,
     raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
     raw_revision: bytes,
     raw_payload: bytes,
     configuration_trust_policy: object,
@@ -1070,6 +1087,7 @@ def verify_configuration_support_skill_requirements(
         workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
         raw_permission_catalog=raw_permission_catalog,
         raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
         raw_revision=raw_revision,
         raw_payload=raw_payload,
         configuration_trust_policy=configuration_trust_policy,
@@ -1111,6 +1129,7 @@ def verify_configuration_support_skill_artifact_references(
     workload_identity_artifact_bytes_by_id: dict[str, bytes],
     raw_permission_catalog: bytes,
     raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
     raw_revision: bytes,
     raw_payload: bytes,
     configuration_trust_policy: object,
@@ -1145,6 +1164,7 @@ def verify_configuration_support_skill_artifact_references(
         workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
         raw_permission_catalog=raw_permission_catalog,
         raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
         raw_revision=raw_revision,
         raw_payload=raw_payload,
         configuration_trust_policy=configuration_trust_policy,
@@ -1187,6 +1207,7 @@ def verify_configuration_support_skill_archives(
     workload_identity_artifact_bytes_by_id: dict[str, bytes],
     raw_permission_catalog: bytes,
     raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
     raw_revision: bytes,
     raw_payload: bytes,
     configuration_trust_policy: object,
@@ -1224,6 +1245,7 @@ def verify_configuration_support_skill_archives(
         workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
         raw_permission_catalog=raw_permission_catalog,
         raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
         raw_revision=raw_revision,
         raw_payload=raw_payload,
         configuration_trust_policy=configuration_trust_policy,
@@ -1266,6 +1288,7 @@ def verify_configuration_support_skill_content(
     workload_identity_artifact_bytes_by_id: dict[str, bytes],
     raw_permission_catalog: bytes,
     raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
     raw_revision: bytes,
     raw_payload: bytes,
     configuration_trust_policy: object,
@@ -1300,6 +1323,7 @@ def verify_configuration_support_skill_content(
         workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
         raw_permission_catalog=raw_permission_catalog,
         raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_global_budget_policy=raw_global_budget_policy,
         raw_revision=raw_revision,
         raw_payload=raw_payload,
         configuration_trust_policy=configuration_trust_policy,
@@ -1340,6 +1364,7 @@ def _verify_configuration_references(
     workload_identity_artifact_bytes_by_id: dict[str, bytes],
     raw_permission_catalog: bytes,
     raw_tenant_budget_policy: bytes,
+    raw_global_budget_policy: bytes,
     raw_revision: bytes,
     raw_payload: bytes,
     configuration_trust_policy: object,
@@ -1379,6 +1404,7 @@ def _verify_configuration_references(
             "workload_identity_artifact_bytes_by_id",
             "raw_permission_catalog",
             "raw_tenant_budget_policy",
+            "raw_global_budget_policy",
         }
     }
     if type(raw_registry) is not bytes or not 0 < len(raw_registry) <= _JSON_BYTES:
@@ -1393,6 +1419,11 @@ def _verify_configuration_references(
         or not 0 < len(raw_tenant_budget_policy) <= _JSON_BYTES
     ):
         raise ValueError("configuration_tenant_budget_bytes")
+    if (
+        type(raw_global_budget_policy) is not bytes
+        or not 0 < len(raw_global_budget_policy) <= _JSON_BYTES
+    ):
+        raise ValueError("configuration_global_budget_bytes")
     artifacts = _snapshot_model_artifacts(artifact_bytes_by_id)
     workload_artifacts = _snapshot_workload_artifacts(workload_identity_artifact_bytes_by_id)
     try:
@@ -1445,6 +1476,14 @@ def _verify_configuration_references(
         schema_snapshot=snapshot,
         expected_deployment_id=assembly.configuration.deployment_id,
     )
+    global_budget_policy = _check_global_budget_policy(
+        profile_bytes=assembly.profile_bytes,
+        raw_manifest=assembly.release.manifest.manifest_bytes,
+        raw_global_budget_policy=raw_global_budget_policy,
+        tenant_budget_policy=tenant_budget_policy,
+        schema_snapshot=snapshot,
+        expected_deployment_id=assembly.configuration.deployment_id,
+    )
     _protected_key.check_cancelled(cancel_event)
     return (
         VerifiedConfigurationReferences(
@@ -1453,6 +1492,7 @@ def _verify_configuration_references(
             model_artifacts,
             human_permission_catalog,
             tenant_budget_policy,
+            global_budget_policy,
             workload_identity,
         ),
         snapshot,

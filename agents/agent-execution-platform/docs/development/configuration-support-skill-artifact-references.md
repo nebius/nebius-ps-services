@@ -1,7 +1,7 @@
 # Selected skill artifact references and entrypoint hashes
 
 `configuration_artifacts.verify_configuration_support_skill_artifact_references`
-accepts the same 25 explicit keyword arguments as
+accepts the same 26 explicit keyword arguments as
 `verify_configuration_support_skill_requirements`. It captures concrete immutable
 registry bytes before invoking that verifier exactly once and retains the exact
 result. Both original signature chains and earlier content checks remain in

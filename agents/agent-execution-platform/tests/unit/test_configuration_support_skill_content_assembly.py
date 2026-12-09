@@ -648,12 +648,11 @@ def test_registry_capture_rejects_before_any_previous_owner(inputs, monkeypatch,
         "qualified_for_runtime",
     ],
 )
-def test_public_signature_retains_all26_original_arguments_and_has_no_authority_shortcut(
-    inputs, field
-):
+def test_public_signature_retains_original_arguments_and_has_no_authority_shortcut(inputs, field):
     actual = inspect.signature(facade.verify_configuration_support_skill_content)
     previous = inspect.signature(facade.verify_configuration_support_skill_archives)
-    assert actual.parameters == previous.parameters and len(actual.parameters) == 26
+    assert actual.parameters == previous.parameters and len(actual.parameters) == 27
+    assert actual.parameters["raw_global_budget_policy"].default is inspect.Parameter.empty
     assert all(row.kind is inspect.Parameter.KEYWORD_ONLY for row in actual.parameters.values())
     arguments = _unchecked_arguments(inputs, {})
     arguments.update(

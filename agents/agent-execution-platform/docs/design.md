@@ -11106,7 +11106,7 @@ adapter.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=114 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=116 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -12386,7 +12386,7 @@ reference integrity only, not complete configuration or runtime qualification.
 #### Selected MCP schema content
 
 The implemented verify_configuration_mcp_schemas is an original-input successor of the
-reference verifier, retaining its 23 explicit keyword-only arguments plus required
+reference verifier, retaining its 24 explicit keyword-only arguments plus required
 raw_mcp_schema_bytes_by_artifact_id. Detach the bounded concrete byte map before
 calling that predecessor exactly once. Content interpretation follows both
 original signatures and every predecessor check; retain its actual result.
@@ -13991,7 +13991,7 @@ full-slice count remain unchanged.
 #### Selected support skills — mandatory tool requirements
 
 Add a bounded original-input verifier after selected support-role binding
-verification. It accepts the same 25 explicit keyword arguments, captures
+verification. It accepts the same 26 explicit keyword arguments, captures
 concrete immutable nonempty registry bytes of at most 1 MiB before composition,
 and invokes the prior verifier exactly once with that same snapshot. Preserve
 both original signature chains and every earlier content check. Join the raw
@@ -14084,7 +14084,7 @@ broader FEAT-026 delivery stays unassessed.
 
 Add the original-input
 `verify_configuration_support_skill_artifact_references` facade after the
-selected skill-requirement verifier. Preserve its same 25 explicit keyword
+selected skill-requirement verifier. Preserve its same 26 explicit keyword
 arguments, capture concrete immutable registry bytes of at most 1 MiB before
 composition, and call the prior verifier exactly once. Retain its exact result
 and both original signature chains. The new checker uses the authenticated
@@ -14181,7 +14181,7 @@ is introduced. Broader FEAT-026 delivery remains unassessed.
 #### Selected skill archive content and membership
 
 Add `verify_configuration_support_skill_archives` after the selected artifact
-reference verifier. Preserve its existing 25 explicit arguments and add a
+reference verifier. Preserve its existing 26 explicit arguments and add a
 separate `raw_skill_bundle_bytes_by_artifact_id` map. The existing model-artifact
 map keeps its current meaning. Capture bounded immutable registry bytes and a
 detached concrete archive map before invoking the previous verifier exactly
@@ -14313,7 +14313,7 @@ and [zlib documentation](https://docs.python.org/3.13/library/zlib.html).
 #### Curated mandatory support-file content
 
 Add `verify_configuration_support_skill_content` after the selected archive
-verifier, preserving its 26 explicit keyword arguments. Capture bounded concrete
+verifier, preserving its 27 explicit keyword arguments. Capture bounded concrete
 registry bytes before invoking the previous verifier exactly once; that owner
 continues to capture archive inputs. Retain its exact result and both original
 signature chains. Preserve all 26 existing top-level facade function and class
@@ -14739,6 +14739,66 @@ independent resource cleanup checks. A private budget update succeeds with
 byte-identical public release bytes, key and signature; exact public digest
 exposure is refused. No current allocation, global capacity, spending or runtime
 authority follows. Broader FEAT-026 delivery remains unassessed.
+
+#### Private global-budget capacity content
+
+Require GlobalBudgetCapacityPolicy as one canonical private configuration object,
+selected by ProjectExecutionPolicy.global_budget_policy_digest. Its closed fields
+are authority_id, deployment_id, window_id, revision and global_limits. The limits
+contain exactly tokens, tool_calls, cost_microunits, execution_cpu_millicores,
+execution_memory_bytes and execution_pods. Revision is an exact integer in
+1..2^53-1; each ceiling is an exact integer in 0..2^53-1. Identity claims contain
+1..512 Unicode code points and no NUL. Require concrete immutable input bytes
+bounded to 1 MiB and validate with the facade's single captured schema.
+
+Authenticate the exact global digest through the signed private configuration,
+then join its deployment to the independently authenticated desired revision.
+Join the selected tenant policy to that same deployment and window, and require
+each tenant limit to fit its corresponding declared global ceiling. Tenant and
+global revisions are independent. Do not introduce a second policy identifier
+that competes with the claimed authority/window lineage. No public artifact may
+carry the exact private global-policy digest; keep independent public release
+signature/reference checks and the exact-exposure limitation from tenant checks.
+
+Authority and window remain authenticated claims, not proof of unique global
+ownership, active accounting, current allocation or a time interval. Execution
+resource ceilings declare permitted occupancy during the window; a new document,
+revision, environment or window cannot create another physical pool or release
+held/unknown resources. All-tenant conservation, actual source uniqueness,
+authoritative window transitions and complete accounting remain protected
+publication prerequisites. Keep issuance, dispatch and activation unavailable
+until their existing owners establish those facts.
+
+Carry required raw_global_budget_policy bytes through every configuration facade,
+installation original-input capture/digest, configuration original-input capture,
+closed loader transport and desired-import request identity. Missing bytes fail;
+no default, optional fallback, compatibility alias or public trust override is
+introduced. Return detached immutable global-content observations with private
+representations and qualified_for_runtime=false. This adds no database grant,
+current-head publisher, provider lookup, credential or external side effect.
+
+Verify numeric and structural bounds, digest and deployment/window joins, every
+dimension's selected-tenant ceiling, independent revisions, exact public digest
+exposure, tampering and independent trust failures. A configuration-owner update
+must verify against byte-identical public release bytes and signatures. Prove
+original-input identity and loader round trips include the new bytes, and changed
+bytes cannot replay an earlier desired-import operation. Keep source and ordinary
+installed-package coverage matched, exercise genuine original import/replay and
+independent cleanup, and regenerate current schema consumers while preserving
+historical/extracted contracts. No component result grants full-slice credit.
+
+The private global-content boundary passes identical 1,353-case source and
+ordinary-installed selections. All 406 installed application files match the
+ordinary wheel. Each selection observes 1,091 actual signature-verifier
+processes under OS network denial, with 3,273 independent process, group and
+directory cleanup checks. A separate installed-package trial performs genuine
+original-owned initialization and desired import, releases its acquired lease,
+then proves inert replay and changed-global-byte conflict without another
+lease. Retained global bytes match the original, unrelated state stays
+unchanged, and 269 independent resource cleanup checks pass. This trial does
+not establish lease-duration adequacy beyond the exercised operation. Current
+ownership, complete accounting, allocation publication and runtime authority
+remain separate. Broader FEAT-026 delivery remains unassessed.
 
 #### Authenticated runner and installed-lock declarations
 

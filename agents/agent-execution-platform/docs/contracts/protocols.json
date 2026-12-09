@@ -1302,7 +1302,7 @@
     {
       "id": "TENANT-BUDGET-ALLOCATION",
       "owner": "api",
-      "authority": "application_db allocation authority and domain-local budget ledgers; signed TenantBudgetPolicy",
+      "authority": "application_db allocation authority and domain-local budget ledgers; signed TenantBudgetPolicy and private GlobalBudgetCapacityPolicy",
       "states": [
         "reserved",
         "imported",
@@ -1315,7 +1315,7 @@
         "Reviewed finite allocation -> domain import -> local admission; transfer fences donor -> durable reduction acknowledgment -> recipient increase."
       ],
       "ordered_rules": [
-        "All tenant ceiling reservations fit global limits; finite domain allocations sum within each tenant dimension. Namespace resources allocate only to application_db.",
+        "All tenant ceiling reservations fit global limits; finite domain allocations sum within each tenant dimension. Namespace resources allocate only to application_db. Exact private configuration digests select both policies; deployment/window match and one tenant fits each global ceiling. Signed claims alone do not establish aggregate conservation, current authority, window transitions or physical occupancy continuity.",
         "Each domain atomically checks tenant/project/job settled+held+proposed and writes reservation plus dispatch outbox. No cross-database transaction or copied full allowance.",
         "Project creation/retry/suspend/enable cannot replenish allowance or free count slots. Failed/unknown reservations remain held.",
         "Transfer reduction acknowledgment precedes recipient increase; revision/restore replays retained allocation and revocation receipts before new admission. Missing or indeterminate balances fail closed."

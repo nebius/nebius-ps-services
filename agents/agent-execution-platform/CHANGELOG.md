@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Require private `GlobalBudgetCapacityPolicy` bytes and their signed configuration
+  digest. Join deployment and window with the selected tenant policy, bound all
+  six exact integer ceilings, refuse tenant limits above those ceilings and exact
+  public-release digest exposure. Preserve global bytes in installation input
+  identities, retained loaders and desired-import replay identities. These checks
+  grant no current allocation, spending or runtime authority.
+
 - Authenticate tenant-budget bytes through the private signed configuration
   digest, and reject exact exposure in any public release artifact family.
   Remove the obsolete public budget artifact identity and keep public release

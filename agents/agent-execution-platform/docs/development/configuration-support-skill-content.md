@@ -2,7 +2,7 @@
 
 `configuration_artifacts.verify_configuration_support_skill_content` composes
 the [archive verifier](configuration-support-skill-archives.md) exactly once,
-using the same 26 explicit keyword arguments and both original signature chains.
+using the same 27 explicit keyword arguments and both original signature chains.
 The result retains that prior verification unchanged and adds observations for
 the `curated-mandatory-markdown-v1` profile. This component adds no resource
 reads, archive reparsing, extraction, execution or runtime admission.

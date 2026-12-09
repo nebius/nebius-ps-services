@@ -29,8 +29,13 @@ def original_inputs(trial):
     assembly = {key: getattr(original, key) for key in LOADER_BYTES + LOADER_PUBLIC}
     for key in ("configuration_trust_policy", "release_trust_policy", "release_signature"):
         assembly[key] = strict_json(assembly[key])
-    # These three references belong to ConfigurationOriginalInputs, not assembly.
-    for key in ("raw_registry", "raw_permission_catalog", "raw_tenant_budget_policy"):
+    # These four references belong to ConfigurationOriginalInputs, not assembly.
+    for key in (
+        "raw_registry",
+        "raw_permission_catalog",
+        "raw_tenant_budget_policy",
+        "raw_global_budget_policy",
+    ):
         del assembly[key]
     assembly["cosign_executable"] = trial.journal.verifier.cosign_path
     review = {
@@ -46,6 +51,7 @@ def original_inputs(trial):
         original.artifact_bytes_by_id,
         original.raw_permission_catalog,
         original.raw_tenant_budget_policy,
+        original.raw_global_budget_policy,
         original.artifact_root,
         original.payload_paths,
     )

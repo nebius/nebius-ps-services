@@ -66,6 +66,7 @@ def _unchecked_arguments(arguments, sources):
         "workload_identity_artifact_bytes_by_id": {},
         "raw_permission_catalog": b"{}",
         "raw_tenant_budget_policy": b"{}",
+        "raw_global_budget_policy": b"{}",
         "raw_agent_catalog_sources_by_path": sources,
     }
 

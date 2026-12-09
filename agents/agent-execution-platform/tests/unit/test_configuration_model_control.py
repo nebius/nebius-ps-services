@@ -349,6 +349,7 @@ def test_original_verifier_facades_receive_same_event_outside_signed_inputs(
         raw_registry=b"registry",
         raw_permission_catalog=b"permissions",
         raw_tenant_budget_policy=b"budget",
+        raw_global_budget_policy=b"global-budget",
         artifact_root=object(),
     )
     observed = SimpleNamespace(

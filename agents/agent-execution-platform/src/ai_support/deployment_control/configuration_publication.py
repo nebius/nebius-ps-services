@@ -316,6 +316,7 @@ async def _import_revision(
                 "registry": digest(original.raw_registry),
                 "permissions": digest(original.raw_permission_catalog),
                 "budget": digest(original.raw_tenant_budget_policy),
+                "global_budget": digest(original.raw_global_budget_policy),
                 "artifacts": {key: digest(raw) for key, raw in capture[5].items()},
             }
         )

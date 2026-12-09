@@ -255,6 +255,7 @@ def test_fixed_capture_occurs_once_before_original_signature_paths(inputs, monke
             workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=(facade.DATA / "human-access.json").read_bytes(),
             raw_tenant_budget_policy=b"{}",
+            raw_global_budget_policy=b"{}",
             **inputs,
             cancel_event=event,
         )
@@ -272,6 +273,7 @@ def test_missing_resource_refuses_before_either_signature(inputs, monkeypatch):
             workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=b"{}",
             raw_tenant_budget_policy=b"{}",
+            raw_global_budget_policy=b"{}",
             **inputs,
             cancel_event=threading.Event(),
         )
@@ -295,6 +297,7 @@ def test_no_public_resource_or_verification_override(inputs, field):
             workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=b"{}",
             raw_tenant_budget_policy=b"{}",
+            raw_global_budget_policy=b"{}",
             **inputs,
             **{field: object()},
             cancel_event=threading.Event(),

@@ -67,11 +67,19 @@ def test_real_initial_import_and_exact_replay_remain_inert(trial, connections, m
                 acquired = await coordinator.acquire()
                 assert acquired.state == "prepared"
                 result = await owner.import_configuration(**peer.arguments(coordinator))
+                # Replays and conflicting retries require no retained lease.
+                await coordinator.release()
                 after = desired_state(trial)
                 replay = await owner.import_configuration(**peer.arguments(coordinator))
                 assert replay.canonical_bytes == result.canonical_bytes
                 assert desired_state(trial) == after
-                await coordinator.release()
+                changed = peer.arguments(coordinator)
+                changed["original"] = replace(
+                    changed["original"], raw_global_budget_policy=b"changed-global-policy"
+                )
+                with pytest.raises(ValueError, match="^configuration_operation_conflict$"):
+                    await owner.import_configuration(**changed)
+                assert desired_state(trial) == after
                 return result
 
     result = asyncio.run(run())
@@ -83,6 +91,9 @@ def test_real_initial_import_and_exact_replay_remain_inert(trial, connections, m
     assert digest(bytes(inputs)) == inputs_sha
     retained = strict_json(bytes(inputs), max_bytes=32 * 1024**2)
     assert set(retained) == {"bytes", "public", "artifacts"}
+    assert base64.b64decode(retained["bytes"]["raw_global_budget_policy"], validate=True) == (
+        trial.journal.original.raw_global_budget_policy
+    )
     credential = peer.original.review_inputs["reader_credential"]
     assert credential not in bytes(inputs) and base64.b64encode(credential) not in bytes(inputs)
     assert b"reader_credential" not in bytes(inputs)

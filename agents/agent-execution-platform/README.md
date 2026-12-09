@@ -649,6 +649,13 @@ and generic artifacts are independently verified; customer policy bytes cannot
 be selected through a public release artifact. Current budget allocation,
 reservation accounting and runtime admission remain separate.
 
+The [global-budget content check](docs/development/global-budget-content.md)
+requires a private `GlobalBudgetCapacityPolicy` selected by the same signed
+configuration. Tenant and global policies must share deployment and window,
+and each tenant limit must fit its global ceiling. Installation input identities
+and desired-import replay identities include the original global bytes.
+Authenticated ceiling claims do not establish current ownership or complete accounting.
+
 The [allocation conservation projection](docs/development/budget-conservation.md)
 checks shared global ceilings and declared retained liabilities across tenants.
 One policy revision preserves all charges and refuses unsupported domain reductions.

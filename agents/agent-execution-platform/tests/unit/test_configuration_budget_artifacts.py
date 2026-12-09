@@ -202,6 +202,7 @@ def test_content_bounds_precede_copy_capture_and_crypto(inputs, monkeypatch, val
             workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=b"{}",
             raw_tenant_budget_policy=value,
+            raw_global_budget_policy=b"{}",
             **inputs,
             cancel_event=threading.Event(),
         )
@@ -301,6 +302,7 @@ def test_required_raw_input_no_public_authority_overrides(inputs):
                 workload_identity_artifact_bytes_by_id={},
                 raw_permission_catalog=b"{}",
                 raw_tenant_budget_policy=b"{}",
+                raw_global_budget_policy=b"{}",
                 **inputs,
                 **{field: object()},
                 cancel_event=threading.Event(),

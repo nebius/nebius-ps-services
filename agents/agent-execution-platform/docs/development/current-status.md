@@ -1268,6 +1268,21 @@ cleanup checks. Private policy updates leave public release bytes and signatures
 unchanged; exact public digest exposure is refused. These component results do
 not establish current allocation, global capacity, spending or activation.
 
+The [global-budget content checker](global-budget-content.md) adds a required
+private capacity document selected by the signed configuration. It validates
+six exact integer ceilings, joins deployment and window with the selected
+tenant policy and refuses tenant limits above global ceilings. Installation
+input digests, closed retained loaders and desired-import operation identity
+include the global bytes. Current global ownership, complete accounting and
+allocation publication remain pending; content observations grant no runtime
+authority. Matched source and ordinary-installed selections pass 1,353 cases,
+and all 406 installed application files match the ordinary wheel. Each
+selection observes 1,091 actual signature-verifier processes under OS network
+denial, with 3,273 independent process, group and directory cleanup checks. A
+genuine installed original-import trial also passes, including retained global
+bytes, inert replay after lease release, changed-byte conflict and 269
+independent resource cleanup checks.
+
 The pure [agent configuration compiler](agent-configuration.md) resolves exact
 release and deployment references without defaults; 45 new and 36 existing
 compiler tests pass. It does not authenticate or activate configuration, and

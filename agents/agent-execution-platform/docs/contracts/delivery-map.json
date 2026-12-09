@@ -14553,6 +14553,14 @@
         ],
         "source": "docs/contracts/schemas/domain.schema.json"
       },
+      "GlobalBudgetCapacityPolicy": {
+        "definition_sha256": "8a35a3a1e19a6682060eda81ae42f04836dd4095b17900e876cca8c7c7661d59",
+        "first_packages": [],
+        "locator": "/$defs/GlobalBudgetCapacityPolicy",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/schemas/domain.schema.json"
+      },
       "GrafanaProvisioningBinding": {
         "definition_sha256": "840f1e65efa1927ad928de4f2ea38526f99418c0037274c2fe022f2a98507114",
         "first_packages": [],
@@ -15690,7 +15698,7 @@
         "source": "docs/contracts/schemas/domain.schema.json"
       },
       "ProjectExecutionPolicy": {
-        "definition_sha256": "429b5242b96cbfd4227d29ec8dc722ef550424f9102a52684e7f41da6cbfd353",
+        "definition_sha256": "bcc68f4999b01afce62eec3d81ed1ec465e99e45edcb2865726173aeb9f18a29",
         "first_packages": [],
         "locator": "/$defs/ProjectExecutionPolicy",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18356,7 +18364,7 @@
         "source": "docs/design.md"
       },
       "FEAT-025": {
-        "definition_sha256": "087edd7fca3d8eff6f3ddfc0c29699d5218fa45de0d04ff8bab0daef7c062d1e",
+        "definition_sha256": "964df7083873d8d439521683f82eb5782179260ab8af8ceb17e4f34e92aace7f",
         "first_packages": [],
         "locator": "#feat-025-operations-ha-and-recovery",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18364,7 +18372,7 @@
         "source": "docs/design.md"
       },
       "FEAT-026": {
-        "definition_sha256": "4b401b943cbc48f8e0ffc4e8f80df6a1d650cdddc75869b344fcbb9a69c6ea37",
+        "definition_sha256": "8278cca482d47a8ce2c552cd2878593ccfa1d65caab3a6daa0542f5979fe2cf6",
         "first_packages": [],
         "locator": "#feat-026-packaging-configuration-and-deployment",
         "original_definition_relation": "no-retained-direct-definition",
@@ -27566,7 +27574,7 @@
         "source": "docs/contracts/fixtures/domain.json"
       },
       "docs/contracts/fixtures/domain.json#/fixtures:DeploymentProfile-extra-field-invalid": {
-        "definition_sha256": "71abbec07b628cf291c52473377a2acb6d7359d06b8b84b6182bba513f2adb51",
+        "definition_sha256": "de0bc2decf60f312654a971727f020a540f35499adc1fd8bc3f267522604df9c",
         "first_packages": [],
         "locator": "/fixtures/67",
         "original_definition_relation": "no-retained-direct-definition",
@@ -27574,7 +27582,7 @@
         "source": "docs/contracts/fixtures/domain.json"
       },
       "docs/contracts/fixtures/domain.json#/fixtures:DeploymentProfile-nebius-synthetic-retention": {
-        "definition_sha256": "5e53afd49f0e4e605ec546c58506032599143ab7f14a77caf9649b26ffc00bdd",
+        "definition_sha256": "30219e782fc61c8583941e1c0daeb028e8787c275de3fa8a431de9a46695fe08",
         "first_packages": [],
         "locator": "/fixtures/554",
         "original_definition_relation": "no-retained-direct-definition",
@@ -27582,7 +27590,7 @@
         "source": "docs/contracts/fixtures/domain.json"
       },
       "docs/contracts/fixtures/domain.json#/fixtures:DeploymentProfile-nebius-target-synthetic": {
-        "definition_sha256": "26716f13ee086f948de325267778b05475773e235700f98f89edee6f6003848c",
+        "definition_sha256": "8b85db3ae52707b59d1da15cb1692138f3b17f8b9d0cd9257ab9bebf20ab3677",
         "first_packages": [],
         "locator": "/fixtures/555",
         "original_definition_relation": "no-retained-direct-definition",
@@ -27590,7 +27598,7 @@
         "source": "docs/contracts/fixtures/domain.json"
       },
       "docs/contracts/fixtures/domain.json#/fixtures:DeploymentProfile-valid": {
-        "definition_sha256": "f3bc64a00ea318725c4e516edeb589b136437e5672c574d27e2caa66796fd308",
+        "definition_sha256": "c5799f957bbfcbc246891339c248d64c33abff81dc55b0c7add5aeff669f72fa",
         "first_packages": [],
         "locator": "/fixtures/66",
         "original_definition_relation": "no-retained-direct-definition",
@@ -27929,6 +27937,38 @@
         "definition_sha256": "2ee427c55c29b494e8ab8bd5e37fc9fb519a57eda4fce0f93a6ac3acaa32cb8f",
         "first_packages": [],
         "locator": "/fixtures/415",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/domain.json"
+      },
+      "docs/contracts/fixtures/domain.json#/fixtures:GlobalBudgetCapacityPolicy-missing-dimension-invalid": {
+        "definition_sha256": "e37b7347d310ad255249883b6df8b51892123e7f9324df9029e0247c616ff86d",
+        "first_packages": [],
+        "locator": "/fixtures/658",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/domain.json"
+      },
+      "docs/contracts/fixtures/domain.json#/fixtures:GlobalBudgetCapacityPolicy-negative-limit-invalid": {
+        "definition_sha256": "255c4bdb6fa99a48b72c4eec8dc458e4f377c10fa44ee9d1f746ecc997bf26a4",
+        "first_packages": [],
+        "locator": "/fixtures/659",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/domain.json"
+      },
+      "docs/contracts/fixtures/domain.json#/fixtures:GlobalBudgetCapacityPolicy-unknown-identity-invalid": {
+        "definition_sha256": "e7cb7d1fee629680295b418f9c87bf7de815688ddf4b434334af56403cf28baf",
+        "first_packages": [],
+        "locator": "/fixtures/660",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/domain.json"
+      },
+      "docs/contracts/fixtures/domain.json#/fixtures:GlobalBudgetCapacityPolicy-valid": {
+        "definition_sha256": "19b8d2180b9d10e66939dc35841ee5d916cef6613bd75c8fa1b1eea1bf3b7ab5",
+        "first_packages": [],
+        "locator": "/fixtures/657",
         "original_definition_relation": "no-retained-direct-definition",
         "original_primary_slices": [],
         "source": "docs/contracts/fixtures/domain.json"
@@ -30206,7 +30246,7 @@
         "source": "docs/contracts/fixtures/domain.json"
       },
       "docs/contracts/fixtures/domain.json#/fixtures:capability-activation-repository-required": {
-        "definition_sha256": "2c2c29db52ee472f89821321025449e80695b02b02feab822881069852adb501",
+        "definition_sha256": "a86dd3d7a7eaba494718c9b8d70e69378a37d7064b2a0e311373db5e7dd0f9cb",
         "first_packages": [],
         "locator": "/fixtures/342",
         "original_definition_relation": "no-retained-direct-definition",
@@ -51942,7 +51982,7 @@
         "source": "docs/contracts/protocols.json"
       },
       "TENANT-BUDGET-ALLOCATION": {
-        "definition_sha256": "a53d93db75baa5072ac9a579f652aa2a531c3e6615b65e1c45df9d50cf4a5d17",
+        "definition_sha256": "89daba0e3c7702225e00e6fc06ae5de1b156e4c7a385e7aa5628e09111b008c5",
         "first_packages": [],
         "locator": "/protocols/37",
         "original_definition_relation": "no-retained-direct-definition",
@@ -54333,6 +54373,37 @@
       "remaining_obligation": "Declaration compilation and signature verification do not establish independent project review, connection enrollment, provider qualification or activation.",
       "requirements": [
         "REQ-012"
+      ]
+    },
+    {
+      "acceptance": [],
+      "basis": "reviewed-current-relation",
+      "checks": [
+        "W-01-C1"
+      ],
+      "definitions": [
+        "GlobalBudgetCapacityPolicy"
+      ],
+      "features": [
+        "FEAT-004",
+        "FEAT-026",
+        "FEAT-034"
+      ],
+      "fixture_cases": [
+        "docs/contracts/fixtures/domain.json#/fixtures:GlobalBudgetCapacityPolicy-missing-dimension-invalid",
+        "docs/contracts/fixtures/domain.json#/fixtures:GlobalBudgetCapacityPolicy-negative-limit-invalid",
+        "docs/contracts/fixtures/domain.json#/fixtures:GlobalBudgetCapacityPolicy-unknown-identity-invalid",
+        "docs/contracts/fixtures/domain.json#/fixtures:GlobalBudgetCapacityPolicy-valid"
+      ],
+      "gates": [],
+      "id": "private-global-budget-content",
+      "operations": [],
+      "rationale": "Required canonical private global ceilings authenticate through the signed deployment configuration, join tenant deployment/window and bind original input and replay identity.",
+      "remaining_obligation": "Current ownership, complete accounting, cross-tenant conservation publication, occupancy continuity, spending and runtime activation remain unqualified.",
+      "requirements": [
+        "REQ-004",
+        "REQ-026",
+        "REQ-034"
       ]
     }
   ],
@@ -100168,10 +100239,10 @@
       ],
       "role": "behavior-contract",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "499c49554e4270467ffb620391f38f02426e0f52acec710dc4a4931e46faa577",
+      "sha256": "48d3ce2fb92a733134dca3cb189e7cc16590f64614081cd0eab70c64eb03da90",
       "slices": [],
       "unit_count": 41,
-      "unit_manifest_sha256": "79d652039e7b25d6cc5da8d2c807fdb687e00835ce12741b1a680c31092ae7f0"
+      "unit_manifest_sha256": "260f05128040f166501885c04dcab69663f7f365ad6f0218cb674d86b7583b06"
     },
     "docs/contracts/behavior/troubleshooting-method.md": {
       "authority": "current",
@@ -110249,7 +110320,7 @@
       ],
       "role": "synthetic-contract-fixtures",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "c5ee50f71c2bf8dd7e389e9dbca05d868ae5e85603624a7705513193ee6e8b48",
+      "sha256": "0e596930db4ce86b67f0a3f8d30f86194176ed3cb36192558391b71d1a742cd2",
       "slices": [
         "SLICE-013",
         "SLICE-017",
@@ -110284,8 +110355,8 @@
         "SLICE-172",
         "SLICE-185"
       ],
-      "unit_count": 25849,
-      "unit_manifest_sha256": "b02de858071512aabd61614dcddb12292abac572718ef9dc2d8f04a79497f9f7"
+      "unit_count": 25906,
+      "unit_manifest_sha256": "231e598f71a615e83383f18c11848f26772bfb9cc4552e88a9c38e6e6ab9bf91"
     },
     "docs/contracts/fixtures/human-access.json": {
       "authority": "evidence",
@@ -112814,7 +112885,7 @@
       ],
       "role": "machine-contract",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "45ff1b65687cd408f064e22efd726178a045e97db58007bed3d572b3c04fd78c",
+      "sha256": "037096380f520049525f8b10be57b61618c837ad94dc6fe0c33984f66c757603",
       "slices": [
         "SLICE-006",
         "SLICE-007",
@@ -112935,7 +113006,7 @@
         "SLICE-190"
       ],
       "unit_count": 1593,
-      "unit_manifest_sha256": "cba6d8bb88af23b48508ba6ee20da9377ae022b5402bad7e2d7b99f9562decf6"
+      "unit_manifest_sha256": "712a9c1c80876b1998eca120cda15df98fb2c41e7db905754632956916d4a24e"
     },
     "docs/contracts/provider-profiles/nebius-capacity-planning.md": {
       "authority": "mixed",
@@ -114953,7 +115024,7 @@
       ],
       "role": "schema-contract",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "6f648a8afd7f5aa4b161437e36b9365bd1051e254c3131fcab7b6f9aadd25bb8",
+      "sha256": "22405b5b35a5fc53e747ac2b276c5f200514eafce3c6d3f5ddf48234db474820",
       "slices": [
         "SLICE-136",
         "SLICE-138",
@@ -114979,8 +115050,8 @@
         "SLICE-166",
         "SLICE-167"
       ],
-      "unit_count": 24971,
-      "unit_manifest_sha256": "d4decae03df335018490d263e9065f751575bbd62f84ff3ca34793df4392ac3a"
+      "unit_count": 25023,
+      "unit_manifest_sha256": "b6978cfddf4d327202185a1162cdc705c7bcb3bd4795d59330a660754f454db0"
     },
     "docs/contracts/schemas/information-boundaries.schema.json": {
       "authority": "current",
@@ -117876,7 +117947,7 @@
       ],
       "role": "machine-contract",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "8c264983e32a49d249ed65b5f32a9dca274b285377b03ebaeb1ce36407f3c00b",
+      "sha256": "7e60d4345b865b9ac3d24445c55b12ad3af9d775a76839b62b67e212c19dbb33",
       "slices": [
         "SLICE-025",
         "SLICE-034",
@@ -117891,8 +117962,8 @@
         "SLICE-162",
         "SLICE-178"
       ],
-      "unit_count": 95,
-      "unit_manifest_sha256": "36cd1d66149931c7119658a39c1030e8a2a6e4529a23e3b4133679a25324bab1"
+      "unit_count": 97,
+      "unit_manifest_sha256": "4010ab24d72b3b91e9de9d9e0030725714c095e9c0f3204cf58071c0dbad5de8"
     },
     "docs/contracts/ui/README.md": {
       "authority": "historical",
@@ -118022,7 +118093,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "ea3e4e35c5ca0d1e3d64b259ad6c809f51d8683af35daed7053bcd73c14f6db4",
+      "sha256": "68fc0d3bfcb81ed685412c7adaa3e6c26473a58d39e847490f2c71481d0185b9",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118034,8 +118105,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3285,
-      "unit_manifest_sha256": "d5158006be5b859a696a0f76ec0fc4b9f2753851e9342f9c5b58d3752fb5dd37"
+      "unit_count": 3292,
+      "unit_manifest_sha256": "f5176af047f491211f591e62d344eec98e4c1cc554264e78f8cb7a5eb05bc98b"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -119026,10 +119097,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "0ad4f1ced6de1a098f9c527a76fcf7fb921b9d598b8f3a5370f1578b1a52f4ba",
+      "sha256": "7c0fac5e0a5d570a277bce5da5b3b34efe1b5812c0bab54e5c6a7fc735473711",
       "slices": [],
       "unit_count": 22,
-      "unit_manifest_sha256": "b59dcdc611e1ab5d4c6bea9cfaf60e7210d83d5ea76a35b3f0b0dcb70598532f"
+      "unit_manifest_sha256": "6170b34d97a82630ad092ab8a7b14014386349e4bedf5710c58a5bde22465e79"
     },
     "docs/development/configuration-support-skill-artifact-references.md": {
       "authority": "mixed",
@@ -119048,10 +119119,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "23ba1d16a50789a8576925abc4042c8bce4ddc1cb57898f0d5fe9ad7775546ac",
+      "sha256": "0f667fb5786aee31857cc3c769afef857d8c065893c65d321bcfac649994e31d",
       "slices": [],
       "unit_count": 18,
-      "unit_manifest_sha256": "6fbdaa66c1f263645de21352a0307b895c44b83dad3d0c09da1cd5552cc10209"
+      "unit_manifest_sha256": "3967d17b5b9a193d5ad06498678e3227e7eef894ea76ee750cf701f6196e1120"
     },
     "docs/development/configuration-support-skill-content.md": {
       "authority": "mixed",
@@ -119074,10 +119145,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "ec1b931007d15f9946b238cec6a8c506a34df70fb9cf61b25a0ac1b2a2e7a289",
+      "sha256": "201170deef5a9f6c1cbc41122f9f1e09e2a832e237b29163e64bed4ac08b50d6",
       "slices": [],
       "unit_count": 24,
-      "unit_manifest_sha256": "7bf5d25efcac41d19a7b98fec4f928cb1abce0f27f163a065ef475705b59f6de"
+      "unit_manifest_sha256": "0131f7a39d9888296aa6563a7a602c1954dd0a2aab4f87f29f7f526b82d02ad2"
     },
     "docs/development/configuration-support-skill-requirements.md": {
       "authority": "mixed",
@@ -119100,10 +119171,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "46637e4ffd205531a316ae3c631c5b5390905116f97f854970b217e58dcdc680",
+      "sha256": "989b20a6bc5551328a74ee08bf32582f7980bc74f4c40eb67aa49e1549a578de",
       "slices": [],
       "unit_count": 17,
-      "unit_manifest_sha256": "e977000a0ec9cc791cf6f77fa87837f910a127fc9c83fd43ce648ff81ba14850"
+      "unit_manifest_sha256": "e278cde0fee418e9c3e8507cacd2dc04c6a2364c26b68d6e3d4b41b1ee661876"
     },
     "docs/development/connection-reservations-ui.md": {
       "authority": "mixed",
@@ -119212,10 +119283,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "f9c2c7cb42b5e39423831a92b10bb86bce26c6f36c7bae7f96119be049e1c11a",
+      "sha256": "d76fda39d9a65f6352befa9c58ee7b5d1004bbed99eeef4eeea9feccb897bd7a",
       "slices": [],
-      "unit_count": 173,
-      "unit_manifest_sha256": "a098a2eb921797e42ad1fa2c626afbb3fdf32e1355ce458f50d564fb5abe3eef"
+      "unit_count": 174,
+      "unit_manifest_sha256": "133584752f5ab434a72f7d281320f01268cfbba44456d19f025b3764bac834c3"
     },
     "docs/development/custom-access-roles.md": {
       "authority": "mixed",
@@ -119716,6 +119787,36 @@
       "slices": [],
       "unit_count": 34,
       "unit_manifest_sha256": "e55d5b46a0d6fd45383d628c4f5eb398a209b773019be89adff07a3553876972"
+    },
+    "docs/development/global-budget-content.md": {
+      "authority": "mixed",
+      "binding": "frozen",
+      "criteria": [],
+      "features": [
+        "FEAT-004",
+        "FEAT-026",
+        "FEAT-034"
+      ],
+      "gaps": [
+        "unit-d1e0f4cdb10089ce"
+      ],
+      "packages": [
+        "W-01"
+      ],
+      "rationale": "Implemented behavior, operations and historical trials coexist; preserve source/installed/deployment proof boundaries. Precise requirement routing remains unresolved in this bounded review.",
+      "requirements": [
+        "REQ-004",
+        "REQ-026",
+        "REQ-034"
+      ],
+      "role": "implementation-operations-evidence",
+      "semantic_status": "mapped-at-unit-scope",
+      "sha256": "87858274be56e86b97a3b2553554f6bbf7ce43bc2bc6604328fd19da40528963",
+      "slices": [
+        "SLICE-172"
+      ],
+      "unit_count": 9,
+      "unit_manifest_sha256": "f2822b74210a5331346a611f8a867a78ca362c9a86cf2d6c85ef83e5b756e936"
     },
     "docs/development/human-permission-catalog.md": {
       "authority": "mixed",
@@ -121789,12 +121890,12 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "306ae5fde3ec6458033c911294fe5f13cc4b76565c51eb795657d09f9e219dd7",
+      "sha256": "a288f6ae75738760c17a1326a40d066c26c9dcb6ef0aea453c04b8fac9029dbb",
       "slices": [
         "SLICE-172"
       ],
       "unit_count": 9,
-      "unit_manifest_sha256": "2d50fb691823c45a0aa95c58ea46283897c8f6b9848089ebd89fbdf4b436ab3a"
+      "unit_manifest_sha256": "910395089aa0066ffc2dde868a5a56441748f7c764d075899f9524850877ea2f"
     },
     "docs/development/tenant-group-commands.md": {
       "authority": "mixed",
@@ -122969,9 +123070,9 @@
     "current_catalogs": {
       "acceptance": 605,
       "checks": 134,
-      "definitions": 610,
+      "definitions": 611,
       "features": 46,
-      "fixture_cases": 3531,
+      "fixture_cases": 3535,
       "gates": 42,
       "operations": 423,
       "packages": 8,
@@ -122979,8 +123080,8 @@
       "readiness": 23,
       "requirements": 46
     },
-    "documents": 639,
-    "frozen_structural_units": 737491,
+    "documents": 640,
+    "frozen_structural_units": 737619,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -123003,7 +123104,7 @@
       "historical-planning-projection": 1,
       "historical-preview-validation": 2,
       "historical-provenance-index": 1,
-      "implementation-operations-evidence": 145,
+      "implementation-operations-evidence": 146,
       "machine-contract": 22,
       "mixed-provider-profile": 1,
       "navigation": 2,
@@ -123018,8 +123119,8 @@
       "synthetic-contract-fixtures": 27,
       "system-architecture": 1
     },
-    "unit_routed_documents": 178,
-    "unit_routed_structural_units": 119228,
+    "unit_routed_documents": 179,
+    "unit_routed_structural_units": 119296,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -222838,9 +222939,113 @@
             "REQ-037"
           ],
           "selector": "/steering_semantic_fixtures/cases/9"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08",
+            "SchemaDefinition:GlobalBudgetCapacityPolicy"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current private global capacity schema case; synthetic content and expected verdict establish no live accounting or authority.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "/fixtures/657"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08",
+            "SchemaDefinition:GlobalBudgetCapacityPolicy"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current private global capacity schema case; synthetic content and expected verdict establish no live accounting or authority.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "/fixtures/658"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08",
+            "SchemaDefinition:GlobalBudgetCapacityPolicy"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current private global capacity schema case; synthetic content and expected verdict establish no live accounting or authority.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "/fixtures/659"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08",
+            "SchemaDefinition:GlobalBudgetCapacityPolicy"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current private global capacity schema case; synthetic content and expected verdict establish no live accounting or authority.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "/fixtures/660"
         }
       ],
-      "source_sha256": "c5ee50f71c2bf8dd7e389e9dbca05d868ae5e85603624a7705513193ee6e8b48"
+      "source_sha256": "0e596930db4ce86b67f0a3f8d30f86194176ed3cb36192558391b71d1a742cd2"
     },
     "docs/contracts/fixtures/human-access.json": {
       "routes": [
@@ -333184,7 +333389,7 @@
           "selector": "/protocols/62"
         }
       ],
-      "source_sha256": "45ff1b65687cd408f064e22efd726178a045e97db58007bed3d572b3c04fd78c"
+      "source_sha256": "037096380f520049525f8b10be57b61618c837ad94dc6fe0c33984f66c757603"
     },
     "docs/contracts/provider-profiles/nebius-capacity-planning.md": {
       "routes": [
@@ -357402,9 +357607,91 @@
             "REQ-034"
           ],
           "selector": "/budget_policy/transfer"
+        },
+        {
+          "checks": [
+            "W-01-C10",
+            "W-01-C9",
+            "W-02-C7",
+            "W-02-C8",
+            "W-03-C3",
+            "W-04-C10",
+            "W-04-C11",
+            "W-04-C12",
+            "W-04-C13",
+            "W-05-C5",
+            "W-06-C11",
+            "W-07-C2",
+            "W-08-C9"
+          ],
+          "criteria": [
+            "Tenancy:budget_policy"
+          ],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02",
+            "W-03",
+            "W-04",
+            "W-05",
+            "W-06",
+            "W-07",
+            "W-08"
+          ],
+          "rationale": "Required private global capacity content and its signed configuration digest are part of the existing budget contract; no current allocation or runtime proof follows.",
+          "requirements": [
+            "REQ-034"
+          ],
+          "selector": "/budget_policy/global_schema"
+        },
+        {
+          "checks": [
+            "W-01-C10",
+            "W-01-C9",
+            "W-02-C7",
+            "W-02-C8",
+            "W-03-C3",
+            "W-04-C10",
+            "W-04-C11",
+            "W-04-C12",
+            "W-04-C13",
+            "W-05-C5",
+            "W-06-C11",
+            "W-07-C2",
+            "W-08-C9"
+          ],
+          "criteria": [
+            "Tenancy:budget_policy"
+          ],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02",
+            "W-03",
+            "W-04",
+            "W-05",
+            "W-06",
+            "W-07",
+            "W-08"
+          ],
+          "rationale": "Required private global capacity content and its signed configuration digest are part of the existing budget contract; no current allocation or runtime proof follows.",
+          "requirements": [
+            "REQ-034"
+          ],
+          "selector": "/budget_policy/global_configuration_digest"
         }
       ],
-      "source_sha256": "8c264983e32a49d249ed65b5f32a9dca274b285377b03ebaeb1ce36407f3c00b"
+      "source_sha256": "7e60d4345b865b9ac3d24445c55b12ad3af9d775a76839b62b67e212c19dbb33"
     },
     "docs/development/agent-authoring-options.md": {
       "routes": [
@@ -364712,7 +364999,7 @@
           "selector": "#verification-boundary/block-5"
         }
       ],
-      "source_sha256": "ec1b931007d15f9946b238cec6a8c506a34df70fb9cf61b25a0ac1b2a2e7a289"
+      "source_sha256": "201170deef5a9f6c1cbc41122f9f1e09e2a832e237b29163e64bed4ac08b50d6"
     },
     "docs/development/configuration-support-skill-requirements.md": {
       "routes": [
@@ -365057,7 +365344,7 @@
           "selector": "#bounds-and-observations/block-7"
         }
       ],
-      "source_sha256": "46637e4ffd205531a316ae3c631c5b5390905116f97f854970b217e58dcdc680"
+      "source_sha256": "989b20a6bc5551328a74ee08bf32582f7980bc74f4c40eb67aa49e1549a578de"
     },
     "docs/development/connection-reservations-ui.md": {
       "routes": [
@@ -370828,6 +371115,226 @@
         }
       ],
       "source_sha256": "d60c5d3f344a9289e3cc7cfadfbb2f6811eb37c99124ded57ce80f2297927229"
+    },
+    "docs/development/global-budget-content.md": {
+      "routes": [
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Heading for private global ceiling content.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#selected-global-budget-content/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Required bounded canonical private policy, closed six dimensions and exact numeric and identifier bounds.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#selected-global-budget-content/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Signed private digest authentication and single captured schema preserve independent release trust; exact public digest exposure is refused.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#selected-global-budget-content/block-3"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Deployment and window joins and individual tenant ceilings are necessary checks, not aggregate conservation or complete accounting.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#selected-global-budget-content/block-4"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "future-work",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Authority and window remain claims; current ownership, complete accounting, transfer and rollover remain open, with physical occupancy preserved.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#selected-global-budget-content/block-5"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Detached private observations, installation digests, closed loaders and replay identities preserve bytes without runtime authority.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#selected-global-budget-content/block-6"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Heading for bounded component verification.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#verification/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Matched source and ordinary-installed component checks with independently observed native verifier cleanup; no current accounting or full-slice qualification.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#verification/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Genuine installed original import retains global bytes, exercises replay and conflict after lease release, and independently verifies cleanup; no deployed accounting authority.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#verification/block-3"
+        }
+      ],
+      "source_sha256": "87858274be56e86b97a3b2553554f6bbf7ce43bc2bc6604328fd19da40528963"
     },
     "docs/development/human-permission-catalog.md": {
       "routes": [
@@ -387500,7 +388007,7 @@
           "selector": "#verification/block-3"
         }
       ],
-      "source_sha256": "306ae5fde3ec6458033c911294fe5f13cc4b76565c51eb795657d09f9e219dd7"
+      "source_sha256": "a288f6ae75738760c17a1326a40d066c26c9dcb6ef0aea453c04b8fac9029dbb"
     },
     "docs/development/tenant-group-commands.md": {
       "routes": [

@@ -27,6 +27,9 @@ resource allocations belong only to `application_db`.
 deployment ID. Tenant and window IDs remain authenticated content claims. This
 check does not establish current tenant/window authority, global cross-tenant
 conservation, reservation continuity, import, activation or Run admission.
+The separate [global-budget content check](global-budget-content.md) requires
+the same deployment and window and refuses a selected tenant limit above its
+corresponding global ceiling. Both revisions remain independent content claims.
 
 The returned `tenant_budget_policy` observation contains detached immutable
 original bytes and digest; there is no public artifact ID. Its representation omits private content

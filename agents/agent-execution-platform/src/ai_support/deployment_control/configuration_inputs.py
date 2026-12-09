@@ -39,6 +39,7 @@ LOADER_BYTES = (
     "raw_registry",
     "raw_permission_catalog",
     "raw_tenant_budget_policy",
+    "raw_global_budget_policy",
 )
 LOADER_PUBLIC = (
     "configuration_trust_policy",
@@ -125,6 +126,7 @@ class ConfigurationOriginalInputs:
     artifact_bytes_by_id: tuple[tuple[str, bytes], ...]
     raw_permission_catalog: bytes
     raw_tenant_budget_policy: bytes
+    raw_global_budget_policy: bytes
     artifact_root: Path
     payload_paths: tuple[tuple[str, str], ...]
 
@@ -174,6 +176,7 @@ def loader_inputs(original, capture):
         "raw_registry": original.raw_registry,
         "raw_permission_catalog": original.raw_permission_catalog,
         "raw_tenant_budget_policy": original.raw_tenant_budget_policy,
+        "raw_global_budget_policy": original.raw_global_budget_policy,
     }
     value = {
         "bytes": {key: base64.b64encode(sources[key]).decode("ascii") for key in LOADER_BYTES},
@@ -212,6 +215,7 @@ def capture_originals(original, *, operation_id, review_evidence_id, evidence_ar
         original.raw_registry,
         original.raw_permission_catalog,
         original.raw_tenant_budget_policy,
+        original.raw_global_budget_policy,
     )
     require(all(type(raw) is bytes and 0 < len(raw) <= 1024**2 for raw in references))
     require(all(0 < len(raw) <= 1024**2 for raw in artifacts.values()))
@@ -318,6 +322,7 @@ def verify_originals(original, capture, observed_review, *, model_profile_id, ca
         workload_identity_artifact_bytes_by_id={},
         raw_permission_catalog=original.raw_permission_catalog,
         raw_tenant_budget_policy=original.raw_tenant_budget_policy,
+        raw_global_budget_policy=original.raw_global_budget_policy,
     )
     check_cancellation(cancel_event)
     verified = references.assembly

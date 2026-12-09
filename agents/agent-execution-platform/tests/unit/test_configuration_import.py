@@ -59,6 +59,7 @@ def importing(session, monkeypatch):
         raw_registry=b"registry",
         raw_permission_catalog=b"permissions",
         raw_tenant_budget_policy=b"policy",
+        raw_global_budget_policy=b"global-policy",
     )
     connection.execute = lambda *_: SimpleNamespace(fetchone=lambda: None)
     monkeypatch.setattr(product, "capture_originals", lambda *_a, **_k: capture)
@@ -216,6 +217,45 @@ def test_replay_still_checks_original_transaction_and_never_reverifies(importing
 
     asyncio.run(run())
     assert "_require_unsealed" in connection.events and "lifecycle" in connection.events
+
+
+def test_changed_global_bytes_cannot_replay_same_operation(importing, monkeypatch):
+    owner, connection, _capture, original = importing
+    record = CanonicalRecord(canonical_json({"historical": True}))
+    requests, statements = [], []
+    lookup = product._lookup_import
+
+    def capture_request(*args):
+        requests.append(args[3])
+        return lookup(*args)
+
+    def execute(statement, _args):
+        statements.append(statement)
+        assert statement.startswith("SELECT request_sha256,")
+        return SimpleNamespace(
+            fetchone=lambda: (requests[0], record.canonical_bytes, record.digest)
+        )
+
+    monkeypatch.setattr(product, "_lookup_import", capture_request)
+    connection.execute = execute
+    for name in ("read_configuration_review_evidence", "verify_originals"):
+        monkeypatch.setattr(product, name, lambda *_a, **_k: pytest.fail("Replay reverified"))
+
+    async def run():
+        try:
+            assert await owner.import_configuration(**arguments(original)) == record
+            assert await owner.import_configuration(**arguments(original)) == record
+            changed = SimpleNamespace(**vars(original))
+            changed.raw_global_budget_policy = b"changed-global-policy"
+            with pytest.raises(ValueError, match="^configuration_operation_conflict$"):
+                await owner.import_configuration(**arguments(changed))
+            assert connection.events[-1] == "rollback"
+        finally:
+            assert await owner.close()
+
+    asyncio.run(run())
+    assert len(statements) == 3
+    assert requests[0] == requests[1] != requests[2]
 
 
 def test_final_sql_worker_rolls_back_before_releasing_cancelled_owner(importing, monkeypatch):

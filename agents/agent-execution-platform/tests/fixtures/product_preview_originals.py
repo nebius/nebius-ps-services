@@ -170,6 +170,10 @@ print(json.dumps(dict(profile=r['profile'], manifest=json.loads(r['raw_manifest'
     budget["deployment_id"] = profile["metadata"]["name"]
     budget_raw = canonical_json(budget)
     spec["project_execution"]["tenant_budget_policy_digest"] = digest(budget_raw)
+    from tests.fixtures.global_budget import global_budget_policy
+
+    global_raw = canonical_json(global_budget_policy(budget))
+    spec["project_execution"]["global_budget_policy_digest"] = digest(global_raw)
     for name, version, raw in (("human-permissions", "0.0.94", permission),):
         row = copy.deepcopy(carrier)
         row.update(artifact_id=name, version=version, digest=digest(raw))
@@ -382,6 +386,7 @@ print(json.dumps(dict(profile=r['profile'], manifest=json.loads(r['raw_manifest'
         workload_identity_artifact_bytes_by_id=(),
         raw_permission_catalog=permission,
         raw_tenant_budget_policy=budget_raw,
+        raw_global_budget_policy=global_raw,
         raw_manifest=raw_manifest,
         release_signature=canonical_json(
             {

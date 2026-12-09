@@ -361,3 +361,27 @@ def test_loader_rejects_extra_executable_or_secret_transport_fields():
         inputs.PublicationLoaderInputs(canonical_json(value)).verification_arguments(
             cosign_executable=Path("/trusted")
         )
+
+
+def test_loader_requires_and_preserves_exact_global_policy_bytes():
+    import base64
+
+    raw = b"private-global-policy-\xc3\xa9"
+    value = {
+        "bytes": {key: "e30=" for key in inputs.LOADER_BYTES},
+        "public": {key: "value" for key in inputs.LOADER_PUBLIC},
+        "artifacts": {},
+    }
+    value["bytes"]["raw_global_budget_policy"] = base64.b64encode(raw).decode("ascii")
+    loader = inputs.PublicationLoaderInputs(canonical_json(value))
+    assert (
+        loader.verification_arguments(cosign_executable=Path("/trusted"))[
+            "raw_global_budget_policy"
+        ]
+        == raw
+    )
+    del value["bytes"]["raw_global_budget_policy"]
+    with pytest.raises(ValueError):
+        inputs.PublicationLoaderInputs(canonical_json(value)).verification_arguments(
+            cosign_executable=Path("/trusted")
+        )

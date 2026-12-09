@@ -619,6 +619,11 @@ def reference_candidate(arguments, case="success", *, workload_identity=False):
     budget_raw = canonical_json(budget)
     profile["spec"]["project_execution"]["tenant_budget_policy_digest"] = sha(budget_raw)
     arguments["raw_tenant_budget_policy"] = budget_raw
+    from tests.fixtures.global_budget import global_budget_policy
+
+    global_raw = canonical_json(global_budget_policy(budget))
+    profile["spec"]["project_execution"]["global_budget_policy_digest"] = sha(global_raw)
+    arguments["raw_global_budget_policy"] = global_raw
     if workload_identity:
         from tests.fixtures.workload_identity_declarations import install_identity
 
@@ -938,6 +943,7 @@ def test_reference_facade_has_no_schema_or_verification_override(inputs, field):
         workload_identity_artifact_bytes_by_id={},
         raw_permission_catalog=b"{}",
         raw_tenant_budget_policy=b"{}",
+        raw_global_budget_policy=b"{}",
         **{field: object()},
     )
     with pytest.raises(TypeError, match="unexpected keyword"):
@@ -954,6 +960,7 @@ def test_reference_byte_limit_precedes_existing_verification(inputs, monkeypatch
             workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=b"{}",
             raw_tenant_budget_policy=b"{}",
+            raw_global_budget_policy=b"{}",
             **inputs,
             cancel_event=threading.Event(),
         )
@@ -1164,6 +1171,7 @@ def test_artifact_access_invalid_reference_schema_before_verification(
             workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=b"{}",
             raw_tenant_budget_policy=b"{}",
+            raw_global_budget_policy=b"{}",
             **inputs,
             cancel_event=threading.Event(),
         )

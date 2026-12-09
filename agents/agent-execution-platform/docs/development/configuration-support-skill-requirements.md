@@ -1,7 +1,7 @@
 # Selected support-skill tool requirements
 
 `configuration_artifacts.verify_configuration_support_skill_requirements`
-accepts the same 25 explicit keyword arguments as
+accepts the same 26 explicit keyword arguments as
 `verify_configuration_support_role_bindings`. It captures concrete immutable
 registry bytes before invoking that verifier exactly once. Both original
 signature chains and all earlier source checks remain in effect. The captured

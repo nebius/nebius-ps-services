@@ -27190,7 +27190,7 @@
         "patch"
       ],
       "additionalProperties": false,
-      "description": "JSON function fa\u00e7ade only; decoded string UTF-8 bytes reach the pinned SDK patch callback unchanged. No newline normalization, dedent, interpolation or alternate parser. Aggregate argument byte limit also applies."
+      "description": "JSON function façade only; decoded string UTF-8 bytes reach the pinned SDK patch callback unchanged. No newline normalization, dedent, interpolation or alternate parser. Aggregate argument byte limit also applies."
     },
     "SandboxReadOperation": {
       "type": "object",
@@ -29064,6 +29064,10 @@
         "tenant_budget_policy_digest": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
+        },
+        "global_budget_policy_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
         }
       },
       "required": [
@@ -29072,7 +29076,8 @@
         "max_projects_per_tenant",
         "owner",
         "cloud_iam_creation",
-        "tenant_budget_policy_digest"
+        "tenant_budget_policy_digest",
+        "global_budget_policy_digest"
       ],
       "additionalProperties": false
     },
@@ -32807,7 +32812,7 @@
         "secret_value"
       ],
       "additionalProperties": false,
-      "description": "Write-only model API-key ingress for approved staging only. Preserve 1\u201365,536 characters exactly, without trimming or normalization; enforce at most 262,144 UTF-8 bytes and 1 MiB JSON ingress. Before consuming material, recheck owner credential authority, contract identity, Origin/CSRF, operation key, retained custody and approval. Never replay secret bodies; recover metadata by the original key or operation ID."
+      "description": "Write-only model API-key ingress for approved staging only. Preserve 1–65,536 characters exactly, without trimming or normalization; enforce at most 262,144 UTF-8 bytes and 1 MiB JSON ingress. Before consuming material, recheck owner credential authority, contract identity, Origin/CSRF, operation key, retained custody and approval. Never replay secret bodies; recover metadata by the original key or operation ID."
     },
     "ProjectModelConfiguration": {
       "type": "object",
@@ -51862,6 +51867,87 @@
       ],
       "additionalProperties": false,
       "description": "Reviewed immutable native-profile configuration and exact scoped revision identity. Configuration digest covers its canonical configuration bytes; other native resource kinds remain unavailable."
+    },
+    "GlobalBudgetCapacityPolicy": {
+      "type": "object",
+      "properties": {
+        "authority_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "deployment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "window_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "global_limits": {
+          "type": "object",
+          "properties": {
+            "tokens": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "tool_calls": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "cost_microunits": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "execution_cpu_millicores": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "execution_memory_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "execution_pods": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "tokens",
+            "tool_calls",
+            "cost_microunits",
+            "execution_cpu_millicores",
+            "execution_memory_bytes",
+            "execution_pods"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "authority_id",
+        "deployment_id",
+        "window_id",
+        "revision",
+        "global_limits"
+      ],
+      "additionalProperties": false,
+      "description": "Private signed global ceiling content. Authority and window identifiers are claims, not current ownership or accounting evidence. All tenant reservations must fit one global authority; revision or window changes never reset physical occupancy or retained liabilities."
     }
   }
 }

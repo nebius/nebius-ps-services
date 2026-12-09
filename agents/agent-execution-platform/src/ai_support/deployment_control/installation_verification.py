@@ -141,6 +141,7 @@ def _verify_installation_originals(original, selection, cosign, *, cancel_event)
         "raw_registry",
         "raw_permission_catalog",
         "raw_tenant_budget_policy",
+        "raw_global_budget_policy",
         "raw_revision",
         "raw_payload",
         "configuration_signer_identity",

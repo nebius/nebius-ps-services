@@ -583,7 +583,8 @@ def test_public_boundary_adds_only_archive_map_and_no_bypass_or_limit_controls(i
         for key, value in actual.parameters.items()
         if key != "raw_skill_bundle_bytes_by_artifact_id"
     } == previous.parameters
-    assert len(actual.parameters) == 26
+    assert len(actual.parameters) == 27
+    assert actual.parameters["raw_global_budget_policy"].default is inspect.Parameter.empty
     assert all(value.kind is inspect.Parameter.KEYWORD_ONLY for value in actual.parameters.values())
     arguments = _unchecked_arguments(inputs, {})
     arguments.update(

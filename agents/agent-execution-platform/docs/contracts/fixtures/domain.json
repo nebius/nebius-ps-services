@@ -2587,7 +2587,8 @@
             "max_projects_per_tenant": 20,
             "owner": "project-lifecycle",
             "cloud_iam_creation": false,
-            "tenant_budget_policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            "tenant_budget_policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "global_budget_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
           },
           "resource_management": {
             "schema_version": 1,
@@ -3769,7 +3770,8 @@
             "max_projects_per_tenant": 20,
             "owner": "project-lifecycle",
             "cloud_iam_creation": false,
-            "tenant_budget_policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            "tenant_budget_policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "global_budget_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
           },
           "resource_management": {
             "schema_version": 1,
@@ -15914,7 +15916,8 @@
             "max_projects_per_tenant": 20,
             "owner": "project-lifecycle",
             "cloud_iam_creation": false,
-            "tenant_budget_policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            "tenant_budget_policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "global_budget_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
           },
           "resource_management": {
             "schema_version": 1,
@@ -23365,7 +23368,8 @@
             "max_projects_per_tenant": 20,
             "owner": "project-lifecycle",
             "cloud_iam_creation": false,
-            "tenant_budget_policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            "tenant_budget_policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "global_budget_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
           },
           "resource_management": {
             "schema_version": 1,
@@ -24636,7 +24640,8 @@
             "max_projects_per_tenant": 20,
             "owner": "project-lifecycle",
             "cloud_iam_creation": false,
-            "tenant_budget_policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            "tenant_budget_policy_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "global_budget_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
           },
           "resource_management": {
             "schema_version": 1,
@@ -28775,6 +28780,82 @@
         "smtp_profile": null
       },
       "expected_valid": false
+    },
+    {
+      "name": "GlobalBudgetCapacityPolicy-valid",
+      "definition": "GlobalBudgetCapacityPolicy",
+      "expected_valid": true,
+      "value": {
+        "authority_id": "synthetic-global-authority",
+        "deployment_id": "synthetic-deployment",
+        "window_id": "synthetic-window",
+        "revision": 1,
+        "global_limits": {
+          "tokens": 1000,
+          "tool_calls": 1000,
+          "cost_microunits": 1000,
+          "execution_cpu_millicores": 1000,
+          "execution_memory_bytes": 1000,
+          "execution_pods": 1000
+        }
+      }
+    },
+    {
+      "name": "GlobalBudgetCapacityPolicy-missing-dimension-invalid",
+      "definition": "GlobalBudgetCapacityPolicy",
+      "expected_valid": false,
+      "value": {
+        "authority_id": "synthetic-global-authority",
+        "deployment_id": "synthetic-deployment",
+        "window_id": "synthetic-window",
+        "revision": 1,
+        "global_limits": {
+          "tool_calls": 1000,
+          "cost_microunits": 1000,
+          "execution_cpu_millicores": 1000,
+          "execution_memory_bytes": 1000,
+          "execution_pods": 1000
+        }
+      }
+    },
+    {
+      "name": "GlobalBudgetCapacityPolicy-negative-limit-invalid",
+      "definition": "GlobalBudgetCapacityPolicy",
+      "expected_valid": false,
+      "value": {
+        "authority_id": "synthetic-global-authority",
+        "deployment_id": "synthetic-deployment",
+        "window_id": "synthetic-window",
+        "revision": 1,
+        "global_limits": {
+          "tokens": -1,
+          "tool_calls": 1000,
+          "cost_microunits": 1000,
+          "execution_cpu_millicores": 1000,
+          "execution_memory_bytes": 1000,
+          "execution_pods": 1000
+        }
+      }
+    },
+    {
+      "name": "GlobalBudgetCapacityPolicy-unknown-identity-invalid",
+      "definition": "GlobalBudgetCapacityPolicy",
+      "expected_valid": false,
+      "value": {
+        "authority_id": "synthetic-global-authority",
+        "deployment_id": "synthetic-deployment",
+        "window_id": "synthetic-window",
+        "revision": 1,
+        "global_limits": {
+          "tokens": 1000,
+          "tool_calls": 1000,
+          "cost_microunits": 1000,
+          "execution_cpu_millicores": 1000,
+          "execution_memory_bytes": 1000,
+          "execution_pods": 1000
+        },
+        "policy_id": "competing-identity"
+      }
     }
   ],
   "http_fixtures": [

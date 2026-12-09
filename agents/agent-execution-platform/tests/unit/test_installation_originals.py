@@ -133,6 +133,9 @@ def test_preflight_returns_immutable_correspondence_and_exact_nonsecret_digests(
     original, review = preflight.kwargs["original_inputs"], preflight.kwargs["review_inputs"]
     assert digests["original.raw_revision"] == _digest(original.raw_revision)
     assert digests["original.raw_plan"] == _digest(original.raw_plan)
+    assert digests["original.raw_global_budget_policy"] == _digest(
+        original.raw_global_budget_policy
+    )
     assert digests["selection.values_by_release.product"] == _digest(b"{}")
     assert digests["selection.retained_worker_builds"] == _digest(b"[]")
     assert digests["review.raw_reader_secret_ref"] == _digest(review.raw_reader_secret_ref)
@@ -143,6 +146,20 @@ def test_preflight_returns_immutable_correspondence_and_exact_nonsecret_digests(
     assert review.raw_reader_secret_ref not in (result.review.intent_bytes, result.content.profile)
     with pytest.raises(dataclasses.FrozenInstanceError):
         result.review.merge_commit_sha = "0" * 40
+
+    preflight.kwargs["original_inputs"] = dataclasses.replace(
+        original, raw_global_budget_policy=b"changed-private-global-policy"
+    )
+    fresh_directory = preflight.kwargs["private_directory"].parent / "changed-global-private"
+    fresh_directory.mkdir(mode=0o700)
+    preflight.kwargs["private_directory"] = fresh_directory
+    changed = asyncio.run(owner.review_installation_originals(**preflight.kwargs))
+    changed_digests = dict(changed.input_sha256)
+    assert changed_digests.pop("original.raw_global_budget_policy") == _digest(
+        b"changed-private-global-policy"
+    )
+    digests.pop("original.raw_global_budget_policy")
+    assert changed_digests == digests
 
 
 @pytest.mark.parametrize("case", ["project", "wrong-deployment", "wrong-environment", "selector"])

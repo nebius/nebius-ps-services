@@ -491,10 +491,11 @@ def test_native_cancellation_brackets_added_reference_phase(native_inputs, monke
         "qualified_for_runtime",
     ],
 )
-def test_public_boundary_has_same25_arguments_and_no_observation_injection(inputs, field):
+def test_public_boundary_has_same_arguments_and_no_observation_injection(inputs, field):
     actual = inspect.signature(facade.verify_configuration_support_skill_artifact_references)
     original = inspect.signature(facade.verify_configuration_support_skill_requirements)
-    assert actual.parameters == original.parameters and len(actual.parameters) == 25
+    assert actual.parameters == original.parameters and len(actual.parameters) == 26
+    assert actual.parameters["raw_global_budget_policy"].default is inspect.Parameter.empty
     assert all(value.kind is inspect.Parameter.KEYWORD_ONLY for value in actual.parameters.values())
     arguments = _unchecked_arguments(inputs, {})
     arguments["raw_support_instruction_sources_by_path"] = {}

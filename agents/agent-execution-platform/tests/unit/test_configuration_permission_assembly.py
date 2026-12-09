@@ -249,6 +249,7 @@ def test_supplied_catalog_bound_precedes_copy_package_capture_and_crypto(
             workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=value,
             raw_tenant_budget_policy=b"{}",
+            raw_global_budget_policy=b"{}",
             **inputs,
             cancel_event=threading.Event(),
         )
@@ -273,6 +274,7 @@ def test_packaged_capture_is_bounded_and_failure_sanitized(inputs, monkeypatch, 
             workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=b"{}",
             raw_tenant_budget_policy=b"{}",
+            raw_global_budget_policy=b"{}",
             **inputs,
             cancel_event=threading.Event(),
         )
@@ -296,6 +298,7 @@ def test_no_public_snapshot_carrier_or_preverified_override(inputs, field):
             workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=b"{}",
             raw_tenant_budget_policy=b"{}",
+            raw_global_budget_policy=b"{}",
             **inputs,
             **{field: object()},
             cancel_event=threading.Event(),
@@ -313,6 +316,7 @@ def test_catalog_argument_is_required_without_default(inputs):
             artifact_bytes_by_id={},
             workload_identity_artifact_bytes_by_id={},
             raw_tenant_budget_policy=b"{}",
+            raw_global_budget_policy=b"{}",
             **inputs,
             cancel_event=threading.Event(),
         )

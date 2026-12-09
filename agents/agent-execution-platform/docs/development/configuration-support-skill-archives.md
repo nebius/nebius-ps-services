@@ -1,7 +1,7 @@
 # Selected skill archive content and membership
 
 `configuration_artifacts.verify_configuration_support_skill_archives` accepts
-the same 25 explicit keyword arguments as the artifact-reference verifier plus
+the same 26 explicit keyword arguments as the artifact-reference verifier plus
 `raw_skill_bundle_bytes_by_artifact_id`. This separate map contains complete
 compressed archive bytes keyed by their signed artifact IDs. The existing
 model-artifact input keeps its current meaning.

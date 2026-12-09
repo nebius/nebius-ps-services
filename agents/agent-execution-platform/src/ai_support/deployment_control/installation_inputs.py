@@ -38,6 +38,7 @@ class InstallationOriginalInputs:
     workload_identity_artifact_bytes_by_id: tuple[tuple[str, bytes], ...]
     raw_permission_catalog: bytes
     raw_tenant_budget_policy: bytes
+    raw_global_budget_policy: bytes
     raw_revision: bytes
     raw_payload: bytes
     configuration_trust_policy: bytes
