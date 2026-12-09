@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Add authenticated agent-catalog source composition over the original independent
+  configuration and release signatures. Bind exact installed core catalogs and
+  conditionally required support content to signed release carriers, with bounded
+  immutable inputs and no-follow resource capture. Keep compiled role admission,
+  tool grants, current selection and activation outside this component.
+
 - Add a Tenant Foundation page for instruction-only upload, installation,
   validation, testing, historical evidence and inert disable/remove, available
   with current `tenant.tools.manage` without a selected project. Bind transport,

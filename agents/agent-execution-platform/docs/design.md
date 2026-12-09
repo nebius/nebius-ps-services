@@ -10663,7 +10663,7 @@ adapter.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=90 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=92 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -12728,6 +12728,100 @@ failures preceded the intended verification boundary and are not product fixes.
 Final lint, formatting, function-body typing and Markdown pass with exact source
 and dependency guards. This proves local authenticated selected content, not
 installed consumers, provider behavior, complete closure or activation.
+
+#### Agent-catalog source authentication
+
+The next configuration component authenticates catalog source bytes before any
+compiled-catalog or current-selection authority exists. Add the original-input
+verify_configuration_agent_catalog_sources facade in configuration_artifacts,
+composing the existing verify_configuration_references owner with all its original
+independent release/configuration inputs. Require an additional concrete
+raw_agent_catalog_sources_by_path dictionary of immutable bytes. Do not accept
+preverified records, verification flags, caller-selected installed paths or
+replacement packaged snapshots. Existing narrower component verifiers retain
+their explicit proof boundaries; the new facade has one complete input path.
+
+Snapshot this map and the exact original registry bytes before resource access or
+signature verification. Permit only agent-templates.json, capabilities.json and
+conditional support-agent-skills/catalog.json keys, with no aliases or extras.
+Require the two core sources, at most three sources, each nonempty and at most
+1 MiB, totaling at most 3 MiB; registry bytes remain bounded to 1 MiB. Reject
+custom containers, mutable content and malformed bounded JSON without invoking
+caller conversion hooks. Use the existing strict JSON and cancellation owners.
+
+Capture the fixed ordinary-wheel resources exactly once before the original
+signature paths. Resolve core role identities from core rows in templates, never
+from template names or authoring profiles. Inspect the same detached registry
+snapshot to determine whether any selected role lies outside that core set;
+exactly then require and capture the support catalog. Empty and general-only
+selections require no support resource or signed support artifact. Unknown
+noncore roles still reject after source resolution. Use bounded no-follow regular
+resource reads, retain exact snapshots despite later replacement, and provide no
+checkout or editable-install fallback. General support availability does not
+establish that a subsystem is enabled or active.
+
+The private configuration_agent_catalog_sources checker receives the same
+verified profile, manifest, registry and registry-carrier identity, plus the
+frozen supplied and installed source snapshots. Supplied bytes must exactly equal
+the packaged bytes, including formatting. Bind each raw SHA256 to exactly one
+signed release artifact: core sources use first-party policy:aep-policy with
+kind=policy, transport=https and digest_kind=blob; support uses first-party
+skill_bundle:aep-skills with kind=skill_bundle and the same transport/digest kind.
+Retain actual artifact IDs. Missing, ambiguous, mismatched or reused source
+carriers reject; source carriers must be pairwise distinct and differ from the
+registry carrier. Locations are never fetched.
+
+Reject duplicate core identities, duplicate support identities and core/support
+collisions when support is selected, duplicate registry role IDs and unknown
+selected roles. Require every RoleBinding.catalog_digest declaration to equal the
+same authenticated profile.role_catalog_digest. This establishes declaration
+consistency only: it does not recompute or verify an admitted compiled catalog.
+The canonical general-role tool-profile ceiling and general-plus-subsystem
+composition remain explicit later work. Capabilities, instruction dependencies,
+authoring requests and human permissions never supply implicit agent grants.
+
+Return frozen private source observations containing path, actual artifact ID,
+exact bytes, raw SHA256 and packaged SHA256, sorted selected core/support role ID
+tuples and the declared role-catalog digest. The composed result includes the
+original verified references. Suppress content in representations and use static
+errors; keep qualified_for_runtime fixed false and noninitializable in new
+records. Do not claim instruction-file dependency closure, tool ceilings or
+grants, compiled-catalog admission, current selection, import, activation,
+mandatory inheritance or hosted execution. In particular this result cannot
+satisfy dependency_closure_verified.
+
+Extend the existing specialist-contracts generator to project exact canonical
+capabilities and nested support-catalog bytes alongside agent templates. Include
+the exact new resources in source distributions and ordinary wheels; add no new
+dependency, lock, service or artifact family. Independent source-to-sdist-to-wheel
+equality and missing-resource refusal are required. Root owns canonical updates,
+integration and acceptance; production, tests and packaging may proceed in
+separate worktrees after this contract is frozen.
+
+Verify pure hostile-input, carrier, duplicate/unknown/collision, declaration-digest,
+conditional-support and immutable-result controls. Compose actual independent
+local signatures, including correctly re-signed semantic negatives, using the
+existing pinned verifier. Verify single capture/forwarding, replacement after
+capture, missing or unsafe packaged resources and cancellation. Run affected
+reference/assembly/package regressions and the new cases against source and an
+ordinary installed wheel; distinguish those checks from deployment and activation.
+This source-authentication contribution is implemented and locally verified.
+All 1,132 selected source cases and the same 1,132 case identities against an
+ordinary installed wheel pass without failures, errors or skips, including
+121 new source-authentication cases and the original signature regressions.
+Independent checks prove exact catalog bytes across source, source distribution,
+wheel and installed resources, all 362 installed product files against the wheel,
+and the 93 installed third-party versions against the frozen lock. Source and
+installed input guards pass. The generated version preserves its version string;
+only the source commit identifier is absent from the wheel rebuilt from the source
+distribution. Focused type, lint, formatting, generator and source/security review
+checks pass. Earlier test-observer and private qualification-helper failures are
+retained separately and do not establish product defects or repairs.
+
+This evidence verifies authenticated catalog source content and the composed
+original signature paths. General-role ceilings, combined catalog compilation,
+instruction dependency closure, current selection, activation and hosted behavior
+remain open. Broader FEAT-026 delivery remains unassessed.
 
 #### Human permission catalog content — installed vocabulary binding
 

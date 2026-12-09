@@ -19,11 +19,16 @@ from zipfile import ZipFile
 
 PACKAGE = "ai_support"
 RUNTIME_LOCK = "data/agent-runtime.uv.lock"
+CATALOG_SOURCES = (
+    "agent-templates.json",
+    "capabilities.json",
+    "support-agent-skills/catalog.json",
+)
 RESOURCES: tuple[str, ...] = (
     RUNTIME_LOCK,
     "data/application-migrations.json",
     "data/human-access.json",
-    "data/agent-templates.json",
+    *("data/" + name for name in CATALOG_SOURCES),
     "data/schemas/capabilities.schema.json",
     "data/schemas/domain.schema.json",
     "data/schemas/role-catalog.schema.json",
@@ -239,6 +244,26 @@ pathlib.Path(report_file).write_text(json.dumps(report, sort_keys=True) + '\\n')
 print(json.dumps(report, sort_keys=True))
 """
 
+VERIFY_CATALOGS = """
+import hashlib, importlib.resources, json, pathlib, sys
+package, expected_files, report_file = json.loads(sys.argv[1])
+report = {}
+for name, expected_file in expected_files.items():
+    location = importlib.resources.files(package).joinpath('data', *name.split('/'))
+    path = pathlib.Path(str(location))
+    prefix = pathlib.Path(sys.prefix).resolve()
+    assert path.resolve().is_relative_to(prefix), 'catalog resource escaped environment'
+    assert not any(parent.is_symlink() for parent in (path, *path.parents)
+                   if parent.is_relative_to(prefix)), 'catalog resource is a link'
+    with location.open('rb') as stream:
+        actual = stream.read(1024 * 1024 + 1)
+    expected = pathlib.Path(expected_file).read_bytes()
+    assert 0 < len(actual) <= 1024 * 1024 and actual == expected, 'catalog source mismatch'
+    report[name] = {'sha256': hashlib.sha256(actual).hexdigest(), 'size': len(actual)}
+pathlib.Path(report_file).write_text(json.dumps(report, sort_keys=True) + '\\n')
+print(json.dumps(report, sort_keys=True))
+"""
+
 
 def run(args: list[str], *, cwd: Path, env: dict[str, str]) -> None:
     subprocess.run(args, cwd=cwd, env=env, check=True, timeout=180)
@@ -334,6 +359,60 @@ def verify_lock_archives(source: Path, wheel: Path, expected: bytes) -> dict[str
     }
 
 
+def catalog_source_bytes(project: Path) -> dict[str, bytes]:
+    expected = {}
+    for name in CATALOG_SOURCES:
+        content = (project / "docs/contracts" / name).read_bytes()
+        if not 0 < len(content) <= 1024 * 1024:
+            raise RuntimeError("catalog source size")
+        if (project / "src" / PACKAGE / "data" / name).read_bytes() != content:
+            raise RuntimeError("catalog source projection")
+        expected[name] = content
+    return expected
+
+
+def verify_catalog_archives(
+    source: Path, wheel: Path, expected: dict[str, bytes]
+) -> dict[str, dict[str, str | int]]:
+    """Require each canonical source exactly once and byte-identical in both archives."""
+    if set(expected) != set(CATALOG_SOURCES) or any(
+        type(content) is not bytes or not 0 < len(content) <= 1024 * 1024
+        for content in expected.values()
+    ):
+        raise RuntimeError("catalog source inputs")
+    with tarfile.open(source) as archive, ZipFile(wheel) as installed:
+        members = archive.getmembers()
+        roots = {PurePosixPath(member.name).parts[0] for member in members}
+        if len(roots) != 1:
+            raise RuntimeError("catalog source archive")
+        root = roots.pop()
+        for name, content in expected.items():
+            relative = f"{PACKAGE}/data/{name}"
+            matches = [member for member in members if member.name == f"{root}/src/{relative}"]
+            if len(matches) != 1 or not matches[0].isfile() or matches[0].size != len(content):
+                raise RuntimeError("catalog source archive")
+            stream = archive.extractfile(matches[0])
+            assert stream is not None
+            with stream:
+                if stream.read(len(content) + 1) != content:
+                    raise RuntimeError("catalog source archive")
+            if (
+                installed.namelist().count(relative) != 1
+                or installed.getinfo(relative).file_size != len(content)
+                or installed.read(relative) != content
+            ):
+                raise RuntimeError("catalog wheel archive")
+    return {
+        name: {
+            "source_sha256": hashlib.sha256(content).hexdigest(),
+            "sdist_sha256": hashlib.sha256(content).hexdigest(),
+            "wheel_sha256": hashlib.sha256(content).hexdigest(),
+            "size": len(content),
+        }
+        for name, content in expected.items()
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -343,6 +422,7 @@ def main() -> None:
     )
     args = parser.parse_args()
     project = Path(__file__).resolve().parents[1]
+    source_catalogs = catalog_source_bytes(project)
     descriptor = os.open(project / "uv.lock", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(descriptor, "rb") as stream:
         info = os.fstat(stream.fileno())
@@ -399,10 +479,15 @@ def main() -> None:
         if len(wheels) != 1:
             raise RuntimeError("Expected exactly one freshly built wheel")
         lock_identity = verify_lock_archives(sources[0], wheels[0], source_lock)
+        catalog_identity = verify_catalog_archives(sources[0], wheels[0], source_catalogs)
         print(json.dumps({"runtime_lock_archives": lock_identity}, sort_keys=True), flush=True)
+        print(json.dumps({"catalog_source_archives": catalog_identity}, sort_keys=True), flush=True)
         if evidence is not None:
             (evidence / "runtime-lock-archives.json").write_text(
                 json.dumps(lock_identity, sort_keys=True) + "\n"
+            )
+            (evidence / "catalog-source-archives.json").write_text(
+                json.dumps(catalog_identity, sort_keys=True) + "\n"
             )
         with ZipFile(wheels[0]) as archive:
             entries = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
@@ -518,6 +603,31 @@ def main() -> None:
                 "-c",
                 VERIFY_LOCK,
                 json.dumps([PACKAGE, RUNTIME_LOCK, str(expected_lock), str(lock_report)]),
+            ],
+            cwd=temporary,
+            env=env,
+        )
+        expected_catalogs = {}
+        for name, content in source_catalogs.items():
+            expected_file = temporary / "expected-catalogs" / name
+            expected_file.parent.mkdir(parents=True, exist_ok=True)
+            expected_file.write_bytes(content)
+            expected_catalogs[name] = str(expected_file)
+        run(
+            [
+                *(sandbox if args.agent_runtime else []),
+                str(python),
+                "-I",
+                "-B",
+                "-c",
+                VERIFY_CATALOGS,
+                json.dumps(
+                    [
+                        PACKAGE,
+                        expected_catalogs,
+                        str((evidence or temporary) / "catalog-source-installed.json"),
+                    ]
+                ),
             ],
             cwd=temporary,
             env=env,

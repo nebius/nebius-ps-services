@@ -531,6 +531,12 @@ binds exact packaged vocabulary through the same authenticated facade. Its 105
 pure cases and 111 composition/regression cases pass; current permission grants
 and runtime qualification remain separate.
 
+The [agent-catalog source verifier](docs/development/configuration-agent-catalog-sources.md)
+composes the original signature paths with exact installed template, capability
+and conditionally required support-catalog bytes. It checks role identities and
+signed digest declarations without granting tools or claiming compiled-catalog
+admission, current selection or activation.
+
 The [installed runtime declaration check](docs/development/configuration-runtime-bindings.md)
 binds signed policies to the ordinary wheel's fixed lock resource and selected
 release image identity. Its 205 unit cases and nine installed signature cases

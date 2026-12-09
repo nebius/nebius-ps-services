@@ -1,5 +1,9 @@
 # Release-bound configuration reference declarations
 
+The composed [agent-catalog source verifier](configuration-agent-catalog-sources.md)
+adds exact installed catalog content joins while retaining this component's original
+inputs and proof boundaries. It grants no compiled-catalog or activation authority.
+
 `configuration_artifacts.verify_configuration_references` consumes the original
 configuration/release signature inputs accepted by `verify_and_assemble_configuration`,
 plus immutable `raw_registry` and `raw_permission_catalog` bytes and the required

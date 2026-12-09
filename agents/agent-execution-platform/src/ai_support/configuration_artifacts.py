@@ -13,12 +13,19 @@ import os
 import stat
 import threading
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 
 from ai_support import _protected_key
 from ai_support.configuration import agent_configuration_profile_policy
+from ai_support.configuration_agent_catalog_sources import (
+    _AgentCatalogSources,
+    _capture_agent_catalog_resources,
+    _check_agent_catalog_sources,
+    _snapshot_agent_catalog_inputs,
+)
 from ai_support.configuration_budget_artifacts import (
     _check_tenant_budget_policy,
     _TenantBudgetPolicyContent,
@@ -94,6 +101,15 @@ class VerifiedConfigurationReferences:
     tenant_budget_policy: _TenantBudgetPolicyContent
     workload_identity: WorkloadIdentityDeclarations
     qualified_for_runtime: bool = False
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class VerifiedConfigurationAgentCatalogSources:
+    """Authenticated source content, not compiled-catalog or runtime admission."""
+
+    references: VerifiedConfigurationReferences
+    catalog_sources: _AgentCatalogSources
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
 
 
 def _digest(value: bytes) -> str:
@@ -430,6 +446,84 @@ def verify_configuration_references(
         cancel_event=cancel_event,
         **{key: value for key, value in locals().items() if key != "cancel_event"},
     )[0]
+
+
+def verify_configuration_agent_catalog_sources(
+    *,
+    raw_agent_catalog_sources_by_path: dict[str, bytes],
+    raw_registry: bytes,
+    artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
+    raw_permission_catalog: bytes,
+    raw_tenant_budget_policy: bytes,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+) -> VerifiedConfigurationAgentCatalogSources:
+    """Authenticate exact catalog sources through the original signature owner.
+
+    Fixed packaged snapshots are captured before signature verification. Neither
+    caller-supplied verification observations nor replacement resources are inputs.
+    Role-catalog digests remain declarations, not proof of compiled catalog closure.
+    """
+    sources, registry = _snapshot_agent_catalog_inputs(
+        raw_agent_catalog_sources_by_path=raw_agent_catalog_sources_by_path,
+        raw_registry=raw_registry,
+        cancel_event=cancel_event,
+    )
+    packaged_sources = _capture_agent_catalog_resources(
+        data=DATA, sources=sources, raw_registry=registry, cancel_event=cancel_event
+    )
+    references = verify_configuration_references(
+        raw_registry=registry,
+        artifact_bytes_by_id=artifact_bytes_by_id,
+        workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
+        raw_permission_catalog=raw_permission_catalog,
+        raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_revision=raw_revision,
+        raw_payload=raw_payload,
+        configuration_trust_policy=configuration_trust_policy,
+        configuration_signer_identity=configuration_signer_identity,
+        configuration_public_key_pem=configuration_public_key_pem,
+        configuration_bundle_bytes=configuration_bundle_bytes,
+        expected_repository_binding_id=expected_repository_binding_id,
+        expected_environment_id=expected_environment_id,
+        expected_deployment_id=expected_deployment_id,
+        raw_manifest=raw_manifest,
+        release_signature=release_signature,
+        release_trust_policy=release_trust_policy,
+        release_public_key_pem=release_public_key_pem,
+        release_bundle_bytes=release_bundle_bytes,
+        packaging_catalog_bytes=packaging_catalog_bytes,
+        deployment_catalog_bytes=deployment_catalog_bytes,
+        cosign_executable=cosign_executable,
+        cancel_event=cancel_event,
+    )
+    catalog_sources = _check_agent_catalog_sources(
+        profile_bytes=references.assembly.profile_bytes,
+        raw_manifest=references.assembly.release.manifest.manifest_bytes,
+        raw_registry=registry,
+        registry_artifact_id=references.references.registry_artifact_id,
+        sources=sources,
+        packaged_sources=packaged_sources,
+        cancel_event=cancel_event,
+    )
+    return VerifiedConfigurationAgentCatalogSources(references, catalog_sources)
 
 
 def _verify_configuration_references(
