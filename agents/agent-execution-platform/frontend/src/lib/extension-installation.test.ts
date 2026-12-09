@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { File as NativeFile } from "node:buffer";
 import { createOutcomeRegistry } from "./session-outcomes";
+import {
+  extensionScope,
+  extensionScopeKey,
+  type ExtensionTarget,
+  type ExtensionScope,
+} from "./extension-scope";
 import { modelSession } from "../test/model-configuration-fixtures";
 import {
   MAX_MANIFEST_BYTES,
@@ -16,7 +22,6 @@ import {
   readManifestFile,
   qualificationEvidence,
   scopeView,
-  toolsScope,
   testCommand,
   type ExtensionPackage,
   type Installation,
@@ -24,6 +29,7 @@ import {
 } from "./extension-installation";
 
 const scope = {
+  kind: "project" as const,
   principal: "person-one",
   tenant: "tenant-one",
   project: "project-one",
@@ -433,8 +439,8 @@ it("accepts independent read, install and manage scopes without install-gating r
     "project.tools.install",
     "project.tools.manage",
   ] as const)
-    expect(toolsScope(modelSession([right]))).toEqual(scope);
-  expect(toolsScope(modelSession(["project.view"]))).toBeNull();
+    expect(extensionScope(modelSession([right]), scope)).toEqual(scope);
+  expect(extensionScope(modelSession(["project.view"]), scope)).toBeNull();
 });
 it("requires exact quarantine source, namespace, kind, profile and distinct agent-role intent", () => {
   const good = installCommand(
@@ -600,7 +606,7 @@ it("stores only bounded closed metadata, preserving original barriers across acc
     requestDigest: "a".repeat(64),
     rawManifest: manifest(),
   };
-  const first = registry.beginExtension(scope.project, input);
+  const first = registry.beginExtension(scope, input);
   expect(Object.keys(first).sort()).toEqual(
     [
       "operation",
@@ -611,21 +617,23 @@ it("stores only bounded closed metadata, preserving original barriers across acc
       "requestDigest",
     ].sort(),
   );
-  expect(() => registry.beginExtension(scope.project, input)).toThrow();
+  expect(() => registry.beginExtension(scope, input)).toThrow();
   view = modelSession(["project.tools.read"]);
-  expect(registry.extensionAttempt(scope.project)).toBe(first);
+  expect(registry.extensionAttempt(scope)).toBe(first);
   registry.resolveExtension(Symbol());
-  expect(registry.extensionAttempt(scope.project)).toBe(first);
+  expect(registry.extensionAttempt(scope)).toBe(first);
   for (let index = 1; index < 32; index++) {
     view = modelSession(["project.tools.install"], `project-${index}`);
-    registry.beginExtension(`project-${index}`, input);
+    registry.beginExtension({ ...scope, project: `project-${index}` }, input);
   }
   view = modelSession(["project.tools.install"], "overflow");
-  expect(() => registry.beginExtension("overflow", input)).toThrow();
+  expect(() =>
+    registry.beginExtension({ ...scope, project: "overflow" }, input),
+  ).toThrow();
   registry.resolveExtension(first.operation);
-  registry.beginExtension("overflow", input);
+  registry.beginExtension({ ...scope, project: "overflow" }, input);
   view = modelSession(["project.tools.install"]);
-  expect(registry.extensionAttempt(scope.project)).toBeNull();
+  expect(registry.extensionAttempt(scope)).toBeNull();
 });
 it("does not give read-only or install-only actors manage authority", () => {
   let view = modelSession(["project.tools.read"]);
@@ -637,10 +645,10 @@ it("does not give read-only or install-only actors manage authority", () => {
     expectedRevision: 0,
     requestDigest: "a".repeat(64),
   };
-  expect(() => registry.beginExtension(scope.project, input)).toThrow();
+  expect(() => registry.beginExtension(scope, input)).toThrow();
   view = modelSession(["project.tools.install"]);
   expect(() =>
-    registry.beginExtension(scope.project, {
+    registry.beginExtension(scope, {
       ...input,
       action: "disable",
       installationId: "one",
@@ -744,3 +752,207 @@ it.each(["__proto__", "constructor", "valueOf"])(
     expect({}).not.toHaveProperty("polluted");
   },
 );
+
+const tenantTarget = { kind: "tenant", tenant: scope.tenant } as const;
+const tenantScope = { ...scope, kind: "tenant", project: null } as const;
+function tenantSession() {
+  const view = modelSession([]);
+  view.project_permissions = null;
+  view.governance_permissions = ["tenant.tools.manage"];
+  return view;
+}
+function tenantRecord(): Installation {
+  return {
+    ...record(),
+    scope: "tenant",
+    application_project_id: null,
+    mandatory: true,
+  };
+}
+
+it("requires an explicit exact target and separates tenant governance from project rights", () => {
+  const view = tenantSession();
+  for (const permission of [undefined, "read", "install", "manage"] as const)
+    expect(extensionScope(view, tenantTarget, permission)).toEqual(tenantScope);
+  expect(extensionScope(view, scope)).toBeNull();
+  expect(
+    extensionScope(view, undefined as unknown as ExtensionTarget),
+  ).toBeNull();
+  expect(extensionScope(view, { kind: "tenant", tenant: "other" })).toBeNull();
+  expect(
+    extensionScope(view, {
+      kind: "project",
+      tenant: scope.tenant,
+      project: "",
+    }),
+  ).toBeNull();
+  expect(
+    extensionScope({ ...view, principal_id: "../bad" }, tenantTarget),
+  ).toBeNull();
+  expect(
+    extensionScope(
+      { ...view, access_state: "awaiting_assignment" },
+      tenantTarget,
+    ),
+  ).toBeNull();
+  view.governance_permissions = ["tenant.access.manage"];
+  expect(extensionScope(view, tenantTarget)).toBeNull();
+  for (const permission of ["read", "install", "manage"] as const) {
+    const project = modelSession([`project.tools.${permission}`]);
+    expect(extensionScope(project, scope, permission)).toEqual(scope);
+    expect(extensionScope(project, tenantTarget, permission)).toBeNull();
+    for (const other of ["read", "install", "manage"] as const)
+      if (other !== permission)
+        expect(extensionScope(project, scope, other)).toBeNull();
+  }
+  expect(extensionScopeKey(tenantScope)).not.toBe(extensionScopeKey(scope));
+  expect(() =>
+    extensionScopeKey({
+      ...tenantScope,
+      project: scope.project,
+    } as unknown as ExtensionScope),
+  ).toThrow();
+});
+
+it("binds tenant installation commands, receipts and evidence to null project and mandatory scope", () => {
+  const metadata = { ...manifest(), namespace: `tenant/${scope.tenant}` };
+  const upload = { ...receipt, application_project_id: null };
+  const command = installCommand(
+    tenantScope,
+    metadata,
+    upload,
+    "skill",
+    ["agent-role-one"],
+    3,
+  );
+  expect(command.path).toBe("/v1/tenants/tenant-one/foundation");
+  expect(
+    commandReceipt(
+      {
+        status: 201,
+        value: tenantRecord(),
+        retryWindow: null,
+        actions: { location: command.path + "/installation-one" },
+      },
+      command,
+    ),
+  ).toEqual(tenantRecord());
+  expect(() =>
+    installCommand(
+      tenantScope,
+      manifest(),
+      upload,
+      "skill",
+      ["agent-role-one"],
+      3,
+    ),
+  ).toThrow();
+  expect(() =>
+    installCommand(
+      tenantScope,
+      metadata,
+      receipt,
+      "skill",
+      ["agent-role-one"],
+      3,
+    ),
+  ).toThrow();
+  for (const changed of [
+    { application_project_id: scope.project },
+    { mandatory: false },
+    { scope: "project" },
+    { tenant_id: "other" },
+  ]) {
+    expect(() =>
+      installation({ ...tenantRecord(), ...changed }, tenantScope),
+    ).toThrow();
+    expect(() =>
+      installationPage(
+        {
+          items: [{ ...tenantRecord(), ...changed }],
+          scope_revision: 4,
+          next_cursor: null,
+        },
+        tenantScope,
+      ),
+    ).toThrow();
+  }
+  expect(() => installation({ ...record(), mandatory: true }, scope)).toThrow();
+  const qualified = {
+    ...qualifiedRecord(),
+    scope: "tenant" as const,
+    application_project_id: null,
+    mandatory: true,
+  };
+  const proof = { ...evidence(), application_project_id: null };
+  expect(
+    qualificationEvidence(proof, tenantScope, qualified, "evidence-one"),
+  ).toEqual(proof);
+  expect(evidencePath(tenantScope, qualified)).toBe(
+    command.path + "/installation-one/evidence/evidence-one",
+  );
+  expect(() =>
+    qualificationEvidence(evidence(), tenantScope, qualified, "evidence-one"),
+  ).toThrow();
+  expect(() =>
+    qualificationEvidence(proof, scope, qualified, "evidence-one"),
+  ).toThrow();
+  expect(
+    scopeView(
+      {
+        tenant_id: scope.tenant,
+        application_project_id: null,
+        scope_revision: 8,
+      },
+      tenantScope,
+    ).scope_revision,
+  ).toBe(8);
+  expect(() =>
+    scopeView(
+      {
+        tenant_id: scope.tenant,
+        application_project_id: scope.project,
+        scope_revision: 8,
+      },
+      tenantScope,
+    ),
+  ).toThrow();
+});
+
+it("retains tenant uncertainty through permission loss and navigation, with one combined command bound", () => {
+  let view = tenantSession();
+  const registry = createOutcomeRegistry(() => view);
+  const input = {
+    operationKey: "original-operation-key",
+    action: "install" as const,
+    installationId: null,
+    expectedRevision: 0,
+    requestDigest: "a".repeat(64),
+  };
+  const first = registry.beginExtension(tenantScope, input);
+  view.governance_permissions = [];
+  expect(() => registry.beginExtension(tenantScope, input)).toThrow();
+  view = modelSession(["project.tools.install"]);
+  const project = registry.beginExtension(scope, input);
+  expect(registry.extensionAttempt(scope)).toBe(project);
+  view = tenantSession();
+  expect(registry.extensionAttempt(tenantScope)).toBe(first);
+  expect(() =>
+    registry.beginExtension({ ...tenantScope, principal: "other" }, input),
+  ).toThrow();
+  for (let index = 2; index < 32; index++) {
+    view = modelSession(["project.tools.install"], `project-${index}`);
+    registry.beginExtension({ ...scope, project: `project-${index}` }, input);
+  }
+  view = { ...tenantSession(), tenant_id: "other-tenant" };
+  const otherScope = { ...tenantScope, tenant: "other-tenant" };
+  expect(() => registry.beginExtension(otherScope, input)).toThrow();
+  registry.resolveExtension(Symbol());
+  expect(() => registry.beginExtension(otherScope, input)).toThrow();
+  registry.resolveExtension(first.operation);
+  registry.beginExtension(otherScope, input);
+  view = modelSession(["project.tools.read"]);
+  expect(registry.extensionAttempt(scope)).toBe(project);
+  view = tenantSession();
+  expect(registry.extensionAttempt(tenantScope)).toBeNull();
+});

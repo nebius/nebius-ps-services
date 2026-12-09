@@ -3214,7 +3214,7 @@ selected local draft owner; it does not qualify active Git consumers or W-07.
 <!-- /FEATURE: FEAT-012 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-013 reqs=REQ-013 status=ready delivery=unassessed priority=P0 version=14 -->
+<!-- FEATURE: FEAT-013 reqs=REQ-013 status=ready delivery=unassessed priority=P0 version=16 -->
 ### FEAT-013: Hosted extensions
 
 #### Requirements Covered
@@ -3806,6 +3806,86 @@ ready_to_activate denotes qualified instruction content only. Activation,
 effective bundles, runtime consumption, executable profiles and full S015 remain
 unqualified. Full FEAT-013 delivery remains unassessed and full-slice progress
 remains 12/190.
+
+#### Tenant Foundation lifecycle UI — 2026-12-08
+
+Expose the existing tenant foundation instruction-only lifecycle at
+`t/:tenantId/settings/foundation`, with a current-permission navigation link.
+Require active `tenant.tools.manage` for the exact route tenant for every read,
+upload and lifecycle action. The page works without a selected project or project
+permissions; a missing project never implicitly chooses tenant authority. Preserve
+independent project read, install and manage permissions in Project Tools. Tenant
+access-role administration and administrator labels do not substitute for this
+permission.
+
+Use one explicit tenant/project scope representation across upload ownership,
+installation paths, response validation, session access checks and unresolved
+commands. Bind kind, principal and tenant plus an exact project only for project
+scope. A tenant response must carry null `application_project_id`, tenant scope
+and mandatory candidate metadata; its manifest uses `tenant/<tenant-id>`. Reject
+wrong-kind, cross-tenant, cross-project and foreign installation/evidence responses.
+Compile the existing closed `FoundationInstallRequest` as a runtime validation
+root. Generated TypeScript types alone do not validate user manifests or responses.
+
+Reuse current upload, install, validate, instruction test, refresh, list/detail,
+evidence, disable and remove operations. Preserve bounded ZIP/manifest parsing,
+exact request identities, revision and policy comparisons and receipt correlation.
+Select internal concurrency fields from observed candidates; do not expose them
+as user-entered controls. Mandatory candidate metadata does not prove inherited
+active behavior. Show content qualification and historical evidence accurately;
+no activation, effective bundle, rollout, affected-project or runtime-health
+projection is introduced.
+
+The existing session and unresolved-command owners remain authoritative. Scope
+selection is explicit for upload snapshots, selection and submission, preventing
+one scope from consuming another scope's retained file or receipt. Validate current
+principal, tenant and authorization revision, with project authorization fences
+for project operations. Preserve session epoch invalidation, original operation
+symbols and exact original path/body/key retries. Late replies may settle only
+their own metadata barrier and cannot repaint a different or unauthorized page.
+GET observations never settle uncertain mutations. Files, manifests and retry
+payloads stay volatile; retain metadata-only unknown outcomes across navigation
+and access refresh. Tenant and project operations share the existing 32-command
+and 64-upload-scope bounds and one physical upload owner. Do not add a second
+budget, automatic retry, implicit scope fallback or compatibility overload.
+
+Verify tenant-only custom permission with no project selection, denied or foreign
+tenant routes, scope and receipt/evidence substitution, permission loss, session
+and project navigation, unresolved-command bounds and exact retry behavior. Keep
+all existing Project Tools assertions. Qualify a separate browser journey against
+the actual local TLS API, PostgreSQL and versioned object store, with independent
+postconditions and exact owner cleanup. Fixture setup must not perform a claimed
+product transition. Reuse unchanged backend qualification only when exact
+source/package applicability is established; it does not constitute a new run.
+This bounded UI contribution is implemented and locally qualified. All 2,961
+frontend tests pass on unchanged inputs with two workers, alongside types, lint,
+formatting, generated-contract checks and the production build. The earlier
+single generator timeout is retained separately. Exact backend/package/fixture
+applicability reuses the unchanged 830-case source and ordinary-installed evidence;
+those cases were not newly executed for this UI change.
+
+A clean browser journey uses only tenant.tools.manage, null project scope and no
+project rows. Six UI commands produce seven revisions. Independent observations
+while the API is alive join original receipts, retained object bytes, scoped
+evidence, resource return and unchanged unrelated owner versions. Evidence remains
+available after navigation, reload, disable and removal; no project requests or
+page errors occur.
+
+Two separately declared fault trials verify four candidate and five evidence
+substitution refusals, an identical original disable retry with one effect, and
+unknown remove metadata across body loss, navigation, GETs and access refresh.
+The synthetic denial in that delivery case is not backend-denial proof. A separate
+real scoped revoke produces an actual 403 and an actual session without the
+permission. Product navigation cancels the held older read; delivered-late
+rejection is not claimed. Final command counts and seven extension revisions
+remain intact, and independent cleanup passes for all three trials.
+
+The browser boundary is local TLS API/PostgreSQL and versioned loopback HTTP object
+storage. Failed setup and denial-body observation trials remain preserved. The
+latter required a status-only harness correction, with no product source change.
+Full FEAT-013 delivery remains unassessed. Full S015, EX-01 inheritance, EX-02
+build/activation and EX-04/EX-05 runtime and complete UI journeys remain open;
+full-slice progress remains 12/190.
 
 <!-- /FEATURE: FEAT-013 -->
 

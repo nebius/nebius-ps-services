@@ -19,19 +19,23 @@ import {
   readManifestFile,
   scopeView,
   toolsPath,
-  toolsScope,
   testCommand,
   type ExtensionCommand,
   type ExtensionPackage,
   type Installation,
   type QualificationEvidence,
-  type ToolsScope,
 } from "./lib/extension-installation";
+import {
+  extensionScope,
+  extensionScopeKey,
+  type ExtensionScope,
+  type ExtensionTarget,
+} from "./lib/extension-scope";
 
 type Props = {
   client: ReturnType<typeof createSessionClient>;
   session: SessionView;
-  projectId: string;
+  target: ExtensionTarget;
 };
 type Pending = {
   command: ExtensionCommand;
@@ -44,15 +48,15 @@ export function ExtensionInstallation(props: Props) {
     props.client.subscribeExtensions,
     props.client.extensionAccessEpoch,
   );
-  const scope = toolsScope(props.session);
-  if (!scope || scope.project !== props.projectId) return null;
+  const scope = extensionScope(props.session, props.target);
+  if (!scope) return null;
   return (
     <ToolsPanel
       key={JSON.stringify([
         scope,
         accessEpoch,
         props.session.authorization_revision,
-        props.session.project_permissions,
+        scope.kind === "project" ? props.session.project_permissions : null,
       ])}
       {...props}
       scope={scope}
@@ -62,25 +66,23 @@ export function ExtensionInstallation(props: Props) {
 function ToolsPanel({
   client,
   session,
-  projectId,
+  target,
   scope,
-}: Props & { scope: ToolsScope }) {
-  const permissions = session.project_permissions!.permissions;
-  const canRead = permissions.includes("project.tools.read"),
-    canInstall = permissions.includes("project.tools.install"),
-    canManage = permissions.includes("project.tools.manage");
+}: Props & { scope: ExtensionScope }) {
+  const canRead = extensionScope(session, target, "read") !== null,
+    canInstall = extensionScope(session, target, "install") !== null,
+    canManage = extensionScope(session, target, "manage") !== null;
+  const scopeKey = extensionScopeKey(scope);
+  const surface = scope.kind === "tenant" ? "Foundation" : "Tools";
   const unresolved = useSyncExternalStore(client.subscribeExtensions, () =>
-    client.extensionAttempt(projectId),
+    client.extensionAttempt(scope),
   );
-  const upload = useSyncExternalStore(
-    client.extensionUpload.subscribe,
-    client.extensionUpload.snapshot,
+  const upload = useSyncExternalStore(client.extensionUpload.subscribe, () =>
+    client.extensionUpload.snapshot(target),
   );
   const receipt =
     upload?.phase === "quarantined" &&
-    upload.scope.principal === scope.principal &&
-    upload.scope.tenant === scope.tenant &&
-    upload.scope.project === projectId
+    extensionScopeKey(upload.scope) === scopeKey
       ? upload.receipt
       : null;
   const [revision, setRevision] = useState<number | null>(null);
@@ -137,8 +139,8 @@ function ToolsPanel({
   }, [receipt]);
   function beginRead() {
     if (working.current) return null;
-    if (!client.hasExtensionAccess(session, projectId)) {
-      setMessage("Refresh current access before acting on Tools.");
+    if (!client.hasExtensionAccess(session, scope)) {
+      setMessage(`Refresh current access before acting on ${surface}.`);
       return null;
     }
     working.current = true;
@@ -156,11 +158,7 @@ function ToolsPanel({
     }
   }
   async function refresh(cursor?: string) {
-    if (
-      canRead &&
-      !client.hasExtensionAccess(session, projectId, "project.tools.read")
-    )
-      return;
+    if (canRead && !client.hasExtensionAccess(session, scope, "read")) return;
     const job = beginRead();
     if (!job) return;
     setReview(null);
@@ -173,7 +171,7 @@ function ToolsPanel({
             : ""
           : "/scope");
       const result = await client.query(
-        ["extensions", projectId, canRead ? "list" : "scope", cursor ?? null],
+        ["extensions", scopeKey, canRead ? "list" : "scope", cursor ?? null],
         path,
         job.controller.signal,
       );
@@ -187,7 +185,7 @@ function ToolsPanel({
         // A GET observes current metadata; it never resolves an uncertain command.
         setSelected(null);
       } else setRevision(scopeView(result.value, scope).scope_revision);
-      setMessage("Tools metadata refreshed.");
+      setMessage(`${surface} metadata refreshed.`);
     } catch {
       if (job.epoch === lifetime.current) {
         setRevision(null);
@@ -195,7 +193,7 @@ function ToolsPanel({
         setNextCursor(null);
         setSelected(null);
         setMessage(
-          "Tools could not be refreshed. Check current access and try again.",
+          `${surface} could not be refreshed. Check current access and try again.`,
         );
       }
     } finally {
@@ -203,14 +201,13 @@ function ToolsPanel({
     }
   }
   async function detail(id: string) {
-    if (!client.hasExtensionAccess(session, projectId, "project.tools.read"))
-      return;
+    if (!client.hasExtensionAccess(session, scope, "read")) return;
     const job = beginRead();
     if (!job) return;
     setEvidence(null);
     try {
       const result = await client.query(
-        ["extensions", projectId, "detail", id],
+        ["extensions", scopeKey, "detail", id],
         toolsPath(scope, id),
         job.controller.signal,
       );
@@ -234,11 +231,7 @@ function ToolsPanel({
     }
   }
   async function readEvidence() {
-    if (
-      !selected ||
-      !client.hasExtensionAccess(session, projectId, "project.tools.read")
-    )
-      return;
+    if (!selected || !client.hasExtensionAccess(session, scope, "read")) return;
     const record = selected;
     const job = beginRead();
     if (!job) return;
@@ -247,7 +240,7 @@ function ToolsPanel({
       const result = await client.query(
         [
           "extensions",
-          projectId,
+          scopeKey,
           "evidence",
           record.installation_id,
           record.evidence_ids[0],
@@ -257,7 +250,7 @@ function ToolsPanel({
       );
       if (
         job.epoch !== lifetime.current ||
-        !client.hasExtensionAccess(session, projectId, "project.tools.read")
+        !client.hasExtensionAccess(session, scope, "read")
       )
         return;
       if (result.status !== 200) throw new Error();
@@ -284,7 +277,7 @@ function ToolsPanel({
       !file ||
       working.current ||
       unresolved ||
-      !client.hasExtensionAccess(session, projectId, "project.tools.install")
+      !client.hasExtensionAccess(session, scope, "install")
     )
       return;
     const job = beginRead();
@@ -315,7 +308,7 @@ function ToolsPanel({
       revision === null ||
       unresolved ||
       working.current ||
-      !client.hasExtensionAccess(session, projectId, "project.tools.install")
+      !client.hasExtensionAccess(session, scope, "install")
     )
       return;
     try {
@@ -336,7 +329,7 @@ function ToolsPanel({
     } catch {
       setReview(null);
       setMessage(
-        "The manifest, package kind and distinct agent-role intent IDs must match the current project's quarantine receipt.",
+        `The manifest, package kind and distinct agent-role intent IDs must match the current ${scope.kind}'s quarantine receipt.`,
       );
     }
   }
@@ -352,12 +345,12 @@ function ToolsPanel({
       !permission ||
       !client.hasExtensionAccess(
         session,
-        projectId,
+        scope,
         command.action === "install" ||
           command.action === "validate" ||
           command.action === "test"
-          ? "project.tools.install"
-          : "project.tools.manage",
+          ? "install"
+          : "manage",
       )
     )
       return;
@@ -376,7 +369,7 @@ function ToolsPanel({
     try {
       attempt = retry
         ? pending!.attempt
-        : client.beginExtension(projectId, {
+        : client.beginExtension(scope, {
             operationKey: crypto.randomUUID(),
             action: command.action,
             installationId: command.installationId,
@@ -385,7 +378,7 @@ function ToolsPanel({
           });
     } catch {
       setMessage(
-        "An unresolved Tools command must be reconciled before another change.",
+        `An unresolved ${surface} command must be reconciled before another change.`,
       );
       return;
     }
@@ -450,7 +443,7 @@ function ToolsPanel({
         setReview(null);
         setRevision(null);
         setMessage(
-          "The command was rejected. Refresh current Tools metadata before trying a new command.",
+          `The command was rejected. Refresh current ${surface} metadata before trying a new command.`,
         );
       } else {
         const window =
@@ -502,15 +495,23 @@ function ToolsPanel({
   const canChangeState =
     selected && !["validating", "testing", "removed"].includes(selected.state);
   return (
-    <section aria-label="Project Tools installations">
-      <h3>Project Tools</h3>
+    <section
+      aria-label={
+        scope.kind === "tenant"
+          ? "Tenant Foundation installations"
+          : "Project Tools installations"
+      }
+    >
+      <h3>
+        {scope.kind === "tenant" ? "Foundation candidates" : "Project Tools"}
+      </h3>
       <p>
         Admit uploaded instruction-only skills or skill-only plugins for
         structural validation and instruction-only content testing. Qualified
         candidates have no runtime authority. Activation is unavailable.
       </p>
       <button type="button" disabled={busy} onClick={() => void refresh()}>
-        Refresh Tools
+        Refresh {surface}
       </button>
       {!canRead && (
         <p>
@@ -602,7 +603,7 @@ function ToolsPanel({
             <p>Upload a ZIP to obtain a matching quarantine receipt.</p>
           )}
           {revision === null && (
-            <p>Refresh Tools to obtain current scope metadata.</p>
+            <p>Refresh {surface} to obtain current scope metadata.</p>
           )}
           <button
             type="button"
@@ -747,8 +748,9 @@ function ToolsPanel({
       {unresolved && (
         <div role="alert">
           <p>
-            An earlier Tools command is unresolved. New candidate changes are
-            blocked; refreshing metadata cannot confirm that command's outcome.
+            An earlier {surface} command is unresolved. New candidate changes
+            are blocked; refreshing metadata cannot confirm that command's
+            outcome.
           </p>
           {pending ? (
             <button
@@ -756,7 +758,7 @@ function ToolsPanel({
               disabled={busy || !retryAvailable}
               onClick={() => void submit(pending.command, true)}
             >
-              Retry original Tools command
+              Retry original {surface} command
             </button>
           ) : (
             <p>

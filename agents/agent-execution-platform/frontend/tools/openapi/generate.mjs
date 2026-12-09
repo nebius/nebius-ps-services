@@ -127,6 +127,7 @@ const names = new Set([
   "ExtensionUploadReceipt",
   "ExtensionPackage",
   "ExtensionInstallRequest",
+  "FoundationInstallRequest",
   "ExtensionInstallation",
   "ExtensionInstallationPage",
   "ExtensionScopeView",

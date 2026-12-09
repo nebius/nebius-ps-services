@@ -79,6 +79,15 @@ FOUNDATION_ROOTS = (
     "WorkOperation",
     "UploadAdmissionCreate",
     "ExtensionUploadReceipt",
+    "ExtensionPackage",
+    "ExtensionInstallRequest",
+    "FoundationInstallRequest",
+    "ExtensionInstallation",
+    "ExtensionInstallationPage",
+    "ExtensionScopeView",
+    "ExtensionLifecycleCommand",
+    "ExtensionRevisionCommand",
+    "ExtensionQualificationEvidence",
     "UploadAdmission",
     "UploadComplete",
     "WorkspaceRevisionCreate",
@@ -97,6 +106,7 @@ FOUNDATION_ROOTS = (
     "ModelConnectionOperation",
     "ModelConnectionCommand",
     "ProjectModelCredentialSubmission",
+    "ProjectModelCatalogCheck",
     "AgentAuthoringOptions",
     "ProjectModelConfiguration",
     "ProjectModelConfigurationPage",
@@ -125,6 +135,10 @@ FOUNDATION_ROOTS = (
     "TaskAssignment",
     "RepositoryTaskResult",
     "RepositoryIntegration",
+    "CaseControl",
+    "CancellationReceipt",
+    "AgentToolSetupWrite",
+    "AgentToolSetupRecord",
 )
 # Accepted specialist foundation roots share the generated browser artifact.
 # Keep an independent explicit inventory, rather than reading the generator's list.
@@ -460,7 +474,7 @@ def test_runtime_schema_closure_matches_canonical_ten_roots_and_foundation():
         canonical["$defs"], set(CACHE_NAMES) | set(FOUNDATION_ROOTS) | set(SPECIALIST_ROOTS)
     )
     assert _closure(canonical["$defs"], {"CaseMessage"}) == {"CaseMessage"}
-    assert len(expected) == 184
+    assert len(expected) == 208
     assert set(runtime) == {"$schema", "$defs"}
     assert runtime["$schema"] == canonical["$schema"] == packaged["$schema"]
     assert set(runtime["$defs"]) == expected

@@ -5042,6 +5042,43 @@
       "required": ["test_id", "redirect_url", "expires_at"],
       "additionalProperties": false
     },
+    "FoundationInstallRequest": {
+      "type": "object",
+      "properties": {
+        "source": { "$ref": "#/$defs/ExtensionSource" },
+        "kind": { "enum": ["mcp", "skill", "hook", "plugin"] },
+        "access": { "$ref": "#/$defs/ExtensionAccess" },
+        "expected_scope_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "external_manifest": { "$ref": "#/$defs/ExtensionPackage" }
+      },
+      "required": ["source", "kind", "access", "expected_scope_revision"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "properties": {
+            "access": {
+              "properties": {
+                "credential_connection_ids": { "maxItems": 0 },
+                "destination_binding_ids": { "maxItems": 0 }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source": { "properties": { "kind": { "const": "upload" } } }
+            }
+          },
+          "then": { "required": ["external_manifest"] },
+          "else": { "not": { "required": ["external_manifest"] } }
+        }
+      ]
+    },
     "HookManifest": {
       "type": "object",
       "properties": {

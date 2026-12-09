@@ -5,6 +5,31 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
+## Tenant Foundation lifecycle UI — 2026-12-08
+
+The Tenant Foundation page exposes instruction-only upload, installation,
+validation, testing, historical evidence and inert disable/remove with current
+`tenant.tools.manage`, without a selected project. Explicit tenant/project scope
+binds requests, receipts, evidence and unresolved outcomes while preserving shared
+command/upload limits and one physical file owner.
+
+All 2,961 frontend tests, type checks, lint, formatting, generated contracts and
+the production build pass. A clean local browser journey executes six commands
+and seven revisions with no project requests or page errors. Separate fault trials
+verify four candidate and five evidence substitutions, one-effect original retry,
+unknown-outcome retention after body loss/navigation/access refresh, and actual
+scoped permission revocation with current-session refresh. The held older read is
+cancelled by product navigation; delivered-late rejection is not claimed.
+Independent state observations and exact resource cleanup pass for all three
+trials. Failed trials remain preserved; the denial observer repair changed only
+the harness's unnecessary body-read prerequisite for its original-status check.
+
+The unchanged backend/package/fixture boundary retains applicable 830-case source
+and ordinary-installed evidence; this UI contribution did not rerun those cases.
+API and PostgreSQL use TLS, while versioned local object storage uses loopback HTTP.
+Activation, active inheritance, effective bundles, executable/runtime qualification
+and full S015 remain open. Full-slice progress remains 12/190.
+
 ## Instruction-only extension qualification — 2026-12-08
 
 Instruction-only content qualification tests the exact retained ZIP and publishes

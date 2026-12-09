@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- Add a Tenant Foundation page for instruction-only upload, installation,
+  validation, testing, historical evidence and inert disable/remove, available
+  with current `tenant.tools.manage` without a selected project. Bind transport,
+  receipts and uncertain outcomes to an explicit tenant or project scope while
+  preserving shared bounds and one selected-file owner. Mandatory metadata does
+  not activate inheritance, an effective bundle or runtime execution. Verify
+  2,961 frontend tests and separate local clean, uncertain-reply and permission
+  revocation browser journeys with independent state and cleanup checks.
 - Add explicit instruction-only qualification of retained extension ZIPs, scoped
   historical evidence and project Tools test/refresh/evidence controls. Preserve
   original receipt identities, current permission checks, exact custody and

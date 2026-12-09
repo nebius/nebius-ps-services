@@ -30,6 +30,7 @@ import {
 import { accessScope, accessSettingsPath } from "./lib/project-access";
 import { tenantScope, tenantMembersPath } from "./lib/tenant-membership";
 import { lifecycleScope, lifecycleSettingsPath } from "./lib/project-lifecycle";
+import { extensionScope } from "./lib/extension-scope";
 
 type ProjectRequest = {
   scope: string;
@@ -76,6 +77,9 @@ export function FoundationPage() {
   currentSession.current = session;
   const access = accessScope(session, selected);
   const tenantAccess = tenantScope(session);
+  const foundation = session?.tenant_id
+    ? extensionScope(session, { kind: "tenant", tenant: session.tenant_id })
+    : null;
   const lifecycle = lifecycleScope(session, selected);
   const protectedProjectRoute =
     session?.tenant_id === projectRoute?.params.tenantId &&
@@ -511,6 +515,13 @@ export function FoundationPage() {
           {tenantAccess && (
             <NavLink to={tenantRolesPath(tenantAccess)}>
               Settings · Tenant roles
+            </NavLink>
+          )}
+          {foundation && (
+            <NavLink
+              to={`/t/${encodeURIComponent(foundation.tenant)}/settings/foundation`}
+            >
+              Settings · Tenant Foundation
             </NavLink>
           )}
           {lifecycle && (

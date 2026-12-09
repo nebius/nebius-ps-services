@@ -17,6 +17,11 @@ import { createSessionClient } from "./lib/session";
 import { MAX_EXTENSION_BYTES } from "./lib/extension-upload";
 import { modelSession } from "./test/model-configuration-fixtures";
 
+const projectTarget = {
+  kind: "project",
+  tenant: "tenant-one",
+  project: "project-one",
+} as const;
 const payload = new Uint8Array([80, 75, 1, 2, 3]);
 const path = "/v1/tenants/tenant-one/projects/project-one/tools/uploads";
 const clients: ReturnType<typeof createSessionClient>[] = [];
@@ -61,7 +66,7 @@ async function setup(fetcher: typeof fetch = async () => json(receipt(), 201)) {
     view,
     queries,
     element: (
-      <ExtensionUpload client={client} session={view} projectId="project-one" />
+      <ExtensionUpload client={client} session={view} target={projectTarget} />
     ),
   };
 }
@@ -101,7 +106,7 @@ it("sends one raw ZIP with scoped CSRF and contract identity, outside caches", a
   expect(headers.get("X-CSRF-Token")).toBe("fixture-csrf");
   expect(headers.get("X-AEP-Contract-Identity")).toMatch(/^[a-f0-9]{64}$/);
   expect(headers.get("Idempotency-Key")).toBe(
-    client.extensionUpload.snapshot()!.operationKey,
+    client.extensionUpload.snapshot(projectTarget)!.operationKey,
   );
   expect(queries.getQueryCache().getAll()).toHaveLength(0);
   expect(queries.getMutationCache().getAll()).toHaveLength(0);
@@ -133,7 +138,9 @@ it("retains a selected File across editor unmount and settles a reply while unmo
   second.unmount();
   settle(json(receipt(), 201));
   await waitFor(() =>
-    expect(client.extensionUpload.snapshot()?.phase).toBe("quarantined"),
+    expect(client.extensionUpload.snapshot(projectTarget)?.phase).toBe(
+      "quarantined",
+    ),
   );
   render(element);
   expect(
@@ -152,8 +159,8 @@ it.each([409, 503])(
     const { client, element } = await setup(fetcher);
     render(element);
     await act(async () => {
-      await client.extensionUpload.select(zip());
-      await client.extensionUpload.submit();
+      await client.extensionUpload.select(zip(), projectTarget);
+      await client.extensionUpload.submit(projectTarget);
     });
     expect(
       screen.getByRole("button", { name: "Retry original upload" }),
@@ -184,16 +191,20 @@ it("bounds upload time even when the fetcher ignores abort and discards its late
       }),
   );
   const { client } = await setup(fetcher);
-  await client.extensionUpload.select(zip());
+  await client.extensionUpload.select(zip(), projectTarget);
   vi.useFakeTimers();
-  const pending = client.extensionUpload.submit();
+  const pending = client.extensionUpload.submit(projectTarget);
   await vi.advanceTimersByTimeAsync(600_000);
   await pending;
   expect(fetcher.mock.calls[0]![1]!.signal!.aborted).toBe(true);
-  expect(client.extensionUpload.snapshot()?.phase).toBe("unconfirmed");
+  expect(client.extensionUpload.snapshot(projectTarget)?.phase).toBe(
+    "unconfirmed",
+  );
   settle(json(receipt(), 201));
   await vi.advanceTimersByTimeAsync(0);
-  expect(client.extensionUpload.snapshot()?.phase).toBe("unconfirmed");
+  expect(client.extensionUpload.snapshot(projectTarget)?.phase).toBe(
+    "unconfirmed",
+  );
 });
 
 it("aborts access invalidation, hides foreign scope and retains original metadata only", async () => {
@@ -205,26 +216,26 @@ it("aborts access invalidation, hides foreign scope and retains original metadat
       }),
   );
   const { client, view } = await setup(fetcher);
-  await client.extensionUpload.select(zip());
-  const key = client.extensionUpload.snapshot()!.operationKey;
-  const pending = client.extensionUpload.submit();
+  await client.extensionUpload.select(zip(), projectTarget);
+  const key = client.extensionUpload.snapshot(projectTarget)!.operationKey;
+  const pending = client.extensionUpload.submit(projectTarget);
   client.clearAccess();
   await pending;
   expect(fetcher.mock.calls[0]![1]!.signal!.aborted).toBe(true);
-  expect(client.extensionUpload.snapshot()).toBeNull();
+  expect(client.extensionUpload.snapshot(projectTarget)).toBeNull();
   view.principal_id = "another-person";
   await client.bootstrap("project-one");
-  expect(client.extensionUpload.snapshot()).toBeNull();
+  expect(client.extensionUpload.snapshot(projectTarget)).toBeNull();
   settle(json(receipt(), 201));
   view.principal_id = "person-one";
   await client.bootstrap("project-one");
-  expect(client.extensionUpload.snapshot()).toMatchObject({
+  expect(client.extensionUpload.snapshot(projectTarget)).toMatchObject({
     operationKey: key,
     phase: "unconfirmed",
     fileAvailable: false,
     receipt: null,
   });
-  await expect(client.extensionUpload.submit()).rejects.toThrow();
+  await expect(client.extensionUpload.submit(projectTarget)).rejects.toThrow();
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
 
@@ -238,8 +249,10 @@ it("rejects invalid inputs before hashing or dispatch", async () => {
   ];
   Object.defineProperty(invalid[2], "size", { value: MAX_EXTENSION_BYTES + 1 });
   for (const file of invalid)
-    await expect(client.extensionUpload.select(file)).rejects.toThrow();
-  expect(client.extensionUpload.snapshot()).toBeNull();
+    await expect(
+      client.extensionUpload.select(file, projectTarget),
+    ).rejects.toThrow();
+  expect(client.extensionUpload.snapshot(projectTarget)).toBeNull();
   expect(fetcher).not.toHaveBeenCalled();
 });
 
@@ -255,14 +268,16 @@ it.each(["logout", "dispose"] as const)(
           }),
     );
     const { client } = await setup(fetcher);
-    await client.extensionUpload.select(zip());
-    const pending = client.extensionUpload.submit();
+    await client.extensionUpload.select(zip(), projectTarget);
+    const pending = client.extensionUpload.submit(projectTarget);
     await client[action]();
     await pending;
     settle(json(receipt(), 201));
     await client.bootstrap("project-one");
-    expect(client.extensionUpload.snapshot()).toBeNull();
-    await expect(client.extensionUpload.submit()).rejects.toThrow();
+    expect(client.extensionUpload.snapshot(projectTarget)).toBeNull();
+    await expect(
+      client.extensionUpload.submit(projectTarget),
+    ).rejects.toThrow();
   },
 );
 

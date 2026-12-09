@@ -46,7 +46,7 @@ The configured quarantine pool and its protected object-store binding remain the
 capacity and custody owners. Missing configuration refuses mutations after current
 authorization. Metadata reads do not inspect object contents.
 
-## Project Tools interface
+## Project Tools and Tenant Foundation interfaces
 
 The project Tools panel exposes explicit refresh, admission, validation, testing and
 lifecycle actions according to the current independent permissions. Upload a ZIP,
@@ -60,17 +60,35 @@ lifecycle receipts remain available without granting inventory read permission.
 Read permission exposes the bounded inventory and candidate details. Install-only
 or manage-only refresh uses the scope endpoint. Lifecycle actions require a known
 candidate from a readable result or an available mutation receipt; the interface
-does not ask users to supply internal revision numbers. Tenant Foundation APIs
-are available, but their full management interface remains separate work.
+does not ask users to supply internal revision numbers. The Tenant Foundation
+interface is available at `/t/:tenantId/settings/foundation`, through
+**Settings · Tenant Foundation**. Every Foundation action requires current
+`tenant.tools.manage` for the route's tenant. The page works without a selected
+project or project permissions; tenant access management and administrator labels
+do not grant Foundation access.
+
+The Foundation page provides the same explicit upload, admission, validation,
+test, refresh, evidence, disable and remove workflow. Its separate manifest uses
+the `tenant/{tenant_id}` namespace. Tenant candidates have a null project identity
+and mandatory metadata, while project candidates retain their exact project
+identity and non-mandatory metadata. Each response and receipt must match the
+selected kind and scope. Mandatory metadata describes the candidate; it does not
+establish active inheritance, an effective bundle or runtime authority.
 
 Manifest parsing rejects invalid UTF-8, duplicate decoded keys, unsafe numbers,
 unpaired surrogates and excessive size or nesting before contract validation.
 Manifest content and request bodies stay in mounted editor memory. A bounded
 session registry retains only command identity and digest metadata for an
-uncertain outcome. It allows one unresolved Tools command per principal, tenant
-and project. A verified receipt resolves only its own command; a matching GET
+uncertain outcome. It allows one unresolved command per explicit tenant or project
+scope, with one shared limit of 32 unresolved commands across both kinds. A
+verified receipt resolves only its own command; a matching GET
 result does not. Navigation can discard the original body while preserving the
 barrier. An expired retry window or denied retry does not clear prior uncertainty.
+Upload metadata likewise shares a 64-scope bound and one physical selected-file
+owner. Selecting a file for another scope requires reselection before retrying
+the earlier upload; it never reuses another scope's bytes. Authority refresh
+discards volatile payloads and fences late UI updates while retaining unresolved
+operation metadata. Explicit retries retain the original path, body and key.
 
 ## Separate manifest and uploaded bytes
 
@@ -258,6 +276,37 @@ preserved separately. No response interception, mutation retry or cache-policy
 change supplies the passing result. Python wire validation installs JSON Schema's
 `format-nongpl` extra so declared date-time formats are actually checked; these
 fresh source and ordinary installed trials include that dependency change.
+
+The subsequent Tenant Foundation UI contribution passes all 2,961 frontend tests,
+type checks, lint, formatting, contract generation checks and the production build.
+Exact backend/package/fixture applicability permits reuse of the unchanged 830-case
+qualification evidence; those backend cases were not newly executed for this UI
+contribution. The original frontend generator timeout and the passing unchanged-input
+run with two workers remain separate evidence.
+
+A fresh clean tenant-only browser journey uses exactly `tenant.tools.manage`, a
+null project and zero project rows. Six UI commands produce seven installation
+revisions. Three independent observations while the API is alive verify original
+receipts, stored bytes, scoped evidence and physical resource return, including
+evidence after navigation, reload, disable and removal. No project requests or page
+errors occur.
+
+Two separate fresh fault trials preserve their declared interventions. Four
+candidate and five evidence substitutions are rejected. A lost disable body permits
+one explicit identical retry with one database effect. A lost remove body retains
+its metadata barrier across navigation, GETs and current-access refresh after its
+volatile body is discarded. That case's synthetic denial is delivery evidence only.
+The other case revokes one actual scoped fixture assignment, observes an actual
+backend 403 and refreshes the actual session to confirm permission loss. Product
+navigation cancels the held older read; this does not prove delivered-late rejection.
+Both cases retain seven installation revisions and pass their final command,
+scope and independent cleanup checks.
+
+All three browser trials use the local TLS API and PostgreSQL with versioned
+loopback HTTP object storage; storage TLS and cloud qualification are not claimed.
+Failed setup and denial-body observation trials remain preserved. The latter was
+repaired in the harness by observing the original 403 status without requiring its
+cancelled body; product code and the permission-loss assertions were unchanged.
 
 These checks retain separate bound inputs and results. Local S3 fixtures do not
 establish Nebius qualification. Mandatory tenant inheritance, effective bundle

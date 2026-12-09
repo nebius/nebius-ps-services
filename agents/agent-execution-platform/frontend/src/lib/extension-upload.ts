@@ -5,20 +5,27 @@ import { bytesToHex } from "@noble/hashes/utils.js";
 import schema from "./generated/runtime.schema.json";
 import type { components } from "./generated/api";
 import type { SessionView } from "./contracts";
+import {
+  extensionScope,
+  extensionScopeKey,
+  type ExtensionScope,
+  type ExtensionTarget,
+} from "./extension-scope";
+import { toolsPath } from "./extension-installation";
 import type { ResponseResult } from "./session";
 import { opaqueIdentity } from "./session-outcomes";
 
 export const MAX_EXTENSION_BYTES = 50 * 1024 * 1024;
 export type ExtensionReceipt = components["schemas"]["ExtensionUploadReceipt"];
 export type ExtensionUploadTransport = (
+  scope: ExtensionScope,
   path: string,
   file: File,
   key: string,
   signal: AbortSignal,
 ) => Promise<ResponseResult<unknown>>;
-type Scope = Readonly<{ principal: string; tenant: string; project: string }>;
 export type ExtensionUpload = Readonly<{
-  scope: Scope;
+  scope: ExtensionScope;
   operation: symbol;
   operationKey: string;
   sha256: string | null;
@@ -44,31 +51,8 @@ const receiptValidator = ajv.compile<ExtensionReceipt>({
   $ref: "#/$defs/ExtensionUploadReceipt",
 });
 
-export function extensionScope(session: SessionView | null): Scope | null {
-  const project = session?.project_permissions;
-  if (
-    session?.access_state !== "active" ||
-    !session.principal_id ||
-    !session.tenant_id ||
-    !project?.permissions.includes("project.tools.install") ||
-    ![
-      session.principal_id,
-      session.tenant_id,
-      project.application_project_id,
-    ].every(opaqueIdentity)
-  )
-    return null;
-  return Object.freeze({
-    principal: session.principal_id,
-    tenant: session.tenant_id,
-    project: project.application_project_id,
-  });
-}
-export function extensionUploadPath(scope: Scope): string {
-  return `/v1/tenants/${encodeURIComponent(scope.tenant)}/projects/${encodeURIComponent(scope.project)}/tools/uploads`;
-}
-function scopeKey(scope: Scope): string {
-  return JSON.stringify([scope.principal, scope.tenant, scope.project]);
+export function extensionUploadPath(scope: ExtensionScope): string {
+  return `${toolsPath(scope)}/uploads`;
 }
 async function hashFile(file: File, signal: AbortSignal): Promise<string> {
   const hash = sha256.create(),
@@ -134,11 +118,13 @@ export function createExtensionUploadOwner(
     records.set(key, Object.freeze(value));
     notify();
   }
-  function current(): { scope: Scope; key: string } {
-    const scope = extensionScope(session());
-    if (!scope)
-      throw new Error("Current project upload permission is required");
-    return { scope, key: scopeKey(scope) };
+  function current(target: ExtensionTarget): {
+    scope: ExtensionScope;
+    key: string;
+  } {
+    const scope = extensionScope(session(), target, "install");
+    if (!scope) throw new Error("Current scoped upload permission is required");
+    return { scope, key: extensionScopeKey(scope) };
   }
   function invalidate() {
     epoch++;
@@ -164,9 +150,9 @@ export function createExtensionUploadOwner(
     notify();
   }
   return {
-    snapshot(): ExtensionUpload | null {
-      const scope = extensionScope(session());
-      return scope ? (records.get(scopeKey(scope)) ?? null) : null;
+    snapshot(target: ExtensionTarget): ExtensionUpload | null {
+      const scope = extensionScope(session(), target, "install");
+      return scope ? (records.get(extensionScopeKey(scope)) ?? null) : null;
     },
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -180,8 +166,8 @@ export function createExtensionUploadOwner(
       records.clear();
       notify();
     },
-    async select(value: File): Promise<void> {
-      const { scope, key } = current();
+    async select(value: File, target: ExtensionTarget): Promise<void> {
+      const { scope, key } = current(target);
       if (active) throw new Error("Wait for the current upload operation");
       if (
         !(value instanceof File) ||
@@ -215,6 +201,14 @@ export function createExtensionUploadOwner(
         controller = new AbortController();
       active = controller;
       selection = { key, prior };
+      if (file && file.key !== key) {
+        const previous = records.get(file.key);
+        if (previous?.operation === file.operation)
+          records.set(
+            file.key,
+            Object.freeze({ ...previous, fileAvailable: false }),
+          );
+      }
       file = null;
       write(key, {
         ...row,
@@ -227,7 +221,7 @@ export function createExtensionUploadOwner(
         const digest = await hashFile(value, controller.signal);
         if (
           epoch !== admitted ||
-          current().key !== key ||
+          current(scope).key !== key ||
           controller.signal.aborted
         )
           throw new Error("Upload access changed");
@@ -264,8 +258,8 @@ export function createExtensionUploadOwner(
         if (selection?.key === key) selection = null;
       }
     },
-    async submit(): Promise<void> {
-      const { key } = current();
+    async submit(target: ExtensionTarget): Promise<void> {
+      const { scope, key } = current(target);
       const row = records.get(key);
       if (
         active ||
@@ -289,6 +283,7 @@ export function createExtensionUploadOwner(
       });
       try {
         const result = await transport(
+          row.scope,
           extensionUploadPath(row.scope),
           body,
           row.operationKey,
@@ -297,7 +292,7 @@ export function createExtensionUploadOwner(
         if (
           epoch !== admitted ||
           controller.signal.aborted ||
-          current().key !== key ||
+          current(scope).key !== key ||
           result.status !== 201
         )
           throw new Error("Upload was not confirmed");

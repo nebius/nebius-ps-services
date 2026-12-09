@@ -21,6 +21,12 @@ import type {
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 
+const projectTarget = {
+  kind: "project",
+  tenant: "tenant-one",
+  project: "project-one",
+} as const;
+const projectScope = { ...projectTarget, principal: "person-one" };
 const base = "/v1/tenants/tenant-one/projects/project-one/tools";
 const payload = new Uint8Array([80, 75, 1, 2, 3]);
 const receipt = {
@@ -154,8 +160,8 @@ async function setup(fetcher: typeof fetch, rights = allRights) {
     Object.defineProperty(zip, "stream", {
       value: () => new Response(payload).body,
     });
-    await client.extensionUpload.select(zip);
-    await client.extensionUpload.submit();
+    await client.extensionUpload.select(zip, projectTarget);
+    await client.extensionUpload.submit(projectTarget);
   }
   return {
     client,
@@ -165,7 +171,7 @@ async function setup(fetcher: typeof fetch, rights = allRights) {
       <ExtensionInstallation
         client={client}
         session={view}
-        projectId="project-one"
+        target={projectTarget}
       />
     ),
   };
@@ -291,7 +297,7 @@ it("explicitly tests the validated candidate, refreshes current state and reads 
     screen.getByRole("button", { name: "Test instruction-only content" }),
   );
   await screen.findByText(/Instruction testing was admitted/);
-  expect(client.extensionAttempt("project-one")).toBeNull();
+  expect(client.extensionAttempt(projectScope)).toBeNull();
   const [, request] = fetcher.mock.calls.find(([path]) =>
     String(path).endsWith("/test"),
   )!;
@@ -359,11 +365,11 @@ it("keeps an uncertain test barrier across current-state refresh and retries onl
     screen.getByRole("button", { name: "Test instruction-only content" }),
   );
   await screen.findByText(/response could not be attributed/);
-  const original = client.extensionAttempt("project-one")!;
+  const original = client.extensionAttempt(projectScope)!;
   expect(original.action).toBe("test");
   fireEvent.click(screen.getByRole("button", { name: "Refresh candidate" }));
   await screen.findByText(/Instruction-only content qualification passed/);
-  expect(client.extensionAttempt("project-one")).toBe(original);
+  expect(client.extensionAttempt(projectScope)).toBe(original);
   expect(
     screen.getByRole("button", { name: "Remove candidate" }),
   ).toBeDisabled();
@@ -381,7 +387,7 @@ it("keeps an uncertain test barrier across current-state refresh and retries onl
   expect(new Headers(posts[1]![1]!.headers).get("Idempotency-Key")).toBe(
     original.operationKey,
   );
-  expect(client.extensionAttempt("project-one")).toBeNull();
+  expect(client.extensionAttempt(projectScope)).toBeNull();
 });
 
 it.each(["project.tools.read", "project.tools.manage"] as const)(
@@ -531,7 +537,7 @@ it("requires explicit admission and completes structural validation, detail, dis
   const headers = new Headers(admission!.headers);
   expect(headers.get("X-CSRF-Token")).toBe("fixture-csrf");
   expect(headers.get("X-AEP-Contract-Identity")).toMatch(/^[a-f0-9]{64}$/);
-  expect(client.extensionAttempt("project-one")).toBeNull();
+  expect(client.extensionAttempt(projectScope)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Validate candidate" }));
   await screen.findByText(/Validation was admitted/);
   expect(
@@ -634,7 +640,7 @@ it("retries only the exact original immutable request, never automatically", asy
   fireEvent.click(screen.getByRole("button", { name: "Admit candidate" }));
   await screen.findByText(/original command's outcome remains unknown/);
   expect(submissions).toBe(1);
-  const marker = client.extensionAttempt("project-one")!;
+  const marker = client.extensionAttempt(projectScope)!;
   expect(JSON.stringify(marker)).not.toContain("private-manifest-marker");
   expect(screen.getByLabelText("Agent-role intent IDs")).toBeDisabled();
   fireEvent.click(
@@ -650,7 +656,7 @@ it("retries only the exact original immutable request, never automatically", asy
   expect(new Headers(calls[1]![1]!.headers).get("Idempotency-Key")).toBe(
     marker.operationKey,
   );
-  expect(client.extensionAttempt("project-one")).toBeNull();
+  expect(client.extensionAttempt(projectScope)).toBeNull();
 });
 
 it("keeps an unknown outcome after a rejected retry, including navigation and GET", async () => {
@@ -665,7 +671,7 @@ it("keeps an unknown outcome after a rejected retry, including navigation and GE
   await review();
   fireEvent.click(screen.getByRole("button", { name: "Admit candidate" }));
   await screen.findByText(/original command's outcome remains unknown/);
-  const marker = client.extensionAttempt("project-one");
+  const marker = client.extensionAttempt(projectScope);
   fireEvent.click(
     screen.getByRole("button", { name: "Retry original Tools command" }),
   );
@@ -674,7 +680,7 @@ it("keeps an unknown outcome after a rejected retry, including navigation and GE
       screen.getByRole("button", { name: "Retry original Tools command" }),
     ).toBeDisabled(),
   );
-  expect(client.extensionAttempt("project-one")).toBe(marker);
+  expect(client.extensionAttempt(projectScope)).toBe(marker);
   mounted.unmount();
   render(element);
   expect(
@@ -682,7 +688,7 @@ it("keeps an unknown outcome after a rejected retry, including navigation and GE
   ).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Refresh Tools" }));
   await screen.findByText("Tools metadata refreshed.");
-  expect(client.extensionAttempt("project-one")).toBe(marker);
+  expect(client.extensionAttempt(projectScope)).toBe(marker);
   expect(
     screen.getByLabelText("External manifest JSON (maximum 1 MiB)"),
   ).toBeDisabled();
@@ -710,7 +716,7 @@ it.each(["foreign Location", "wrong revision", "wrong status"])(
     await review();
     fireEvent.click(screen.getByRole("button", { name: "Admit candidate" }));
     await screen.findByText(/response could not be attributed/);
-    expect(client.extensionAttempt("project-one")).not.toBeNull();
+    expect(client.extensionAttempt(projectScope)).not.toBeNull();
   },
 );
 
@@ -728,16 +734,14 @@ it("a late verified receipt settles its symbol after navigation without installi
   await review();
   fireEvent.click(screen.getByRole("button", { name: "Admit candidate" }));
   await waitFor(() =>
-    expect(client.extensionAttempt("project-one")).not.toBeNull(),
+    expect(client.extensionAttempt(projectScope)).not.toBeNull(),
   );
   mounted.unmount();
   render(element);
   await act(async () => {
     settle(json(record(), 201, base + "/installation-one"));
   });
-  await waitFor(() =>
-    expect(client.extensionAttempt("project-one")).toBeNull(),
-  );
+  await waitFor(() => expect(client.extensionAttempt(projectScope)).toBeNull());
   expect(screen.queryByLabelText("Selected extension candidate")).toBeNull();
 });
 
@@ -761,7 +765,7 @@ it("visibility invalidation prevents an in-flight unknown result from restoring 
   expect(
     screen.getByRole("button", { name: "Retry original Tools command" }),
   ).toBeDisabled();
-  expect(client.extensionAttempt("project-one")).not.toBeNull();
+  expect(client.extensionAttempt(projectScope)).not.toBeNull();
 });
 
 it("an initial definitive rejection resolves only that attempt and requires refreshed scope", async () => {
@@ -773,7 +777,7 @@ it("an initial definitive rejection resolves only that attempt and requires refr
   await review();
   fireEvent.click(screen.getByRole("button", { name: "Admit candidate" }));
   await screen.findByText(/command was rejected/);
-  expect(client.extensionAttempt("project-one")).toBeNull();
+  expect(client.extensionAttempt(projectScope)).toBeNull();
   expect(
     screen.getByRole("button", { name: "Review candidate" }),
   ).toBeDisabled();
@@ -807,7 +811,7 @@ it("discards a late detail when permissions and project scope change", async () 
     <ExtensionInstallation
       client={client}
       session={modelSession(["project.tools.read"], "project-two")}
-      projectId="project-two"
+      target={{ ...projectTarget, project: "project-two" }}
     />,
   );
   await act(async () => {
@@ -843,7 +847,7 @@ it("does not retry an unknown transport outcome without an advertised window", a
   expect(
     screen.getByRole("button", { name: "Retry original Tools command" }),
   ).toBeDisabled();
-  expect(client.extensionAttempt("project-one")).not.toBeNull();
+  expect(client.extensionAttempt(projectScope)).not.toBeNull();
   expect(
     fetcher.mock.calls.filter(([, init]) => init?.method === "POST"),
   ).toHaveLength(1);
@@ -880,7 +884,7 @@ it.each([410, 429])(
     await review();
     fireEvent.click(screen.getByRole("button", { name: "Admit candidate" }));
     await screen.findByText(/command was rejected/);
-    expect(client.extensionAttempt("project-one")).toBeNull();
+    expect(client.extensionAttempt(projectScope)).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Retry original Tools command" }),
     ).toBeNull();
@@ -904,7 +908,7 @@ it.each([410, 429])(
     await review();
     fireEvent.click(screen.getByRole("button", { name: "Admit candidate" }));
     await screen.findByText(/original command's outcome remains unknown/);
-    const marker = client.extensionAttempt("project-one");
+    const marker = client.extensionAttempt(projectScope);
     fireEvent.click(
       screen.getByRole("button", { name: "Retry original Tools command" }),
     );
@@ -913,7 +917,7 @@ it.each([410, 429])(
         screen.getByRole("button", { name: "Retry original Tools command" }),
       ).toBeDisabled(),
     );
-    expect(client.extensionAttempt("project-one")).toBe(marker);
+    expect(client.extensionAttempt(projectScope)).toBe(marker);
   },
 );
 

@@ -650,6 +650,19 @@ test/refresh/evidence controls in Tools. The installation guide records the
 qualification evidence and supported profile. Activation, trusted runtime
 consumption and executable profiles remain separate work.
 
+**Settings · Tenant Foundation** exposes the same instruction-only lifecycle at
+`/t/:tenantId/settings/foundation` to users with current `tenant.tools.manage`.
+It works without a selected project. Tenant and project uploads, manifests,
+receipts and evidence retain explicit scope, while sharing the existing bounded
+uncertainty and file owners. Mandatory candidate metadata does not establish
+active inheritance; activation and runtime consumption remain unfinished.
+
+Local verification passes all 2,961 frontend tests and a clean tenant-only browser
+journey without a project. Separate fault trials verify scoped response refusals,
+one-effect original retries, retained uncertain outcomes and actual permission
+revocation with current-access refresh. Independent state and cleanup checks pass;
+these instruction-content checks do not close full S015 acceptance.
+
 The Agent Execution project view now provides a ZIP upload panel for users with
 current tool-install permission. Selected files survive navigation within the
 application; access changes discard their bytes. An uncertain result retains its

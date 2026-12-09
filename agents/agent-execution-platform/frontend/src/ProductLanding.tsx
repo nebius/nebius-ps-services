@@ -177,17 +177,26 @@ export function ProductLanding({ area }: { area?: "execution" | "support" }) {
         projectId &&
         project &&
         project.status !== "suspended" &&
+        session.tenant_id &&
         session.access_state === "active" && (
           <>
             <ExtensionUpload
               client={client}
               session={session}
-              projectId={selected}
+              target={{
+                kind: "project",
+                tenant: session.tenant_id,
+                project: selected,
+              }}
             />
             <ExtensionInstallation
               client={client}
               session={session}
-              projectId={selected}
+              target={{
+                kind: "project",
+                tenant: session.tenant_id,
+                project: selected,
+              }}
             />
             <IntegrationIdentityIntents
               client={client}

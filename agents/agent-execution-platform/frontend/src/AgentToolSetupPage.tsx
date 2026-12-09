@@ -198,12 +198,20 @@ function SetupPanel({
               <ExtensionUpload
                 client={client}
                 session={session}
-                projectId={scope.project}
+                target={{
+                  kind: "project",
+                  tenant: scope.tenant,
+                  project: scope.project,
+                }}
               />
               <ExtensionInstallation
                 client={client}
                 session={session}
-                projectId={scope.project}
+                target={{
+                  kind: "project",
+                  tenant: scope.tenant,
+                  project: scope.project,
+                }}
               />
               <IntegrationIdentityIntents
                 client={client}

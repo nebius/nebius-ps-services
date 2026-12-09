@@ -11,10 +11,15 @@ import {
 import type { TenantRoleAttempt } from "./session-outcomes";
 import {
   createExtensionUploadOwner,
-  extensionScope,
   extensionUploadPath,
   MAX_EXTENSION_BYTES,
 } from "./extension-upload";
+import {
+  extensionScope,
+  extensionScopeKey,
+  type ExtensionScope,
+  type ExtensionPermission,
+} from "./extension-scope";
 export type {
   FederationUpload,
   ModelCredentialTarget,
@@ -277,10 +282,11 @@ export function createSessionClient(
   const outcomes = createOutcomeRegistry(() => current);
   const extensionUploads = createExtensionUploadOwner(
     () => current,
-    async (path, file, retryKey, signal) => {
-      const scope = extensionScope(current);
+    async (originalScope, path, file, retryKey, signal) => {
+      const scope = extensionScope(current, originalScope, "install");
       if (
         !scope ||
+        extensionScopeKey(scope) !== extensionScopeKey(originalScope) ||
         path !== extensionUploadPath(scope) ||
         !opaqueKey(retryKey) ||
         !(file instanceof File) ||
@@ -371,7 +377,7 @@ export function createSessionClient(
     if (ownerSignal?.aborted) cancel();
     const deadline =
       /\/workspaces\/[^/]+\/(?:uploads|files|revisions)(?:\/|$)/.test(path) ||
-      /\/tools\/uploads$/.test(path)
+      /\/(?:tools|foundation)\/uploads$/.test(path)
         ? setTimeout(cancel, 10 * 60 * 1000)
         : null;
     const started = {
@@ -606,28 +612,20 @@ export function createSessionClient(
     extensionAccessEpoch: () => epoch,
     hasExtensionAccess(
       expected: SessionView,
-      project: string,
-      permission?:
-        "project.tools.read" | "project.tools.install" | "project.tools.manage",
+      scope: ExtensionScope,
+      permission?: ExtensionPermission,
     ): boolean {
-      const access = current?.project_permissions;
+      const observed = extensionScope(current, scope, permission);
+      const original = extensionScope(expected, scope, permission);
       return (
-        current?.access_state === "active" &&
-        current.principal_id === expected.principal_id &&
-        current.tenant_id === expected.tenant_id &&
-        current.authorization_revision === expected.authorization_revision &&
-        access?.application_project_id === project &&
-        access.authorization_revision ===
-          expected.project_permissions?.authorization_revision &&
-        (permission
-          ? access.permissions.includes(permission)
-          : access.permissions.some((right) =>
-              [
-                "project.tools.read",
-                "project.tools.install",
-                "project.tools.manage",
-              ].includes(right),
-            ))
+        !!observed &&
+        !!original &&
+        extensionScopeKey(observed) === extensionScopeKey(scope) &&
+        extensionScopeKey(original) === extensionScopeKey(scope) &&
+        current!.authorization_revision === expected.authorization_revision &&
+        (scope.kind === "tenant" ||
+          current!.project_permissions!.authorization_revision ===
+            expected.project_permissions!.authorization_revision)
       );
     },
     async query<T = unknown>(

@@ -2,6 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { afterEach, expect, it } from "vitest";
 import { createSessionClient } from "./session";
 import type { ModelCredentialTarget } from "./session";
+import type { ExtensionScope } from "./extension-scope";
 import { federationJson, federationSession } from "../test/federation-fixtures";
 
 const clients: ReturnType<typeof createSessionClient>[] = [];
@@ -50,6 +51,12 @@ const key = "original-operation-key";
 
 it("keeps the exact qualification attempt across permission loss without granting test authority to readers or managers", async () => {
   const { client, view } = await setup();
+  const scope: ExtensionScope = {
+    kind: "project",
+    principal: view.principal_id!,
+    tenant: view.tenant_id!,
+    project: "project-one",
+  };
   const input = {
     operationKey: key,
     action: "test" as const,
@@ -63,19 +70,19 @@ it("keeps the exact qualification attempt across permission loss without grantin
   ] as const) {
     view.project_permissions!.permissions = [permission];
     await client.bootstrap("project-one");
-    expect(() => client.beginExtension("project-one", input)).toThrow();
+    expect(() => client.beginExtension(scope, input)).toThrow();
   }
   view.project_permissions!.permissions = ["project.tools.install"];
   await client.bootstrap("project-one");
-  const attempt = client.beginExtension("project-one", input);
+  const attempt = client.beginExtension(scope, input);
   expect(attempt.action).toBe("test");
   view.project_permissions!.permissions = ["project.tools.read"];
   await client.bootstrap("project-one");
-  expect(client.extensionAttempt("project-one")).toBe(attempt);
+  expect(client.extensionAttempt(scope)).toBe(attempt);
   client.resolveExtension(Symbol());
-  expect(client.extensionAttempt("project-one")).toBe(attempt);
+  expect(client.extensionAttempt(scope)).toBe(attempt);
   client.resolveExtension(attempt.operation);
-  expect(client.extensionAttempt("project-one")).toBeNull();
+  expect(client.extensionAttempt(scope)).toBeNull();
 });
 
 it("keeps only scoped lifecycle metadata across refresh and permission loss", async () => {
@@ -456,4 +463,85 @@ it("shares the tenant-access barrier with role outcomes without retaining bodies
   await client.bootstrap("project-one");
   expect(client.tenantRole()).toBeNull();
   expect(client.hasUnconfirmedCreate("tenant-access")).toBe(false);
+});
+
+it("checks tenant extension access independently of project presence but fences current authorization", async () => {
+  const { client, view, replace } = await setup();
+  let next = {
+    ...view,
+    governance_permissions: ["tenant.tools.manage" as const],
+    project_permissions: null,
+  };
+  replace(next);
+  const observed = await client.bootstrap();
+  const scope: ExtensionScope = {
+    kind: "tenant",
+    principal: observed.principal_id,
+    tenant: observed.tenant_id!,
+    project: null,
+  };
+  for (const permission of [undefined, "read", "install", "manage"] as const)
+    expect(client.hasExtensionAccess(observed, scope, permission)).toBe(true);
+  expect(
+    client.hasExtensionAccess(observed, { ...scope, principal: "other" }),
+  ).toBe(false);
+  expect(
+    client.hasExtensionAccess(observed, { ...scope, tenant: "other" }),
+  ).toBe(false);
+  expect(
+    client.hasExtensionAccess(observed, {
+      ...scope,
+      kind: "project",
+      project: "project-one",
+    }),
+  ).toBe(false);
+  replace({
+    ...next,
+    project_permissions: {
+      application_project_id: "project-one",
+      authorization_revision: 99,
+      permissions: ["project.tools.read"],
+    },
+  });
+  await client.bootstrap("project-one");
+  expect(client.hasExtensionAccess(observed, scope, "install")).toBe(true);
+  next = {
+    ...next,
+    authorization_revision: observed.authorization_revision + 1,
+  };
+  replace(next);
+  const fresh = await client.bootstrap();
+  expect(client.hasExtensionAccess(observed, scope, "install")).toBe(false);
+  expect(client.hasExtensionAccess(fresh, scope, "install")).toBe(true);
+  replace({ ...next, governance_permissions: ["tenant.access.manage"] });
+  await client.bootstrap();
+  expect(client.hasExtensionAccess(fresh, scope, "install")).toBe(false);
+});
+
+it("keeps project extension authorization revisions and independent rights after adding tenant scopes", async () => {
+  const { client, view, replace } = await setup();
+  view.project_permissions!.permissions = ["project.tools.read"];
+  const observed = await client.bootstrap("project-one");
+  const scope: ExtensionScope = {
+    kind: "project",
+    principal: observed.principal_id,
+    tenant: observed.tenant_id!,
+    project: "project-one",
+  };
+  expect(client.hasExtensionAccess(observed, scope, "read")).toBe(true);
+  expect(client.hasExtensionAccess(observed, scope, "install")).toBe(false);
+  expect(client.hasExtensionAccess(observed, scope, "manage")).toBe(false);
+  replace({
+    ...view,
+    governance_permissions: ["tenant.tools.manage"],
+    project_permissions: {
+      ...view.project_permissions!,
+      authorization_revision:
+        observed.project_permissions!.authorization_revision + 1,
+    },
+  });
+  const fresh = await client.bootstrap("project-one");
+  expect(client.hasExtensionAccess(observed, scope, "read")).toBe(false);
+  expect(client.hasExtensionAccess(fresh, scope, "read")).toBe(true);
+  expect(client.hasExtensionAccess(fresh, scope, "install")).toBe(false);
 });

@@ -1,26 +1,34 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { SessionView } from "./lib/contracts";
 import type { createSessionClient } from "./lib/session";
-import { extensionScope } from "./lib/extension-upload";
+import {
+  extensionScope,
+  extensionScopeKey,
+  type ExtensionTarget,
+} from "./lib/extension-scope";
 
 type Props = {
   client: ReturnType<typeof createSessionClient>;
   session: SessionView;
-  projectId: string;
+  target: ExtensionTarget;
 };
 
-export function ExtensionUpload({ client, session, projectId }: Props) {
+export function ExtensionUpload({ client, session, target }: Props) {
   const owner = client.extensionUpload;
-  const saved = useSyncExternalStore(owner.subscribe, owner.snapshot);
+  const saved = useSyncExternalStore(owner.subscribe, () =>
+    owner.snapshot(target),
+  );
   const [message, setMessage] = useState("");
   const version = useRef(0);
-  const scope = extensionScope(session);
+  const scope = extensionScope(session, target, "install");
   const identity = JSON.stringify([
     session.principal_id,
     session.tenant_id,
-    projectId,
+    target,
     session.authorization_revision,
-    session.project_permissions?.authorization_revision,
+    target.kind === "project"
+      ? session.project_permissions?.authorization_revision
+      : null,
   ]);
   useEffect(() => {
     version.current++;
@@ -29,11 +37,9 @@ export function ExtensionUpload({ client, session, projectId }: Props) {
       version.current++;
     };
   }, [identity, client]);
-  if (!scope || scope.project !== projectId) return null;
+  if (!scope) return null;
   const attempt =
-    saved?.scope.principal === scope.principal &&
-    saved.scope.tenant === scope.tenant &&
-    saved.scope.project === scope.project
+    saved && extensionScopeKey(saved.scope) === extensionScopeKey(scope)
       ? saved
       : null;
   const busy = attempt?.phase === "selecting" || attempt?.phase === "uploading";
@@ -43,7 +49,7 @@ export function ExtensionUpload({ client, session, projectId }: Props) {
     const admitted = version.current;
     setMessage("");
     try {
-      await owner.select(file);
+      await owner.select(file, target);
     } catch (error) {
       if (version.current === admitted)
         setMessage(
@@ -57,7 +63,7 @@ export function ExtensionUpload({ client, session, projectId }: Props) {
     const admitted = version.current;
     setMessage("");
     try {
-      await owner.submit();
+      await owner.submit(target);
     } catch {
       if (version.current === admitted)
         setMessage(
@@ -69,9 +75,11 @@ export function ExtensionUpload({ client, session, projectId }: Props) {
     <section className="extension-upload" aria-label="Extension ZIP uploads">
       <h3>Upload an extension ZIP</h3>
       <p>
-        Uploads are held in quarantine. Use Project Tools and a separate
-        external manifest to admit a candidate for instruction-only structural
-        validation. Uploading does not activate or execute an extension.
+        Uploads are held in quarantine. Use{" "}
+        {target.kind === "tenant" ? "Tenant Foundation" : "Project Tools"} and a
+        separate external manifest to admit a candidate for instruction-only
+        structural validation. Uploading does not activate or execute an
+        extension.
       </p>
       <label>
         {unknown ? "Reselect the original ZIP" : "Choose a ZIP file"}

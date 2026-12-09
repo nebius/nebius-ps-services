@@ -1,4 +1,10 @@
 import type { SessionView } from "./contracts";
+import {
+  extensionScope,
+  extensionScopeKey,
+  type ExtensionScope,
+  type ExtensionPermission,
+} from "./extension-scope";
 import type { components } from "./generated/api";
 
 export type FederationUpload = {
@@ -290,12 +296,13 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
       return null;
     return JSON.stringify(["project-lifecycle", active[1], active[2], project]);
   }
-  function extensionScope(project: string): string | null {
-    const active = base();
-    return active &&
-      opaqueIdentity(project) &&
-      active[0].project_permissions?.application_project_id === project
-      ? JSON.stringify(["extension", active[1], active[2], project])
+  function extensionKey(
+    scope: ExtensionScope,
+    permission?: ExtensionPermission,
+  ): string | null {
+    const current = extensionScope(session(), scope, permission);
+    return current && extensionScopeKey(current) === extensionScopeKey(scope)
+      ? JSON.stringify(["extension", extensionScopeKey(scope)])
       : null;
   }
   function tenantRoleScope(): string | null {
@@ -312,24 +319,23 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
       notify();
     },
     subscribeExtensions: subscribe,
-    extensionAttempt(project: string) {
-      return get(extensionScope(project), "extension");
+    extensionAttempt(scope: ExtensionScope) {
+      return get(extensionKey(scope), "extension");
     },
     beginExtension(
-      project: string,
+      target: ExtensionScope,
       input: Omit<ExtensionAttempt, "operation">,
     ): ExtensionAttempt {
-      const scope = extensionScope(project);
       const permission =
         input.action === "install" ||
         input.action === "validate" ||
         input.action === "test"
-          ? "project.tools.install"
-          : "project.tools.manage";
+          ? "install"
+          : "manage";
+      const scope = extensionKey(target, permission);
       if (
         scope === null ||
         records.has(scope) ||
-        !session()?.project_permissions?.permissions.includes(permission) ||
         [...records.values()].filter((record) => record.kind === "extension")
           .length >= 32 ||
         !opaqueKey(input.operationKey) ||

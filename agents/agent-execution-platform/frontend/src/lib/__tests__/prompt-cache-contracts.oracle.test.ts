@@ -1090,10 +1090,20 @@ describe("PC20 deterministic client generation", () => {
       "SkillFile",
     ]);
     expect(extensionClosure).toHaveLength(207);
+    const foundationExtensionClosure = referenceClosure(definitions, [
+      ...extensionClosure,
+      "FoundationInstallRequest",
+    ]);
+    expect(
+      foundationExtensionClosure.filter(
+        (name) => !extensionClosure.includes(name),
+      ),
+    ).toEqual(["FoundationInstallRequest"]);
+    expect(foundationExtensionClosure).toHaveLength(208);
     const generated = object(runtimeSchema.$defs);
-    expect(Object.keys(generated).sort()).toEqual(extensionClosure);
+    expect(Object.keys(generated).sort()).toEqual(foundationExtensionClosure);
     expect(runtimeSchema.$schema).toBe(canonical.$schema);
-    for (const name of extensionClosure)
+    for (const name of foundationExtensionClosure)
       expect(generated[name]).toStrictEqual(definitions[name]);
   });
 

@@ -4,7 +4,7 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import schema from "./generated/runtime.schema.json";
 import type { components } from "./generated/api";
-import type { SessionView } from "./contracts";
+import { extensionScopeKey, type ExtensionScope } from "./extension-scope";
 import type { ExtensionReceipt } from "./extension-upload";
 import type { ResponseResult } from "./session";
 import { opaqueIdentity, type ExtensionAttempt } from "./session-outcomes";
@@ -15,18 +15,16 @@ export type ExtensionPackage = components["schemas"]["ExtensionPackage"];
 export type Installation = components["schemas"]["ExtensionInstallation"];
 export type QualificationEvidence =
   components["schemas"]["ExtensionQualificationEvidence"];
-type InstallRequest = components["schemas"]["ExtensionInstallRequest"];
+type ProjectInstallRequest = components["schemas"]["ExtensionInstallRequest"];
+type FoundationInstallRequest =
+  components["schemas"]["FoundationInstallRequest"];
+type InstallRequest = ProjectInstallRequest | FoundationInstallRequest;
 type Lifecycle = components["schemas"]["ExtensionLifecycleCommand"];
 type RevisionCommand = components["schemas"]["ExtensionRevisionCommand"];
 type Page = components["schemas"]["ExtensionInstallationPage"];
 type ScopeView = components["schemas"]["ExtensionScopeView"];
-export type ToolsScope = Readonly<{
-  principal: string;
-  tenant: string;
-  project: string;
-}>;
 export type ExtensionCommand = Readonly<{
-  scope: ToolsScope;
+  scope: ExtensionScope;
   path: string;
   body: InstallRequest | Lifecycle | RevisionCommand;
   action: ExtensionAttempt["action"];
@@ -48,7 +46,12 @@ addFormats(ajv);
 const compile = <T>(name: string) =>
   ajv.compile<T>({ ...schema, $ref: `#/$defs/${name}` });
 const packageValidator = compile<ExtensionPackage>("ExtensionPackage");
-const requestValidator = compile<InstallRequest>("ExtensionInstallRequest");
+const requestValidator = compile<ProjectInstallRequest>(
+  "ExtensionInstallRequest",
+);
+const foundationRequestValidator = compile<FoundationInstallRequest>(
+  "FoundationInstallRequest",
+);
 const lifecycleValidator = compile<Lifecycle>("ExtensionLifecycleCommand");
 const revisionValidator = compile<RevisionCommand>("ExtensionRevisionCommand");
 const evidenceValidator = compile<QualificationEvidence>(
@@ -236,40 +239,22 @@ export async function readManifestFile(
     reader.releaseLock();
   }
 }
-export function toolsScope(session: SessionView | null): ToolsScope | null {
-  const project = session?.project_permissions;
-  if (
-    session?.access_state !== "active" ||
-    !session.principal_id ||
-    !session.tenant_id ||
-    !project ||
-    !project.permissions.some((p) =>
-      [
-        "project.tools.read",
-        "project.tools.install",
-        "project.tools.manage",
-      ].includes(p),
-    ) ||
-    ![
-      session.principal_id,
-      session.tenant_id,
-      project.application_project_id,
-    ].every(opaqueIdentity)
-  )
-    return null;
-  return Object.freeze({
-    principal: session.principal_id,
-    tenant: session.tenant_id,
-    project: project.application_project_id,
-  });
-}
 const segment = (value: string) =>
   encodeURIComponent(value).replace(
     /[!'()*]/g,
     (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
   );
-export function toolsPath(scope: ToolsScope, installationId?: string): string {
-  return `/v1/tenants/${segment(scope.tenant)}/projects/${segment(scope.project)}/tools${installationId ? `/${segment(installationId)}` : ""}`;
+export function toolsPath(
+  scope: ExtensionScope,
+  installationId?: string,
+): string {
+  extensionScopeKey(scope);
+  const base =
+    `/v1/tenants/${segment(scope.tenant)}` +
+    (scope.kind === "tenant"
+      ? "/foundation"
+      : `/projects/${segment(scope.project)}/tools`);
+  return base + (installationId ? `/${segment(installationId)}` : "");
 }
 function revision(value: number, minimum = 0): boolean {
   return (
@@ -278,7 +263,8 @@ function revision(value: number, minimum = 0): boolean {
     value <= Number.MAX_SAFE_INTEGER
   );
 }
-export function scopeView(value: unknown, scope: ToolsScope): ScopeView {
+export function scopeView(value: unknown, scope: ExtensionScope): ScopeView {
+  extensionScopeKey(scope);
   if (
     !scopeValidator(value) ||
     value.tenant_id !== scope.tenant ||
@@ -290,14 +276,16 @@ export function scopeView(value: unknown, scope: ToolsScope): ScopeView {
 }
 export function installation(
   value: unknown,
-  scope: ToolsScope,
+  scope: ExtensionScope,
   id?: string,
 ): Installation {
+  extensionScopeKey(scope);
   if (
     !installationValidator(value) ||
     value.tenant_id !== scope.tenant ||
     value.application_project_id !== scope.project ||
-    value.scope !== "project" ||
+    value.scope !== scope.kind ||
+    value.mandatory !== (scope.kind === "tenant") ||
     (id !== undefined && value.installation_id !== id) ||
     !opaqueIdentity(value.installation_id) ||
     !revision(value.revision, 1) ||
@@ -335,7 +323,7 @@ export function installation(
 }
 export function qualificationEvidence(
   value: unknown,
-  scope: ToolsScope,
+  scope: ExtensionScope,
   record: Installation,
   evidenceId: string,
 ): QualificationEvidence {
@@ -367,7 +355,10 @@ export function qualificationEvidence(
     throw new Error("Invalid instruction-only qualification evidence.");
   return freeze(value);
 }
-export function evidencePath(scope: ToolsScope, record: Installation): string {
+export function evidencePath(
+  scope: ExtensionScope,
+  record: Installation,
+): string {
   installation(record, scope);
   if (record.bundle_digest === null || record.evidence_ids.length !== 1)
     throw new Error(
@@ -375,7 +366,8 @@ export function evidencePath(scope: ToolsScope, record: Installation): string {
     );
   return `${toolsPath(scope, record.installation_id)}/evidence/${segment(record.evidence_ids[0]!)}`;
 }
-export function installationPage(value: unknown, scope: ToolsScope): Page {
+export function installationPage(value: unknown, scope: ExtensionScope): Page {
+  extensionScopeKey(scope);
   if (!pageValidator(value) || !revision(value.scope_revision))
     throw new Error("Invalid Tools page response.");
   const ids = new Set<string>();
@@ -391,11 +383,12 @@ export function installationPage(value: unknown, scope: ToolsScope): Page {
   return freeze(value);
 }
 function command(
-  scope: ToolsScope,
+  scope: ExtensionScope,
   action: ExtensionCommand["action"],
   body: ExtensionCommand["body"],
   previous: Installation | null,
 ): ExtensionCommand {
+  extensionScopeKey(scope);
   const id = previous?.installation_id ?? null;
   const path =
     toolsPath(scope, id ?? undefined) +
@@ -423,7 +416,7 @@ function command(
   });
 }
 export function installCommand(
-  scope: ToolsScope,
+  scope: ExtensionScope,
   manifest: ExtensionPackage,
   receipt: ExtensionReceipt,
   kind: "skill" | "plugin",
@@ -434,7 +427,10 @@ export function installCommand(
     !packageValidator(manifest) ||
     !revision(scopeRevision) ||
     scopeRevision === Number.MAX_SAFE_INTEGER ||
-    manifest.namespace !== `project/${scope.project}` ||
+    manifest.namespace !==
+      (scope.kind === "tenant"
+        ? `tenant/${scope.tenant}`
+        : `project/${scope.project}`) ||
     receipt.tenant_id !== scope.tenant ||
     receipt.application_project_id !== scope.project ||
     !opaqueIdentity(receipt.artifact_id) ||
@@ -456,7 +452,7 @@ export function installCommand(
     !roles.every(opaqueIdentity)
   )
     throw new Error(
-      "The manifest must describe instruction-only skills and match this project's quarantine receipt.",
+      "The manifest must describe instruction-only skills and match this scope's quarantine receipt.",
     );
   const body: InstallRequest = {
     source: { ...manifest.source },
@@ -470,14 +466,18 @@ export function installCommand(
     expected_scope_revision: scopeRevision,
     external_manifest: manifest,
   };
-  if (!requestValidator(body))
+  if (
+    !(scope.kind === "tenant"
+      ? foundationRequestValidator(body)
+      : requestValidator(body))
+  )
     throw new Error(
       "Choose distinct agent-role intent IDs and a valid manifest.",
     );
   return command(scope, "install", body, null);
 }
 export function lifecycleCommand(
-  scope: ToolsScope,
+  scope: ExtensionScope,
   record: Installation,
   action: "validate" | "disable" | "remove",
 ): ExtensionCommand {
@@ -516,7 +516,7 @@ export function lifecycleCommand(
   return command(scope, action, body, record);
 }
 export function testCommand(
-  scope: ToolsScope,
+  scope: ExtensionScope,
   record: Installation,
 ): ExtensionCommand {
   installation(record, scope);

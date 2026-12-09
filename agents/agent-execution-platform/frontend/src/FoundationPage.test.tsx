@@ -135,6 +135,28 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it.each([
+  [["tenant.tools.manage"], true],
+  [["tenant.access.manage"], false],
+  [["tenant.projects.create"], false],
+  [[], false],
+] as const)(
+  "gates Foundation navigation on the tenant extension permission: %j",
+  async (permissions, visible) => {
+    await setup(
+      async () => json({ items: [project("project-one")], next_cursor: null }),
+      () => ({ ...session(null), governance_permissions: [...permissions] }),
+    );
+    const link = screen.queryByRole("link", {
+      name: "Settings · Tenant Foundation",
+    });
+    if (visible)
+      expect(link).toHaveAttribute("href", "/t/tenant-one/settings/foundation");
+    else expect(link).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Project" })).toHaveValue("");
+  },
+);
+
 it.each(["", "/tool-setup"])(
   "retains the exact agent return route after explicit project selection %s",
   async (suffix) => {
