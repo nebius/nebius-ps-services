@@ -58,3 +58,49 @@ The installed-wheel smoke executes a three-tier inspection. These are structural
 and packaging checks. Authenticated inventories, active installations, current
 permissions, policy approval, bundle-digest verification, executable containment
 and runtime qualification remain separate obligations.
+
+## Tools-view candidate membership
+
+`inspect_tools_view_candidate` accepts an original `EffectiveToolsView` byte
+string and the same three independent selected-component arrays and expectations.
+Each original input is at most 1 MiB and their combined size is at most 4 MiB.
+It validates the complete view schema and existing metadata patterns, then checks
+the original decoded bundle scope before canonicalization. Integral floats,
+exponent-encoded revisions and booleans retain the existing rejection behavior.
+The existing bundle inspector still owns selection, mandatory sequence, dependency
+and ordering validation; its checks are not replaced by the view schema.
+
+Each availability row's `component_id` must exactly match a component in the
+inspected embedded bundle. Empty availability and proper subsets are permitted.
+Rows retain their order and duplicates; the inspector does not reconcile them or
+infer permissions from state, dependency status or usage. Schema-valid combinations
+remain declarations. The optional workspace binding receives structural validation
+without a new scope or authority claim. An ID present in several bundles cannot
+identify an observation's external provenance.
+
+The frozen `InspectedToolsViewCandidate` retains canonical `view_json`, its
+`content_sha256`, the actual inspected `bundle` result and ordered
+`availability_component_ids`. Its scope is
+`selected-extension-tools-view-structure`; `qualified_for_runtime` and
+`declared_digest_verified` remain fixed false. Status changes affect the view
+fingerprint while preserving the embedded bundle declaration and fingerprint.
+
+Cancellation accepts a concrete `threading.Event` and is cooperative between
+bounded phases and rows, including work in the existing inspector. Individual
+synchronous JSON/schema operations remain non-interruptible. Failures return
+`extension_tools_view_candidate` or `extension_tools_view_cancelled` without
+retained input metadata or exception context. No network or credential operation
+is performed; the metadata scan is not comprehensive secret-safety proof.
+
+### Tools-view qualification
+
+The complete existing bundle and new tools-view modules pass the same 224 cases
+from source and an ordinary wheel rebuilt from its source distribution: 61 bundle
+cases and 163 tools-view cases. Every setup, call and teardown passes; there are
+no skips, failures, errors or xfails. Product origins and detached fixture bytes
+are checked before and after both runs. The installed package preserves the
+captured product, resource, runtime-lock and mandatory instruction contents and
+passes its dependency check.
+
+Structural checks do not authenticate current availability, selected inventories,
+declared bundle digests, workspace capabilities or dispatch authority.

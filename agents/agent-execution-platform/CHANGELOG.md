@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Inspect tools-view availability rows against the exact selected extension
+  bundle. Preserve original revision types, row order and duplicate observations;
+  keep structural membership separate from current availability and permissions.
+
 - Join selected support tools' input/output schema and model-metadata artifact
   references to exact authenticated release IDs and digests, including tools
   outside integration selections. Preserve schema-blob requirements and metadata

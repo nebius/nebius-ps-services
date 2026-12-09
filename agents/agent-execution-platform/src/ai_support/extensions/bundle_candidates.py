@@ -205,3 +205,93 @@ def inspect_bundle_candidate(
         pass
     # Drop schema exceptions whose context can contain untrusted metadata.
     raise ValueError(code)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class InspectedToolsViewCandidate:
+    """Detached structural observations, never current availability or authority."""
+
+    content_sha256: str
+    view_json: bytes
+    bundle: InspectedBundleCandidate
+    availability_component_ids: tuple[str, ...]
+    scope: str = field(default="selected-extension-tools-view-structure", init=False)
+    qualified_for_runtime: bool = field(default=False, init=False)
+    declared_digest_verified: bool = field(default=False, init=False)
+
+
+def _inspect_tools_view(view_bytes, declarations, expected, cancel_event):
+    _require(cancel_event is None or type(cancel_event) is Event)
+    _check(cancel_event)
+    inputs = (view_bytes, *declarations)
+    _require(all(type(value) is bytes and 0 < len(value) <= _LIMIT for value in inputs))
+    _require(sum(map(len, inputs)) <= 4 * _LIMIT)
+    view = strict_json(view_bytes, max_bytes=_LIMIT)
+    _require(type(view) is dict)
+    _check(cancel_event)
+    registry = ContractRegistry()
+    registry.validate("EffectiveToolsView", view)
+    _check(cancel_event)
+    _metadata(view)
+    _check(cancel_event)
+    # Keep original concrete revision types visible before canonical encoding.
+    _scope(view["bundle"], expected)
+    _check(cancel_event)
+    candidate_bytes = canonical_json(view["bundle"])
+    _check(cancel_event)
+    try:
+        bundle = inspect_bundle_candidate(
+            candidate_bytes,
+            platform_components=declarations[0],
+            tenant_components=declarations[1],
+            project_components=declarations[2],
+            expectations=expected,
+            cancel_event=cancel_event,
+        )
+    except ValueError:
+        _check(cancel_event)
+        raise
+    _check(cancel_event)
+    members = set(bundle.component_order)
+    availability: list[str] = []
+    for row in view["availability"]:
+        _check(cancel_event)
+        identity = row["component_id"]
+        _require(identity in members)
+        availability.append(identity)
+    _check(cancel_event)
+    encoded = canonical_json(view)
+    _check(cancel_event)
+    return InspectedToolsViewCandidate(
+        hashlib.sha256(encoded).hexdigest(), encoded, bundle, tuple(availability)
+    )
+
+
+def inspect_tools_view_candidate(
+    view_bytes: bytes,
+    *,
+    platform_components: bytes,
+    tenant_components: bytes,
+    project_components: bytes,
+    expectations: BundleCandidateExpectations,
+    cancel_event: Event | None = None,
+) -> InspectedToolsViewCandidate:
+    """Check availability membership without authenticating status or provenance.
+
+    Scope is checked on the original decoded bundle before canonicalization.
+    Cancellation is cooperative between synchronous JSON, schema and child work.
+    """
+    code = "extension_tools_view_candidate"
+    try:
+        return _inspect_tools_view(
+            view_bytes,
+            (platform_components, tenant_components, project_components),
+            expectations,
+            cancel_event,
+        )
+    except _Cancelled:
+        code = "extension_tools_view_cancelled"
+    except (ValueError, TypeError, UnicodeError, RecursionError, KeyError):
+        pass
+    # Drop predecessor/schema context that may retain untrusted view metadata.
+    raise ValueError(code)

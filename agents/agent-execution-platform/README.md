@@ -410,7 +410,9 @@ The [extension candidate inspector](docs/development/extension-bundle-candidates
 checks independent platform, mandatory-tenant and project selections, exact
 scope/revision bindings and deterministic dependency order. It preserves mandatory
 tenant sequence and returns detached structural evidence; declared bundle digests
-and runtime authority remain unverified.
+and runtime authority remain unverified. Its tools-view inspection also requires
+each availability row to reference a component in that exact selected bundle,
+preserving status observations without granting permissions.
 
 The [extension package validator](docs/development/extension-package-validation.md)
 now rejects embedded private-key markers and credential assignments using the

@@ -3214,7 +3214,7 @@ selected local draft owner; it does not qualify active Git consumers or W-07.
 <!-- /FEATURE: FEAT-012 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-013 reqs=REQ-013 status=ready delivery=unassessed priority=P0 version=16 -->
+<!-- FEATURE: FEAT-013 reqs=REQ-013 status=ready delivery=unassessed priority=P0 version=18 -->
 ### FEAT-013: Hosted extensions
 
 #### Requirements Covered
@@ -3511,6 +3511,59 @@ preserves the exact runtime lock. Scoped lint, Markdown and independent source/
 security review pass. The new content fingerprint does not authenticate the
 declared bundle digest, artifacts or selected inventories. Positive installation,
 current authority, effective publication and full S015 qualification remain open.
+
+#### Tools-view availability membership prerequisite
+
+Add private `inspect_tools_view_candidate` beside the existing bundle inspector.
+It compares an original EffectiveToolsView byte string with the same independent
+platform, mandatory-tenant and project selections and frozen scope expectations.
+Validate the complete view schema and existing metadata patterns, then validate
+the original decoded bundle scope before canonicalization. Integral floats,
+exponent-encoded revisions and booleans must not become valid integers through
+canonical serialization. Invoke the actual existing bundle inspector; preserve
+its selected inventory, mandatory sequence, dependency and order checks.
+
+Each availability row must resolve by exact component ID to that inspected
+embedded bundle. Keep row order and duplicates; empty availability and proper
+subsets are valid. Do not infer completeness, reconcile duplicate observations,
+translate status into permissions or add state/dependency/usage combinations.
+An ID shared by several bundles cannot establish a row's external provenance.
+The optional workspace binding receives schema inspection only, without a new
+scope join or authority grant.
+
+Bound the four original concrete byte strings to 1 MiB each and 4 MiB combined;
+retain strict JSON bounds and the schema's 500-row limit. The derived embedded
+bundle remains subject to predecessor bounds. Check a concrete cancellation
+Event between bounded phases and rows, including cancellation in the existing
+inspector. Individual synchronous JSON/schema calls remain non-interruptible.
+Return content-free candidate or cancellation errors without retained exception
+context. This operation performs no network lookup or credential access.
+
+Return immutable canonical full-view bytes and their content SHA-256, the actual
+inspected bundle result and the ordered availability component IDs. Keep scope
+`selected-extension-tools-view-structure`, runtime qualification false and declared
+digest verification false. Status changes preserve the bundle declaration and
+bundle content fingerprint while changing the complete view fingerprint. No
+bundle-digest normalization or authentication rule is introduced.
+
+Qualify real membership failures, original revision types, predecessor refusal,
+empty/subset/duplicate observations, schema-valid status combinations, genuine
+500/501 bounds, metadata rejection, cancellation and detached immutable results.
+Run the complete existing bundle and new tools-view modules from source and an
+ordinary sdist-built installed package with bound inputs and origins. These
+checks pass all 224 identical ordered cases in each environment: 61 existing
+bundle cases and 163 tools-view cases, with all setup/call/teardown phases passing
+and no skips, failures, errors or xfails. Fourteen product-module origins are
+bound to the source tree or ordinary installed wheel respectively. The default
+sdist-to-wheel build preserves 394 product files, 37 resources, the runtime lock
+and 26 mandatory instructions; the inspected generated commit ID omission is the
+only version-file difference. The installed environment passes its dependency
+check with 93 locked third-party distributions. Scoped lint, format and standard
+type checks pass, and independent source, test and security review finds no
+confirmed issue. An additional check of untyped bodies reports two missing
+annotations in the unchanged bundle-ordering helper; it is not a passing check.
+Authenticated current observations, activation, dispatch authority and full
+FEAT-013/S015 delivery remain unassessed.
 
 #### Project ZIP quarantine browser consumer — S096 component boundary
 
