@@ -8,12 +8,14 @@ enrollment, activation or runtime admission.
 
 ## One application sequence
 
-`ai_support/data/application-migrations.json` declares versions 1–56 in execution
+`ai_support/data/application-migrations.json` declares versions 1–57 in execution
 order. The database-owned application runner consumes that same inventory.
 The three-domain development orchestrator retains connection preflight, checked
 roles, advisory locking, schema/ledger preparation and transaction ownership.
-Knowledge and memory retain their existing version-one behavior. The extraction
-preserves application SQL, including historical versions 1 and 4.
+Knowledge and memory retain their historical version-one records and install
+the shared private spending kernel as local migration 2. Their schema provenance
+is not authenticated by the application manifest. Application migration 57 adds
+the same empty kernel; historical application migrations remain unchanged.
 
 Migration callables have one private signature: connection, ledger, runtime role.
 Historical fixtures patch the defining module resolved from the inventory;

@@ -18428,7 +18428,7 @@
         "source": "docs/design.md"
       },
       "FEAT-033": {
-        "definition_sha256": "ec912869ae9a293cffccaf8e589b84f520366a4bb5b7dc9f0b5ccd9ce48822ae",
+        "definition_sha256": "6fc4d05c859041eb7f98f92d2cda565379b263a20a2c7e1a632422be0b1af1fc",
         "first_packages": [],
         "locator": "#feat-033-task-permissions-and-sandboxing",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18436,7 +18436,7 @@
         "source": "docs/design.md"
       },
       "FEAT-034": {
-        "definition_sha256": "f8fb2d93f7d98869e0ef5f8213810194ad23fb6b1bdd2d4687f8cb698e7cefb0",
+        "definition_sha256": "7bbd7f0ef5cdc393c046c88907ee6bd38142f605b9675f576e1408588f21a36a",
         "first_packages": [],
         "locator": "#feat-034-tenants-projects-and-execution-isolation",
         "original_definition_relation": "no-retained-direct-definition",
@@ -118093,7 +118093,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "65b2dd844edb3ae4e91756ea3f827e8c7b567a08c69cb21e0a3aad5061787fb9",
+      "sha256": "7596f929f1ac8de0d188083cb3c8ab14fc75cfdaf86ebdc70cf9af7931921af4",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118105,8 +118105,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3300,
-      "unit_manifest_sha256": "8eae4ab2dfe642e0e4a162c89a49ff6ae9a9391bee73571b96be4c2befe1b3c9"
+      "unit_count": 3310,
+      "unit_manifest_sha256": "54a69ee5037e863f5ae289d39956a2c03ecf310a866c4fdf9d2dd6895609b7d5"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -119320,10 +119320,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "77fd49db7fbb7278c32b49b23c2b0ee6bcb2660ff4462c1855e4fe33007ef04e",
+      "sha256": "3044000429693cf4e66d2d1e6e37a25e59a2c615bd6f4beb7095a6242735c5f0",
       "slices": [],
-      "unit_count": 177,
-      "unit_manifest_sha256": "ee776088498d848064f46d7125e41ebe52cf46eaf329f8a865b132e6b5867ce9"
+      "unit_count": 180,
+      "unit_manifest_sha256": "dfc277bf263847fc384dab7499234b2bc977a60272965dac7a2648fdcf2e2bc2"
     },
     "docs/development/custom-access-roles.md": {
       "authority": "mixed",
@@ -119484,6 +119484,38 @@
       "slices": [],
       "unit_count": 11,
       "unit_manifest_sha256": "3c824353ea3523e62d7b1c3147afbb85960b5746d6591b27afacbfcf46bc9e42"
+    },
+    "docs/development/domain-budget-reservations.md": {
+      "authority": "mixed",
+      "binding": "frozen",
+      "criteria": [],
+      "features": [
+        "FEAT-004",
+        "FEAT-017",
+        "FEAT-026",
+        "FEAT-034"
+      ],
+      "gaps": [
+        "unit-d1e0f4cdb10089ce"
+      ],
+      "packages": [
+        "W-01"
+      ],
+      "rationale": "Private domain-local retained reservations and application schema provenance; authentic allocation, admission, dispatch and complete accounting remain open.",
+      "requirements": [
+        "REQ-004",
+        "REQ-017",
+        "REQ-026",
+        "REQ-034"
+      ],
+      "role": "implementation-operations-evidence",
+      "semantic_status": "mapped-at-unit-scope",
+      "sha256": "fc82bb620717e8a66f53dac6878a3dc3b51b654dc93438ede2d476ba44fe988f",
+      "slices": [
+        "SLICE-172"
+      ],
+      "unit_count": 21,
+      "unit_manifest_sha256": "60f0d0138402cd900a61f347a77f56b8ab740bd5cba3e12c841f00a812679fce"
     },
     "docs/development/domain-storage.md": {
       "authority": "mixed",
@@ -120172,12 +120204,12 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "ac47cc1f4aa94e09de778d8134b13f0d7e8d8a8d8df937ff41d713d590bda904",
+      "sha256": "4866d5a367523501a71a3100c772c8bdd3bdcfc8f251bc7fd4b93692bbcf3862",
       "slices": [
         "SLICE-024"
       ],
       "unit_count": 23,
-      "unit_manifest_sha256": "785620d3dbe48df0e01274cf809e3e99f065103c6001ab7d781e8ef8ba23a785"
+      "unit_manifest_sha256": "02dddbab2ac07041998cb6ab8dd17cfa2ffcc865b427e7c255c8c27ac5dcb419"
     },
     "docs/development/installation-mutation-seal.md": {
       "authority": "mixed",
@@ -120397,10 +120429,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "780c610c76690c5963bccfc624314bedda510edbf72298900df06f76df408758",
+      "sha256": "0dcd222a4cabdda201200d11308bde9e5d5b5145c24e7e449ccbc0c6efaf5a21",
       "slices": [],
-      "unit_count": 21,
-      "unit_manifest_sha256": "3a5c5a46e0366b65084ddc19856e25e500ad874b1106ed0996e938654f80572c"
+      "unit_count": 22,
+      "unit_manifest_sha256": "53dc06484d6621104a72dbc5ff52e1e100a1b16517b5723e5e4e8f1061223562"
     },
     "docs/development/installation-sealed-source.md": {
       "authority": "mixed",
@@ -123117,8 +123149,8 @@
       "readiness": 23,
       "requirements": 46
     },
-    "documents": 641,
-    "frozen_structural_units": 737643,
+    "documents": 642,
+    "frozen_structural_units": 737678,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -123141,7 +123173,7 @@
       "historical-planning-projection": 1,
       "historical-preview-validation": 2,
       "historical-provenance-index": 1,
-      "implementation-operations-evidence": 147,
+      "implementation-operations-evidence": 148,
       "machine-contract": 22,
       "mixed-provider-profile": 1,
       "navigation": 2,
@@ -123156,8 +123188,8 @@
       "synthetic-contract-fixtures": 27,
       "system-architecture": 1
     },
-    "unit_routed_documents": 180,
-    "unit_routed_structural_units": 119309,
+    "unit_routed_documents": 181,
+    "unit_routed_structural_units": 119330,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -367287,6 +367319,515 @@
       ],
       "source_sha256": "60d1c5458bb7ac217f1747c64ba5f41d859bcba510497ace0e35bc91932e895f"
     },
+    "docs/development/domain-budget-reservations.md": {
+      "routes": [
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Guide heading.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#domain-local-spending-reservations/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Private retained mechanics start empty and confer no runtime admission or spending authority.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#domain-local-spending-reservations/block-2"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Allocation heading.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#allocation-and-ownership/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-017",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Existing migration owners install M57/application v7 and knowledge/memory M2; authenticated provenance covers application only.",
+          "requirements": [
+            "REQ-004",
+            "REQ-017",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#allocation-and-ownership/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Immutable protected allocation, project and root/child owner lineage conserves partitioned limits.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#allocation-and-ownership/block-3"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Three independent exact integer dimensions count roots once and prohibit initial counter preloading.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#allocation-and-ownership/block-4"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "future-work",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Replacement, rollover, transfers, settlement and release remain unsupported; empty tables prove no cross-store completeness.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#allocation-and-ownership/block-5"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Private interface heading.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#private-transaction-participant/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Existing transaction participant with no public caller; scope settings do not authenticate future admission.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#private-transaction-participant/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Fixed exact request field declaration.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#private-transaction-participant/block-3"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Strict operation and semantic identity, expected revisions, vector and UTC deadline inputs.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#private-transaction-participant/block-4"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Independent SQL validation and fixed security grants restrict runtime to scoped reads and reservation.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#private-transaction-participant/block-5"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Canonical allocation/project/root-to-leaf locks and live predicates persist through outer transaction.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#private-transaction-participant/block-6"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Atomic immutable request, retained hold and inert intent; private provisional receipt is never runtime qualified.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#private-transaction-participant/block-7"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Retry heading.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#retries-fencing-and-retained-uncertainty/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Independent uniqueness and bounded aliases preserve one historical receipt and charge.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#retries-fencing-and-retained-uncertainty/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Replay after expiry or one-way fencing retains original deadlines and all holds; runtime cannot fence.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#retries-fencing-and-retained-uncertainty/block-3"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "future-work",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Unknown outcomes retain holds; settlement, release, authentic dispatch, C10 issuance and activation remain closed.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#retries-fencing-and-retained-uncertainty/block-4"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Verification heading.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#verification-boundary/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Matched source and ordinary-installed tests verify synthetic three-domain reservation, actual lock waits, empty migration and rollback mechanics; no authentic enrollment or spending claim.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#verification-boundary/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-017",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Matched exact application catalog fault tests and genuine original M57 fresh installation/replay with independent cleanup; knowledge/memory provenance and whole-slice acceptance remain open.",
+          "requirements": [
+            "REQ-004",
+            "REQ-017",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#verification-boundary/block-3"
+        }
+      ],
+      "source_sha256": "fc82bb620717e8a66f53dac6878a3dc3b51b654dc93438ede2d476ba44fe988f"
+    },
     "docs/development/domain-storage.md": {
       "routes": [
         {
@@ -375096,7 +375637,7 @@
           "selector": "#packaged-instruction-resources/block-3"
         }
       ],
-      "source_sha256": "ac47cc1f4aa94e09de778d8134b13f0d7e8d8a8d8df937ff41d713d590bda904"
+      "source_sha256": "4866d5a367523501a71a3100c772c8bdd3bdcfc8f251bc7fd4b93692bbcf3862"
     },
     "docs/development/installation-mutation-seal.md": {
       "routes": [

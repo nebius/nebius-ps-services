@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Add private domain-local token, tool-call and cost reservations with conserved
+  owner envelopes, exact replay, immutable intents and one-way fencing. Install
+  through application M57 and knowledge/memory M2; advance authenticated application
+  schema postconditions to v7. Allocation import, dispatch and settlement remain
+  unavailable, and cancellation or uncertainty never refunds held capacity.
+
 - Observe retained C10 budget history through the original database owner.
   Reconcile cross-environment grants and completions with conservative cumulative
   charges in one bounded statement snapshot. Reject inconsistent or oversized

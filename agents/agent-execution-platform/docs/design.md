@@ -16315,7 +16315,7 @@ The deadline uses [Python asyncio.timeout](https://docs.python.org/3.12/library/
 <!-- /FEATURE: FEAT-033 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-034 reqs=REQ-034 status=ready delivery=unassessed priority=P0 version=10 -->
+<!-- FEATURE: FEAT-034 reqs=REQ-034 status=ready delivery=unassessed priority=P0 version=12 -->
 ### FEAT-034: Tenants, projects and execution isolation
 
 #### Requirements Covered
@@ -16611,6 +16611,105 @@ predeclared synthetic history, compare persistent state independently and verify
 exact owned cleanup. They prove custody and read behavior over those fixtures,
 not issued grants or authenticated completion. Current allocation, spending,
 complete cross-domain accounting, TEN-08 and whole-slice acceptance remain open.
+
+#### Domain-local retained spending reservations
+
+Implement one private accounting participant in application, knowledge and memory
+PostgreSQL databases through their existing migration owners. Application M57
+extends the authenticated ordinary-wheel migration inventory and fresh schema
+postconditions to version 7. Knowledge and memory use local migration 2; their
+installation tests do not establish authenticated schema provenance. Preserve
+historical migration sources and keep every new allocation table initially empty.
+The participant is not an allocation importer, admission owner or spending grant.
+
+Bind domain to the actual database identity, never a caller-selected domain.
+Protect one fixed imported allocation per tenant/domain, disjoint project
+partitions and immutable owner envelopes. Policy/window/recovery identities,
+root/parent lineage and semantic owner identity cannot be replaced to obtain
+another allowance. The initial owner cannot roll over a window, restore/reset a
+balance, transfer, reduce, settle or release capacity. Those operations require
+subsequent authoritative owner contracts and retained-liability reconciliation.
+
+Track exact nonnegative integers for tokens, tool_calls and USD cost_microunits,
+each at most 2^53-1. Project limits partition the imported allocation. Root
+envelopes consume their project partition once. Child envelopes partition only
+the parent's unused allocation; direct held usage plus child allocations cannot
+exceed any envelope. Child deadlines cannot exceed ancestors or the imported
+window. Bound hierarchy depth to 32 and reject reparenting and cycles. Initial
+counters are zero; only fixed database transitions increment them. Root and child
+owner uniqueness prevents a new envelope ID from duplicating an existing owner.
+Application owners are cases, Runs or jobs; knowledge and memory owners are jobs.
+
+Runtime credentials receive scoped reads and execution of one fixed private
+reserve function, with no direct table mutation, ceiling/counter edits, history
+deletion, truncation, enrollment, fence or settlement permission. Force row-level
+security on every relation. Definer functions use qualified objects, fixed
+pg_catalog/pg_temp search paths and explicit non-PUBLIC execution grants, following
+[PostgreSQL function security](https://www.postgresql.org/docs/18/sql-createfunction.html#SQL-CREATEFUNCTION-SECURITY).
+Transaction scope values are filters, not authentication. The Python participant
+requires an already-open scoped transaction; a future admission owner must first
+establish authenticated current policy, recovery, lifecycle and request authority.
+
+A bounded exact private request contains operation_id, envelope_id,
+expected_envelope_revision, expected_fence, semantic request_id, request_digest,
+all three amounts and a UTC deadline. Validate exact dictionaries, bounded
+identifiers, lowercase SHA256 and integer amounts, rejecting booleans and an
+all-zero vector. Derive domain, tenant/project, root and policy/window/recovery
+lineage from protected database rows. Canonical semantic content excludes only
+the transport operation ID. Independently enforce tenant/project request identity
+and operation identity; changing either key cannot duplicate a reservation.
+An exact alternate-key replay returns the original immutable receipt and may
+record its alias. Bound aliases per semantic request. Conflicting content refuses.
+Historical replay may return after expiry or fencing but never extends a deadline,
+reopens a fence, refunds a hold or creates another intent.
+
+Within the existing outer authorization/lifecycle transaction, lock allocation,
+project, root and ancestors in root-to-leaf order before admitting new usage.
+Every root under one allocation is serialized by that first lock. Protected
+partition and fence transitions use the same order. Require an open allocation,
+matching expected fence/revision and live request/envelope/window deadlines for
+new reservations. The protected one-way tenant fence increments its generation
+and retains every hold; runtime cannot invoke it and reopening is unavailable.
+Locks remain held until the outer transaction completes, as specified by
+[PostgreSQL row locking](https://www.postgresql.org/docs/18/explicit-locking.html).
+
+Persist the held vector, semantic request, immutable historical receipt and inert
+private intent atomically. An outer rollback removes all of them and their counter
+effects. Kernel success is provisional until that transaction commits. The intent
+has no dispatchable state and is not ModelDispatchEvidence. A future dispatcher
+must independently establish current authentic admission, request/lineage binding,
+fences and a unique claim. No claimant or ordinary spending path is added here.
+Cancellation, failure, expiry and unknown execution retain their whole hold;
+execution state is not no-charge evidence. Partial or above-reservation settlement
+and provider-usage/no-charge evidence issuance remain unavailable. Current C10
+issuance, dispatch and activation gates stay closed.
+
+Qualify input boundaries, exact and alternate-key replay, conflicts, direct-SQL
+privilege denial, root/child conservation, sibling races and concurrent exhaustion.
+Exercise fence-versus-reservation ordering, lost-response replay and outer rollback
+of accounting plus intent. In all three actual databases, test empty installation,
+final-ledger failure rollback and unchanged replay; domains commit separately.
+Application schema qualification must reject changed columns, constraints, ACLs,
+RLS policies, function bodies/security and disabled or conditional triggers.
+Match focused source and ordinary-wheel behavior and independently verify exact
+fixture cleanup. Synthetic allocation/envelope fixtures prove kernel mechanics,
+not authentic import, cross-store uniqueness, admission, settlement or spending.
+No TEN-08 or original whole-slice acceptance follows from this contribution.
+
+The private participant is implemented in `domain_budgets`, including the three
+domain migration owners, fixed security catalog, immutable request/intent journal
+and retained partition/fence transitions. No public admission or spending caller
+is installed. The same 384 selected cases pass from source and ordinary installed
+wheels: 153 unit cases, 230 actual PostgreSQL cases and one genuine original
+fresh-installation/replay trial. Ordered cases, all phases, dependencies and frozen
+inputs match. All 413 application and 24 deployment package files are bound to
+the ordinary wheels. The original trial verifies M57/application postconditions 7
+through captured-package child execution and independently checks exact resource
+cleanup; knowledge/memory provenance is not implied. Direct SQL deadline parity
+and upper allocation conservation regressions are included. The schema verifier's
+relation ordering was corrected and fresh installation rerun. Synthetic enrollment
+proves reservation mechanics only; authentic allocation, complete accounting,
+admission, dispatch, settlement, TEN-08 and whole-slice acceptance remain open.
 
 <!-- /FEATURE: FEAT-034 -->
 

@@ -1,7 +1,7 @@
 {
   "format": "aep.application-migration-inventory.v1",
   "domain": "application_db",
-  "target_version": 56,
+  "target_version": 57,
   "units": [
     {
       "version": 1,
@@ -394,6 +394,14 @@
       "source_paths": [
         "ai_support/deployment_control/configuration_evidence_migration.py",
         "ai_support/native_profiles/review_evidence_migration.py"
+      ]
+    },
+    {
+      "version": 57,
+      "entrypoint": "ai_support.domain_budgets.migration:migrate_application_budgets",
+      "source_paths": [
+        "ai_support/domain_budgets/migration.py",
+        "ai_support/domain_budgets/transitions.py"
       ]
     }
   ]

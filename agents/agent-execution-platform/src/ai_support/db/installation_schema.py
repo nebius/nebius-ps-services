@@ -1,4 +1,4 @@
-"""Fresh-only authenticated application schema and fixed version-six predicates.
+"""Fresh-only authenticated application schema and fixed version-seven predicates.
 
 The private lifecycle owns dispatch. These transaction-local functions never
 adopt, repair, upgrade or authorize an existing schema.
@@ -10,11 +10,12 @@ from psycopg.types.json import Jsonb
 
 from ai_support.db.application_migrations import migrate_application
 from ai_support.db.mutation_seal import create_seal, verify_seal
+from ai_support.domain_budgets.schema import verify_schema as verify_budget_schema
 
 CHECKSUMS = "application_migration_checksums"
 PROVENANCE = "application_schema_origin"
 
-# Fixed postconditions v6: M1-M56 source-owned RLS relations, including the
+# Fixed postconditions v7: M1-M57 source-owned RLS relations, including the
 # M7 replacement and the task-permission helper callers. Non-application
 # domain_records and deployment-authority tables are deliberately excluded.
 RLS_TABLES = (
@@ -27,6 +28,12 @@ RLS_TABLES = (
     "agent_definitions",
     "agent_tool_setup",
     "approvals",
+    "budget_allocations",
+    "budget_envelopes",
+    "budget_intents",
+    "budget_operations",
+    "budget_projects",
+    "budget_requests",
     "case_application_heads",
     "case_audience_projections",
     "case_cancellations",
@@ -420,6 +427,7 @@ def verify_schema(connection, binding, projection):
     """Exact records plus targeted catalogs; caller holds foundation lock."""
     owner, runtime = binding["owner_role"], binding["runtime_role"]
     _project_evidence(connection, owner, runtime)
+    verify_budget_schema(connection, owner, runtime)
     _require(
         connection.execute(
             "SELECT count(*) FROM pg_auth_members WHERE member=to_regrole(%s)", (runtime,)
@@ -717,7 +725,7 @@ def create_schema(connection, binding, projection):
     migrate_application(connection, ledger, binding["runtime_role"])
     connection.execute(
         "CREATE TABLE aep.application_migration_checksums ("
-        "version integer PRIMARY KEY CHECK(version BETWEEN 1 AND 56), "
+        "version integer PRIMARY KEY CHECK(version BETWEEN 1 AND 57), "
         "checksum text NOT NULL CHECK(checksum ~ '^[a-f0-9]{64}$'))"
     )
     connection.execute(
@@ -748,7 +756,7 @@ def create_schema(connection, binding, projection):
                 "EXECUTE FUNCTION aep.immutable_schema_origin()"
             ).format(sql.Identifier("aep", name))
         )
-    # Fresh-only postconditions v6; historical migration source stays immutable.
+    # Fresh-only postconditions v7; historical migration source stays immutable.
     create_seal(connection, binding["runtime_role"])
     for table, columns in (
         (ledger, ("version",)),

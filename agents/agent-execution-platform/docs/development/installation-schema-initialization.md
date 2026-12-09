@@ -50,10 +50,10 @@ partial, different or restored state remains unresolved for separately selected
 recovery. A local success receipt is never accepted as authority.
 
 The create transaction checks the migration role and database owner, takes the
-foundation migration advisory lock, requires schema absence, and runs all 56
+foundation migration advisory lock, requires schema absence, and runs all 57
 canonical application migrations. It writes the exact version/checksum pairs
 and singleton provenance in the same transaction. Fresh schema postconditions
-version 6 grant the runtime role SELECT only on ledger `version`, checksum
+version 7 grant the runtime role SELECT only on ledger `version`, checksum
 `version`/`checksum`, schema-origin `singleton`/`origin`, and platform
 `original_installation` and `mutation_seal`. Existing authentication column grants
 remain unchanged. The nullable seal and exact source-mutation guards enforce the
@@ -61,7 +61,7 @@ remain unchanged. The nullable seal and exact source-mutation guards enforce the
 verified journal acknowledgment draining after sealing.
 Runtime receives no table-wide metadata privilege, metadata mutation, DDL or
 grant option; PUBLIC remains excluded. Mutation triggers preserve the records.
-Historical migrations 1–55 are unchanged. Earlier projections are rejected;
+Historical migrations 1–56 are unchanged. Earlier projections are rejected;
 this operation does not upgrade, backfill or adopt existing databases.
 
 Migration 54 adds the inert extension installation and validation records.
@@ -85,6 +85,15 @@ Fresh-schema checks require exact bounded byte/hash constraints, scoped/global
 uniqueness, policy and ACL definitions, UPDATE/DELETE/TRUNCATE guards and the four
 enabled internal foreign-key triggers across both related tables. The metadata
 version is mandatory. Retention grants no enrollment or activation authority.
+
+Migration 57 adds the empty private
+[domain spending participant](domain-budget-reservations.md). Fresh application
+postconditions verify exact columns/defaults, constraints/indexes, forced scope
+policies, ACLs, function bodies/security attributes and enabled triggers. Runtime
+gets scoped reads and only the fixed reservation function; protected allocation,
+envelope and fence ownership remain unavailable through ordinary runtime paths.
+The equivalent knowledge/memory installation does not inherit application schema
+provenance. These tables provide no allocation or spending authority.
 
 A separate child must read back the exact migration ledger, all checksums and
 provenance, with fixed catalog predicates. The lifecycle then publishes complete

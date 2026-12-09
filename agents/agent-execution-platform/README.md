@@ -669,6 +669,12 @@ original database owner. It reconciles cumulative counters with full grant maxim
 including completed and revoked grants, and bounds streamed input and output.
 Its private observation remains incomplete and grants no spending authority.
 
+The private [domain spending participant](docs/development/domain-budget-reservations.md)
+retains token, tool-call and cost reservations across application, knowledge and
+memory databases. Protected root/child envelopes conserve allocations; retries,
+unknown outcomes and one-way fencing retain their charges. Empty protected
+allocations and missing admission/dispatch owners keep ordinary spending unavailable.
+
 The [runtime-content compiler](docs/development/runtime-content-templates.md)
 renders a fixed C-21 template with explicit image and resource bindings. Its 208
 focused cases and installed-package CLI smoke pass; the output remains unqualified

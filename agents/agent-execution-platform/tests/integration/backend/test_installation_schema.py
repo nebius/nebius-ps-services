@@ -324,7 +324,7 @@ def test_schema_catalog_drift_blocks_anchor(schema, tmp_path, fault):
             )
         elif fault == "extra_ledger":
             ledger = sql.Identifier(*payload["binding"]["migration_ledger"].split("."))
-            connection.execute(sql.SQL("INSERT INTO {} (version) VALUES (57)").format(ledger))
+            connection.execute(sql.SQL("INSERT INTO {} (version) VALUES (58)").format(ledger))
         elif fault in {"missing_checksum", "checksum_mismatch"}:
             connection.execute(
                 "ALTER TABLE aep.application_migration_checksums DISABLE TRIGGER immutable_schema_origin"
@@ -530,4 +530,81 @@ def test_excess_column_privileges_on_metadata_block_anchor(schema, tmp_path, rec
                 table,
             ),
         ).fetchone() == (True, False)
+    assert observe_anchor(schema, tmp_path) == "unresolved"
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "bound",
+        "owner_unique",
+        "parent_fk",
+        "runtime_insert",
+        "public_function",
+        "function_body",
+        "invoker",
+        "search_path",
+        "disabled_guard",
+        "replica_guard",
+        "conditional_guard",
+        "truncate_missing",
+        "policy_extra",
+        "unforced",
+        "counter_default",
+    ],
+)
+def test_domain_budget_schema_drift_blocks_anchor(schema, tmp_path, fault):
+    database, payload = schema
+    # Fixture catalog changes are outside the subsequent product observation.
+    with database.connect() as connection:
+        if fault == "bound":
+            connection.execute(
+                "ALTER TABLE aep.budget_envelopes DROP CONSTRAINT budget_envelopes_tokens"
+            )
+            connection.execute(
+                "ALTER TABLE aep.budget_envelopes ADD CONSTRAINT budget_envelopes_tokens CHECK (true)"
+            )
+        elif fault == "owner_unique":
+            connection.execute(
+                "ALTER TABLE aep.budget_envelopes DROP CONSTRAINT budget_envelope_owner"
+            )
+        elif fault == "parent_fk":
+            connection.execute(
+                "ALTER TABLE aep.budget_envelopes DROP CONSTRAINT budget_envelope_parent"
+            )
+        elif fault == "runtime_insert":
+            connection.execute(
+                sql.SQL("GRANT INSERT ON aep.budget_allocations TO {}").format(
+                    sql.Identifier(payload["binding"]["runtime_role"])
+                )
+            )
+        elif fault == "public_function":
+            connection.execute("GRANT EXECUTE ON FUNCTION aep.budget_fence(text,bigint) TO PUBLIC")
+        elif fault == "function_body":
+            connection.execute(
+                "CREATE OR REPLACE FUNCTION aep.budget_json_amount(value jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS 'SELECT true'"
+            )
+        elif fault == "invoker":
+            connection.execute("ALTER FUNCTION aep.budget_reserve(jsonb) SECURITY INVOKER")
+        elif fault == "search_path":
+            connection.execute("ALTER FUNCTION aep.budget_reserve(jsonb) SET search_path=public")
+        elif fault in {"disabled_guard", "replica_guard"}:
+            mode = "DISABLE" if fault == "disabled_guard" else "ENABLE REPLICA"
+            connection.execute(f"ALTER TABLE aep.budget_envelopes {mode} TRIGGER immutable")
+        elif fault == "conditional_guard":
+            connection.execute("DROP TRIGGER immutable ON aep.budget_envelopes")
+            connection.execute(
+                "CREATE TRIGGER immutable BEFORE UPDATE OR DELETE ON aep.budget_envelopes FOR EACH ROW WHEN (false) EXECUTE FUNCTION aep.budget_immutable()"
+            )
+        elif fault == "truncate_missing":
+            connection.execute("DROP TRIGGER immutable_truncate ON aep.budget_requests")
+        elif fault == "policy_extra":
+            connection.execute("CREATE POLICY extra ON aep.budget_requests USING (true)")
+        elif fault == "unforced":
+            connection.execute("ALTER TABLE aep.budget_allocations NO FORCE ROW LEVEL SECURITY")
+        else:
+            assert fault == "counter_default"
+            connection.execute(
+                "ALTER TABLE aep.budget_envelopes ALTER COLUMN tokens_held SET DEFAULT 1"
+            )
     assert observe_anchor(schema, tmp_path) == "unresolved"

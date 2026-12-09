@@ -5,6 +5,25 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
+## Domain-local spending reservations — 2026-12-09
+
+The private [domain spending participant](domain-budget-reservations.md) implements
+conserved root/child envelopes, retained holds, semantic/operation replay and
+one-way tenant fencing in all three database domains. Application M57 advances
+fresh authenticated schema postconditions to v7; knowledge/memory M2 installs the
+same kernel without an authenticated schema-provenance claim.
+
+The same 384 selected cases pass from source and ordinary installed wheels:
+153 unit cases, 230 actual PostgreSQL cases and one genuine original fresh
+installation/replay trial. Ordered outcomes, all phases, dependencies, frozen inputs
+and package bytes are checked, with independent exact fixture cleanup. The original
+trial verifies the captured M57 application payload and schema postconditions 7.
+A direct-SQL deadline regression first failed in all three databases, then passed
+after the database grammar was corrected. Upper allocation refusal covers each
+dimension and both levels; fresh schema tests include the corrected table ordering.
+Allocations and owner admission are synthetic fixtures; authentic import, dispatch,
+settlement, cross-domain completeness and TEN-08 acceptance remain open.
+
 ## Retained configuration accounting — 2026-12-09
 
 The private [accounting reader](configuration-budget-accounting.md) observes
