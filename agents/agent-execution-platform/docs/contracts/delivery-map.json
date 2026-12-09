@@ -18428,7 +18428,7 @@
         "source": "docs/design.md"
       },
       "FEAT-033": {
-        "definition_sha256": "991b7d21a5f90368a215eedcc0cbe44ae2d2bb11bf667018888bd79baad65a7e",
+        "definition_sha256": "ec912869ae9a293cffccaf8e589b84f520366a4bb5b7dc9f0b5ccd9ce48822ae",
         "first_packages": [],
         "locator": "#feat-033-task-permissions-and-sandboxing",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18436,7 +18436,7 @@
         "source": "docs/design.md"
       },
       "FEAT-034": {
-        "definition_sha256": "84f3b077e4b100d3547635738cf9d8b69aa0745d4c2a4721c217907e2b27595d",
+        "definition_sha256": "f8fb2d93f7d98869e0ef5f8213810194ad23fb6b1bdd2d4687f8cb698e7cefb0",
         "first_packages": [],
         "locator": "#feat-034-tenants-projects-and-execution-isolation",
         "original_definition_relation": "no-retained-direct-definition",
@@ -118093,7 +118093,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "68fc0d3bfcb81ed685412c7adaa3e6c26473a58d39e847490f2c71481d0185b9",
+      "sha256": "65b2dd844edb3ae4e91756ea3f827e8c7b567a08c69cb21e0a3aad5061787fb9",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118105,8 +118105,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3292,
-      "unit_manifest_sha256": "f5176af047f491211f591e62d344eec98e4c1cc554264e78f8cb7a5eb05bc98b"
+      "unit_count": 3300,
+      "unit_manifest_sha256": "8eae4ab2dfe642e0e4a162c89a49ff6ae9a9391bee73571b96be4c2befe1b3c9"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -118769,6 +118769,43 @@
       "unit_count": 26,
       "unit_manifest_sha256": "67d70b6eb8ac4d73f76e6488dd0b08a0d528ff213457d95f927a8e99af01a717"
     },
+    "docs/development/configuration-budget-accounting.md": {
+      "authority": "mixed",
+      "binding": "frozen",
+      "criteria": [],
+      "features": [
+        "FEAT-004",
+        "FEAT-017",
+        "FEAT-025",
+        "FEAT-026",
+        "FEAT-034"
+      ],
+      "gaps": [
+        "unit-d1e0f4cdb10089ce",
+        "unit-75d166379a2fbde2"
+      ],
+      "packages": [
+        "W-01",
+        "W-02"
+      ],
+      "rationale": "Protected retained C10 consistency through original custody; incomplete current allocation and issuance remain open.",
+      "requirements": [
+        "REQ-004",
+        "REQ-017",
+        "REQ-025",
+        "REQ-026",
+        "REQ-034"
+      ],
+      "role": "implementation-operations-evidence",
+      "semantic_status": "mapped-at-unit-scope",
+      "sha256": "afdbdfe93b18d9082960ff629f97d183f64c30be0c7a8e1d7b78ef743b457537",
+      "slices": [
+        "SLICE-024",
+        "SLICE-172"
+      ],
+      "unit_count": 13,
+      "unit_manifest_sha256": "254e70ee22b223d3277966b2d79fcc891173665f7373aad33aa31d62a5850bd2"
+    },
     "docs/development/configuration-database.md": {
       "authority": "mixed",
       "binding": "frozen",
@@ -118795,13 +118832,13 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "102e2aa55e0deb5ba5393973be39fba9f6b3915e7798e484682a22a726f5332f",
+      "sha256": "60a974274b4cada57c0bf6b3f381095e405342775f4cee2a0c8eab65938f2ee9",
       "slices": [
         "SLICE-024",
         "SLICE-172"
       ],
       "unit_count": 12,
-      "unit_manifest_sha256": "6bc243f448ed6a9a335c93499625749486768f89d69032ef4224e6b04ed2c24e"
+      "unit_manifest_sha256": "79e5d6fac14886bf9029cca16da0d8fefd1f9c57777888ac58b797e64d147135"
     },
     "docs/development/configuration-evidence-retention.md": {
       "authority": "mixed",
@@ -119283,10 +119320,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "614dc20cee937b62333e31107e35ec623b590bef3979f6c7a7935a80784c2b78",
+      "sha256": "77fd49db7fbb7278c32b49b23c2b0ee6bcb2660ff4462c1855e4fe33007ef04e",
       "slices": [],
-      "unit_count": 174,
-      "unit_manifest_sha256": "fc017073553d5fc6ccd7436307bd06c68154e64687a36e74bd77c19aa5434712"
+      "unit_count": 177,
+      "unit_manifest_sha256": "ee776088498d848064f46d7125e41ebe52cf46eaf329f8a865b132e6b5867ce9"
     },
     "docs/development/custom-access-roles.md": {
       "authority": "mixed",
@@ -123080,8 +123117,8 @@
       "readiness": 23,
       "requirements": 46
     },
-    "documents": 640,
-    "frozen_structural_units": 737619,
+    "documents": 641,
+    "frozen_structural_units": 737643,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -123104,7 +123141,7 @@
       "historical-planning-projection": 1,
       "historical-preview-validation": 2,
       "historical-provenance-index": 1,
-      "implementation-operations-evidence": 146,
+      "implementation-operations-evidence": 147,
       "machine-contract": 22,
       "mixed-provider-profile": 1,
       "navigation": 2,
@@ -123119,8 +123156,8 @@
       "synthetic-contract-fixtures": 27,
       "system-architecture": 1
     },
-    "unit_routed_documents": 179,
-    "unit_routed_structural_units": 119296,
+    "unit_routed_documents": 180,
+    "unit_routed_structural_units": 119309,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -361189,6 +361226,318 @@
       ],
       "source_sha256": "fdc872b00f09f6316522bb8d91cd05f0bf523487c232774eb9dd9dee46dd53cc"
     },
+    "docs/development/configuration-budget-accounting.md": {
+      "routes": [
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Guide heading.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#retained-configuration-budget-accounting/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Fixed original-owned method produces only incomplete private historical observation.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#retained-configuration-budget-accounting/block-2"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Historical consistency heading.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#historical-consistency/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "One complete join over represented C10 families; missing policy provenance refuses.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#historical-consistency/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Historical joins and conservative retained maxima reconcile counters without refunds.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#historical-consistency/block-3"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "future-work",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Current authority and complete cross-domain accounting remain open; no projection conversion or spending.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#historical-consistency/block-4"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Bounded access heading.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#bounded-database-access/block-1"
+        },
+        {
+          "checks": [
+            "W-02-C3"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-017",
+            "FEAT-025",
+            "FEAT-026"
+          ],
+          "gap": "unit-75d166379a2fbde2",
+          "gates": [],
+          "packages": [],
+          "rationale": "Original custody, transaction-local gates, cancellation and return fences precede release; contention is observable.",
+          "requirements": [
+            "REQ-017",
+            "REQ-025",
+            "REQ-026"
+          ],
+          "selector": "#bounded-database-access/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "One-row server cursor preserves one statement snapshot under a concurrent writer.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#bounded-database-access/block-3"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "SQL transport, aggregate and detached-output bounds refuse without partial accounting or raw credential payloads.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#bounded-database-access/block-4"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Verification boundary heading.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#verification-boundary/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C1"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Matched source and ordinary-installed components and PostgreSQL tests over declared synthetic history.",
+          "requirements": [
+            "REQ-004",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#verification-boundary/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C1",
+            "W-02-C3"
+          ],
+          "criteria": [
+            "RM-03",
+            "TEN-08"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-004",
+            "FEAT-017",
+            "FEAT-025",
+            "FEAT-026",
+            "FEAT-034"
+          ],
+          "gap": "unit-d1e0f4cdb10089ce",
+          "gates": [],
+          "packages": [],
+          "rationale": "Genuine original custody over predeclared synthetic historical records and independent state/cleanup checks; no grant issuance proof.",
+          "requirements": [
+            "REQ-004",
+            "REQ-017",
+            "REQ-025",
+            "REQ-026",
+            "REQ-034"
+          ],
+          "selector": "#verification-boundary/block-3"
+        }
+      ],
+      "source_sha256": "afdbdfe93b18d9082960ff629f97d183f64c30be0c7a8e1d7b78ef743b457537"
+    },
     "docs/development/configuration-database.md": {
       "routes": [
         {
@@ -361458,7 +361807,7 @@
           "selector": "#cleanup-and-evidence/block-3"
         }
       ],
-      "source_sha256": "102e2aa55e0deb5ba5393973be39fba9f6b3915e7798e484682a22a726f5332f"
+      "source_sha256": "60a974274b4cada57c0bf6b3f381095e405342775f4cee2a0c8eab65938f2ee9"
     },
     "docs/development/configuration-evidence-retention.md": {
       "routes": [

@@ -217,6 +217,25 @@ class _ConfigurationDatabase:
     async def observe(self):
         return await self._invoke(self._observe)
 
+    async def observe_budget_accounting(self):
+        """Observe retained C10 maxima, without current allocation authority."""
+        from .configuration_accounting import _capture
+
+        def capture():
+            with self._original_transaction() as connection:
+                payload = validate_payload(strict_json(self._lineage.payload_raw))
+                deployment = payload["origin"]["identity"]["deployment_id"]
+                result = _capture(connection, deployment, self._local)
+            return result
+
+        async def operation():
+            await self._refresh()
+            result = await asyncio.to_thread(capture)
+            self._local()
+            return result
+
+        return await self._invoke(operation)
+
     async def import_configuration(
         self,
         *,

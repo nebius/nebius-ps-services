@@ -5,6 +5,28 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
+## Retained configuration accounting — 2026-12-09
+
+The private [accounting reader](configuration-budget-accounting.md) observes
+protected C10 records across the original deployment's environments. It joins
+retained policy, grant, claim and completion data in one bounded statement snapshot
+and reconciles full conservative maxima with cumulative counters. Lifecycle
+revisions must include each state transition and revocation; completed or revoked
+grants retain their original charge. The result is incomplete historical data,
+without current allocation, spending or runtime authority.
+
+The same 151 selected cases pass from source and ordinary installed wheels:
+137 unit cases, 13 real PostgreSQL cases and one genuine-original custody trial.
+Both modes retain exact inputs, dependencies, ordered outcomes and checked import
+bytes; all 407 installed application files match the verified wheel. PostgreSQL
+checks cover one-row fetches, a concurrent writer, malformed history, byte limits
+and cursor cleanup. The original trial uses declared synthetic historical rows
+inserted before observation, compares all persistent state independently, and
+verifies exact owned-resource cleanup. It proves original custody over those
+fixtures, not product-issued grants or authenticated completion history.
+Current accounting publication and complete cross-domain coverage remain open;
+no TEN-08 or whole-slice acceptance is awarded.
+
 ## Tenant allocation conservation projection — 2026-12-09
 
 The pure [allocation projection](budget-conservation.md) checks a declared global

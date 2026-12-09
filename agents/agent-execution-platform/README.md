@@ -663,6 +663,12 @@ Its immutable proposal grants no current allocation or spending authority.
 The retained C10 ledger selects token, call and cost ceilings independently from
 the application-domain allocations; its current-policy gate remains closed.
 
+The [retained configuration accounting reader](docs/development/configuration-budget-accounting.md)
+checks protected C10 history across a deployment's environments through the
+original database owner. It reconciles cumulative counters with full grant maxima,
+including completed and revoked grants, and bounds streamed input and output.
+Its private observation remains incomplete and grants no spending authority.
+
 The [runtime-content compiler](docs/development/runtime-content-templates.md)
 renders a fixed C-21 template with explicit image and resource bindings. Its 208
 focused cases and installed-package CLI smoke pass; the output remains unqualified

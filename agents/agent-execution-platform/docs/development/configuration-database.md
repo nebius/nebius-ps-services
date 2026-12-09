@@ -2,10 +2,12 @@
 
 `deployment_control.configuration_database.original_configuration_database` is a
 private context owner for one actual connection to an original installation's
-application database. It exposes fixed `observe()` and `import_configuration()`
-operations and cleanup. Observation grants no permission; the separate
+application database. It exposes fixed `observe()`, `observe_budget_accounting()`
+and `import_configuration()` operations and cleanup. Observation grants no permission; the separate
 [desired import](configuration-import.md) authenticates its own inputs and stores
 inert desired state without spending, enrollment, activation or runtime authority.
+The [accounting reader](configuration-budget-accounting.md) inspects retained
+cross-environment verification charges without establishing current allocation.
 
 ## Original inputs and connection ownership
 

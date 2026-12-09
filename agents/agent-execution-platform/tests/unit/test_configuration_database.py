@@ -113,6 +113,58 @@ def session(tmp_path, monkeypatch):
     return owner, lineage, borrow, connection
 
 
+def test_budget_observation_uses_the_original_transaction_and_derived_scope(session, monkeypatch):
+    from ai_support.deployment_control import configuration_accounting as accounting
+
+    owner, lineage, _, connection = session
+    expected = accounting.ConfigurationBudgetObservation(b"{}")
+    refreshed = []
+
+    async def refresh():
+        refreshed.append(True)
+
+    lineage.readback = refresh
+
+    def capture(actual, deployment, check):
+        assert actual is connection and deployment == "deployment" and refreshed == [True]
+        assert connection.events[-1] == "_require_unsealed"
+        check()
+        return expected
+
+    monkeypatch.setattr(accounting, "_capture", capture)
+
+    async def run():
+        assert await owner.observe_budget_accounting() is expected
+        assert connection.events[-1] == "commit"
+        assert await owner.close()
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("phase", ["_owner", "verify_schema", "_pair", "_require_unsealed"])
+def test_budget_capture_never_bypasses_original_transaction_gates(session, monkeypatch, phase):
+    from ai_support.deployment_control import configuration_accounting as accounting
+
+    owner, _, _, connection = session
+
+    def refuse(*args):
+        raise ValueError("declared original refusal")
+
+    def unexpected(*args):
+        pytest.fail("Accounting capture ran before original admission")
+
+    monkeypatch.setattr(product, phase, refuse)
+    monkeypatch.setattr(accounting, "_capture", unexpected)
+
+    async def run():
+        with pytest.raises(product.ConfigurationDatabaseError):
+            await owner.observe_budget_accounting()
+        assert await owner.close()
+
+    asyncio.run(run())
+    assert connection.events[-1] == "rollback"
+
+
 def test_same_connection_lock_order_and_diagnostic_only(session):
     owner, _, borrow, connection = session
 

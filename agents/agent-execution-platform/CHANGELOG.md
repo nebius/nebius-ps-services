@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Observe retained C10 budget history through the original database owner.
+  Reconcile cross-environment grants and completions with conservative cumulative
+  charges in one bounded statement snapshot. Reject inconsistent or oversized
+  history without returning partial results; keep current allocation and spending
+  unavailable.
+
 - Correct the retained C10 verification ledger's call ceiling to use the signed
   `tool_calls` application allocation instead of the token allocation. Zero call
   capacity refuses a reservation even with remaining token and cost capacity.

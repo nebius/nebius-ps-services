@@ -16315,7 +16315,7 @@ The deadline uses [Python asyncio.timeout](https://docs.python.org/3.12/library/
 <!-- /FEATURE: FEAT-033 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-034 reqs=REQ-034 status=ready delivery=unassessed priority=P0 version=8 -->
+<!-- FEATURE: FEAT-034 reqs=REQ-034 status=ready delivery=unassessed priority=P0 version=10 -->
 ### FEAT-034: Tenants, projects and execution isolation
 
 #### Requirements Covered
@@ -16530,6 +16530,87 @@ under 1 MiB whose proposed expansion is refused, and repeat projection/replay on
 large retained-obligation set.
 No database, concurrent allocation publisher, transfer, current source or runtime
 admission is qualified by this pure component. TEN-08 and full delivery remain open.
+
+#### Protected C10 accounting observation
+
+The original configuration database owner exposes one fixed
+`observe_budget_accounting()` operation. It derives deployment scope from its
+captured installation and admits no caller connection, SQL callback, alternative
+target or supplied accounting snapshot. Reuse exclusive invocation, external
+refresh before SQL, actual migration identity, complete schema verification,
+original platform/pin correspondence and the shared unsealed-platform lock.
+Return only after the existing deadline, cancellation and transaction-exit checks.
+Locks can affect contention and timing; this observation is not non-intervening
+for those criteria. It writes no persistent rows and creates no grant.
+
+Capture all retained M34 budget roots for that deployment across environments,
+joined to every grant, original import and optional completion in one SELECT.
+Verified foreign keys and unique import/completion keys make the join complete
+for those four stored families without multiplying grants. Missing, malformed or
+oversized joined records must remain visible as failures, never filtered away.
+An environment-specific lifecycle guard cannot establish deployment-wide coherence.
+Use one non-withholding named server cursor with `itersize=1`, an explicit
+1,024-row bound and one rejecting lookahead. PostgreSQL's
+[statement snapshot](https://www.postgresql.org/docs/18/transaction-iso.html)
+and [insensitive cursor](https://www.postgresql.org/docs/18/sql-declare.html)
+semantics keep that read coherent; successive independent SELECTs would not.
+The [server cursor](https://www.psycopg.org/psycopg3/docs/advanced/cursors.html)
+avoids buffering the complete result in the client. Qualify this behavior with
+the pinned psycopg and PostgreSQL versions rather than inferring it from help.
+
+SQL CASE expressions bound variable-length values before transport: identifiers
+at 512 Unicode code points, records and claim receipts at 1 MiB, original loader
+bytes at 32 MiB and completion reports at 2 MiB. Reject a selected aggregate over
+64 MiB, counting every repeated loader occurrence. Discard raw row and loader
+contents after deriving validated summaries. Canonical detached output is bounded
+to 1 MiB. Preserve the existing two-second lock, five-second statement and
+ten-second transaction limits and the original owner's at-most-60-second lifetime.
+The cursor closes on success, malformed input, limit refusal and cancellation;
+joined cleanup retains custody until actual connection closure.
+
+Validate canonical record hashes, original tenant-policy content with its existing
+schema and allocation semantics, and deployment/tenant/window/root identities.
+Join each ledger's independent token/call/cost caps and policy digest to its
+grants and retained imports. Check stored grant/reservation identity, lifecycle
+state, completion and report linkage. Sum every grant's original token/cost
+maximum and one call exactly to the ledger's cumulative counters. Completed,
+revoked, expired and uncertain grants retain their full conservative charge.
+Measured completion usage is separate historical data, neither another charge
+nor a refund. A ledger without a grant-derived policy identity refuses even if
+its counters are zero. No ledgers yields an explicitly incomplete empty observation.
+
+Return only private whitelisted identities, amounts, lifecycle metadata and
+digests, with detached canonical bytes, redacted representation and runtime
+qualification false. Exclude raw loaders, credentials, fixture artifacts and
+claim transport. Protected stored-row consistency does not repeat historical
+signature verification, prove provider billing, establish a complete global or
+domain accounting source, or retain current authority after the read. Do not
+convert this observation into the earlier complete-snapshot projection input.
+Current configuration issuance, dispatch and activation remain unavailable.
+
+Verify asymmetric caps and multi-environment sums, retained completion/revocation
+charges, malformed/missing joins, numeric and byte bounds, no partial results,
+and immutable private output. Real PostgreSQL tests observe one-row fetches,
+cursor closure and a writer committing between fetches without mixing snapshots.
+Separately exercise the fixed method through genuine original custody over
+declared historical fixtures, independently comparing persistent state and exact
+resource cleanup. Fixture history does not qualify product-issued grants or
+authentic completion. Match focused source and ordinary-installed behavior; this
+prerequisite supplies no TEN-08 or whole-slice acceptance.
+
+The protected reader is implemented. The same 151 selected cases pass from
+source and ordinary installed wheels: 137 unit, 13 actual PostgreSQL and one
+genuine original-custody trial, with matched ordered outcomes, dependencies,
+input identities and imported bytes. All 407 installed application files match
+the verified archive. A review found impossible unknown/revoked lifecycle
+revisions; seven regression cases reproduced acceptance before the correction,
+and final checks enforce producer-backed minimum and post-completion revisions.
+PostgreSQL checks observe one-row streaming, a concurrent committed writer,
+transport/aggregate bounds and cursor closure. Separate original trials use
+predeclared synthetic history, compare persistent state independently and verify
+exact owned cleanup. They prove custody and read behavior over those fixtures,
+not issued grants or authenticated completion. Current allocation, spending,
+complete cross-domain accounting, TEN-08 and whole-slice acceptance remain open.
 
 <!-- /FEATURE: FEAT-034 -->
 
