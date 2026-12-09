@@ -2,10 +2,16 @@
 
 ## [Unreleased]
 
+- Verify selected skill archive membership and complete declared file contents
+  against original signed inputs. Inspect strict bounded gzip/USTAR bytes without
+  extraction, preserve independent instruction carriers and shared bundles, and
+  keep curated-content eligibility and runtime qualification separate.
+
 - Check selected mandatory skills' artifact references against the signed release
   manifest and their entrypoint hashes against authenticated instruction bytes.
   Reject conflicting file paths while retaining separate bundle and instruction
-  carrier identities; archive membership and runtime qualification remain open.
+  carrier identities; these reference checks alone do not qualify archives or
+  runtime execution.
 
 - Check each selected support role's mandatory skill dependencies against signed
   typed definitions and its actual selected tool profiles. Preserve independent

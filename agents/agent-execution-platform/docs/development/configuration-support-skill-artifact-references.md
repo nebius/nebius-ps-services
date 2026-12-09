@@ -78,3 +78,8 @@ These observations do not qualify archive membership, complete files, individual
 versions, compiled role catalogs, core ceilings, current grants, task-root
 eligibility, mandatory runtime loading or activation. The support-only compiler
 and public runtime dispatch are not enabled by this component.
+
+The subsequent [skill archive verifier](configuration-support-skill-archives.md)
+accepts a separate map of signed bundle bytes and verifies selected namespace
+membership and complete declared files. It retains this result unchanged and
+keeps unselected content and runtime qualification outside its proof boundary.

@@ -559,6 +559,12 @@ their exact entrypoint file hashes to authenticated instruction bytes. Both
 carrier IDs are retained; they may be equal or different. Archive membership,
 complete file coverage and runtime qualification require separate verification.
 
+The [skill archive verifier](docs/development/configuration-support-skill-archives.md)
+joins selected signed bundle digests to complete gzip/USTAR bytes, then checks
+membership and every declared file under each selected skill's namespace.
+Shared bundles retain separate selected-skill observations. Unselected content,
+curated instruction eligibility and runtime qualification remain separate.
+
 The [installed runtime declaration check](docs/development/configuration-runtime-bindings.md)
 binds signed policies to the ordinary wheel's fixed lock resource and selected
 release image identity. Its 205 unit cases and nine installed signature cases

@@ -10663,7 +10663,7 @@ adapter.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=99 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=101 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -13181,6 +13181,138 @@ non-entrypoint files, individual version semantics, composed roles, core ceiling
 current grants, task-root eligibility, mandatory runtime loading and activation
 remain separate. No schema, dependency, service or public runtime-dispatch change
 is introduced. Broader FEAT-026 delivery remains unassessed.
+
+#### Selected skill archive content and membership
+
+Add `verify_configuration_support_skill_archives` after the selected artifact
+reference verifier. Preserve its existing 25 explicit arguments and add a
+separate `raw_skill_bundle_bytes_by_artifact_id` map. The existing model-artifact
+map keeps its current meaning. Capture bounded immutable registry bytes and a
+detached concrete archive map before invoking the previous verifier exactly
+once. Retain that exact result and both original signature chains. The new
+checker consumes the authenticated manifest and instruction sources retained
+by that invocation; it never rereads a caller-selected manifest or source map.
+
+Recompute and join registry and manifest identities with the retained artifact
+references. Selected typed definitions, artifact references and instruction
+observations must agree on unique skill identities, declared bundle digests,
+entrypoints and source identities. Require exact archive-map coverage of the
+unique selected bundle IDs. Empty and core-only selections require an empty
+map, parse no archives and preserve explicit unchecked core roles. Inspect
+typed file declarations only for the selected mandatory skill closure.
+
+The initial supported profile is a first-party HTTPS/blob artifact from catalog
+family `skill_bundle:aep-skills`, with kind `skill_bundle`. Its digest is the
+SHA256 of the complete supplied compressed bytes and must match every selected
+typed reference. OCI manifest digests are unsupported by this profile. Inspect
+each unique shared bundle once. Keep the independently authenticated instruction
+carrier ID; it need not equal the declared bundle ID.
+
+Support one complete gzip stream containing strict POSIX USTAR TAR. There is no
+ZIP fallback, format autodetection, filesystem extraction or nested archive
+inspection. Bounded decompression must reach the stream end without unused
+input, unconsumed input, appended streams, suffixes, truncation or CRC failure.
+Before logical TAR parsing, walk physical 512-byte headers from offset zero.
+Validate checksums, exact USTAR magic/version, conventional octal numbers and
+supported type flags before trusting sizes. Reject base-256 numbers and all
+PAX/GNU metadata, sparse, link, device, FIFO and unsupported header types.
+Permit regular-file flags zero/NUL and directory flag five; directories have
+zero payload size. Bound each complete padded extent and never resynchronize
+after an invalid header. File padding is zero. At the first zero header require
+at least two complete zero blocks and only aligned zero padding afterward.
+
+After the physical pass, exhaust the existing bounded TAR reader and compare
+its logical name/type/size sequence with the physical projection. Preserve its
+independent parsing, checksum and complete-tail checks. Validate raw name and
+prefix fields before directory normalization. A prefix may be empty; the name
+is nonempty. Join a nonempty prefix, one slash and the name exactly. Nonempty
+prefixes have no leading or trailing slash. Require canonical relative ASCII
+paths with the existing file-path character grammar, no hidden data after NUL
+padding, empty/dot/parent components, absolute paths, backslashes, colons or
+percent escapes. Only directories may have one final slash, removed once.
+Reject duplicate effective paths and file/ancestor conflicts. Regular files
+have no executable mode bits; all entries reject privilege/special bits outside
+0777. These structural predicates do not qualify arbitrary content as inert.
+
+Each selected skill owns exactly `skills/<skill_id>/`. Its 1–500 declared files
+must be unique canonical paths strictly within that namespace and include its
+exact entrypoint. Their path set must equal every regular archive member under
+that prefix. Directories cannot satisfy files. Hash each member and compare its
+declaration; compare entrypoint bytes directly with the retained authenticated
+instruction source as well as its hashes. Multiple selected skills may share
+one bundle, with disjoint namespaces. Other members may coexist and receive full
+structural and resource inspection, but their declarations and content remain
+unqualified. Finding selected files never permits early termination.
+
+Retain the existing 1 MiB registry/manifest limits, 500 typed definitions,
+200 manifest artifacts, 30 selected roles, 64 selected skills and 64 instruction
+sources, with 1 MiB per source and 8 MiB aggregate. Identifier bounds and strict
+JSON rules remain unchanged. The archive map has at most 64 entries, with
+nonempty concrete bytes of at most 4 MiB each and 8 MiB aggregate compressed
+input. One shared default budget across unique bundles allows 16 MiB accounting,
+4,096 members and depth eight. Accounting charges compressed bytes, expanded
+TAR bytes and member contents. Each regular file is at most 1 MiB, checked
+before logical content reads. The physical pass checks remaining member
+allowance without double-charging the logical reader's member count.
+
+Independently enforce at most eight effective path components, including the
+`skills` component and skill ID, in both physical and logical passes. The shared
+reader's archive-depth predicate alone does not establish pathname depth.
+USTAR's 100-byte name and 155-byte prefix fields intentionally admit fewer paths
+than the broader registry schema. This adds no schema relaxation or format
+compatibility branch. Cancellation is checked around composition/decompression,
+through bounded loops and before returning. Parser errors are sanitized into
+static `configuration_support_skill_archives_` reasons without supplied content.
+
+Return deterministic frozen, slotted observations with suppressed
+representations and runtime qualification fixed false without a constructor
+override. Per-skill observations retain bundle and instruction identities,
+entrypoint hashes, and ordered file path/hash/size observations. Per-bundle
+observations retain digest, selected skill IDs, compressed/expanded sizes and
+regular-file/directory counts. The aggregate retains selected and unchecked
+roles, joined input hashes and aggregate budget/member counts. It retains the
+previous verification result unchanged. No new resource reads, network calls,
+extraction, content execution, runtime admission or public dispatch are added.
+
+Tests must use real gzip/USTAR archives and independently sign both original
+inputs after updating artifact and evidence digests. Preserve separate
+instruction carriers. Observe the actual previous verifier completing before
+asserting a new rejection. Cover selected completeness, benign unselected
+members, shared/multiple bundles, direct entrypoint membership, every forbidden
+header/path/type/mode, complete framing/tails, exact and exceeded real bounds,
+snapshots, exactly-once forwarding, cancellation, immutable false observations
+and no added I/O. Separate forged-observation unit cases from signature proof.
+Qualify the same actual cases against fresh source and an ordinary installed
+wheel with byte, dependency, outcome and origin guards.
+
+The [selected component](development/configuration-support-skill-archives.md)
+is implemented and locally verified. The same 1,055 focused cases pass against
+fresh source and an ordinary installed wheel, with all 3,165 setup, call and
+teardown phases passing in each run and no errors, failures, skips or expected
+failures. Real gzip/USTAR fixtures cover complete selected membership, shared and
+distinct bundles, direct authenticated entrypoint bytes, framing, physical and
+logical headers, paths, modes, file hashes and actual resource boundaries.
+Correctly re-signed semantic negatives reach this boundary after both original
+signatures and the previous verifier succeed. Snapshot isolation, exactly-once
+composition, cancellation and fixed-false observations are covered. All 24 earlier
+facade definitions and inherited fixture modules remain unchanged.
+
+Source-distribution, wheel and ordinary-install checks cover 393 product files,
+37 resources and 26 instruction files. All 93 observed third-party versions match
+the frozen lock; dependency checks and all 29 loaded product-module origins pass.
+The package version remains identical. The wheel rebuilt from the source
+distribution omits only the inspected generated source commit identifier;
+all other generated-version bytes remain identical. Focused types, lint,
+formatting, Markdown and independent code/security review pass.
+
+These are local component results. Curated content eligibility, individual
+versions, role composition, core ceilings, current grants, task-root eligibility,
+mandatory loading, activation and whole-slice acceptance remain open. No schema,
+dependency, service or public runtime-dispatch change is introduced. Broader
+FEAT-026 delivery remains unassessed. The archive policy follows the documented
+distinction between automatic TAR reading and bounded decompression in the official
+[Python TAR documentation](https://docs.python.org/3.13/library/tarfile.html)
+and [zlib documentation](https://docs.python.org/3.13/library/zlib.html).
 
 #### Human permission catalog content — installed vocabulary binding
 
