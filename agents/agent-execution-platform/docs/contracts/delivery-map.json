@@ -18284,7 +18284,7 @@
         "source": "docs/design.md"
       },
       "FEAT-016": {
-        "definition_sha256": "afe47ba292444802e50b0b835f74909c821da5147e730f828fbe0271070892eb",
+        "definition_sha256": "210128c997dcae4e6e7122d2f0b15c906bb41dbf445bd2c11146148322144f30",
         "first_packages": [],
         "locator": "#feat-016-information-boundaries-and-handling",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18292,7 +18292,7 @@
         "source": "docs/design.md"
       },
       "FEAT-017": {
-        "definition_sha256": "a0b4a54bbf1aa91d49cf9e47056e7cc8252ec08ca2d71ea0705e8327d14c34cc",
+        "definition_sha256": "83831daedd3cdd9e395ce7f1a686bd372bbc8c9eb94482cdc9db0f9ba9d59163",
         "first_packages": [],
         "locator": "#feat-017-whole-system-installation-and-upgrade-contract",
         "original_definition_relation": "no-retained-direct-definition",
@@ -118022,7 +118022,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "74406e60fa47ae52644746ac2a8223de7e22258715dabad9c3c2f1ea0aaacbf9",
+      "sha256": "905621e5556555f8a1f84f107d18531e2c9d2be872ee6c2667c21112e6a5b1ab",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118034,8 +118034,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3260,
-      "unit_manifest_sha256": "bb53d18670bdd0469958c4f7c68286a3076988a28e8c56f0aa0f73bad38a3b02"
+      "unit_count": 3269,
+      "unit_manifest_sha256": "06526f16e0a5ddaa68a8e1f09147ca21439246336c6589a3bb0a05e4623fa42d"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -118668,6 +118668,40 @@
       "unit_count": 26,
       "unit_manifest_sha256": "67d70b6eb8ac4d73f76e6488dd0b08a0d528ff213457d95f927a8e99af01a717"
     },
+    "docs/development/configuration-database.md": {
+      "authority": "mixed",
+      "binding": "frozen",
+      "criteria": [],
+      "features": [
+        "FEAT-017",
+        "FEAT-020",
+        "FEAT-025",
+        "FEAT-026"
+      ],
+      "gaps": [
+        "unit-6aea1695a8f21276",
+        "unit-75d166379a2fbde2"
+      ],
+      "packages": [
+        "W-02"
+      ],
+      "rationale": "Original installation connection custody and scoped local qualification; configuration import and whole-slice acceptance remain separate.",
+      "requirements": [
+        "REQ-017",
+        "REQ-020",
+        "REQ-025",
+        "REQ-026"
+      ],
+      "role": "implementation-operations-evidence",
+      "semantic_status": "mapped-at-unit-scope",
+      "sha256": "c6ed1f7300e17c49bc1798c143407c7ba426a784981422584f20edc3a317631b",
+      "slices": [
+        "SLICE-024",
+        "SLICE-172"
+      ],
+      "unit_count": 12,
+      "unit_manifest_sha256": "8e7ec362fcd844093b1a28dae7987ff0e2b47ed2ccc58d5e2c089735323bc490"
+    },
     "docs/development/configuration-evidence-retention.md": {
       "authority": "mixed",
       "binding": "frozen",
@@ -118719,6 +118753,7 @@
       "binding": "frozen",
       "criteria": [],
       "features": [
+        "FEAT-017",
         "FEAT-020",
         "FEAT-026"
       ],
@@ -118728,15 +118763,16 @@
       "packages": [],
       "rationale": "Implemented behavior, operations and historical trials coexist; preserve source/installed/deployment proof boundaries. Precise requirement routing remains unresolved in this bounded review.",
       "requirements": [
+        "REQ-017",
         "REQ-020",
         "REQ-026"
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "9d8315499d25158dfa61e32419a9aae8f705a66f5c12daf608f9479b44e64a26",
+      "sha256": "435ae4d41aab17364dd8e4e5e8bd069c3d76bb0954c0bb2f0d6f3ddc0720ad45",
       "slices": [],
-      "unit_count": 26,
-      "unit_manifest_sha256": "dcfbfec822813114eb221f6dc6b074ed1fb7495ff02cf069feb7602a6e3112fc"
+      "unit_count": 27,
+      "unit_manifest_sha256": "32c577d5efeb8d9fcee9c896a688afc62aa56c6d450070bf086b1e3ec25644ba"
     },
     "docs/development/configuration-references.md": {
       "authority": "mixed",
@@ -119090,6 +119126,8 @@
         "FEAT-012",
         "FEAT-014",
         "FEAT-017",
+        "FEAT-020",
+        "FEAT-025",
         "FEAT-026",
         "FEAT-034"
       ],
@@ -119103,15 +119141,17 @@
         "REQ-012",
         "REQ-014",
         "REQ-017",
+        "REQ-020",
+        "REQ-025",
         "REQ-026",
         "REQ-034"
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "7e80b3734e6f35d1c2bc31b2670994c5e39e6ee3ea8339e43b674cc8ec45c411",
+      "sha256": "37634af9b316d714365b56e1dd590ba458810f55d6279d181e0a99a02be6a321",
       "slices": [],
-      "unit_count": 164,
-      "unit_manifest_sha256": "d100e75e9bf8f233c92ce3c18164ed7e298ff7bf23d238d02ddeffcb49faca46"
+      "unit_count": 166,
+      "unit_manifest_sha256": "3a2d0299eb59e97e99dd6f1b35ff2b132c7d171c1e16be2efc22ab0bb19246ae"
     },
     "docs/development/custom-access-roles.md": {
       "authority": "mixed",
@@ -122875,8 +122915,8 @@
       "readiness": 23,
       "requirements": 46
     },
-    "documents": 636,
-    "frozen_structural_units": 737416,
+    "documents": 637,
+    "frozen_structural_units": 737440,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -122899,7 +122939,7 @@
       "historical-planning-projection": 1,
       "historical-preview-validation": 2,
       "historical-provenance-index": 1,
-      "implementation-operations-evidence": 142,
+      "implementation-operations-evidence": 143,
       "machine-contract": 22,
       "mixed-provider-profile": 1,
       "navigation": 2,
@@ -122914,8 +122954,8 @@
       "synthetic-contract-fixtures": 27,
       "system-architecture": 1
     },
-    "unit_routed_documents": 175,
-    "unit_routed_structural_units": 119187,
+    "unit_routed_documents": 176,
+    "unit_routed_structural_units": 119200,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -360488,6 +360528,277 @@
       ],
       "source_sha256": "fdc872b00f09f6316522bb8d91cd05f0bf523487c232774eb9dd9dee46dd53cc"
     },
+    "docs/development/configuration-database.md": {
+      "routes": [
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-017",
+            "FEAT-020",
+            "FEAT-025",
+            "FEAT-026"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Guide navigation.",
+          "requirements": [
+            "REQ-017",
+            "REQ-020",
+            "REQ-025",
+            "REQ-026"
+          ],
+          "selector": "#original-bound-configuration-database-custody/block-1"
+        },
+        {
+          "checks": [
+            "W-02-C3"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-017",
+            "FEAT-020",
+            "FEAT-025",
+            "FEAT-026"
+          ],
+          "gap": "unit-75d166379a2fbde2",
+          "gates": [],
+          "packages": [],
+          "rationale": "Fixed original connection observation grants no import authority; the current C10 guard remains unavailable.",
+          "requirements": [
+            "REQ-017",
+            "REQ-020",
+            "REQ-025",
+            "REQ-026"
+          ],
+          "selector": "#original-bound-configuration-database-custody/block-2"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-017",
+            "FEAT-025",
+            "FEAT-026"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Input and ownership navigation.",
+          "requirements": [
+            "REQ-017",
+            "REQ-025",
+            "REQ-026"
+          ],
+          "selector": "#original-inputs-and-connection-ownership/block-1"
+        },
+        {
+          "checks": [
+            "W-02-C3"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-017",
+            "FEAT-025",
+            "FEAT-026"
+          ],
+          "gap": "unit-6aea1695a8f21276",
+          "gates": [],
+          "packages": [],
+          "rationale": "Existing signed originals and retained locator/pin/genesis/witnesses supply captured target and credential custody without initialization or repair.",
+          "requirements": [
+            "REQ-017",
+            "REQ-025",
+            "REQ-026"
+          ],
+          "selector": "#original-inputs-and-connection-ownership/block-2"
+        },
+        {
+          "checks": [
+            "W-02-C3"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-017",
+            "FEAT-025",
+            "FEAT-026"
+          ],
+          "gap": "unit-6aea1695a8f21276",
+          "gates": [],
+          "packages": [],
+          "rationale": "Concrete owned migration connection retains existing TLS/SCRAM/channel binding and rejects replacement, concurrent or expired use.",
+          "requirements": [
+            "REQ-017",
+            "REQ-025",
+            "REQ-026"
+          ],
+          "selector": "#original-inputs-and-connection-ownership/block-3"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-017",
+            "FEAT-020",
+            "FEAT-025",
+            "FEAT-026"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "SQL operation navigation.",
+          "requirements": [
+            "REQ-017",
+            "REQ-020",
+            "REQ-025",
+            "REQ-026"
+          ],
+          "selector": "#fixed-sql-operation/block-1"
+        },
+        {
+          "checks": [
+            "W-02-C3"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-017",
+            "FEAT-025",
+            "FEAT-026"
+          ],
+          "gap": "unit-6aea1695a8f21276",
+          "gates": [],
+          "packages": [],
+          "rationale": "Same-connection migration identity, complete schema provenance, exact original platform/pin and unset mutation seal are checked after external verification.",
+          "requirements": [
+            "REQ-017",
+            "REQ-025",
+            "REQ-026"
+          ],
+          "selector": "#fixed-sql-operation/block-2"
+        },
+        {
+          "checks": [
+            "W-02-C3"
+          ],
+          "criteria": [],
+          "disposition": "future-work",
+          "features": [
+            "FEAT-017",
+            "FEAT-020",
+            "FEAT-025",
+            "FEAT-026"
+          ],
+          "gap": "unit-75d166379a2fbde2",
+          "gates": [],
+          "packages": [],
+          "rationale": "Future import must compose its lifecycle guard after schema/platform locks in the same transaction; a preliminary observer cannot replace this missing wiring.",
+          "requirements": [
+            "REQ-017",
+            "REQ-020",
+            "REQ-025",
+            "REQ-026"
+          ],
+          "selector": "#fixed-sql-operation/block-3"
+        },
+        {
+          "checks": [
+            "W-02-C3"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-017",
+            "FEAT-025",
+            "FEAT-026"
+          ],
+          "gap": "unit-6aea1695a8f21276",
+          "gates": [],
+          "packages": [],
+          "rationale": "Fixed SELECTs change no rows but locking can intervene in contention trials; original/local and bounded action deadlines remain enforced.",
+          "requirements": [
+            "REQ-017",
+            "REQ-025",
+            "REQ-026"
+          ],
+          "selector": "#fixed-sql-operation/block-4"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-017",
+            "FEAT-025",
+            "FEAT-026"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Cleanup and evidence navigation.",
+          "requirements": [
+            "REQ-017",
+            "REQ-025",
+            "REQ-026"
+          ],
+          "selector": "#cleanup-and-evidence/block-1"
+        },
+        {
+          "checks": [
+            "W-02-C3"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-017",
+            "FEAT-025",
+            "FEAT-026"
+          ],
+          "gap": "unit-6aea1695a8f21276",
+          "gates": [],
+          "packages": [],
+          "rationale": "Actual workers and exact connection cleanup precede original custody release; pending owners retain single exit and cancellation semantics.",
+          "requirements": [
+            "REQ-017",
+            "REQ-025",
+            "REQ-026"
+          ],
+          "selector": "#cleanup-and-evidence/block-2"
+        },
+        {
+          "checks": [
+            "W-02-C3"
+          ],
+          "criteria": [],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-017",
+            "FEAT-020",
+            "FEAT-025",
+            "FEAT-026"
+          ],
+          "gap": "unit-6aea1695a8f21276",
+          "gates": [],
+          "packages": [],
+          "rationale": "Declared unit and genuine-original local checks distinguish negative setup, exact resource cleanup and unchanged state from remote or complete import qualification.",
+          "requirements": [
+            "REQ-017",
+            "REQ-020",
+            "REQ-025",
+            "REQ-026"
+          ],
+          "selector": "#cleanup-and-evidence/block-3"
+        }
+      ],
+      "source_sha256": "c6ed1f7300e17c49bc1798c143407c7ba426a784981422584f20edc3a317631b"
+    },
     "docs/development/configuration-evidence-retention.md": {
       "routes": [
         {
@@ -360799,7 +361110,7 @@
             "REQ-020",
             "REQ-026"
           ],
-          "selector": "#original-inputs-and-current-state/block-6"
+          "selector": "#original-inputs-and-current-state/block-7"
         },
         {
           "checks": [],
@@ -361124,9 +361435,31 @@
             "REQ-026"
           ],
           "selector": "#qualification-boundary/block-3"
+        },
+        {
+          "checks": [
+            "W-02-C3"
+          ],
+          "criteria": [],
+          "disposition": "future-work",
+          "features": [
+            "FEAT-017",
+            "FEAT-020",
+            "FEAT-026"
+          ],
+          "gap": "unit-75d166379a2fbde2",
+          "gates": [],
+          "packages": [],
+          "rationale": "The original connection prerequisite is separate from the still-unwired final import transaction; its diagnostic success grants no import authority.",
+          "requirements": [
+            "REQ-017",
+            "REQ-020",
+            "REQ-026"
+          ],
+          "selector": "#original-inputs-and-current-state/block-6"
         }
       ],
-      "source_sha256": "9d8315499d25158dfa61e32419a9aae8f705a66f5c12daf608f9479b44e64a26"
+      "source_sha256": "435ae4d41aab17364dd8e4e5e8bd069c3d76bb0954c0bb2f0d6f3ddc0720ad45"
     },
     "docs/development/configuration-review-evidence.md": {
       "routes": [

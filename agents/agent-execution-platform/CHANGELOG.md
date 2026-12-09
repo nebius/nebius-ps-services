@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Own a finite configuration database connection from authenticated original
+  installation custody. Verify actual migration identity, complete schema and
+  original platform/pin correspondence with an unset mutation seal; retain
+  credentials and witnesses until owned connection cleanup is confirmed.
+  Fixed observations grant no import authority; C10 import remains unavailable.
+
 - Accept packaged support-instruction Markdown during migration-wheel inspection
   using the existing exact path grammar and resource limits, while retaining
   non-executable regular-file, complete RECORD and sidecar verification. Reject

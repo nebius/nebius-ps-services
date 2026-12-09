@@ -6783,7 +6783,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=58 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=60 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -7962,6 +7962,77 @@ versioned object storage establish only this bounded native composition. Live
 Kubernetes/Nebius, custodian issuance, independent retention, recovery, first
 enrollment and complete installation remain unqualified. FEAT-017 stays
 ready/unassessed and S024 remains incomplete.
+
+#### Original-bound configuration database owner
+
+The configuration importer requires original installation provenance on the
+actual connection that performs its final transaction. A separate successful
+observation, a protected locator, matching database names or a non-null SQL
+origin cannot supply that authority. Establish a private concrete connection
+owner before composing the importer; retain the importer's unavailable-origin
+guard until that later composition is implemented and qualified.
+
+The owner authenticates retained installation originals through the existing
+custody path: signed configuration and release, approved review, current target,
+exact retained locator, pin/genesis and completed journal, database and schema
+witnesses. It never initializes or repairs missing state. It opens one migration
+connection itself from that captured protected target, password and CA using the
+existing binary libpq18, verify-full TLS, SCRAM and required channel-binding
+policy. No caller connection, alternate target, arbitrary SQL callback or
+serialized observation can replace that construction.
+
+Expose only a fixed bounded observation on the live private owner. The same
+connection verifies the migration identity, complete current schema provenance
+and postconditions, exact original platform/pin pair and recovery generation,
+and an unset mutation seal under its platform-row lock. Preserve the lock order:
+schema guard, schema verification, platform guard, exact pair and platform row;
+a future C10 transaction acquires its deployment lifecycle guard afterwards.
+The observation changes no persistent rows. Its locks can affect contention and
+are not non-intervening evidence for a concurrent trial.
+
+Complete external verification outside SQL locks. Enforce the minimum original
+custody, target and action deadlines; check cancellation and protected local
+inputs after waits and before transaction exit. Reject reentry, concurrent use,
+replacement of the owned connection and use after closure. Expose neither a raw
+connection getter nor a reusable admission record. Invalidate the owner before
+cleanup and join its actual workers, roll back, close the connection and remove
+its exact temporary CA resource before releasing credential and witness custody.
+Unconfirmed cleanup retains the concrete owner through the existing custody
+exception path.
+
+Acceptance requires a product-created original installation and independent SQL
+verification of unchanged persistent state, exact connection ownership and
+cleanup. Cover foreign or altered lineage, genuinely sealed originals, missing
+schema/pins, wrong SQL identity, lock waits, cancellation, expiry, concurrency and
+closed-owner use. Synthetic negative faults remain labelled as such. These checks
+establish the connection prerequisite only: desired import, project draft CRUD,
+configuration publication, runtime qualification and whole-slice acceptance
+remain separate obligations.
+
+The private connection owner is implemented. Six affected unit modules pass the
+same 224 ordered cases from source and an ordinary sdist-built wheel, with
+672 successful phases per mode, 188 checked import origins, 95 stable dependency
+identities and 1,413 unchanged guarded inputs. All 405 shipped application files
+match source apart from the exact generated version attribution. Unit mechanics
+cover actual thread joining, transport selection, post-connect cancellation,
+cleanup retries, original exception precedence and exact partial CA-file cleanup.
+
+Eleven genuine-original source trials pass: repeated observation preserves state;
+fresh custody is not initialized; missing or altered locators, authority, pins
+and schema are refused; a product-created mutation seal blocks entry; revoked
+migration-role membership blocks reuse; and cancellation during actual schema
+and platform lock waits joins SQL cleanup. The negative mutations are explicit
+fixture setup, never positive installation or policy evidence. A separate actual
+installed-package trial repeats normal observation with all 140 loaded application
+module origins under the installed environment and stable inputs/dependencies.
+
+Independent observations compare persistent SQL, protected originals and remote
+versions, record exact PostgreSQL backend PID/start-time disappearance, and verify
+owned process, listener, container, volume and directory cleanup. Across these
+four runs, 2,651 resource checks pass and protected fixture credential files are
+removed. These are bounded local controlled-peer results; remote repository,
+cloud installation, desired import, execution, allocation and whole-slice
+qualification remain separate. FEAT-017 stays ready/unassessed.
 
 #### Original local binding-key custody
 

@@ -5,6 +5,19 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
+## Original configuration database custody — 2026-12-09
+
+The private [configuration database owner](configuration-database.md) implements
+the original connection prerequisite for a future C10 import. Its fixed operation
+checks the actual migration connection, schema and original platform/pin pair,
+and rejects a sealed platform. Cleanup retains original custody until the actual
+connection is closed. The same 224 selected cases pass from source and an ordinary
+installed wheel, with exact input, dependency and import checks. Eleven genuine
+original-installation source trials and a separate installed-package observation
+pass; independent audits confirm unchanged persistent state and owned cleanup.
+Desired import and current project-draft composition remain unfinished. No
+whole-slice acceptance is awarded by this prerequisite.
+
 ## Protected project review history — 2026-12-09
 
 The [project review evidence owner](project-configuration-evidence.md) joins

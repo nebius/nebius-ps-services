@@ -36,6 +36,12 @@ generations also require their genuine protected producers; an unchecked
 file or caller flag cannot replace them. These prerequisites must be wired
 and qualified before a positive import can be claimed.
 
+The private [original database owner](configuration-database.md) establishes the
+connection prerequisite through authenticated retained custody and a fixed
+same-connection observation. Its diagnostic output is not import authority.
+The unavailable-origin guard remains closed until C10's final transaction uses
+that owner with schema/platform locks preceding its deployment lifecycle guard.
+
 External Git/review reads are sampled before SQL. They are not atomic with
 the database commit. The final transaction rechecks the actual desired,
 policy, recovery, and monotonically increasing fence under the deployment

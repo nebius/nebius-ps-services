@@ -23,6 +23,13 @@ original slice IDs, current design obligations and the component delivery index.
 It distinguishes complete document accounting from unresolved semantic joins and
 runtime acceptance. Run `make check-design` to detect document or mapping drift.
 
+The private [configuration database owner](docs/development/configuration-database.md)
+opens one migration connection from authenticated original installation custody.
+Its fixed observation checks schema provenance, the original platform/pin pair
+and an unset mutation seal while retaining custody through connection cleanup.
+Desired configuration import remains unwired; diagnostic success grants no import
+or runtime authority.
+
 The pure [denial planner](docs/development/installation-denial-reconciliation.md)
 reconciles exact supplied journal history with a closed destination snapshot.
 It proposes only restrictive changes, preserves stronger denials and retains
