@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Check each selected support role's mandatory skill dependencies against signed
+  typed definitions and its actual selected tool profiles. Preserve independent
+  role closures and original signature checks; dependency requirements never
+  grant profiles or qualify skill archives and runtime execution.
+
 - Check selected support-role tool-profile bindings against authenticated catalog
   ceilings through the original configuration signature paths. Preserve empty
   subsets, explicit root-only constraints and unchecked core roles, without

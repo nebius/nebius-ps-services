@@ -547,6 +547,12 @@ checks that each selected support role requests only tool profiles within its
 authenticated catalog ceiling. Empty subsets are valid; core-role ceilings remain
 unchecked. The result records declared constraints without granting runtime access.
 
+The [skill requirement verifier](docs/development/configuration-support-skill-requirements.md)
+joins each selected support role's mandatory dependency closure to signed typed
+skill declarations. Required tools must fit that role's actual selected profiles;
+dependencies cannot expand its permissions. Skill archive qualification and
+runtime admission remain separate.
+
 The [installed runtime declaration check](docs/development/configuration-runtime-bindings.md)
 binds signed policies to the ordinary wheel's fixed lock resource and selected
 release image identity. Its 205 unit cases and nine installed signature cases

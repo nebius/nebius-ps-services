@@ -55,9 +55,12 @@ The aggregate retains the joined registry SHA256 and unchecked core IDs. New
 records suppress their representations and fix `qualified_for_runtime` to `False`
 without accepting a constructor override.
 
-This verifies declared support-role narrowing. Full typed `SkillDefinition`
-tool-requirement joins, workspace/model/policy/resource-scope narrowing, current
-grants, task-root eligibility, mandatory runtime loading and activation remain
-separate. Core tool ceilings and policy-ID-to-instruction-file mapping remain
-unresolved. The existing support-only catalog compiler is not activated, and its
-catalog-only hash cannot stand in for the composed `role_catalog_digest`.
+This verifies declared support-role narrowing. The subsequent
+[skill requirement verifier](configuration-support-skill-requirements.md) joins
+mandatory skill dependencies and typed tool requirements to each role's actual
+selected profiles. Typed skill artifact digests and file manifests,
+workspace/model/policy/resource-scope narrowing, current grants, task-root
+eligibility, mandatory runtime loading and activation remain separate. Core tool
+ceilings and policy-ID-to-instruction-file mapping remain unresolved. The existing
+support-only catalog compiler is not activated, and its catalog-only hash cannot
+stand in for the composed `role_catalog_digest`.

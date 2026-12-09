@@ -55,6 +55,11 @@ from ai_support.configuration_support_role_bindings import (
     _snapshot_support_role_registry,
     _SupportRoleBindings,
 )
+from ai_support.configuration_support_skill_requirements import (
+    _check_support_skill_requirements,
+    _snapshot_support_skill_registry,
+    _SupportSkillRequirements,
+)
 from ai_support.configuration_workload_identity import (
     WorkloadIdentityDeclarations,
     _check_workload_identity_artifacts,
@@ -139,6 +144,15 @@ class VerifiedConfigurationSupportRoleBindings:
 
     instructions: VerifiedConfigurationSupportInstructionSources
     support_role_bindings: _SupportRoleBindings
+    qualified_for_runtime: bool = dataclass_field(default=False, init=False)
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class VerifiedConfigurationSupportSkillRequirements:
+    """Authenticated structured skill requirements, not artifact or runtime admission."""
+
+    bindings: VerifiedConfigurationSupportRoleBindings
+    support_skill_requirements: _SupportSkillRequirements
     qualified_for_runtime: bool = dataclass_field(default=False, init=False)
 
 
@@ -711,6 +725,81 @@ def verify_configuration_support_role_bindings(
     )
     _protected_key.check_cancelled(cancel_event)
     return VerifiedConfigurationSupportRoleBindings(instructions, bindings)
+
+
+def verify_configuration_support_skill_requirements(
+    *,
+    raw_support_instruction_sources_by_path: dict[str, bytes],
+    raw_agent_catalog_sources_by_path: dict[str, bytes],
+    raw_registry: bytes,
+    artifact_bytes_by_id: dict[str, bytes],
+    workload_identity_artifact_bytes_by_id: dict[str, bytes],
+    raw_permission_catalog: bytes,
+    raw_tenant_budget_policy: bytes,
+    raw_revision: bytes,
+    raw_payload: bytes,
+    configuration_trust_policy: object,
+    configuration_signer_identity: str,
+    configuration_public_key_pem: bytes,
+    configuration_bundle_bytes: bytes,
+    expected_repository_binding_id: str,
+    expected_environment_id: str,
+    expected_deployment_id: str,
+    raw_manifest: bytes,
+    release_signature: object,
+    release_trust_policy: object,
+    release_public_key_pem: bytes,
+    release_bundle_bytes: bytes,
+    packaging_catalog_bytes: bytes,
+    deployment_catalog_bytes: bytes,
+    cosign_executable: Path,
+    cancel_event: threading.Event,
+) -> VerifiedConfigurationSupportSkillRequirements:
+    """Authenticate mandatory skill requirements within each role's selected profiles.
+
+    Preserve both original signature chains and prior content checks exactly once.
+    Structured requirements do not grant profiles or certify typed artifact bytes,
+    entire archives, current authority or runtime admission.
+    """
+    registry = _snapshot_support_skill_registry(raw_registry, cancel_event)
+    bindings = verify_configuration_support_role_bindings(
+        raw_support_instruction_sources_by_path=raw_support_instruction_sources_by_path,
+        raw_agent_catalog_sources_by_path=raw_agent_catalog_sources_by_path,
+        raw_registry=registry,
+        artifact_bytes_by_id=artifact_bytes_by_id,
+        workload_identity_artifact_bytes_by_id=workload_identity_artifact_bytes_by_id,
+        raw_permission_catalog=raw_permission_catalog,
+        raw_tenant_budget_policy=raw_tenant_budget_policy,
+        raw_revision=raw_revision,
+        raw_payload=raw_payload,
+        configuration_trust_policy=configuration_trust_policy,
+        configuration_signer_identity=configuration_signer_identity,
+        configuration_public_key_pem=configuration_public_key_pem,
+        configuration_bundle_bytes=configuration_bundle_bytes,
+        expected_repository_binding_id=expected_repository_binding_id,
+        expected_environment_id=expected_environment_id,
+        expected_deployment_id=expected_deployment_id,
+        raw_manifest=raw_manifest,
+        release_signature=release_signature,
+        release_trust_policy=release_trust_policy,
+        release_public_key_pem=release_public_key_pem,
+        release_bundle_bytes=release_bundle_bytes,
+        packaging_catalog_bytes=packaging_catalog_bytes,
+        deployment_catalog_bytes=deployment_catalog_bytes,
+        cosign_executable=cosign_executable,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    requirements = _check_support_skill_requirements(
+        raw_registry=registry,
+        references=bindings.instructions.catalogs.references.references,
+        catalog_sources=bindings.instructions.catalogs.catalog_sources,
+        instruction_sources=bindings.instructions.support_instruction_sources,
+        role_bindings=bindings.support_role_bindings,
+        cancel_event=cancel_event,
+    )
+    _protected_key.check_cancelled(cancel_event)
+    return VerifiedConfigurationSupportSkillRequirements(bindings, requirements)
 
 
 def _verify_configuration_references(

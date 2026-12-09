@@ -10663,7 +10663,7 @@ adapter.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=95 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=97 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -12991,6 +12991,98 @@ generated source commit identifier is absent from the wheel rebuilt from its
 source distribution. Focused types, lint, formatting, Markdown and code/security
 review checks pass. These are local component results, with broader FEAT-026
 delivery still unassessed and runtime authority boundaries unchanged.
+
+#### Selected support skills — mandatory tool requirements
+
+Add a bounded original-input verifier after selected support-role binding
+verification. It accepts the same 25 explicit keyword arguments, captures
+concrete immutable nonempty registry bytes of at most 1 MiB before composition,
+and invokes the prior verifier exactly once with that same snapshot. Preserve
+both original signature chains and every earlier content check. Join the raw
+registry SHA256 to the retained configuration and role-binding observations
+before interpreting typed skill declarations.
+
+For each selected support role, independently derive its mandatory skill roots
+from the authenticated support catalog and traverse the authenticated capability
+inventory's dependency edges. A dependency does not confer permission. An
+optional skill becomes mandatory when reached from a mandatory root. Do not
+assign the instruction verifier's aggregate skill union to every role; compare
+that union only after computing the independent closures. Require selected role
+identities and unchecked core identities to agree across retained observations.
+
+Index the signed registry's SkillDefinition records by unique skill ID. Each
+reached skill requires one definition whose identity, instruction-only content
+kind, entrypoint and dependency set agree with the authenticated source
+declaration. Entrypoints use the exact existing source-relative
+`skills/<skill_id>/...` Markdown path, with no prefix alias or conversion from an
+unsigned example. Require the corresponding individually authenticated
+instruction source to be retained. Dependency order is immaterial; duplicate
+declarations, missing references, cycles and conflicting declarations fail.
+Do not infer individual skill versions from the catalog bundle version.
+
+Every required_tool_profile_ids entry in a reached definition must already be
+in that same role's selected profiles. A profile present only in the role's
+ceiling, another role's selection or an optional skill cannot satisfy this
+requirement. Empty requirements are valid. Unreached optional skills need not
+have definitions for this mandatory-content check. Preserve empty and core-only
+operation without adding support catalogs, typed skill requirements or resource
+reads; explicitly retain the unchecked core roles.
+
+Apply concrete container checks, static errors and cancellation throughout.
+Registry definitions are bounded to 500 rows, source and role catalogs to
+256 rows, selected roles to 30, mandatory roots and each role's closure to
+64 skills, the aggregate closure to 64 skills and dependency depth to 32 edges.
+Reached dependency and required-profile lists are unique and at most 100 items.
+IDs are exact nonempty UTF8-encodable strings of at most 512 characters without
+NUL; preserve the existing 256-character ASCII source-path constraints. Reject
+duplicate registry identities even when their records differ or are unselected.
+Complete typed-definition shape remains owned by the original schema validator.
+
+Return sorted immutable per-role observations containing mandatory roots,
+transitive skill IDs, required profile IDs and actual selected profile IDs.
+The aggregate retains the joined registry SHA256 and unchecked core role IDs.
+Retain the unchanged prior verifier result. New records are frozen and slotted,
+suppress representations and fix qualified_for_runtime to false with init
+disabled. The checker opens no resource, reloads no schema and executes nothing.
+
+This step checks signed structured dependency and tool declarations against
+already-authenticated individual instruction blobs. SkillDefinition artifact
+digests, complete file manifests and archives remain separate qualification
+boundaries. It does not certify version semantics, the composed role catalog
+digest, general-role ceilings, workspace/model/policy/resource narrowing,
+current grants, task-root eligibility, mandatory runtime loading or activation.
+Do not activate the existing support-only compiler or introduce a schema,
+dependency, service, network request or mutable authority record.
+
+Verify independent and shared role closures, optional-to-mandatory reachability,
+missing and duplicate definitions, conflicting source/typed declarations,
+cycles and depth limits, per-role selected-profile narrowing, malformed bounds,
+registry joins, cancellation, immutable observations and exact one-time
+forwarding. Enrich new native fixtures with valid typed skill records, reseal
+the registry carrier and profile, and independently re-sign both original
+inputs. Re-sign semantic negatives so they reach the selected boundary;
+signature-corruption negatives remain separate. Run identical actual source
+and ordinary installed-wheel case selections with content, dependency and
+module-origin guards. Existing broader delivery remains unassessed until its
+own acceptance obligations are met.
+
+This selected contribution is implemented and locally verified. The same 479
+focused cases pass against fresh source and an ordinary installed wheel, with
+all 1,437 setup, call and teardown phases passing in each run and no failures,
+errors, skips or expected failures. New cases cover independent role closures,
+shared dependencies, typed/source disagreements, same-role selected-profile
+requirements, bounds, cancellation, immutable observations and both original
+signature chains. Correctly re-signed semantic negatives reach the added check.
+The existing verifier definitions and predecessor fixture modules remain
+unchanged. Exact source-distribution, wheel and installed content checks cover
+391 packaged product files, 37 resources and 26 instruction files. All 93
+observed third-party versions match the frozen lock, and ordinary installation
+passes dependency and module-origin checks. The version remains identical;
+only the generated source commit identifier is absent from the wheel rebuilt
+from its source distribution. Focused types, lint, formatting, Markdown and
+code/security review pass. These results verify the selected local component;
+typed artifact/file/archive proof and runtime authority remain separate, and
+broader FEAT-026 delivery stays unassessed.
 
 #### Human permission catalog content — installed vocabulary binding
 
