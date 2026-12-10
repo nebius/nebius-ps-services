@@ -4555,6 +4555,11 @@ connection's local-prefix advertisements to the target. It preserves
 `advertise_local_prefixes: false`. Target failure releases the override; failback
 requires a healthy preferred path before restoring normal policy. Both route
 selection and actual advertisements must verify before completion.
+BGP activation takes one fresh post-activation health sample immediately, then
+requires a second healthy observation on a later controller pass. The original
+deadline and authority checks remain binding. A transient incomplete or down
+first sample receives no healthy credit; later passes retain normal failure
+handling.
 Ongoing manual-override health uses that same route evidence: an Established
 target that withdraws required destinations releases its override. Unavailable
 route observations remain unknown and do not authorize automatic release.

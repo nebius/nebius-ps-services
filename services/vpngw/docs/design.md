@@ -6691,7 +6691,18 @@ outage may remain safely degraded. VM ownership failback remains independent.
 
 Keep FRR automatic BGP selection, native backups/imports, exact received/selected/
 advertised coverage, and connection-level export policy. Share observation and
-policy rather than duplicating health logic. Preserve the existing 30-second
+policy rather than duplicating health logic.
+
+After BGP activation, persist the verification phase, revalidate exact authority,
+and take one fresh native observation within the original operation deadline.
+Require a second healthy observation on a later controller pass; never credit
+pre-activation health collection. The first post-reload observation can be
+incomplete or down while routing converges, so it earns no healthy credit and
+leaves negative-path handling to subsequent passes. Keep the existing deadline
+checks after verification and fresh active-authority proof, and preserve
+normal-policy restoration after expiry without renewing either deadline.
+
+Preserve the existing 30-second
 Static episode and five-second BGP repair, including the final fencing reserve,
 restart persistence, peer grace rules and former-owner-Stopped transfer checks.
 Saved BGP intent is revalidated in both fenced PASSIVE and ORIGINATING phases.

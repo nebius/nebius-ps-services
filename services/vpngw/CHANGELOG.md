@@ -11,6 +11,9 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Verify BGP tunnel selection immediately after activation and again on a
+  later controller pass, avoiding an unnecessary scheduled wait while preserving
+  the original deadline, exact authority checks, and normal-policy restoration.
 - Keep `failover vm` and `failback vm` JSON output parseable by sending
   authentication and other progress to stderr and emitting records without
   terminal formatting, including already-owner and failed-wait outcomes.
