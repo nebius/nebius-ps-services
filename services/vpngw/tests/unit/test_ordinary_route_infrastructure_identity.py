@@ -25,6 +25,7 @@ from typing import Any
 import pytest
 from nebius.api.nebius.common.v1 import ResourceMetadata
 from nebius.api.nebius.vpc import v1 as vpc
+from tests.route_fixtures import simulated_subnet_status
 
 from nebius_vpngw.deploy import ha_to_ordinary_routes
 from nebius_vpngw.deploy.ordinary_route_discovery import Discovery
@@ -53,7 +54,7 @@ def _subnet(
     project: str = PROJECT,
     inherit: bool = False,
 ) -> vpc.Subnet:
-    status = vpc.SubnetStatus(state=READY, ipv4_private_pools=[vpc.SubnetStatusPool(cidrs=[cidr])])
+    status = simulated_subnet_status(cidr, state=READY)
     if table:
         status.route_table = vpc.SubnetAssociatedRouteTable(id=table)
     return vpc.Subnet(

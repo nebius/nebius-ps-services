@@ -19,6 +19,7 @@ from typing import Any
 import grpc
 import pytest
 from nebius.api.nebius.vpc import v1 as vpc
+from tests.sdk_boundary import serve
 from tests.unit.test_nebius_quotas import (
     REGION,
     ROUTES,
@@ -754,7 +755,7 @@ class _Journal:
 
 
 @pytest.mark.parametrize("opt_in", [False, True])
-def test_resource_exhausted_is_terminal_only_for_an_owner_that_opts_in(opt_in):
+def test_resource_exhausted_is_terminal_only_for_an_owner_that_opts_in(opt_in, monkeypatch):
     journal = _Journal()
     cloud = Cloud(
         object(),
@@ -768,15 +769,16 @@ def test_resource_exhausted_is_terminal_only_for_an_owner_that_opts_in(opt_in):
     def submit(_request: Any, **_kwargs: Any) -> Any:
         raise status_error(grpc.StatusCode.RESOURCE_EXHAUSTED)
 
+    serve(monkeypatch, submit)
     if opt_in:
         with pytest.raises(CloudOperationRejected):
-            cloud.mutate("create-table", request, submit)
+            cloud.mutate("create-table", request)
         (record,) = cloud.records.values()
         assert record["status"] == "rejected"
         assert record["failure"] == {"kind": "request", "code": "RESOURCE_EXHAUSTED"}
     else:
         with pytest.raises(type(status_error(grpc.StatusCode.RESOURCE_EXHAUSTED))):
-            cloud.mutate("create-table", request, submit)
+            cloud.mutate("create-table", request)
         (record,) = cloud.records.values()
         assert record["status"] == "intent"
 

@@ -9,29 +9,15 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
+from ..nebius.compute import get_disk, get_image, get_instance
 from ..nebius.errors import NebiusIdentityError
 from ..nebius.policy import ReadPolicy
+from ..nebius.services import CloudServices
 from ..nebius.vpc import VPC_OBJECT_KINDS, get_vpc_object, list_routes_in, list_subnets_on
 from .replacement_cloud import message_digest
-from .vm_ha_cloud import vm_ha_request_kwargs
+from .vm_ha_cloud import VM_HA_EXACT_READ, vm_ha_request_kwargs
 
-
-def resource_types() -> dict[str, tuple[Any, Any]]:
-    import nebius.api.nebius.compute.v1 as compute
-    import nebius.api.nebius.vpc.v1 as vpc
-
-    return {
-        "network": (vpc.GetNetworkRequest, vpc.NetworkServiceClient),
-        "pool": (vpc.GetPoolRequest, vpc.PoolServiceClient),
-        "subnet": (vpc.GetSubnetRequest, vpc.SubnetServiceClient),
-        "table": (vpc.GetRouteTableRequest, vpc.RouteTableServiceClient),
-        "route": (vpc.GetRouteRequest, vpc.RouteServiceClient),
-        "allocation": (vpc.GetAllocationRequest, vpc.AllocationServiceClient),
-        "security-group": (vpc.GetSecurityGroupRequest, vpc.SecurityGroupServiceClient),
-        "disk": (compute.GetDiskRequest, compute.DiskServiceClient),
-        "compute": (compute.GetInstanceRequest, compute.InstanceServiceClient),
-        "image": (compute.GetImageRequest, compute.ImageServiceClient),
-    }
+RESOURCE_KINDS = VPC_OBJECT_KINDS | {"allocation", "security-group", "disk", "compute", "image"}
 
 
 def _policy() -> ReadPolicy:
@@ -39,23 +25,33 @@ def _policy() -> ReadPolicy:
 
 
 def read(sdk: Any, kind: str, identifier: str) -> Any:
-    if kind in VPC_OBJECT_KINDS:
-        try:
+    try:
+        if kind == "allocation":
+            return CloudServices.over(sdk).vpc.get_allocation(
+                allocation_id=identifier, policy=VM_HA_EXACT_READ
+            )
+        if kind in VPC_OBJECT_KINDS:
             return get_vpc_object(sdk, kind, identifier, policy=_policy())
-        except NebiusIdentityError as error:
-            raise RuntimeError("Provisioning observation returned a different resource") from error
-    request, service = resource_types()[kind]
-    resource = service(sdk).get(request(id=identifier), **vm_ha_request_kwargs()).wait()
-    if not identifier or resource.metadata.id != identifier:
-        raise RuntimeError("Provisioning observation returned a different resource")
-    return resource
+        if kind == "disk":
+            return get_disk(sdk, disk_id=identifier, policy=VM_HA_EXACT_READ)
+        if kind == "compute":
+            return get_instance(sdk, instance_id=identifier, policy=VM_HA_EXACT_READ)
+        if kind == "image":
+            return get_image(sdk, image_id=identifier, policy=VM_HA_EXACT_READ)
+        if kind == "security-group":
+            return CloudServices.over(sdk).vpc.get_security_group(
+                group_id=identifier, policy=VM_HA_EXACT_READ
+            )
+    except NebiusIdentityError as error:
+        raise RuntimeError("Provisioning observation returned a different resource") from error
+    raise KeyError(kind)
 
 
 def snapshot(kind: str, resource: Any) -> dict:
     from .vm_ha_cloud import clone_nebius_sdk_message
 
     if (
-        kind not in resource_types()
+        kind not in RESOURCE_KINDS
         or not resource.metadata.id
         or not resource.metadata.parent_id
         or resource.metadata.resource_version <= 0

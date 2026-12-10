@@ -34,8 +34,9 @@ from nebius_vpngw.agent.vm_ha_controller import (
 from nebius_vpngw.config_loader import GatewayGroupSpec
 from nebius_vpngw.deploy.vm_manager import VMManager
 from nebius_vpngw.nebius.errors import NetworkResolutionError
+from nebius_vpngw.nebius.pagination import NebiusPaginationError
+from nebius_vpngw.nebius.services import CloudServices
 from nebius_vpngw.nebius.vpc import NetworkSelection
-from nebius_vpngw.nebius_pagination import NebiusPaginationError
 from nebius_vpngw.schema import validate_config
 
 
@@ -107,14 +108,16 @@ def test_gateway_network_auto_discovery_reports_once_without_caching_sdk_reads(
     spec = _gateway_group_spec()
 
     silent = manager._resolve_gateway_network(object(), spec)
-    assert silent[1:] == ("network-default", "default-network", subnet_client)
+    assert silent[1:3] == ("network-default", "default-network")
+    assert isinstance(silent[3], CloudServices)
     assert capsys.readouterr().out == ""
 
     first = manager._resolve_gateway_network(object(), spec, report_selection=True)
     second = manager._resolve_gateway_network(object(), spec, report_selection=True)
 
-    assert first[1:] == ("network-default", "default-network", subnet_client)
-    assert second[1:] == first[1:]
+    assert first[1:3] == ("network-default", "default-network")
+    assert isinstance(first[3], CloudServices)
+    assert second[1:3] == first[1:3]
     assert get_by_name.call_count == 3
     output = capsys.readouterr().out
     assert (
@@ -149,8 +152,9 @@ def test_explicit_gateway_network_reports_once_without_caching_sdk_reads(
     first = manager._resolve_gateway_network(object(), spec, report_selection=True)
     second = manager._resolve_gateway_network(object(), spec, report_selection=True)
 
-    assert first[1:] == ("network-explicit", "custom-network", subnet_client)
-    assert second[1:] == first[1:]
+    assert first[1:3] == ("network-explicit", "custom-network")
+    assert isinstance(first[3], CloudServices)
+    assert second[1:3] == first[1:3]
     assert get_network.call_count == 2
     assert (
         capsys.readouterr().out.count("[VMManager] Using network from YAML: network-explicit") == 1
@@ -1146,7 +1150,8 @@ def test_vm_manager_reports_the_selection_line_and_returns_the_resolved_tuple(
         object(), spec, report_selection=True
     )
 
-    assert result == (selection.network, "n1", expected_name, subnet_client)
+    assert result[:3] == (selection.network, "n1", expected_name)
+    assert isinstance(result[3], CloudServices)
     lines = capsys.readouterr().out.splitlines()
     assert expected_line in lines
     if selection.source != "explicit" and not spec.network_id:

@@ -11,11 +11,12 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..apply_approval import digest
+from ..nebius.mutations import MUTATIONS
 from .apply_command import CommandJournal
 from .apply_plan import CommandPlan, Progress
 from .provisioning_inventory import inventory, matches, read, snapshot
 from .provisioning_journal import ProvisioningJournal, requests_from_plan
-from .provisioning_plan import Request, request_types
+from .provisioning_plan import PROVISIONING_ACTIONS, Request
 from .replacement_cloud import Cloud
 
 
@@ -135,7 +136,8 @@ def resource_effects(
             if record is None:
                 continue
             request = resolve(recipe)
-            _, _, method, kind = request_types()[recipe.type]
+            method = MUTATIONS[recipe.type].method
+            kind = PROVISIONING_ACTIONS[recipe.type]
             if method == "update":
                 updates[request.metadata.id] = (record, request)
             else:
@@ -244,8 +246,7 @@ def execute(
             request = resolve(recipe)
             journal.stage(recipe, request)
             admit()
-            _, service, method, _ = request_types()[recipe.type]
-            cloud.mutate(recipe.key, request, getattr(service(sdk), method))
+            cloud.mutate(recipe.key, request)
             admit()
             journal.verified(recipe, request)
         admit()

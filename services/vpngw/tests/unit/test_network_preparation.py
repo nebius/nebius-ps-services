@@ -8,9 +8,11 @@ import pytest
 from grpc import StatusCode
 from nebius.aio.service_error import RequestError
 from nebius.api.nebius.common.v1 import ResourceMetadata
+from nebius.api.nebius.vpc import v1 as vpc_v1
 from nebius.api.nebius.vpc.v1 import IPv4PrivateSubnetPools
 
 from nebius_vpngw.deploy.vm_manager import VMManager
+from nebius_vpngw.nebius.services import CloudServices
 
 
 def _request(value):
@@ -19,7 +21,9 @@ def _request(value):
 
 def _operation():
     return SimpleNamespace(
+        id="operation-1",
         sync_wait=Mock(),
+        done=lambda: True,
         successful=Mock(return_value=True),
     )
 
@@ -54,7 +58,7 @@ def _route_table():
 
 def _route(*, cidr: str = "0.0.0.0/0", default_egress: bool = True, name: str = "route"):
     return SimpleNamespace(
-        metadata=SimpleNamespace(id=f"{name}-id", name=name),
+        metadata=SimpleNamespace(id=f"{name}-id", name=name, parent_id="route-table-1"),
         spec=SimpleNamespace(
             destination=SimpleNamespace(cidr=cidr),
             next_hop=SimpleNamespace(default_egress_gateway=default_egress),
@@ -63,8 +67,6 @@ def _route(*, cidr: str = "0.0.0.0/0", default_egress: bool = True, name: str = 
 
 
 def _install_clients(monkeypatch, *, subnet_client, route_table_client, route_client) -> None:
-    from nebius.api.nebius.vpc import v1 as vpc_v1
-
     monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _client: subnet_client)
     monkeypatch.setattr(vpc_v1, "RouteTableServiceClient", lambda _client: route_table_client)
     monkeypatch.setattr(vpc_v1, "RouteServiceClient", lambda _client: route_client)
@@ -157,7 +159,7 @@ def test_strict_subnet_create_rejects_exact_name_race_with_different_cidr(
         manager._ensure_vpngw_subnet(object(), spec, strict=True)
 
 
-def test_strict_subnet_lookup_distinguishes_absence_from_read_failure() -> None:
+def test_strict_subnet_lookup_distinguishes_absence_from_read_failure(monkeypatch) -> None:
     manager = VMManager(project_id="project-1", region="eu-north1")
     not_found = RequestError(SimpleNamespace(code=StatusCode.NOT_FOUND))  # type: ignore[arg-type]
     absent_client = SimpleNamespace(
@@ -165,9 +167,10 @@ def test_strict_subnet_lookup_distinguishes_absence_from_read_failure() -> None:
         list_by_network=Mock(return_value=_request(SimpleNamespace(items=[], next_page_token=""))),
     )
 
+    monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _sdk: absent_client)
     assert (
         manager._find_gateway_subnet(
-            absent_client,
+            object(),
             "network-1",
             "vpngw-subnet",
             strict=True,
@@ -179,19 +182,19 @@ def test_strict_subnet_lookup_distinguishes_absence_from_read_failure() -> None:
         get_by_name=Mock(side_effect=OSError("read unavailable")),
         list_by_network=Mock(),
     )
-    with pytest.raises(RuntimeError, match="Failed to classify"):
+    monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _sdk: failing_client)
+    with pytest.raises(RuntimeError, match="Failed to classify") as raised:
         manager._find_gateway_subnet(
-            failing_client,
+            object(),
             "network-1",
             "vpngw-subnet",
             strict=True,
         )
+    assert isinstance(raised.value.__cause__, OSError)
     failing_client.list_by_network.assert_not_called()
 
 
 def test_strict_network_auto_discovery_reads_all_pages_before_selecting(monkeypatch) -> None:
-    from nebius.api.nebius.vpc import v1 as vpc_v1
-
     not_found = RequestError(SimpleNamespace(code=StatusCode.NOT_FOUND))  # type: ignore[arg-type]
     networks = [
         SimpleNamespace(
@@ -225,7 +228,7 @@ def test_strict_network_auto_discovery_reads_all_pages_before_selecting(monkeypa
     assert network_client.list.call_count == 2
 
 
-def test_strict_subnet_exact_lookup_rejects_network_mismatch_without_listing() -> None:
+def test_strict_subnet_exact_lookup_rejects_network_mismatch_without_listing(monkeypatch) -> None:
     manager = VMManager(project_id="project-1", region="eu-north1")
     other_network = SimpleNamespace(
         metadata=SimpleNamespace(
@@ -240,9 +243,10 @@ def test_strict_subnet_exact_lookup_rejects_network_mismatch_without_listing() -
         list_by_network=Mock(),
     )
 
+    monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _sdk: subnet_client)
     with pytest.raises(RuntimeError, match="inexact identity"):
         manager._find_gateway_subnet(
-            subnet_client,
+            object(),
             "network-1",
             "vpngw-subnet",
             strict=True,
@@ -251,7 +255,7 @@ def test_strict_subnet_exact_lookup_rejects_network_mismatch_without_listing() -
     subnet_client.list_by_network.assert_not_called()
 
 
-def test_subnet_cidr_inventory_reads_every_page() -> None:
+def test_subnet_cidr_inventory_reads_every_page(monkeypatch) -> None:
     manager = VMManager(project_id="project-1", region="eu-north1")
     target = _subnet()
     target.spec.ipv4_private_pools = SimpleNamespace(
@@ -267,18 +271,16 @@ def test_subnet_cidr_inventory_reads_every_page() -> None:
         )
     )
 
-    assert manager._list_existing_subnet_networks(
-        subnet_client,
-        "network-1",
-    ) == [ipaddress.ip_network("172.16.20.0/28")]
+    monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _sdk: subnet_client)
+    assert manager._list_existing_subnet_networks(object(), "network-1") == [
+        ipaddress.ip_network("172.16.20.0/28")
+    ]
     assert subnet_client.list_by_network.call_count == 2
 
 
 def test_strict_pool_extension_preserves_concurrent_cidrs_and_binds_version(
     monkeypatch,
 ) -> None:
-    from nebius.api.nebius.vpc import v1 as vpc_v1
-
     def pool(version: int, *cidrs: str):
         return SimpleNamespace(
             id="pool-1",
@@ -542,3 +544,94 @@ def test_strict_route_creates_canonical_table_route_and_attachment_once(monkeypa
     route_table_client.create.assert_called_once()
     route_client.create.assert_called_once()
     subnet_client.update.assert_called_once()
+
+
+class _SettlingSubnetService:
+    """SDK double: the created subnet becomes readable only once its operation settles."""
+
+    def __init__(self, events: list[str], *, succeeds: bool) -> None:
+        self.events = events
+        self.created = _subnet()
+        self.created.spec.ipv4_private_pools = SimpleNamespace(
+            use_network_pools=False,
+            pools=[SimpleNamespace(cidrs=[SimpleNamespace(cidr="172.16.20.0/24")])],
+        )
+        self.operation = SimpleNamespace(id="operation-subnet-1", settled=False)
+        self.operation.sync_wait = Mock(side_effect=self._settle)
+        self.operation.done = lambda: self.operation.settled
+        self.operation.successful = lambda: self.operation.settled and succeeds
+        self.succeeds = succeeds
+        # The submission is not the operation. Its wait() only reports acceptance.
+        self.submission = SimpleNamespace(wait=Mock(side_effect=self._accept))
+        self.create = Mock(side_effect=self._submit)
+
+    def _submit(self, request, **_options):
+        self.events.append("submit")
+        return self.submission
+
+    def _accept(self):
+        self.events.append("accepted")
+        return self.operation
+
+    def _settle(self, *_args, **_kwargs):
+        self.events.append("terminal-success" if self.succeeds else "terminal-failure")
+        self.operation.settled = True
+
+    def get_by_name(self, request, **_options):
+        visible = self.operation.settled and self.succeeds
+        self.events.append("read-visible" if visible else "read-absent")
+        if not visible:
+            raise RequestError(SimpleNamespace(code=StatusCode.NOT_FOUND))  # type: ignore[arg-type]
+        return _request(self.created)
+
+
+def _drive_gateway_subnet_creation(monkeypatch, *, succeeds: bool):
+    events: list[str] = []
+    service = _SettlingSubnetService(events, succeeds=succeeds)
+    manager = VMManager(project_id="project-1", region="eu-north1")
+    spec = SimpleNamespace(
+        network_id="network-1",
+        subnet={"name": "vpngw-subnet", "cidr": "172.16.20.0/24", "prefix_length": 24},
+    )
+    monkeypatch.setattr(vpc_v1, "SubnetServiceClient", lambda _sdk: service)
+    monkeypatch.setattr(
+        manager,
+        "_resolve_gateway_network",
+        Mock(
+            return_value=(
+                SimpleNamespace(metadata=SimpleNamespace(id="network-1")),
+                "network-1",
+                "custom-network",
+                CloudServices.over(object()),
+            )
+        ),
+    )
+    monkeypatch.setattr(manager, "_select_gateway_subnet_cidr", Mock(return_value="172.16.20.0/24"))
+    # Elapsed time never settles the operation, so a fixed sleep cannot stand in for it.
+    monkeypatch.setattr("time.sleep", lambda seconds: events.append(f"sleep:{seconds}"))
+    return manager, spec, service, events
+
+
+def test_gateway_subnet_creation_reads_back_only_after_terminal_success(monkeypatch) -> None:
+    manager, spec, service, events = _drive_gateway_subnet_creation(monkeypatch, succeeds=True)
+
+    assert manager._ensure_vpngw_subnet(object(), spec, strict=True) == "subnet-1"
+
+    service.create.assert_called_once()
+    service.operation.sync_wait.assert_called_once()
+    assert events[0] == "read-absent"
+    after_submit = events[events.index("submit") :]
+    assert after_submit[:3] == ["submit", "accepted", "terminal-success"]
+    assert "read-absent" not in after_submit
+    assert not [event for event in events if event.startswith("sleep:")]
+
+
+def test_gateway_subnet_creation_failure_prevents_read_back(monkeypatch) -> None:
+    manager, spec, service, events = _drive_gateway_subnet_creation(monkeypatch, succeeds=False)
+
+    with pytest.raises(RuntimeError, match="Failed to create 'vpngw-subnet'"):
+        manager._ensure_vpngw_subnet(object(), spec, strict=True)
+
+    service.create.assert_called_once()
+    after_submit = events[events.index("submit") :]
+    assert after_submit == ["submit", "accepted", "terminal-failure"]

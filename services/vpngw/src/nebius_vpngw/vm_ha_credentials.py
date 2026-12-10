@@ -5,18 +5,18 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import socket
 import stat
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 
-from .nebius.policy import (
-    VM_HA_IDENTITY_AUTH_TIMEOUT_SECONDS,
-    VM_HA_IDENTITY_PER_RETRY_TIMEOUT_SECONDS,
-    VM_HA_IDENTITY_REQUEST_TIMEOUT_SECONDS,
-    VM_HA_IDENTITY_RETRIES,
+from .nebius.auth import VMHACredentialIdentityError, identity_failure_reason
+from .nebius.iam import verify_sdk_service_account_profile
+from .nebius.sdk import (
+    build_credentials_file_sdk,
+    optional_sdk_closer,
+    read_service_account_credentials,
 )
 
 VM_HA_CREDENTIAL_MAX_BYTES = 1024 * 1024
@@ -93,47 +93,6 @@ def display_vm_ha_credential_path(
         project_id=project, gateway_name=gateway, home=Path("/"), purpose=purpose
     )
     return "~/" + path.relative_to("/").as_posix()
-
-
-class VMHACredentialIdentityError(RuntimeError):
-    """A closed, non-secret credential identity failure."""
-
-    def __init__(self, reason: str) -> None:
-        self.reason = reason
-        super().__init__(f"VM-HA runtime credential identity is {reason}")
-
-
-def _identity_failure_reason(error: Exception) -> str:
-    """Classify identity reads without retaining provider messages or secrets."""
-
-    from nebius.aio.service_error import RequestError
-
-    codes = {
-        "UNAUTHENTICATED": "authentication-failed",
-        "PERMISSION_DENIED": "authorization-failed",
-        "DEADLINE_EXCEEDED": "provider-timeout",
-        "UNAVAILABLE": "provider-unavailable",
-        "RESOURCE_EXHAUSTED": "provider-unavailable",
-        "INTERNAL": "provider-unavailable",
-    }
-    current: BaseException | None = error
-    seen: set[int] = set()
-    while current is not None and id(current) not in seen:
-        seen.add(id(current))
-        if isinstance(current, RequestError):
-            code = getattr(getattr(current.status, "code", None), "name", None)
-            if code in codes:
-                return codes[code]
-        if isinstance(current, socket.gaierror):
-            return "dns-unavailable"
-        if isinstance(current, TimeoutError):
-            return "provider-timeout"
-        if isinstance(current, ConnectionError):
-            return "provider-unavailable"
-        current = current.__cause__ or (
-            None if current.__suppress_context__ else current.__context__
-        )
-    return "identity-unverified"
 
 
 @dataclass(frozen=True)
@@ -307,67 +266,6 @@ def read_vm_ha_credential_source(
     return _stable_private_read(Path(path), expected_uid=uid)
 
 
-def _default_reader(path: Path) -> Any:
-    from nebius.base.service_account.credentials_file import Reader
-
-    return Reader(path).read()
-
-
-def _default_sdk_factory(*, credentials_file_name: str) -> Any:
-    from nebius.sdk import SDK
-
-    return SDK(credentials_file_name=credentials_file_name)
-
-
-def verify_sdk_service_account_profile(
-    sdk: Any,
-    *,
-    expected_service_account_id: str,
-    expected_project_id: str | None,
-    expected_service_account_name: str | None = None,
-) -> tuple[str, str, str]:
-    """Force token renewal and return exact authenticated SA metadata."""
-
-    try:
-        from nebius.aio.token.renewable import (
-            OPTION_RENEW_REQUEST_TIMEOUT,
-            OPTION_RENEW_REQUIRED,
-            OPTION_RENEW_SYNCHRONOUS,
-        )
-
-        response = sdk.whoami(
-            auth_timeout=VM_HA_IDENTITY_AUTH_TIMEOUT_SECONDS,
-            timeout=VM_HA_IDENTITY_REQUEST_TIMEOUT_SECONDS,
-            retries=VM_HA_IDENTITY_RETRIES,
-            per_retry_timeout=VM_HA_IDENTITY_PER_RETRY_TIMEOUT_SECONDS,
-            auth_options={
-                OPTION_RENEW_REQUIRED: "true",
-                OPTION_RENEW_SYNCHRONOUS: "true",
-                OPTION_RENEW_REQUEST_TIMEOUT: str(VM_HA_IDENTITY_REQUEST_TIMEOUT_SECONDS),
-            },
-        ).wait()
-    except Exception as error:
-        raise VMHACredentialIdentityError(_identity_failure_reason(error)) from None
-    profile = getattr(response, "service_account_profile", None)
-    info = getattr(profile, "info", None)
-    metadata = getattr(info, "metadata", None)
-    service_account_id = str(getattr(metadata, "id", "") or "")
-    project_id = str(getattr(metadata, "parent_id", "") or "")
-    service_account_name = str(getattr(metadata, "name", "") or "")
-    if not service_account_id or not project_id or not service_account_name:
-        raise VMHACredentialIdentityError("profile-not-service-account")
-    if service_account_id != expected_service_account_id:
-        raise VMHACredentialIdentityError("service-account-mismatch")
-    if expected_project_id is not None and project_id != expected_project_id:
-        raise VMHACredentialIdentityError("project-mismatch")
-    if (
-        expected_service_account_name is not None
-        and service_account_name != expected_service_account_name
-    ):
-        raise VMHACredentialIdentityError("requested-service-account-mismatch")
-    return service_account_id, project_id, service_account_name
-
-
 def _preflight_one(
     *,
     node_id: str,
@@ -403,7 +301,7 @@ def _preflight_one(
         try:
             sdk = sdk_factory(credentials_file_name=str(path))
         except Exception as error:
-            raise VMHACredentialIdentityError(_identity_failure_reason(error)) from None
+            raise VMHACredentialIdentityError(identity_failure_reason(error)) from None
         _service_account_id, authenticated_project_id, service_account_name = (
             verify_sdk_service_account_profile(
                 sdk,
@@ -414,8 +312,8 @@ def _preflight_one(
         )
     finally:
         if sdk is not None:
-            close = getattr(sdk, "sync_close", None)
-            if callable(close):
+            close = optional_sdk_closer(sdk)
+            if close is not None:
                 try:
                     close()
                 except Exception:
@@ -443,8 +341,8 @@ def preflight_vm_ha_credentials(
     project_id: str,
     requested_service_account_name: str | None = None,
     expected_uid: int | None = None,
-    reader_factory: Callable[[Path], Any] = _default_reader,
-    sdk_factory: Callable[..., Any] = _default_sdk_factory,
+    reader_factory: Callable[[Path], Any] = read_service_account_credentials,
+    sdk_factory: Callable[..., Any] = build_credentials_file_sdk,
     purpose: CredentialPurpose = "ha-controller",
 ) -> VMHACredentialSet:
     """Authenticate one managed source and project it onto both VM-HA nodes."""

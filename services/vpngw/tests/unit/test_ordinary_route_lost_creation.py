@@ -23,6 +23,7 @@ from nebius_vpngw.apply_approval import digest
 from nebius_vpngw.deploy import ordinary_route_execute
 from nebius_vpngw.deploy.ordinary_route_execute import _lost_creation, execute
 from nebius_vpngw.deploy.replacement_cloud import CloudOperationRejected
+from nebius_vpngw.nebius.identities import CloudOperationIdError
 
 APPROVAL = "a" * 64
 ALREADY_EXISTS = {"kind": "request", "code": "ALREADY_EXISTS"}
@@ -284,7 +285,7 @@ def _runtime(request, tmp_path, monkeypatch, learned):
         config_path=config,
         binding_path=path,
         root=root,
-        sdk_factory=lambda *a, **kw: NS(client=object(), close=lambda: None),
+        sdk_factory=lambda *a, **kw: NS(sdk=object(), close=lambda: None),
         discovery_factory=Discovery,
     )
     return cloud, runtime, owner.journal(value), marks
@@ -419,3 +420,21 @@ def test_a_runtime_route_change_in_progress_refuses_workstation_planning_typed()
 
     assert first_failure(raised.value) == Failure("planning", "runtime-routes-pending")
     assert "runtime-routes-pending" in CAUSES
+
+
+def test_lost_route_creation_refuses_a_malformed_listed_operation_id(world, monkeypatch) -> None:  # noqa: F811
+    state, journal, _, plan, observe = world
+    approved = plan()
+    _lose_reply(state, journal, approved, observe)
+
+    def bad_id(rows):
+        rows[0].__pb2_message__.id = "operation\nmalformed"
+        return rows
+
+    _edit_listing(monkeypatch, bad_id)
+    with pytest.raises(CloudOperationIdError):
+        execute(object(), journal, approved, approval=APPROVAL, observe=observe)
+
+    (record,) = journal.transaction()["operations"].values()
+    assert record["status"] != "settled"
+    assert "operation\nmalformed" not in str(journal.inventory())

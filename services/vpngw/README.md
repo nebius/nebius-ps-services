@@ -92,6 +92,19 @@ dependencies remain installed; each operation freezes its required wheel hashes.
 Unknown installed identity requires investigation, except when the existing owner
 proves an exact interrupted package operation that can resume.
 
+**Resuming cloud mutations across an upgrade.** An accepted journal entry records the
+cloud operation ID. Keep the original journal and resume the operation through its
+originating service. If that service cannot look up a legacy operation, check its
+outcome before allowing a replay.
+
+Older clients could record an intended idempotency key that the Nebius SDK replaced
+before transmission. This was verified with SDK 0.3.40 and 0.3.101. If an older
+client stopped after submission and before saving the operation ID, retain the
+journal and establish the original outcome from provider operation history or the
+feature's exact resource evidence before retrying. The recorded key alone cannot
+deduplicate that earlier submission. The shared SDK adapter sends the recorded
+key on new keyed submissions and their retries.
+
 Changing release during a completed-package initial activation or upgrade uses
 a new operation after the original owners settle. Original pins and receipts are
 retained. Expanded effects still require review; `apply` does not silently invoke
@@ -3009,7 +3022,9 @@ apply or restart is local reconciliation, not a new ownership transfer, and
 does not create transfer lineage.
 
 For a real transfer, the default `--output-format text` suppresses raw request
-JSON. Existing authentication progress is unchanged. When the target agent
+JSON. Text-mode authentication progress is unchanged. With `--output-format json`,
+authentication and other progress messages go to stderr; stdout contains only the
+request or already-owner JSON record, without terminal formatting. When the target agent
 exposes exact request- and lineage-bound progress, each new phase is written to
 stderr immediately and the current phase repeats approximately every five
 seconds. The elapsed values vary:
@@ -3411,6 +3426,11 @@ unknown evidence blocks that no-op. The subsequent normal apply reviews a new
 command and binds its continuation to the original preparation before effects;
 interruption resumes that same authority. Reconcile Security Group attachment
 changes before starting peer preparation.
+
+Continuation reactivates and freshly verifies both members while preserving their
+original verified-release receipts. An interrupted continuation resumes only the
+activation work still unfinished in that command; successful preparation alone
+does not establish that continuation activation completed.
 
 ```bash
 nebius-vpngw apply \
@@ -4540,6 +4560,11 @@ connection's local-prefix advertisements to the target. It preserves
 `advertise_local_prefixes: false`. Target failure releases the override; failback
 requires a healthy preferred path before restoring normal policy. Both route
 selection and actual advertisements must verify before completion.
+BGP activation takes one fresh post-activation health sample immediately, then
+requires a second healthy observation on a later controller pass. The original
+deadline and authority checks remain binding. A transient incomplete or down
+first sample receives no healthy credit; later passes retain normal failure
+handling.
 Ongoing manual-override health uses that same route evidence: an Established
 target that withdraws required destinations releases its override. Unavailable
 route observations remain unknown and do not authorize automatic release.

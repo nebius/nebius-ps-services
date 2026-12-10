@@ -132,8 +132,14 @@ files = [
 warn_unused_configs = true
 
 [[tool.mypy.overrides]]
-module = ["nebius.*", "vici.*"]
+module = ["vici.*"]
 ignore_missing_imports = true
+
+# The Nebius SDK is annotated but ships no py.typed marker. Check calls against
+# its generated request and response types instead of treating it as Any.
+[[tool.mypy.overrides]]
+module = ["nebius.*"]
+follow_untyped_imports = true
 
 [tool.coverage.run]
 branch = true

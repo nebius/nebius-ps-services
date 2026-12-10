@@ -38,6 +38,7 @@ from nebius_vpngw.deploy.vm_ha_lifecycle import (
     VMHAMigrationTransaction,
 )
 from nebius_vpngw.deploy.vm_ha_routes import BGPRouteReadiness
+from nebius_vpngw.nebius import sdk as read_sdk_module
 from nebius_vpngw.schema import VMHARole, VMHARouteTarget
 
 
@@ -898,6 +899,7 @@ def test_static_vm_ha_noop_requires_receipt_and_cloud_postcondition(monkeypatch)
     plan = _static_vm_ha_plan()
     authority = _static_authority(plan)
     route_manager = RouteManager(project_id="project-a")
+    closes: list[str] = []
     monkeypatch.setattr(
         route_manager,
         "require_vm_ha_static_controller_capability",
@@ -908,7 +910,11 @@ def test_static_vm_ha_noop_requires_receipt_and_cloud_postcondition(monkeypatch)
         "_observe_vm_ha_static_route_authority",
         lambda *_args: (authority, _static_statuses(authority, current_receipt=True)),
     )
-    monkeypatch.setattr(route_manager, "_create_read_sdk", lambda: object())
+    monkeypatch.setattr(
+        read_sdk_module,
+        "build_route_read_sdk",
+        lambda **_: SimpleNamespace(sync_close=lambda: closes.append("closed")),
+    )
     monkeypatch.setattr(
         route_manager,
         "_vm_ha_static_cloud_postcondition",
@@ -925,6 +931,8 @@ def test_static_vm_ha_noop_requires_receipt_and_cloud_postcondition(monkeypatch)
 
     assert result is VMHAStaticRouteConvergence.ALREADY_CURRENT
     assert waited == []
+    # The independent observation owns its read client and releases it exactly once.
+    assert closes == ["closed"]
 
 
 def test_static_vm_ha_repeated_noop_is_request_free(monkeypatch) -> None:
@@ -948,7 +956,11 @@ def test_static_vm_ha_repeated_noop_is_request_free(monkeypatch) -> None:
             or (authority, _static_statuses(authority, current_receipt=True))
         ),
     )
-    monkeypatch.setattr(route_manager, "_create_read_sdk", lambda: object())
+    monkeypatch.setattr(
+        read_sdk_module,
+        "build_route_read_sdk",
+        lambda **_: SimpleNamespace(sync_close=lambda: None),
+    )
     monkeypatch.setattr(
         route_manager,
         "_vm_ha_static_cloud_postcondition",
@@ -1018,7 +1030,11 @@ def test_static_vm_ha_completion_rejects_authority_change_during_cloud_read(
         "_observe_vm_ha_static_route_authority",
         lambda *_args: next(observations),
     )
-    monkeypatch.setattr(route_manager, "_create_read_sdk", lambda: object())
+    monkeypatch.setattr(
+        read_sdk_module,
+        "build_route_read_sdk",
+        lambda **_: SimpleNamespace(sync_close=lambda: None),
+    )
     monkeypatch.setattr(
         route_manager,
         "_vm_ha_static_cloud_postcondition",
@@ -1054,7 +1070,11 @@ def test_static_vm_ha_waits_for_autonomous_controller_without_request(monkeypatc
         "_observe_vm_ha_static_route_authority",
         lambda *_args: next(observations),
     )
-    monkeypatch.setattr(route_manager, "_create_read_sdk", lambda: object())
+    monkeypatch.setattr(
+        read_sdk_module,
+        "build_route_read_sdk",
+        lambda **_: SimpleNamespace(sync_close=lambda: None),
+    )
     monkeypatch.setattr(
         route_manager,
         "_vm_ha_static_cloud_postcondition",
@@ -1098,7 +1118,11 @@ def test_static_vm_ha_timeout_is_bounded_and_has_no_false_success(monkeypatch) -
         "_observe_vm_ha_static_route_authority",
         lambda *_args: (authority, _static_statuses(authority, current_receipt=False)),
     )
-    monkeypatch.setattr(route_manager, "_create_read_sdk", lambda: object())
+    monkeypatch.setattr(
+        read_sdk_module,
+        "build_route_read_sdk",
+        lambda **_: SimpleNamespace(sync_close=lambda: None),
+    )
     monkeypatch.setattr(
         route_manager,
         "_vm_ha_static_cloud_postcondition",

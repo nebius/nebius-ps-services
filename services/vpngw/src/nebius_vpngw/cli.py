@@ -164,8 +164,11 @@ from .deploy.vm_ha_prehost import (
 )
 from .deploy.vm_manager import PublicAllocationCandidate, VMManager
 from .ingress_policy import IngressCapabilityError, IngressPolicyError
-from .nebius_auth import error_chain_has_cli_authentication_failure
-from .nebius_pagination import collect_nebius_pages, nebius_resource_id
+from .nebius.auth import VMHACredentialIdentityError, error_chain_has_cli_authentication_failure
+from .nebius.compute import get_instance_by_name
+from .nebius.errors import NebiusIdentityError
+from .nebius.policy import WORKSTATION_EXACT_READ
+from .nebius.vpc import Scope, get_route_table, get_subnet_by_name, list_routes_in
 from .operational_diagnostics import PeerChannelObservation, health_text, observe_peer_channel
 from .pair_cli import EXAMPLES as PAIR_EXAMPLES
 from .pair_cli import app as pair_app
@@ -189,7 +192,6 @@ from .vm_ha_config_wizard import (
     validate_vm_ha_conversion_source,
 )
 from .vm_ha_credentials import (
-    VMHACredentialIdentityError,
     VMHACredentialSet,
     credential_bindings_from_runtime,
     credential_resource_binding_subset,
@@ -1277,7 +1279,7 @@ def _ensure_authentication(
         return os.environ["NEBIUS_IAM_TOKEN"]
 
     try:
-        from .vpngw_sa import ensure_cli_access_token
+        from .nebius.auth import ensure_cli_access_token
 
         if show_progress:
             print("[bold]Authenticating with Nebius...[/bold]")
@@ -5266,25 +5268,10 @@ class _GatewayVMDiscoveryError(RuntimeError):
     """A configured gateway VM could not be classified safely."""
 
 
-def _list_status_routes(
-    route_client: t.Any,
-    request_type: t.Any,
-    *,
-    route_table_id: str,
-) -> tuple[object, ...]:
+def _list_status_routes(client: t.Any, *, route_table_id: str) -> tuple[object, ...]:
     """Buffer every status route page before the caller renders a result."""
 
-    return collect_nebius_pages(
-        lambda page_token: route_client.list(
-            request_type(
-                parent_id=route_table_id,
-                page_size=1000,
-                page_token=page_token,
-            )
-        ),
-        context="Status route",
-        item_identity=nebius_resource_id,
-    )
+    return list_routes_in(client, route_table_id=route_table_id, list_context="Status route")
 
 
 def _configured_gateway_vms_exist(
@@ -5296,38 +5283,18 @@ def _configured_gateway_vms_exist(
     """Return whether any exact configured gateway VM exists in the project."""
     from .deploy.replacement_binding import admit, admit_absence
 
-    try:
-        from nebius.api.nebius.common.v1 import GetByNameRequest  # type: ignore
-        from nebius.api.nebius.compute.v1 import InstanceServiceClient  # type: ignore
-
-        instances = InstanceServiceClient(client)
-    except Exception as error:
-        raise _GatewayVMDiscoveryError("Unable to query configured gateway VMs.") from error
-
     for instance_name in instance_names:
         try:
-            value = instances.get_by_name(
-                GetByNameRequest(parent_id=project_id, name=instance_name)
+            response = get_instance_by_name(
+                client, project_id=project_id, name=instance_name, policy=WORKSTATION_EXACT_READ
             )
-            waiter = getattr(value, "wait", None)
-            response = waiter() if callable(waiter) else value
+        except NebiusIdentityError:
+            raise _GatewayVMDiscoveryError("Unable to query configured gateway VMs.") from None
         except Exception as error:
-            if nebius_request_error_code_is(error, "NOT_FOUND"):
-                admit_absence(client, project_id, instance_name)
-                continue
             raise _GatewayVMDiscoveryError("Unable to query configured gateway VMs.") from error
-
-        metadata = getattr(response, "metadata", None)
-        returned_name = getattr(metadata, "name", None)
-        returned_id = getattr(metadata, "id", None)
-        returned_parent_id = getattr(metadata, "parent_id", None)
-        if (
-            returned_name != instance_name
-            or not isinstance(returned_id, str)
-            or not returned_id
-            or returned_parent_id != project_id
-        ):
-            raise _GatewayVMDiscoveryError("Unable to query configured gateway VMs.")
+        if response is None:
+            admit_absence(client, project_id, instance_name)
+            continue
         admit(response, instance_name)
         return True
 
@@ -5801,23 +5768,43 @@ def _vm_ha_release_record_update(
     hostname: str,
     node_id: str,
     operation_id: str,
+    *,
+    completed_bindings: t.Mapping[str, str] | None = None,
 ) -> dict[str, str]:
-    """One member's verified-release binding, written after its install verifies."""
+    """Publish a verified release, retaining exact completed-activation history."""
 
     from datetime import datetime, timezone
 
-    from .deploy.rolling_upgrade import release_record, release_record_key
+    from .deploy.rolling_upgrade import release_record, release_record_key, validate_release_record
 
     package = dict(artifact.dependency_plans or ()).get(hostname)
     manifest = getattr(package, "manifest", None)
     version = manifest.get("version") if isinstance(manifest, dict) else None
+    key = release_record_key(node_id)
     if not isinstance(version, str) or not version:
+        if completed_bindings is not None and key in completed_bindings:
+            raise ValueError("Completed activation requires a proven package version")
         # Record only proven identity: an activation without a per-member
         # package manifest leaves no record and the plan keeps reporting the
         # transaction-start manifests intent instead of a fabricated version.
         return {}
+    if completed_bindings is not None:
+        raw = completed_bindings.get(key)
+        if raw is None:
+            raise ValueError("Completed activation has no verified release record")
+        recorded = validate_release_record(raw)
+        if any(
+            recorded[field] != expected
+            for field, expected in (
+                ("version", version),
+                ("wheel_sha256", artifact.sha256),
+                ("operation_id", operation_id),
+            )
+        ):
+            raise ValueError("Completed activation release identity changed")
+        return {key: raw}
     return {
-        release_record_key(node_id): release_record(
+        key: release_record(
             version=version,
             wheel_sha256=artifact.sha256,
             verified_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -7883,7 +7870,9 @@ def _apply_impl(
             verify_workload_projects(
                 sdk,
                 gateway_project=proj_id or "",
-                additional_project_ids=local_cfg["gateway_group"]["additional_workload_project_ids"],
+                additional_project_ids=local_cfg["gateway_group"][
+                    "additional_workload_project_ids"
+                ],
                 tenant_id=tenant_id or "",
                 region_id=region_id or "",
                 network=get_network(sdk, network_id=local_cfg["gateway_group"]["network_id"]),
@@ -13628,16 +13617,37 @@ def _activate_bound_vm_ha(
                 activation_effect = f"activate-{receipt.node_id}"
                 transaction = lifecycle_journal.state.transaction
                 if (
-                    (resuming_activation or rolling_tail_pending)
+                    (
+                        rolling_tail_pending
+                        or (
+                            resuming_activation
+                            and activation_recovery is not None
+                            and activation_recovery.verified(activation_effect)
+                        )
+                    )
                     and transaction is not None
                     and activation_effect in transaction.completed_effects
                 ):
-                    # A completed activation is immutable history on a resume,
-                    # including the rolling coordinated tail, which re-enters
-                    # this loop with resuming_activation False: re-completing
-                    # it would submit a freshly timestamped verified-release
-                    # record against the recorded one and wedge the rerun.
+                    # Preparation also completed these lifecycle effects.
+                    # Resume skips only this command's verified activation;
+                    # the rolling coordinated tail has its own completion owner.
                     continue
+                # A prepared peer-rotation continuation stopped both writers
+                # and must reactivate them. Validate its already completed
+                # release identity before dispatch, then retain the original
+                # receipt only after this activation freshly verifies.
+                retained_release = (
+                    _vm_ha_release_record_update(
+                        approved_agent_artifact,
+                        inst_cfg.hostname,
+                        receipt.node_id,
+                        operation_id,
+                        completed_bindings=dict(transaction.resource_bindings),
+                    )
+                    if transaction is not None
+                    and activation_effect in transaction.completed_effects
+                    else None
+                )
                 lifecycle_journal.begin(activation_effect)
                 activation_kwargs: dict[str, t.Any] = {
                     "agent_artifact": approved_agent_artifact,
@@ -13678,7 +13688,9 @@ def _activate_bound_vm_ha(
                 )
                 lifecycle_journal.complete(
                     activation_effect,
-                    resource_updates=_vm_ha_release_record_update(
+                    resource_updates=retained_release
+                    if retained_release is not None
+                    else _vm_ha_release_record_update(
                         approved_agent_artifact,
                         inst_cfg.hostname,
                         receipt.node_id,
@@ -19151,36 +19163,21 @@ print(json.dumps(health))
     # Show gateway subnet route table
     console.print("\n[bold]VPN Gateway Subnet Route Table:[/bold]")
     try:
-        from nebius.api.nebius.vpc.v1 import (
-            GetRouteTableRequest,
-            GetSubnetByNameRequest,
-            ListRoutesRequest,
-            RouteServiceClient,
-            RouteTableServiceClient,
-            SubnetServiceClient,
-        )
         from rich.table import Table
 
         client = vm_mgr._get_client()
         if client and proj_id:
-            subnet_client = SubnetServiceClient(client)
-
             try:
-                # Get configured gateway subnet
-                subnet_obj = subnet_client.get_by_name(
-                    GetSubnetByNameRequest(parent_id=proj_id, name=gateway_subnet_name)
-                ).wait()
-                subnet_metadata = getattr(subnet_obj, "metadata", None)
+                subnet_obj = get_subnet_by_name(
+                    client, project_id=proj_id, name=gateway_subnet_name
+                )
+                if subnet_obj is None:
+                    raise RuntimeError("Configured gateway subnet is absent")
                 subnet_spec = getattr(subnet_obj, "spec", None)
                 expected_network_id = str(gateway_group_cfg.get("network_id") or "")
-                if (
-                    not nebius_resource_id(subnet_obj)
-                    or str(getattr(subnet_metadata, "parent_id", "") or "") != proj_id
-                    or str(getattr(subnet_metadata, "name", "") or "") != gateway_subnet_name
-                    or (
-                        expected_network_id
-                        and str(getattr(subnet_spec, "network_id", "") or "") != expected_network_id
-                    )
+                scope = Scope(proj_id)
+                if expected_network_id and not scope.includes_subnet(
+                    subnet_obj, network_id=expected_network_id
                 ):
                     raise RuntimeError("Configured gateway subnet returned an inexact identity")
 
@@ -19206,17 +19203,10 @@ print(json.dumps(health))
                     console.print(f"[yellow]Subnet: {gateway_subnet_name} ({subnet_cidr})[/yellow]")
                     console.print("[yellow]  No route table attached[/yellow]")
                 else:
-                    # Get route table details
-                    rt_client = RouteTableServiceClient(client)
-                    route_client = RouteServiceClient(client)
-
-                    rt_obj = rt_client.get(GetRouteTableRequest(id=rt_id)).wait()
-                    rt_meta = getattr(rt_obj, "metadata", None)
-                    if (
-                        nebius_resource_id(rt_obj) != rt_id
-                        or str(getattr(rt_meta, "parent_id", "") or "") != proj_id
-                    ):
+                    rt_obj = get_route_table(client, route_table_id=rt_id)
+                    if not scope.owns(rt_obj):
                         raise RuntimeError("Attached route table returned an inexact identity")
+                    rt_meta = getattr(rt_obj, "metadata", None)
                     rt_name = getattr(rt_meta, "name", None) or "unknown"
 
                     # Check if it's default route table
@@ -19234,11 +19224,7 @@ print(json.dumps(health))
                     console.print(f"  Route Table: {rt_name} (ID: {rt_id}, default={is_default})")
 
                     # Get routes in the table
-                    route_items = _list_status_routes(
-                        route_client,
-                        ListRoutesRequest,
-                        route_table_id=rt_id,
-                    )
+                    route_items = _list_status_routes(client, route_table_id=rt_id)
 
                     if route_items:
                         # Create routes table
@@ -27827,15 +27813,17 @@ def _run_vm_ha_planned_transfer(
     output_format: _VMHAOutputFormat,
 ) -> None:
     started_at = time.monotonic()
+    structured = output_format is _VMHAOutputFormat.JSON
     try:
-        preparation = _prepare_vm_ha_planned_target(
-            local_config_file=local_config_file,
-            target_role=target_role,
-            command=command,
-        )
+        with contextlib.redirect_stdout(sys.stderr) if structured else contextlib.nullcontext():
+            preparation = _prepare_vm_ha_planned_target(
+                local_config_file=local_config_file,
+                target_role=target_role,
+                command=command,
+            )
         if preparation.outcome == "already-owner":
-            if output_format is _VMHAOutputFormat.JSON:
-                print(
+            if structured:
+                typer.echo(
                     json.dumps(
                         {
                             "schema": "nebius-vpngw/vm-ha-planned-transfer-result-v1",
@@ -27856,26 +27844,28 @@ def _run_vm_ha_planned_transfer(
         if context is None or context.target_role != target_role:
             raise RuntimeError("planned VM-HA transfer preparation lost terminal authority")
         typer.echo(start_message, err=True)
-        records = _run_vm_ha_operator_command(
-            local_config_file=local_config_file,
-            agent_flag=agent_flag,
-            configured_role=target_role,
-            timeout_seconds=context.request_timeout_seconds,
-        )
+        with contextlib.redirect_stdout(sys.stderr) if structured else contextlib.nullcontext():
+            records = _run_vm_ha_operator_command(
+                local_config_file=local_config_file,
+                agent_flag=agent_flag,
+                configured_role=target_role,
+                timeout_seconds=context.request_timeout_seconds,
+            )
         if len(records) != 1:
             raise RuntimeError(
                 f"manual VM-HA {operation_name.lower()} did not target exactly one "
                 f"configured {target_role}"
             )
         request_fingerprint = planned_request_fingerprint(records[0])
-        if output_format is _VMHAOutputFormat.JSON:
-            print(json.dumps(records[0], sort_keys=True))
-        completion = _wait_for_vm_ha_planned_transfer(
-            context=context,
-            operation_name=operation_name,
-            started_at=started_at,
-            request_fingerprint=request_fingerprint,
-        )
+        if structured:
+            typer.echo(json.dumps(records[0], sort_keys=True))
+        with contextlib.redirect_stdout(sys.stderr) if structured else contextlib.nullcontext():
+            completion = _wait_for_vm_ha_planned_transfer(
+                context=context,
+                operation_name=operation_name,
+                started_at=started_at,
+                request_fingerprint=request_fingerprint,
+            )
     except _VMHAPlannedCutoverVerificationUnavailable:
         typer.echo(
             f"{operation_name} outcome is not yet verified: terminal cutover observation "

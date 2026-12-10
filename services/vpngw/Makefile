@@ -40,7 +40,8 @@ test-integration: $(VENV_STAMP)
 	$(VENV_PYTHON) -m pytest -m integration tests/integration
 
 coverage: $(VENV_STAMP)
-	$(VENV_PYTHON) -m pytest --cov=nebius_vpngw --cov-report=term-missing tests/unit
+	$(VENV_PYTHON) -m pytest --cov=nebius_vpngw --cov-config="$(CURDIR)/pyproject.toml" \
+		--cov-report=term-missing tests/unit
 
 build: $(VENV_STAMP)
 	rm -rf build dist

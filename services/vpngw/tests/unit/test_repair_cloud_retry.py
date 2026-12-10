@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import pytest
 from grpc import StatusCode
 from nebius.api.nebius.compute import v1 as compute
+from tests.sdk_boundary import serve
 
 from nebius_vpngw.deploy.repair_cloud import CloudJournal
 from nebius_vpngw.deploy.repair_cloud_retry import RepairCloud
@@ -29,7 +30,9 @@ def operation(identifier, *, success):
     )
 
 
-def test_confirmed_repair_retries_terminal_failure_with_new_key_and_preserves_evidence(tmp_path):
+def test_confirmed_repair_retries_terminal_failure_with_new_key_and_preserves_evidence(
+    tmp_path, monkeypatch
+):
     cloud = owner(tmp_path)
     keys = []
     request = compute.StopInstanceRequest(id="compute-retained")
@@ -40,16 +43,17 @@ def test_confirmed_repair_retries_terminal_failure_with_new_key_and_preserves_ev
             wait=lambda: operation("operation-" + str(len(keys)), success=len(keys) > 1)
         )
 
+    serve(monkeypatch, submit)
     with pytest.raises(CloudOperationRejected):
-        cloud.mutate("stop", request, submit)
+        cloud.mutate("stop", request)
     failed = next(iter(cloud.records.values())).copy()
-    assert cloud.mutate("stop", request, submit) == "compute-retained"
+    assert cloud.mutate("stop", request) == "compute-retained"
     assert keys[0] != keys[1]
     assert len(cloud.records) == 2
     assert next(iter(cloud.records.values())) == failed
     assert failed["status"] == "failed" and failed["cloud_operation_id"] == "operation-1"
     assert cloud.completed("stop") == "compute-retained"
-    assert cloud.mutate("stop", request, submit) == "compute-retained"
+    assert cloud.mutate("stop", request) == "compute-retained"
     assert len(keys) == 2
 
 
@@ -62,18 +66,15 @@ def test_settlement_accepts_newly_observed_terminal_failure_without_faking_succe
     monkeypatch.setattr(
         accepted, "sync_wait", lambda **kwargs: (_ for _ in ()).throw(TimeoutError())
     )
+    serve(monkeypatch, lambda *_a, **_k: SimpleNamespace(wait=lambda: accepted))
     with pytest.raises(TimeoutError):
-        cloud.mutate("stop", request, lambda *_a, **_k: SimpleNamespace(wait=lambda: accepted))
+        cloud.mutate("stop", request)
     assert next(iter(cloud.records.values()))["status"] == "accepted"
-    monkeypatch.setattr(
-        compute,
-        "InstanceServiceClient",
-        lambda _: SimpleNamespace(
-            operation_service=lambda: SimpleNamespace(
-                get=lambda *_a, **_k: SimpleNamespace(
-                    wait=lambda: operation("operation-accepted", success=False)
-                )
-            )
+    serve(
+        monkeypatch,
+        lambda *_a, **_k: accepted,
+        operation_get=lambda *_a, **_k: SimpleNamespace(
+            wait=lambda: operation("operation-accepted", success=False)
         ),
     )
     cloud.settle()
@@ -90,13 +91,11 @@ def test_uncertain_receipt_does_not_gain_new_retry_identity(tmp_path, monkeypatc
         raise TimeoutError("provider response unavailable")
 
     request = compute.StopInstanceRequest(id="compute-retained")
+    serve(monkeypatch, unavailable)
     with pytest.raises(TimeoutError):
-        cloud.mutate("stop", request, unavailable)
-    monkeypatch.setattr(
-        compute, "InstanceServiceClient", lambda _: SimpleNamespace(stop=unavailable)
-    )
+        cloud.mutate("stop", request)
     with pytest.raises(TimeoutError):
-        cloud.mutate("stop", request, unavailable)
+        cloud.mutate("stop", request)
     assert keys[0] == keys[1]
     assert len(cloud.records) == 1
     assert next(iter(cloud.records.values()))["status"] == "intent"

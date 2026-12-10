@@ -3,8 +3,8 @@ from copy import deepcopy
 from types import SimpleNamespace
 
 import pytest
-from nebius.api.nebius.compute import v1 as compute_api
 from test_provisioning_plan import compute, disk
+from tests.sdk_boundary import serve
 
 from nebius_vpngw.deploy.provisioning_journal import ProvisioningJournal
 from nebius_vpngw.deploy.provisioning_plan import Request
@@ -29,6 +29,7 @@ def operation(identifier):
         id="operation-" + identifier,
         resource_id=identifier,
         sync_wait=lambda **kwargs: None,
+        done=lambda: True,
         successful=lambda: True,
     )
 
@@ -61,14 +62,14 @@ def test_interrupted_creation_retains_exact_request_and_key_without_private_data
         cloud = Cloud(object(), journal, operation_scope="f" * 32)
         request = disk().resolve({})
         journal.stage(disk(), request)
-        cloud.mutate(
-            "disk", request, lambda *a, **kw: SimpleNamespace(wait=lambda: operation("new-disk"))
-        )
+        serve(monkeypatch, lambda *a, **kw: SimpleNamespace(wait=lambda: operation("new-disk")))
+        cloud.mutate("disk", request)
         journal.verified(disk(), request)
         request = compute().resolve(journal.state["bindings"], bootstrap=private)
         journal.stage(compute(), request)
+        serve(monkeypatch, submit)
         with pytest.raises(TimeoutError):
-            cloud.mutate("compute", request, submit)
+            cloud.mutate("compute", request)
         state = journal.path.read_text()
         assert private not in state and base64.b64encode(private.encode()).decode() not in state
         assert "cloud_init_user_data" not in state
@@ -79,15 +80,8 @@ def test_interrupted_creation_retains_exact_request_and_key_without_private_data
         captured.append((message_digest(request), options["metadata"]))
         return SimpleNamespace(wait=lambda: accepted)
 
-    monkeypatch.setattr(
-        compute_api,
-        "InstanceServiceClient",
-        lambda _: SimpleNamespace(
-            create=replay,
-            operation_service=lambda: SimpleNamespace(
-                get=lambda *a, **kw: SimpleNamespace(wait=lambda: accepted)
-            ),
-        ),
+    serve(
+        monkeypatch, replay, operation_get=lambda *a, **kw: SimpleNamespace(wait=lambda: accepted)
     )
     with ProvisioningJournal("project-a", "gateway", root=tmp_path / "state") as journal:
         journal.begin(desired, approval="e" * 64, execution_id="f" * 32)

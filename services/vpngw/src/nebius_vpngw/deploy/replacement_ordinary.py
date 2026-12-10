@@ -14,6 +14,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+from ..nebius import compute_requests
+from ..nebius.allocations import delete_allocation_request
+from ..nebius.compute import get_instance
+from ..nebius.errors import NebiusIdentityError
+from ..nebius.services import CloudServices
 from . import (
     operator_guest,
     ordinary_apply,
@@ -27,7 +32,11 @@ from .replacement import Journal, Member, Plan, digest
 from .replacement_cloud import Cloud, resource_id, single_nic_status, source_spec_digest
 from .ssh_client_auth import resolve_ssh_client_auth
 from .vm_diff import VMSpec
-from .vm_ha_cloud import InstanceCloudState, instance_cloud_state, vm_ha_request_kwargs
+from .vm_ha_cloud import (
+    VM_HA_EXACT_READ,
+    InstanceCloudState,
+    instance_cloud_state,
+)
 from .vm_ha_identity import require_cloud_init_size
 
 
@@ -84,19 +93,23 @@ class OrdinaryReplacement:
             raise RuntimeError("Replacement requires a pinned deployable agent artifact")
         self.snapshots: dict[str, dict] = {}
 
+    @property
+    def cloud_services(self) -> CloudServices:
+        """Typed services over the manager's SDK, which the manager still owns."""
+        return CloudServices.over(self.sdk)
+
     def access(
         self, identifier: str, logical: str, *, cloud: Cloud | None = None
     ) -> tuple[OperatorEnrollment, OperatorTarget]:
-        from nebius.api.nebius.compute.v1 import GetInstanceRequest, InstanceServiceClient
-
         def current() -> Any:
-            instance = (
-                cloud.get_instance(identifier)
-                if cloud
-                else InstanceServiceClient(self.sdk)
-                .get(GetInstanceRequest(id=identifier), **vm_ha_request_kwargs())
-                .wait()
-            )
+            try:
+                instance = (
+                    cloud.get_instance(identifier)
+                    if cloud
+                    else get_instance(self.sdk, instance_id=identifier, policy=VM_HA_EXACT_READ)
+                )
+            except NebiusIdentityError:
+                raise RuntimeError("Replacement SSH target identity changed") from None
             if (
                 resource_id(instance) != identifier
                 or instance.metadata.parent_id != self.manager.project_id
@@ -205,7 +218,7 @@ class OrdinaryReplacement:
                     source_spec_digest(instance),
                     snapshot["digest"],
                     policy,
-                    tuple(asdict(item) for item in security_groups.capture(self.sdk, instance)),
+                    tuple(asdict(item) for item in security_groups.capture(self.cloud_services, instance)),
                     (nic.public_ip_address.allocation_id,),
                     (nic.ip_address.allocation_id,),
                     "",
@@ -213,7 +226,7 @@ class OrdinaryReplacement:
                     tuple(
                         asdict(item)
                         for item in security_groups.desired(
-                            self.sdk, instance, self.deployment.gateway_group.security_group_ids
+                            self.cloud_services, instance, self.deployment.gateway_group.security_group_ids
                         )
                     ),
                 )
@@ -288,7 +301,6 @@ class OrdinaryReplacement:
 
     def require_release(self, journal: Journal) -> None:
         """Check every running retained source/candidate before resumed effects."""
-        from nebius.api.nebius.compute.v1 import DeleteInstanceRequest
 
         from . import release_policy
 
@@ -331,9 +343,10 @@ class OrdinaryReplacement:
                     ):
                         if cloud.observe_compute_completion(
                             "retire-compute",
-                            request=DeleteInstanceRequest(id=identifier),
+                            request=compute_requests.DELETE_INSTANCE.new_request(id=identifier),
                         ) is not None or cloud.pending_compute(
-                            "retire-compute", DeleteInstanceRequest(id=identifier)
+                            "retire-compute",
+                            compute_requests.DELETE_INSTANCE.new_request(id=identifier),
                         ):
                             continue
                     raise RuntimeError("Replacement release target is unexpectedly absent")
@@ -412,7 +425,7 @@ class OrdinaryReplacement:
             old = cloud.get_instance(member["compute_id"])
             if source_spec_digest(old) != member["compute_sha256"]:
                 raise RuntimeError("Source Compute configuration changed before cutover")
-            security_groups.require_unchanged(self.sdk, old, groups(member["security_groups"]))
+            security_groups.require_unchanged(self.cloud_services, old, groups(member["security_groups"]))
             nic = single_nic_status(old)
             if (nic.public_ip_address.allocation_id,) != tuple(member["public_allocations"]) or (
                 nic.ip_address.allocation_id,
@@ -485,7 +498,7 @@ class OrdinaryReplacement:
                 "Replacement candidate infrastructure differs from the approved plan"
             )
         security_groups.verify_candidate(
-            self.sdk, candidate, groups(member["desired_security_groups"])
+            self.cloud_services, candidate, groups(member["desired_security_groups"])
         )
         return cloud, member, access, target
 
@@ -711,8 +724,6 @@ class OrdinaryReplacement:
         return rendered
 
     def _verify_allocations(self, journal: Journal, index: int | None = None) -> None:
-        from nebius.api.nebius.vpc.v1 import AllocationServiceClient, GetAllocationRequest
-
         cloud = Cloud(self.sdk, journal, member_index=index)
         member = self.member(journal, index)
         candidate = self.result(journal, "prepare", index)["compute_id"]
@@ -721,10 +732,8 @@ class OrdinaryReplacement:
         elif cloud.completed("retire-compute") is None:
             raise RuntimeError("Former Compute disappeared without its retirement receipt")
         for identifier in member["public_allocations"]:
-            allocation = (
-                AllocationServiceClient(self.sdk)
-                .get(GetAllocationRequest(id=identifier), **vm_ha_request_kwargs())
-                .wait()
+            allocation = self.cloud_services.vpc.get_allocation(
+                allocation_id=identifier, policy=VM_HA_EXACT_READ
             )
             assignment = allocation.status.assignment.network_interface
             if (
@@ -779,21 +788,13 @@ class OrdinaryReplacement:
         }
 
     def _cleanup(self, journal: Journal) -> None:
-        from nebius.api.nebius.vpc.v1 import (
-            AllocationServiceClient,
-            DeleteAllocationRequest,
-            GetAllocationRequest,
-        )
-
         from .vm_ha_cloud import nebius_request_error_code_is
 
         cloud = Cloud(self.sdk, journal)
         identifier = self.result(journal, "prepare")["temporary_allocation_id"]
-        service = AllocationServiceClient(self.sdk)
+        vpc = cloud.services.vpc
         try:
-            allocation = service.get(
-                GetAllocationRequest(id=identifier), **vm_ha_request_kwargs()
-            ).wait()
+            allocation = vpc.get_allocation(allocation_id=identifier, policy=VM_HA_EXACT_READ)
         except Exception as error:
             if not nebius_request_error_code_is(error, "NOT_FOUND"):
                 raise
@@ -806,11 +807,10 @@ class OrdinaryReplacement:
                 raise RuntimeError("Temporary management allocation remains attached")
             cloud.mutate(
                 "delete-temporary-allocation",
-                DeleteAllocationRequest(id=identifier),
-                service.delete,
+                delete_allocation_request(identifier),
             )
         try:
-            service.get(GetAllocationRequest(id=identifier), **vm_ha_request_kwargs()).wait()
+            vpc.get_allocation(allocation_id=identifier, policy=VM_HA_EXACT_READ)
         except Exception as error:
             if not nebius_request_error_code_is(error, "NOT_FOUND"):
                 raise
@@ -840,8 +840,6 @@ class OrdinaryReplacement:
 
     def terminal_receipt(self, journal: Journal) -> dict:
         """Independent terminal readback for the enclosing apply command."""
-        from nebius.api.nebius.vpc.v1 import AllocationServiceClient, GetAllocationRequest
-
         from .vm_ha_cloud import nebius_request_error_code_is
 
         transaction = journal.state["transaction"]
@@ -866,9 +864,9 @@ class OrdinaryReplacement:
                 raise RuntimeError("Retired owned boot disk is still present")
             temporary = self.result(journal, "prepare", index)["temporary_allocation_id"]
             try:
-                AllocationServiceClient(self.sdk).get(
-                    GetAllocationRequest(id=temporary), **vm_ha_request_kwargs()
-                ).wait()
+                self.cloud_services.vpc.get_allocation(
+                    allocation_id=temporary, policy=VM_HA_EXACT_READ
+                )
             except Exception as error:
                 if not nebius_request_error_code_is(error, "NOT_FOUND"):
                     raise

@@ -624,7 +624,7 @@ def test_invalid_enrollment_anchors_block_before_recreate_or_allocation() -> Non
 
     with (
         patch.object(manager, "_build_sdk_client", return_value=object()),
-        patch.object(manager, "_resolve_client_apis", return_value=(None, None, None, None)),
+        patch.object(manager, "_optional_cloud", return_value=None),
         patch.object(
             manager,
             "_discover_vm_ha_members",
@@ -681,7 +681,7 @@ def test_vm_ha_member_snapshot_change_blocks_first_cloud_mutation(
 
     with (
         patch.object(manager, "_build_sdk_client", return_value=object()),
-        patch.object(manager, "_resolve_client_apis", return_value=(None, None, None, None)),
+        patch.object(manager, "_optional_cloud", return_value=None),
         patch.object(manager, "_discover_vm_ha_members", side_effect=(initial, current)),
         patch.object(manager, "verify_vm_ha_existing_identities"),
         patch.object(manager, "_prepare_gateway_ssh_enrollment_cloud_inits", return_value={}),

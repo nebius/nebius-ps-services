@@ -7,6 +7,7 @@ from nebius.api.nebius.compute import v1 as compute
 from nebius.api.nebius.vpc import v1 as vpc
 from test_ordinary_route_discovery import scope as scope
 from test_provisioning_journal import operation
+from tests.sdk_boundary import serve
 
 from nebius_vpngw.apply_approval import digest
 from nebius_vpngw.deploy.apply_command import CommandJournal
@@ -77,7 +78,9 @@ def test_route_infrastructure_is_inspectable_before_compute_exists(scope, monkey
 
 
 @pytest.mark.parametrize("damage", [None, "unverified", "different-routes", "different-execution"])
-def test_route_derivation_requires_this_commands_successful_creations(scope, tmp_path, damage):
+def test_route_derivation_requires_this_commands_successful_creations(
+    scope, tmp_path, monkeypatch, damage
+):
     _state, discovery = scope
     desired = provision()
     frozen = prepare(discovery, desired)
@@ -131,11 +134,8 @@ def test_route_derivation_requires_this_commands_successful_creations(scope, tmp
                 )
                 child.stage(recipe, request)
                 identifier = "allocation" if recipe.key == "private" else "compute"
-                cloud.mutate(
-                    recipe.key,
-                    request,
-                    lambda *a, _id=identifier, **kw: NS(wait=lambda: operation(_id)),
-                )
+                serve(monkeypatch, lambda *a, _id=identifier, **kw: NS(wait=lambda: operation(_id)))
+                cloud.mutate(recipe.key, request)
                 child.verified(recipe, request)
             receipt = child.complete()
         if damage != "unverified":

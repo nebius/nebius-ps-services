@@ -14,7 +14,7 @@ from nebius.api.nebius.compute.v1 import (
 from nebius_vpngw.deploy.provisioning_inventory import inventory, matches, read, snapshot
 from nebius_vpngw.deploy.vm_ha_cloud import clone_nebius_sdk_message
 from nebius_vpngw.nebius.errors import NebiusReadUnavailable
-from nebius_vpngw.nebius_pagination import NebiusPaginationError
+from nebius_vpngw.nebius.pagination import NebiusPaginationError
 
 
 def fixture():
@@ -78,7 +78,7 @@ def test_execution_read_uses_exact_id_and_bounded_request_options(monkeypatch):
 def subnet_fixture():
     from nebius.api.nebius.vpc.v1 import AddressBlockState, IPv4PublicSubnetPools, Subnet
 
-    from nebius_vpngw.deploy.provisioning_network import create_subnet
+    from nebius_vpngw.nebius.network_requests import create_subnet
 
     desired = create_subnet("project-a", "gateway-subnet", "network-a", "192.0.2.0/28")
     actual = Subnet(
@@ -158,10 +158,10 @@ def test_snapshot_keeps_unknown_metadata_and_positive_revision_requirement():
 def test_private_allocation_readback_accepts_default_prefix_but_not_changed_scope():
     from nebius.api.nebius.vpc.v1 import Allocation
 
-    from nebius_vpngw.deploy.provisioning_network import create_allocation
     from nebius_vpngw.deploy.replacement_cloud import message_digest
+    from nebius_vpngw.nebius.allocations import create_allocation_request
 
-    desired = create_allocation("project-a", "gateway-ip", "subnet-a", public=False)
+    desired = create_allocation_request("project-a", "gateway-ip", "subnet-a", public=False)
     original = message_digest(desired)
     actual = Allocation(
         metadata=ResourceMetadata(
@@ -326,3 +326,9 @@ def test_vpc_read_does_not_accept_a_top_level_id_as_the_identity(monkeypatch, ki
         RuntimeError, match="Provisioning observation returned a different resource"
     ):
         read(object(), kind, "object-a")
+
+
+def test_unknown_resource_kind_fails_before_cloud_access():
+    with pytest.raises(KeyError) as failure:
+        read(object(), "unregistered", "object-a")
+    assert failure.value.args == ("unregistered",)

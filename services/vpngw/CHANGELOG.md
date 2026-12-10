@@ -11,6 +11,23 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Complete peer-rotation continuation without changing the verified-release
+  receipts recorded during preparation. Freshly activate both members and use
+  the current command's verified progress to resume interrupted activation.
+- Verify BGP tunnel selection immediately after activation and again on a
+  later controller pass, avoiding an unnecessary scheduled wait while preserving
+  the original deadline, exact authority checks, and normal-policy restoration.
+- Keep `failover vm` and `failback vm` JSON output parseable by sending
+  authentication and other progress to stderr and emitting records without
+  terminal formatting, including already-owner and failed-wait outcomes.
+- Consolidate Nebius SDK authentication, service requests, pagination and
+  operation recovery in `nebius_vpngw.nebius`. Preserve feature-owned approvals,
+  journal formats and accepted operation IDs; bind keyed submissions to their
+  original service and recorded idempotency key. Document recovery precautions
+  for older submissions whose SDK may have replaced that key before dispatch.
+- Wait for successful gateway-subnet creation before reading the new subnet.
+  Keep support-bundle route evidence bounded to one explicitly marked page,
+  while operational route discovery follows every page.
 - Add optional `gateway_group.additional_workload_project_ids` for explicit
   shared-VPC workload selection. Empty/omitted values preserve existing YAML
   fingerprints and project-only selection. Require explicit VPC identity and
