@@ -167,7 +167,8 @@ def test_private_admission_is_not_serializable_or_visible_in_repr():
 
 
 @pytest.mark.parametrize("point", ["before", "after"])
-def test_initial_context_exit_failure_prevents_admission(monkeypatch, point):
+@pytest.mark.parametrize("bounded", [False, True])
+def test_initial_context_exit_failure_prevents_admission(monkeypatch, point, bounded):
     from contextlib import contextmanager
 
     from starlette.requests import Request
@@ -178,7 +179,7 @@ def test_initial_context_exit_failure_prevents_admission(monkeypatch, point):
 
     @contextmanager
     def session(*args, **kwargs):
-        assert kwargs == {"content": True, "activity": False}
+        assert kwargs == {"content": True, "activity": False, "_bounded": bounded}
         if point == "before":
             raise RuntimeError("authority unavailable")
         yield SimpleNamespace(
@@ -192,4 +193,4 @@ def test_initial_context_exit_failure_prevents_admission(monkeypatch, point):
     monkeypatch.setattr(domain, "session_context", session)
     request = Request({"type": "http", "headers": []})
     with pytest.raises(RuntimeError, match="authority unavailable"):
-        owner._Admission.capture(domain, request, "tenant", "project")
+        owner._Admission.capture(domain, request, "tenant", "project", _bounded=bounded)

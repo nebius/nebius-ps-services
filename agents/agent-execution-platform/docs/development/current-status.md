@@ -5,6 +5,23 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
+## Historical draft/review content correspondence — 2026-12-10
+
+The private [correspondence reader](configuration-change-reviews.md) resolves one
+explicit stored draft revision and retained project review on the original
+database connection with current project authority and unchanged persistent state.
+Matched local source and ordinary-installed proof covers 601 cases per mode
+(532 unit, 46 backend, 23 original), including 17 new correspondence cases, with
+identical ordered cases/phases, one frozen product/test input snapshot, checked
+product package bytes and matching dependency versions. Dependency file bytes
+were not captured. Independent audits confirm owned cleanup and secret-file
+absence. The original source-history cleanup audit failed on denied visibility of
+a reused PID; a later full-resource supplemental audit confirmed cleanup, with
+both proofs retained explicitly. Grant removal, shortened expiry and controlled
+provider/signing setup remain fixtures; no naturally elapsed 24-hour lifetime is
+claimed. Matching content grants no draft-identity approval, hosted-provider,
+core-role or runtime qualification, or full feature/slice acceptance.
+
 ## Private native configuration drafts — 2026-12-09
 
 The [private draft owner](configuration-change-drafts.md) adds atomic original-owned

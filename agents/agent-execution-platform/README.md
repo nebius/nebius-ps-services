@@ -48,6 +48,12 @@ current-authorized historical reads in one original transaction. See
 [current status](docs/development/current-status.md) for qualification evidence;
 public draft APIs and activation remain unavailable.
 
+The private [draft/review correspondence reader](docs/development/configuration-change-reviews.md)
+compares one exact stored draft revision with protected signed project review
+history under current original custody and project authority. It preserves both
+intent digests and reports historical content equality. The review does not name
+the draft identifier; a match changes no approval eligibility or lifecycle state.
+
 The pure [denial planner](docs/development/installation-denial-reconciliation.md)
 reconciles exact supplied journal history with a closed destination snapshot.
 It proposes only restrictive changes, preserves stronger denials and retains

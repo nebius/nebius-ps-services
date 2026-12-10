@@ -18252,7 +18252,7 @@
         "source": "docs/design.md"
       },
       "FEAT-011": {
-        "definition_sha256": "7b70e3f76814436e2e4cfa5402a2a049a244af16f8dfe3b0e10f3b888351beee",
+        "definition_sha256": "ba30a8f84d9932ce0d48add31cec0d7c37710eb6fc08aa1c028c108dafcd8270",
         "first_packages": [],
         "locator": "#feat-011-corporate-sso-administrator-guide",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18260,7 +18260,7 @@
         "source": "docs/design.md"
       },
       "FEAT-012": {
-        "definition_sha256": "ee2ce401d629700f9235f01b9feaff64352df1c566d364f5c61e1aa32800ad46",
+        "definition_sha256": "6bff72714dbacb13a07d6da7764eb35cdb4077159a4c26af1a8a3f2a08e1493a",
         "first_packages": [],
         "locator": "#feat-012-git-repositories-builds-and-artifact-publication",
         "original_definition_relation": "no-retained-direct-definition",
@@ -118229,7 +118229,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "42ab5d70d16b92ce9cc29db17f46db37d64728d048039fbf3fe4fba2698c8aa6",
+      "sha256": "18d65140fa58b33ab029196643b57953432e11aabf46cb8f828f07e29183a2a3",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118241,8 +118241,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3358,
-      "unit_manifest_sha256": "cd0bb6e44cd3d18b8c15d105ec4e1075fffbb74cbcb0c2f54dc15b2096b0de77"
+      "unit_count": 3365,
+      "unit_manifest_sha256": "229cc8eee9d36a16634852c0fa6c2a18bb5f611f1759359a76d7bf18a004d815"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -118981,18 +118981,44 @@
       "packages": [
         "W-01"
       ],
-      "rationale": "Private original-owned complete native configuration draft persistence, revision CAS and exact replay/read component with bounded local qualification; public APIs, generic editing, provider/core-role qualification, publication, activation and whole-slice acceptance remain open.",
+      "rationale": "Private original-owned draft persistence, revision CAS and exact replay/read; a separate historical reader compares content without approving a draft identity. Public APIs, generic editing, provider/core-role qualification, publication, activation and whole-slice acceptance remain open.",
       "requirements": [
         "REQ-012"
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "74e0eb4fd5e7dd7f7b4855cdcb77397733774a66d42b19f1e6ffc16168a0ce47",
+      "sha256": "af6d21f0b0a5b5839ac69c446497db154c65e84623e8d1668acc343904f201c5",
       "slices": [
         "SLICE-016"
       ],
-      "unit_count": 17,
-      "unit_manifest_sha256": "8c72172d3ac8b414a669be683b1508cbc902c4bcf8f10980e36797aea18daba5"
+      "unit_count": 18,
+      "unit_manifest_sha256": "b4222a25257a5c13468759e40ec9218718fea5423c3c01b8e8b0f5da9e033618"
+    },
+    "docs/development/configuration-change-reviews.md": {
+      "authority": "mixed",
+      "binding": "frozen",
+      "criteria": [],
+      "features": [
+        "FEAT-012"
+      ],
+      "gaps": [
+        "unit-22c211ff3a5024b5"
+      ],
+      "packages": [
+        "W-01"
+      ],
+      "rationale": "Private original-owned exact historical draft/review content correspondence with bounded local qualification; draft-identity approval, provider/core-role qualification, publication, activation and whole-slice acceptance remain open.",
+      "requirements": [
+        "REQ-012"
+      ],
+      "role": "implementation-operations-evidence",
+      "semantic_status": "mapped-at-unit-scope",
+      "sha256": "709c979b3dd0b57d4395dadd00b5e472834d0afcd8c44bebd26f48cc0629c591",
+      "slices": [
+        "SLICE-016"
+      ],
+      "unit_count": 13,
+      "unit_manifest_sha256": "06532ed3922da387b0e097d61f3bd88b5fffde836730dc15d01e7f4339e93e36"
     },
     "docs/development/configuration-database.md": {
       "authority": "mixed",
@@ -119560,10 +119586,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "5c7c49a63bdf39e8e942f532ca59c258c9082d448b47d7d001b53ea92d528732",
+      "sha256": "4eefe53a8ad25c12eb77934bef76544c1f93c9fd4095a06a3204d2d4426ee4ee",
       "slices": [],
-      "unit_count": 194,
-      "unit_manifest_sha256": "3f2ec5803ae24ac9bc3f8e6a3fcadce9dfa7320b0151243336f9e5ffc289f6cf"
+      "unit_count": 196,
+      "unit_manifest_sha256": "133c256b40a632f5994dc171fff2dfda8e35d320039338aec398f3e37958174b"
     },
     "docs/development/custom-access-roles.md": {
       "authority": "mixed",
@@ -123415,8 +123441,8 @@
       "readiness": 23,
       "requirements": 46
     },
-    "documents": 647,
-    "frozen_structural_units": 738069,
+    "documents": 648,
+    "frozen_structural_units": 738092,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -123439,7 +123465,7 @@
       "historical-planning-projection": 1,
       "historical-preview-validation": 2,
       "historical-provenance-index": 1,
-      "implementation-operations-evidence": 153,
+      "implementation-operations-evidence": 154,
       "machine-contract": 22,
       "mixed-provider-profile": 1,
       "navigation": 2,
@@ -123454,8 +123480,8 @@
       "synthetic-contract-fixtures": 27,
       "system-architecture": 1
     },
-    "unit_routed_documents": 186,
-    "unit_routed_structural_units": 119637,
+    "unit_routed_documents": 187,
+    "unit_routed_structural_units": 119651,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -362513,7 +362539,7 @@
           "gap": "unit-22c211ff3a5024b5",
           "gates": [],
           "packages": [],
-          "rationale": "Three fixed private operations owned by original configuration custody.",
+          "rationale": "Separate exact historical draft/review content observation does not mark the draft approved or change its lifecycle.",
           "requirements": [
             "REQ-012"
           ],
@@ -362533,7 +362559,7 @@
           "gap": "unit-22c211ff3a5024b5",
           "gates": [],
           "packages": [],
-          "rationale": "Create, revise and exact historical/head read have distinct private operation contracts.",
+          "rationale": "Three fixed private operations owned by original configuration custody.",
           "requirements": [
             "REQ-012"
           ],
@@ -362553,11 +362579,31 @@
           "gap": "unit-22c211ff3a5024b5",
           "gates": [],
           "packages": [],
-          "rationale": "Actual Domain/Request, current project grants, original scope, desired generation and explicit retry key admission.",
+          "rationale": "Create, revise and exact historical/head read have distinct private operation contracts.",
           "requirements": [
             "REQ-012"
           ],
           "selector": "#private-native-configuration-drafts/block-4"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Actual Domain/Request, current project grants, original scope, desired generation and explicit retry key admission.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#private-native-configuration-drafts/block-5"
         },
         {
           "checks": [],
@@ -362808,7 +362854,252 @@
           "selector": "#verification-boundary/block-3"
         }
       ],
-      "source_sha256": "74e0eb4fd5e7dd7f7b4855cdcb77397733774a66d42b19f1e6ffc16168a0ce47"
+      "source_sha256": "af6d21f0b0a5b5839ac69c446497db154c65e84623e8d1668acc343904f201c5"
+    },
+    "docs/development/configuration-change-reviews.md": {
+      "routes": [
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Private historical correspondence guide heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#historical-draft-and-review-content-correspondence/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Fixed original-owned observer selects explicit draft revision and evidence identity under current project grants and actual installation scope.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#historical-draft-and-review-content-correspondence/block-2"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Exact historical input section heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#exact-historical-inputs/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Same-original transaction reads exact immutable draft and scoped retained evidence without current-head authority.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#exact-historical-inputs/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Strict complete-content, release, scope, declarations and historical-base correspondence preserves the standalone reader's broader valid subset.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#exact-historical-inputs/block-3"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Content correspondence and approval boundary section heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#a-match-does-not-approve-a-draft/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Draft and direct-Git review candidate digests retain distinct semantic identities and commit roles.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#a-match-does-not-approve-a-draft/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Identical content does not approve a draft identity; bounded redacted private observations remain unqualified for runtime use.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#a-match-does-not-approve-a-draft/block-3"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Original ownership and effect boundary section heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#ownership-and-effects/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Observer uses retained verification under current custody and admission, including the final activity-free sample; the comparison adds no new review-provider calls or signing operations, and inherited original-custody refresh remains required.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#ownership-and-effects/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Historical comparison preserves draft status, review references and persistent state; existing custody, cancellation and joined cleanup remain required.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#ownership-and-effects/block-3"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Qualification boundary section heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#verification-boundary/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Root-approved matched focused source and ordinary-installed qualification with frozen inputs, ordered phases, observed origins and independent cleanup; provider/core-role and whole-slice acceptance remain open.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#verification-boundary/block-2"
+        }
+      ],
+      "source_sha256": "709c979b3dd0b57d4395dadd00b5e472834d0afcd8c44bebd26f48cc0629c591"
     },
     "docs/development/configuration-database.md": {
       "routes": [

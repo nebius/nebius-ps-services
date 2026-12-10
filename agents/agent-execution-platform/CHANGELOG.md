@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Observe historical content correspondence between an exact private native
+  configuration draft revision and retained signed project review evidence on
+  the original database. Require exact payload, scope, repository, release and
+  base pins under current project authority. Preserve distinct intent digests;
+  a match grants no approval to a draft identity and changes no lifecycle state.
+
 - Add private original-owned native configuration draft creation, exact-CAS
   revisions and protected historical/current reads. Compile and persist in one
   current-authority transaction, retain safe exact retries across later desired

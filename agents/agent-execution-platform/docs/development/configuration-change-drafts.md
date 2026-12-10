@@ -1,5 +1,9 @@
 # Private native configuration drafts
 
+An exact stored revision can also be compared with retained signed project
+review through the separate [historical correspondence reader](configuration-change-reviews.md).
+That observation does not mark the draft approved or change its lifecycle.
+
 The original configuration database owner exposes three fixed private operations:
 
 - `create_configuration_change_draft()` compiles a complete canonical

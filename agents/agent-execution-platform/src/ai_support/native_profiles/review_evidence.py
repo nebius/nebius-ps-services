@@ -453,6 +453,38 @@ async def retain_project_configuration_evidence(
         raise ProjectConfigurationEvidenceError("Project configuration evidence rejected") from None
 
 
+def _read_project_evidence(
+    connection,
+    *,
+    tenant_id,
+    application_project_id,
+    deployment_id,
+    environment_id,
+    evidence_artifact_id,
+):
+    """Read exact immutable history inside the caller's authorized transaction."""
+    _require(connection.info.transaction_status == TransactionStatus.INTRANS)
+    tenant_id, application_project_id, environment_id = _scope(
+        tenant_id, application_project_id, environment_id
+    )
+    parameters = (
+        tenant_id,
+        application_project_id,
+        identity(deployment_id),
+        environment_id,
+        identity(evidence_artifact_id),
+    )
+    row = connection.execute(
+        _SELECT
+        + sql.SQL(
+            "WHERE tenant_id=%s AND application_project_id=%s AND deployment_id=%s "
+            "AND environment_id=%s AND evidence_artifact_id=%s"
+        ),
+        parameters,
+    ).fetchone()
+    return None if row is None else _retained(row)
+
+
 def read_project_configuration_evidence(
     connection,
     binding,
@@ -471,25 +503,19 @@ def read_project_configuration_evidence(
         tenant_id, application_project_id, environment_id = _scope(
             tenant_id, application_project_id, environment_id
         )
-        scope = (
-            tenant_id,
-            application_project_id,
-            identity(deployment_id),
-            environment_id,
-            identity(evidence_artifact_id),
-        )
+        deployment_id = identity(deployment_id)
+        evidence_artifact_id = identity(evidence_artifact_id)
         admission = _Admission.capture(domain, request, tenant_id, application_project_id)
         with _transaction(connection, _binding(binding), admission, cancel_event):
-            row = connection.execute(
-                _SELECT
-                + sql.SQL(
-                    "WHERE tenant_id=%s AND application_project_id=%s AND deployment_id=%s "
-                    "AND environment_id=%s AND evidence_artifact_id=%s"
-                ),
-                scope,
-            ).fetchone()
-            _require(row is not None)
-            result = _retained(row)
+            result = _read_project_evidence(
+                connection,
+                tenant_id=tenant_id,
+                application_project_id=application_project_id,
+                deployment_id=deployment_id,
+                environment_id=environment_id,
+                evidence_artifact_id=evidence_artifact_id,
+            )
+            _require(result is not None)
         return result
     except (
         psycopg.Error,

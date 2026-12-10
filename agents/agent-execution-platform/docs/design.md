@@ -2869,7 +2869,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-011 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=27 -->
+<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=29 -->
 ### FEAT-012: Git repositories, builds, and artifact publication
 
 #### Requirements Covered
@@ -3928,6 +3928,79 @@ a naturally elapsed 24-hour receipt lifetime. Role/model/policy setup remains an
 unqualified fixture. These private draft operations do not establish public
 APIs, generic editing, validation/review lifecycle, provider or core-role
 qualification, signing, publication, activation or full feature/slice acceptance.
+
+#### Historical native draft and project review correspondence
+
+Add one fixed private original-owner observation for an explicit immutable
+ConfigurationChange ID/revision and evidence artifact ID. Derive deployment and
+environment from original custody, require both current project management
+permissions and read draft history plus protected project review evidence through
+the same original database connection and tenant transaction. Reuse bounded
+admission and original lifetime/cancellation checks after reads and at transaction
+exit. After the original transaction has committed, perform one final bounded,
+activity-free `_Admission.capture` and require equality with the initial admission.
+Original-custody checks immediately precede that capture and follow the equality
+check before return. Neither historical record needs to remain the current draft
+or desired head.
+Extract one transaction-local retained-evidence reader for reuse; preserve the
+existing standalone reader's transaction and current-authorization behavior.
+
+Compare exact scope, repository, complete rendered payload bytes/configuration
+digest, release-manifest bytes/hash and complete ordered native declarations.
+Verify correspondence among retained signed revision, normalized direct-Git
+review intent, historical approved evidence, policy and verification metadata.
+Draft and review candidate digests hash different documents and remain separate.
+Keep draft base, review head and merge commits distinct. For this deliberately
+narrow subset, draft base_commit_sha must equal retained prior_desired_commit_sha,
+review target_base_commit_sha and review_base_commit_sha. The existing reader
+continues to support valid reviews outside this subset; mismatch means unsupported
+correspondence, not an invalid historical approval.
+
+Return a bounded frozen private observation with redacted representation,
+nonserializable state, exact draft/review identities and separate digests.
+Expose no raw payload, intent, endpoint or credential. Explicitly record that
+direct-Git review does not name the draft identity, and keep runtime qualification
+false. Two drafts or revisions with identical rendered content may each match
+historically; neither inherits approval eligibility. Preserve draft status and
+review reference, desired state, receipts, audit and outbox without mutation.
+The comparison adds no new review-provider calls, signing operations or persistent
+writes. The inherited original-custody refresh remains required before comparison.
+The retained evidence owner remains responsible for original signature and
+provider-review verification.
+It grants no validation, review transition, enrollment, publication or activation.
+
+Reuse M56 and M60 without a schema migration. Immutable exact-key histories and
+fresh authority reads avoid claiming a transaction-wide snapshot under PostgreSQL
+Read Committed. Keep FORCE RLS and explicit scope filtering. The alternative of
+persisting a new draft/approval association adds state without proving reviewers
+saw that draft identity; leave it to a future explicitly bound lifecycle design.
+
+Verify every decisive pin, canonical type/shape, byte and size boundary, separate
+digest semantics, redaction and no serialization. Genuine original trials must
+product-create the draft, sign its exact stored payload through declared fixture
+setup, retain independently verified controlled-provider evidence on the same
+database, and observe correspondence without persistent changes. Preserve the
+original custody window across source advancement; never reset provider snapshots
+or extend lifetime to obtain a pass. Include historical and identical-content
+revisions, foreign/missing records, changed content, current grant loss, real waits,
+expiry and joined cancellation. Match source/ordinary-installed inputs and cases,
+check package bytes, and independently verify owned cleanup. Existing retention
+signature, approval and rollback regressions remain required. No hosted provider,
+core-role qualification, full lifecycle or original-slice acceptance follows.
+
+This private component has matched local source and ordinary-installed proof for
+601 cases per mode: 532 unit, 46 backend and 23 original, including 17 new
+correspondence cases. Both modes use the same ordered cases and passing phases,
+one frozen product/test input snapshot, checked product package bytes and matching
+dependency versions; dependency file bytes are not captured. Independent audits
+confirm exact owned cleanup and temporary secret-file absence. The original
+source-history cleanup audit failed on denied visibility of a reused PID; a later
+supplemental audit re-observed the full resource set and confirmed cleanup. Both
+proofs remain retained explicitly. Grant removal, shortened expiry and controlled
+provider/signing setup are declared fixtures. Short real waits and controlled
+clock substitution do not establish a naturally elapsed 24-hour lifetime. This
+component proof grants no hosted-provider, core-role or runtime qualification,
+draft-identity approval, full lifecycle or full feature/slice acceptance.
 
 <!-- /FEATURE: FEAT-012 -->
 

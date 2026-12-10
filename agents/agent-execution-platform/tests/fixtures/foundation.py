@@ -1523,6 +1523,29 @@ def serve_protocol(config_path):
             signal.signal(number, handler)
     if cancel_event.is_set():
         raise RuntimeError("Owned API startup cancelled")
+    # Observe naturally loaded modules during fixture setup; never force imports.
+    module_origins = {}
+    for module_name, module in sorted(tuple(sys.modules.items())):
+        if module_name.split(".")[0] not in {"ai_support", "aep_deployment"}:
+            continue
+        filename = getattr(module, "__file__", None)
+        if filename is not None:
+            module_path = Path(filename).resolve(strict=True)
+            module_origins[module_name] = {
+                "path": str(module_path),
+                "sha256": hashlib.sha256(module_path.read_bytes()).hexdigest(),
+            }
+    protected_file(
+        directory / "product-module-origins.json",
+        json.dumps(
+            {
+                "mode": "installed" if "installed_binding" in config else "source",
+                "python_prefix": str(Path(sys.prefix).resolve()),
+                "modules": module_origins,
+            },
+            sort_keys=True,
+        ).encode(),
+    )
     listener = socket.socket(fileno=config["listener_fd"])
     server = uvicorn.Server(
         uvicorn.Config(

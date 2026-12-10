@@ -110,7 +110,7 @@ class IssuerGit(NativeGit):
             .decode()
         )
 
-    def reviewed_source(self, files, directory, *, advance_inventory=True):
+    def reviewed_source(self, files, directory, *, advance_inventory=True, target_at_prior=False):
         """Build R -> (B,H) -> M; real merge-base(B,H)=R, with H/M source parity."""
         args = ("--git-dir=" + str(self.repo),)
         parts = directory.split("/")
@@ -145,7 +145,11 @@ class IssuerGit(NativeGit):
                 .decode()
             )
 
-        base = commit(empty, [root_commit], b"synthetic target branch before review\n")
+        base = (
+            root_commit
+            if target_at_prior
+            else commit(empty, [root_commit], b"synthetic target branch before review\n")
+        )
         head = commit(tree, [root_commit], b"synthetic reviewed configuration\n")
         merged = commit(tree, [base, head], b"synthetic reviewed merge\n")
         self.command(*args, "update-ref", "refs/heads/main", merged, root_commit)
@@ -186,13 +190,47 @@ class IssuerReview(ReviewedOriginals):
         payload["spec"]["retention"]["case_days"] += generation - 1
         raw_payload = canonical_json(payload)
         assert raw_payload != self.original.raw_payload
+        return self.staged_source(
+            git,
+            raw_payload=raw_payload,
+            generation=generation,
+            prior_commit_sha=prior_commit_sha,
+            review_id="desired-successor-review-" + str(generation),
+            request_id=str(generation + 2),
+        )
+
+    def staged_source(
+        self,
+        git,
+        *,
+        raw_payload,
+        generation,
+        prior_commit_sha,
+        review_id,
+        request_id,
+        project_scope=None,
+        target_at_prior=False,
+    ):
+        """Stage independently signed exact bytes; never import or approve them."""
+        assert type(raw_payload) is bytes and raw_payload
+        assert type(generation) is int and generation > 0
+        source_parent = git.original
+        assert (
+            git.command("--git-dir=" + str(git.repo), "merge-base", prior_commit_sha, source_parent)
+            .strip()
+            .decode()
+            == prior_commit_sha
+        )
         files = tuple(
             (name, raw_payload if name == "application.yaml" else raw) for name, raw in self.files
         )
         mapping = git.reviewed_source(
-            files, self.arguments["application_directory"], advance_inventory=False
+            files,
+            self.arguments["application_directory"],
+            advance_inventory=False,
+            target_at_prior=target_at_prior,
         )
-        assert mapping[R] == prior_commit_sha
+        assert mapping[R] == source_parent
         assert (
             git.command("--git-dir=" + str(git.repo), "merge-base", prior_commit_sha, mapping[M])
             .strip()
@@ -207,7 +245,6 @@ class IssuerReview(ReviewedOriginals):
             template[P + "/git/blobs/" + blob] = raw
         template[P + "/git/trees/" + FINAL]["tree"] = rows
         data = _map_git_ids(template, mapping)
-        request_id = str(generation + 2)
         previous_path, current_path = P + "/pulls/3", P + "/pulls/" + request_id
         data = {key.replace(previous_path, current_path): value for key, value in data.items()}
         data[current_path]["number"] = int(request_id)
@@ -216,8 +253,9 @@ class IssuerReview(ReviewedOriginals):
             "merge_base_commit": {"sha": prior_commit_sha},
             "status": "ahead",
         }
-        self.data = data
-        review_id = "desired-successor-review-" + str(generation)
+        # Immutable historical objects/routes survive; only current anchors
+        # advance. No old provider snapshot is restored for original reopening.
+        self.data = {**self.data, **data}
         original = resign_revision(
             replace(self.original, raw_payload=raw_payload),
             configuration_digest=digest(raw_payload),
@@ -231,6 +269,16 @@ class IssuerReview(ReviewedOriginals):
             review_request_id=request_id,
             prior_desired_commit_sha=prior_commit_sha,
         )
+        if project_scope is not None:
+            assert set(project_scope) == {"kind", "tenant_id", "application_project_id"}
+            assert project_scope["kind"] == "project"
+            policy = json.loads(review.raw_policy)
+            policy["review_scope"] = dict(project_scope)
+            review = replace(
+                review,
+                raw_policy=canonical_json(policy),
+                raw_expected_review_scope=canonical_json(project_scope),
+            )
         return original, review
 
 

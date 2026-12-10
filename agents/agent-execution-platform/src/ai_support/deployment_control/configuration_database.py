@@ -374,6 +374,34 @@ class _ConfigurationDatabase:
 
         return await self._invoke(operation)
 
+    async def observe_configuration_change_review(
+        self,
+        *,
+        domain,
+        request,
+        tenant_id,
+        application_project_id,
+        change_id,
+        revision,
+        evidence_artifact_id,
+    ):
+        """Compare exact historical content without attributing approval to a draft."""
+        from ai_support.native_profiles.change_reviews import _observe
+
+        async def operation():
+            return await _observe(
+                self,
+                domain=domain,
+                request=request,
+                tenant_id=tenant_id,
+                application_project_id=application_project_id,
+                change_id=change_id,
+                revision=revision,
+                evidence_artifact_id=evidence_artifact_id,
+            )
+
+        return await self._invoke(operation)
+
     async def import_configuration(
         self,
         *,
