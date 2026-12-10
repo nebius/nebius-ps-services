@@ -15443,11 +15443,28 @@ table update. A
 source-audit test lists the files that still build VPC read requests outside the
 package, each with the step that removes it.
 
-Later delivery steps extend the same package without changing this contract: the
-route table per managed subnet and cross-project workload subnets, the remaining
-reads (allocations, security groups, compute, IAM, operations), and SDK
-construction, operation settling and write submission. Each step moves calls
-only; journals and receipts keep their formats.
+The remaining service families now use the same package: allocations, security
+groups, Compute, IAM and operations, together with SDK construction and keyed
+write submission. `NebiusClient` owns one SDK lifetime; operator, route-read and
+gateway factories select its authentication. Typed service groups bind request
+construction and dispatch. Per-call read policies remain uncached. Features keep
+their plans, approvals, journals, fencing and postcondition checks.
+
+Features verify the approved request digest. Mutation descriptors bind the request
+type to its originating service and preserve the recorded idempotency key on dispatch.
+Operation recovery reopens the accepted ID on that same service. Single-poll
+observations and blocking waits reject a changed operation identity; each feature
+retains its existing terminal-success, failure and acknowledgement rules. Bounded
+HA waiters retain their budgets, while SDK-default consumers retain their default
+wait behavior. Journal and receipt formats remain unchanged. For older ambiguous
+submissions without an accepted ID, the original outcome must be established
+before replay because the earlier SDK could replace the recorded key on the wire.
+
+Gateway subnet preparation now waits for a successful terminal create operation
+before reading the subnet back. Submission followed by a fixed delay is not a
+completion proof. The support bundle uses one package-owned route evidence page
+and marks a continuation as `source-limit`; operational inventory follows every
+page.
 
 Delivered in the fourth step (4a-i, ordinary non-HA mode; VM-HA and enforced
 routing are the second part, 4a-ii, below): explicitly opted-in cross-project
@@ -15866,8 +15883,10 @@ mode, and aligned requirements, design, README and changelog.
 
 #### Implementation Evidence
 
-Stages 1 to 4 are delivered. `src/nebius_vpngw/nebius/` (`vpc`, `policy`, `errors`,
-`quotas`) holds one gateway-network resolver, `VpcObservation` and `Scope`.
+The shared package now covers VPC topology and the remaining service families,
+SDK authentication/lifetime, mutation submission and operation recovery.
+`src/nebius_vpngw/nebius/` holds one gateway-network resolver, `VpcObservation`
+and `Scope`, with typed service groups exposed by `NebiusClient`.
 Ordinary discovery, VM-HA target selection and verification, the HA table
 inventory, `list-routes-local`, provisioning inventory and the support bundle read
 the VPC through it. Cross-project opt-in uses one route table per managed subnet
