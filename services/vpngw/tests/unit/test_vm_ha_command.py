@@ -6914,6 +6914,42 @@ def test_release_record_update_records_only_proven_versions():
     assert _vm_ha_release_record_update(artifact, "gw-9", "node-9", "c" * 64) == {}
 
 
+@pytest.mark.parametrize("fault", [None, "missing", "malformed", "version", "wheel", "operation"])
+def test_completed_activation_reuses_only_exact_proven_release_record(fault):
+    from types import SimpleNamespace
+
+    from nebius_vpngw.cli import _vm_ha_release_record_update
+    from nebius_vpngw.deploy.rolling_upgrade import release_record
+
+    artifact = SimpleNamespace(
+        sha256="b" * 64,
+        dependency_plans=(("gw-0", SimpleNamespace(manifest={"version": "0.8.1"})),),
+    )
+    raw = release_record(
+        version="0.8.0" if fault == "version" else "0.8.1",
+        wheel_sha256="a" * 64 if fault == "wheel" else artifact.sha256,
+        operation_id="d" * 64 if fault == "operation" else "c" * 64,
+        verified_at="2026-01-01T00:00:00+00:00",
+    )
+    bindings = (
+        {}
+        if fault == "missing"
+        else {"runtime-release-record:node-0": "invalid" if fault == "malformed" else raw}
+    )
+    if fault:
+        with pytest.raises(ValueError):
+            _vm_ha_release_record_update(
+                artifact, "gw-0", "node-0", "c" * 64, completed_bindings=bindings
+            )
+    else:
+        assert (
+            _vm_ha_release_record_update(
+                artifact, "gw-0", "node-0", "c" * 64, completed_bindings=bindings
+            )
+            == bindings
+        )
+
+
 def test_rolling_plan_admission_requires_settled_active_pair_and_older_releases():
     from types import SimpleNamespace
 

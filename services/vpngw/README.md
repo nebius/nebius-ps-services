@@ -3427,6 +3427,11 @@ command and binds its continuation to the original preparation before effects;
 interruption resumes that same authority. Reconcile Security Group attachment
 changes before starting peer preparation.
 
+Continuation reactivates and freshly verifies both members while preserving their
+original verified-release receipts. An interrupted continuation resumes only the
+activation work still unfinished in that command; successful preparation alone
+does not establish that continuation activation completed.
+
 ```bash
 nebius-vpngw apply \
   --local-config-file <private-vm-ha.config.yaml> \

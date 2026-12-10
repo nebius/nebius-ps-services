@@ -5768,23 +5768,43 @@ def _vm_ha_release_record_update(
     hostname: str,
     node_id: str,
     operation_id: str,
+    *,
+    completed_bindings: t.Mapping[str, str] | None = None,
 ) -> dict[str, str]:
-    """One member's verified-release binding, written after its install verifies."""
+    """Publish a verified release, retaining exact completed-activation history."""
 
     from datetime import datetime, timezone
 
-    from .deploy.rolling_upgrade import release_record, release_record_key
+    from .deploy.rolling_upgrade import release_record, release_record_key, validate_release_record
 
     package = dict(artifact.dependency_plans or ()).get(hostname)
     manifest = getattr(package, "manifest", None)
     version = manifest.get("version") if isinstance(manifest, dict) else None
+    key = release_record_key(node_id)
     if not isinstance(version, str) or not version:
+        if completed_bindings is not None and key in completed_bindings:
+            raise ValueError("Completed activation requires a proven package version")
         # Record only proven identity: an activation without a per-member
         # package manifest leaves no record and the plan keeps reporting the
         # transaction-start manifests intent instead of a fabricated version.
         return {}
+    if completed_bindings is not None:
+        raw = completed_bindings.get(key)
+        if raw is None:
+            raise ValueError("Completed activation has no verified release record")
+        recorded = validate_release_record(raw)
+        if any(
+            recorded[field] != expected
+            for field, expected in (
+                ("version", version),
+                ("wheel_sha256", artifact.sha256),
+                ("operation_id", operation_id),
+            )
+        ):
+            raise ValueError("Completed activation release identity changed")
+        return {key: raw}
     return {
-        release_record_key(node_id): release_record(
+        key: release_record(
             version=version,
             wheel_sha256=artifact.sha256,
             verified_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -13597,16 +13617,37 @@ def _activate_bound_vm_ha(
                 activation_effect = f"activate-{receipt.node_id}"
                 transaction = lifecycle_journal.state.transaction
                 if (
-                    (resuming_activation or rolling_tail_pending)
+                    (
+                        rolling_tail_pending
+                        or (
+                            resuming_activation
+                            and activation_recovery is not None
+                            and activation_recovery.verified(activation_effect)
+                        )
+                    )
                     and transaction is not None
                     and activation_effect in transaction.completed_effects
                 ):
-                    # A completed activation is immutable history on a resume,
-                    # including the rolling coordinated tail, which re-enters
-                    # this loop with resuming_activation False: re-completing
-                    # it would submit a freshly timestamped verified-release
-                    # record against the recorded one and wedge the rerun.
+                    # Preparation also completed these lifecycle effects.
+                    # Resume skips only this command's verified activation;
+                    # the rolling coordinated tail has its own completion owner.
                     continue
+                # A prepared peer-rotation continuation stopped both writers
+                # and must reactivate them. Validate its already completed
+                # release identity before dispatch, then retain the original
+                # receipt only after this activation freshly verifies.
+                retained_release = (
+                    _vm_ha_release_record_update(
+                        approved_agent_artifact,
+                        inst_cfg.hostname,
+                        receipt.node_id,
+                        operation_id,
+                        completed_bindings=dict(transaction.resource_bindings),
+                    )
+                    if transaction is not None
+                    and activation_effect in transaction.completed_effects
+                    else None
+                )
                 lifecycle_journal.begin(activation_effect)
                 activation_kwargs: dict[str, t.Any] = {
                     "agent_artifact": approved_agent_artifact,
@@ -13647,7 +13688,9 @@ def _activate_bound_vm_ha(
                 )
                 lifecycle_journal.complete(
                     activation_effect,
-                    resource_updates=_vm_ha_release_record_update(
+                    resource_updates=retained_release
+                    if retained_release is not None
+                    else _vm_ha_release_record_update(
                         approved_agent_artifact,
                         inst_cfg.hostname,
                         receipt.node_id,

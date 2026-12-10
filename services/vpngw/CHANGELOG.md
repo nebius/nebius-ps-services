@@ -11,6 +11,9 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Complete peer-rotation continuation without changing the verified-release
+  receipts recorded during preparation. Freshly activate both members and use
+  the current command's verified progress to resume interrupted activation.
 - Verify BGP tunnel selection immediately after activation and again on a
   later controller pass, avoiding an unnecessary scheduled wait while preserving
   the original deadline, exact authority checks, and normal-policy restoration.

@@ -5158,6 +5158,8 @@ def test_vm_ha_post_compute_refresh_rebinds_exact_current_members() -> None:
         (None, "prepare", (("gcp", "static"),), False),
         (None, "retained-prepare", (("gcp", "static"),), False),
         (None, "retained-prepare", (("gcp", "bgp"),), False),
+        (None, "retained-prepare-activation-failure", (("gcp", "static"),), False),
+        (None, "retained-prepare-activation-failure", (("gcp", "bgp"),), False),
         *[
             (None, "retained-prepare-" + boundary, (("gcp", mode),), False)
             for boundary in (
@@ -5710,6 +5712,12 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
             deadline=None,
             serialize_activation=False,
         ) -> None:
+            if (
+                final_transition_fault == "retained-prepare-activation-failure"
+                and invocation[0] == 3
+                and inst_cfg.vm_ha_node.role.value == "active"
+            ):
+                raise RuntimeError("injected continuation activation failure")
             if activation_recovery is not None:
                 from nebius_vpngw.deploy.activation_driver import activate
 
@@ -6106,6 +6114,8 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
         # preplanned identities required by the real parallel coordinator; real
         # key resolution and package contents have separate owner tests.
         artifact = kwargs["artifact"]
+        if (final_transition_fault or "").startswith("retained-prepare"):
+            return prepare_stopped(**kwargs)
         kwargs["artifact"] = SimpleNamespace(
             **{
                 **vars(artifact),
@@ -6142,6 +6152,48 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
         )
 
     monkeypatch.setattr("nebius_vpngw.deploy.stopped_upgrade.verify", stopped_readback)
+
+    if (final_transition_fault or "").startswith("retained-prepare"):
+        import datetime
+
+        from nebius_vpngw.deploy.vm_ha_package import VMHAPackagePlan
+
+        class ReleaseClock(datetime.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2026, 1, 1, 0, 0, invocation[0], tzinfo=tz)
+
+        monkeypatch.setattr(datetime, "datetime", ReleaseClock)
+
+        def proven_package_plans(artifact, **_kwargs):
+            artifact.dependency_plans = tuple(
+                (
+                    instance.hostname,
+                    VMHAPackagePlan(
+                        f"203.0.113.{10 + instance.instance_index}",
+                        instance,
+                        None,
+                        {"wheel_sha256": artifact.sha256, "version": "0.8.1"},
+                        {},
+                        [],
+                        ["install"],
+                        f"compute-{instance.instance_index}",
+                        None,
+                    ),
+                )
+                for instance in (active, passive)
+            )
+            return artifact
+
+        monkeypatch.setattr(
+            "nebius_vpngw.cli._plan_vm_ha_package_dependencies", proven_package_plans
+        )
+        # Guest package recovery has separate owner tests; preserve this
+        # fixture's package-effect seam while exercising real release receipts,
+        # lifecycle completion, command handoff and activation recovery.
+        monkeypatch.setattr(
+            "nebius_vpngw.deploy.package_recovery.prepare", lambda _recovery, **kw: kw["effect"]()
+        )
 
     def preview_with_prior_reservation(args, *, successor=True):
         def successor_packages(artifact, **options):
@@ -6489,6 +6541,18 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
             )
             assert checkpoint.status is VMHALifecycleStatus.ACTIVATING
             assert "heartbeat-upgrade-artifact" in dict(checkpoint.transaction.resource_bindings)
+            release_records = {
+                key: value
+                for key, value in checkpoint.transaction.resource_bindings
+                if key.startswith("runtime-release-record:")
+            }
+            assert set(release_records) == {
+                "runtime-release-record:node-a",
+                "runtime-release-record:node-b",
+            }
+            assert {json.loads(raw)["verified_at"] for raw in release_records.values()} == {
+                "2026-01-01T00:00:02+00:00"
+            }
             parent = CommandJournal("project-test", "gateway")
             prepared_command = parent.snapshot()
             assert prepared_command is not None
@@ -6534,7 +6598,12 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
                 assert parent.path.read_bytes() == command_bytes
             assert store.path.read_bytes() == lifecycle_bytes
             assert observed[boundary:] == []
-            continuation_fault = final_transition_fault != "retained-prepare" and not receipt_fault
+            activation_fault = final_transition_fault == "retained-prepare-activation-failure"
+            continuation_fault = (
+                final_transition_fault != "retained-prepare"
+                and not receipt_fault
+                and not activation_fault
+            )
             if continuation_fault:
                 if final_transition_fault.endswith("-parent"):
                     with patch(
@@ -6564,7 +6633,38 @@ def test_vm_ha_apply_delivers_nebius_credentials_passive_first_and_never_activat
                 assert observed[boundary:] == []
                 execution = parent.pending()["execution_id"]
             continued = CliRunner().invoke(app, apply_args)
+            if activation_fault:
+                assert continued.exit_code != 0
+                failed_state = store.read(
+                    expected_project_id="project-test", expected_gateway_name="gateway"
+                )
+                assert failed_state.status is VMHALifecycleStatus.ACTIVATING
+                assert {
+                    key: value
+                    for key, value in failed_state.transaction.resource_bindings
+                    if key.startswith("runtime-release-record:")
+                } == release_records
+                assert [role for phase, role, _ in observed[boundary:] if phase == "activate"] == [
+                    "passive"
+                ]
+                assert not any(phase == "clear" for phase, _, _ in observed[boundary:])
+                assert parent.snapshot()["transaction"]["phase"] != "complete"
+                invocation[0] = 4
+                boundary = len(observed)
+                continued = CliRunner().invoke(app, apply_args)
             assert continued.exit_code == 0, (continued.stdout, continued.exception)
+            expected_activations = ["active"] if activation_fault else ["passive", "active"]
+            assert [
+                role for phase, role, _ in observed[boundary:] if phase == "activate"
+            ] == expected_activations
+            continued_state = store.read(
+                expected_project_id="project-test", expected_gateway_name="gateway"
+            )
+            assert {
+                key: value
+                for key, value in continued_state.transaction.resource_bindings
+                if key.startswith("runtime-release-record:")
+            } == release_records
             assert parent.snapshot()["transaction"]["phase"] == "complete"
             assert parent.snapshot()["transaction"]["execution_id"] != prepared_execution
             if continuation_fault:
