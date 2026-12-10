@@ -239,6 +239,18 @@ def test_private_result_is_detached_redacted_unsigned_and_nonserializable():
     with pytest.raises(dataclasses.FrozenInstanceError):
         result.desired_generation = 2
     assert result.base_commit_sha == record["desired_revision"]["commit_sha"]
+    change = owner._CurrentConfigurationChangeCandidate(
+        result, b"{}", digest(b"{}"), digest(compiled.payload_bytes)
+    )
+    assert change.base is result and change.intent_bytes == b"{}"
+    assert change.qualified_for_runtime is False
+    assert repr(change) == "<CurrentConfigurationChangeCandidate redacted>"
+    with pytest.raises(TypeError):
+        pickle.dumps(change)
+    with pytest.raises(TypeError):
+        json.dumps(change)
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        change.candidate_digest = "e" * 64
 
 
 @pytest.mark.parametrize("bounded", [False, True])

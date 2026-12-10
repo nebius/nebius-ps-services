@@ -39,6 +39,9 @@ other projects and deployment settings; later review and publication require the
 own current checks.
 Private admission bounds identity and authorization SQL before any lock wait and
 restores connection settings when returning the pooled connection.
+The [complete private intent check](docs/development/current-configuration-intent.md)
+also binds repository, environment, commit and release pins, rejects changes to
+non-native context and derives exact intent/rendered digests before draft storage.
 
 The pure [denial planner](docs/development/installation-denial-reconciliation.md)
 reconciles exact supplied journal history with a closed destination snapshot.

@@ -12,6 +12,9 @@ The operation composes the existing current project admission, retained
 and pure compiler. It handles native integration profiles, repository bindings
 and artifact destinations through their existing closed kind discriminator.
 The separate caller-payload compiler remains a historical integrity operation.
+For full request pins and unchanged non-native selection context, use the private
+[complete intent operation](current-configuration-intent.md). This native-review
+operation alone deliberately consumes only the native revision selection.
 
 ## Current authority and retained base
 

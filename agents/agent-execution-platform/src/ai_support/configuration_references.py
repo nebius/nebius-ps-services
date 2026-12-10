@@ -61,30 +61,20 @@ def _index(rows, field):
     return result
 
 
-def _check_configuration_references(
-    *,
-    profile_bytes: bytes,
-    raw_manifest: bytes,
-    raw_registry: bytes,
-    schema_snapshot,
-    expected_environment_id: str,
-) -> ConfigurationReferences:
-    """Check bytes already authenticated by the owning verification facade.
+def _registry_correspondence(*, profile, manifest, raw_registry, schema):
+    """Check a retained registry's exact byte and declaration joins, without I/O.
 
-    The private schema snapshot is captured by that owner, never a public override.
-    This helper alone proves no authentication and performs no I/O.
+    Callers own authentication and the parsed profile/manifest schema checks.
+    The returned declarations establish neither role qualification nor authority.
     """
-    for value in (profile_bytes, raw_manifest, raw_registry):
-        if type(value) is not bytes or not 0 < len(value) <= _LIMIT:
-            raise ValueError("configuration_references_bytes")
+    if type(raw_registry) is not bytes or not 0 < len(raw_registry) <= _LIMIT:
+        raise ValueError("configuration_references_bytes")
     try:
-        profile = strict_json(profile_bytes)
-        manifest = strict_json(raw_manifest)
         registry = strict_json(raw_registry)
         if canonical_json(registry) != raw_registry:
             raise ValueError
         Draft202012Validator(
-            {**schema_snapshot[0], "$ref": "#/$defs/RegistryBundle"},
+            {**schema, "$ref": "#/$defs/RegistryBundle"},
             format_checker=FormatChecker(),
         ).validate(registry)
     except (ValueError, TypeError, RecursionError, UnicodeError, ValidationError):
@@ -118,6 +108,33 @@ def _check_configuration_references(
     )
     if registry["digest"] != inner or profile["spec"]["policy_bundle_digest"] != inner:
         raise ValueError("configuration_references_digest")
+    return registry, carrier, registry_digest, inner
+
+
+def _check_configuration_references(
+    *,
+    profile_bytes: bytes,
+    raw_manifest: bytes,
+    raw_registry: bytes,
+    schema_snapshot,
+    expected_environment_id: str,
+) -> ConfigurationReferences:
+    """Check bytes already authenticated by the owning verification facade.
+
+    The private schema snapshot is captured by that owner, never a public override.
+    This helper alone proves no authentication and performs no I/O.
+    """
+    for value in (profile_bytes, raw_manifest, raw_registry):
+        if type(value) is not bytes or not 0 < len(value) <= _LIMIT:
+            raise ValueError("configuration_references_bytes")
+    try:
+        profile = strict_json(profile_bytes)
+        manifest = strict_json(raw_manifest)
+    except (ValueError, TypeError, RecursionError, UnicodeError):
+        raise ValueError("configuration_references_registry") from None
+    registry, carrier, registry_digest, inner = _registry_correspondence(
+        profile=profile, manifest=manifest, raw_registry=raw_registry, schema=schema_snapshot[0]
+    )
 
     _workload_identity_declarations(profile["spec"], expected_environment_id)
     _select_workload_identities(profile["spec"], registry, expected_environment_id)

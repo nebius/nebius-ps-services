@@ -100,6 +100,19 @@ Validation performs schema, release signature/artifact, dependency, policy, enti
 Draft candidates and their operation/review metadata use the `configuration_drafts`
 classification in [the inventory](../information-boundaries.json). They remain
 unactivated PostgreSQL records; only reviewed private Git advances desired state.
+
+The private current-base native-only compilation prerequisite accepts the complete
+ConfigurationChangeCreate but treats its non-native arrays as immutable global
+context: exact ordered payload integration profiles, complete authenticated
+RegistryBundle roles, and payload services filtered by CapabilityServiceBinding's
+existing kind enum. Duplicate identities, changed context and unrepresentable
+empty-role bases refuse. Excluded services stay untouched. Exact equality grants
+no project ownership, disclosure permission or role qualification and does not
+implement the general editable-section projection. Bind every request pin to the
+locked original-owned desired import and compute both digests from exact canonical
+intent/rendered bytes. This operation remains private, unsigned and nonpersistent;
+its detached observation cannot authorize subsequent storage or publication.
+
 Submit-review publishes a validated nonsecret declarative projection to a private
 operation branch under `desired_settings`, without copying draft envelopes or
 runtime receipts. That proposal cannot activate authority before review, protected

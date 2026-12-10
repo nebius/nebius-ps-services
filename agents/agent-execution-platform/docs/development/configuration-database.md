@@ -3,7 +3,8 @@
 `deployment_control.configuration_database.original_configuration_database` is a
 private context owner for one actual connection to an original installation's
 application database. It exposes fixed `observe()`, `observe_budget_accounting()`,
-`compile_current_native_review()` and `import_configuration()` operations and cleanup.
+`compile_current_native_review()`, `compile_current_configuration_change()` and
+`import_configuration()` operations and cleanup.
 Observation grants no permission; the separate
 [desired import](configuration-import.md) authenticates its own inputs and stores
 inert desired state without spending, enrollment, activation or runtime authority.
@@ -12,6 +13,8 @@ cross-environment verification charges without establishing current allocation.
 The [current native review compiler](current-native-review.md) locks an expected
 desired head and reads exact native draft history after current project admission.
 Its complete payload remains within private operator custody.
+The [complete intent operation](current-configuration-intent.md) additionally
+checks exact request pins and immutable non-native context before deriving digests.
 
 ## Original inputs and connection ownership
 

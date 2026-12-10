@@ -18252,7 +18252,7 @@
         "source": "docs/design.md"
       },
       "FEAT-011": {
-        "definition_sha256": "0df02b1d967ceb81c39de4d663535eb2df51b4c89c66c88732450a5584e48b3d",
+        "definition_sha256": "667411ba8a53c5d765c54ffd1e8f21113c7cf182a6d556074980c80732cf6d78",
         "first_packages": [],
         "locator": "#feat-011-corporate-sso-administrator-guide",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18260,7 +18260,7 @@
         "source": "docs/design.md"
       },
       "FEAT-012": {
-        "definition_sha256": "074885ea90d598ada70a4c14db98f9dceaadd01826cbad6ebd4e2248df1999a3",
+        "definition_sha256": "89e476ae399a30b80c3cc6c48ea6f0abdc5ed03e6edd36184f4b65bf6aedfbd4",
         "first_packages": [],
         "locator": "#feat-012-git-repositories-builds-and-artifact-publication",
         "original_definition_relation": "no-retained-direct-definition",
@@ -99195,10 +99195,10 @@
       ],
       "role": "behavior-contract",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "eac06b18c3d3a37a2a0caa3cbc489cb1fedbd61f05644cfc22f498d9f2a45b70",
+      "sha256": "148907ebbf60ec7f26a78a54408481ec1d96a377d8199c649176980006354fab",
       "slices": [],
-      "unit_count": 69,
-      "unit_manifest_sha256": "559f59aea4b001fc433ed04e7c8110fe61e90a5dfc9e6b8e5ef7bb27c0342695"
+      "unit_count": 71,
+      "unit_manifest_sha256": "382c73a12fad6642e6e09ebc1e3fe7ed21cfcf25eb67befc0fe85d5aa55aacea"
     },
     "docs/contracts/behavior/channels-and-public-api.md": {
       "authority": "current",
@@ -118229,7 +118229,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "e616b94b554cd2c19695ed638d6f8bcd418ec4f0c95741835fd42d893abf6528",
+      "sha256": "5ff052b77139138cb6f005d7c3596188061df9adba13cc82a9409391985513c4",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118241,8 +118241,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3338,
-      "unit_manifest_sha256": "2de4feaa57894bd55814e92964cea73c8c691a89828badad5d123753601efab9"
+      "unit_count": 3347,
+      "unit_manifest_sha256": "c4fa1a4e17be2766eeff002c130cb916fc5cffa880b75acddffe7c2ec27aeac7"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -118994,13 +118994,13 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "2a373fc51e737b46b49052f89794872b7b82dfb27bc4a10ac42f4618ff39d6b7",
+      "sha256": "10c6c725a23e0ccd62c4f2adf6f43f5ccc39766cdfe013cf203ed5b5ebe9f243",
       "slices": [
         "SLICE-024",
         "SLICE-172"
       ],
       "unit_count": 12,
-      "unit_manifest_sha256": "f4e9909871ce7404c5df66e341a96687bd8e11444382a56272008924e5b47c80"
+      "unit_manifest_sha256": "661cdf602bd05090082f79a421be7312a29aa026a1ce52ea55447a50afa5984e"
     },
     "docs/development/configuration-evidence-retention.md": {
       "authority": "mixed",
@@ -119451,6 +119451,32 @@
       "unit_count": 14,
       "unit_manifest_sha256": "4346719045e8ab33bd73a8a7733a3bd5cd456e811c152d16ae3101a39a89bb98"
     },
+    "docs/development/current-configuration-intent.md": {
+      "authority": "mixed",
+      "binding": "frozen",
+      "criteria": [],
+      "features": [
+        "FEAT-012"
+      ],
+      "gaps": [
+        "unit-22c211ff3a5024b5"
+      ],
+      "packages": [
+        "W-01"
+      ],
+      "rationale": "Private original-owned complete native-only intent validation component; protected draft persistence, generic editing, provider qualification, publication, activation and whole-slice acceptance remain open.",
+      "requirements": [
+        "REQ-012"
+      ],
+      "role": "implementation-operations-evidence",
+      "semantic_status": "mapped-at-unit-scope",
+      "sha256": "e7fc09f4acd450cd6694686f2911026637f358e1e3d4fd3dfcf60e79e9a03660",
+      "slices": [
+        "SLICE-016"
+      ],
+      "unit_count": 14,
+      "unit_manifest_sha256": "b6230c685cb359aa3ce8d34057e20cda441310b448f8c0514611f6dedbe7fd63"
+    },
     "docs/development/current-native-review.md": {
       "authority": "mixed",
       "binding": "frozen",
@@ -119470,12 +119496,12 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "4e0fc765963b7d3d5510caaedb64a9c78d4cd07b0c07254d187afc9869890e18",
+      "sha256": "fa16ded94fe5816a14728ef7b64f5a884932a15b8a0e278d54ee45ace5a0624f",
       "slices": [
         "SLICE-016"
       ],
       "unit_count": 16,
-      "unit_manifest_sha256": "a62e0720573120b408f3eb9d4e5dc7b56f99735faa09779cc95b0a9f291668f7"
+      "unit_manifest_sha256": "c9d0603dbdfd859923607c279ceb387c0f87bfeadcf72393b2415f7337721f4f"
     },
     "docs/development/current-status.md": {
       "authority": "mixed",
@@ -119508,10 +119534,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "88147db82d595d479f462dc4b15c8d0c9091ecd4ae1fa26985378ad2ca30a72e",
+      "sha256": "210e936f9f15e10161aca2e7b63ff9cc2c66d104ed99e8c758339c6aa6a79033",
       "slices": [],
-      "unit_count": 189,
-      "unit_manifest_sha256": "6438f25b3994609f2182a12ad0e56fb4b62623f7a349e2a42667d2561ad48e3d"
+      "unit_count": 191,
+      "unit_manifest_sha256": "a5880bc9b5d5c77ac48db3a634773550df3d138ad90279ed1bf226478498d492"
     },
     "docs/development/custom-access-roles.md": {
       "authority": "mixed",
@@ -123363,8 +123389,8 @@
       "readiness": 23,
       "requirements": 46
     },
-    "documents": 645,
-    "frozen_structural_units": 738010,
+    "documents": 646,
+    "frozen_structural_units": 738037,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -123387,7 +123413,7 @@
       "historical-planning-projection": 1,
       "historical-preview-validation": 2,
       "historical-provenance-index": 1,
-      "implementation-operations-evidence": 151,
+      "implementation-operations-evidence": 152,
       "machine-contract": 22,
       "mixed-provider-profile": 1,
       "navigation": 2,
@@ -123402,8 +123428,8 @@
       "synthetic-contract-fixtures": 27,
       "system-architecture": 1
     },
-    "unit_routed_documents": 184,
-    "unit_routed_structural_units": 119606,
+    "unit_routed_documents": 185,
+    "unit_routed_structural_units": 119620,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -362468,7 +362494,7 @@
           "gap": "unit-75d166379a2fbde2",
           "gates": [],
           "packages": [],
-          "rationale": "Private original connection supports distinct observations, authenticated inert desired import and current-base native review; complete candidate remains private.",
+          "rationale": "Private original connection supports observations, authenticated desired import, native review and complete native-only configuration intent; results remain private.",
           "requirements": [
             "REQ-017",
             "REQ-020",
@@ -362698,7 +362724,7 @@
           "selector": "#cleanup-and-evidence/block-3"
         }
       ],
-      "source_sha256": "2a373fc51e737b46b49052f89794872b7b82dfb27bc4a10ac42f4618ff39d6b7"
+      "source_sha256": "10c6c725a23e0ccd62c4f2adf6f43f5ccc39766cdfe013cf203ed5b5ebe9f243"
     },
     "docs/development/configuration-evidence-retention.md": {
       "routes": [
@@ -367337,6 +367363,275 @@
       ],
       "source_sha256": "54402dd4f1286b14b7c40127bdbba63283c16e503fb65e8a7961005a659f967c"
     },
+    "docs/development/current-configuration-intent.md": {
+      "routes": [
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Guide heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#complete-intent-for-private-native-compilation/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Fixed private complete-intent operation reuses current-base original custody and admission.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#complete-intent-for-private-native-compilation/block-2"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Immutable context heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#exact-immutable-context/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Only native revision selection may change.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#exact-immutable-context/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Exact retained sources for all three immutable global selection arrays.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#exact-immutable-context/block-3"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Full-record ordered equality, duplicate and empty-role refusal establish no disclosure or project ownership authority.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#exact-immutable-context/block-4"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Exact pins and bounded retained inputs with shared narrow registry and manifest correspondence.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#exact-immutable-context/block-5"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Private result boundary heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#result-and-boundaries/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Frozen private observation introduction.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#result-and-boundaries/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Canonical intent and rendered payload digests plus retained base identity.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#result-and-boundaries/block-3"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Redacted and nonserializable result provides neither persistence nor continuing authority.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#result-and-boundaries/block-4"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Verification heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#verification/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Declared unit and genuine-original trials with complete role context before signing; runtime qualification remains separately evidenced.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#verification/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "future-work",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Protected persistence, CAS, generic editing, signing, qualification, publication, activation and full-slice acceptance remain separate.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#verification/block-3"
+        }
+      ],
+      "source_sha256": "e7fc09f4acd450cd6694686f2911026637f358e1e3d4fd3dfcf60e79e9a03660"
+    },
     "docs/development/current-native-review.md": {
       "routes": [
         {
@@ -367389,7 +367684,7 @@
           "gap": "unit-22c211ff3a5024b5",
           "gates": [],
           "packages": [],
-          "rationale": "Compose current project admission, retained desired import and exact three-kind historical revision compilation.",
+          "rationale": "Native-selection-only compiler shares current-base lifecycle with distinct complete-intent checks; immutable non-native context is validated only by the full-intent path.",
           "requirements": [
             "REQ-012"
           ],
@@ -367644,7 +367939,7 @@
           "selector": "#verification-and-remaining-work/block-3"
         }
       ],
-      "source_sha256": "4e0fc765963b7d3d5510caaedb64a9c78d4cd07b0c07254d187afc9869890e18"
+      "source_sha256": "fa16ded94fe5816a14728ef7b64f5a884932a15b8a0e278d54ee45ace5a0624f"
     },
     "docs/development/custom-access-roles.md": {
       "routes": [

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Check complete private native-only configuration-change intent against the
+  locked current base. Bind exact project/repository/environment/commit/release
+  pins, preserve every non-native context field and derive canonical intent and
+  rendered-payload digests. Reuse authenticated registry correspondence and
+  original custody; draft persistence and generic editing remain unavailable.
+
 - Compile private native review candidates from the original installation's
   retained desired configuration and exact project draft revisions. Check current
   management grants, expected generation, retained scope and recovery identity,

@@ -5,6 +5,28 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
+## Complete private native configuration intent — 2026-12-09
+
+The [complete intent compiler](current-configuration-intent.md) adds exact current
+project/repository/environment/commit/release pins and immutable non-native context
+to the existing original-owned native transformation. It derives complete intent
+and rendered-payload digests without exposing global configuration or persisting
+drafts. Matched source/installed evidence covers 488 cases:
+450 unit checks, 23 authenticated database/API regressions and 15 actual
+original-installation/import trials, including five complete-intent cases.
+An initial fixture-catalog size failure is retained in both runs. After a bounded
+test-only loader correction, that case passes in both environments; unaffected
+passing cases are retained. Each test pair has matching cases, phases, frozen
+inputs and dependency versions, with unchanged product package bytes across the
+replay. This does not claim one global test-input snapshot. Independent audits
+verify exact resource cleanup and temporary secret-file absence.
+Tests preserve unrelated configuration and durable state,
+reject each pin/context substitution, and exercise current grant loss, stale
+generation, real head waits and joined cancellation. Role/model/policy setup
+occurs before original signing and remains an explicitly unqualified fixture.
+Protected draft persistence, generic editing, provider qualification and full
+feature/slice acceptance remain separate work.
+
 ## Current desired base for native review — 2026-12-09
 
 The private [current native review compiler](current-native-review.md) derives its

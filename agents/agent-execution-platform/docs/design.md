@@ -2869,7 +2869,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-011 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=23 -->
+<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=25 -->
 ### FEAT-012: Git repositories, builds, and artifact publication
 
 #### Requirements Covered
@@ -3739,6 +3739,94 @@ faults are separate from product transitions; earlier failed trials are retained
 Current applicability, provider qualification, enrollment, approval, signing,
 activation, publication, runtime composition and full GRA-01/SLICE016 acceptance
 remain open.
+
+#### Complete intent for private current-base native compilation
+
+Before persisting ConfigurationChange drafts, add a fixed private
+compile_current_configuration_change operation to the existing original database
+owner. It accepts the genuine Domain/Request, exact tenant/project, expected
+desired generation and canonical bounded ConfigurationChangeCreate bytes. Keep
+one shared current-review refresh, bounded admission, original transaction,
+desired-head lock, recovery/import binding, history reader and cancellation
+lifecycle. A detached prior candidate, caller connection or callback cannot
+authorize this operation. Preserve both management grants even for empty native
+selection and final current-authority/owner checks through transaction exit.
+
+This is a strict native-only transformation for trusted private callers already
+holding the complete base. The required integration_profiles, role_bindings and
+service_bindings arrays are immutable global context on this path, not a project
+editable projection. Compare complete records and array order exactly against
+the retained payload's integration profiles, authenticated RegistryBundle.roles,
+and payload services whose kind is allowed by the existing
+CapabilityServiceBinding schema. That schema excludes gitlab. Reject duplicate
+identities in both supplied and retained families, reordering, omissions, added
+records and changed fields. Keep excluded services and all unrelated sections
+unchanged. Empty retained roles are unrepresentable under CapabilitySelection's
+existing minimum and refuse; never fabricate a role or silently default a field.
+Unchanged equality confers no ownership, disclosure grant or role qualification.
+The general project/environment editable-section projection remains separate.
+
+Compare the request's application project, environment, configuration repository,
+source commit and release-manifest digest to the actual original-owned scope and
+locked current import before compilation. Reuse the existing retained transport
+and predecode limits for newly consumed manifest/registry bytes. Their canonical
+decoded bytes are each at most one MiB. Match the manifest digest to the retained
+import. Extract and reuse the existing narrow registry correspondence check:
+one first-party HTTPS blob policy:aep-policy carrier binds the complete registry;
+the recomputed inner digest excluding digest/signature_ref matches both its
+declaration and the payload policy_bundle_digest. This consumes authenticated
+retained originals; it does not repeat external signature verification or qualify
+core roles. No network operation occurs while database locks are held.
+
+Reuse the three-kind pure native compiler for selected immutable revisions.
+Compute candidate_digest over the full canonical ConfigurationChangeCreate and
+configuration_digest over the complete final rendered payload bytes. Return a
+frozen private redacted nonserializable observation with both byte strings and
+digests plus observed deployment/scope, desired generation, head revision,
+import receipt and base identities. Runtime qualification remains false. Return
+only after successful outer exit; later persistence requires its own held
+transaction/current checks and cannot consume this observation as permission.
+Expose no public endpoint, serializer, mismatch detail, log payload or new store.
+
+Select this bounded prerequisite over ignoring required intent sections,
+inventing a project inverse projection or introducing another public schema.
+It reuses the fixed deterministic stack and existing lock owner. PostgreSQL 18
+[row-lock lifetime](https://www.postgresql.org/docs/18/explicit-locking.html)
+supports the held-base observation; a completed observation is not continuing
+authority. Generic editing, persistence/idempotency, review/signing, provider
+qualification, activation and full GRA-01/SLICE016 acceptance remain open.
+
+Verify canonical/schema/size bounds, exact unchanged context, duplicate/order and
+empty-role refusals, every pin and registry/manifest correspondence, and server
+digest derivation. Genuine-original trials must create coherent nonempty role
+declarations before signing, then exercise product installation, login/project,
+native draft history, signed import and compilation on one database. Separate
+fixture role setup from product transitions. Check unchanged durable state and
+unrelated payload, current-authority/staleness/head waits and cancellation
+custody, retaining existing current-review/reference regressions. Compare source
+and ordinary installed package cases, frozen dependencies/inputs/origins and
+independently observed owned-resource cleanup before claiming implementation.
+
+Matched source and ordinary-installed evidence covers 488 cases: 450 unit
+cases, 23 authenticated database/API regressions and 15 genuine original
+installation/import cases. The originals include five complete-intent cases and
+ten current-native regressions. Initial source and installed trials each retained
+one test-fixture failure: a 1.3 MB local catalog exceeded its loader's default
+one-MiB limit before the final hostile request reached the product. The sole
+correction gives that fixture read an explicit two-MiB bound; the production
+parser limit remains unchanged. Both corrected executions of that case pass.
+Passing unaffected cases and both earlier failed trials remain retained.
+
+Each source/installed test pair has matching ordered cases, phases, frozen inputs
+and dependency versions. Application and deployment package bytes remain unchanged
+across the fixture-only replay; the explicit generated application commit-line
+difference between source and installed packages is checked separately. This is
+incremental evidence, not a claim of one global test-input snapshot. Independent
+audits confirm exact resource and temporary secret-file absence. Role/model/policy
+declarations precede signing and remain unqualified fixtures. The operation is a
+private unsigned observation without persistence. Protected draft storage,
+generic editing, provider qualification, review/signing, publication, activation
+and full feature/slice acceptance remain open.
 
 <!-- /FEATURE: FEAT-012 -->
 

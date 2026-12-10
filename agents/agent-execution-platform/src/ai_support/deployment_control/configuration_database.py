@@ -262,6 +262,32 @@ class _ConfigurationDatabase:
 
         return await self._invoke(operation)
 
+    async def compile_current_configuration_change(
+        self,
+        *,
+        domain,
+        request,
+        tenant_id,
+        application_project_id,
+        expected_desired_generation,
+        raw_configuration_change,
+    ):
+        """Observe private native-only intent; no public draft or persistence grant."""
+        from ai_support.native_profiles.current_review import _compile_change
+
+        async def operation():
+            return await _compile_change(
+                self,
+                domain=domain,
+                request=request,
+                tenant_id=tenant_id,
+                application_project_id=application_project_id,
+                expected_desired_generation=expected_desired_generation,
+                raw_configuration_change=raw_configuration_change,
+            )
+
+        return await self._invoke(operation)
+
     async def import_configuration(
         self,
         *,

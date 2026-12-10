@@ -33,6 +33,7 @@ from ai_support.deployment_control.configuration_publication import _head, _impo
 from ai_support.deployment_control.installation_database_io import validate_payload
 from ai_support.domain import Domain, fail
 
+from .change_intent import _change_selection, _check_change_context
 from .review_compilation import _read_revision
 from .review_evidence import _Admission
 
@@ -60,6 +61,23 @@ class _CurrentNativeReviewCandidate:
         raise TypeError("Private native review candidates cannot be serialized")
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class _CurrentConfigurationChangeCandidate:
+    """Exact private native-only intent observation, never persistence authority."""
+
+    base: _CurrentNativeReviewCandidate
+    intent_bytes: bytes
+    candidate_digest: str
+    configuration_digest: str
+    qualified_for_runtime: bool = field(default=False, init=False)
+
+    def __repr__(self):
+        return "<CurrentConfigurationChangeCandidate redacted>"
+
+    def __reduce_ex__(self, protocol):
+        raise TypeError("Private configuration change candidates cannot be serialized")
+
+
 def _decode(encoded):
     require(type(encoded) is str and 0 < len(encoded) <= 4 * ((MAX_BYTES + 2) // 3))
     try:
@@ -71,9 +89,8 @@ def _decode(encoded):
     return raw
 
 
-def _retained_base(imported, loader, *, deployment, environment, generation, recovery):
-    """Validate consumed retained originals without executing signature or provider I/O."""
-    require(type(imported) is CanonicalRecord and type(loader) is PublicationLoaderInputs)
+def _transport(loader):
+    require(type(loader) is PublicationLoaderInputs)
     raw = loader.transport_bytes
     require(type(raw) is bytes and 0 < len(raw) <= _TRANSPORT_BYTES)
     transport = strict_json(raw, max_bytes=_TRANSPORT_BYTES)
@@ -82,6 +99,13 @@ def _retained_base(imported, loader, *, deployment, environment, generation, rec
     closed(transport["bytes"], LOADER_BYTES)
     closed(transport["public"], LOADER_PUBLIC)
     require(type(transport["artifacts"]) is dict and len(transport["artifacts"]) <= 120)
+    return transport
+
+
+def _retained_base(imported, loader, *, deployment, environment, generation, recovery):
+    """Validate consumed retained originals without executing signature or provider I/O."""
+    require(type(imported) is CanonicalRecord)
+    transport = _transport(loader)
     public = transport["public"]
     record = imported.record
     require(
@@ -137,17 +161,65 @@ async def _compile(
     expected_desired_generation,
     raw_capability_selection,
 ):
+    return await _compile_current(
+        owner,
+        domain=domain,
+        request=request,
+        tenant_id=tenant_id,
+        application_project_id=application_project_id,
+        expected_desired_generation=expected_desired_generation,
+        raw_capability_selection=raw_capability_selection,
+    )
+
+
+async def _compile_change(
+    owner,
+    *,
+    domain,
+    request,
+    tenant_id,
+    application_project_id,
+    expected_desired_generation,
+    raw_configuration_change,
+):
+    return await _compile_current(
+        owner,
+        domain=domain,
+        request=request,
+        tenant_id=tenant_id,
+        application_project_id=application_project_id,
+        expected_desired_generation=expected_desired_generation,
+        raw_configuration_change=raw_configuration_change,
+    )
+
+
+async def _compile_current(
+    owner,
+    *,
+    domain,
+    request,
+    tenant_id,
+    application_project_id,
+    expected_desired_generation,
+    raw_capability_selection=None,
+    raw_configuration_change=None,
+):
     owner._local()
     require(type(domain) is Domain and isinstance(request, Request))
     generation = integer(expected_desired_generation)
-    require(
-        type(raw_capability_selection) is bytes and 0 < len(raw_capability_selection) <= MAX_BYTES
-    )
+    require((raw_capability_selection is None) != (raw_configuration_change is None))
     original = validate_payload(strict_json(owner._lineage.payload_raw))
     identity = original["origin"]["identity"]
     deployment, environment = identity["deployment_id"], identity["environment_id"]
     scope = _scope(tenant_id, application_project_id, environment)
     schema = copy.deepcopy(domain.registry.schema)
+    if raw_configuration_change is not None:
+        raw_capability_selection = _change_selection(
+            raw_configuration_change, scope=scope, schema=schema
+        )
+    require(
+        type(raw_capability_selection) is bytes and 0 < len(raw_capability_selection) <= MAX_BYTES
+    )
     selected = _select_native_revisions(raw_capability_selection, scope=scope, schema=schema)
     require(original["binding"] == domain.pool.binding)
 
@@ -191,6 +263,18 @@ async def _compile(
                     generation=generation,
                     recovery=recovery[0],
                 )
+                if raw_configuration_change is not None:
+                    transport = _transport(loader)
+                    _check_change_context(
+                        raw_configuration_change,
+                        raw_payload=payload,
+                        raw_manifest=_decode(transport["bytes"]["raw_manifest"]),
+                        raw_registry=_decode(transport["bytes"]["raw_registry"]),
+                        desired_revision=desired,
+                        release_manifest_digest=imported.record["release_manifest_digest"],
+                        scope=scope,
+                        schema=schema,
+                    )
                 admission.check(connection)
                 owner._local()
                 revisions, used = [], 0
@@ -222,6 +306,13 @@ async def _compile(
                     desired["commit_sha"],
                     candidate,
                 )
+                if raw_configuration_change is not None:
+                    result = _CurrentConfigurationChangeCandidate(
+                        result,
+                        raw_configuration_change,
+                        digest(raw_configuration_change),
+                        digest(candidate.payload_bytes),
+                    )
             admission.check(connection)
             owner._local()
         owner._local()

@@ -10,7 +10,10 @@ import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 
 from ai_support import configuration_artifacts as owner
-from ai_support.configuration_references import _check_configuration_references
+from ai_support.configuration_references import (
+    _check_configuration_references,
+    _registry_correspondence,
+)
 from ai_support.contracts import canonical_json
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -217,6 +220,25 @@ def test_exact_immutable_private_observations(inputs):
     assert "registry-v2" not in repr(result)
     with pytest.raises(dataclasses.FrozenInstanceError):
         result.registry_artifact_id = "changed"
+
+
+def test_registry_correspondence_does_not_resolve_unrelated_model_references():
+    profile, registry, manifest = documents()
+    profile["spec"]["model_profiles"][0]["wire_contract_id"] = "unresolved-wire"
+    before = copy.deepcopy((profile, registry, manifest))
+    observed, carrier, outer, inner = _registry_correspondence(
+        profile=profile,
+        manifest=manifest,
+        raw_registry=canonical_json(registry),
+        schema=owner._schemas()[0],
+    )
+    assert observed == registry
+    assert carrier == manifest["artifacts"][-1]
+    assert outer == sha(canonical_json(registry))
+    assert inner == registry["digest"] == profile["spec"]["policy_bundle_digest"]
+    assert (profile, registry, manifest) == before
+    with pytest.raises(ValueError, match="^configuration_references_wire$"):
+        _check_configuration_references(**arguments(profile, registry, manifest))
 
 
 @pytest.mark.parametrize(
