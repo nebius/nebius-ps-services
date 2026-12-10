@@ -63,7 +63,12 @@ class VerifyTests(unittest.TestCase):
             ("PASS", "NOT_RUN", "UNCHANGED"),
         )
         self.assertEqual(summary["schema"], "implement-test/source-verification-v1")
-        self.assertTrue(any("8 tests" in row["detail"] for row in summary["stages"]))
+        suites = {row["name"]: row for row in summary["stages"]
+                  if row["name"] in verifier.TEST_SCRIPTS}
+        self.assertEqual(set(suites), set(verifier.TEST_SCRIPTS))
+        for row in suites.values():
+            self.assertEqual(row["status"], "PASS")
+            self.assertRegex(row["detail"], r"^[1-9]\d* tests; 0 failures; 0 errors; 0 skips$")
         self.assertEqual(
             before,
             sorted(str(p.relative_to(self.source)) for p in self.source.rglob("*")),

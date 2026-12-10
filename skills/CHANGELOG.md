@@ -4,6 +4,9 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Include the private heartbeat reference in the ordinary Implement verifier's
+  declared source closure so isolated checks inspect all required documents.
+
 - Align commit contract checks with project-scoped Implement isolation and make
   hook classifier fixtures independent of CI interpreter ownership and modes.
   Keep unsafe interpreter rejection covered without weakening runtime guards.

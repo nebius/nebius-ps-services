@@ -29,6 +29,7 @@ SOURCE_FILES = (
     "implement/agents/openai.yaml",
     "implement/references/implementation-loop.md",
     "implement/references/checkpoint-handoff.md",
+    "implement/references/dispatch-heartbeat.md",
     "implement/references/worktree-cleanup.md",
     "implement/scripts/checkpoint.py",
     "implement/scripts/test_checkpoint.py",
