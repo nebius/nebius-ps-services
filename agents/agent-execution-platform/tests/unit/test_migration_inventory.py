@@ -40,7 +40,7 @@ def test_rejects_ambiguous_or_unsupported_inventory(fault):
     elif fault == "domain":
         value["domain"] = "knowledge_db"
     elif fault == "target":
-        value["target_version"] = 60
+        value["target_version"] = 61
     elif fault == "bool":
         unit["version"] = True
     elif fault == "missing":
@@ -65,11 +65,11 @@ def test_rejects_ambiguous_or_unsupported_inventory(fault):
 
 def test_immutable_description_and_no_sql_import():
     inventory = application_inventory()
-    assert tuple(u.version for u in inventory) == tuple(range(1, 60))
+    assert tuple(u.version for u in inventory) == tuple(range(1, 61))
     assert inventory[0].entrypoint == "ai_support.db.foundation_migration:migrate_foundation"
     assert (
         inventory[-1].entrypoint
-        == "ai_support.artifact_destinations.migration:migrate_artifact_destinations"
+        == "ai_support.native_profiles.change_migration:migrate_configuration_changes"
     )
     with pytest.raises(FrozenInstanceError):
         inventory[0].version = 4

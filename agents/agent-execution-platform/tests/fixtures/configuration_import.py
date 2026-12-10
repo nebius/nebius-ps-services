@@ -24,8 +24,9 @@ from ai_support.deployment_control.configuration_inputs import (
 from ai_support.deployment_control.coordination import _PREFIX, _STABLE, _name_for
 
 
-def original_inputs(trial):
-    original = trial.journal.original
+def original_inputs(trial, *, original=None, review_inputs=None):
+    original = trial.journal.original if original is None else original
+    review_inputs = trial.journal.review_inputs if review_inputs is None else review_inputs
     assembly = {key: getattr(original, key) for key in LOADER_BYTES + LOADER_PUBLIC}
     for key in ("configuration_trust_policy", "release_trust_policy", "release_signature"):
         assembly[key] = strict_json(assembly[key])
@@ -39,8 +40,8 @@ def original_inputs(trial):
         del assembly[key]
     assembly["cosign_executable"] = trial.journal.verifier.cosign_path
     review = {
-        field.name: getattr(trial.journal.review_inputs, field.name)
-        for field in fields(trial.journal.review_inputs)
+        field.name: getattr(review_inputs, field.name)
+        for field in fields(review_inputs)
         if field.name != "review_evidence_id"
     }
     review["raw_manifest"] = original.raw_manifest
@@ -63,6 +64,7 @@ class ImportPeer:
         self.target = journal.target
         self.original = original_inputs(trial)
         self.operation_id = "desired-import-" + uuid.uuid4().hex
+        self.expected_prior_generation = None
         original = journal.original
         profile = strict_json(original.raw_payload)
         profile["spec"]["configuration_digest"] = digest(original.raw_payload)
@@ -144,6 +146,35 @@ class ImportPeer:
 
         monkeypatch.setattr(self.target, "serve_extension", serve)
 
+    def successor(self, trial):
+        """Advance declared source inputs; product import must advance SQL state."""
+        previous = strict_json(self.original.assembly_inputs["raw_revision"])
+        original, review = trial.journal.review.successor_source(
+            trial.journal.git,
+            generation=previous["generation"] + 1,
+            prior_commit_sha=previous["commit_sha"],
+        )
+        self.original = original_inputs(trial, original=original, review_inputs=review)
+        profile = strict_json(original.raw_payload)
+        profile["spec"]["configuration_digest"] = digest(original.raw_payload)
+        profile["spec"]["release_manifest_digest"] = digest(original.raw_manifest)
+        self.expected_prior_generation = previous["generation"]
+        self.operation_id = "desired-import-" + uuid.uuid4().hex
+        self.intent = {
+            **self.intent,
+            "operation_id": self.operation_id,
+            "attempt_id": "attempt-" + uuid.uuid4().hex,
+            "configuration_manifest_sha256": digest(original.raw_revision),
+            "configuration_sha256": digest(original.raw_payload),
+            "profile_sha256": digest(canonical_json(profile)),
+        }
+        namespace = self.server.objects["/api/v1/namespaces/" + self.target.runtime.namespace]
+        annotations = namespace["metadata"]["annotations"]
+        assert all(
+            annotations[_PREFIX + key.replace("_", "-")] == self.intent[key] for key in _STABLE
+        )
+        return self
+
     def intent_file(self, directory, **changes):
         value = {**self.intent, **changes}
         value["expires_at"] = (datetime.now(UTC) + timedelta(seconds=50)).strftime(
@@ -162,7 +193,7 @@ class ImportPeer:
             "evidence_artifact_id": self.intent["operation_id"] + "-evidence",
             "original": self.original,
             "model_profile_id": self.model_profile_id,
-            "expected_prior_generation": None,
+            "expected_prior_generation": self.expected_prior_generation,
             "coordination_owner": coordinator,
             **changes,
         }

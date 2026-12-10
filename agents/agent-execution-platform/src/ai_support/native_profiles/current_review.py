@@ -193,6 +193,97 @@ async def _compile_change(
     )
 
 
+def _compile_locked(
+    owner,
+    connection,
+    *,
+    admission,
+    identity,
+    deployment,
+    environment,
+    scope,
+    schema,
+    generation,
+    head,
+    selected,
+    raw_capability_selection,
+    raw_configuration_change,
+):
+    """Compile on the original transaction while its desired-head lock is held."""
+    require(head is not None and head["desired_generation"] == generation)
+    revision = integer(head["revision"])
+    recovery = connection.execute(
+        "SELECT recovery_generation FROM aep.local_platforms "
+        "WHERE deployment_id=%s AND environment_id=%s",
+        (deployment, environment),
+    ).fetchone()
+    require(
+        recovery is not None
+        and recovery[0] == identity["recovery_generation"]
+        and head["recovery_generation"] == recovery[0]
+    )
+    imported, loader = _import(connection, deployment, environment, generation)
+    payload, desired = _retained_base(
+        imported,
+        loader,
+        deployment=deployment,
+        environment=environment,
+        generation=generation,
+        recovery=recovery[0],
+    )
+    if raw_configuration_change is not None:
+        transport = _transport(loader)
+        _check_change_context(
+            raw_configuration_change,
+            raw_payload=payload,
+            raw_manifest=_decode(transport["bytes"]["raw_manifest"]),
+            raw_registry=_decode(transport["bytes"]["raw_registry"]),
+            desired_revision=desired,
+            release_manifest_digest=imported.record["release_manifest_digest"],
+            scope=scope,
+            schema=schema,
+        )
+    admission.check(connection)
+    owner._local()
+    revisions, used = [], 0
+    for binding in selected:
+        observed = _read_revision(connection, binding)
+        admission.check(connection)
+        owner._local()
+        if observed is None:
+            fail(404)
+        used += len(observed.configuration_bytes)
+        require(used <= MAX_BYTES)
+        revisions.append(observed)
+    candidate = _compile_native_resource_reviews(
+        raw_payload=payload,
+        raw_selection=raw_capability_selection,
+        scope=scope,
+        revisions=tuple(revisions),
+        schema=schema,
+    )
+    admission.check(connection)
+    owner._local()
+    result = _CurrentNativeReviewCandidate(
+        deployment,
+        scope,
+        generation,
+        revision,
+        imported.digest,
+        desired["configuration_digest"],
+        desired["commit_sha"],
+        candidate,
+    )
+    if raw_configuration_change is not None:
+        result = _CurrentConfigurationChangeCandidate(
+            result,
+            raw_configuration_change,
+            digest(raw_configuration_change),
+            digest(candidate.payload_bytes),
+        )
+    return result
+
+
 async def _compile_current(
     owner,
     *,
@@ -242,77 +333,21 @@ async def _compile_current(
                 head = _head(connection, deployment, environment, lock=True)
                 admission.check(connection)
                 owner._local()
-                require(head is not None and head["desired_generation"] == generation)
-                revision = integer(head["revision"])
-                recovery = connection.execute(
-                    "SELECT recovery_generation FROM aep.local_platforms "
-                    "WHERE deployment_id=%s AND environment_id=%s",
-                    (deployment, environment),
-                ).fetchone()
-                require(
-                    recovery is not None
-                    and recovery[0] == identity["recovery_generation"]
-                    and head["recovery_generation"] == recovery[0]
-                )
-                imported, loader = _import(connection, deployment, environment, generation)
-                payload, desired = _retained_base(
-                    imported,
-                    loader,
+                result = _compile_locked(
+                    owner,
+                    connection,
+                    admission=admission,
+                    identity=identity,
                     deployment=deployment,
                     environment=environment,
-                    generation=generation,
-                    recovery=recovery[0],
-                )
-                if raw_configuration_change is not None:
-                    transport = _transport(loader)
-                    _check_change_context(
-                        raw_configuration_change,
-                        raw_payload=payload,
-                        raw_manifest=_decode(transport["bytes"]["raw_manifest"]),
-                        raw_registry=_decode(transport["bytes"]["raw_registry"]),
-                        desired_revision=desired,
-                        release_manifest_digest=imported.record["release_manifest_digest"],
-                        scope=scope,
-                        schema=schema,
-                    )
-                admission.check(connection)
-                owner._local()
-                revisions, used = [], 0
-                for binding in selected:
-                    observed = _read_revision(connection, binding)
-                    admission.check(connection)
-                    owner._local()
-                    if observed is None:
-                        fail(404)
-                    used += len(observed.configuration_bytes)
-                    require(used <= MAX_BYTES)
-                    revisions.append(observed)
-                candidate = _compile_native_resource_reviews(
-                    raw_payload=payload,
-                    raw_selection=raw_capability_selection,
                     scope=scope,
-                    revisions=tuple(revisions),
                     schema=schema,
+                    generation=generation,
+                    head=head,
+                    selected=selected,
+                    raw_capability_selection=raw_capability_selection,
+                    raw_configuration_change=raw_configuration_change,
                 )
-                admission.check(connection)
-                owner._local()
-                result = _CurrentNativeReviewCandidate(
-                    deployment,
-                    scope,
-                    generation,
-                    revision,
-                    imported.digest,
-                    desired["configuration_digest"],
-                    desired["commit_sha"],
-                    candidate,
-                )
-                if raw_configuration_change is not None:
-                    result = _CurrentConfigurationChangeCandidate(
-                        result,
-                        raw_configuration_change,
-                        digest(raw_configuration_change),
-                        digest(candidate.payload_bytes),
-                    )
             admission.check(connection)
             owner._local()
         owner._local()

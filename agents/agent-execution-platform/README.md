@@ -42,6 +42,11 @@ restores connection settings when returning the pooled connection.
 The [complete private intent check](docs/development/current-configuration-intent.md)
 also binds repository, environment, commit and release pins, rejects changes to
 non-native context and derives exact intent/rendered digests before draft storage.
+The [private configuration draft owner](docs/development/configuration-change-drafts.md)
+combines those checks with protected immutable revisions, exact retry/CAS and
+current-authorized historical reads in one original transaction. See
+[current status](docs/development/current-status.md) for qualification evidence;
+public draft APIs and activation remain unavailable.
 
 The pure [denial planner](docs/development/installation-denial-reconciliation.md)
 reconciles exact supplied journal history with a closed destination snapshot.

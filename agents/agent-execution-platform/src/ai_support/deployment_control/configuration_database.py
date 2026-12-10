@@ -288,6 +288,92 @@ class _ConfigurationDatabase:
 
         return await self._invoke(operation)
 
+    async def create_configuration_change_draft(
+        self,
+        *,
+        domain,
+        request,
+        tenant_id,
+        application_project_id,
+        expected_desired_generation,
+        raw_configuration_change,
+        retry_key,
+    ):
+        """Compile and retain a private native-only draft under current original custody."""
+        from ai_support.native_profiles.change_drafts import CREATE, _save
+
+        async def operation():
+            return await _save(
+                self,
+                domain=domain,
+                request=request,
+                tenant_id=tenant_id,
+                application_project_id=application_project_id,
+                expected_desired_generation=expected_desired_generation,
+                raw_command=raw_configuration_change,
+                retry_key=retry_key,
+                operation=CREATE,
+            )
+
+        return await self._invoke(operation)
+
+    async def revise_configuration_change_draft(
+        self,
+        *,
+        domain,
+        request,
+        tenant_id,
+        application_project_id,
+        expected_desired_generation,
+        change_id,
+        raw_configuration_change_update,
+        retry_key,
+    ):
+        """Append an exact-CAS draft revision in the original current-base transaction."""
+        from ai_support.native_profiles.change_drafts import REVISE, _save
+
+        async def operation():
+            return await _save(
+                self,
+                domain=domain,
+                request=request,
+                tenant_id=tenant_id,
+                application_project_id=application_project_id,
+                expected_desired_generation=expected_desired_generation,
+                change_id=change_id,
+                raw_command=raw_configuration_change_update,
+                retry_key=retry_key,
+                operation=REVISE,
+            )
+
+        return await self._invoke(operation)
+
+    async def read_configuration_change_draft(
+        self,
+        *,
+        domain,
+        request,
+        tenant_id,
+        application_project_id,
+        change_id,
+        revision=None,
+    ):
+        """Read one protected historical/current draft under current project authority."""
+        from ai_support.native_profiles.change_drafts import _read
+
+        async def operation():
+            return await _read(
+                self,
+                domain=domain,
+                request=request,
+                tenant_id=tenant_id,
+                application_project_id=application_project_id,
+                change_id=change_id,
+                revision=revision,
+            )
+
+        return await self._invoke(operation)
+
     async def import_configuration(
         self,
         *,

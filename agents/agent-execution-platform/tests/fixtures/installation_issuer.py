@@ -27,7 +27,7 @@ from tests.fixtures.reviewed_installation_originals import (
 )
 from tests.integration.backend.test_credential_connections import observe_owned
 from tests.integration.test_installation_intent import Fixture as NativeGit
-from tests.unit.test_configuration_review_evidence import FINAL, ROOT, SUB, B, H, M, R
+from tests.unit.test_configuration_review_evidence import FINAL, ROOT, SUB, B, H, M, P, R, git_blob
 
 from ai_support.contracts import canonical_json
 
@@ -110,7 +110,7 @@ class IssuerGit(NativeGit):
             .decode()
         )
 
-    def reviewed_source(self, files, directory):
+    def reviewed_source(self, files, directory, *, advance_inventory=True):
         """Build R -> (B,H) -> M; real merge-base(B,H)=R, with H/M source parity."""
         args = ("--git-dir=" + str(self.repo),)
         parts = directory.split("/")
@@ -132,6 +132,9 @@ class IssuerGit(NativeGit):
             .decode()
         )
         root_commit = self.original
+        inventory_before = self.head() if not advance_inventory else None
+        if not advance_inventory:
+            assert self.inventory_ref != "refs/heads/main"
         empty = self.command(*args, "rev-parse", root_commit + "^{tree}").strip().decode()
 
         def commit(selected_tree, parents, message):
@@ -146,8 +149,10 @@ class IssuerGit(NativeGit):
         head = commit(tree, [root_commit], b"synthetic reviewed configuration\n")
         merged = commit(tree, [base, head], b"synthetic reviewed merge\n")
         self.command(*args, "update-ref", "refs/heads/main", merged, root_commit)
-        if self.inventory_ref != "refs/heads/main":
+        if advance_inventory and self.inventory_ref != "refs/heads/main":
             self.command(*args, "update-ref", self.inventory_ref, merged)
+        if not advance_inventory:
+            assert self.head() == inventory_before
         assert self.command(*args, "merge-base", base, head).strip().decode() == root_commit
         assert self.command(*args, "rev-parse", merged + "^1").strip().decode() == base
         assert self.command(*args, "rev-parse", merged + "^2").strip().decode() == head
@@ -161,11 +166,72 @@ class IssuerGit(NativeGit):
 class IssuerReview(ReviewedOriginals):
     def bind_actual_source(self, git):
         """Protocol snapshots describe independently inspected actual Git objects."""
+        self.source_template = copy.deepcopy(self.data)
         mapping = git.reviewed_source(self.files, self.arguments["application_directory"])
         self.data = _map_git_ids(self.data, mapping)
         self.original = resign_revision(self.original, commit_sha=mapping[M])
         self.source_ids = mapping
         return mapping[M]
+
+    def successor_source(self, git, *, generation, prior_commit_sha):
+        """Declare a fresh source review while preserving installation inputs.
+
+        The installation inventory ref and signed originals remain retained.
+        Use an already-open original owner across this source transition; never
+        restore old provider snapshots to imitate reopening original custody.
+        """
+        assert type(generation) is int and generation > 1
+        assert git.original == prior_commit_sha
+        payload = json.loads(self.original.raw_payload)
+        payload["spec"]["retention"]["case_days"] += generation - 1
+        raw_payload = canonical_json(payload)
+        assert raw_payload != self.original.raw_payload
+        files = tuple(
+            (name, raw_payload if name == "application.yaml" else raw) for name, raw in self.files
+        )
+        mapping = git.reviewed_source(
+            files, self.arguments["application_directory"], advance_inventory=False
+        )
+        assert mapping[R] == prior_commit_sha
+        assert (
+            git.command("--git-dir=" + str(git.repo), "merge-base", prior_commit_sha, mapping[M])
+            .strip()
+            .decode()
+            == prior_commit_sha
+        )
+        template = copy.deepcopy(self.source_template)
+        rows = []
+        for name, raw in files:
+            blob = git_blob(raw)
+            rows.append({"path": name, "mode": "100644", "type": "blob", "sha": blob})
+            template[P + "/git/blobs/" + blob] = raw
+        template[P + "/git/trees/" + FINAL]["tree"] = rows
+        data = _map_git_ids(template, mapping)
+        request_id = str(generation + 2)
+        previous_path, current_path = P + "/pulls/3", P + "/pulls/" + request_id
+        data = {key.replace(previous_path, current_path): value for key, value in data.items()}
+        data[current_path]["number"] = int(request_id)
+        data[P + "/compare/" + prior_commit_sha + "..." + mapping[M]] = {
+            "base_commit": {"sha": prior_commit_sha},
+            "merge_base_commit": {"sha": prior_commit_sha},
+            "status": "ahead",
+        }
+        self.data = data
+        review_id = "desired-successor-review-" + str(generation)
+        original = resign_revision(
+            replace(self.original, raw_payload=raw_payload),
+            configuration_digest=digest(raw_payload),
+            generation=generation,
+            commit_sha=mapping[M],
+            review_evidence_id=review_id,
+        )
+        review = replace(
+            self.review_inputs(),
+            review_evidence_id=review_id,
+            review_request_id=request_id,
+            prior_desired_commit_sha=prior_commit_sha,
+        )
+        return original, review
 
 
 class IssuerFixture:

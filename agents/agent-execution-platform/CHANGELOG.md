@@ -2,11 +2,18 @@
 
 ## [Unreleased]
 
+- Add private original-owned native configuration draft creation, exact-CAS
+  revisions and protected historical/current reads. Compile and persist in one
+  current-authority transaction, retain safe exact retries across later desired
+  imports, and distinguish precommit rollback from postcommit response loss.
+  M60 and fresh-schema postconditions 10 protect immutable full-context history;
+  public APIs, generic editing, review and activation remain unavailable.
+
 - Check complete private native-only configuration-change intent against the
   locked current base. Bind exact project/repository/environment/commit/release
   pins, preserve every non-native context field and derive canonical intent and
   rendered-payload digests. Reuse authenticated registry correspondence and
-  original custody; draft persistence and generic editing remain unavailable.
+  original custody; this observation alone grants no persistence authority.
 
 - Compile private native review candidates from the original installation's
   retained desired configuration and exact project draft revisions. Check current

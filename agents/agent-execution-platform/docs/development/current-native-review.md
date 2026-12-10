@@ -66,6 +66,9 @@ and pickle serialization, and fixes runtime qualification false. It contains the
 observed head revision, desired generation, import receipt digest, base payload
 digest and source commit beside the unsigned native candidate. Another import
 can advance the head after lock release; these values convey no continuing grant.
+The [private configuration draft owner](configuration-change-drafts.md) shares the
+transaction-local compiler while retaining current authority through persistence;
+it does not accept this detached result as write authority.
 
 The complete payload can contain other projects and deployment settings. It stays
 inside the trusted private operator workflow and has no HTTP response, generic

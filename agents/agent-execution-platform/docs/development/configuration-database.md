@@ -3,8 +3,9 @@
 `deployment_control.configuration_database.original_configuration_database` is a
 private context owner for one actual connection to an original installation's
 application database. It exposes fixed `observe()`, `observe_budget_accounting()`,
-`compile_current_native_review()`, `compile_current_configuration_change()` and
-`import_configuration()` operations and cleanup.
+`compile_current_native_review()`, `compile_current_configuration_change()`,
+`create_configuration_change_draft()`, `revise_configuration_change_draft()`,
+`read_configuration_change_draft()` and `import_configuration()` operations and cleanup.
 Observation grants no permission; the separate
 [desired import](configuration-import.md) authenticates its own inputs and stores
 inert desired state without spending, enrollment, activation or runtime authority.
@@ -15,6 +16,10 @@ desired head and reads exact native draft history after current project admissio
 Its complete payload remains within private operator custody.
 The [complete intent operation](current-configuration-intent.md) additionally
 checks exact request pins and immutable non-native context before deriving digests.
+The [private draft operations](configuration-change-drafts.md) compile and persist
+under that same current authority, with protected immutable revisions and safe
+exact retries. Historical reads retain current authorization and custody without
+requiring the historical desired base to remain current.
 
 ## Original inputs and connection ownership
 
@@ -49,11 +54,15 @@ replace these transaction-local checks.
 
 Operations use normal transactions because row-locking SELECTs cannot run inside
 a read-only transaction. Observation changes no persistent rows; import writes
-its receipt and desired head atomically. Their locks can affect other operations,
+its receipt and desired head atomically. Draft commands atomically write protected
+history/head, a safe receipt and audit/outbox events. After the custody prologue,
+their lock order is receipt, desired head, draft head. Their locks can affect other operations,
 so observation is not non-intervening for contention or timing criteria. Local protected inputs and deadlines are
 rechecked after waits and before transaction exit; external refresh never runs
 under these SQL locks. The owner lifetime is at most 60 seconds after original
 authentication, bounded further by original custody and current target expiry.
+Precommit failures roll back writes. A failure after COMMIT can leave a complete
+draft result durable; exact retained retry resolves a lost response.
 
 ## Cleanup and evidence
 

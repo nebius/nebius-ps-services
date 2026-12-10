@@ -18252,7 +18252,7 @@
         "source": "docs/design.md"
       },
       "FEAT-011": {
-        "definition_sha256": "667411ba8a53c5d765c54ffd1e8f21113c7cf182a6d556074980c80732cf6d78",
+        "definition_sha256": "7b70e3f76814436e2e4cfa5402a2a049a244af16f8dfe3b0e10f3b888351beee",
         "first_packages": [],
         "locator": "#feat-011-corporate-sso-administrator-guide",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18260,7 +18260,7 @@
         "source": "docs/design.md"
       },
       "FEAT-012": {
-        "definition_sha256": "89e476ae399a30b80c3cc6c48ea6f0abdc5ed03e6edd36184f4b65bf6aedfbd4",
+        "definition_sha256": "ee2ce401d629700f9235f01b9feaff64352df1c566d364f5c61e1aa32800ad46",
         "first_packages": [],
         "locator": "#feat-012-git-repositories-builds-and-artifact-publication",
         "original_definition_relation": "no-retained-direct-definition",
@@ -99195,10 +99195,10 @@
       ],
       "role": "behavior-contract",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "148907ebbf60ec7f26a78a54408481ec1d96a377d8199c649176980006354fab",
+      "sha256": "3aa20d34448fc890a90a57039004b84b45107757e4d036c81219606448bb6987",
       "slices": [],
-      "unit_count": 71,
-      "unit_manifest_sha256": "382c73a12fad6642e6e09ebc1e3fe7ed21cfcf25eb67befc0fe85d5aa55aacea"
+      "unit_count": 72,
+      "unit_manifest_sha256": "343f9fa4bba404479e80feb6c6ca799642850028682e1eb5716455e8b6ce18f4"
     },
     "docs/contracts/behavior/channels-and-public-api.md": {
       "authority": "current",
@@ -118229,7 +118229,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "5ff052b77139138cb6f005d7c3596188061df9adba13cc82a9409391985513c4",
+      "sha256": "42ab5d70d16b92ce9cc29db17f46db37d64728d048039fbf3fe4fba2698c8aa6",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118241,8 +118241,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3347,
-      "unit_manifest_sha256": "c4fa1a4e17be2766eeff002c130cb916fc5cffa880b75acddffe7c2ec27aeac7"
+      "unit_count": 3358,
+      "unit_manifest_sha256": "cd0bb6e44cd3d18b8c15d105ec4e1075fffbb74cbcb0c2f54dc15b2096b0de77"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -118968,6 +118968,32 @@
       "unit_count": 13,
       "unit_manifest_sha256": "254e70ee22b223d3277966b2d79fcc891173665f7373aad33aa31d62a5850bd2"
     },
+    "docs/development/configuration-change-drafts.md": {
+      "authority": "mixed",
+      "binding": "frozen",
+      "criteria": [],
+      "features": [
+        "FEAT-012"
+      ],
+      "gaps": [
+        "unit-22c211ff3a5024b5"
+      ],
+      "packages": [
+        "W-01"
+      ],
+      "rationale": "Private original-owned complete native configuration draft persistence, revision CAS and exact replay/read component with bounded local qualification; public APIs, generic editing, provider/core-role qualification, publication, activation and whole-slice acceptance remain open.",
+      "requirements": [
+        "REQ-012"
+      ],
+      "role": "implementation-operations-evidence",
+      "semantic_status": "mapped-at-unit-scope",
+      "sha256": "74e0eb4fd5e7dd7f7b4855cdcb77397733774a66d42b19f1e6ffc16168a0ce47",
+      "slices": [
+        "SLICE-016"
+      ],
+      "unit_count": 17,
+      "unit_manifest_sha256": "8c72172d3ac8b414a669be683b1508cbc902c4bcf8f10980e36797aea18daba5"
+    },
     "docs/development/configuration-database.md": {
       "authority": "mixed",
       "binding": "frozen",
@@ -118994,13 +119020,13 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "10c6c725a23e0ccd62c4f2adf6f43f5ccc39766cdfe013cf203ed5b5ebe9f243",
+      "sha256": "df78488262786819dff54d132a6ce101043005ecbc0616a3500e1cb0a3deb391",
       "slices": [
         "SLICE-024",
         "SLICE-172"
       ],
       "unit_count": 12,
-      "unit_manifest_sha256": "661cdf602bd05090082f79a421be7312a29aa026a1ce52ea55447a50afa5984e"
+      "unit_manifest_sha256": "0b5eb31ec4517af3ab1d184b183f4f751c23b9d9e82167b9eb103130e0e1eeb8"
     },
     "docs/development/configuration-evidence-retention.md": {
       "authority": "mixed",
@@ -119464,18 +119490,18 @@
       "packages": [
         "W-01"
       ],
-      "rationale": "Private original-owned complete native-only intent validation component; protected draft persistence, generic editing, provider qualification, publication, activation and whole-slice acceptance remain open.",
+      "rationale": "Private original-owned complete native-only intent validation component; protected draft persistence and private retry/CAS have separate component qualification, while public APIs, generic editing, provider/core-role qualification, publication, activation and whole-slice acceptance remain open.",
       "requirements": [
         "REQ-012"
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "e7fc09f4acd450cd6694686f2911026637f358e1e3d4fd3dfcf60e79e9a03660",
+      "sha256": "ccedd9c839990911c6cb94a9ccf98b8f12226156cc69f1e5e85e2fd1d5a68c48",
       "slices": [
         "SLICE-016"
       ],
       "unit_count": 14,
-      "unit_manifest_sha256": "b6230c685cb359aa3ce8d34057e20cda441310b448f8c0514611f6dedbe7fd63"
+      "unit_manifest_sha256": "a427744817e52257b3c7a8f61bf651dd1077870e3362763ae2d9829ca4c57801"
     },
     "docs/development/current-native-review.md": {
       "authority": "mixed",
@@ -119496,12 +119522,12 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "fa16ded94fe5816a14728ef7b64f5a884932a15b8a0e278d54ee45ace5a0624f",
+      "sha256": "76156fea2b86009614714dc4c5e1ded9ff7e99145b970e9362eb6919e0591ff0",
       "slices": [
         "SLICE-016"
       ],
       "unit_count": 16,
-      "unit_manifest_sha256": "c9d0603dbdfd859923607c279ceb387c0f87bfeadcf72393b2415f7337721f4f"
+      "unit_manifest_sha256": "2859642cd91717b51748a0960b6e5c1876a787aa2b9ce54b2acdc3720dd15aac"
     },
     "docs/development/current-status.md": {
       "authority": "mixed",
@@ -119534,10 +119560,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "210e936f9f15e10161aca2e7b63ff9cc2c66d104ed99e8c758339c6aa6a79033",
+      "sha256": "5c7c49a63bdf39e8e942f532ca59c258c9082d448b47d7d001b53ea92d528732",
       "slices": [],
-      "unit_count": 191,
-      "unit_manifest_sha256": "a5880bc9b5d5c77ac48db3a634773550df3d138ad90279ed1bf226478498d492"
+      "unit_count": 194,
+      "unit_manifest_sha256": "3f2ec5803ae24ac9bc3f8e6a3fcadce9dfa7320b0151243336f9e5ffc289f6cf"
     },
     "docs/development/custom-access-roles.md": {
       "authority": "mixed",
@@ -123389,8 +123415,8 @@
       "readiness": 23,
       "requirements": 46
     },
-    "documents": 646,
-    "frozen_structural_units": 738037,
+    "documents": 647,
+    "frozen_structural_units": 738069,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -123413,7 +123439,7 @@
       "historical-planning-projection": 1,
       "historical-preview-validation": 2,
       "historical-provenance-index": 1,
-      "implementation-operations-evidence": 152,
+      "implementation-operations-evidence": 153,
       "machine-contract": 22,
       "mixed-provider-profile": 1,
       "navigation": 2,
@@ -123428,8 +123454,8 @@
       "synthetic-contract-fixtures": 27,
       "system-architecture": 1
     },
-    "unit_routed_documents": 185,
-    "unit_routed_structural_units": 119620,
+    "unit_routed_documents": 186,
+    "unit_routed_structural_units": 119637,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -362455,6 +362481,335 @@
       ],
       "source_sha256": "afdbdfe93b18d9082960ff629f97d183f64c30be0c7a8e1d7b78ef743b457537"
     },
+    "docs/development/configuration-change-drafts.md": {
+      "routes": [
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Private draft operation guide heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#private-native-configuration-drafts/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Three fixed private operations owned by original configuration custody.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#private-native-configuration-drafts/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Create, revise and exact historical/head read have distinct private operation contracts.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#private-native-configuration-drafts/block-3"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Actual Domain/Request, current project grants, original scope, desired generation and explicit retry key admission.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#private-native-configuration-drafts/block-4"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current compilation and protected storage heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#current-compilation-and-protected-storage/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Complete intent is recompiled against locked current desired import within the committing original transaction.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#current-compilation-and-protected-storage/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Ordered receipt/desired/draft locks and post-wait authority rechecks preserve atomic revision, head, receipt and audit/outbox writes.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#current-compilation-and-protected-storage/block-3"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "M60 and postconditions v10 protect immutable history and one-step CAS heads with exact original-only catalog, RLS and privilege checks.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#current-compilation-and-protected-storage/block-4"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Bounded canonical intent, payload, metadata and private response bind safe request/actor/base identity without review or runtime qualification.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#current-compilation-and-protected-storage/block-5"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Exact replay and historical read heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#exact-replay-and-historical-reads/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Safe private receipt and resource URI retain existing retry conflict/expiry semantics without full payload or HTTP route exposure.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#exact-replay-and-historical-reads/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Current authorization and exact protected history joins preserve retry identity across later revisions/imports and authorized historical reads.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#exact-replay-and-historical-reads/block-3"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Frozen redacted nonserializable private return retains protected bytes inside the operator boundary and grants no runtime qualification.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#exact-replay-and-historical-reads/block-4"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Ambiguous postcommit return is resolved through reopened valid custody and exact retry rather than inferred rollback.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#exact-replay-and-historical-reads/block-5"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Verification boundary heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#verification-boundary/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Accepted matched source/ordinary-installed local qualification covers protected storage, original custody and replay fault boundaries; dependency versions and simulated expiry remain explicit evidence limits.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#verification-boundary/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "future-work",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Public draft APIs, generic editing, review lifecycle, provider/core-role qualification, signing, publication, activation and whole-slice acceptance remain open.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#verification-boundary/block-3"
+        }
+      ],
+      "source_sha256": "74e0eb4fd5e7dd7f7b4855cdcb77397733774a66d42b19f1e6ffc16168a0ce47"
+    },
     "docs/development/configuration-database.md": {
       "routes": [
         {
@@ -362494,7 +362849,7 @@
           "gap": "unit-75d166379a2fbde2",
           "gates": [],
           "packages": [],
-          "rationale": "Private original connection supports observations, authenticated desired import, native review and complete native-only configuration intent; results remain private.",
+          "rationale": "Private original custody supports observations, authenticated desired import, native review, complete native-only configuration intent and private draft create/revise/read operations; results remain private.",
           "requirements": [
             "REQ-017",
             "REQ-020",
@@ -362724,7 +363079,7 @@
           "selector": "#cleanup-and-evidence/block-3"
         }
       ],
-      "source_sha256": "10c6c725a23e0ccd62c4f2adf6f43f5ccc39766cdfe013cf203ed5b5ebe9f243"
+      "source_sha256": "df78488262786819dff54d132a6ce101043005ecbc0616a3500e1cb0a3deb391"
     },
     "docs/development/configuration-evidence-retention.md": {
       "routes": [
@@ -367567,7 +367922,7 @@
           "gap": "unit-22c211ff3a5024b5",
           "gates": [],
           "packages": [],
-          "rationale": "Redacted and nonserializable result provides neither persistence nor continuing authority.",
+          "rationale": "Detached redacted nonserializable intent observation grants no persistence or continuing authority; the private draft owner recompiles under current original custody.",
           "requirements": [
             "REQ-012"
           ],
@@ -367623,14 +367978,14 @@
           "gap": "unit-22c211ff3a5024b5",
           "gates": [],
           "packages": [],
-          "rationale": "Protected persistence, CAS, generic editing, signing, qualification, publication, activation and full-slice acceptance remain separate.",
+          "rationale": "Protected draft persistence and private retry/CAS have separate qualification; public API idempotency, generic editing, signing, provider qualification, publication, activation and full-slice acceptance remain open.",
           "requirements": [
             "REQ-012"
           ],
           "selector": "#verification/block-3"
         }
       ],
-      "source_sha256": "e7fc09f4acd450cd6694686f2911026637f358e1e3d4fd3dfcf60e79e9a03660"
+      "source_sha256": "ccedd9c839990911c6cb94a9ccf98b8f12226156cc69f1e5e85e2fd1d5a68c48"
     },
     "docs/development/current-native-review.md": {
       "routes": [
@@ -367856,7 +368211,7 @@
           "gap": "unit-22c211ff3a5024b5",
           "gates": [],
           "packages": [],
-          "rationale": "Detached nonserializable unsigned observation grants no continuing authority.",
+          "rationale": "Detached nonserializable unsigned observation grants no continuing authority and cannot authorize a protected draft write.",
           "requirements": [
             "REQ-012"
           ],
@@ -367939,7 +368294,7 @@
           "selector": "#verification-and-remaining-work/block-3"
         }
       ],
-      "source_sha256": "fa16ded94fe5816a14728ef7b64f5a884932a15b8a0e278d54ee45ace5a0624f"
+      "source_sha256": "76156fea2b86009614714dc4c5e1ded9ff7e99145b970e9362eb6919e0591ff0"
     },
     "docs/development/custom-access-roles.md": {
       "routes": [

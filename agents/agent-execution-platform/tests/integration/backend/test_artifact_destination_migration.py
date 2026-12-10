@@ -13,6 +13,7 @@ from tests.integration.migration_support import migration_module
 from ai_support.artifact_destinations.migration import migrate_artifact_destinations
 from ai_support.artifact_destinations.schema import verify_schema
 from ai_support.db.migrate import migrate
+from ai_support.db.migration_inventory import application_inventory
 
 pytestmark = pytest.mark.local_network
 protocol = connections.protocol
@@ -21,11 +22,11 @@ schema = installation.schema
 
 @pytest.fixture
 def database(monkeypatch):
-    monkeypatch.setattr(
-        migration_module("migrate_artifact_destinations"),
-        "migrate_artifact_destinations",
-        lambda *_: None,
-    )
+    # Freeze M58: this historical trial never executes later migrations.
+    for unit in application_inventory():
+        if unit.version >= 59:
+            name = unit.entrypoint.split(":")[1]
+            monkeypatch.setattr(migration_module(name), name, lambda *_: None)
     with connections.ObservedDatabase() as result:
         yield result
 

@@ -2869,7 +2869,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-011 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=25 -->
+<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=27 -->
 ### FEAT-012: Git repositories, builds, and artifact publication
 
 #### Requirements Covered
@@ -3827,6 +3827,107 @@ declarations precede signing and remain unqualified fixtures. The operation is a
 private unsigned observation without persistence. Protected draft storage,
 generic editing, provider qualification, review/signing, publication, activation
 and full feature/slice acceptance remain open.
+
+#### Private original-owned native ConfigurationChange drafts
+
+Provide fixed private original-owner create, revise and exact historical/current
+read operations for complete native-only ConfigurationChange intents. Compile
+and persist within the same current-authority original transaction; a detached
+current-review observation grants no write authority. Existing observation
+methods retain their behavior. This increment adds no public HTTP route, frontend,
+generic selection editing, qualification, signing, review transition or activation.
+
+The complete Create and Update schemas remain canonical. Native revisions are the
+only editable family; non-native selection arrays remain exact ordered global
+base context. Derive deployment/environment from original custody, compare every
+current base pin for new work, and require both project management permissions
+even for empty native selections. Fixed methods accept the actual Domain/Request
+and explicit bounded retry key; no callback, raw connection or precompiled result
+may substitute for original custody. Private reads require current custody and
+permissions without requiring the historical desired base to remain current.
+
+Reuse the existing original schema/platform prologue, then acquire locks in
+receipt, desired-head, draft-head order. Refresh external custody before locks.
+Recheck current authority and custody after blocking acquisitions and before
+commit. Drafts start at revision 1; revision updates require exact
+expected_revision and advance once, preserving tenant/project/deployment/
+environment identity and creation timestamp. Server timestamps use finite UTC;
+revision integers reject booleans and stop at the existing safe-integer ceiling.
+Every result remains draft with an explicit null review reference.
+
+M60 and fresh application-schema postconditions v10 add protected
+project_configuration_change_heads and project_configuration_change_revisions.
+Immutable history binds canonical complete intent and rendered payload bytes,
+server digests, desired generation/observed head revision/import digest/base digest,
+actual principal and operation/request/retry-key digests. Each intent/payload is
+independently at most 1 MiB; schema-valid private results have an explicit 2 MiB
+bound; closed metadata is at most 16 KiB. SQL verifies byte/digest/column
+correspondence; Python verifies canonical JSON and complete schemas on write and
+read. Composite scope/history/import constraints, successor-only head updates and
+deferred committed-head consistency prevent partial history. Reject delete/truncate
+and all non-owner table/column access; FORCE tenant/project RLS and exact
+catalog/function/policy/ACL verification remain mandatory. Historical head revisions
+are observations, not FKs to mutable current-head rows.
+
+Private operations use distinct names and canonical scoped targets, with no HTTP
+route claim. The existing 24-hour receipt owner retains only safe
+version/change-ID/revision/digest metadata and a stable opaque private resource URI.
+Replay checks current authority before receipt content; changed bodies conflict
+and expired receipts perform no new work. Before returning protected bytes, match
+receipt status/URI/fields against protected history, reconstruct the exact request
+envelope, and verify actor, scope, operation, generation/prior revision and
+retry-key digest. The key digest distinguishes identical creates under different
+keys. Exact retained replay survives later draft revisions and desired imports.
+Full intent/payload bytes never enter shared receipts, audit, outbox or runtime SQL
+disclosure paths. Private frozen results redact representations and reject
+serialization; they do not authorize later writes or runtime use.
+
+Draft, head, safe receipt and explicit successful audit/outbox event commit
+atomically. Failures before COMMIT roll back all effects. Cancellation or response
+loss after COMMIT may leave the complete result durable; reopen genuine custody
+and resolve it through the exact retained retry. An unsuccessful return does not
+always imply rollback.
+
+Verify storage, schema drift rejection, runtime SQL denial, canonical byte round
+trips, CAS/concurrent exact retry, immutable ownership, receipt substitution and
+current authorization after waits. Genuine original trials must create a draft,
+import a signed successor through the existing product import owner, and prove
+historical replay while new stale-base commands refuse. Freeze fixture inputs
+before signing; manually advanced heads or receipts cannot stand in for product
+transitions. Clock-substituted expiry is simulated temporal evidence, separate
+from naturally elapsed lifetime. Keep precommit cancellation and declared
+postcommit response-delivery fault trials separate. Match source and ordinary
+installed packages, inputs and test cases, with independent resource cleanup.
+
+This is accepted implementation design, not qualification evidence. Preserve the
+original 190-slice acceptance and existing overlays until the complete feature
+proof boundary is independently satisfied.
+
+Matched source and ordinary-installed evidence covers 826 distinct cases:
+611 unit cases, 184 authenticated database/API cases and 31 genuine original
+installation/import cases. The originals include eight draft lifecycle cases:
+atomic create/revise/history, genuine signed successor import and historical
+replay, concurrent identical create and revision CAS, current grants, precommit
+cancellation, postcommit response-delivery loss and head-wait cancellation or
+revocation. Existing current-native, complete-intent, import and installation
+regressions run against M60 and fresh-schema postconditions v10.
+
+The final matrix uses one frozen product/test snapshot. Each source/installed
+cohort binds matching private qualification inputs; the two private configurations
+differ only in the installation cohort's parent-module declaration and evidence
+location. Ordered cases, setup/call/teardown outcomes, product package bytes and
+dependency versions match across both modes. The declared generated application commit-line
+difference is checked separately; third-party dependency file bytes are not
+captured. Independent audits verify exact owned resource cleanup and temporary
+secret-file absence. Earlier failed serializer, original-custody and successor-input
+fixture trials, cleanup-auditor diagnostics and the parent/child module-origin
+qualification errors remain retained separately. The final matrix uses corrected
+fixture sessions, genuine changed successor payloads and process-appropriate
+module-origin checks. Controlled clock substitution verifies expiry logic without claiming
+a naturally elapsed 24-hour receipt lifetime. Role/model/policy setup remains an
+unqualified fixture. These private draft operations do not establish public
+APIs, generic editing, validation/review lifecycle, provider or core-role
+qualification, signing, publication, activation or full feature/slice acceptance.
 
 <!-- /FEATURE: FEAT-012 -->
 

@@ -48,8 +48,10 @@ The representation is redacted, JSON/pickle serialization refuses, and runtime
 qualification is fixed false. Complete payloads remain inside the trusted private
 operator workflow. No HTTP response, download or logging route exposes them.
 After the lock is released, the observation grants no continuing authority.
-Later storage or publication must perform its own current checks under its own
-transaction. The operation writes no persistent rows and advances no generation.
+The [private draft owner](configuration-change-drafts.md) reuses the transaction-local
+compiler inside its own current-authority committing transaction. Publication must
+also establish its own authority. This observation operation writes no persistent
+rows and advances no generation.
 
 ## Verification
 
@@ -62,6 +64,7 @@ on one database. Authentication does not qualify the declared catalog or roles.
 Tests check exact bytes/digests, unrelated-section preservation, unchanged state,
 current grants, stale generation, head contention and joined cancellation.
 
-See [current status](current-status.md) for completed evidence. Draft persistence,
-API idempotency/revision CAS, generic editing, signing, provider qualification,
-publication, activation and full delivery-slice acceptance remain separate work.
+See [current status](current-status.md) for completed evidence. Protected draft
+persistence and private retry/CAS have their own qualification boundary. Public API
+idempotency, generic editing, signing, provider qualification, publication,
+activation and full delivery-slice acceptance remain separate work.

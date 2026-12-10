@@ -5,6 +5,28 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
+## Private native configuration drafts — 2026-12-09
+
+The [private draft owner](configuration-change-drafts.md) adds atomic original-owned
+create/revise and exact historical/current reads. M60 and fresh-schema postconditions
+v10 protect immutable history, safe exact retry and revision CAS. The same 826
+selected cases pass from source and ordinary installed packages: 611 unit cases,
+184 authenticated database/API cases and 31 genuine original installation/import
+cases, including eight draft lifecycle cases. Ordered cases and all phases match
+under one frozen product/test snapshot; each source/installed cohort binds matching
+private qualification inputs. Two private configurations differ only in the
+installation cohort's parent-module declaration and evidence location.
+Product bytes and dependency versions agree.
+Third-party dependency file bytes are not captured.
+
+The original trials cover a genuine signed successor import, replay after desired
+base advancement, concurrent create/revision CAS, current authorization after waits,
+precommit cancellation and separate postcommit response-delivery loss. Independent
+audits verify exact resource cleanup and temporary secret-file absence. Controlled
+clock substitution proves expiry logic separately from a naturally elapsed receipt
+lifetime. Public APIs, generic editing, review/signing, provider and core-role
+qualification, activation and full feature/slice acceptance remain open.
+
 ## Complete private native configuration intent — 2026-12-09
 
 The [complete intent compiler](current-configuration-intent.md) adds exact current
@@ -24,8 +46,9 @@ Tests preserve unrelated configuration and durable state,
 reject each pin/context substitution, and exercise current grant loss, stale
 generation, real head waits and joined cancellation. Role/model/policy setup
 occurs before original signing and remains an explicitly unqualified fixture.
-Protected draft persistence, generic editing, provider qualification and full
-feature/slice acceptance remain separate work.
+Those compilation trials do not establish protected draft persistence. The
+private draft owner has separate qualification; generic editing, provider
+qualification and full feature/slice acceptance remain separate work.
 
 ## Current desired base for native review — 2026-12-09
 
