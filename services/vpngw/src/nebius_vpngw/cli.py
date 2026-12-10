@@ -7850,7 +7850,9 @@ def _apply_impl(
             verify_workload_projects(
                 sdk,
                 gateway_project=proj_id or "",
-                additional_project_ids=local_cfg["gateway_group"]["additional_workload_project_ids"],
+                additional_project_ids=local_cfg["gateway_group"][
+                    "additional_workload_project_ids"
+                ],
                 tenant_id=tenant_id or "",
                 region_id=region_id or "",
                 network=get_network(sdk, network_id=local_cfg["gateway_group"]["network_id"]),
@@ -27768,15 +27770,17 @@ def _run_vm_ha_planned_transfer(
     output_format: _VMHAOutputFormat,
 ) -> None:
     started_at = time.monotonic()
+    structured = output_format is _VMHAOutputFormat.JSON
     try:
-        preparation = _prepare_vm_ha_planned_target(
-            local_config_file=local_config_file,
-            target_role=target_role,
-            command=command,
-        )
+        with contextlib.redirect_stdout(sys.stderr) if structured else contextlib.nullcontext():
+            preparation = _prepare_vm_ha_planned_target(
+                local_config_file=local_config_file,
+                target_role=target_role,
+                command=command,
+            )
         if preparation.outcome == "already-owner":
-            if output_format is _VMHAOutputFormat.JSON:
-                print(
+            if structured:
+                typer.echo(
                     json.dumps(
                         {
                             "schema": "nebius-vpngw/vm-ha-planned-transfer-result-v1",
@@ -27797,26 +27801,28 @@ def _run_vm_ha_planned_transfer(
         if context is None or context.target_role != target_role:
             raise RuntimeError("planned VM-HA transfer preparation lost terminal authority")
         typer.echo(start_message, err=True)
-        records = _run_vm_ha_operator_command(
-            local_config_file=local_config_file,
-            agent_flag=agent_flag,
-            configured_role=target_role,
-            timeout_seconds=context.request_timeout_seconds,
-        )
+        with contextlib.redirect_stdout(sys.stderr) if structured else contextlib.nullcontext():
+            records = _run_vm_ha_operator_command(
+                local_config_file=local_config_file,
+                agent_flag=agent_flag,
+                configured_role=target_role,
+                timeout_seconds=context.request_timeout_seconds,
+            )
         if len(records) != 1:
             raise RuntimeError(
                 f"manual VM-HA {operation_name.lower()} did not target exactly one "
                 f"configured {target_role}"
             )
         request_fingerprint = planned_request_fingerprint(records[0])
-        if output_format is _VMHAOutputFormat.JSON:
-            print(json.dumps(records[0], sort_keys=True))
-        completion = _wait_for_vm_ha_planned_transfer(
-            context=context,
-            operation_name=operation_name,
-            started_at=started_at,
-            request_fingerprint=request_fingerprint,
-        )
+        if structured:
+            typer.echo(json.dumps(records[0], sort_keys=True))
+        with contextlib.redirect_stdout(sys.stderr) if structured else contextlib.nullcontext():
+            completion = _wait_for_vm_ha_planned_transfer(
+                context=context,
+                operation_name=operation_name,
+                started_at=started_at,
+                request_fingerprint=request_fingerprint,
+            )
     except _VMHAPlannedCutoverVerificationUnavailable:
         typer.echo(
             f"{operation_name} outcome is not yet verified: terminal cutover observation "

@@ -11,6 +11,9 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Keep `failover vm` and `failback vm` JSON output parseable by sending
+  authentication and other progress to stderr and emitting records without
+  terminal formatting, including already-owner and failed-wait outcomes.
 - Consolidate Nebius SDK authentication, service requests, pagination and
   operation recovery in `nebius_vpngw.nebius`. Preserve feature-owned approvals,
   journal formats and accepted operation IDs; bind keyed submissions to their

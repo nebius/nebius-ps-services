@@ -3022,7 +3022,9 @@ apply or restart is local reconciliation, not a new ownership transfer, and
 does not create transfer lineage.
 
 For a real transfer, the default `--output-format text` suppresses raw request
-JSON. Existing authentication progress is unchanged. When the target agent
+JSON. Text-mode authentication progress is unchanged. With `--output-format json`,
+authentication and other progress messages go to stderr; stdout contains only the
+request or already-owner JSON record, without terminal formatting. When the target agent
 exposes exact request- and lineage-bound progress, each new phase is written to
 stderr immediately and the current phase repeats approximately every five
 seconds. The elapsed values vary:

@@ -13994,13 +13994,23 @@ def test_repeated_planned_transfer_is_a_request_free_noop_in_selected_format(
 ) -> None:
     config_path = tmp_path / "config.yaml"
     config_path.write_text("project_id: project-test\n", encoding="utf-8")
+    authentication = "Authenticating with Nebius...\n✓ Authentication successful\n"
+
+    def prepare(**_kwargs):
+        print(authentication, end="")
+        return SimpleNamespace(outcome="already-owner", record={})
+
     monkeypatch.setattr(
         "nebius_vpngw.cli._prepare_vm_ha_planned_target",
-        lambda **_kwargs: SimpleNamespace(outcome="already-owner", record={}),
+        prepare,
     )
     monkeypatch.setattr(
         "nebius_vpngw.cli._run_vm_ha_operator_command",
         lambda **_kwargs: pytest.fail("same-owner command must not submit a transfer request"),
+    )
+    monkeypatch.setattr(
+        "nebius_vpngw.cli._wait_for_vm_ha_planned_transfer",
+        lambda **_kwargs: pytest.fail("same-owner command must not wait for a transfer"),
     )
 
     args = [command, "vm", "--local-config-file", str(config_path)]
@@ -14011,15 +14021,15 @@ def test_repeated_planned_transfer_is_a_request_free_noop_in_selected_format(
     assert result.exit_code == 0, result.output
     operation_name = "Failback" if command == "failback" else "Failover"
     if output_format == "json":
-        assert json.loads(unstyle(result.stdout)) == {
+        assert json.loads(result.stdout) == {
             "outcome": "already-owner",
             "request_submitted": False,
             "schema": "nebius-vpngw/vm-ha-planned-transfer-result-v1",
             "target_role": target_role,
         }
-        assert result.stderr == ""
+        assert result.stderr == authentication
     else:
-        assert result.stdout == ""
+        assert result.stdout == authentication
         assert result.stderr == (
             f"{operation_name} not needed: the {target_role} VM already owns the gateway.\n"
         )
@@ -14056,13 +14066,14 @@ def test_nested_vm_transfer_waits_and_uses_selected_output_format(
     wait_calls: list[tuple[str, str]] = []
     request_record = {
         "schema": f"nebius-vpngw/vm-ha-manual-{command}-v1",
-        "cluster_id": "cluster-a",
+        "cluster_id": "[bold]literal[/bold] " + "long identity " * 20,
         "node_id": f"node-{target_role}",
         "generation_id": "a" * 64,
         "requested_at": 10.0,
     }
 
     def prepare(**kwargs):
+        print("Authenticating with Nebius...")
         preparation_calls.append(kwargs["target_role"])
         return SimpleNamespace(
             outcome="standby-ready",
@@ -14074,17 +14085,20 @@ def test_nested_vm_transfer_waits_and_uses_selected_output_format(
         )
 
     def operator(**kwargs):
+        print("Operator request progress")
         operator_calls.append((kwargs["agent_flag"], kwargs.get("configured_role")))
         return [request_record]
+
+    def wait(**kwargs):
+        print("Terminal observation progress")
+        wait_calls.append((kwargs["operation_name"], kwargs["request_fingerprint"]))
+        return SimpleNamespace(cutover_seconds=8.1, total_seconds=12.3)
 
     monkeypatch.setattr("nebius_vpngw.cli._prepare_vm_ha_planned_target", prepare)
     monkeypatch.setattr("nebius_vpngw.cli._run_vm_ha_operator_command", operator)
     monkeypatch.setattr(
         "nebius_vpngw.cli._wait_for_vm_ha_planned_transfer",
-        lambda **kwargs: (
-            wait_calls.append((kwargs["operation_name"], kwargs["request_fingerprint"]))
-            or SimpleNamespace(cutover_seconds=8.1, total_seconds=12.3)
-        ),
+        wait,
     )
 
     args = [command, "vm", "--local-config-file", str(config_path)]
@@ -14104,13 +14118,22 @@ def test_nested_vm_transfer_waits_and_uses_selected_output_format(
     if output_format == "json":
         assert json.loads(result.stdout) == request_record
     else:
-        assert result.stdout == ""
-    expected_stderr = (
+        assert result.stdout == (
+            "Authenticating with Nebius...\nOperator request progress\n"
+            "Terminal observation progress\n"
+        )
+    expected_stderr = "Authenticating with Nebius...\n" if output_format == "json" else ""
+    expected_stderr += (
         "Failing back to the active VM...\n"
-        "Failback to the active VM is done successfully in 12.3s.\n"
         if command == "failback"
         else "Failing over to the passive VM...\n"
-        "Failover to the passive VM is done successfully in 12.3s.\n"
+    )
+    if output_format == "json":
+        expected_stderr += "Operator request progress\nTerminal observation progress\n"
+    expected_stderr += (
+        "Failback to the active VM is done successfully in 12.3s.\n"
+        if command == "failback"
+        else "Failover to the passive VM is done successfully in 12.3s.\n"
     )
     assert result.stderr == expected_stderr
 
@@ -14146,12 +14169,12 @@ def test_planned_transfer_failure_uses_selected_output_format(
             }
         ],
     )
-    monkeypatch.setattr(
-        "nebius_vpngw.cli._wait_for_vm_ha_planned_transfer",
-        lambda **_kwargs: (_ for _ in ()).throw(
-            RuntimeError("terminal cloud ownership evidence drifted")
-        ),
-    )
+
+    def fail_wait(**_kwargs):
+        print("Terminal observation progress")
+        raise RuntimeError("terminal cloud ownership evidence drifted")
+
+    monkeypatch.setattr("nebius_vpngw.cli._wait_for_vm_ha_planned_transfer", fail_wait)
 
     result = CliRunner().invoke(
         app,
@@ -14175,9 +14198,11 @@ def test_planned_transfer_failure_uses_selected_output_format(
             "requested_at": 10.0,
         }
     else:
-        assert result.stdout == ""
-    assert result.stderr == (
-        "Failing back to the active VM...\n"
+        assert result.stdout == "Terminal observation progress\n"
+    expected_stderr = "Failing back to the active VM...\n"
+    if output_format == "json":
+        expected_stderr += "Terminal observation progress\n"
+    assert result.stderr == expected_stderr + (
         "Failback failed: VM-HA operation failed safely; run status and inspect "
         "VM-HA service journals\n"
     )
