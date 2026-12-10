@@ -4,6 +4,10 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Align commit contract checks with project-scoped Implement isolation and make
+  hook classifier fixtures independent of CI interpreter ownership and modes.
+  Keep unsafe interpreter rejection covered without weakening runtime guards.
+
 - Run the native hook consent, RPC and socket regression suites in skills CI.
 
 - Fix selected hook approval remaining stale in running Codex sessions: use the

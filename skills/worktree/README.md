@@ -116,3 +116,8 @@ Comparison syntax alone cannot establish inert data: Python can dispatch
 inspection or the reviewed helper's literal CLI for these projections. Do not
 hide a reference, wrap the rejected operation or infer execution authority from
 a string's apparent data role.
+
+Hook classifier tests use disposable interpreter identity fixtures so CI toolcache
+ownership and permissions cannot determine positive cases. Dedicated negative
+cases retain rejection of writable or non-executable interpreters and shadowed
+commands; production hook policy is unchanged.

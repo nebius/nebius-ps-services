@@ -74,9 +74,12 @@ class CommitContractTest(unittest.TestCase):
     def test_implement_preserves_dirty_source_and_coordinator_commit_ownership(self) -> None:
         task_skill = " ".join(self.text("implement/SKILL.md").split())
         for required in (
-            "all repository writes in owned isolated Git worktrees",
+            "Writes inside it use owned isolated Git worktrees",
+            "authorized writes outside it go directly to the corresponding paths in the current human checkout",
+            "Changing cwd, entering a sibling project or invoking a repair skill does not retarget the task",
+            "A repository-root target isolates the whole repository",
             "one clean owned baseline worktree",
-            "finite task/slice allowances and exact scope",
+            "finite allowances and exact scope",
             "never a fabricated root grant",
         ):
             self.assertIn(required, task_skill)

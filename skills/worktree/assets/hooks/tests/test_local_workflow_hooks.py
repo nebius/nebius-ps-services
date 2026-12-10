@@ -16,6 +16,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 
@@ -45,6 +46,17 @@ class LocalHookTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory(prefix="local-hook-test-")
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name).resolve()
+        # Classifier inputs never execute this file. Model a trusted runtime
+        # independently of the CI toolcache's owner and writable mode bits.
+        self.python = self.root / "trusted-bin/python3"
+        self.python.parent.mkdir()
+        self.python.write_text("# interpreter identity fixture\n")
+        self.python.chmod(0o700)
+        self.python_alias = self.python.with_name("python3.12")
+        self.python_alias.symlink_to(self.python)
+        runtime = mock.patch.object(PRE, "sys", SimpleNamespace(executable=str(self.python_alias)))
+        runtime.start()
+        self.addCleanup(runtime.stop)
         self.home = self.root / "agent"
         self.state = self.home / "local-workflows"
         self.run = self.state / "runs/run"
@@ -66,7 +78,8 @@ class LocalHookTests(unittest.TestCase):
         (self.task / "src/a.py").write_text("pass\n")
         self.environment = mock.patch.dict(
             os.environ,
-            {"CODEX_HOME": str(self.home), "CODEX_THREAD_ID": "fixture-native"},
+            {"CODEX_HOME": str(self.home), "CODEX_THREAD_ID": "fixture-native",
+             "PATH": str(self.python.parent) + os.pathsep + os.environ.get("PATH", "")},
         )
         self.environment.start()
         self.addCleanup(self.environment.stop)
@@ -821,13 +834,44 @@ class LocalHookTests(unittest.TestCase):
         wrapper.write_text("#!/bin/sh\nexit 0\n")
         wrapper.chmod(0o700)
         command = payload["tool_input"]["command"]
-        for interpreter in (sys.executable, str(Path(sys.executable).resolve())):
+        for interpreter in (PRE.sys.executable, str(Path(PRE.sys.executable).resolve())):
             self.assertEqual(PRE.evaluate({**payload, "tool_input": {
                 "command": command.replace("python3 ", interpreter + " ", 1),
             }}), {})
         self.denied(PRE.evaluate({**payload, "tool_input": {
             "command": command.replace("python3 ", str(wrapper) + " ", 1),
         }}))
+
+    def test_heartbeat_and_checkpoint_reject_unsafe_native_interpreter(self):
+        self.complete_root()
+        _, heartbeat = self.heartbeat_fixture()
+        target = self.checkpoint_fixture()
+        checkpoints = [self.payload("Bash", cwd=self.project, values={
+            "command": self.checkpoint_command(target, cat=cat),
+        }) for cat in (False, True)]
+        for payload in checkpoints:
+            payload.update(session_id="fixture-native", agent_type="root")
+        for mode in (0o775, 0o757, 0o600):
+            with self.subTest(mode=oct(mode)):
+                self.python.chmod(mode)
+                for payload in (heartbeat, *checkpoints):
+                    self.denied(PRE.evaluate(payload))
+        self.python.chmod(0o700)
+        for payload in (heartbeat, *checkpoints):
+            self.assertEqual(PRE.evaluate(payload), {})
+        original_stat = Path.stat
+
+        def foreign_owner(path, *args, **kwargs):
+            observed = original_stat(path, *args, **kwargs)
+            if path == self.python:
+                fields = list(observed)
+                fields[4] = os.getuid() + 1
+                return os.stat_result(fields)
+            return observed
+
+        with mock.patch.object(Path, "stat", foreign_owner):
+            for payload in (heartbeat, *checkpoints):
+                self.denied(PRE.evaluate(payload))
 
     def test_heartbeat_source_inspection_does_not_invoke_its_owner(self):
         self.complete_root()
@@ -1067,7 +1111,7 @@ PY
             self.denied(PRE.evaluate(payload))
             command = payload["tool_input"]["command"]
             self.assertEqual(PRE.evaluate({**payload, "tool_input": {
-                "command": command.replace("python3 ", str(Path(sys.executable).resolve()) + " ", 1),
+                "command": command.replace("python3 ", str(Path(PRE.sys.executable).resolve()) + " ", 1),
             }}), {})
 
     def test_heartbeat_rejects_malformed_action_selectors(self):
@@ -1147,7 +1191,7 @@ PY
                 + "note = " + repr(note) + "\n"
                 + "Path(" + repr(str(target)) + ").write_text(note)\n"
             )
-        return str(Path(sys.executable).resolve()) + " -I -B - <<'NOTE'\n" + body + "NOTE\n"
+        return str(Path(PRE.sys.executable).resolve()) + " -I -B - <<'NOTE'\n" + body + "NOTE\n"
 
     def test_inert_checkpoint_helper_text_is_not_an_implement_invocation(self):
         self.complete_root()
@@ -1183,7 +1227,7 @@ PY
                 + "text = " + repr(literal + " recorded as checkpoint prose") + "\n"
                 + "p.write_text(text)\np.chmod(0o600)\nprint(p)\n"
             )
-            for header in ("python3 -", "python3 -I -B -", str(Path(sys.executable).resolve()) + " -I -B -"):
+            for header in ("python3 -", "python3 -I -B -", str(Path(PRE.sys.executable).resolve()) + " -I -B -"):
                 with self.subTest(literal=literal, header=header):
                     command = header + " <<'NOTE'\n" + body + "NOTE\n"
                     payload = self.payload("Bash", cwd=self.project, values={"command": command})
@@ -1203,7 +1247,7 @@ PY
         )
         for literal, reason in cases:
             command = self.checkpoint_command(target).replace(
-                str(Path(sys.executable).resolve()), "python3", 1,
+                str(Path(PRE.sys.executable).resolve()), "python3", 1,
             ).replace("commit_transaction.py implement-status", literal)
             payload = self.payload("Bash", cwd=self.project, values={"command": command})
             payload.update(session_id="fixture-native", agent_type="root")
@@ -1280,7 +1324,7 @@ PY
         # These are classifier inputs only: neither wrapper is ever launched.
         python = self.checkpoint_command(target)
         cat = self.checkpoint_command(target, cat=True)
-        trusted_python = str(Path(sys.executable).resolve())
+        trusted_python = str(Path(PRE.sys.executable).resolve())
         commands = (
             python.replace(trusted_python, "python3", 1),
             python.replace(trusted_python, str(self.project / "python3"), 1),
