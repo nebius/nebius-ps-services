@@ -569,22 +569,13 @@ def _recover_interrupted_generated_swap(final_paths: ProjectPaths) -> None:
     if not backups:
         return
     if final_paths.generated_dir.exists():
-        promoted = any(
-            path.is_file() and path.relative_to(final_paths.generated_dir).parts[0] != "reports"
-            for path in final_paths.generated_dir.rglob("*")
+        # Reports, trust provisioning, or another render can recreate generated/.
+        # Its contents cannot prove that this backup's promotion completed.
+        raise RuntimeError(
+            "An interrupted render left generated/ and one or more backups; "
+            "promotion is unverified. Preserve both, inspect the bundles and their "
+            "Terraform state, and restore the intended bundle before retrying."
         )
-        if not promoted:
-            # A later command may have recreated an empty generated/ (for a report).
-            # The backup is then still the only copy of the previous bundle.
-            raise RuntimeError(
-                f"An interrupted render left the previous bundle in {backups[0].name} and "
-                "generated/ holds no rendered files. Move generated/ aside, rename the "
-                "backup to generated/, then run the command again."
-            )
-        # The swap completed; only the cleanup was lost.
-        for backup in backups:
-            shutil.rmtree(backup)
-        return
     if len(backups) != 1:
         raise RuntimeError(
             "Several interrupted generated-bundle backups exist in "

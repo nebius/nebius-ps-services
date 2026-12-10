@@ -80,10 +80,53 @@ def completed_release_handoff(
     values = apply_frozen_jail_protection({}, intent.jail_protection)
     rootfs_evidence: dict[str, Any] = {}
     if child.strategy in {"in-place", "noop"}:
-        if admission.get("rootfsPreflight") != {"mode": "not-required"} or admission.get(
-            "rootfsTransition"
-        ) != {"mode": "not-required"}:
-            raise RuntimeError("In-place release has unexpected rootfs transition evidence")
+        if admission.get("rootfsTransition") == {"mode": "not-required"}:
+            if admission.get("rootfsPreflight") != {"mode": "not-required"}:
+                raise RuntimeError("Release without rootfs transition has unexpected admission")
+        else:
+            if child.strategy != "in-place":
+                raise RuntimeError("No-op release has unexpected rootfs transition evidence")
+            from .soperator_deployment_profile import rendered_deployment_profile
+            from .soperator_release_reconciler import validate_rootfs_refresh_activation_frontier
+            from .soperator_rootfs_refresh import sealed_refresh_evidence
+
+            preflight = cli.SoperatorRootfsAdmissionPreflight.from_payload(
+                admission["rootfsPreflight"]
+            )
+            journal = read_owner_only_json(
+                child_paths.reports_dir
+                / f"soperator-recovery-{child.operation_spec_sha256.removeprefix('sha256:')[:20]}.json",
+                label="Completed in-place rootfs population",
+            )
+            if not isinstance(journal, Mapping):
+                raise RuntimeError("Completed in-place rootfs population is invalid")
+            population = sealed_refresh_evidence(
+                journal,
+                preflight=preflight,
+                operation_id=child.operation_spec_sha256,
+                cluster_id=intent.cluster_id,
+                kubernetes_uid=intent.kubernetes_uid,
+                source_release=spec["current_release"],
+                target_release=spec["target_release"],
+                infrastructure_sha256=spec["infrastructure_plan_sha256"],
+            )
+            validate_rootfs_refresh_activation_frontier(
+                receipt,
+                expected_spec=spec,
+                population=population,
+                deployment_profile=rendered_deployment_profile(child_paths),
+            )
+            values = recover_soperator_rootfs_transition(
+                values,
+                admission["rootfsTransition"],
+                target_ref=intent.target_ref,
+                layout="external" if intent.ownership == "onboarded" else "managed",
+            )
+            rootfs_evidence = {
+                "rootfsAdmissionSha256": preflight.receipt_sha256,
+                "population": population,
+                "directoryIdentities": list(preflight.directory_identities),
+            }
     else:
         owner, predecessor = cli._soperator_upgrade_canonical_rootfs_predecessor(
             paths=child_paths,

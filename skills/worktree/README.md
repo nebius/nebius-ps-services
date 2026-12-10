@@ -97,9 +97,22 @@ canonical owner and native-primary/session checks. Scoped file tools remain the
 normal alternative for checkpoint edits. Read-modify-write updates, including
 marker extraction and string concatenation, are outside this literal writer
 classifier; use scoped patch tools for those updates.
+Unsupported complex transaction or heartbeat commands from a primary lead report
+the direct-command syntax restriction. Worker identity denials retain their
+separate native-primary reason; neither diagnostic changes the accepted
+checkpoint grammar.
 
 Local shell screening accepts AST/token-validated empty byte literals as inert
 data inside its supported closed, quoted Python heredocs, including comparisons
 such as `read_bytes() == b''`. The original command still receives secret,
 native-owner and mutation checks. Nonempty byte literals, adjacent combined
 literals and dynamic strings remain unsupported.
+
+Inline Git screening is conservative: a quoted Python data-field literal such
+as `record['git']` or a membership filter can remain ambiguous and be refused.
+The diagnostic describes an ambiguous reference, not proof that Git was invoked.
+Comparison syntax alone cannot establish inert data: Python can dispatch
+`__getitem__`, `__eq__` or `__contains__` methods. Use direct literal `jq`
+inspection or the reviewed helper's literal CLI for these projections. Do not
+hide a reference, wrap the rejected operation or infer execution authority from
+a string's apparent data role.

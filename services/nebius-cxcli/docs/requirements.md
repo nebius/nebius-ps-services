@@ -630,7 +630,7 @@ credentials, or persisting secret material.
 
 #### Negative Criteria
 
-- NC-001: Do not use sequential best-effort writes, rollback over a foreign edit, or store file contents in a transaction journal.
+- NC-001: Do not use sequential best-effort writes, rollback over a foreign edit, or store file contents in a transaction journal. An interrupted generated-directory swap with both output and backups present retains every directory and fails closed; reports, trust files and rendered-looking contents are not proof of completed promotion.
 - NC-002: Do not delete pre-existing or ambiguously owned IAM resources, and do not trigger credential compensation from explicit observability verification or unrelated post-commit failures.
 - NC-003: Do not rename or alias executable `mysterybox` identifiers.
 
@@ -1998,14 +1998,41 @@ absent resource, to act only on what they selected, and to report what happened.
   removal that routing would add back is refused with the routing hint.
 - AC-003: A request the provider definitely refused leaves no marker that blocks
   the same project later; an ambiguous outcome keeps the fail-closed behaviour.
-- AC-004: Destroy sends a never-accepted delete again with its original key after
-  re-validating the resource, and stops when the Flux API cannot be read.
+- AC-004: Before any destroy resubmission, including when an operation was not
+  located, revalidate the approved resource and cluster/PVC scope without
+  expansion. Reuse the original request key for ambiguous submission recovery;
+  poll a recovered operation without resubmitting it. An empty operation list
+  does not prove nonacceptance. Stop when required evidence cannot be read.
 - AC-005: A node group scaled to zero completes a node-template upgrade.
 - AC-006: An interrupted `generated/` swap is recovered on the next render, and
   bootstrap files that render does not own are kept by every publication path.
 - AC-007: Grafana validation checks only dashboards whose datasource the target
   has, and deploy can repair a Grafana release that is not Ready.
 - AC-008: Completion messages and reports list only what the command acted on.
+- AC-009: An unfinished deployment resumes its immutable saved generation and
+  frozen backend in a private execution workspace. Discovery survives newer
+  working manifests; source, generated files, runtime state and existing reports
+  remain intact. Ambiguous or corrupt attempts fail before mutation.
+- AC-010: Pre-maintenance node-group abandonment records its exact rollback and
+  deletion authority before mutation, recovers configuration publication across
+  interruption, and applies only an inspected saved plan deleting its owned
+  replacement and exclusively owned unused GPU cluster. Preserve the source and
+  unrelated infrastructure; verify absence and a final no-op before completion.
+  Forward execution refuses an operation whose abandonment has begun.
+- AC-011: In-place rootfs refresh binds admission, physical storage, image,
+  population Job and Pod identities to its operation. Completed population and
+  activation require exact checkpointed evidence; consumers or labels alone
+  never prove completion. Lost acknowledgements reconcile the exact intent;
+  missing bound identities, failures and drift pause without repopulation. Activated native workers require API-group-aware controller readback, exact StatefulSet and NodeSet UIDs, the admitted cluster binding and the target jail claim; foreign or replaced controllers never authorize activation.
+- AC-012: WireGuard client generation resolves its client identity and output
+  directory before enrollment, then protects both the final credential path and
+  temporary publication paths before enrollment and secret writes. Already
+  ignored untracked destinations need no ignore edit; otherwise append narrow
+  anchored rules preserving user rules. Reject tracked destinations even with
+  force, and verify the actual temporary file before writing credentials.
+- AC-013: Unsupported unfinished migration records and refresh attempts missing
+  required ownership or population evidence remain untouched and fail before
+  mutation, without inferred authority or compatibility shims.
 
 #### Negative Criteria
 
@@ -2030,5 +2057,91 @@ Report per finding whether it is fixed, by design, deferred or not reproduced, a
 separately which repairs were replayed live and which are covered by tests only.
 
 <!-- /REQUIREMENT: REQ-056 -->
+
+<!-- REQUIREMENT: REQ-057 status=active priority=P1 type=feature -->
+### REQ-057: Install Soperator 5 and upgrade a 4.x cluster to it
+
+#### User Story
+
+Operators need `soperator create`, `deploy` and `soperator upgrade` to follow the
+contract of the selected official release, so that Soperator 5 can be installed
+and a running 4.x cluster can be moved to it without manual steps.
+
+#### Acceptance Criteria
+
+- AC-001: A Soperator 5 release can be created, rendered and deployed; rendered
+  custom resources match the release's CRD schemas.
+- AC-002: NodeSets are bound to their cluster and use the native Docker setting,
+  and checks, the scripts ConfigMap and the waiter are addressed by their
+  cluster-prefixed names on Soperator 5.
+- AC-003: The fast Dev/Test profile waives exactly the reviewed check list of the
+  release generation and refuses a release that lacks a check it waives.
+- AC-004: An upgrade from 4.x to 5.x accepts the removal of the security profiles
+  operator release and refuses any other removal that was not reviewed.
+- AC-005: The umbrella release is published only after its chart source stores
+  the target artifact.
+- AC-006: Nodes that already run receive the `slurm.nebius.ai/nodeset` label in
+  place; only new node groups carry it in their template.
+- AC-007: Values read back from an installed cluster compile for the target
+  release without the switches, bindings and translated shapes that the
+  installed release generation generated.
+- AC-008: `soperator upgrade` works when the rendered bundle has no initialised
+  Terraform backend.
+- AC-009: Rerunning `soperator upgrade` while an earlier upgrade of the project
+  is unfinished resumes that upgrade from its saved rendered bundle and its
+  original execution options.
+- AC-010: An upgrade that crosses a release generation and switches the jail
+  root filesystem slot completes its final reconcile, and `soperator profiling
+  install` works on the upgraded cluster without a manual render.
+- AC-011: Health-check evidence on Soperator 5 is read from the node-local
+  output directory, with templated scripts compared as the chart renders them.
+- AC-012: A wait in the upgrade's final readiness names what it is waiting for,
+  and an accepted check run that the controller reports as failed stops the
+  upgrade at once.
+- AC-013: Partition state recorded on 4.x is restored on 5.x across the Slurm
+  `Exclusive` field rename.
+- AC-014: An upgrade does not publish a new chart source while an unsuspended
+  live release still consumes it; that release moves to the new chart only in
+  its stage of the staged install.
+- AC-015: Rendering one configuration produces the same Flux file bytes whether
+  it is read from `config.yaml` or from its stored copy.
+- AC-016: A resource that `cxcli` applied for 4.x and that a Soperator 5 chart
+  release has adopted is not reported as left behind by the final verification.
+- AC-017: A provider registry or network outage during `terraform init`, and a
+  resource-version conflict on a guarded patch of a check writer, are retried
+  and do not stop an upgrade.
+- AC-018: One `soperator upgrade` command takes a freshly installed managed
+  4.1.18 cluster to 5.0.0 with no resume and no outside action.
+
+#### Negative Criteria
+
+- NC-001: Never change the node-group template of an existing group only to add
+  a label; that replaces every node of the group.
+- NC-002: Never resume an unfinished installation with changed inputs.
+- NC-003: Never install the Soperator 5 NCCL profile collector on a cluster
+  whose jail is not mounted on the node.
+- NC-004: Never rewrite the authored project configuration during an upgrade to
+  record a jail slot switch; the accepted effective generation records it.
+- NC-005: Never let profiling record a jail state other than the accepted one.
+- NC-006: Never pause passive health checks for maintenance on a release whose
+  check runner has no reservation-scoped skip.
+
+#### Validation Method
+
+Unit tests for each translation and admission rule, a schema check of rendered
+resources against the release CRDs, and live install and upgrade runs on GPU
+nodes in the dedicated test project.
+
+#### Test Method
+
+Cross-generation behaviour is reproduced locally from the verified 4.1.18 and
+5.0.0 source trees before it is replayed live.
+
+#### Evaluation Method
+
+Report per live trial whether it passed cleanly, passed after forward recovery
+or failed, and release the GPU nodes after each trial.
+
+<!-- /REQUIREMENT: REQ-057 -->
 
 <!-- maintain-project-specs:requirements:end -->

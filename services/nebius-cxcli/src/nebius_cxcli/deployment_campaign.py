@@ -453,6 +453,7 @@ class TerraformCampaignHooks(CampaignGenerationHooks):
         verify_constraint_replay(
             self.admissions[stage_name].application["compatibilityAdmission"],
             self.executor.compatibility_report,
+            jail_projected=True,
         )
         plan_file, refreshed = self.executor._terraform_plan(
             purpose=f"Refresh {stage_name} stage before apply"
@@ -619,10 +620,13 @@ class ApplicationCampaignHooks(CampaignGenerationHooks):
             raise RuntimeError("Onboarded application hook cannot execute managed topology")
         assert_authority()
         self._publish("reconcile", config_store=config_store, assert_authority=assert_authority)
+        # Admission was proven against this published generation; the executor
+        # still holds the accepted source's compatibility proof until it reruns.
+        self.executor.preflight()
         # The shared project may contain ordinary Terraform infrastructure. Its
         # admitted ownership never includes this registered provider-owned cluster.
         self.executor.apply_admitted_project_terraform(
-            self.admissions["reconcile"], assert_authority
+            self.admissions["reconcile"], assert_authority, jail_projected=True
         )
         self.executor.prepare_campaign_applications(
             kube_env=kube_env, assert_authority=assert_authority

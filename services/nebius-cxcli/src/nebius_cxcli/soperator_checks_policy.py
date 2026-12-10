@@ -703,8 +703,28 @@ def propose_checks_target(values: Mapping[str, Any]) -> tuple[dict[str, Any], tu
     return result, tuple(changes)
 
 
+def _canonical_selectors(value: Any) -> Any:
+    """A selector's In/NotIn values are a set; their order carries no meaning."""
+    if isinstance(value, Mapping):
+        result = {key: _canonical_selectors(item) for key, item in value.items()}
+        members = result.get("values")
+        if (
+            result.get("operator") in {"In", "NotIn"}
+            and isinstance(members, list)
+            and all(isinstance(item, str) for item in members)
+        ):
+            result["values"] = sorted(members)
+        return result
+    if isinstance(value, list):
+        return [_canonical_selectors(item) for item in value]
+    return value
+
+
 def _owned_check_values(values: Mapping[str, Any]) -> dict[str, Any]:
-    return {key: values.get(key) for key in ("soperator-checks", "soperator-activechecks")}
+    return {
+        key: _canonical_selectors(values.get(key))
+        for key in ("soperator-checks", "soperator-activechecks")
+    }
 
 
 def freeze_checks_proposal(values: Mapping[str, Any]) -> str:

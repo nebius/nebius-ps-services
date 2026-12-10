@@ -241,6 +241,14 @@ def compile_passive_policy(source: Path, values: Mapping[str, Any]) -> dict[str,
             continue
         entries[name] = json.loads((chart / "slurm_scripts" / (name + ".json")).read_text())
         scripts[name] = (chart / "slurm_scripts" / name).read_text()
+    # A maintenance pause appends the reservation to this check field. A runner
+    # without it (Soperator 5) rejects every entry and runs no check at all.
+    if not fast and "skip_for_reservation_prefixes" not in scripts["check_runner.py"]:
+        return {
+            **fallback,
+            "reason": "passive runner has no reservation-scoped suppression; "
+            "keeping diagnostics enabled",
+        }
     if fast:
         opaque = fallback["opaque"]
         if not isinstance(opaque, Mapping) or set(opaque) != {"checks.json", *scripts}:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import copy
 import json
 import re
@@ -39,10 +40,11 @@ _LABEL = "cxcli.nebius.ai/check-operation"
 
 
 _READ_NODE_OUTPUT = (
-    "import json,sys\n"
+    "import base64,json,os,sys\n"
     "path,limit=sys.argv[1],int(sys.argv[2])\n"
-    "with open(path,'rb') as source: data=source.read(limit)\n"
-    "print(json.dumps({'path':path,'output':data.decode('utf-8','replace')}))\n"
+    "fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW)\n"
+    "with os.fdopen(fd,'rb') as source: data=source.read(limit)\n"
+    "print(json.dumps({'path':path,'output':base64.b64encode(data).decode()}))\n"
 )
 # Chart objects that Soperator 5 names "<cluster>-<name>".
 _CLUSTER_SCOPED_OBJECTS = frozenset(
@@ -141,6 +143,9 @@ def native_acceptance_job(
             raise RuntimeError("native acceptance script volume is unavailable")
         volumes[volumes.index(scripts[0])] = copy.deepcopy(SCRIPT_VOLUME)
     return {"apiVersion": "batch/v1", "kind": "Job", **template}
+
+
+_PATCH_CONFLICT_ATTEMPTS = 5
 
 
 class SoperatorAcceptanceJobError(RuntimeError):
@@ -282,30 +287,48 @@ class SoperatorChecksExecution:
     def _patch(
         self, kind: str, name: str, namespace: str, patch: Mapping[str, Any], *, uid: str
     ) -> Mapping[str, Any]:
-        before = self._get(kind, name, namespace)
-        metadata = before.get("metadata", {})
-        if metadata.get("uid") != uid or not metadata.get("resourceVersion"):
-            raise RuntimeError("Soperator check mutation has no resource identity")
-        patch = {
-            **patch,
-            "metadata": {"uid": metadata["uid"], "resourceVersion": metadata["resourceVersion"]},
-        }
-        self.authority()
-        return self.kube(
-            [
-                "patch",
-                kind,
-                _identifier(str(metadata.get("name") or name)),
-                "-n",
-                _identifier(namespace),
-                "--type=merge",
-                "-p",
-                json.dumps(patch),
-                "-o",
-                "json",
-            ],
-            None,
-        )
+        # A controller that writes status between the read and the patch moves
+        # the resource version. The patch is re-read and re-fenced, never forced.
+        for attempt in range(_PATCH_CONFLICT_ATTEMPTS):
+            before = self._get(kind, name, namespace)
+            metadata = before.get("metadata", {})
+            if metadata.get("uid") != uid or not metadata.get("resourceVersion"):
+                raise RuntimeError("Soperator check mutation has no resource identity")
+            fenced = {
+                **patch,
+                "metadata": {
+                    "uid": metadata["uid"],
+                    "resourceVersion": metadata["resourceVersion"],
+                },
+            }
+            self.authority()
+            try:
+                return self.kube(
+                    [
+                        "patch",
+                        kind,
+                        _identifier(str(metadata.get("name") or name)),
+                        "-n",
+                        _identifier(namespace),
+                        "--type=merge",
+                        "-p",
+                        json.dumps(fenced),
+                        "-o",
+                        "json",
+                    ],
+                    None,
+                )
+            except RuntimeError as exc:
+                # A ConfigMap has no status: a conflict there is another writer's
+                # data change, which the caller validated against its own read.
+                if (
+                    attempt == _PATCH_CONFLICT_ATTEMPTS - 1
+                    or "(Conflict)" not in str(exc)
+                    or kind.lower().startswith("configmap")
+                ):
+                    raise
+                time.sleep(1)
+        raise AssertionError("unreachable")
 
     def _get(self, kind: str, name: str = "", namespace: str = "soperator") -> Mapping[str, Any]:
         args = ["get", kind]
@@ -349,7 +372,15 @@ class SoperatorChecksExecution:
                 result.get("output"), str
             ):
                 raise RuntimeError("native diagnostic output could not be read from its node")
-            return str(result["output"])
+            try:
+                # Exact bytes, so the size limit and the digest see the file itself.
+                return base64.b64decode(result["output"], validate=True).decode(
+                    "utf-8", "surrogateescape"
+                )
+            except ValueError as exc:
+                raise RuntimeError(
+                    "native diagnostic output could not be read from its node"
+                ) from exc
 
         return read
 
@@ -1591,13 +1622,25 @@ class SoperatorChecksExecution:
                         if name in names
                         for job_id in entry.get("slurmIds", [])
                     }
+                    if str(status.get("lastRunId")) in ids and status.get("lastRunStatus") in {
+                        "Failed",
+                        "Error",
+                        "Cancelled",
+                    }:
+                        raise RuntimeError(
+                            f"upstream controller reports the accepted {rule.name} run as "
+                            + str(status.get("lastRunStatus"))
+                        )
                     # The run id is the identity. Soperator 5 rewrites the status on
                     # later reconciles with an empty run name, so only a name that
                     # is present has to be one of ours.
                     return bool(
                         status.get("lastTransitionTime")
                         and str(status.get("lastRunId")) in ids
-                        and (not status.get("lastRunName") or status.get("lastRunName") in names)
+                        and (
+                            status.get("lastRunName") in names
+                            or (bool(self.policy.resource_prefix) and not status.get("lastRunName"))
+                        )
                         and status.get("lastRunStatus") == "Complete"
                     )
                 status = check.get("status", {}).get("k8sJobsStatus", {})

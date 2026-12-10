@@ -425,8 +425,14 @@ def soperator_rest_jwt_config_gate_patch_is_exact(
     return (
         isinstance(current_script, str)
         and isinstance(replacement_script, str)
+        # No gate of either generation may be present yet: a retained 4.x gate
+        # would wait on a file Soperator 5 no longer writes the settings to.
+        and not any(
+            script in current_script
+            for script in (_REST_JWT_CONFIG_GATE_SCRIPT, _REST_JWT_CONFIG_GATE_SCRIPT_V5)
+        )
         and any(
-            script not in current_script and replacement_script == current_script + script
+            replacement_script == current_script + script
             for script in (_REST_JWT_CONFIG_GATE_SCRIPT, _REST_JWT_CONFIG_GATE_SCRIPT_V5)
         )
     )

@@ -273,7 +273,10 @@ def test_onboarded_hook_publishes_desired_values_inside_parent_maintenance(tmp_p
 
     executor._release = release
     executor.prepare_campaign_applications = lambda **kw: calls.append("prerequisites")
-    executor.apply_admitted_project_terraform = lambda *args: calls.append("project-terraform")
+    executor.apply_admitted_project_terraform = lambda *args, **kw: calls.append(
+        "project-terraform"
+    )
+    executor.preflight = lambda: calls.append("preflight")
     executor.verify_soperator_desired = lambda **kw: calls.append("verify") or {"ready": True}
     monkeypatch.setattr(
         cli,
@@ -296,8 +299,117 @@ def test_onboarded_hook_publishes_desired_values_inside_parent_maintenance(tmp_p
         kube_context="ctx",
         namespace="slurm",
     )
-    assert calls == ["project-terraform", "prerequisites", "release"]
+    assert calls == ["preflight", "project-terraform", "prerequisites", "release"]
     assert hook.verify_desired(kube_env={}) == {"ready": True}
     assert calls[-1] == "verify"
     assert result.evidence["generation"] == generation(desired).identity
     assert hook.final_intent(parent) is parent
+
+
+def _unfinished_fixture(tmp_path):
+    from dataclasses import asdict
+
+    from nebius_cxcli.deployment_cli import DeployOptions
+    from nebius_cxcli.deployment_local import LocalObjectStore
+    from nebius_cxcli.deployment_state import DeploymentState, digest
+    from nebius_cxcli.deployment_workflow import _semantic_controls
+    from nebius_cxcli.terraform_backend import TerraformBackendSettings
+
+    local = paths(tmp_path / "project")
+    payload = config()
+    payload["client_info"]["client_name"] = "customer"
+    backend = TerraformBackendSettings(
+        "project",
+        "customer",
+        "region",
+        "saved-bucket",
+        "saved-key",
+        "https://storage.region.nebius.cloud",
+    )
+    started = generation(payload, "started")
+    started.manifest["execution"]["backend"] = asdict(backend)
+    started.materialize(local)
+    options = DeployOptions(job_policy="requeue-hold-all", requeue_job_ids=("7",))
+    controls = options.controls()
+    plan = plan_deployment(payload, accepted=None, live_release=None, infrastructure_absent=True)
+    from dataclasses import replace
+
+    plan = replace(plan, selected_targets=("cluster",))
+    store = LocalObjectStore.for_project(local)
+    attempt = digest({"generation": started.identity, "controls": _semantic_controls(controls)})[7:]
+    state = DeploymentState(store, backend, assert_held=lambda: None, attempt=attempt)
+    state.begin(started, plan={"controls": controls, "semanticPlan": plan.as_payload()})
+    return local, started, options, state
+
+
+def test_upgrade_rerun_selects_saved_generation_without_changing_working_files(
+    tmp_path, monkeypatch
+):
+    from nebius_cxcli import soperator_upgrade_resume as resume
+    from nebius_cxcli.render import reset_generated_bundle
+    from nebius_cxcli.terraform_backend import backend_settings_from_config, frozen_backend_settings
+
+    local, started, options, state = _unfinished_fixture(tmp_path)
+    # Newer authored/rendered work and runtime files must survive discovery.
+    local.config_path.write_text("unrendered: newer work\n")
+    reset_generated_bundle(local)
+    generation(config(), "rendered again").materialize(local)
+    protected = {
+        "infra/terraform.tfstate": "runtime state",
+        "infra/.terraform.tfstate.lock.info": "runtime lock",
+        "reports/soperator-release-reconcile-old.json": "prior receipt",
+        "reports/soperator-release-snapshot-extra.json": "newer snapshot",
+        "flux/bootstrap/extra.yaml": "new bootstrap",
+        "ssh/known_hosts": "trust",
+    }
+    for relative, content in protected.items():
+        path = local.generated_dir / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+    before = {path: path.read_bytes() for path in local.project_dir.rglob("*") if path.is_file()}
+    monkeypatch.setenv("NEBIUS_CXCLI_TFSTATE_BUCKET_NAME", "ambient-bucket")
+    monkeypatch.setenv("NEBIUS_CXCLI_TFSTATE_OBJECT_KEY", "ambient-key")
+    selected = resume.unfinished_deployment(local, target_ref="cluster")
+    assert selected.generation == started
+    assert selected.options == options
+    assert selected.record_key == state.record_key
+    with frozen_backend_settings(selected.backend):
+        assert backend_settings_from_config(started.manifest["runtime_config"]) == selected.backend
+    assert {path: path.read_bytes() for path in before} == before
+    assert resume.unfinished_deployment(local) == selected
+
+
+@pytest.mark.parametrize("mutation", ["record", "generation", "target", "namespace", "attempt"])
+def test_upgrade_resume_rejects_changed_or_misdirected_authority(tmp_path, mutation):
+    from nebius_cxcli.soperator_upgrade_resume import unfinished_deployment
+
+    local, started, options, state = _unfinished_fixture(tmp_path)
+    selected = unfinished_deployment(local)
+    if mutation == "record":
+        record = state.store.read(state.record_key)
+        value = copy.deepcopy(record.value)
+        value["active"]["recovery"] = {"changed": True}
+        state.store.write(state.record_key, value, etag=record.etag)
+        with pytest.raises(RuntimeError, match="changed after discovery"):
+            selected.assert_current(state.store, state.record_key)
+        return
+    if mutation == "generation":
+        state.store._path(state.prefix + "/generations/" + started.identity[7:]).unlink()
+    elif mutation == "target":
+        with pytest.raises(RuntimeError, match="requested target"):
+            unfinished_deployment(local, target_ref="other")
+        return
+    else:
+        key = state.record_key
+        destination = (
+            key.replace(state.prefix.split("/")[-1], "b" * 64)
+            if mutation == "namespace"
+            else key.rsplit("/", 1)[0] + "/" + "b" * 64 + ".json"
+        )
+        if mutation == "namespace":
+            source = state.store._path(state.prefix)
+            source.rename(state.store._path(state.prefix.rsplit("/", 1)[0] + "/" + "b" * 64))
+        else:
+            state.store._path(key).rename(state.store._path(destination))
+    with pytest.raises(RuntimeError):
+        unfinished_deployment(local)

@@ -81,6 +81,7 @@ def enroot_profile_loader_document(*, image: str, labels: Mapping[str, str]) -> 
                     # The parser and the profile directory belong to the node.
                     "hostPID": True,
                     "terminationGracePeriodSeconds": 5,
+                    "nodeSelector": {"kubernetes.io/os": "linux"},
                     "tolerations": [{"operator": "Exists"}],
                     "containers": [
                         {
@@ -96,7 +97,10 @@ def enroot_profile_loader_document(*, image: str, labels: Mapping[str, str]) -> 
                                 "privileged": True,
                                 "readOnlyRootFilesystem": True,
                             },
-                            "resources": {"requests": {"cpu": "5m", "memory": "8Mi"}},
+                            "resources": {
+                                "requests": {"cpu": "5m", "memory": "8Mi"},
+                                "limits": {"memory": "32Mi"},
+                            },
                             "startupProbe": {**probe, "periodSeconds": 2, "failureThreshold": 30},
                             "readinessProbe": {**probe, "periodSeconds": 10},
                         }

@@ -9,7 +9,7 @@ from contextvars import ContextVar
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 from rich.markup import escape
@@ -52,7 +52,14 @@ from .runtime_config import to_plain_data
 from .soperator_config_materialization import frozen_soperator_topology
 from .soperator_generation import use_generation_soperator_releases
 from .soperator_upgrade_progress import SoperatorUpgradeProgress
-from .terraform_backend import backend_settings_from_config
+from .terraform_backend import (
+    TerraformBackendSettings,
+    backend_settings_from_config,
+    frozen_backend_settings,
+)
+
+if TYPE_CHECKING:
+    from .soperator_upgrade_resume import SavedDeploymentResume
 
 
 @dataclass(frozen=True)
@@ -210,8 +217,51 @@ def _deploy_validated_bundle(
             raise RuntimeError("Deployment backend differs from the rendered identity; rerender")
         assert_admitted_application_generation(paths, manifest)
         generation = DeploymentGeneration.capture(paths, manifest)
-    with deployment_preview(options.dry_run):
-        cli._ensure_terraform_backend_ready(config)
+    return _execute_deployment_generation(
+        config, paths, generation=generation, options=options, settings=settings
+    )
+
+
+@object_storage_scope()
+@prepared_deployment()
+def resume_saved_deployment(paths: ProjectPaths, selected: SavedDeploymentResume) -> Any:
+    from . import cli
+    from .frozen_catalog import use_frozen_catalog
+
+    generation = selected.generation
+    config = runtime_config_from_manifest(generation.manifest)
+    cli._require_soperator_lifecycle_scope(config, command="deploy")
+    with (
+        frozen_backend_settings(selected.backend),
+        use_frozen_catalog(generation.manifest.get("render", {}).get("inputs", {})),
+    ):
+        result = _execute_deployment_generation(
+            config,
+            paths,
+            generation=generation,
+            options=selected.options,
+            settings=selected.backend,
+            resume=selected,
+        )
+    cli.progress_console.print("Deploy: Result — completed")
+    if result is not None:
+        cli._print_deploy_command_footer(config, paths, result, succeeded=True)
+    return result
+
+
+@deployment_timing
+def _execute_deployment_generation(
+    config: Any,
+    paths: ProjectPaths,
+    *,
+    generation: DeploymentGeneration,
+    options: DeployOptions,
+    settings: TerraformBackendSettings,
+    resume: SavedDeploymentResume | None = None,
+) -> Any:
+    from . import cli
+
+    config = runtime_config_from_manifest(generation.manifest)
     store = LocalObjectStore.for_project(paths)
     lease_context = (
         nullcontext(None)
@@ -246,8 +296,11 @@ def _deploy_validated_bundle(
             assert_held=(lease.assert_held if lease else _preview_cannot_write),
             attempt=attempt,
         )
+        if resume is not None:
+            resume.assert_current(store, state.record_key)
         record = state.read()
         active = record.value.get("active") if record else None
+        cli._ensure_terraform_backend_ready(config)
         if not active:
             _refuse_forked_attempt(
                 state.unfinished_sibling(generation.identity),
@@ -959,9 +1012,10 @@ class _CliDeploymentExecutor:
                         verify_source_projection,
                     )
 
+                    adapter = observe_adapter(self.cli, kube_env=env)
                     if live_release != str(selected[1].get("version")):
                         bind_observed_release_repository(
-                            self.observed_source, target_ref=selected[0]
+                            self.observed_source, target_ref=selected[0], adapter=adapter
                         )
 
                     self.observed_source = verify_source_projection(
@@ -970,7 +1024,7 @@ class _CliDeploymentExecutor:
                         paths=self.paths,
                         target_ref=selected[0],
                         upstream=live_values,
-                        adapter=observe_adapter(self.cli, kube_env=env),
+                        adapter=adapter,
                         kube_env=env,
                     )
                 else:
@@ -1096,12 +1150,14 @@ class _CliDeploymentExecutor:
         )
 
     def apply_admitted_project_terraform(
-        self, admission: StageAdmission, assert_authority: Any
+        self, admission: StageAdmission, assert_authority: Any, *, jail_projected: bool = False
     ) -> None:
         from .compatibility_execution import verify_constraint_replay
 
         verify_constraint_replay(
-            admission.application["compatibilityAdmission"], self.compatibility_report
+            admission.application["compatibilityAdmission"],
+            self.compatibility_report,
+            jail_projected=jail_projected,
         )
         plan_file, refreshed = self._terraform_plan(
             purpose="Refresh admitted project changes before apply"

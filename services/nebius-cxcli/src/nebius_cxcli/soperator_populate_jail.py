@@ -25,9 +25,14 @@ JAIL_ROOTFS_SLOT_B = "slot-b"
 
 
 class PopulateJailCommandResult(Protocol):
-    returncode: int
-    stdout: str
-    stderr: str
+    @property
+    def returncode(self) -> int: ...
+
+    @property
+    def stdout(self) -> str: ...
+
+    @property
+    def stderr(self) -> str: ...
 
 
 class PopulateJailCommandRunner(Protocol):

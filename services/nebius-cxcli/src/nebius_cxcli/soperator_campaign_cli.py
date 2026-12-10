@@ -13,6 +13,7 @@ from typing import Any
 from .deployment_campaign import CampaignDeploymentHooks
 from .deployment_preparation import prepared_deployment
 from .paths import ProjectPaths
+from .soperator_checks_preflight import source_cluster_name
 from .soperator_full_stack_upgrade import SoperatorUpgradeCampaignIntent
 from .soperator_jail_observation import observe_protected_directories
 
@@ -930,10 +931,9 @@ def run_upgrade_campaign(
                     if intent.ownership == "onboarded":
                         if (
                             not isinstance(current_target, cli.Mapping)
-                            or cli._non_empty_text(current_target.get("kind")).lower()
-                            != "external-mk8s"
-                            or cli._non_empty_text(current_target.get("ownership")).lower()
-                            != "external"
+                            # Same rule as campaign admission. A config row carries no
+                            # kind or ownership field; those belong to generated targets.
+                            or not cli.deploy_target_is_external_mk8s(current_target)
                             or "sha256:"
                             + cli.soperator_registration_fingerprint(
                                 current_payload,
@@ -1156,10 +1156,9 @@ def run_upgrade_campaign(
                     campaign_checks = cli.SoperatorCampaignChecks(
                         operation_id=intent.digest,
                         reports_dir=paths.reports_dir,
-                        cluster_name=str(
-                            cli._rendered_soperator_upstream_values(target_paths.flux_dir)[
-                                "slurmCluster"
-                            ]["overrideValues"]["clusterName"]
+                        cluster_name=source_cluster_name(
+                            target_paths.flux_dir,
+                            cli._source_helm_chart_row(source_payload, target).get("values") or {},
                         ),
                         source_dir=cli.Path(
                             cli.resolve_soperator_source(intent.source_release).source.source_dir
@@ -2424,6 +2423,8 @@ def run_upgrade_campaign(
                         cli.wait_for_soperator_release_graph(
                             target_flux_paths,
                             extra_env=kube_env,
+                            # Without this the wait is silent for up to its timeout.
+                            emit=lambda message: cli.console.print(message, markup=False),
                             acceptance_exemptions=_campaign_checks().readiness_exemptions(),
                         )
                     desired_application_evidence = (

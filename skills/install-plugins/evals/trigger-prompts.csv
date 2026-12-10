@@ -10,3 +10,9 @@ review,false,Review this plugin manifest without installing anything.
 python,false,Install the Python dependencies for this application.
 other-repository,true,"Use the installed skills:install-plugins to install plugins from /path/to/another-repository."
 prepare-packaging,false,"Prepare marketplace and plugin manifests for the existing skills in this repository without installing them."
+trust-local,true,"Install this checkout with --trust-and-enable-hooks; do not ask me to approve those hooks again."
+trust-update,true,"Update my selected plugin and explicitly trust and enable its installed hooks."
+trust-help,true,"Show install-plugins --help including --trust-and-enable-hooks, without running anything."
+trust-design,false,"Design a possible hook trust opt-in flag without installing or enabling anything."
+trust-refresh,true,"Run install-plugins --local --trust-and-enable-hooks again so my running Codex session reloads the selected approval even if the installed package is unchanged."
+trust-diagnosis,false,"Explain why Codex still reports plugin contents changed after approval; diagnose only and do not install or enable anything."

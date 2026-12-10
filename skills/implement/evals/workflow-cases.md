@@ -162,6 +162,14 @@ instruction cases and deterministic structure checks.
 - Explicit Codex start/continue: reconcile ownership, read private status, then
   start against its exact epoch/generation. Default to ten minutes; accept an
   explicitly requested natural-language integer from 1–60 without a public flag.
+- Approved native setup: review the exact required heartbeat definition and use
+  available supported native trust/enable controls without reconfirmation or a
+  default operator status-check handoff. Leave unrelated hooks unchanged and
+  require observed native delivery before claiming activation.
+- Approved but unavailable or denied control: report the factual capability
+  boundary and continue ordinary dispatch reviews and ready independent work.
+  Do not repeat operator handoffs, bypass native controls, edit trust/runtime
+  state manually, simulate hook events or claim activation from stale status.
 - Delivered reminder: require current active epoch/generation/token, inspect live
   delegates/jobs, prerequisites, conflicting ownership and resource admission,
   then dispatch useful ready work or identify why none fits. Only afterward

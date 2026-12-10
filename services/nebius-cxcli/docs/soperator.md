@@ -184,6 +184,13 @@ template change makes Managed Kubernetes replace every node of the group. The
 fast Dev/Test profile switches to the reviewed check list of the target release.
 Soperator 5 requires Kubernetes 1.35 or later.
 
+The same upgrade replaces the jail root filesystem: Soperator 5 ships CUDA 13
+only and cannot converge a 4.x jail. The spare rootfs slot is populated with
+the target jail image before the release is applied, and the release starts on
+it. Folders on persistent mounts (`/home` and the configured data paths) are
+separate volumes and are kept. Anything else installed in the jail root
+filesystem is not carried over and must be reinstalled.
+
 Managed clusters use Terraform for infrastructure stages. Onboarded campaigns
 use their admitted provider-API authority. The official frozen release supplies
 upstream workloads and a thin cxcli adapter supplies Nebius integration.
@@ -214,8 +221,11 @@ policies require matching job IDs and reject incompatible combinations.
 `--job-refresh-interval` to `30s`. Zero wait timeout means no wait deadline.
 The campaign restores exact partition state and only its owned holds,
 reservations, and drains after final readiness. Failure can leave maintenance
-in place for recovery. Resume through `deploy` with the job options the upgrade
-used (`--job-wait-timeout 0s` unless another value was chosen); a rerun with
+in place for recovery. Rerun the same `soperator upgrade` command to resume: it
+finds the unfinished upgrade, restores its rendered bundle when a later render
+replaced it, and continues with the options the upgrade started with. `deploy`
+on that bundle also resumes, with the job options the upgrade used
+(`--job-wait-timeout 0s` unless another value was chosen); a rerun with
 different options is refused and names the original ones.
 
 Node rollout uses `--node-group-strategy`; per-group software selectors include

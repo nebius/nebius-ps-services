@@ -9,6 +9,7 @@ its nodes nor a reason to keep the adapter's AppArmor profile.
 from __future__ import annotations
 
 import json
+import subprocess
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -99,6 +100,18 @@ def retire_enroot_profile(*, env: Mapping[str, str], cache_dir: Path) -> bool:
     ).strip()
     if not present:
         return False
+    try:
+        _delete_profile(env=env, cache_dir=cache_dir)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        raise RuntimeError(
+            f"The AppArmor profile resource {ENROOT_PROFILE_NAME} could not be deleted. Its "
+            "finalizer needs the security profiles operator; if that operator is already "
+            "gone, remove the finalizer from the resource and rerun the same command"
+        ) from exc
+    return True
+
+
+def _delete_profile(*, env: Mapping[str, str], cache_dir: Path) -> None:
     _kubectl(
         [
             "delete",
@@ -114,7 +127,6 @@ def retire_enroot_profile(*, env: Mapping[str, str], cache_dir: Path) -> bool:
         cache_dir=cache_dir,
         timeout=240,
     )
-    return True
 
 
 def prepare_cluster(

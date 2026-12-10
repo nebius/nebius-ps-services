@@ -23,6 +23,7 @@ from .mk8s_gpu import (
     prune_inactive_mk8s_gpu_app_rows,
     resolve_mk8s_gpu_app_selection,
 )
+from .mk8s_node_groups import gpu_clusters_without_fabric
 from .mysterybox_eso import normalize_mysterybox_eso_project_settings
 from .nat_gateway import reject_noninteractive_nat_addition
 from .observability import (
@@ -1029,6 +1030,19 @@ class ProjectCreationWorkflow:
                 )
                 if detail:
                     services.console.print(escape(detail))
+        for group_key, cluster_key in gpu_clusters_without_fabric(final_payload):
+            # The fabric is chosen from live capacity. With none available the GPU
+            # cluster is saved without one, which only deploy would report.
+            services.console.print(
+                f"{warning_markup('No InfiniBand fabric selected:')} "
+                + escape(
+                    f"GPU cluster '{cluster_key}' of node group '{group_key}' has no fabric, "
+                    "because no fabric currently reports available capacity for the selected "
+                    "GPU shape. Deploy will refuse this configuration. Run create again when "
+                    f"capacity is available, or set inputs.gpu_clusters.{cluster_key}."
+                    "infiniband_fabric."
+                )
+            )
         quota_report = services.warn_on_live_quota_issues(final_payload, phase="create")
         if quota_report.has_confirmed_insufficiency:
             services.console.print(

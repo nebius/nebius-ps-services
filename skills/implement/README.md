@@ -60,6 +60,15 @@ boundary during active work and cannot wake an idle conversation. The lead check
 actual work and capacity, dispatches eligible tasks or identifies why none fit,
 then acknowledges the review. The hook never dispatches workers.
 
+Explicit start/continue and standing root-user approval cover reviewing the
+exact required Implement heartbeat definitions and trusting/enabling them through
+supported native controls. The lead performs covered actions without repeated
+operator confirmation or default status-check handoffs. Exact-hash review and
+native trust controls remain required; unrelated hooks receive no authority.
+If a required control is unavailable, report that capability boundary and
+continue ordinary dispatch reviews without circumventing it or repeatedly
+handing the same action back to the operator.
+
 Pause, cancel, checkpoint and completion disarm the heartbeat. Native interruption
 and session lifecycle events invalidate stale state; compaction preserves the
 existing owner. A new or resumed session needs explicit start/continue. Claude

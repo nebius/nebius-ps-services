@@ -497,6 +497,31 @@ def test_oci_repository_without_status_and_removed_resource_proof():
         verify_desired_target(
             fake, generation=removed, previous=generation, target_ref="target", kube_env={}
         )
+    # A Flux Helm release that took the resource over keeps it live on purpose.
+    adopted_annotations = {
+        "meta.helm.sh/release-name": "dashboards",
+        "meta.helm.sh/release-namespace": "monitoring-system",
+    }
+    adopted_labels = {
+        "app.kubernetes.io/managed-by": "Helm",
+        "helm.toolkit.fluxcd.io/name": "dashboards",
+        "helm.toolkit.fluxcd.io/namespace": "flux-system",
+    }
+    live["metadata"].update(annotations=adopted_annotations, labels=adopted_labels)
+    verify_desired_target(
+        fake, generation=removed, previous=generation, target_ref="target", kube_env={}
+    )
+    # A stale Helm annotation alone, or an object being deleted, is still a leftover.
+    for change in (
+        {"labels": {}},
+        {"labels": {**adopted_labels, "app.kubernetes.io/managed-by": "kubectl"}},
+        {"labels": adopted_labels, "deletionTimestamp": "2026-12-09T00:00:00Z"},
+    ):
+        live["metadata"].update(change)
+        with pytest.raises(RuntimeError, match="Removed owned resource remains"):
+            verify_desired_target(
+                fake, generation=removed, previous=generation, target_ref="target", kube_env={}
+            )
     live.clear()
     assert verify_desired_target(
         fake, generation=removed, previous=generation, target_ref="target", kube_env={}

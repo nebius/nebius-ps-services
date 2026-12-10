@@ -208,6 +208,7 @@ from .deploy_validation_report import (
 from .deployment_cli import DeployOptions, deploy_rendered_bundle, read_local_deployment_record
 from .deployment_cli import deployment_execution as _deployment_execution
 from .deployment_local import LocalExecutionOwner
+from .deployment_observed_source import adopt_live_adapter_bindings
 from .deployment_plan import DeploymentPlan
 from .deployment_preparation import PreparedRelease, prepared_deployment
 from .deployment_recovery import checkpoint_execution as checkpoint_execution
@@ -408,8 +409,8 @@ from .nfs_csi import (
     nfs_csi_binding_issues,
     nfs_csi_terraform_output_specs,
 )
+from .node_group_abandonment import abandon_node_group_migration
 from .node_group_operations import (
-    abandon_node_group_migration,
     apply_saved_terraform_plan,
     first_observed_identity_authority,
     migration_command_placement_options,
@@ -867,6 +868,7 @@ from .soperator_registration_projection import (
 )
 from .soperator_registration_projection import (
     soperator_registration_optional_service_topology_from_discovery,
+    soperator_registration_umbrella_identity,
 )
 from .soperator_release import (
     SoperatorArtifactRequest,
@@ -913,6 +915,11 @@ from .soperator_release_resolver import (
 )
 from .soperator_release_source import ensure_soperator_release_source
 from .soperator_rootfs_manifest import RootfsManifest
+from .soperator_rootfs_refresh import (
+    admitted_rootfs_refresh,
+    crosses_rootfs_generation,
+    refresh_passive_rootfs,
+)
 from .soperator_rootfs_transition import (
     plan_soperator_rootfs_transition,
     recover_soperator_rootfs_transition,
@@ -10326,6 +10333,23 @@ def migrate_node_group_command(
                 "migrate node-group config changed while the source plan was being loaded; "
                 "rerun from the current config"
             )
+        if abandon and _non_empty_text(target_selector) and _non_empty_text(node_group):
+            # Recovery owns publication; do not demand an already complete generated bundle.
+            selected_paths = resolve_deploy_config_paths(config_path)
+            selected = parse_upgrade_selector(str(target_selector))
+            abandon_node_group_migration(
+                sys.modules[__name__],
+                config_path=config_path,
+                paths=selected_paths,
+                receipt_path=node_group_migration_receipt_path(
+                    selected_paths.project_dir,
+                    instance_id=selected.instance_id,
+                    source_key=node_group,
+                ),
+                target_selector=selected.selector,
+                node_group=node_group,
+            )
+            return
         generated_config, paths, manifest = _load_deploy_context_readonly(config_path)
         resolved_selector = _non_empty_text(target_selector)
         if not resolved_selector:
@@ -10367,6 +10391,8 @@ def migrate_node_group_command(
             return
         recovery_receipt = load_node_group_migration_receipt(receipt_path) if execute else None
         if recovery_receipt is not None:
+            if recovery_receipt.abandonment is not None:
+                raise RuntimeError("Migration abandonment has begun; rerun --abandon --approve")
             recovery_intent_for_authority = node_group_migration_intent_from_payload(
                 recovery_receipt.intent
             )
@@ -10744,12 +10770,33 @@ def migrate_node_group_command(
                 )
 
             def _replacement_configured() -> MigrationPhaseResult:
+                from .mk8s_node_group_migration import record_migration_creation_ownership
+
+                current = load_node_group_migration_receipt(receipt_path)
+                if current is None:
+                    raise RuntimeError("Migration receipt disappeared before configuration")
+                source_matches = [
+                    group for group in live_groups if group.name == intent.source_provider_name
+                ]
+                if len(source_matches) != 1 or not source_matches[0].id:
+                    raise RuntimeError("Migration source identity is missing or ambiguous")
                 existing_gpu_clusters = _node_group_migration_source_inputs(
                     working_payload, instance_id=plan.instance_id
                 ).get("gpu_clusters")
                 creates_gpu_cluster = bool(plan.target_gpu_cluster_key) and (
                     not isinstance(existing_gpu_clusters, Mapping)
                     or plan.target_gpu_cluster_key not in existing_gpu_clusters
+                )
+                created_key = (
+                    str(current.creation_ownership["createdGpuClusterKey"])
+                    if current.creation_ownership is not None
+                    else (plan.target_gpu_cluster_key if creates_gpu_cluster else "")
+                )
+                record_migration_creation_ownership(
+                    receipt_path,
+                    intent,
+                    source_id=source_matches[0].id,
+                    created_gpu_cluster_key=created_key,
                 )
                 _node_group_migration_replacement_payload(
                     working_payload,
@@ -10761,9 +10808,7 @@ def migrate_node_group_command(
                 return MigrationPhaseResult(
                     evidence={
                         "configGenerationSha256": generation,
-                        "createdGpuClusterKey": (
-                            plan.target_gpu_cluster_key if creates_gpu_cluster else ""
-                        ),
+                        "createdGpuClusterKey": created_key,
                     }
                 )
 
@@ -11592,6 +11637,9 @@ def _register_existing_soperator_target(
         verify_release_provenance=verify_live_soperator_release_provenance,
         protected_storage_evidence=soperator_protected_storage_evidence,
         recorded_deployment_profile=recorded_soperator_deployment_profile,
+        adopt_live_storage=lambda values, context: adopt_live_adapter_bindings(
+            sys.modules[__name__], values, context
+        ),
     )
     snapshot = observation.snapshot
     generated_context = "" if explicit_context else observation.collection_context
@@ -11783,6 +11831,7 @@ def _register_existing_soperator_target(
             chart_row["namespace"] = live_namespace
         if live_release_name:
             chart_row["release-name"] = live_release_name
+        soperator_registration_umbrella_identity(chart_row, live_release)
         _refresh_soperator_registration_fingerprints(next_payload)
         selection_issues = _selection_change_issues(next_payload)
         if selection_issues:
@@ -12765,6 +12814,7 @@ def soperator_status_command(
                     console.print(f"Deployment stage {stage}: {evidence.get('status', 'unknown')}")
             elif accepted:
                 console.print("Deployment: accepted")
+                notices: list[str] = []
                 for outcome in (
                     accepted.get("evidence", {})
                     .get("acceptanceControl", {})
@@ -12775,13 +12825,17 @@ def soperator_status_command(
                     from .soperator_deployment_profile import diagnostics_notice
 
                     notice = diagnostics_notice(validation.get("contract", {}))
+                    # One line per recorded acceptance: the checks and the final smoke.
                     console.print(
-                        "Recorded acceptance: readiness "
+                        "Recorded acceptance"
+                        + (f" ({validation['profile']})" if validation.get("profile") else "")
+                        + ": readiness "
                         + str(validation.get("readiness", "unknown"))
                         + "; extended tests "
                         + str(validation.get("extended", "unknown"))
                     )
-                    if notice:
+                    if notice and notice not in notices:
+                        notices.append(notice)
                         console.print(notice)
         operation = read_soperator_operation_status(
             paths=resolve_project_paths(config_path),
@@ -13244,9 +13298,21 @@ def soperator_upgrade_command(
     ] = True,
 ) -> None:
     """Select exact upgrade targets, save desired configuration, and use render/deploy."""
+    from .deployment_cli import resume_saved_deployment
     from .deployment_recovery import deployment_preview
+    from .soperator_upgrade_resume import unfinished_deployment
 
     try:
+        # A missing config is reported by the campaign itself, in its own words.
+        if not dry_run and Path(config_path).is_file():
+            resume_paths = resolve_deploy_config_paths(config_path)
+            unfinished = unfinished_deployment(resume_paths, target_ref=target_ref)
+            if unfinished is not None:
+                progress_console.print(
+                    "An earlier upgrade of this project did not finish; resuming its saved generation."
+                )
+                resume_saved_deployment(resume_paths, unfinished)
+                return
         with deployment_preview(True):
             intent = _run_soperator_upgrade_campaign(
                 config_path=config_path,
@@ -17760,7 +17826,10 @@ def _run_common_soperator_release_upgrade(
                     "protected Soperator upgrade lost its persistent-path chart values"
                 )
         directory_identities: Sequence[Mapping[str, str]] = []
-        if strategy.strategy is SoperatorStrategy.PROTECTED_DATA_PLANE:
+        if strategy.strategy is SoperatorStrategy.PROTECTED_DATA_PLANE or (
+            strategy.strategy is SoperatorStrategy.IN_PLACE
+            and crosses_rootfs_generation(operation_source_release, target_version)
+        ):
             if recovery_admission_receipt is not None:
                 stored_preflight = recovery_admission_receipt.get("rootfsPreflight")
                 if not isinstance(stored_preflight, Mapping):
@@ -17799,6 +17868,14 @@ def _run_common_soperator_release_upgrade(
             4,
             f"- target Jail image ({target_jail_authority.source}): {target_jail_authority.image}",
         )
+        if strategy.strategy is SoperatorStrategy.IN_PLACE and crosses_rootfs_generation(
+            operation_source_release, target_version
+        ):
+            plan_lines.insert(
+                5,
+                "- jail root filesystem: replaced by the target image in the spare rootfs "
+                "slot; folders on persistent mounts are kept",
+            )
         if protected_paths:
             plan_lines.insert(5, "- protected jail data paths: " + ", ".join(protected_paths))
             plan_lines.insert(
@@ -18115,6 +18192,60 @@ def _run_common_soperator_release_upgrade(
                     raise RuntimeError("protected Soperator secrets values are invalid")
                 secret_values["sshdKeysName"] = ssh_secret_candidates[0]
                 chart_row["values"] = switched_values
+            elif strategy.strategy is SoperatorStrategy.IN_PLACE and crosses_rootfs_generation(
+                operation_source_release, target_version
+            ):
+                # The target generation cannot converge the installed jail
+                # rootfs, so the release activates a freshly populated slot.
+                chart_row = _source_helm_chart_row(source_payload, target)
+                current_values = chart_row.get("values")
+                if not isinstance(current_values, Mapping):
+                    raise RuntimeError(
+                        "Soperator upgrade requires chart values for the jail rootfs"
+                    )
+                rootfs_layout = "external" if ownership == "onboarded" else "managed"
+                stored_transition = (
+                    recovery_admission_receipt.get("rootfsTransition")
+                    if recovery_admission_receipt is not None
+                    else None
+                )
+                if recovery_admission_receipt is not None:
+                    if not isinstance(stored_transition, Mapping) or stored_transition == {
+                        "mode": "not-required"
+                    }:
+                        raise SoperatorSafetyPauseError(
+                            "The active Soperator upgrade was admitted without the jail rootfs "
+                            "refresh this release generation needs; it cannot be resumed"
+                        )
+                    rootfs_transition = dict(stored_transition)
+                    switched_values = recover_soperator_rootfs_transition(
+                        current_values,
+                        rootfs_transition,
+                        target_ref=target.target_ref,
+                        layout=rootfs_layout,
+                    )
+                else:
+                    switched_values, rootfs_transition = plan_soperator_rootfs_transition(
+                        current_values,
+                        target_ref=target.target_ref,
+                        layout=rootfs_layout,
+                        legacy_pvc_resolver=lambda: _live_soperator_jail_pvc_for_reconcile(
+                            env=kube_env
+                        ),
+                    )
+                if rootfs_transition.get("currentActiveSource") != "slot":
+                    raise RuntimeError(
+                        "Soperator upgrade across a release generation requires a jail on "
+                        "rootfs slots; this cluster still runs on its original jail volume"
+                    )
+                if _live_soperator_jail_pvc_for_reconcile(env=kube_env) not in {
+                    rootfs_transition["livePvcName"],
+                    rootfs_transition["targetPvcName"],
+                }:
+                    raise RuntimeError(
+                        "the live Soperator jail volume differs from the configured rootfs slot"
+                    )
+                chart_row["values"] = switched_values
             if strategy.strategy is SoperatorStrategy.PROTECTED_DATA_PLANE:
                 _soperator_upgrade_materialize_slurm_preimage_partitions(
                     chart_row=chart_row,
@@ -18229,14 +18360,38 @@ def _run_common_soperator_release_upgrade(
             admission_path = _soperator_upgrade_admission_path(target_paths, target.target_ref)
             stored_admission_receipt = recovery_admission_receipt
             rootfs_preflight: SoperatorRootfsAdmissionPreflight | None = None
-            if strategy.strategy is SoperatorStrategy.PROTECTED_DATA_PLANE:
-                if protected_preflight is None:
-                    raise RuntimeError(
-                        "protected Soperator upgrade lacks the rootfs admission identities"
+            if strategy.strategy is SoperatorStrategy.PROTECTED_DATA_PLANE or (
+                strategy.strategy is SoperatorStrategy.IN_PLACE and rootfs_transition is not None
+            ):
+                if strategy.strategy is SoperatorStrategy.PROTECTED_DATA_PLANE:
+                    if protected_preflight is None:
+                        raise RuntimeError("protected Soperator upgrade lacks rootfs identities")
+                    jail_volume = next(
+                        item for item in protected_preflight.volumes if item.role == "jail"
                     )
-                jail_volume = next(
-                    item for item in protected_preflight.volumes if item.role == "jail"
-                )
+                    live_pvc_name, live_pvc_uid = jail_volume.pvc.name, jail_volume.pvc.uid
+                else:
+                    if rootfs_transition is None:
+                        raise RuntimeError("in-place Soperator upgrade lacks rootfs transition")
+                    live_pvc_name = str(rootfs_transition["livePvcName"])
+                    source_pvc_result = _run_soperator_upgrade_kubectl(
+                        "soperator",
+                        ["get", "pvc", live_pvc_name, "-o", "json"],
+                        kube_context=kube_context,
+                        extra_env=kube_env,
+                    )
+                    source_pvc = json.loads(source_pvc_result.stdout)
+                    source_metadata = source_pvc.get("metadata", {})
+                    live_pvc_uid = str(source_metadata.get("uid") or "")
+                    if (
+                        source_pvc_result.returncode != 0
+                        or not live_pvc_uid
+                        or source_metadata.get("name") != live_pvc_name
+                        or source_metadata.get("namespace") != "soperator"
+                    ):
+                        raise SoperatorSafetyPauseError(
+                            "The source jail PVC identity is unavailable"
+                        )
                 admitted_slots = active_passive_jail_rootfs_slots(admitted_values)
                 raw_mounts = admitted_values.get("jailPersistentMounts")
                 mount_rows = raw_mounts if isinstance(raw_mounts, list) else []
@@ -18248,7 +18403,10 @@ def _run_common_soperator_release_upgrade(
                 persistent_paths = tuple(
                     sorted({*persistent_paths, *JAIL_MANDATORY_PERSISTENT_MOUNT_PATHS})
                 )
-                if persistent_paths != tuple(sorted(protected_paths)):
+                if (
+                    strategy.strategy is SoperatorStrategy.PROTECTED_DATA_PLANE
+                    and persistent_paths != tuple(sorted(protected_paths))
+                ):
                     raise RuntimeError(
                         "protected rootfs admission persistent paths changed after selection"
                     )
@@ -18264,8 +18422,8 @@ def _run_common_soperator_release_upgrade(
 
                 current_rootfs_preflight = _build_soperator_rootfs_admission(
                     target_image=target_jail_authority.image,
-                    live_pvc_name=jail_volume.pvc.name,
-                    live_pvc_uid=jail_volume.pvc.uid,
+                    live_pvc_name=live_pvc_name,
+                    live_pvc_uid=live_pvc_uid,
                     target_pvc_name=admitted_slots.active_pvc,
                     target_slot=admitted_slots.active_slot,
                     target_storage_class_name=target_storage_class_name,
@@ -22518,14 +22676,27 @@ def _soperator_protected_storage_discovery_inputs(
                 continue
             configured[str(role)] = copy.deepcopy(to_plain_data(spec))
     if snapshot is None:
-        snapshot = collect_kubectl_soperator_snapshot(
-            kube_context=kube_context,
-            extra_env=extra_env,
-        )
+        # One failed read right after a release is common; an inventory that is
+        # still incomplete after three reads is a real condition.
+        collected: Mapping[str, Any] = {}
+        for attempt in range(3):
+            collected = collect_kubectl_soperator_snapshot(
+                kube_context=kube_context,
+                extra_env=extra_env,
+            )
+            if not collected.get("collection_errors") or attempt == 2:
+                break
+            time.sleep(10)
+        snapshot = collected
     errors = snapshot.get("collection_errors")
     if not isinstance(errors, list) or errors:
         raise RuntimeError(
             "Soperator protected SFS identity requires a complete live Kubernetes inventory"
+            + (
+                ": " + "; ".join(str(error)[:200] for error in errors[:3])
+                if isinstance(errors, list)
+                else ""
+            )
         )
     bindings = _soperator_local_sfs_kubernetes_bindings(snapshot)
     if bindings:
@@ -43789,6 +43960,22 @@ def _apply_rendered_flux(
                 raise RuntimeError(
                     "Soperator reconciliation could not read the kube-system namespace UID"
                 )
+
+            def _protected_command_runner(
+                args: Sequence[str],
+                *,
+                input_text: str | None = None,
+                timeout_seconds: int = 120,
+                check: bool = True,
+            ) -> _SoperatorUpgradeCommandResult:
+                return _run_soperator_upgrade_process(
+                    args,
+                    input_text=input_text,
+                    timeout_seconds=timeout_seconds,
+                    check=check,
+                    extra_env=extra_env,
+                )
+
             if reconcile_strategy.strategy is SoperatorStrategy.PROTECTED_DATA_PLANE:
                 _set_phase(
                     "[cyan]Capturing protected Soperator storage and workload identity...[/cyan]"
@@ -43797,21 +43984,6 @@ def _apply_rendered_flux(
                     raise RuntimeError(
                         "protected Soperator reconciliation requires the admitted "
                         "infrastructure receipt"
-                    )
-
-                def _protected_command_runner(
-                    args: Sequence[str],
-                    *,
-                    input_text: str | None = None,
-                    timeout_seconds: int = 120,
-                    check: bool = True,
-                ) -> _SoperatorUpgradeCommandResult:
-                    return _run_soperator_upgrade_process(
-                        args,
-                        input_text=input_text,
-                        timeout_seconds=timeout_seconds,
-                        check=check,
-                        extra_env=extra_env,
                     )
 
                 def _discover_current_infrastructure() -> SoperatorInfrastructureReceipt:
@@ -44643,6 +44815,31 @@ def _apply_rendered_flux(
                 before_reconcile_mutations()
             if source_checks is not None:
                 source_checks.pause_passive(checks_reservation() if checks_reservation else "")
+            if admitted_rootfs_refresh(admission_evidence) is not None:
+                if rootfs_admission_preflight is None:
+                    raise SoperatorSafetyPauseError(
+                        "In-place rootfs refresh lacks sealed admission"
+                    )
+                rootfs_recovery_journal = SoperatorRecoveryJournal(
+                    runner=_protected_command_runner,
+                    kube_context=kube_context,
+                    identity=SoperatorRecoveryIdentity(
+                        operation_id=operation_anchor.operation_id,
+                        cluster_id=cluster_id,
+                        kubernetes_uid=kubernetes_uid,
+                        lease_uid=lease_authority.lease_uid,
+                        fencing_epoch=lease_authority.fencing_epoch,
+                        source_release=current_release,
+                        target_release=soperator_snapshot.release,
+                        target_jail_image=operation_spec.target_jail_image,
+                        infrastructure_receipt_sha256=operation_spec.infrastructure_plan_sha256,
+                        rootfs_classification_sha256=rootfs_admission_preflight.receipt_sha256,
+                    ),
+                    local_path=paths.reports_dir
+                    / f"soperator-recovery-{operation_anchor.operation_id.removeprefix('sha256:')[:20]}.json",
+                    assert_authority=_assert_operation_authority,
+                )
+                rootfs_recovery_journal.establish()
             if reconcile_strategy.strategy is SoperatorStrategy.PROTECTED_DATA_PLANE:
                 _set_phase("[cyan]Preparing protected rootfs recovery state...[/cyan]")
                 if rootfs_admission_preflight is None:
@@ -44939,15 +45136,145 @@ def _apply_rendered_flux(
                     paths,
                     extra_env=extra_env,
                     cache_dir=cache_path,
+                    defer_live_consumed=True,
                 )
 
-            def _establish_storage() -> None:
-                _set_phase("[cyan]Establishing boot-scoped Soperator storage barriers...[/cyan]")
-                prepare_soperator_adapter_storage(
-                    paths,
-                    extra_env=extra_env,
-                    cache_dir=cache_path,
+            def _verify_refresh_activation(consumers: list[Mapping]) -> None:
+                from .flux_ops import (
+                    _exact_soperator_main_workload_identity,
+                    _flux_wait_targets,
+                    _kubectl_get_target,
                 )
+                from .soperator_deployment_profile import rendered_deployment_profile
+                from .soperator_release_reconciler import (
+                    validate_rootfs_refresh_activation_frontier,
+                )
+                from .soperator_rootfs_refresh import sealed_refresh_evidence
+
+                _assert_operation_authority()
+                if (
+                    operation_anchor is None
+                    or operation_spec is None
+                    or soperator_snapshot is None
+                    or rootfs_recovery_journal is None
+                    or rootfs_admission_preflight is None
+                ):
+                    raise SoperatorSafetyPauseError("Rootfs activation authority is missing")
+                population = sealed_refresh_evidence(
+                    rootfs_recovery_journal.snapshot(),
+                    preflight=rootfs_admission_preflight,
+                    operation_id=operation_anchor.operation_id,
+                    cluster_id=cluster_id,
+                    kubernetes_uid=kubernetes_uid,
+                    source_release=current_release,
+                    target_release=soperator_snapshot.release,
+                    infrastructure_sha256=operation_spec.infrastructure_plan_sha256,
+                )
+                match = _soperator_upgrade_reconcile_receipt_for_operation(
+                    paths=paths,
+                    target_ref=target_ref or paths.path_project_folder,
+                    expected_operation_spec_sha256=operation_anchor.operation_id,
+                    expected_intervention_generation=operation_spec.intervention_generation,
+                )
+                if match is None:
+                    raise SoperatorSafetyPauseError("Rootfs activation has no operation receipt")
+                validate_rootfs_refresh_activation_frontier(
+                    match[1],
+                    expected_spec=asdict(operation_spec),
+                    population=population,
+                    deployment_profile=rendered_deployment_profile(paths),
+                )
+                env = _post_flux_subprocess_env(extra_env or {})
+                if (
+                    _live_soperator_jail_pvc_for_reconcile(env=env)
+                    != rootfs_admission_preflight.target_pvc_name
+                ):
+                    raise SoperatorSafetyPauseError(
+                        "Target rootfs consumers preceded its admitted activation"
+                    )
+                frozen = operation_anchor.load_main_workload_authority()
+                targets = [
+                    item
+                    for item in _flux_wait_targets(paths.flux_dir, main_workload_identity=frozen)
+                    if item.is_soperator_main
+                ]
+                if len(targets) != 1:
+                    raise SoperatorSafetyPauseError("Rootfs activation has no exact main workload")
+                payload, _detail = _kubectl_get_target(targets[0], env=env)
+                if (
+                    payload is None
+                    or _exact_soperator_main_workload_identity(targets[0], payload, env=env)
+                    != frozen
+                ):
+                    raise SoperatorSafetyPauseError(
+                        "Rootfs activation differs from the admitted main workload"
+                    )
+                from .soperator_rootfs_refresh import verify_activated_consumers
+
+                verify_activated_consumers(
+                    _protected_command_runner,
+                    context=kube_context,
+                    consumers=consumers,
+                    cluster_name=str(soperator_cluster_values["clusterName"]),
+                    claim=rootfs_admission_preflight.target_pvc_name,
+                )
+                _assert_operation_authority()
+
+            def _refresh_in_place_rootfs(*, verify_only: bool = False) -> object:
+                rootfs_refresh = admitted_rootfs_refresh(admission_evidence)
+                if rootfs_refresh is None:
+                    return None
+                if (
+                    operation_spec is None
+                    or operation_anchor is None
+                    or not isinstance(lease_authority, SoperatorLeaseAuthority)
+                    or rootfs_recovery_journal is None
+                    or rootfs_admission_preflight is None
+                ):
+                    raise SoperatorSafetyPauseError("Rootfs refresh authority was not established")
+                _assert_rootfs_physical_authority()
+                return refresh_passive_rootfs(
+                    _protected_command_runner,
+                    transition=rootfs_refresh,
+                    adapter_state=soperator_adapter_state,
+                    target_image=operation_spec.target_jail_image,
+                    kube_context=kube_context,
+                    journal=rootfs_recovery_journal,
+                    preflight=rootfs_admission_preflight,
+                    operation_id=operation_anchor.operation_id,
+                    fencing_epoch=lease_authority.fencing_epoch,
+                    read_live_claim=lambda: _live_soperator_jail_pvc_for_reconcile(
+                        env=extra_env or {}
+                    ),
+                    assert_authority=_assert_operation_authority,
+                    ensure_job=lambda manifest, **kwargs: _ensure_protected_data_plane_job(
+                        manifest, kube_context=kube_context, extra_env=extra_env, **kwargs
+                    ),
+                    verify_job_pod=lambda **kwargs: _verify_protected_data_plane_job_pod(
+                        namespace="soperator",
+                        kube_context=kube_context,
+                        extra_env=extra_env,
+                        **kwargs,
+                    ),
+                    verify_activation=_verify_refresh_activation,
+                    verify_only=verify_only,
+                    on_progress=lambda progress: _set_phase(
+                        f"[cyan]Populating target jail rootfs ({progress.status})...[/cyan]"
+                    ),
+                )
+
+            def _establish_storage() -> object:
+                _set_phase("[cyan]Establishing boot-scoped Soperator storage barriers...[/cyan]")
+                prepare_soperator_adapter_storage(paths, extra_env=extra_env, cache_dir=cache_path)
+                return _refresh_in_place_rootfs()
+
+            def _verify_completed_storage(evidence: Mapping[str, object]) -> None:
+                verify_soperator_adapter_storage(
+                    paths, extra_env=extra_env, expected_daemonsets=storage_preimage_daemonsets
+                )
+                observed = _refresh_in_place_rootfs(verify_only=True)
+                if observed is not None and observed != evidence:
+                    raise SoperatorSafetyPauseError("Completed storage population evidence changed")
 
             def _capture_protected_state() -> object:
                 if protected_before_receipt is None:
@@ -47171,13 +47498,7 @@ def _apply_rendered_flux(
                         _accept_checks() if parent_owns_checks else _verify_completed_checks()
                     ),
                     "restore-steady-check-policy": lambda _evidence: _verify_checks_restored(),
-                    "establish-boot-storage-barrier": lambda _evidence: (
-                        verify_soperator_adapter_storage(
-                            paths,
-                            extra_env=extra_env,
-                            expected_daemonsets=storage_preimage_daemonsets,
-                        )
-                    ),
+                    "establish-boot-storage-barrier": _verify_completed_storage,
                     "apply-declarative-release": lambda _evidence: (
                         _verify_completed_declarative_release()
                     ),
@@ -51768,24 +52089,6 @@ def _ensure_deployments_gitignore(
     )
 
 
-def _ensure_wireguard_output_gitignore(output_dir: Path, paths: ProjectPaths) -> Path | None:
-    default_output_dir = default_wireguard_client_output_dir(paths).resolve()
-    if output_dir.resolve() == default_output_dir:
-        result = _ensure_deployments_gitignore(deployments_root=paths.deployments_dir)
-        return result.path
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-    gitignore_path = output_dir / ".gitignore"
-    block = "# Managed by `nebius-cxcli wireguard`.\n*\n!.gitignore\n"
-    # Any .gitignore without the managed marker belongs to the user (for example a
-    # repository root); keep it.
-    if not gitignore_path.exists() or gitignore_path.read_text(encoding="utf-8").startswith(
-        block.splitlines()[0]
-    ):
-        gitignore_path.write_text(block, encoding="utf-8")
-    return gitignore_path
-
-
 def _linux_distribution_ids(os_release_path: Path = Path("/etc/os-release")) -> set[str]:
     try:
         text = os_release_path.read_text(encoding="utf-8")
@@ -55048,7 +55351,6 @@ def wireguard_command(
                 if output_dir is not None
                 else default_wireguard_client_output_dir(paths)
             )
-            _ensure_wireguard_output_gitignore(selected_output_dir, paths)
             result = generate_wireguard_client_config(
                 WireGuardClientGenerationRequest(
                     component=component_selection,

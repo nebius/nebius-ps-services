@@ -1201,3 +1201,58 @@ def test_answers_and_ambiguous_failures_are_not_recognized(diagnostic: str) -> N
     from nebius_cxcli.terraform_ops import _is_transient_network_failure
 
     assert not _is_transient_network_failure(diagnostic)
+
+
+_REGISTRY_OUTAGE = (
+    "Terraform command `terraform init -input=false -no-color` failed in /x:\n"
+    "Error: Failed to install provider\n\n"
+    "Error while installing nebius/nebius v0.6.96: could not query provider\n"
+    "registry for registry.terraform.io/nebius/nebius: failed to retrieve\n"
+    "authentication checksums for provider: the request failed after 2 attempts,\n"
+    "please try again later: 502 Bad Gateway returned from github.com"
+)
+
+
+@pytest.mark.parametrize(
+    ("failures", "error", "expected_calls"),
+    [
+        (1, _REGISTRY_OUTAGE, 2),
+        (9, _REGISTRY_OUTAGE, 3),
+        (9, "Error: Failed to install provider\n\nchecksum mismatch for nebius/nebius", 1),
+        (
+            9,
+            "Error: Failed to install provider\n\nnebius/nebius 0.5.502 doesn't match any "
+            "of the checksums",
+            1,
+        ),
+        (
+            1,
+            _REGISTRY_OUTAGE.replace("please try again later", "please try again\n\u2502 later"),
+            2,
+        ),
+    ],
+)
+def test_terraform_init_retries_only_a_provider_registry_outage(
+    tmp_path: Path, monkeypatch, failures: int, error: str, expected_calls: int
+) -> None:
+    """A 502 from the provider registry stopped a live upgrade before any change."""
+    calls: list[tuple[str, ...]] = []
+    infra_dir = tmp_path / "infra"
+    infra_dir.mkdir(parents=True, exist_ok=True)
+
+    def _run(cmd, *, cwd, timeout, extra_env=None):
+        calls.append(tuple(cmd))
+        if len(calls) <= failures:
+            raise RuntimeError(error)
+
+    monkeypatch.setattr("nebius_cxcli.terraform_ops._require_terraform", lambda: "terraform")
+    monkeypatch.setattr("nebius_cxcli.terraform_ops._run", _run)
+    monkeypatch.setattr("nebius_cxcli.terraform_ops.time.sleep", lambda _seconds: None)
+
+    if failures < expected_calls:
+        terraform_init(infra_dir, backend=False)
+    else:
+        with pytest.raises(RuntimeError):
+            terraform_init(infra_dir, backend=False)
+
+    assert len(calls) == expected_calls

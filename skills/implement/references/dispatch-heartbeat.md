@@ -11,13 +11,28 @@ The default interval is ten minutes. Honor an explicit natural-language request
 for an integer interval from 1–60 minutes; reject an invalid selection without
 silently rounding or clamping it. No public command or flag is added.
 
-Use the existing scoped installer for the Implement hook bundle, then load a
-fresh Codex session and review/trust the exact definitions through native `/hooks`.
-Do not bypass trust or assume hot reload. Report missing installation, trust or
-host support; keep ordinary coordination-point reviews rather than claiming an
-active timer. Shared skill guidance remains usable on Claude, but its heartbeat
-is unregistered and unsupported: the selected immediate interruption boundary
-has not been established there.
+Explicit Implement start/continue and standing root-user approval cover the
+lead's review of the exact required Implement heartbeat definitions and their
+trust/enable actions through supported native controls. Reuse that approval:
+perform covered actions without asking for confirmation again or routinely
+asking the operator to inspect hook status. This authority covers the required
+Implement heartbeat only, not unrelated hooks or broader permissions.
+
+Use the existing scoped installer for the Implement hook bundle, satisfy the
+host's reload requirements, and review/trust the exact definitions through
+native `/hooks` or another supported native control available to the agent.
+Preserve exact-hash review. Never bypass trust, spoof a review or receipt,
+manually edit trust/runtime files, or circumvent an inaccessible or denying
+native control. Do not assume hot reload or infer activation from installation,
+enablement, approval or an active state record; require observed native delivery.
+
+If the required native control is unavailable to the agent, report the factual
+capability boundary and continue ordinary coordination-point dispatch reviews.
+Do not turn that limitation into repeated operator handoffs or confirmation
+requests for actions already covered by approval. Keep installation, trust,
+loading and delivery evidence separate. Shared skill guidance remains usable on
+Claude, but its heartbeat is unregistered and unsupported: the selected immediate
+interruption boundary has not been established there.
 
 One native asynchronous PostToolUse waiter holds the session's timer lock. After
 it exits, supported context is delivered at a safe model/tool boundary during

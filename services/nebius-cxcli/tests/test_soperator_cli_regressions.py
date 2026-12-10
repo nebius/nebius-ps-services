@@ -21,6 +21,13 @@ from nebius_cxcli.slurm_jobs import (
 )
 from nebius_cxcli.soperator_upgrade_progress import bounded_identifier_summary
 
+
+@pytest.fixture(autouse=True)
+def _no_live_storage_adapter(monkeypatch):
+    """Onboarding reads the cxcli storage adapter from the cluster; these fakes have none."""
+    monkeypatch.setattr(cli, "adopt_live_adapter_bindings", lambda _cli, values, _context: values)
+
+
 runner = CliRunner()
 _ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 

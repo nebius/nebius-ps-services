@@ -394,6 +394,8 @@ jobs:
           python -B global-context-management/scripts/check-plugin-manifests.py --catalogs
           python -B install-plugins/scripts/test_install_plugins.py
           python -B install-plugins/scripts/test_plugin_payload.py
+          python -B install-plugins/scripts/test_plugin_hooks.py
+          python -B install-plugins/scripts/test_plugin_hook_socket.py
           python -B global-context-management/scripts/test-agent-installation.py
           python -B global-context-management/scripts/test_implement_independence.py
           python -B global-context-management/scripts/test_remove_sdlc_hooks.py

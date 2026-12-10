@@ -579,6 +579,83 @@ def _validate_existing_transition_chain(transitions: list[object], *, operation_
         predecessor_receipt = receipt_sha or _transition_receipt_sha256(item)
 
 
+def validate_rootfs_refresh_activation_frontier(
+    receipt: Mapping[str, object],
+    *,
+    expected_spec: Mapping[str, object],
+    population: Mapping[str, object],
+    deployment_profile: str = "standard",
+) -> Mapping[str, object]:
+    """Accept target activation only beyond this operation's populated-storage boundary."""
+    operation = receipt.get("operation")
+    transitions = receipt.get("transitions")
+    operation_id = str(receipt.get("operationId") or "")
+    if (
+        receipt.get("schema") != SOPERATOR_RECONCILE_RECEIPT_SCHEMA
+        or not isinstance(operation, Mapping)
+        or operation.get("spec") != expected_spec
+        or expected_spec.get("strategy") != "in-place"
+        or operation_id != _stable_sha256(operation).removeprefix("sha256:")
+        or not isinstance(transitions, list)
+    ):
+        raise RuntimeError("Rootfs activation has no exact reconcile authority")
+    _validate_existing_transition_chain(transitions, operation_id=operation_id)
+    plan = _transition_plan(SoperatorStrategy.IN_PLACE, deployment_profile)
+    if len(transitions) > len(plan) or (
+        receipt.get("status") == "complete" and len(transitions) != len(plan)
+    ):
+        raise RuntimeError("Rootfs activation has unexpected reconcile transitions")
+    applied = None
+    storage = None
+    for index, item in enumerate(transitions):
+        phase, mode, _, _ = plan[index]
+        if (
+            item.get("id")
+            != hashlib.sha256(f"{operation_id}|{index}|{phase}|{mode.value}".encode()).hexdigest()
+            or item.get("phase") != phase
+            or item.get("mode") != mode.value
+        ):
+            raise RuntimeError("Rootfs activation transition plan changed")
+        if phase == "establish-boot-storage-barrier":
+            storage = item
+        if phase == "apply-declarative-release":
+            applied = item
+        elif applied is None and item.get("status") != "complete":
+            raise RuntimeError("Rootfs activation preceded completed storage")
+    if (
+        storage is None
+        or storage.get("evidence") != population
+        or applied is None
+        or applied.get("status") not in {"running", "failed", "complete"}
+        or type(applied.get("attempts")) is not int
+        or applied["attempts"] < 1
+        or applied.get("intent")
+        != {
+            "mode": applied["mode"],
+            "predecessorReceiptSha256": applied["predecessorReceiptSha256"],
+        }
+    ):
+        raise RuntimeError("Rootfs activation lacks its completed population or apply intent")
+    frontier = {"transitionId": applied["id"], "phase": "apply-declarative-release"}
+    if applied["status"] == "complete":
+        frontier.update(
+            disposition="forward-only", transitionReceiptSha256=applied["receiptSha256"]
+        )
+        valid = (
+            receipt.get("irreversibleFrontier") == frontier
+            and receipt.get("irreversibleIntent") is None
+        )
+    else:
+        frontier.update(disposition="pending-forward-only")
+        valid = (
+            receipt.get("irreversibleIntent") == frontier
+            and receipt.get("irreversibleFrontier") is None
+        )
+    if not valid:
+        raise RuntimeError("Rootfs activation irreversible frontier changed")
+    return applied
+
+
 def validate_install_gpu_acceptance_frontier(predecessor: Mapping[str, object]) -> None:
     """Authenticate the complete failed initial acceptance prefix, without importing it."""
     operation = predecessor.get("operation")

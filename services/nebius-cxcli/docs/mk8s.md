@@ -271,11 +271,19 @@ nebius-cxcli migrate node-group "$CONFIG" infra:mk8s@TARGET_ID \
   --node-group worker --abandon --approve
 ```
 
-Abandoning removes the replacement node group from the config and from the
-cloud, keeps the original group, and sets the migration record aside next to
-where it was, as `abandoned-<time>.json`. Pods that already landed on the
-replacement nodes are rescheduled onto the remaining groups. Once workloads have started moving,
-the migration can only be finished with `--execute`.
+Abandonment records rollback and deletion authority before changing configuration.
+It recovers an interrupted configuration transaction and inspects a saved
+Terraform plan that may delete only the recorded replacement and an unused GPU
+cluster created by this migration. The source and unrelated resources must stay
+unchanged. After independent absence checks and a fresh no-op plan, the receipt
+is archived as `abandoned-<operation-id>.json` beside the active receipt.
+
+If interrupted, repeat the same `--abandon --approve` command. Forward execution
+is refused once abandonment begins. Changed identities, uncertain creation, or
+unrelated plan changes stop recovery before deletion. Pods on replacement nodes
+may be rescheduled onto the remaining groups. Once workload cutover starts, the
+migration can only be finished with `--execute`. Unsupported older unfinished
+receipt schemas are refused without automatic translation.
 
 For Soperator placement, migration protects the frozen source workers, stages
 placement and cutover through its own executor, and restores its maintenance

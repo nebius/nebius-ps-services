@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from contextlib import contextmanager
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -36,10 +37,13 @@ def parser():
     result.add_argument("--ref", help="Remote Git ref")
     result.add_argument("--agent", choices=("codex", "claude"), default=None, help="Target host (default: executing agent)")
     result.add_argument("--force", action="store_true", help="Stop this user's Codex sessions and child jobs first; requires --local --agent codex from an external terminal")
+    result.add_argument("--trust-and-enable-hooks", action="store_true", help="Authorize native trust and enablement for selected installed plugin hooks; no second confirmation")
     return result
 
 
 def validate(args):
+    if args.trust_and_enable_hooks and (args.check is not None or args.remove is not None):
+        raise InstallError("INVALID_OPTIONS", "--trust-and-enable-hooks applies only to installation or update")
     if args.force and (args.local is None or args.agent != "codex"):
         raise InstallError("INVALID_OPTIONS", "--force requires --local and explicit --agent codex")
     if args.remote:
@@ -212,7 +216,9 @@ def check(native, target=None):
                             "enabled": row.get("enabled"), "components": "host_managed"})
             continue
         try:
-            results.append({**component_report(native, row["id"], installed_root(native, row)),
+            root = installed_root(native, row)
+            report = component_report(native, row["id"], root)
+            results.append({**report, **native.hooks(row["id"], root, report["hook_handlers"]),
                             "status": "installed", "enabled": row.get("enabled")})
         except (InstallError, OSError, ValueError):
             results.append({"plugin": row["id"], "status": "inspection_unavailable"})
@@ -247,20 +253,56 @@ def failure_details(exc, args, native):
             scripts = package / "install-plugins/scripts"
             # Use the persistent selected checkout, never this running snapshot
             # or an installed copy that the migration may retire.
-            for module in ("install_plugins.py", "plugin_native.py", "plugin_migration.py", "plugin_source.py", "plugin_shutdown.py"):
+            for module in ("install_plugins.py", "plugin_native.py", "plugin_migration.py", "plugin_source.py", "plugin_shutdown.py", "plugin_hooks.py", "plugin_hook_rpc.py", "plugin_hook_socket.py"):
                 regular(scripts / module)
             home = str(Path(native.env.get("HOME", str(Path.home()))).resolve())
             host_home = "CODEX_HOME" if native.agent == "codex" else "CLAUDE_CONFIG_DIR"
-            command = ["env", "HOME=" + home, host_home + "=" + str(native.home),
-                       sys.executable, "-B", str(scripts / "install_plugins.py"),
-                       "--local", str(root), "--agent", native.agent]
+            command = ["env", "HOME=" + home, host_home + "=" + str(native.home)]
+            if args.trust_and_enable_hooks:
+                command.append("INSTALL_PLUGINS_HOOK_SOURCE_DIGEST=" + continuation_basis(args, native, root))
+            command += [sys.executable, "-B", str(scripts / "install_plugins.py"),
+                        "--local", str(root), "--agent", native.agent]
             if args.force:
                 command.append("--force")
+            if args.trust_and_enable_hooks:
+                command.append("--trust-and-enable-hooks")
             continuation = {"kind": "terminal", "command": shlex.join(command)}
         except (InstallError, OSError, ValueError):
             continuation = {"kind": "unavailable", "reason": "The selected checkout has no safely readable source installer; use a complete checkout and preserve the selected host and homes."}
     details["continuation"] = continuation
     return details
+
+
+def continuation_basis(args, native, root):
+    data = catalog(root, native.agent)
+    packages = []
+    for entry in selected_entries(data, args):
+        package = local_package(root, entry)
+        if package is None:
+            raise InstallError("HOOK_CONSENT_UNBOUND", "Hook consent continuation requires local package contents")
+        packages.append((entry["name"], snapshot(package, native.agent, local=True).source_digest))
+    scope = {"agent": native.agent, "home": str(native.home.resolve()),
+             "user_home": str(Path(native.env.get("HOME", str(Path.home()))).resolve()),
+             "root": str(root), "marketplace": data["name"], "packages": sorted(packages)}
+    return hashlib.sha256(json.dumps(scope, sort_keys=True).encode()).hexdigest()
+
+
+def complete_hooks(native, args, report, root, directory, expected_digest):
+    if not args.trust_and_enable_hooks:
+        return report
+    hook_result = native.hooks(report["plugin"], root, report["hook_handlers"], enable=True, expected_digest=expected_digest)
+    report = {**report, **hook_result}
+    try:
+        path = receipt(directory, report["plugin"])
+        if path.exists():
+            prior = regular(path)
+            record = json.loads(prior)
+            record["hook_result"] = hook_result
+            atomic(path, (json.dumps(record, indent=2) + "\n").encode(), prior)
+    except (InstallError, OSError, ValueError, TypeError):
+        report.update(hook_completion="incomplete", hook_code="HOOK_RECEIPT_FAILED",
+                      hook_message="Installation was retained; hook result receipt could not be saved")
+    return report
 
 
 @contextmanager
@@ -325,6 +367,11 @@ def run(args, native=None):
     if agent not in {"codex", "claude"}:
         raise InstallError("UNKNOWN_HOST", "Select --agent codex or --agent claude")
     native = native or Native(agent)
+    consent = native.env.get("INSTALL_PLUGINS_HOOK_SOURCE_DIGEST")
+    if consent is not None:
+        if (not args.trust_and_enable_hooks or args.local is None
+                or consent != continuation_basis(args, native, git_root(Path(args.local)))):
+            raise InstallError("HOOK_CONSENT_CHANGED", "Continuation source or scope changed; start a fresh explicitly authorized operation")
     if args.check is not None:
         return check(native, args.check)
     shutdown = {}
@@ -388,7 +435,10 @@ def run(args, native=None):
                           "ref": None}
                 atomic(prior_path, (json.dumps(record, indent=2) + "\n").encode(),
                        regular(prior_path) if prior_path.exists() else None)
-            return {"agent": agent, "action": "update", "results": [{**component_report(native, args.update, root), "status": "updated"}]}
+            if not package:
+                installed_digest = fingerprint(root)
+            report = {**component_report(native, args.update, root), "status": "updated"}
+            return {"agent": agent, "action": "update", "results": [complete_hooks(native, args, report, root, directory, installed_digest)]}
         if args.local is not None:
             root, data, entries, installed, _ = local_preflight(args, native)
             source = str(root)
@@ -427,7 +477,8 @@ def run(args, native=None):
                     observed = installed_snapshot(expected, observed_root, agent, local=args.local is not None)
                     if observed.payload_digest == prior.get("installed_digest") == expected.payload_digest:
                         verify_source(expected, agent, local=args.local is not None)
-                        results.append({**component_report(native, plugin_id, observed_root), "status": "unchanged"})
+                        results.append({**component_report(native, plugin_id, observed_root), "status": "unchanged",
+                                        "_hook_root": observed_root, "_hook_digest": observed.payload_digest})
                         continue
                 if migration:
                     migration.apply()
@@ -446,7 +497,7 @@ def run(args, native=None):
                     migration.finish()
                     if migration.backup:
                         report["migration_backup"] = str(migration.backup)
-                results.append({**report, "status": "installed"})
+                results.append({**report, "status": "installed", "_hook_root": installed_path, "_hook_digest": installed_digest})
             except (InstallError, OSError, ValueError) as exc:
                 if migration and migration.applied:
                     # Reconcile native effects before restoring old registrations.
@@ -470,6 +521,12 @@ def run(args, native=None):
                 if migration and migration.backup:
                     failure["migration_backup"] = str(migration.backup)
                 results.append(failure)
+        # Trust errors cannot enter the installation/migration rollback above.
+        for index, report in enumerate(results):
+            hook_root = report.pop("_hook_root", None)
+            hook_digest = report.pop("_hook_digest", None)
+            if hook_root is not None:
+                results[index] = complete_hooks(native, args, report, hook_root, directory, hook_digest)
         return {"agent": agent, "action": "install", "results": results,
                 **({"shutdown": shutdown} if shutdown else {})}
 
@@ -494,7 +551,8 @@ def main(argv=None):
                 return result.returncode
         output = run(args)
         print(json.dumps(output, indent=2))
-        return 1 if any(r["status"] in {"failed", "inspection_unavailable"} for r in output["results"]) else 0
+        return 1 if any(r["status"] in {"failed", "inspection_unavailable"}
+                        or r.get("hook_completion") == "incomplete" for r in output["results"]) else 0
     except (InstallError, OSError, ValueError) as exc:
         failure = {"status": "failed", "code": getattr(exc, "code", "INSTALL_FAILED"),
                    "message": str(exc) if isinstance(exc, InstallError) else "Cannot inspect or modify the selected installation safely"}

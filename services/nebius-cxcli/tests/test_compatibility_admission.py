@@ -224,3 +224,34 @@ def test_validate_requires_a_name_for_every_enabled_mk8s_cluster():
     for cluster in ({}, {"cluster_name": "  "}, {"cluster_name": None}):
         with pytest.raises(ValueError, match="inputs.cluster.cluster_name"):
             require_mk8s_cluster_names(config(cluster))
+
+
+def test_campaign_replay_accepts_only_the_jail_projection_of_a_soperator_release():
+    def report(inputs, package="sha256:chart"):
+        parent = {"owner": "soperator", "instance_id": "mk8s", "effective_inputs_sha256": inputs}
+        child = {"owner": "soperator", "instance_id": "mk8s/child", "parent_sha256": inputs}
+        rows = [
+            {
+                "axis": "constraints",
+                "check_id": check,
+                "subject": subject,
+                "subject_sha256": "sha256:" + inputs + subject["instance_id"],
+                "outcome": "pass",
+                "evidence": [
+                    {"input_sha256": inputs, "artifact": {"package_sha256": package, **extra}}
+                ],
+            }
+            for check, subject, extra in (
+                ("frozen_soperator_release_contract", parent, {}),
+                ("exact_artifact_kube_version", parent, {"effective_values_sha256": inputs}),
+                ("exact_artifact_kube_version", child, {}),
+            )
+        ]
+        return {"admitted": True, "matrix_sha256": "sha256:matrix", "rows": rows}
+
+    admitted, published = report("slot-a"), report("slot-b")
+    with pytest.raises(ValueError, match="changed: exact_artifact_kube_version, frozen_soperator"):
+        verify_constraint_replay(admitted, published)
+    verify_constraint_replay(admitted, published, jail_projected=True)
+    with pytest.raises(ValueError, match="changed: exact_artifact_kube_version"):
+        verify_constraint_replay(admitted, report("slot-b", "sha256:other"), jail_projected=True)

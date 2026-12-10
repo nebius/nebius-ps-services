@@ -481,3 +481,40 @@ def test_native_output_reader_detects_concurrent_write(tmp_path, monkeypatch):
 
     monkeypatch.setattr(module.os, "fstat", changed)
     assert module.log_snapshot("prolog", "worker-0", "health") == ({}, "")
+
+
+def test_native_output_reader_follows_the_wrapper_output_directory(tmp_path, monkeypatch):
+    wrapper = tmp_path / "hc_program.sh"
+    seen = []
+
+    def path(value):
+        seen.append(value)
+        return tmp_path
+
+    monkeypatch.setattr(module, "open", lambda *_, **__: wrapper.open(), raising=False)
+    monkeypatch.setattr(module, "Path", path)
+    (tmp_path / "worker-0.check_runner.hc_program.out").write_text("result\n")
+
+    wrapper.write_text('export CHECKS_OUTPUTS_BASE_DIR="/opt/soperator-outputs/local"\n')
+    assert module.log_snapshot("hc_program", "worker-0")[1] == "result\n"
+    wrapper.write_text('export CHECKS_OUTPUTS_BASE_DIR="/opt/soperator-outputs"\n')
+    module.log_snapshot("hc_program", "worker-0")
+    assert seen == [
+        "/mnt/jail/opt/soperator-outputs/local/slurm_scripts",
+        "/mnt/jail/opt/soperator-outputs/slurm_scripts",
+    ]
+    wrapper.write_text('export CHECKS_OUTPUTS_BASE_DIR="/tmp/elsewhere"\n')
+    with pytest.raises(RuntimeError, match="output directory differs"):
+        module.log_snapshot("hc_program", "worker-0")
+
+
+def test_soperator_5_runner_interface_is_observed(native):
+    expected, facts, _, runner = native
+    # The 5.0 runner keeps only the node state and exposes tags as a module global.
+    runner["get_node_info"] = lambda: SimpleNamespace(state_flags=facts["state"])
+    del runner["get_platform_tags"]
+    runner["CHECKS_PLATFORM_TAGS"] = ["8xH200", "8xGPU"]
+    assert module.probe(expected, "accept")["verdicts"][0]["status"] == "PASS"
+    runner["CHECKS_PLATFORM_TAGS"] = ["CPU"]
+    with pytest.raises(RuntimeError, match="lost its GPU facts"):
+        module.probe(expected, "accept")

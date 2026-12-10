@@ -558,6 +558,45 @@ def _soperator_release_source_documents(flux_dir: Path) -> list[dict[str, Any]]:
     return documents
 
 
+def _live_consumed_source_names(
+    *, extra_env: dict[str, str] | None, cache_dir: Path | None
+) -> set[tuple[str, str]]:
+    """Chart sources in flux-system that an unsuspended live HelmRelease consumes."""
+
+    env = os.environ.copy()
+    if extra_env:
+        env.update(extra_env)
+    command = ["kubectl"]
+    if cache_dir is not None:
+        command += ["--cache-dir", str(cache_dir)]
+    payload = _run_kubectl_json_process(
+        # flux-system only, like the consumer listing that guards chart retirement.
+        [
+            *command,
+            "-n",
+            FLUX_NAMESPACE,
+            "get",
+            "helmreleases.helm.toolkit.fluxcd.io",
+            "-o",
+            "json",
+        ],
+        env=env,
+        timeout=120,
+    )
+    consumed: set[tuple[str, str]] = set()
+    items = payload.get("items")
+    for item in items if isinstance(items, list) else ():
+        spec = item.get("spec") if isinstance(item, Mapping) else None
+        ref = spec.get("chartRef") if isinstance(spec, Mapping) else None
+        if not isinstance(spec, Mapping) or not isinstance(ref, Mapping):
+            continue
+        if spec.get("suspend") is True:
+            continue
+        if (ref.get("namespace") or FLUX_NAMESPACE) == FLUX_NAMESPACE:
+            consumed.add((str(ref.get("kind") or ""), str(ref.get("name") or "")))
+    return consumed
+
+
 def _condition_is_ready(payload: Mapping[str, Any]) -> bool:
     status = payload.get("status")
     conditions = status.get("conditions") if isinstance(status, Mapping) else None
@@ -602,10 +641,26 @@ def prepare_soperator_release_sources(
     timeout_seconds: int = 600,
     poll_interval_seconds: float = 3.0,
     source_names: set[str] | None = None,
+    defer_live_consumed: bool = False,
 ) -> tuple[SoperatorFluxSourceReceipt, ...]:
-    """Resolve and freeze exact Soperator sources before applying the umbrella."""
+    """Resolve and freeze exact Soperator sources before applying the umbrella.
+
+    With ``defer_live_consumed`` a source that an unsuspended live HelmRelease
+    consumes is left alone: publishing it would upgrade that release at once,
+    with its previous values and outside its stage. The staged apply publishes
+    it after the release is suspended.
+    """
 
     documents = _soperator_release_source_documents(paths.flux_dir)
+    if defer_live_consumed and documents:
+        consumed = _live_consumed_source_names(extra_env=extra_env, cache_dir=cache_dir)
+        documents = [
+            item
+            for item in documents
+            if item.get("kind") == "HelmRepository"
+            or (str(item.get("kind")), str(item.get("metadata", {}).get("name") or ""))
+            not in consumed
+        ]
     if source_names is not None:
         documents = [
             item
@@ -2262,6 +2317,20 @@ def _normalize_soperator_outer_post_renderers(
                                             "name": ("kruise-validating-webhook-configuration"),
                                         },
                                     },
+                                    # OpenKruise 1.9 serves two versions of some
+                                    # CRDs and writes its own CA into their
+                                    # conversion webhook; correcting that as drift
+                                    # never settles.
+                                    {
+                                        "paths": [
+                                            "/spec/conversion/webhook/clientConfig/caBundle",
+                                        ],
+                                        "target": {
+                                            "group": "apiextensions.k8s.io",
+                                            "version": "v1",
+                                            "kind": "CustomResourceDefinition",
+                                        },
+                                    },
                                 ],
                             },
                         },
@@ -3261,7 +3330,10 @@ def _active_check_available(payload: Mapping[str, Any]) -> bool:
         return isinstance(jobs_status, Mapping) and (jobs_status.get("lastJobStatus") == "Complete")
     if check_type == "slurmJob":
         jobs_status = status.get("slurmJobsStatus")
-        return isinstance(jobs_status, Mapping) and (jobs_status.get("lastRunStatus") == "Complete")
+        # Soperator 5 reports a GPU check on a cluster without GPUs as skipped.
+        return isinstance(jobs_status, Mapping) and (
+            jobs_status.get("lastRunStatus") in {"Complete", "Skipped"}
+        )
     return False
 
 

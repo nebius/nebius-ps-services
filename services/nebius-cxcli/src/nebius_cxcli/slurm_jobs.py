@@ -714,6 +714,19 @@ def canonical_slurm_partition_migration_record(
             )
         normalized.pop(per_node_key)
         normalized[per_cpu_key] = SLURM_PARTITION_MIGRATION_UNLIMITED_MEMORY_SENTINEL
+    # Newer Slurm reports one Exclusive field where older releases reported
+    # ExclusiveUser and ExclusiveTopo.
+    legacy = {
+        normalized.get("ExclusiveUser", "NO").upper(),
+        normalized.get("ExclusiveTopo", "NO").upper(),
+    }
+    if "Exclusive" not in normalized and legacy <= {"YES", "NO"}:
+        user = normalized.get("ExclusiveUser", "NO").upper() == "YES"
+        topo = normalized.get("ExclusiveTopo", "NO").upper() == "YES"
+        if not (user and topo) and ("ExclusiveUser" in normalized or "ExclusiveTopo" in normalized):
+            normalized.pop("ExclusiveUser", None)
+            normalized.pop("ExclusiveTopo", None)
+            normalized["Exclusive"] = "USER" if user else "TOPO" if topo else "NO"
     for key, value in SLURM_PARTITION_MIGRATION_VERSION_DEFAULTS.items():
         normalized.setdefault(key, value)
     return " ".join(f"{key}={normalized[key]}" for key in sorted(normalized))

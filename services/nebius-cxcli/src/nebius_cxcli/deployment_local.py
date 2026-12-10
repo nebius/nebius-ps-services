@@ -113,6 +113,17 @@ class LocalObjectStore:
             if re.fullmatch(r"[a-f0-9]{64}\.json", path.name)
         )
 
+    def project_attempt_keys(self) -> tuple[str, ...]:
+        """Enumerate fixed-depth backend namespaces without consulting working inputs."""
+        root = self._path("nebius-cxcli/deployments")
+        if not root.exists():
+            return ()
+        keys: list[str] = []
+        for namespace in sorted(root.iterdir()):
+            if re.fullmatch(r"[a-f0-9]{64}", namespace.name):
+                keys.extend(self.attempt_keys("nebius-cxcli/deployments/" + namespace.name))
+        return tuple(keys)
+
     def write(self, key: str, value: Mapping[str, Any], *, etag: str | None) -> str:
         content = canonical_json(value)
         if len(content) > MAX_OBJECT_BYTES:

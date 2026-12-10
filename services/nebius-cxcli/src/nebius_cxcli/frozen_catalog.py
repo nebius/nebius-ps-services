@@ -11,6 +11,7 @@ from dataclasses import fields, is_dataclass, replace
 from typing import Any
 
 from . import component_sources as sources
+from .cluster_config import cluster_rows
 from .cluster_handoffs import Handoff
 from .compatibility_matrix import (
     EVALUATOR_VERSION,
@@ -85,6 +86,11 @@ def freeze_catalog(config: Mapping[str, Any]) -> dict[str, Any]:
         # Renderers match the normalized id, so select by it as well as the authored one.
         for token in (str(row.get("id", "")), component_type_id(row))
     }
+    # Cluster-wide settings (observability mode, GPU deployment tests) live on the
+    # MK8s module. An onboarded cluster has no MK8s component row, yet rendering its
+    # observed state still reads those settings.
+    if cluster_rows(config, enabled_only=False):
+        selected.add("mk8s")
     # Include binding dependencies even when a derived row is materialized only
     # after Terraform outputs become available.
     entries: dict[str, sources.TFModuleSource | sources.HelmChartSource] = {

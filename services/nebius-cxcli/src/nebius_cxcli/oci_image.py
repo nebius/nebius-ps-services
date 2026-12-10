@@ -161,7 +161,9 @@ def _redirect_request(
     return urllib.request.Request(target, headers=headers, method="GET")
 
 
-_TRANSPORT_ATTEMPTS = 3
+# Two registry outages of one to two minutes were seen in one day of live runs;
+# five attempts with backoff ride out about three minutes.
+_TRANSPORT_ATTEMPTS = 5
 
 
 def _open_with_retry(

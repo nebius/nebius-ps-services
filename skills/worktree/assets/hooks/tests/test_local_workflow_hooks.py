@@ -1168,6 +1168,52 @@ PY
                             self.assertEqual(PRE.evaluate(payload), {})
         self.assertEqual(target.read_text(), "original checkpoint\n")
 
+    def test_unsupported_primary_checkpoint_reports_syntax_not_identity(self):
+        self.complete_root()
+        target = self.checkpoint_fixture()
+        # Classification only: this unsupported writer is never executed.
+        cases = (
+            ("commit_transaction.py implement-status", "Implement transaction commands must be direct and unambiguous."),
+            ("implement_dispatch_heartbeat.py status", "Implement heartbeat commands must be direct and unambiguous."),
+        )
+        for literal, reason in cases:
+            body = (
+                "from pathlib import Path\n"
+                + "p = Path(" + repr(str(target)) + ")\n"
+                + "text = " + repr(literal + " recorded as checkpoint prose") + "\n"
+                + "p.write_text(text)\np.chmod(0o600)\nprint(p)\n"
+            )
+            for header in ("python3 -", "python3 -I -B -", str(Path(sys.executable).resolve()) + " -I -B -"):
+                with self.subTest(literal=literal, header=header):
+                    command = header + " <<'NOTE'\n" + body + "NOTE\n"
+                    payload = self.payload("Bash", cwd=self.project, values={"command": command})
+                    payload.update(session_id="fixture-native", agent_type="root")
+                    decision = PRE.evaluate(payload)
+                    self.denied(decision)
+                    self.assertEqual(decision["hookSpecificOutput"]["permissionDecisionReason"], reason)
+        self.assertEqual(target.read_text(), "original checkpoint\n")
+        self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o600)
+
+    def test_worker_checkpoint_identity_denial_precedes_unsupported_syntax(self):
+        self.complete_root()
+        target = self.checkpoint_fixture()
+        cases = (
+            ("commit_transaction.py implement-status", "Only the native primary lead may invoke a direct Implement transaction."),
+            ("implement_dispatch_heartbeat.py status", "Only the native Codex primary may invoke the direct Implement heartbeat."),
+        )
+        for literal, reason in cases:
+            command = self.checkpoint_command(target).replace(
+                str(Path(sys.executable).resolve()), "python3", 1,
+            ).replace("commit_transaction.py implement-status", literal)
+            payload = self.payload("Bash", cwd=self.project, values={"command": command})
+            payload.update(session_id="fixture-native", agent_type="root")
+            for identity in ({"agent_type": "worker"}, {"is_subagent": True}):
+                with self.subTest(literal=literal, identity=identity):
+                    decision = PRE.evaluate({**payload, **identity})
+                    self.denied(decision)
+                    self.assertEqual(decision["hookSpecificOutput"]["permissionDecisionReason"], reason)
+        self.assertEqual(target.read_text(), "original checkpoint\n")
+
     def test_checkpoint_helper_text_does_not_authorize_other_targets_or_sessions(self):
         self.complete_root()
         target = self.checkpoint_fixture()
@@ -1759,7 +1805,7 @@ PY
             )
             self.denied(result)
             self.assertIn(
-                "Inline Git invocation cannot be classified",
+                "Ambiguous inline Git reference",
                 result["hookSpecificOutput"]["permissionDecisionReason"],
             )
         evidence = self.root / "private-evidence.json"

@@ -766,7 +766,13 @@ def _external_mk8s_gpu_contexts(payload: Mapping[str, Any]) -> tuple[Mk8sGpuClus
                     gpu_preset=preset,
                     gpu_cluster_enabled=_inventory_group_gpu_cluster_enabled(raw_group),
                     gpu_stack_source=_inventory_group_gpu_stack_source(raw_group),
-                    gpu_node_group_names=(_as_text(raw_key),),
+                    # Nodes report their group by label; a registered cluster's
+                    # provider group name need not match that label.
+                    gpu_node_group_names=(
+                        _as_text(labels.get("nebius.com/node-group"))
+                        or _as_text(labels.get("nebius.com/node-group-id"))
+                        or _as_text(raw_key),
+                    ),
                     expected_gpu_node_count=_raw_node_group_expected_node_count(raw_group),
                 )
             )
@@ -3299,10 +3305,14 @@ def _run_cluster_smoke_validation(
                 expected_gpu_node_group_counts[group_name] = count
     ready_gpu_node_counts_by_group: dict[str, int] = {}
     for node in ready_gpu_nodes:
-        group_name = _as_text(node.get("node_group")) or "<none>"
-        ready_gpu_node_counts_by_group[group_name] = (
-            ready_gpu_node_counts_by_group.get(group_name, 0) + 1
-        )
+        # An expected group may be named by its label or by its provider ID.
+        for group_name in {
+            _as_text(node.get("node_group")) or "<none>",
+            _as_text(node.get("node_group_id")) or "<none>",
+        }:
+            ready_gpu_node_counts_by_group[group_name] = (
+                ready_gpu_node_counts_by_group.get(group_name, 0) + 1
+            )
 
     node_inventory_passed = bool(nodes) and not non_ready_nodes
     gpu_inventory_passed = not expect_gpu_nodes or bool(ready_gpu_nodes)
@@ -3446,7 +3456,10 @@ def _run_cluster_smoke_validation(
         report["slurm"] = existing_slurm_inventory
     _write_report(report_path, report)
     if not passed:
-        raise RuntimeError(f"MK8s node inventory smoke failed. Report: {report_path}")
+        failed = "; ".join(
+            f"{item['name']}: {item['summary']}" for item in checks if not item["passed"]
+        )
+        raise RuntimeError(f"MK8s node inventory smoke failed ({failed}). Report: {report_path}")
     return report_path
 
 

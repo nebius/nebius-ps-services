@@ -184,12 +184,15 @@ def installed_release_defaults(release: str) -> dict[str, Any]:
     return defaults
 
 
-def bind_observed_release_repository(source: dict[str, Any], *, target_ref: str) -> None:
+def bind_observed_release_repository(
+    source: dict[str, Any], *, target_ref: str, adapter: Mapping[str, Any] | None = None
+) -> None:
     """Point the observed Soperator row at the repository of the release it now names.
 
     The official chart repository belongs to a release and can differ between the
     installed and the desired one, so a projected source cannot keep the desired row's.
     """
+    from .deployment_live_values import physical_values
     from .soperator_release import SoperatorArtifactRequest
     from .soperator_release_resolver import (
         current_frozen_soperator_release,
@@ -201,13 +204,19 @@ def bind_observed_release_repository(source: dict[str, Any], *, target_ref: str)
         raise RuntimeError("Observed Soperator target does not match current deployment")
     row = selected[1]
     version = str(row.get("version") or "")
+    values = row.get("values") or {}
+    if adapter is not None:
+        # Admission checks the values against the cluster's storage. The values of an
+        # onboarded cluster name that storage only once the observed bindings are
+        # applied; without them the jail claim falls back to a name that is not there.
+        values = physical_values(values, adapter)
     frozen = current_frozen_soperator_release(
         version, target_ref=target_ref
     ) or freeze_soperator_release(
         version,
         request=SoperatorArtifactRequest.deployment(
             target_ref,
-            row.get("values") or {},
+            values,
             payload=source,
             post_render_patches=tuple(row.get("post_render_patches") or ()),
         ),
@@ -435,6 +444,67 @@ def observe_adapter(cli: Any, *, kube_env: Mapping[str, str]) -> Mapping:
     return soperator_adapter_state_from_documents([document])
 
 
+def adopt_live_adapter_bindings(
+    cli: Any, values: Mapping[str, Any], kube_context: str
+) -> dict[str, Any]:
+    """Bind registered values to the storage layout a cluster already runs on.
+
+    Onboarding assumes an external cluster keeps its jail on one legacy claim and
+    plans a legacy-to-slot adoption. A cluster that cxcli installed already runs on
+    active/passive rootfs slots; planning the legacy adoption for it would redirect
+    its protected storage. Its own adapter state says where everything is.
+    """
+    from .deployment_live_values import physical_values
+    from .soperator_adapter import (
+        SOPERATOR_ADAPTER_NAMESPACE,
+        SOPERATOR_ADAPTER_STATE_CONFIGMAP,
+        soperator_adapter_state_from_documents,
+    )
+
+    result = cli._run_soperator_upgrade_kubectl(
+        SOPERATOR_ADAPTER_NAMESPACE,
+        [
+            "get",
+            "configmap",
+            SOPERATOR_ADAPTER_STATE_CONFIGMAP,
+            "--ignore-not-found",
+            "-o",
+            "json",
+        ],
+        kube_context=kube_context,
+        check=True,
+    )
+    if not str(result.stdout or "").strip():
+        return dict(values)
+    document = json.loads(result.stdout)
+    if not document.get("metadata", {}).get("uid"):
+        raise RuntimeError("Observed Soperator adapter identity is incomplete")
+    state = soperator_adapter_state_from_documents([document])
+    adopted = physical_values(values, state)
+    # A persistent volume's node affinity can never be changed, so the jail
+    # volumes keep the node selection they were created with.
+    volume = cli._run_soperator_upgrade_kubectl(
+        SOPERATOR_ADAPTER_NAMESPACE,
+        ["get", "persistentvolume", state["slots"][state["activeSlot"]]["pv_name"], "-o", "json"],
+        kube_context=kube_context,
+        check=True,
+    )
+    expressions = live_volume_match_expressions(json.loads(volume.stdout))
+    if not expressions:
+        raise RuntimeError("Observed Soperator jail volume has no single node selection")
+    adopted.setdefault("storage", {}).setdefault("jail", {})["matchExpressions"] = expressions
+    return adopted
+
+
+def live_volume_match_expressions(volume: Mapping[str, Any]) -> list[Any]:
+    """Return the match expressions of a volume pinned by exactly one selector term."""
+    affinity = volume.get("spec", {}).get("nodeAffinity", {}).get("required", {})
+    terms = affinity.get("nodeSelectorTerms") or []
+    if len(terms) != 1 or terms[0].get("matchFields"):
+        return []
+    return list(terms[0].get("matchExpressions") or [])
+
+
 def verify_reconcile_storage(cli, *, generation, flux_dir, target_ref, kube_env):
     """A same-release repair cannot silently change existing physical bindings."""
     from .deployment_jail_state import jail_values, observe_jail_storage
@@ -521,6 +591,15 @@ def verify_source_projection(
 
     selected = soperator_target(source)
     assert selected is not None
+    from .flux_render import _registered_source_release_is_handoff
+
+    if _registered_source_release_is_handoff(
+        source, target_ref=target_ref, release=str(selected[1].get("version") or "").strip()
+    ):
+        # An onboarded cluster still runs the release it was registered with. cxcli
+        # never rendered that release graph, only the cluster handoff, so there is no
+        # rendered source to compare the live values with.
+        return source
     selected[1]["values"] = physical_values(selected[1].get("values", {}), adapter)
     baseline = cli._render_soperator_upgrade_admission(
         source_payload=source,

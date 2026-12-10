@@ -221,7 +221,7 @@ def read_native_verdict(
     else:
         path = f"/opt/soperator-outputs/slurm_jobs/{nodes[0]}.{name}.{job_id}.out"
         output = slurm(f"head -c {OUTPUT_LIMIT + 1} -- {path}")
-    raw = output.encode()
+    raw = output.encode("utf-8", "surrogateescape")
     if len(raw) > OUTPUT_LIMIT:
         raise RuntimeError("native diagnostic output exceeds the verification limit")
     if check in _HEALTH_CHECKS:

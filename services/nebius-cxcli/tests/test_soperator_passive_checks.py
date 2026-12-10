@@ -569,3 +569,30 @@ def test_sealed_acceptance_reobserves_restoration_without_rerunning_evidence(
         instance.verify_acceptance(sealed=True)
         assert calls["observations"] == [("gpu-0", "observe")]
     assert checks.state == before and calls["saves"] == writes
+
+
+def test_templated_script_is_expected_as_the_chart_renders_it(passive):
+    import hashlib
+
+    instance, checks, _, calls = passive
+    policy = checks.policy.passive
+    policy["scripts"]["task_prolog.sh"] = "echo {{ .Values.clusterName }}\n"
+    policy["opaque"] = {"task_prolog.sh": "echo soperator", "check_runner.py": "other"}
+    hashes = instance._expected(paused=False)["hashes"]
+    assert hashes["task_prolog.sh"] == hashlib.sha256(b"echo soperator").hexdigest()
+    # A script without template expressions stays bound to the frozen source.
+    assert hashes["check_runner.py"] == hashlib.sha256(b"native").hexdigest()
+
+    original = instance._observe
+
+    def observe(worker, expected, mode):
+        result = original(worker, expected, mode)
+        result["hashes"]["task_prolog.sh"] = "mounted-differently"
+        return result
+
+    instance._observe = observe
+    assert not instance.accept_ready() and not instance.accept_ready()
+    assert calls["messages"] == [
+        "Passive checks: waiting for restored passive policy and native runner quiescence; "
+        "gpu-0: scripts differ (task_prolog.sh)"
+    ]

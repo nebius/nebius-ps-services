@@ -390,18 +390,19 @@ def test_flux_bootstrap_timeout_is_a_handled_error_with_its_output(monkeypatch):
 # --- batch C ---------------------------------------------------------------
 
 
-def test_wireguard_output_dir_keeps_a_gitignore_it_does_not_manage(tmp_path, monkeypatch):
-    from nebius_cxcli import cli
+def test_wireguard_output_dir_preserves_rules_and_protects_exact_client(tmp_path):
+    from nebius_cxcli.wireguard_output import protect_client_output
 
-    monkeypatch.setattr(cli, "default_wireguard_client_output_dir", lambda paths: tmp_path / "d")
     out = tmp_path / "repo"
     out.mkdir()
     (out / ".gitignore").write_text("node_modules/\n")
-    cli._ensure_wireguard_output_gitignore(out, SimpleNamespace())
-    assert (out / ".gitignore").read_text() == "node_modules/\n"
-    fresh = tmp_path / "fresh"
-    cli._ensure_wireguard_output_gitignore(fresh, SimpleNamespace())
-    assert (fresh / ".gitignore").read_text().startswith("# Managed by `nebius-cxcli wireguard`.")
+    protect_client_output(out / "client.conf", repair=True)
+    content = (out / ".gitignore").read_text()
+    assert content.startswith("node_modules/\n")
+    assert "/client.conf\n" in content
+    assert content.endswith("/.client.conf.*.tmp.conf\n")
+    protect_client_output(out / "client.conf", repair=True)
+    assert (out / ".gitignore").read_text() == content
 
 
 def test_gpu_driver_jail_diagnostics_are_not_swallowed_by_command_substitution():
@@ -692,8 +693,9 @@ def test_interrupted_generated_swap_restores_the_previous_bundle(tmp_path):
     assert not backup.exists()
     stale = tmp_path / ".generated-backup-def"
     stale.mkdir()
-    render._recover_interrupted_generated_swap(paths)
-    assert not stale.exists() and (tmp_path / "generated").exists()
+    with pytest.raises(RuntimeError, match="promotion is unverified"):
+        render._recover_interrupted_generated_swap(paths)
+    assert stale.exists() and (tmp_path / "generated").exists()
 
 
 def test_refused_secret_request_does_not_keep_the_gateway_locked():
@@ -1018,7 +1020,8 @@ def test_oci_registry_read_retries_a_connection_timeout(monkeypatch):
 
     with pytest.raises(RuntimeError, match="registry.example.invalid could not be reached"):
         oci_image._open_with_retry(_Down(), request)
-    assert len(calls) == 3
+    # Bounded: long enough for a short registry outage, never unbounded.
+    assert len(calls) == oci_image._TRANSPORT_ATTEMPTS == 5
 
 
 def test_soperator_5_values_follow_the_new_cluster_contract():
@@ -1716,3 +1719,443 @@ def test_nodeset_cluster_binding_is_read_from_spec_or_annotation():
     legacy = {"metadata": {"annotations": {"slurm.nebius.ai/parental-cluster-ref": "c4"}}}
     assert nodeset_cluster_name(legacy) == "c4"
     assert nodeset_cluster_name({"metadata": {}}) == ""
+
+
+def test_gpu_cluster_without_fabric_is_reported_before_deploy():
+    """Seen live: create saved ``gpu_clusters.workers: {}`` when no fabric had capacity."""
+    from nebius_cxcli.mk8s_node_groups import gpu_clusters_without_fabric
+
+    def payload(cluster):
+        return {
+            "infra": {
+                "components": [
+                    {
+                        "inputs": {
+                            "gpu_clusters": {"workers": cluster},
+                            "node_groups": {
+                                "worker": {
+                                    "gpu": True,
+                                    "platform": "gpu-h100-sxm",
+                                    "preset": "8gpu-128vcpu-1600gb",
+                                    "gpu_cluster_key": "workers",
+                                },
+                                "system": {"platform": "cpu-d3", "preset": "4vcpu-16gb"},
+                            },
+                        }
+                    }
+                ]
+            }
+        }
+
+    assert gpu_clusters_without_fabric(payload({})) == (("worker", "workers"),)
+    assert gpu_clusters_without_fabric(payload({"infiniband_fabric": "fabric-3"})) == ()
+    assert gpu_clusters_without_fabric({}) == ()
+
+
+def test_unsplit_target_bundle_marks_every_chart_release_with_its_owner(tmp_path):
+    """Deploy can only refuse an omitted installed release that carries the owner mark."""
+    import yaml
+
+    from nebius_cxcli import flux_render
+    from nebius_cxcli.grafana_database import app_owner
+
+    config = {"client_info": {"client_name": "c", "project_id": "p"}}
+    release = tmp_path / "helmrelease-cert-manager.yaml"
+    release.write_text(
+        yaml.safe_dump(
+            {"kind": "HelmRelease", "metadata": {"name": "cert-manager", "namespace": "cm"}}
+        )
+    )
+    namespace = tmp_path / "namespace-cm.yaml"
+    namespace.write_text(yaml.safe_dump({"kind": "Namespace", "metadata": {"name": "cm"}}))
+    before = namespace.read_text()
+
+    owner = flux_render._target_owner(config, "mk8s")
+    flux_render._mark_release_owner([release, namespace], owner)
+
+    assert owner == app_owner(config, "mk8s")
+    marked = yaml.safe_load(release.read_text())
+    assert marked["metadata"]["annotations"] == {"cxcli.nebius.com/app-owner": owner}
+    assert namespace.read_text() == before
+
+
+def test_registration_keeps_worker_spool_volume_but_not_environment():
+    """Soperator 5 refuses a NodeSet without a spool volume; registration must carry it."""
+    from nebius_cxcli.soperator_registration_projection import _nodeset_topology
+
+    spec = {
+        "replicas": 2,
+        "slurmd": {
+            "image": "ignored",
+            "resources": {"cpu": "1", "ephemeral-storage": "55Gi", "nvidia.com/gpu": "1"},
+            "customEnv": [{"name": "NVIDIA_DRIVER_CAPABILITIES", "value": "compute"}],
+            "volumes": {
+                "spool": {"emptyDir": {}},
+                "jail": {"persistentVolumeClaim": {"claimName": "jail"}},
+            },
+        },
+        "munge": {"image": "ignored", "resources": {"cpu": "2", "ephemeral-storage": "5Gi"}},
+    }
+
+    projected = _nodeset_topology(spec, name="worker")
+
+    assert projected["slurmd"] == {
+        "resources": {"cpu": "1", "ephemeralStorage": "55Gi", "nvidia.com/gpu": "1"},
+        "volumes": {"spool": {"emptyDir": {}}},
+    }
+    assert projected["munge"] == {"resources": {"cpu": "2", "ephemeralStorage": "5Gi"}}
+    assert _nodeset_topology({"replicas": 1}, name="worker") == {"name": "worker", "replicas": 1}
+
+
+def test_observed_release_admission_uses_the_observed_storage_bindings(monkeypatch):
+    """An onboarded cluster's values name its storage only after the observed bindings."""
+    from types import SimpleNamespace
+
+    from nebius_cxcli import deployment_observed_source as source
+
+    observed = {"apps": {"charts": [{"id": "soperator", "version": "4.1.18", "values": {}}]}}
+    row = observed["apps"]["charts"][0]
+    seen = {}
+    monkeypatch.setattr(source, "soperator_target", lambda _source: ("mk8s", row))
+    monkeypatch.setattr(
+        "nebius_cxcli.soperator_release_resolver.current_frozen_soperator_release",
+        lambda version, target_ref: None,
+    )
+    monkeypatch.setattr(
+        "nebius_cxcli.deployment_live_values.physical_values",
+        lambda seed, state: {**seed, "bound": state["activeSlot"]},
+    )
+
+    def freeze(version, *, request):
+        seen["values"] = dict(request.values)
+        return SimpleNamespace(snapshot=SimpleNamespace(chart_oci_url=lambda key: "oci://old"))
+
+    monkeypatch.setattr("nebius_cxcli.soperator_release_resolver.freeze_soperator_release", freeze)
+
+    source.bind_observed_release_repository(
+        observed, target_ref="mk8s", adapter={"activeSlot": "a"}
+    )
+
+    assert seen["values"] == {"bound": "a"}
+    assert row["repo"] == "oci://old"
+
+
+def test_frozen_catalog_keeps_cluster_settings_for_an_onboarded_cluster(monkeypatch):
+    """Cluster-wide settings live on the MK8s module even without an MK8s component row."""
+    from nebius_cxcli import frozen_catalog
+
+    onboarded = {"infra": {"components": []}, "apps": {"charts": [{"id": "soperator"}]}}
+    monkeypatch.setattr(frozen_catalog, "cluster_rows", lambda config, enabled_only: [{}])
+    with_cluster = frozen_catalog._decode(frozen_catalog.freeze_catalog(onboarded)["catalog"])
+    monkeypatch.setattr(frozen_catalog, "cluster_rows", lambda config, enabled_only: [])
+    without = frozen_catalog._decode(frozen_catalog.freeze_catalog(onboarded)["catalog"])
+
+    assert "mk8s" in {module.module for module in with_cluster.tf_modules}
+    assert "mk8s" not in {module.module for module in without.tf_modules}
+
+
+def test_onboarded_config_row_counts_as_external_cluster_without_kind_or_ownership():
+    """The campaign fence checks the config row; only generated targets carry kind/ownership."""
+    from nebius_cxcli.deploy_targets import deploy_target_is_external_mk8s
+
+    onboarded_row = {"instance_id": "mk8s", "access": "external", "cluster_id": "mk8scluster-x"}
+    managed_row = {"id": "mk8s", "instance_id": "mk8s", "enabled": True}
+
+    assert deploy_target_is_external_mk8s(onboarded_row)
+    assert not deploy_target_is_external_mk8s(managed_row)
+
+
+def test_registered_chart_row_takes_the_identity_of_the_owning_umbrella():
+    """An upgrade must take over the live umbrella, not render a second one."""
+    from nebius_cxcli.soperator_registration_projection import (
+        soperator_registration_umbrella_identity,
+    )
+
+    row = {"release-name": "soperator-controller", "namespace": "soperator-system"}
+    soperator_registration_umbrella_identity(
+        row, {"umbrella_name": "soperator-fluxcd", "umbrella_namespace": "flux-system"}
+    )
+    assert row == {"release-name": "soperator-fluxcd", "namespace": "flux-system"}
+
+    plain = {"release-name": "soperator", "namespace": "soperator-system"}
+    soperator_registration_umbrella_identity(plain, {"name": "soperator"})
+    assert plain == {"release-name": "soperator", "namespace": "soperator-system"}
+
+
+def test_campaign_source_cluster_name_falls_back_to_registered_values(tmp_path):
+    """An onboarded source renders only the handoff, so it has no Soperator values file."""
+    from nebius_cxcli.soperator_checks_preflight import source_cluster_name
+
+    assert source_cluster_name(tmp_path, {"clusterName": "mk8s"}) == "mk8s"
+    with pytest.raises(RuntimeError, match="does not name its Slurm cluster"):
+        source_cluster_name(tmp_path, {})
+
+
+def test_protected_storage_roles_match_cluster_prefixed_mount_tags():
+    """A cxcli-installed cluster tags attachments `<cluster>-<role>`, not the bare role."""
+    from types import SimpleNamespace
+
+    from nebius_cxcli.soperator_infrastructure_identity import (
+        sfs_filesystem_observations_from_node_groups,
+    )
+
+    def group(group_id, tags):
+        return SimpleNamespace(
+            metadata=SimpleNamespace(id=group_id),
+            spec={
+                "template": {
+                    "filesystems": [
+                        {
+                            "mount_tag": tag,
+                            "attach_mode": "READ_WRITE",
+                            "existing_filesystem": {"id": f"computefilesystem-{tag}"},
+                        }
+                        for tag in tags
+                    ]
+                }
+            },
+        )
+
+    observed = sfs_filesystem_observations_from_node_groups(
+        [
+            group("ng-1", ["mk8s-jail", "mk8s-controller-spool"]),
+            group("ng-2", ["mk8s-jail", "mk8s-accounting", "scratch"]),
+        ]
+    )
+
+    assert {row["role"]: row["mount_tag"] for row in observed} == {
+        "jail": "mk8s-jail",
+        "controller-spool": "mk8s-controller-spool",
+        "accounting": "mk8s-accounting",
+    }
+    bare = sfs_filesystem_observations_from_node_groups(
+        [group("ng-1", ["jail", "controller-spool", "accounting"])]
+    )
+    assert {row["role"] for row in bare} == {"jail", "controller-spool", "accounting"}
+
+
+def test_execution_cache_restore_drops_rendered_flux_files_the_saved_bundle_lacks(tmp_path):
+    """A handoff-only saved bundle must not inherit the desired bundle's Soperator files."""
+    import base64
+
+    from nebius_cxcli.deployment_recovery import restore_execution_cache
+
+    flux = tmp_path / "tenant" / "project" / "generated" / "flux" / "targets" / "mk8s"
+    flux.mkdir(parents=True)
+    (flux / "kustomization.yaml").write_text("desired\n")
+    (flux / "soperator-release-graph.yaml").write_text("desired graph\n")
+    infra = tmp_path / "tenant" / "project" / "generated" / "infra"
+    infra.mkdir(parents=True)
+    (infra / "main.tf").write_text("kept\n")
+    saved = "tenant/project/generated/flux/targets/mk8s/kustomization.yaml"
+
+    restore_execution_cache(tmp_path, {saved: base64.b64encode(b"saved\n").decode()})
+
+    assert (flux / "kustomization.yaml").read_text() == "saved\n"
+    assert not (flux / "soperator-release-graph.yaml").exists()
+    assert (infra / "main.tf").read_text() == "kept\n"
+
+
+def test_onboarding_adopts_the_live_storage_layout_when_the_cluster_has_one(monkeypatch):
+    """A cxcli-installed cluster already runs on rootfs slots; legacy adoption would move it."""
+    import json
+    from types import SimpleNamespace
+
+    from nebius_cxcli import deployment_observed_source as source
+
+    calls = []
+
+    def kubectl(namespace, args, *, kube_context, check):
+        calls.append((namespace, tuple(args), kube_context))
+        return SimpleNamespace(stdout=kubectl.stdout)
+
+    cli = SimpleNamespace(_run_soperator_upgrade_kubectl=kubectl)
+
+    kubectl.stdout = ""
+    assert source.adopt_live_adapter_bindings(cli, {"a": 1}, "ctx") == {"a": 1}
+
+    expressions = [{"key": "nebius.com/node-group", "operator": "In", "values": ["worker"]}]
+    kubectl.stdout = json.dumps(
+        {
+            "metadata": {"uid": "u"},
+            "data": {},
+            "spec": {
+                "nodeAffinity": {
+                    "required": {"nodeSelectorTerms": [{"matchExpressions": expressions}]}
+                }
+            },
+        }
+    )
+    monkeypatch.setattr(
+        "nebius_cxcli.soperator_adapter.soperator_adapter_state_from_documents",
+        lambda documents: {"activeSlot": "slot-a", "slots": {"slot-a": {"pv_name": "pv-a"}}},
+    )
+    monkeypatch.setattr(
+        "nebius_cxcli.deployment_live_values.physical_values",
+        lambda seed, state: {**seed, "bound": state["activeSlot"]},
+    )
+    # The jail volumes keep their immutable node selection.
+    assert source.adopt_live_adapter_bindings(cli, {"a": 1}, "ctx") == {
+        "a": 1,
+        "bound": "slot-a",
+        "storage": {"jail": {"matchExpressions": expressions}},
+    }
+    assert calls[-1][1][:3] == ("get", "persistentvolume", "pv-a")
+    assert source.live_volume_match_expressions({"spec": {}}) == []
+    assert calls[0][2] == "ctx" and "--ignore-not-found" in calls[0][1]
+
+
+def test_in_place_upgrade_across_a_generation_requires_a_rootfs_transition():
+    from nebius_cxcli import soperator_rootfs_refresh as refresh
+
+    assert refresh.crosses_rootfs_generation("4.1.18", "5.0.0")
+    assert not refresh.crosses_rootfs_generation("4.1.5", "4.1.18")
+    assert not refresh.crosses_rootfs_generation("", "5.0.0")
+    transition = {"desiredActiveSlot": "slot-b", "targetPvcName": "target", "livePvcName": "source"}
+    assert (
+        refresh.admitted_rootfs_refresh({"strategy": "in-place", "rootfsTransition": transition})
+        == transition
+    )
+    assert (
+        refresh.admitted_rootfs_refresh(
+            {"strategy": "protected-data-plane", "rootfsTransition": transition}
+        )
+        is None
+    )
+    assert (
+        refresh.admitted_rootfs_refresh(
+            {"strategy": "in-place", "rootfsTransition": {"mode": "not-required"}}
+        )
+        is None
+    )
+
+
+def test_checks_proposal_ignores_the_order_of_selector_values():
+    from nebius_cxcli.soperator_checks_policy import apply_checks_proposal, freeze_checks_proposal
+
+    def values(groups):
+        term = {"matchExpressions": [{"key": "group", "operator": "In", "values": groups}]}
+        return {
+            "soperator-checks": {"enabled": True, "checks": {"affinity": {"terms": [term]}}},
+            "soperator-activechecks": {"enabled": True},
+        }
+
+    proposal = freeze_checks_proposal(values(["b", "a"]))
+    applied, _ = apply_checks_proposal(values(["a", "b"]), proposal)
+    assert applied["soperator-checks"]["checks"]["affinity"]["terms"][0]["matchExpressions"][0][
+        "values"
+    ] == ["a", "b"]
+    with pytest.raises(ValueError, match="differs from the frozen proposal"):
+        apply_checks_proposal(values(["a", "c"]), proposal)
+
+
+def test_registered_gpu_group_is_expected_under_the_label_its_nodes_report(monkeypatch):
+    from nebius_cxcli import mk8s_gpu
+
+    target = {
+        "inventory": {
+            "node_groups": {
+                "provider-name": {"labels": {"nebius.com/node-group": "worker"}},
+                "unlabelled": {"labels": {}},
+            }
+        }
+    }
+    monkeypatch.setattr(mk8s_gpu, "external_clusters", lambda payload: [target])
+    monkeypatch.setattr(mk8s_gpu, "deploy_target_is_external_mk8s", lambda row: True)
+    monkeypatch.setattr(mk8s_gpu, "component_instance_id", lambda row: "mk8s")
+    monkeypatch.setattr(
+        mk8s_gpu, "soperator_row", lambda payload, ref: {"registration": {"accepted": True}}
+    )
+    monkeypatch.setattr(mk8s_gpu, "_inventory_group_gpu_enabled", lambda group: True)
+    contexts = mk8s_gpu._external_mk8s_gpu_contexts({})
+    assert [context.gpu_node_group_names for context in contexts] == [("worker",), ("unlabelled",)]
+
+
+def test_partition_restore_view_spans_the_slurm_exclusive_field_rename():
+    from nebius_cxcli.slurm_jobs import slurm_partition_migration_fields_match as match
+
+    old = "PartitionName=gpu ExclusiveUser=NO ExclusiveTopo=NO State=UP"
+    assert match(old, "PartitionName=gpu Exclusive=NO State=UP")
+    assert not match(old, "PartitionName=gpu Exclusive=USER State=UP")
+    assert match(
+        "PartitionName=gpu ExclusiveUser=YES ExclusiveTopo=NO State=UP",
+        "PartitionName=gpu Exclusive=USER State=UP",
+    )
+
+
+def test_slot_switch_moves_the_bound_checks_jail_volume_with_the_active_claim():
+    from nebius_cxcli.soperator_populate_jail import active_passive_jail_rootfs_slots
+    from nebius_cxcli.soperator_rootfs_transition import (
+        plan_soperator_rootfs_transition,
+        recover_soperator_rootfs_transition,
+    )
+    from test_nsight_profiling import profiling_config
+
+    values = profiling_config()["apps"]["charts"][0]["values"]
+    active = active_passive_jail_rootfs_slots(values).active_pvc
+    values["soperator-activechecks"] = {
+        "jobContainer": {
+            "volumes": [
+                {"name": "jail", "persistentVolumeClaim": {"claimName": active}},
+                {
+                    "name": "home",
+                    "persistentVolumeClaim": {"claimName": "jail-persistent-home-pvc"},
+                },
+            ]
+        }
+    }
+    switched, transition = plan_soperator_rootfs_transition(
+        values, target_ref="cluster", layout="managed", legacy_pvc_resolver=lambda: active
+    )
+    volumes = switched["soperator-activechecks"]["jobContainer"]["volumes"]
+    assert transition["livePvcName"] == active != transition["targetPvcName"]
+    assert volumes[0]["persistentVolumeClaim"]["claimName"] == transition["targetPvcName"]
+    assert volumes[1]["persistentVolumeClaim"]["claimName"] == "jail-persistent-home-pvc"
+    recovered = recover_soperator_rootfs_transition(
+        values, transition, target_ref="cluster", layout="managed"
+    )
+    assert recovered == switched
+
+
+@pytest.mark.parametrize(
+    ("kind", "conflicts", "passes", "attempts"),
+    [("helmrelease", 2, True, 3), ("helmrelease", 9, False, 5), ("configmap", 1, False, 1)],
+)
+def test_fenced_check_patch_is_reread_after_a_resource_version_conflict(
+    monkeypatch: pytest.MonkeyPatch, kind: str, conflicts: int, passes: bool, attempts: int
+) -> None:
+    """helm-controller wrote status between the read and the suspend patch in a live upgrade."""
+    from types import SimpleNamespace
+
+    from nebius_cxcli import soperator_checks
+
+    monkeypatch.setattr(soperator_checks.time, "sleep", lambda _seconds: None)
+    versions = iter(range(1, 100))
+    sent: list[str] = []
+
+    def kube(args: list[str], _stdin: object) -> dict[str, object]:
+        sent.append(json.loads(args[args.index("-p") + 1])["metadata"]["resourceVersion"])
+        if len(sent) <= conflicts:
+            raise RuntimeError("Error from server (Conflict): the object has been modified")
+        return {"patched": True}
+
+    runner = SimpleNamespace(
+        _get=lambda *_a: {
+            "metadata": {"uid": "u", "name": "r", "resourceVersion": str(next(versions))}
+        },
+        authority=lambda: None,
+        kube=kube,
+    )
+
+    def patch() -> object:
+        return soperator_checks.SoperatorChecksExecution._patch(
+            runner, kind, "r", "flux-system", {"spec": {"suspend": True}}, uid="u"
+        )
+
+    if passes:
+        assert patch() == {"patched": True}
+    else:
+        with pytest.raises(RuntimeError, match="Conflict"):
+            patch()
+    # A ConfigMap conflict is another writer's data change and is never re-sent.
+    assert sent == [str(number) for number in range(1, attempts + 1)]

@@ -67,6 +67,40 @@ class LocalPythonHeredocTests(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertIsNotNone(self.reason(self.command("value = '" + value + "'\n")))
 
+    def test_ambiguous_git_reference_refuses_metadata_and_magic_methods(self):
+        # Classification only: never execute these payloads or their methods.
+        bodies = (
+            "print({k:v for k,v in data.items() if k not in ['inventories','git','native_git_bindings']})\n",
+            "assert old['git'][name] == current['git'][name]\n",
+            "assert old['g\\x69t'] == expected\n",
+            "import subprocess\nclass R:\n def __getitem__(self,key): return subprocess.run([key,'push']).returncode\nrecord=R()\nassert record['git']==0\n",
+            "import subprocess\nclass R:\n def __eq__(self,other): return subprocess.run([other,'push']).returncode==0\nassert R() in ['git']\n",
+            "import subprocess\nsubprocess.run(['git', 'push'])\n",
+        )
+        for body in bodies:
+            for role in ("root", "worker"):
+                with self.subTest(body=body, role=role):
+                    self.assertEqual(
+                        self.reason(self.command(body), role=role),
+                        "Ambiguous inline Git reference; use a direct literal inspection command.",
+                    )
+
+    def test_comparison_syntax_does_not_authorize_dynamic_execution(self):
+        # Existing conservative decisions also cover protocol methods and aliases.
+        bodies = (
+            "import subprocess\nclass R:\n def __contains__(self,key): return subprocess.run([key,'push']).returncode==0\nassert 'git' in R()\n",
+            "command = old['git']\nrunner(command)\n",
+            "import subprocess\nsubprocess.run([record['git'], 'status'])\n",
+            "assert (command := old['git']) == expected\n",
+            "exec(code)\nassert old['git'] == expected\n",
+            "eval(code)\nassert old['git'] == expected\n",
+            "compile(code, filename, 'exec')\nassert old['git'] == expected\n",
+        )
+        for body in bodies:
+            for role in ("root", "worker"):
+                with self.subTest(body=body, role=role):
+                    self.assertIsNotNone(self.reason(self.command(body), role=role))
+
     def test_actual_shell_tail_retains_target_guard(self):
         body = "text = '''owner's note\nnext line'''\n"
         with mock.patch.object(

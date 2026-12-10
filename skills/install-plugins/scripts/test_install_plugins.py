@@ -96,6 +96,12 @@ class FakeNative:
         self.effects.append(args)
         return {}
 
+    def hooks(self, plugin_id, root, count, *, enable=False, expected_digest=None):
+        if enable:
+            self.effects.append(("hooks", plugin_id))
+        return {"hook_completion": "complete" if enable else "observed",
+                "hook_trust": "trusted" if count else "not_required"}
+
 
 class LifecycleTests(unittest.TestCase):
     def setUp(self):

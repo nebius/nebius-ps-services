@@ -234,7 +234,7 @@ def _local_shell_reason(
                 else:
                     break
             if tail and tail[0] in {",", "(", ")", "]"}:
-                return "Inline Git invocation cannot be classified; use a direct literal inspection command."
+                return "Ambiguous inline Git reference; use a direct literal inspection command."
             if tail and tail[0] not in git_reads:
                 if not primary_lead:
                     return "Local workflow Git mutations and publication belong to the runner."
@@ -566,9 +566,10 @@ def _implement_command_reason(payload, command, cwd):
         expected = installed_skills_dir() / "commit/scripts/commit_transaction.py"
     except (OSError, ValueError, KeyError, TypeError):
         return "Use the complete canonical installed Implement commit owner directly."
-    if (payload.get("is_subagent") or str(payload.get("agent_type") or "root").lower() not in {"root", "primary"}
-            or any(token in command for token in (";", "|", "&", "\n", "`", "$", ">", "<"))):
+    if (payload.get("is_subagent") or str(payload.get("agent_type") or "root").lower() not in {"root", "primary"}):
         return "Only the native primary lead may invoke a direct Implement transaction."
+    if any(token in command for token in (";", "|", "&", "\n", "`", "$", ">", "<")):
+        return "Implement transaction commands must be direct and unambiguous."
     if len(words) > 1 and words[1] == "-B":
         words = [words[0], *words[2:]]
     actions = {"implement-" + name for name in ("begin", "allocate", "resume", "register", "merge", "prepare", "execute", "status", "close")}
@@ -712,9 +713,10 @@ def _implement_heartbeat_reason(payload, command, cwd):
     if (agent_name() != "codex" or os.environ.get("SKILLS_AGENT", "codex") != "codex"
             or any(payload.get(key) for key in ("agent_id", "is_subagent", "subagent_id", "parent_thread_id", "parent_session_id"))
             or str(payload.get("agent_type") or "root").lower() not in {"root", "primary"}
-            or str(payload.get("role") or "root").lower() not in {"root", "primary"}
-            or any(char in command for char in (";", "|", "&", "\n", "`", "$", ">", "<"))):
+            or str(payload.get("role") or "root").lower() not in {"root", "primary"}):
         return "Only the native Codex primary may invoke the direct Implement heartbeat."
+    if any(char in command for char in (";", "|", "&", "\n", "`", "$", ">", "<")):
+        return "Implement heartbeat commands must be direct and unambiguous."
     if _heartbeat_source_removal(payload, command, words, cwd):
         return None
     if len(words) > 1 and words[1] == "-B":

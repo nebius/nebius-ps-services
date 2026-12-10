@@ -1035,3 +1035,35 @@ def test_onboard_persists_registration_before_rendering_upgrade_handoff() -> Non
     assert source.index("_write_runtime_payload_config(") < source.index(
         "_run_internal_render_command(config_path, force=True)"
     )
+
+
+def test_storage_discovery_rereads_a_failed_inventory_and_names_what_failed(monkeypatch):
+    monkeypatch.setattr(cli.time, "sleep", lambda _seconds: None)
+    failed = {"collection_errors": [{"collector": "pvcs", "error": "timed out"}]}
+    answers = [failed, {"collection_errors": []}]
+    calls = []
+
+    def collect(**_kwargs):
+        calls.append(True)
+        return answers[min(len(calls) - 1, len(answers) - 1)]
+
+    monkeypatch.setattr(cli, "collect_kubectl_soperator_snapshot", collect)
+    arguments = {
+        "payload": _registered_payload(),
+        "target_ref": "existing-a",
+        "chart_values": {},
+        "kube_context": "ctx",
+        "extra_env": {},
+    }
+    # A single failed read is read again; the second, complete inventory is used.
+    try:
+        cli._soperator_protected_storage_discovery_inputs(**arguments)
+    except RuntimeError as error:
+        assert "complete live Kubernetes inventory" not in str(error)
+    assert len(calls) == 2
+
+    calls.clear()
+    answers[:] = [failed]
+    with pytest.raises(RuntimeError, match="complete live Kubernetes inventory: .*pvcs.*timed out"):
+        cli._soperator_protected_storage_discovery_inputs(**arguments)
+    assert len(calls) == 3

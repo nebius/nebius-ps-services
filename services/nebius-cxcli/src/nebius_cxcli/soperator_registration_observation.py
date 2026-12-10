@@ -50,6 +50,7 @@ def observe_existing_soperator_for_registration(
     verify_release_provenance: Any,
     protected_storage_evidence: Any,
     recorded_deployment_profile: Any = None,
+    adopt_live_storage: Any = None,
 ) -> SoperatorRegistrationObservation:
     """Keep one generated Kubernetes authority live through provenance proof."""
 
@@ -162,6 +163,9 @@ def observe_existing_soperator_for_registration(
             and recorded_deployment_profile(collection_context) == "fast-dev-test"
         ):
             adoption_values = {**adoption_values, "deploymentProfile": "fast-dev-test"}
+        if adopt_live_storage is not None:
+            # The generated Kubernetes access exists only inside this block.
+            adoption_values = adopt_live_storage(adoption_values, collection_context)
         protected_storage_sha256, protected_storage_bindings = protected_storage_evidence(snapshot)
         return SoperatorRegistrationObservation(
             snapshot=snapshot,

@@ -136,9 +136,16 @@ handoff reference. The lead reconciles ownership before dispatch or transfer.
 On Codex, explicit start/continue arms the native dispatch heartbeat: ten minutes
 by default, or an explicitly requested integer interval of 1–60 minutes in normal
 language. Read [dispatch heartbeat](references/dispatch-heartbeat.md) for the
-private start, review acknowledgment and stop procedure. This adds no public
-action or flag. Delivery waits for a safe boundary during active work; it never
-wakes an idle conversation. Claude heartbeat activation is unsupported.
+private start, review acknowledgment and stop procedure. Explicit start/continue
+and standing root-user approval cover reviewing the exact required Implement
+heartbeat definitions and trusting/enabling them through supported native
+controls. Carry out covered actions without repeated operator confirmation or
+default operator status-check requests. If those controls are unavailable,
+report the capability boundary and continue ordinary dispatch reviews; preserve
+native hash review, trust requirements and evidence of actual delivery.
+This adds no public action or flag. Delivery waits for a safe boundary during
+active work; it never wakes an idle conversation. Claude heartbeat activation is
+unsupported.
 
 ## Idempotency
 

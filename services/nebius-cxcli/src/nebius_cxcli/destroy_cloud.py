@@ -404,8 +404,8 @@ class DestroyCloud:
                 raise RuntimeError("Destroy operation pagination did not advance")
             seen.add(token)
         if not matches:
-            # Every page was read and none carries this key: the request never became
-            # an operation. The caller may send it again with the same key.
+            # No matching operation was located. This is not proof of nonacceptance;
+            # the caller must revalidate scope and retain the original idempotency key.
             raise DestroyRequestNotAccepted(
                 "Destroy request acceptance is unknown: no provider operation carries its key"
             )

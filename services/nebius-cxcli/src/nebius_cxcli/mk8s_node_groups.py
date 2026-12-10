@@ -221,3 +221,21 @@ def gpu_cluster_fabric(inputs: Mapping[str, Any] | None, group: Mk8sNodeGroup) -
 def first_gpu_node_group(inputs: Mapping[str, Any] | None) -> Mk8sNodeGroup | None:
     groups = gpu_node_groups(inputs)
     return groups[0] if groups else None
+
+
+def gpu_clusters_without_fabric(payload: Mapping[str, Any] | None) -> tuple[tuple[str, str], ...]:
+    """Return (node group, GPU cluster) pairs whose GPU cluster has no InfiniBand fabric.
+
+    Such a configuration can be saved and rendered, but deploy refuses it.
+    """
+    infra = payload.get("infra") if isinstance(payload, Mapping) else None
+    components = infra.get("components") if isinstance(infra, Mapping) else None
+    missing: list[tuple[str, str]] = []
+    for component in components if isinstance(components, list) else []:
+        inputs = component.get("inputs") if isinstance(component, Mapping) else None
+        if not isinstance(inputs, Mapping):
+            continue
+        for group in iter_node_groups(inputs):
+            if group.gpu and group.gpu_cluster_key and not gpu_cluster_fabric(inputs, group):
+                missing.append((group.key, group.gpu_cluster_key))
+    return tuple(missing)

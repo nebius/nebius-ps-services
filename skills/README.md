@@ -1617,6 +1617,7 @@ invocations, not a shell executable named `install-plugins`:
 ```text
 $install-plugins --local
 $install-plugins --local /path/to/nebius-ps-services
+$install-plugins --local --trust-and-enable-hooks
 $install-plugins --remote nebius/nebius-ps-services --plugin skills
 $install-plugins --remote owner/marketplace --all --ref main
 $install-plugins --update skills@nebius-ps-services
@@ -1632,6 +1633,13 @@ only for the current project. Remote mode requires repeated `--plugin NAME` sele
 explicit `--all`; `--ref` selects the remote revision. Add `--agent claude` or
 `--agent codex` to choose a host; the default is the executing agent.
 Claude's packaged skill invocation is `/skills:install-plugins`.
+
+Add `--trust-and-enable-hooks` to install/update to authorize selected installed
+hook trust and enablement without a second confirmation, including unchanged
+packages. Omission preserves native review. Managed policy and global disabling
+remain effective. Hook failures retain successful installation and return nonzero;
+Claude effective hook policy remains unverified by this adapter. See the
+[hook activation contract](install-plugins/references/hook-activation.md).
 
 ### First installation
 

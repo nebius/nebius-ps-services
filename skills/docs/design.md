@@ -22967,7 +22967,7 @@ user data; semantic eligibility and maintained quiescence remain agent-owned.
 <!-- /FEATURE: FEAT-103 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-104 reqs=REQ-001,REQ-005,REQ-030,REQ-104 status=ready delivery=implemented priority=P0 version=10 -->
+<!-- FEATURE: FEAT-104 reqs=REQ-001,REQ-005,REQ-030,REQ-104 status=ready delivery=verified priority=P0 version=11 -->
 ### FEAT-104: Native plugin lifecycle and owned-copy migration
 
 #### Requirements Covered
@@ -23002,7 +23002,32 @@ roots before authorizing owner helpers. It does not fall back to copied sources.
 Migration freezes preimages, proves source ownership and quiescence, backs up owned
 copies and registrations, then switches one active route with scoped rollback.
 Unmanaged or ambiguous paths fail before effects. Native removal retains data.
-Hook trust and OAuth remain native user flows, never synthesized by the helper.
+OAuth remains a native user flow. Hook trust stays native and requires explicit
+operator consent; the opt-in below uses host-provided identities and hashes.
+
+The explicit --trust-and-enable-hooks modifier permits selected-hook trust and
+individual enablement after installation, update and unchanged-source parity.
+Use a separate bounded Codex app-server adapter: initialize without starting a
+thread, inspect hooks/list and effective config/requirements, match pluginId and
+contained sourcePath to verified installed packages, then write only selected
+hooks.state entries through config/batchWrite with native hashes and config
+version checks. Re-read inventory and installed bytes before reporting success.
+Preserve global hook disabling, managed constraints, unselected hooks and native
+content-trust semantics. Missing, duplicate or ambiguous inventory is incomplete,
+never proof that a package has no hooks. Do not use a trust-bypass invocation.
+
+Keep hook completion outside installation/migration rollback. Report successful
+installation separately and return nonzero for incomplete requested hook work.
+The selected-home operation lock and native config compare-and-set protect
+concurrency. Reconcile uncertain writes by observing state, without blind retries.
+Record bounded status in the existing operation receipt, never raw configuration.
+A continuation binds consent to the same source contents and host, or explicitly
+requires a fresh opt-in invocation. The flag grants no future automatic trust.
+
+Claude uses its native plugin enable command. Preserve global hook-disable and
+managed settings; report unavailable effective-policy observation honestly.
+Workspace trust, reload and actual hook delivery remain separate evidence. No
+synthetic per-hook trust store or cross-host equivalence is introduced.
 
 #### Selected Option
 
@@ -23074,6 +23099,9 @@ code/security review, scoped lint and both-host disposable native installation.
 
 Cover local/remote selectors, refs, idempotency, update scope, remove/data retention,
 owner identity, pending authentication/trust, migration failure and self-update.
+Cover opt-in omission/invalid combinations, help isolation, selected-only writes,
+unchanged install/update, changed bytes/config, policy blocks, partial success,
+nonzero incomplete completion, continuation and both-host disposable trials.
 
 #### Evaluation Plan
 
@@ -23092,6 +23120,38 @@ a failed refresh is reported and may leave that selected plugin to reinstall.
 
 New public lifecycle, generated hooks, authenticated native owners, callers and
 retirement evidence agree; unavailable activation evidence is explicitly reported.
+
+#### Hook Opt-In Delivery
+
+Implemented the operation-scoped flag across default/local/remote install,
+unchanged installation, update, continuation, help and independent inspection.
+Selected native hook state uses bounded stdio RPC, host-produced hashes,
+version-checked writes, installed-content checks and strict policy response
+validation. Hook-only failures preserve successful installation and return nonzero.
+Claude selected-plugin enablement reports its effective-policy verification gap.
+
+All 112 installer tests passed. New regressions cover scope, byte/config drift,
+malformed nullable policy objects/booleans, native errors, partial outcomes,
+continuation, idempotency and timeout/cleanup. Independent review reproduced
+three findings with failing controls; fixes passed the same controls and the
+reviewer independently reran four policy/transport tests with no blocker.
+
+Disposable Codex 0.174.0 qualification observed untrusted hooks become trusted
+and individually enabled, an unchanged idempotent repeat, flagless updates require
+new review, and opt-in updates restore trust while preserving unrelated state.
+A separate credential-free fresh session executed the harmless fixture hook;
+the model request failed without credentials. This proves the fixture event,
+not an authenticated model run or activation of the full catalog. Disposable
+Claude 2.1.332 preserved global disabling and reported incomplete hook policy
+with nonzero exit. Both trials removed their selected fixture plugins through
+the native owner. Real-home installation and full catalog execution remain
+separate operational evidence and are not inferred from these fixtures.
+
+Portable, Codex and Claude metadata/eval definitions passed; 15 trigger cases
+remain definitions, not observed model routing. Source Ruff and whitespace checks
+passed. Full Markdown checks retain three confirmed baseline warnings: an older
+duplicate changelog heading and blank lines before REQ-105/FEAT-105. Source and
+native evidence does not imply comparative model output-quality qualification.
 
 #### Implementation Evidence
 

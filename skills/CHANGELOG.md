@@ -4,6 +4,36 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Run the native hook consent, RPC and socket regression suites in skills CI.
+
+- Fix selected hook approval remaining stale in running Codex sessions: use the
+  native daemon's local control connection and request configuration reload on
+  every explicit trust opt-in, including unchanged packages. Keep native hashes,
+  version checks and policy controls; distinguish saved approval, requested reload
+  and observed execution. Fail closed when the current task's daemon is unavailable.
+
+- Add explicit `install-plugins --trust-and-enable-hooks` for selected installed
+  hooks on install/update, including unchanged packages. Codex uses native hook
+  identities, hashes and version-checked configuration writes; preserve unrelated
+  hooks, managed policy and global disabling. Keep successful installation when
+  activation is incomplete, return nonzero, bind continuation to reviewed contents,
+  and report Claude effective-policy verification as unavailable.
+
+- Reuse Implement start/continue authority and standing approval to review,
+  trust and enable the required heartbeat through supported native controls,
+  without repeated operator confirmations or routine status-check handoffs.
+  Preserve exact-definition review and host safeguards; unavailable controls
+  leave ordinary dispatch reviews available and do not prove activation.
+
+- Describe conservative inline Git denials as ambiguous references, including
+  Python metadata-field literals, without asserting an actual Git invocation.
+  Preserve the original tokenizer and execution guards; document direct literal
+  inspection for unsupported projections and cover implicit Python method calls.
+
+- Distinguish unsupported Implement transaction and heartbeat command syntax from
+  non-primary identity in checkpoint-related hook denials, preserving the
+  existing grammar and guards.
+
 - Default bare `install-plugins` skill/helper invocation to local installation
   from the caller's Git repository. Preserve explicit actions, remote selection,
   side-effect-free help and explicit force prerequisites.

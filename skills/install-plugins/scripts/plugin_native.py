@@ -313,3 +313,7 @@ class Native:
         if self.agent == "claude":
             args += ["--scope", "user", "--keep-data"]
         return self.call(*args)
+
+    def hooks(self, plugin_id, root, count, *, enable=False, expected_digest=None):
+        from plugin_hooks import hook_report
+        return hook_report(self, plugin_id, root, count, enable=enable, expected_digest=expected_digest)

@@ -301,12 +301,16 @@ class SoperatorOperationLease:
                         if isinstance(spec, Mapping)
                         else ""
                     )
+                    lease_spec = spec if isinstance(spec, Mapping) else {}
                     foreign_holder = bool(holder and holder != self.holder_identity)
                     expired_takeover = self._expired(existing) if foreign_holder else False
                     if foreign_holder and not expired_takeover:
                         raise RuntimeError(
                             "Soperator is locked by another operation through Kubernetes "
-                            f"Lease {self._NAMESPACE}/{self.name}"
+                            f"Lease {self._NAMESPACE}/{self.name}. If that operation was "
+                            "stopped, its lock expires "
+                            f"{lease_spec.get('leaseDurationSeconds')}s after its last "
+                            f"renewal ({lease_spec.get('renewTime')}); rerun after that"
                         )
                     if expired_takeover:
                         self._takeover_quiescence_required = True

@@ -69,11 +69,15 @@ events. The Codex Implement heartbeat uses a native launcher, retaining async
 execution and native timeout/cancellation rather than a bounded subprocess.
 Claude receives the remaining supported hooks; this is not heartbeat parity.
 
-Codex requires the user to review new or changed hooks through `/hooks` or the
-desktop hook controls. MCP configurations can require native sign-in or missing
-local dependencies. Report these separately; never alter trust hashes, bypass
-trust, populate credentials in a manifest or accept marketplace-supplied code
-on the user's behalf. The current bundle does not invent future MCP servers.
+Without explicit hook consent, Codex leaves new or changed hooks for `/hooks`
+or the desktop hook controls. With `--trust-and-enable-hooks`, the helper uses
+native inventory and configuration writes for selected verified hooks. The active
+daemon receives the reload, including unchanged-package opt-ins; a temporary
+server can only prepare approval for a future session. See
+[hook activation](hook-activation.md). MCP configurations can require native
+sign-in or missing local dependencies. Report these separately; never synthesize
+trust hashes, bypass trust, populate credentials in a manifest or accept
+marketplace-supplied code on the user's behalf. The current bundle does not invent future MCP servers.
 
 Codex marketplace refresh can update other configured plugins. A requested
 single-plugin update refuses when that scope cannot be maintained. Claude

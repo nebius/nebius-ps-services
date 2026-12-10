@@ -299,7 +299,27 @@ def run_destroy(
         )
 
     def validate_delete(kind: str, identifier: str) -> None:
-        if kind == "disk":
+        if kind == "cluster":
+            live = cloud.inventory(
+                current.cluster_id,
+                delete_sfs=data["delete_sfs"],
+                preserve_pvc_disks=data["preserve_pvc_disks"],
+                managed_gpu_ids=inventory["managed_gpu_cluster_ids"],
+            )
+            verify_pvc_scope(cloud, inventory, live, data["preserve_pvc_disks"])
+            if any(
+                not set(live[key]) <= set(inventory[key])
+                for key in (
+                    "node_group_ids",
+                    "filesystem_ids",
+                    "gpu_cluster_ids",
+                    "pvc_disk_ids",
+                )
+            ) or any(
+                row != inventory["pvc_disks"].get(key) for key, row in live["pvc_disks"].items()
+            ):
+                raise RuntimeError("A retry cannot expand the approved cluster or storage scope")
+        elif kind == "disk":
             check_disk(cloud, inventory["pvc_disks"][identifier], delete=True, workers=set())
         elif kind == "gpu_cluster":
             detached_references(cloud, {**inventory, "gpu_cluster_ids": [identifier]}, True)
@@ -336,31 +356,10 @@ def run_destroy(
             if cloud.get(kind, identifier, absent_ok=True) is None:
                 finish(kind, identifier)
                 return None
-            if kind == "cluster":
-                live = cloud.inventory(
-                    current.cluster_id,
-                    delete_sfs=data["delete_sfs"],
-                    preserve_pvc_disks=data["preserve_pvc_disks"],
-                    managed_gpu_ids=inventory["managed_gpu_cluster_ids"],
-                )
-                verify_pvc_scope(cloud, inventory, live, data["preserve_pvc_disks"])
-                if any(
-                    not set(live[k]) <= set(inventory[k])
-                    for k in (
-                        "node_group_ids",
-                        "filesystem_ids",
-                        "gpu_cluster_ids",
-                        "pvc_disk_ids",
-                    )
-                ) or any(
-                    row != inventory["pvc_disks"].get(k) for k, row in live["pvc_disks"].items()
-                ):
-                    raise RuntimeError(
-                        "A retry cannot expand the approved cluster or storage scope"
-                    )
-            else:
+            if kind != "cluster":
                 cloud.verify_cluster_absent(inventory)
                 detached_references(cloud, inventory, data["preserve_pvc_disks"])
+            else:
                 validate_delete(kind, identifier)
             previous_operations = [
                 *existing.get("previous_operations", []),
@@ -370,7 +369,7 @@ def run_destroy(
         if existing is None:
             cloud.assert_held()
             absent = cloud.get(kind, identifier, absent_ok=True) is None
-            if not absent:
+            if not absent and kind != "cluster":
                 validate_delete(kind, identifier)
             existing = {
                 "kind": kind,
@@ -400,6 +399,7 @@ def run_destroy(
                     cloud.assert_held()
                     # The resource may have been attached or shared since the first try.
                     validate_delete(kind, identifier)
+                    cloud.assert_held()
                     operation_id = cloud.submit_delete(kind, identifier, existing["key"])
         request_update(request_id, operation_id=operation_id)
         if not wait:

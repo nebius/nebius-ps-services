@@ -20,6 +20,7 @@ from .component_instances import component_instance_id, component_instance_label
 from .paths import ProjectPaths
 from .runtime_config import to_plain_data
 from .ssh_trust import ssh_failure_detail, ssh_host_trust_options
+from .wireguard_output import protect_client_output, protect_client_temporary
 
 WIREGUARD_COMPONENT_ID = "wireguard-gw"
 WIREGUARD_CLIENT_OUTPUT_DIR = "wireguard-clients"
@@ -220,16 +221,18 @@ def _atomic_write_secret_text(path: Path, content: str, *, overwrite: bool = Fal
     try:
         fd, raw_temp_path = tempfile.mkstemp(
             prefix=f".{path.name}.",
-            suffix=".tmp",
+            suffix=".tmp.conf",
             dir=path.parent,
         )
         temp_path = Path(raw_temp_path)
+        protect_client_temporary(path, temp_path)
         os.fchmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             fd = -1
             handle.write(content)
             handle.flush()
             os.fsync(handle.fileno())
+        protect_client_temporary(path, temp_path)
         if overwrite:
             os.replace(temp_path, path)
         else:
@@ -347,7 +350,9 @@ def generate_wireguard_client_config(
     ):
         raise ValueError("--persistent-keepalive must be between 0 and 65535")
 
-    request = replace(request, client_name=resolved_client_name)
+    request = replace(
+        request, client_name=resolved_client_name, output_dir=request.output_dir.resolve()
+    )
     ssh_command = _ssh_command(request)
     output_path = request.output_dir / _safe_client_config_filename(resolved_client_name)
     if os.path.lexists(output_path) and not request.force:
@@ -357,6 +362,7 @@ def generate_wireguard_client_config(
     if created_output_dir:
         # Leave the mode of a directory the user already had; the file is private anyway.
         os.chmod(request.output_dir, 0o700)
+    protect_client_output(output_path, repair=True)
     recovery = (
         f"Client {resolved_client_name!r} may already exist on the gateway; "
         "inspect that client before retrying. No automatic retry was performed."
@@ -403,6 +409,7 @@ def generate_wireguard_client_config(
             clients_created=int(payload.get("clients_created") or 0),
             remaining_client_slots=int(payload.get("remaining_client_slots") or 0),
         )
+        protect_client_output(output_path, repair=False)
         _atomic_write_secret_text(output_path, config_text, overwrite=request.force)
     except (OSError, RuntimeError, TypeError, ValueError):
         raise RuntimeError(

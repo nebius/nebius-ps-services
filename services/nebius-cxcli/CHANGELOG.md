@@ -6,6 +6,30 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+## [nebius-cxcli-v0.2.0] - 2026-12-10
+
+- Preserve ambiguous interrupted-render backups containing Terraform state and
+  authenticate native worker controller chains when resuming rootfs activation.
+
+- Interrupted deployments replay their saved generation and backend in a private
+  workspace, preserving newer working files, runtime state, and reports.
+- In-place Soperator rootfs refresh now requires sealed admission and exact
+  population Job, Pod, PVC, and PV evidence. Recovery never infers completion
+  from consumers or recreates a failed or missing population Job.
+- Node-group abandonment now records creation ownership and rollback checkpoints,
+  recovers interrupted configuration publication, limits its saved Terraform plan
+  to owned replacement resources, and verifies absence before archival. Migration
+  intent and receipt v4 reject unsupported unfinished records without translation.
+- Cluster deletion rechecks the approved cluster and PVC scope before resubmitting
+  with the original request key when no matching operation was located.
+- WireGuard client generation protects both final and temporary credential files
+  from Git before writing; tracked paths are rejected even with `--force`.
+
+- Soperator 5 recovery restores the declared scheduling flags of checks that
+  survive an unchanged release. The lookup now translates cluster-prefixed
+  resource names to logical chart-value keys, preventing bootstrap checks from
+  remaining paused after recovery.
+
 - `wireguard --verify-client` on macOS works while a second cxcli VPN is
   connected. Every gateway gives its first client the same tunnel address, so
   two tunnels could share it and the check stopped at "no unique active tunnel
@@ -644,7 +668,116 @@ All notable changes to this project are tracked here. This changelog follows
   that the removed security profiles operator loaded on 4.x. Without it
   unprivileged users cannot start Enroot containers on Ubuntu 24.04 nodes.
 - A refused install resume says why and what to do next.
+- Soperator 5.0.0 final verification and status: readiness is compared with the
+  cluster-prefixed check names instead of waiting until timeout, the wait
+  prints what is pending, a completed check run is recognised by its run id
+  when the operator leaves the run name empty, and `soperator status`
+  attributes NodeSets by `spec.clusterName`.
+- `create` warns when a GPU cluster is saved without an InfiniBand fabric
+  because no fabric reports available capacity; previously only deploy said so.
+- `deploy` on a cluster without Soperator now refuses to continue when an
+  installed app was removed from the config. Chart releases in that bundle did
+  not carry the owner mark, so deploy reported success and left the app running.
+- `soperator onboard` now saves the worker spool volume, the munge resources and
+  the chart name of the ephemeral-storage request. Soperator 5 requires the first
+  two, so upgrading an onboarded 4.x cluster to 5.0.0 was refused with "Frozen
+  Soperator nodesets chart rejected the configuration". That message now ends
+  with Helm's own reason.
+- First upgrade of an onboarded Soperator cluster (found live, 4.1.18 to 5.0.0):
+  - the installed release is admitted with the cluster's observed storage
+    bindings, and the render round trip is skipped while the cluster still runs
+    its registered release, which cxcli never rendered;
+  - the frozen catalog keeps the MK8s cluster settings for a config that has only
+    an onboarded cluster, and that release is left out of compatibility admission;
+  - the mid-campaign authority check uses the same external-cluster rule as
+    admission instead of requiring `kind` and `ownership` on the config row;
+  - onboarding registers the umbrella release that owns the live release graph,
+    so the upgrade takes it over instead of rendering a second one;
+  - protected storage roles match node-group mount tags prefixed with the
+    cluster name (`mk8s-jail`), not only the bare role;
+  - onboarding adopts the storage layout of a cluster that already runs on
+    cxcli's rootfs slots instead of planning a legacy jail adoption for it,
+    including the node selection of its jail volumes, which Kubernetes does not
+    allow to change (the storage barrier failed with "error when applying
+    patch");
+  - the campaign reads the Slurm cluster name from the registered values when
+    its starting bundle has no Soperator values.
+- Resuming a failed deployment restores the saved working bundle exactly. It
+  used to keep rendered Flux files of the new bundle that the saved one did not
+  have, and the campaign then refused to resume.
 - Soperator upgrade from 4.x to 5.x:
+  - The jail root filesystem is replaced. Soperator 5 cannot converge a 4.x
+    jail (CUDA 12 to 13) and its config controller waits for a marker only the
+    5.x populate job writes, so the upgrade stalled at final readiness. The
+    upgrade now populates the spare rootfs slot with the target jail image
+    before the release is applied and activates it with the release. Folders
+    on persistent mounts are kept; anything else installed in the jail root
+    filesystem is not carried over. A cluster that still runs on its original
+    jail volume is refused with that reason.
+  - Rerunning `soperator upgrade` after a stopped upgrade resumes that upgrade
+    from its saved rendered bundle and its original execution options. It used
+    to render a new bundle, which left the stopped upgrade (and the cluster's
+    maintenance state) without a way back.
+  - The final reconcile of an onboarded cluster no longer stops with "Frozen
+    native compatibility inputs changed". The published generation carries the
+    new jail slot, so the admitted compatibility proof is compared by release
+    artifacts instead of by value fingerprints.
+  - Node selector values of the health checks are compared as sets, so a
+    different order of the same node-group IDs is not a changed proposal.
+  - The node inventory validation finds an onboarded GPU node group by the
+    label its nodes report (name or ID) and names the failed check.
+  - Restoring partitions accepts Slurm's `Exclusive` field in place of the
+    `ExclusiveUser`/`ExclusiveTopo` pair that 4.x recorded.
+  - Passive health-check evidence is read from the node-local output directory
+    that Soperator 5 uses; the upgrade waited two hours for a log that was
+    written elsewhere.
+  - A health-check script that the 5.x chart renders as a template is expected
+    in its rendered form, and the worker probe accepts the 5.x check runner. A
+    mismatch used to wait for two hours without saying why.
+  - Waits in final readiness name the worker and reason they are pending on;
+    the release-graph proof after check acceptance prints its progress.
+  - A check that Soperator 5 reports as `Skipped` counts as done; an accepted
+    check run that the controller reports as failed stops the upgrade at once.
+  - `soperator profiling install` works after an upgrade switched the jail root
+    filesystem slot. It builds on the accepted jail state instead of refusing
+    with "Profiling requires the locally published accepted jail generation".
+  - A managed 4.x to 5.x upgrade no longer stops with "ActiveChecks jail claim
+    conflicts with active storage": a health-check jail volume bound to the
+    old active rootfs claim moves with the slot switch.
+  - Registry reads retry five times with backoff instead of three; two
+    registry outages of over ninety seconds stopped live runs in one day.
+  - The live inventory read before the protected storage check is retried
+    twice, ten seconds apart, and a failure names what could not be read. One
+    transient read error used to stop a managed upgrade in final readiness.
+  - The OpenKruise release ignores drift in the CA bundle of its CRD
+    conversion webhooks while both chart versions are present, so the old
+    release does not fight the controller during the upgrade window.
+  - An upgrade no longer publishes a new chart source while an unsuspended
+    live release still consumes it. Flux upgraded such a release at once, with
+    its old values and before maintenance; OpenKruise moved to the new version
+    this way. The staged install publishes the source after it suspends the
+    release.
+  - A managed 4.x to 5.x upgrade no longer fails after the campaign completes
+    with "Removed owned resource remains live" for the monitoring dashboards.
+    Soperator 5 ships them in a chart whose release adopts the ConfigMaps
+    `cxcli` applied for 4.x; a resource a Helm release took over is not
+    reported as left behind.
+  - `terraform init` is retried up to three times when the provider registry
+    or the network is unavailable. One 502 from the registry stopped a live
+    upgrade before it had changed anything.
+  - Suspending a check writer no longer fails with "the object has been
+    modified" when a controller updates the object between the read and the
+    patch. The patch is read again and guarded again, up to five times.
+  - Rendered Flux files have sorted keys, so a render from `config.yaml` and a
+    render from the stored copy of the same configuration are byte-identical
+    and share one generation identity.
+  - A reviewed passive health-check bundle whose runner has no
+    reservation-scoped skip (Soperator 5) is never paused for maintenance.
+    The pause wrote a check field that runner rejects, which stops every
+    passive check.
+  - The operation lock error says when the lock of a stopped operation expires.
+  - `soperator status` labels each recorded acceptance with its profile instead
+    of printing two lines that could not be told apart.
   - The umbrella chart source is published and observed at the target digest
     before the umbrella release. Applied together, Flux could reconcile the
     new values against the previous release's chart.

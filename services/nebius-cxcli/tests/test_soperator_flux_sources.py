@@ -698,6 +698,16 @@ def test_kruise_child_preserves_webhook_object_drift_correction() -> None:
                             "name": "kruise-validating-webhook-configuration",
                         },
                     },
+                    # The CA that OpenKruise writes into its CRD conversion webhooks
+                    # is runtime state too; a live upgrade never settled without this.
+                    {
+                        "paths": ["/spec/conversion/webhook/clientConfig/caBundle"],
+                        "target": {
+                            "group": "apiextensions.k8s.io",
+                            "version": "v1",
+                            "kind": "CustomResourceDefinition",
+                        },
+                    },
                 ],
             },
         },
@@ -708,8 +718,15 @@ def test_kruise_child_preserves_webhook_object_drift_correction() -> None:
         if operation["path"] == "/spec/driftDetection" and operation["op"] == "replace"
     )
     assert all("" not in rule["paths"] for rule in ignore_rules)
+    # Each rule stays narrow: the webhook lists OpenKruise owns, or the CA it writes.
     assert all(
-        rule["paths"] == ["/webhooks", "/metadata/annotations/template"] for rule in ignore_rules
+        rule["paths"]
+        == (
+            ["/spec/conversion/webhook/clientConfig/caBundle"]
+            if rule["target"]["kind"] == "CustomResourceDefinition"
+            else ["/webhooks", "/metadata/annotations/template"]
+        )
+        for rule in ignore_rules
     )
 
 
@@ -1841,3 +1858,51 @@ def test_chart_of_a_component_the_release_dropped_is_deleted_once_unused(
     )
     # A partial source set cannot tell which charts are unused.
     assert deleted["helmchart"] == []
+
+
+@pytest.mark.parametrize(
+    ("suspend", "namespace", "published"),
+    [(None, "flux-system", False), (True, "flux-system", True), (None, "elsewhere", True)],
+)
+def test_up_front_resolution_leaves_a_source_its_live_release_still_consumes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    suspend: bool | None,
+    namespace: str,
+    published: bool,
+) -> None:
+    """Publishing a new chart source upgrades every unsuspended release that consumes it."""
+    spec: dict[str, object] = {
+        "chartRef": {"kind": "OCIRepository", "name": "locked-oci", "namespace": namespace}
+    }
+    if suspend is not None:
+        spec["suspend"] = suspend
+    live = {"items": [{"metadata": {"namespace": "flux-system", "name": "child"}, "spec": spec}]}
+    monkeypatch.setattr(flux_ops, "_run_kubectl_json_process", lambda *args, **kwargs: live)
+    token = ""
+    applied: list[str] = []
+
+    def _fake_run(command: list[str], **kwargs):
+        nonlocal token
+        if "apply" in command:
+            document = yaml.safe_load(str(kwargs.get("input") or ""))
+            applied.append(document["metadata"]["name"])
+            token = document["metadata"]["annotations"]["reconcile.fluxcd.io/requestedAt"]
+            return SimpleNamespace(returncode=0, stdout="applied", stderr="")
+        if "get" in command:
+            return SimpleNamespace(
+                returncode=0, stdout=_source_payload(token=token, suspended=False), stderr=""
+            )
+        raise AssertionError(command)
+
+    monkeypatch.setattr(flux_ops.kubernetes_process, "run", _fake_run)
+
+    receipts = flux_ops.prepare_soperator_release_sources(
+        _oci_paths(tmp_path),
+        cache_dir=tmp_path / "cache",
+        poll_interval_seconds=0.01,
+        defer_live_consumed=True,
+    )
+
+    assert (applied == ["locked-oci"]) is published
+    assert bool(receipts) is published

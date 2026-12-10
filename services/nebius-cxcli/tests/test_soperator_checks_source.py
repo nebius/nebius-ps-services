@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from nebius_cxcli.soperator_checks_policy import CheckRule, SoperatorChecksPolicy
 from nebius_cxcli.soperator_checks_source import SourceChecksMaintenance
 
 
@@ -16,6 +17,7 @@ def _maintenance(checks: dict, releases: list, quiesced: list):
 
     maintenance = object.__new__(SourceChecksMaintenance)
     maintenance.checks = SimpleNamespace(
+        policy=SoperatorChecksPolicy("source", "values", (), {}),
         state={"sourceChecks": quiesced},
         kube=lambda args, document: {"items": releases},
         _get=lambda kind, name: checks.get(name, {}),
@@ -90,3 +92,23 @@ def test_suspended_or_ambiguous_owner_declares_nothing():
         maintenance, patches = _maintenance(checks, releases, quiesced)
         assert maintenance.converge_surviving_checks() == []
         assert patches == []
+
+
+def test_prefixed_surviving_check_restores_its_logical_schedule():
+    name = "cluster-create-user"
+    checks = {name: _check("u1", run_after_creation=False)}
+    releases = [_release({"create-user": {"suspend": True, "runAfterCreation": True}})]
+    maintenance, patches = _maintenance(checks, releases, [{"name": name, "uid": "u1"}])
+    maintenance.checks.policy = SoperatorChecksPolicy(
+        source_sha256="source",
+        values_sha256="values",
+        rules=(CheckRule("create-user", "k8s", True, True, False, (), False, 1, "script"),),
+        check_values={},
+        resource_prefix="cluster-",
+    )
+
+    assert maintenance.converge_surviving_checks() == [name]
+    assert patches == [
+        ("activecheck", name, "soperator", {"spec": {"runAfterCreation": True}}, "u1")
+    ]
+    assert maintenance.converge_surviving_checks() == []

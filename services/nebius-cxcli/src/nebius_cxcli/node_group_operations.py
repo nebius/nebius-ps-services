@@ -4,18 +4,11 @@ from __future__ import annotations
 
 import os
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
-
-from .mk8s_node_group_migration import (
-    archive_abandoned_node_group_migration,
-    can_abandon_node_group_migration,
-    load_node_group_migration_receipt,
-    node_group_migration_intent_from_payload,
-)
 
 
 def apply_saved_terraform_plan(
@@ -26,6 +19,9 @@ def apply_saved_terraform_plan(
     *,
     plan_prefix: str,
     mysterybox_env: Mapping[str, str] | None,
+    validate_plan: Callable[[Mapping[str, Any]], None] | None = None,
+    assert_authority: Callable[[], object] | None = None,
+    apply: bool = True,
 ) -> str:
     """Plan to a private file and apply exactly that plan; return its digest.
 
@@ -34,6 +30,9 @@ def apply_saved_terraform_plan(
     project is left unchanged.
     """
     from .wireguard_commands import retained_gateway_env
+
+    if assert_authority is not None:
+        assert_authority()
 
     # A WireGuard gateway in the same project stays untouched, but its module
     # still needs its journaled binding for Terraform to plan.
@@ -62,6 +61,20 @@ def apply_saved_terraform_plan(
         )
         os.chmod(plan_path, 0o600)
         plan_sha256 = cli._sha256_file(plan_path)
+        if validate_plan is not None:
+            validate_plan(
+                cli.terraform_show_json(
+                    paths.infra_dir,
+                    extra_env=runtime_env,
+                    initialize=False,
+                    quiet=True,
+                    plan_file=plan_path,
+                )
+            )
+        if not apply:
+            if assert_authority is not None:
+                assert_authority()
+            return plan_sha256
         apply_kwargs: dict[str, Any] = {
             "initialize": False,
             "run_mk8s_preflight": False,
@@ -75,108 +88,16 @@ def apply_saved_terraform_plan(
             apply_kwargs["status_watchers"] = status_watchers
         if mysterybox_env:
             apply_kwargs["extra_env"] = dict(mysterybox_env)
+        if assert_authority is not None:
+            assert_authority()
+            apply_kwargs["assert_authority"] = assert_authority
         cli._run_terraform_apply_with_status(config, paths, **apply_kwargs)
+        if assert_authority is not None:
+            assert_authority()
         return plan_sha256
     finally:
         with suppress(FileNotFoundError):
             plan_path.unlink()
-
-
-def abandon_node_group_migration(
-    cli: Any,
-    *,
-    config_path: Path,
-    paths: Any,
-    receipt_path: Path,
-    target_selector: str,
-    node_group: str,
-) -> None:
-    """Give up a migration that has not moved workloads and keep the source group."""
-
-    with cli.SoperatorOperationLocalLock(paths.project_dir / ".nebius-cxcli" / "config.lock"):
-        receipt = load_node_group_migration_receipt(receipt_path)
-        if receipt is None:
-            raise RuntimeError(
-                f"No unfinished node-group migration exists for {target_selector} "
-                f"node group {node_group!r}."
-            )
-        if receipt.status == "complete":
-            raise RuntimeError("The node-group migration already completed; nothing to abandon.")
-        intent = node_group_migration_intent_from_payload(receipt.intent)
-        if intent.target_selector != target_selector or intent.source_key != node_group:
-            raise RuntimeError(
-                "The migration receipt belongs to a different target or source node group."
-            )
-        if not can_abandon_node_group_migration(receipt):
-            raise RuntimeError(
-                "This migration already started moving workloads and can only go forward. "
-                "Rerun the same command with --execute --approve to finish it."
-            )
-        phases = {phase.name: phase.status for phase in receipt.phases}
-        payload = cli._load_source_payload(config_path)
-        inputs = cli._node_group_migration_source_inputs(payload, instance_id=intent.instance_id)
-        groups = inputs.get("node_groups")
-        if not isinstance(groups, dict) or intent.source_key not in groups:
-            raise RuntimeError(
-                f"Source node group {intent.source_key!r} is missing from the config; "
-                "restore it before abandoning the migration."
-            )
-        replacement = groups.get(intent.replacement_key)
-        removed = replacement is not None
-        if removed:
-            if not isinstance(replacement, Mapping) or (
-                cli._non_empty_text(replacement.get("name")) != intent.replacement_provider_name
-            ):
-                raise RuntimeError(
-                    f"Node group {intent.replacement_key!r} in the config is not the "
-                    "replacement this migration created; it was left untouched."
-                )
-            del groups[intent.replacement_key]
-            controls = inputs.get("soperator")
-            worker_controls = (
-                controls.get("worker_node_groups") if isinstance(controls, dict) else None
-            )
-            if isinstance(worker_controls, dict):
-                worker_controls.pop(intent.replacement_key, None)
-            gpu_clusters = inputs.get("gpu_clusters")
-            created_cluster_key = str(
-                (receipt.phases[0].evidence or {}).get("createdGpuClusterKey") or ""
-            )
-            if (
-                created_cluster_key
-                and created_cluster_key == intent.target_gpu_cluster_key
-                and isinstance(gpu_clusters, dict)
-                and not any(
-                    isinstance(group, Mapping)
-                    and str(group.get("gpu_cluster_key") or "") == created_cluster_key
-                    for group in groups.values()
-                )
-            ):
-                gpu_clusters.pop(created_cluster_key, None)
-            cli._commit_upgrade_source_payload(config_path=config_path, payload=payload)
-            cli.console.print(
-                f"Removed replacement node group {intent.replacement_key!r} from {config_path}.",
-                soft_wrap=True,
-            )
-        if phases.get("replacement-applied") != "pending":
-            # The replacement may exist in the cloud; apply the restored config to remove it.
-            try:
-                cli._apply_node_group_migration_terraform_stage(
-                    config_path=config_path,
-                    title="Remove the abandoned replacement node group",
-                )
-            except Exception as exc:
-                raise RuntimeError(
-                    "The replacement node group is out of the config but could not be removed "
-                    "from the cloud. Fix the cause and rerun the same --abandon --approve "
-                    f"command; --execute is no longer possible for this migration. Cause: {exc}"
-                ) from exc
-        archived = archive_abandoned_node_group_migration(receipt_path)
-    cli.console.print(
-        f"[green]MK8s node-group migration abandoned[/green]: {intent.source_key} stays in "
-        f"place. Receipt kept at {archived}",
-        soft_wrap=True,
-    )
 
 
 def migration_command_placement_options(plan: Any) -> dict[str, Any]:

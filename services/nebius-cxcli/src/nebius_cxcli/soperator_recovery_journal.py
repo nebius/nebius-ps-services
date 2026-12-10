@@ -30,9 +30,14 @@ def same_replay_supersession_intent(first: object, second: object) -> bool:
 
 
 class RecoveryCommandResult(Protocol):
-    returncode: int
-    stdout: str
-    stderr: str
+    @property
+    def returncode(self) -> int: ...
+
+    @property
+    def stdout(self) -> str: ...
+
+    @property
+    def stderr(self) -> str: ...
 
 
 RecoveryCommandRunner = Callable[..., RecoveryCommandResult]

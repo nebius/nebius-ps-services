@@ -59,11 +59,15 @@ def test_recovery_admits_the_same_effective_jail_inputs_as_initial_execution(tmp
     )
 
 
-def test_adapter_bootstraps_backend_once_before_acquiring_real_execution_lease(
-    tmp_path, monkeypatch
-):
+def test_adapter_bootstraps_backend_once_under_real_execution_lease(tmp_path, monkeypatch):
     _exercise_adapter(
         tmp_path, monkeypatch, soperator=False, preview=False, interrupt=False, real_lease=True
+    )
+
+
+def test_saved_generation_replay_preserves_newer_working_bundle(tmp_path, monkeypatch):
+    _exercise_adapter(
+        tmp_path, monkeypatch, soperator=True, preview=False, interrupt=True, saved_resume=True
     )
 
 
@@ -83,6 +87,7 @@ def _exercise_adapter(
     execution_profile=None,
     rerender=False,
     real_baseline=False,
+    saved_resume=False,
 ):
     from nebius_cxcli.nat_gateway_deploy import NatDeployment
 
@@ -228,8 +233,9 @@ def _exercise_adapter(
 
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
         with deployment_cli.deployment_execution(**kwargs) as acquired:
-            assert len(bootstrap_calls) == 1
+            assert not bootstrap_calls
             yield acquired
+            assert len(bootstrap_calls) == 1
 
     monkeypatch.setattr(cli, "_deployment_execution", lease)
 
@@ -401,9 +407,28 @@ def _exercise_adapter(
         state = attempt_state().read()
         assert state.value["active"]["recovery"]
         assert state.value["accepted"] is None
-    result = run()
+    if saved_resume:
+        from nebius_cxcli import frozen_catalog
+        from nebius_cxcli.soperator_upgrade_resume import SavedDeploymentResume
+
+        selected_state = attempt_state()
+        selected = SavedDeploymentResume(
+            selected_state.record_key, selected_state.read(), frozen, settings(), options
+        )
+        (original.infra_dir / "main.tf").write_text("newer working render")
+        (original.infra_dir / "terraform.tfstate").write_text("runtime sentinel")
+        monkeypatch.setattr(frozen_catalog, "use_frozen_catalog", lambda _: nullcontext())
+        monkeypatch.setattr(cli, "_require_soperator_lifecycle_scope", lambda *a, **kw: None)
+        monkeypatch.setattr(cli, "_print_deploy_command_footer", lambda *a, **kw: None)
+        result = deployment_cli.resume_saved_deployment(original, selected)
+    else:
+        result = run()
     assert original.config_path.read_bytes() == source_edit
-    assert DeploymentGeneration.capture(original, manifest).identity == frozen.identity
+    if saved_resume:
+        assert (original.infra_dir / "main.tf").read_text() == "newer working render"
+        assert (original.infra_dir / "terraform.tfstate").read_text() == "runtime sentinel"
+    else:
+        assert DeploymentGeneration.capture(original, manifest).identity == frozen.identity
     if preview:
         assert result is None and not effects and not store.objects
     else:
@@ -416,7 +441,7 @@ def _exercise_adapter(
             assert runner_roots[0] != runner_roots[1]
             # Admission is not repeated against the half-created deployment.
             assert len(observed) == 2  # initial classification and final independent observation
-        if soperator and not hydrated:
+        if soperator and not hydrated and not saved_resume:
             run()
             assert planned[-1] is DeploymentAction.NOOP
 

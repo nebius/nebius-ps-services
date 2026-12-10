@@ -214,6 +214,23 @@ def _resource_value(value: object, name: str) -> object:
     return getattr(value, name, None)
 
 
+def _protected_role_for_mount_tag(mount_tag: str, role_by_tag: Mapping[str, str]) -> str | None:
+    """Return the protected role an attachment serves.
+
+    A registration records the role as the tag because Kubernetes does not expose
+    the real one. Some installers tag the attachment with the bare role, others
+    prefix it with the cluster name (``mk8s-jail``). The longest matching suffix
+    wins so ``controller-spool`` is not read as another role; two filesystems that
+    resolve to one role are refused by the caller.
+    """
+    if mount_tag in role_by_tag:
+        return role_by_tag[mount_tag]
+    matches = sorted(
+        (tag for tag in role_by_tag if mount_tag.endswith(f"-{tag}")), key=len, reverse=True
+    )
+    return role_by_tag[matches[0]] if matches else None
+
+
 def sfs_filesystem_observations_from_node_groups(
     node_groups: Sequence[object],
     *,
@@ -244,7 +261,7 @@ def sfs_filesystem_observations_from_node_groups(
         )
         for attachment in filesystems:
             mount_tag = str(_resource_value(attachment, "mount_tag") or "").strip()
-            role = role_by_tag.get(mount_tag)
+            role = _protected_role_for_mount_tag(mount_tag, role_by_tag)
             if role is None:
                 continue
             raw_attach_mode = _resource_value(attachment, "attach_mode")

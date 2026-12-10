@@ -7874,14 +7874,30 @@ Codex and Claude plugins, including packaged skills, hooks and MCP definitions.
   child jobs, including sessions in other repositories. Recheck identities before
   TERM and bounded KILL escalation. Protect installer ancestors, unrelated
   processes and other users. Recheck ordinary quiescence and preflight before
-  installation; new or ambiguous blockers still refuse. Never auto-trust hooks
-  or restart sessions. Report shutdown separately from installation and warn that
+  installation; new or ambiguous blockers still refuse. Force alone never trusts
+  hooks or restarts sessions. Report shutdown separately from installation and warn that
   force interrupts active work. Default behavior remains non-terminating.
+
+- AC-012: --trust-and-enable-hooks is explicit consent for the selected plugins'
+  installed hook contents during default/local/remote installation or update.
+  Reject it with check/remove before effects. Run it after verified installation,
+  including unchanged packages. Omission preserves native review behavior.
+- AC-013: Use supported native inventory and configuration controls, preserving
+  unrelated hooks, global disabling and managed policy. Bind consent to selected
+  host/home, plugin identities and verified contents; reject drift or incomplete
+  inventory. Native hashes are never synthesized and trust is never bypassed.
+- AC-014: Report installation, hook trust/enablement, reload and actual execution
+  independently. A requested hook step that is blocked, unsupported or unverified
+  returns nonzero without rolling back successful installation. Retain proven
+  partial outcomes. Claude reports its native plugin enablement and policy limits
+  without claiming Codex-style per-hook trust. A continuation never silently
+  carries historical consent to changed source contents.
 
 #### Negative Criteria
 
-- NC-001: No duplicate global hook registration, automatic hook trust, credential
-  publication, ambient source fallback or deletion of unrelated configuration.
+- NC-001: No duplicate global hook registration, hook trust without explicit
+  scoped consent, credential publication, ambient source fallback or deletion of
+  unrelated configuration.
 - NC-002: No invented MCP services, cross-host state transfer or Claude heartbeat
   parity claim. Inspection/help do not mutate or grant installation authority.
 
