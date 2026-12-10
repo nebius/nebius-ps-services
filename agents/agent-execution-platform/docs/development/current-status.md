@@ -5,6 +5,70 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
+## Current MCP connection review correspondence — 2026-12-10
+
+The [private connection correspondence owner](connection-review-correspondence.md)
+compares current desired configuration, exact protected project review and one
+inert MCP reservation under current authority and disconnection fences. Matched
+local source and ordinary-installed proof passes 768 cases per mode: 735 unit,
+five authenticated backend and 28 original installation/import cases, including
+23 new correspondence cases. Ordered cases and phases, one frozen product/test
+input snapshot, product package bytes and dependency versions match; dependency
+file bytes are not captured. Independent audits confirm owned cleanup and
+secret-file absence. Q1 failed in fixture catalog setup because schema declarations
+duplicated release coordinates; one shared schema artifact corrected that setup
+without changing catalog validation. Q2 failed on incorrect expected-exception
+assertions, corrected without product or fixture changes. Q3 left four installed
+cohorts without reports after aged dependency files
+disappeared. The scheduled OS temporary-directory cleaner is the high-confidence
+cause from logs and file ages; individual deletions were not directly traced.
+Their supplemental cleanup covers recorded
+events and owners only; missing XML leaves listener-inventory coverage incomplete.
+The source ordering fixture's LIKE placeholder and impossible dual-head wait were
+corrected in tests. The original source pins port-audit failure remains retained;
+after quiescence, supplemental cleanup passed all 2,205 checks, with the reused
+ports attributed to the later source wait process. Q4 added dependency-metadata
+validation, journal and target resource properties, and explicit original listener
+owner bindings with rejection of mixed unbound evidence. Installed dependencies
+now live in the project cache outside OS temporary storage. Q4 remains failed.
+D1 ran three unchanged ordering cases per mode, one workload at a time: source and
+installed each passed nine phases and a 1,250-check cleanup audit with unchanged
+code and deadlines. This supports workload contention as an explanation, without
+general performance or qualification claims. D2 reproduced SQLSTATE 55P03 in one
+source case; setup, teardown and guards passed. One three-backend wait chain was
+captured once on the sixth poll, and all 369 cleanup checks showed absence. The
+first test-only correction retained the disconnect backend as the immediate
+blocker. Q5's source ordering trial still failed the original exact-class
+exception oracle. Its JSON/XML failure remains retained alongside a passing
+1,983-check cleanup audit with all owned resources and secret files absent.
+Separate source and ordinary-installed predicate checks reproduced the subclass
+type-identity mismatch. The subsequent one-line test correction uses isinstance
+while preserving the exact 409 status, ordering barriers, deadlines and state
+assertions. The predicate checks accept 409 and reject 403; they alone do not
+verify the original concurrent end-to-end scenario.
+Q4's original installed-ordering audit retains its unresolved-port failure; a
+separate post-quiescence audit passed 1,981 checks and establishes current cleanup
+only. Historical listener existence, identity and cause remain unknown. These
+environment, fixture, test and harness corrections do not claim a product fix.
+Q1, Q2, Q3, Q4, Q5 and both diagnostic trials remain retained; fresh Q6 builds and
+paired trials verify the final inputs. Diagnostic and predicate-only results
+contribute no qualification credit.
+Q6 retains one procedural exception: the source-positive supervisor started with
+stale CPU admission; the delay cause is unknown, and fresh-admission compliance
+is not claimed for that launch. Its runtime result remains separately bound.
+The original Q6 source-authority cleanup audit failed on one unresolved numeric
+port. An evaluator-only correction restores recorded installation-proxy ownership;
+13 regression checks pass, and a new independent audit passes all 1,471 checks
+against the same 2,939 original evidence inputs. Recorded original PID absence
+supports ownership inference; the original-time socket result remains unknown.
+Only that source-authority label uses the separately bound corrected audit.
+All runtime reports and every other audit remain at their original frozen Q6 paths. The
+external reconciled aggregate preserves the original failed audit and every
+earlier trial; it claims neither a product fix nor whole-slice acceptance.
+Controlled ordering, shortened expiry and explicit negative storage/authorization
+faults retain their fixture limits. The observation grants no enrollment, provider,
+core-role or runtime authority; ADM-26, TEN-09 and whole-slice acceptance remain open.
+
 ## Historical draft/review content correspondence — 2026-12-10
 
 The private [correspondence reader](configuration-change-reviews.md) resolves one

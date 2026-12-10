@@ -40,6 +40,12 @@ selectors and current authority. Detail uses stored ownership through visible
 projects. There is no platform-administration, revision, enrollment, OAuth,
 verification or credential-submission implementation in this owner.
 
+The separate [private MCP correspondence owner](connection-review-correspondence.md)
+checks a reservation against current imported configuration and protected project
+review. It preserves this inert record and requires current management grants and
+an absent disconnect fence. Its observation does not implement enrollment or
+establish continued eligibility after its transaction ends.
+
 ## Disconnect a never-enrolled reservation
 
 POST `/v1/tenants/{tenant}/agent-administration/connections/{id}/disconnect`

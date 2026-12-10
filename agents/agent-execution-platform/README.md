@@ -54,6 +54,11 @@ history under current original custody and project authority. It preserves both
 intent digests and reports historical content equality. The review does not name
 the draft identifier; a match changes no approval eligibility or lifecycle state.
 
+The private [MCP connection correspondence reader](docs/development/connection-review-correspondence.md)
+joins one inert reservation to current imported configuration and protected project
+review history. It checks exact declarations, identity pins and disconnection under
+current authority. Its bounded observation grants no later enrollment or activation.
+
 The pure [denial planner](docs/development/installation-denial-reconciliation.md)
 reconciles exact supplied journal history with a closed destination snapshot.
 It proposes only restrictive changes, preserves stronger denials and retains

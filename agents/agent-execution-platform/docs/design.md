@@ -97,7 +97,7 @@ definitions and identified source-interpretation conflicts remain visible;
 this tooling evidence does not advance any product feature or phase acceptance.
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-001 reqs=REQ-001 status=ready delivery=unassessed priority=P0 version=14 -->
+<!-- FEATURE: FEAT-001 reqs=REQ-001 status=ready delivery=unassessed priority=P0 version=17 -->
 ### FEAT-001: Administrator capabilities and connections
 
 #### Requirements Covered
@@ -472,6 +472,119 @@ a valid native-profile attachment prerequisite. A fresh fixture supplies that
 prerequisite for the passing trial; no production or provider behavior is inferred.
 Full slice 150, predecessor slice 149, W-07, active-consumer termination, enrolled
 credential revocation and deployment qualification remain open.
+
+#### Current MCP connection review correspondence — 2026-12-10
+
+Select a private original-owned observation for one never-enrolled MCP connection.
+Consume the existing closed ConnectionEnrollment command with its exact connection,
+authorization, desired-generation, review-ID and configuration-digest pins. Derive
+deployment, environment, schema and database binding from original custody; require
+both current project integration-management and credential-management grants.
+This component implements no public enrollment route or lifecycle transition.
+
+Within the existing bounded original transaction, lock current desired state before
+the scoped reservation. Take a shared reservation lock, then read the disconnect
+fence in a separate fresh statement. Require Read Committed isolation and reject
+an inherited different setting. Bound identity JSON in SQL before client decoding.
+Preserve original lineage and recovery checks,
+reauthorize after reads and waits, and retain both locks until original commit.
+Recheck bounded, activity-free admission after commit before returning. These checks
+describe one observation; later enrollment must repeat them in its own transaction.
+
+Join the exact imported signed revision, payload and release manifest to protected
+project review history. Match command pins, repository, environment and merge commit.
+Deployment import and project review keep their distinct review scopes, policy and
+candidate digests. Bind imported registry bytes through the shared manifest and
+payload; project history does not store a separate raw registry copy. Retained
+ancestry matches its own optional prior desired commit; target, review and prior
+bases need not be identical. Preserve the stricter historical draft comparator.
+
+Reconstruct the immutable reserved projection from canonical request bytes. Require
+exact MCP profile, connection, authentication profile, destination and server joins,
+including transport, protocol and allowed authentication mode. Reject duplicate
+identities and multiple profiles referring to the selected connection. Anonymous
+mode has null identity throughout; authenticated mode matches signed, captured and
+same-project identity generation/digest, recomputed from the declared identity
+request. Preserve the identity creator's RFC 3339 timestamp semantics. Identity intent
+remains unverified. Do not infer identity-service equality
+or provider qualification from free text or nonempty evidence references.
+
+Return bounded frozen, redacted, nonserializable correspondence metadata with
+qualified_for_runtime false. It contains identifiers and digests, no endpoint,
+credential, subject or global configuration disclosure. It grants no later
+enrollment, verification or activation authority. Native/Git/REST/SMTP joins remain
+outside this MCP-only component. Reuse original custody refresh and existing owners;
+add no migration, provider operation or persistent effect.
+
+Validate pure negative joins and exact owner wiring, then use real original
+installation and product-created reservations/identities. Seed MCP registry and
+schema artifacts before initial signing; bind the resulting actual IDs in one
+signed successor. Obtain project review and deployment import over identical signed
+bytes. Exercise anonymous/authenticated positives, stale desired state, disconnect
+and import ordering, authority loss, bounded waits, expiry and joined cancellation
+in matched source/installed trials. Independent state observations must distinguish
+declared race effects from observation effects. Controlled arrival barriers execute
+real refreshes and preserve admissions/deadlines; they prove scheduled ordering,
+not uncontrolled timing. Shortened expiry and raw storage/authorization faults are
+declared negative fixtures. Matched local source and ordinary-installed verification
+passes 768 cases per mode: 735 unit, five authenticated backend and 28 original
+installation/import cases, including 23 new MCP correspondence cases. Ordered
+cases and phases, one frozen product/test input snapshot, checked product package
+bytes and dependency versions agree. Dependency file bytes are not captured.
+Independent audits confirm exact owned-resource cleanup and secret-file absence.
+Q1 failed in fixture catalog setup because schema declarations duplicated release
+coordinates. One shared schema artifact preserves all three consuming edges
+without changing catalog validation. Q2 failed on incorrect expected-exception
+assertions; correcting those test assertions changed neither product nor fixture
+files. Q3 left four installed cohorts without reports after aged dependency files
+disappeared. The scheduled OS temporary-directory cleaner is the high-confidence
+cause from logs and file ages; individual deletions were not directly traced.
+Their supplemental cleanup covers recorded
+events and owners only; missing XML leaves listener-inventory coverage incomplete.
+The source ordering fixture's LIKE placeholder and impossible dual-head wait were
+corrected in tests. The original source pins port-audit failure remains retained;
+after quiescence, supplemental cleanup passed all 2,205 checks, with the reused
+ports attributed to the later source wait process. Q4 added dependency-metadata
+validation, retained journal and target resource properties, and explicitly bound
+original listener owners while rejecting mixed unbound evidence. Installed
+dependencies moved to the project cache outside OS temporary storage. Q4 ordering
+trials failed and remain retained. Its original installed ordering audit left one
+port unresolved; a separate post-quiescence audit passed all 1,981 checks and
+establishes current cleanup only. Historical listener identity and cause remain
+unknown. Serial D1 source and installed diagnostics each passed three cases and
+nine phases, with 1,250 cleanup checks each, under unchanged code and deadlines.
+Those diagnostics support workload contention as an explanation; they establish
+neither a product fix nor performance qualification. One D2 source case reproduced
+the original SQLSTATE 55P03 failure; setup, teardown and guards passed, one blocker
+chain was captured on the sixth poll, and all 369 cleanup checks passed. A minimal
+test-only correction retains the actual disconnect backend PID for the observer
+wait. The opposite ordering, HTTP path, deadlines and expected outcomes are
+unchanged. The correction grants no runtime acceptance by itself. Q5 source
+ordering reached all five cases and 15 phases: four calls passed, while the
+disconnect-first call failed its outcome assertion at line 498. Setup, teardown
+and guards passed, and all 1,983 cleanup checks passed with secrets absent.
+The barrier correction progressed to that assertion, but its first repair
+attempt remains recorded as failed. The assertion required the exact Starlette
+HTTPException class and rejected the FastAPI subclass raised by domain.fail.
+A minimal test-only change accepts that subclass while retaining exact status
+409, all ordering barriers, deadlines and state assertions. Source and installed
+predicate oracles accept domain.fail(409) and reject domain.fail(403); those
+narrow checks do not qualify the concurrent original scenario. Q1 through Q5,
+both diagnostics and both repair histories remain retained; fresh Q6 builds and
+complete paired trials verify the final inputs. The Q6 source-authority original
+cleanup audit remains failed for one unresolved numeric proxy port. A separate
+evaluator-only correction restores the recorded installation-proxy ownership
+binding; 13 focused regression checks pass. Its independent audit passes all
+1,471 checks against the same resource inventory and 2,939 original evidence
+inputs. Recorded original PID absence supports the ownership inference; the
+original-time socket result remains unknown. The original failed audit and
+frozen runtime trial remain unchanged. One source-positive launch used a stale
+CPU admission observation; the cause of delay is unknown and freshness compliance
+is not claimed. These environment, fixture and harness corrections claim neither
+a product fix nor trial relabeling. Controlled arrivals establish scheduled ordering, not
+uncontrolled timing or deadline performance.
+ADM-26, TEN-09, Q-ADMIN-CONNECTIONS and whole-slice acceptance remain open. REQ-034 project isolation and REQ-018 credential boundaries
+continue to apply.
 
 <!-- /FEATURE: FEAT-001 -->
 

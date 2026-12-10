@@ -318,6 +318,7 @@ def original_database_fixture(
     *,
     application_wheel,
     local_enrollment=False,
+    mcp_review=False,
 ):
     with (
         journal_fixture(
@@ -328,6 +329,7 @@ def original_database_fixture(
             verifier,
             application_wheel=application_wheel,
             local_enrollment=local_enrollment,
+            mcp_review=mcp_review,
         ) as journal,
         TLSDatabaseFixture(
             bindings=json.loads(journal.profile)["spec"]["domain_databases"],

@@ -312,7 +312,15 @@ def _compare_configuration_change_review(draft, retained, *, schema):
         _require(
             all(part not in {"", ".", ".."} for part in intent["application_directory"].split("/"))
         )
-        _verification(blobs, verification, intent, evidence, profile, release_digest)
+        _verification(
+            blobs,
+            verification,
+            intent,
+            evidence,
+            profile,
+            release_digest,
+            prior_commit_sha=candidate["base_commit_sha"],
+        )
         result = {
             "version": 1,
             "kind": "historical_content_correspondence",
@@ -342,7 +350,9 @@ def _compare_configuration_change_review(draft, retained, *, schema):
         raise ConfigurationChangeReviewBindingError("configuration_change_review_binding") from None
 
 
-def _verification(blobs, verification, intent, evidence, profile, release_digest):
+def _verification(
+    blobs, verification, intent, evidence, profile, release_digest, *, prior_commit_sha
+):
     _require(
         type(verification) is dict
         and set(verification)
@@ -405,9 +415,13 @@ def _verification(blobs, verification, intent, evidence, profile, release_digest
     _same(observed["anchor"]["merge_commit_sha"], observed["merge_commit"]["sha"], merge)
     _same(observed["head_commit"]["sha"], head)
     _same(observed["merge_commit"]["parents"], [intent["target_base_commit_sha"], head])
-    _same(observed["ancestry"]["prior_commit_sha"], intent["target_base_commit_sha"])
-    _same(observed["ancestry"]["merge_commit_sha"], merge)
-    _require(observed["ancestry"]["status"] in {"identical", "ahead"})
+    if prior_commit_sha is None:
+        _require(observed["ancestry"] is None)
+    else:
+        review._commit(prior_commit_sha)
+        _same(observed["ancestry"]["prior_commit_sha"], prior_commit_sha)
+        _same(observed["ancestry"]["merge_commit_sha"], merge)
+        _require(observed["ancestry"]["status"] in {"identical", "ahead"})
     for name in ("head_source", "merge_source"):
         _same(observed[name]["configuration_digest"], evidence["configuration_digest"])
         _same(observed[name]["release_manifest_digest"], release_digest)

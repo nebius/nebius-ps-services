@@ -20,7 +20,7 @@ import yaml
 from aep_deployment.product_chart import CHART, compile_product_values
 from tests.unit.test_configuration_assembly import configuration, signed
 from tests.unit.test_configuration_model_artifacts import install_contents
-from tests.unit.test_configuration_references import documents, reseal
+from tests.unit.test_configuration_references import documents, mcp_documents, reseal
 from tests.unit.test_foundation_contract import budget_policy
 
 from ai_support import configuration_artifacts, release_compatibility
@@ -64,6 +64,60 @@ class SignedProductPreviewFixture:
     source_files: tuple[tuple[str, bytes], ...]
 
 
+def _mcp_review_declarations(profile, registry, manifest):
+    """Static source declarations only; no future identity or connection is invented."""
+    _, declared, _ = mcp_documents()
+    server = declared["mcp_servers"][0]
+    tool = declared["tools"][0]
+    binding = "connection-review-destination"
+    profile["spec"]["services"].append(
+        {
+            "binding_id": binding,
+            "kind": "mcp",
+            "endpoint": "https://mcp.example.invalid",
+            "secret_refs": [],
+            "scope_profile_id": "declared-mcp-scope",
+            "capability_profile_id": "declared-mcp-capability",
+            "residency": "local-fixture",
+        }
+    )
+    schema = next(row for row in manifest["artifacts"] if row["artifact_id"] == "schema:aep-schema")
+    identity = "mcp-review-object-schema"
+    raw = canonical_json({"type": "object"})
+    schema_digest = digest(raw)
+    artifact = copy.deepcopy(schema)
+    artifact.update(artifact_id=identity, version="0.0.106", digest=schema_digest)
+    manifest["artifacts"].append(artifact)
+    blobs = {identity: raw}
+    for owner, fields in (
+        (server, ("configuration_schema",)),
+        (tool, ("input_schema", "output_schema")),
+    ):
+        for field in fields:
+            owner[field + "_artifact_id"] = identity
+            owner[field + "_digest"] = schema_digest
+    metadata = next(
+        row for row in manifest["artifacts"] if row["artifact_id"] == "policy:aep-policy"
+    )
+    metadata_raw = ("synthetic opaque artifact:" + metadata["artifact_id"]).encode()
+    tool.update(
+        model_metadata_artifact_id=metadata["artifact_id"],
+        model_metadata_digest=digest(metadata_raw),
+    )
+    auth = declared["authentication_profiles"][0]
+    auth.update(profile_id="connection-review-key", allowed_destination_binding_ids=[binding])
+    anonymous = copy.deepcopy(auth)
+    anonymous.update(
+        profile_id="connection-review-none",
+        auth_profile="none",
+        credential_scheme="none",
+        identity_verifier_id=None,
+    )
+    registry.update(mcp_servers=[server], tools=[tool], authentication_profiles=[auth, anonymous])
+    assert profile["spec"]["integration_profiles"] == []
+    return blobs
+
+
 def produce(
     root: Path,
     *,
@@ -72,6 +126,7 @@ def produce(
     journal_service=None,
     application_wheel=None,
     local_enrollment=False,
+    mcp_review=False,
 ) -> SignedProductPreviewFixture:
     """Produce originals only; actual product verifiers remain the test consumers."""
     artifacts_root, evidence_root = root / "artifacts", root / "evidence"
@@ -240,6 +295,7 @@ print(json.dumps(dict(profile=r['profile'], manifest=json.loads(r['raw_manifest'
     for wire in registry["model_wire_contracts"]:
         wire["runtime_digest"] = runner["digest"]
         wire["execution_policy_sha256"] = digest(model_contents["model-policy"])
+    mcp_contents = _mcp_review_declarations(profile, registry, manifest) if mcp_review else {}
     reseal(profile, registry, carrier)
     registry_raw = canonical_json(registry)
     blobs = {
@@ -250,6 +306,7 @@ print(json.dumps(dict(profile=r['profile'], manifest=json.loads(r['raw_manifest'
         "registry-v2": registry_raw,
         "human-permissions": permission,
         **model_contents,
+        **mcp_contents,
     }
     if application_wheel is not None:
         from ai_support.migration_artifacts import produce_migration_artifact

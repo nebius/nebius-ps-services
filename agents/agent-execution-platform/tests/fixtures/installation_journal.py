@@ -448,6 +448,7 @@ def journal_fixture(
     *,
     application_wheel=None,
     local_enrollment=False,
+    mcp_review=False,
 ):
     directory = None
     try:
@@ -487,6 +488,7 @@ def journal_fixture(
                     journal_service=service,
                     application_wheel=application_wheel,
                     local_enrollment=local_enrollment,
+                    mcp_review=mcp_review,
                 )
                 owners.callback(review.close)
                 trial = JournalFixture(directory, git, review, target, storage, verifier, service)

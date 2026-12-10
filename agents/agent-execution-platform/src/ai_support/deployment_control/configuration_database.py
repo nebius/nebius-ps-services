@@ -402,6 +402,32 @@ class _ConfigurationDatabase:
 
         return await self._invoke(operation)
 
+    async def observe_current_connection_review(
+        self,
+        *,
+        domain,
+        request,
+        tenant_id,
+        application_project_id,
+        connection_id,
+        raw_connection_enrollment,
+    ):
+        """Observe current MCP correspondence without enrolling the reservation."""
+        from ai_support.credential_connections.current_review import _observe
+
+        async def operation():
+            return await _observe(
+                self,
+                domain=domain,
+                request=request,
+                tenant_id=tenant_id,
+                application_project_id=application_project_id,
+                connection_id=connection_id,
+                raw_connection_enrollment=raw_connection_enrollment,
+            )
+
+        return await self._invoke(operation)
+
     async def import_configuration(
         self,
         *,

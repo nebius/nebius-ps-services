@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Compare a reserved MCP connection with current imported configuration and
+  protected project review on the original database. Check exact declaration and
+  identity joins, current grants and disconnection ordering; return bounded private
+  observations without enrollment, credential or activation authority.
+
 - Observe historical content correspondence between an exact private native
   configuration draft revision and retained signed project review evidence on
   the original database. Require exact payload, scope, repository, release and
