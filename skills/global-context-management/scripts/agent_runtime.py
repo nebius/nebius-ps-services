@@ -4,9 +4,11 @@
 from __future__ import annotations
 
 import os
+import json
 from pathlib import Path
 import re
 import stat
+import tomllib
 from typing import Any
 
 from git_environment import environment as git_environment
@@ -172,8 +174,86 @@ def native_session_id() -> str | None:
 
 
 def installed_skills_dir(value: str | None = None) -> Path:
+    """Resolve this session's native package; copied catalogs are not owners.
+
+    A source anchor or host variable locates a candidate, never authorizes it.
+    Native enablement, installation metadata and no-follow owned files bind it.
+    Old version directories may remain while a native session uses that version.
+    """
     selected = agent_name(value)
-    return Path.home() / ".agents/skills" if selected == "codex" else agent_home(selected) / "skills"
+    candidates = []
+    anchor = Path(__file__).absolute()
+    if anchor.parent.name == "scripts" and anchor.parent.parent.name == "global-context-management":
+        candidates.append(anchor.parents[2])
+    variable = "PLUGIN_ROOT" if selected == "codex" else "CLAUDE_PLUGIN_ROOT"
+    if os.environ.get(variable):
+        candidates.append(Path(os.environ[variable]))
+    roots = {validate_plugin_root(root, selected) for root in candidates}
+    if len(roots) != 1:
+        raise ValueError("canonical native skills plugin is unavailable or ambiguous")
+    return roots.pop()
+
+
+def _plugin_file(path: Path) -> bytes:
+    """Bounded native metadata read with the same ownership boundary as code."""
+    path = Path(os.path.abspath(path))
+    for part in (path, *path.parents):
+        info = part.lstat()
+        if stat.S_ISLNK(info.st_mode):
+            if info.st_uid != 0 or part == path:
+                raise ValueError("unsafe plugin metadata path")
+            info = part.stat()
+        sticky = info.st_uid == 0 and bool(info.st_mode & stat.S_ISVTX)
+        if info.st_uid not in {0, os.getuid()} or info.st_mode & 0o022 and not sticky:
+            raise ValueError("unsafe plugin metadata ownership")
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+        before = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(before.st_mode) or before.st_uid != os.getuid()
+                or before.st_nlink != 1 or before.st_size > 4 * 1024 * 1024):
+            raise ValueError("unsafe plugin metadata file")
+        data = stream.read(4 * 1024 * 1024 + 1)
+        after = os.fstat(stream.fileno())
+        rebound = path.lstat()
+        def identity(v):
+            return (v.st_dev, v.st_ino, v.st_size, v.st_mtime_ns, v.st_ctime_ns)
+        if identity(before) != identity(after) or identity(after) != identity(rebound):
+            raise ValueError("plugin metadata changed during inspection")
+    return data
+
+
+def validate_plugin_root(root: Path, value: str | None = None, *, home: Path | None = None) -> Path:
+    """Validate the selected host's enabled Nebius package, without code imports."""
+    selected = agent_name(value)
+    if not root.is_absolute():
+        raise ValueError("native plugin root must be absolute")
+    manifest = json.loads(_plugin_file(root / f".{selected}-plugin/plugin.json"))
+    root = root.resolve(strict=True)
+    if manifest.get("name") != "skills" or not isinstance(manifest.get("version"), str):
+        raise ValueError("unexpected canonical plugin identity")
+    home = (home or agent_home(selected)).resolve()
+    plugin_id = "skills@nebius-ps-services"
+    if selected == "codex":
+        config = tomllib.loads(_plugin_file(home / "config.toml").decode())
+        if config.get("plugins", {}).get(plugin_id, {}).get("enabled") is not True:
+            raise ValueError("canonical plugin is disabled or uninstalled")
+        expected = home / "plugins/cache/nebius-ps-services/skills"
+        if root.parent != expected or root.name not in {manifest["version"], "local"}:
+            raise ValueError("not a native installed Codex package")
+        if "nebius-ps-services" not in config.get("marketplaces", {}):
+            raise ValueError("canonical marketplace is not registered")
+    else:
+        settings = json.loads(_plugin_file(home / "settings.json"))
+        if settings.get("enabledPlugins", {}).get(plugin_id) is not True:
+            raise ValueError("canonical plugin is disabled or uninstalled")
+        registry = json.loads(_plugin_file(home / "plugins/installed_plugins.json"))
+        records = registry.get("plugins", {}).get(plugin_id, [])
+        matches = [r for r in records if r.get("scope") == "user"
+                   and Path(r.get("installPath", "")).absolute() == root
+                   and r.get("version") == manifest["version"]]
+        if len(matches) != 1:
+            raise ValueError("canonical Claude installation is missing or ambiguous")
+    _plugin_file(root / "global-context-management/scripts/agent_runtime.py")
+    return root
 
 
 def runtime_environment(value: str | None = None, *, home: Path | None = None,

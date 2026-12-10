@@ -1117,7 +1117,9 @@ def grafana_prometheus_has_fresh_series(
         raise ValueError("Select one configured Prometheus datasource UID")
     for spec in grafana_release_specs(payload_or_config, target_ref=target_ref):
         env = grafana_api_environment(extra_env)
-        with grafana_api_endpoint(spec, extra_env=env) as base_url:
+        # The admin credential is sent on this connection; keep it on the local tunnel,
+        # never on a public endpoint that may be plain HTTP.
+        with grafana_api_endpoint(spec, extra_env=env, loopback_only=True) as base_url:
             credentials = _grafana_admin_credentials(spec, extra_env=env)
             if not credentials:
                 raise RuntimeError("Grafana admin credentials could not be resolved")

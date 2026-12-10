@@ -531,6 +531,20 @@ class CredentialCompensationJournal:
         self.payload["status"] = "delivered"
         self._write()
 
+    def discard_refused_intent(self) -> None:
+        """Drop the newest intent after the provider definitely refused its create call.
+
+        A refused request created nothing, so there is nothing to resolve or delete.
+        Keeping the intent would block every later credential issue for this scope
+        and stop the credentials created before it from being compensated.
+        """
+        if self.payload is None:
+            return
+        credentials = self.payload["credentials"]
+        if credentials and credentials[-1]["status"] == "intent":
+            credentials.pop()
+            self._write()
+
     def compensate(self, *, delete: CredentialDelete) -> None:
         if self.payload is None:
             raise RuntimeError("credential journal lock is not held")

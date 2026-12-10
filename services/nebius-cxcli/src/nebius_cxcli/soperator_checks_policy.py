@@ -44,13 +44,17 @@ _KNOWN_K8S = _BOOTSTRAP | {
     "upgrade-health-checker",
     "soperator-outputs-logs-cleaner",
     "retrigger-checks",
+    "nccl-profiles-cleaner",  # Soperator 5
 }
+# The per-worker GPU readiness check: ``cuda-samples`` up to 4.x, ``gpu-checks`` from 5.0.
+_GPU_READINESS_CHECKS = frozenset({"cuda-samples", "gpu-checks"})
 _KNOWN_SLURM = frozenset(
     {
         "all-reduce-perf-nccl-in-docker",
         "all-reduce-perf-nccl-with-ib",
         "all-reduce-perf-nccl-without-ib",
         "cuda-samples",
+        "gpu-checks",  # Soperator 5 replaces cuda-samples and the NCCL checks
         "dcgmi-diag-r2",
         "dcgmi-diag-r3",
         "ensure-healthy-nodes",
@@ -62,6 +66,13 @@ _KNOWN_SLURM = frozenset(
         "prepull-container-image",
     }
 )
+
+
+def _requests_multiple_nodes(script: str) -> bool:
+    """Return whether an sbatch script asks for anything other than one node."""
+
+    counts = re.findall(r"#SBATCH\s+(?:--nodes(?:=|\s+)|-N\s*)([0-9][0-9-]*)", script)
+    return any(count != "1" for count in counts)
 
 
 def checks_digest(value: object) -> str:
@@ -111,6 +122,23 @@ class SoperatorChecksPolicy:
     passive: Mapping[str, Any] = field(default_factory=dict)
     partitions: Mapping[str, Any] = field(default_factory=dict)
     diagnostics: Mapping[str, Any] = field(default_factory=dict)
+    # "<cluster>-" from Soperator 5, where chart resources carry the cluster name.
+    resource_prefix: str = ""
+
+    def live_name(self, name: str) -> str:
+        """Return the Kubernetes name of a check or chart-owned check resource."""
+        if self.resource_prefix and any(rule.name == name for rule in self.rules):
+            return self.resource_prefix + name
+        return name
+
+    def logical_name(self, live: str) -> str:
+        """Return the policy rule name of a live check resource name."""
+        prefix = self.resource_prefix
+        if prefix and live.startswith(prefix):
+            stripped = live[len(prefix) :]
+            if any(rule.name == stripped for rule in self.rules):
+                return stripped
+        return live
 
     @cached_property
     def sha256(self) -> str:
@@ -154,7 +182,7 @@ class SoperatorChecksPolicy:
             for name, rule in rules.items()
             if rule.bootstrap
             or rule.check_type == "k8sJob"
-            or name in {"cuda-samples", "ensure-healthy-nodes"}
+            or name in {*_GPU_READINESS_CHECKS, "ensure-healthy-nodes"}
         }
         while True:
             dependencies = {
@@ -167,8 +195,9 @@ class SoperatorChecksPolicy:
 
     def readiness_contract(self) -> dict[str, Any]:
         required = {rule.name for rule in self.readiness}
+        # Keyed by the live resource name: readiness compares it with the cluster.
         return {
-            rule.name: {
+            self.live_name(rule.name): {
                 "required": rule.name in required,
                 "execution": copy.deepcopy(self.execution_specs[rule.name]),
             }
@@ -336,7 +365,7 @@ def compile_checks_policy(source_dir: Path, values: Mapping[str, Any]) -> Sopera
             ):
                 raise ValueError(f"unsupported custom Soperator check command: {name}")
             script = json.dumps(spec, sort_keys=True)
-        if kind == "slurmJob" and re.search(r"#SBATCH\s+(?:--nodes(?:=|\s)|-N\s*)[2-9]", script):
+        if kind == "slurmJob" and _requests_multiple_nodes(script):
             raise ValueError(f"unsupported multi-node Soperator check: {name}")
         if name in _BOOTSTRAP and re.search(r"\b(?:srun|sbatch)\s", script):
             raise ValueError(f"bootstrap check now requires scheduling: {name}")
@@ -404,7 +433,7 @@ def compile_checks_policy(source_dir: Path, values: Mapping[str, Any]) -> Sopera
         not diagnostics
         and (gpu_workers or any(rule.requires_gpu for rule in policy.required))
         and not any(
-            rule.name == "cuda-samples" and rule.requires_gpu and rule.each_worker
+            rule.name in _GPU_READINESS_CHECKS and rule.requires_gpu and rule.each_worker
             for rule in policy.readiness
         )
     ):
@@ -451,6 +480,9 @@ def compile_checks_policy(source_dir: Path, values: Mapping[str, Any]) -> Sopera
         if volume.get("name") == "jail"
     ]
     auxiliary_pvc = str(jail[0]["persistentVolumeClaim"]["claimName"]) if len(jail) == 1 else ""
+    if not (chart / "templates/run-extensive-check-on-reservations.yaml").is_file():
+        # Soperator 5 has no reservation-check CronJob, so nothing binds this claim.
+        auxiliary_pvc = ""
     if (
         chart / "templates/run-extensive-check-on-reservations.yaml"
     ).is_file() and not auxiliary_pvc:
@@ -479,8 +511,24 @@ def compile_checks_policy(source_dir: Path, values: Mapping[str, Any]) -> Sopera
             suspended=auxiliary_checks_suspended(values),
         )
     return replace(
-        policy, execution_specs=specs, auxiliary_pvc=auxiliary_pvc, auxiliary_spec=auxiliary_spec
+        policy,
+        execution_specs=specs,
+        auxiliary_pvc=auxiliary_pvc,
+        auxiliary_spec=auxiliary_spec,
+        resource_prefix=_rendered_resource_prefix(specs),
     )
+
+
+def _rendered_resource_prefix(specs: Mapping[str, Any]) -> str:
+    """Return "<cluster>-" when the chart names its checks after the cluster."""
+    prefixes = set()
+    for logical, spec in specs.items():
+        live = str(spec.get("name") or "") if isinstance(spec, Mapping) else ""
+        if live != logical and live.endswith(logical):
+            prefixes.add(live[: -len(logical)])
+    if len(prefixes) > 1:
+        raise ValueError("rendered upstream checks use more than one name prefix")
+    return next(iter(prefixes), "")
 
 
 def _default_check_schedule(source_dir: Path) -> str:
@@ -519,10 +567,29 @@ def _render_execution_specs(chart: Path, overrides: Mapping[str, Any]) -> dict[s
     # The embedded policy marker includes the full chart and desired-value digests,
     # so any verified source/value change invalidates this bounded render cache.
     return {
-        row["metadata"]["name"]: copy.deepcopy(row["spec"])
+        check_logical_name(row["metadata"]["name"], row["spec"]): copy.deepcopy(row["spec"])
         for row in _cached_execution_specs(str(chart), yaml.safe_dump(dict(overrides)))
         if row.get("kind") == "ActiveCheck"
     }
+
+
+def check_logical_name(resource_name: str, spec: Mapping[str, Any]) -> str:
+    """Return the chart-values name of an ActiveCheck.
+
+    Soperator 5 names the resource <cluster>-<check>; earlier releases use the
+    check name itself. Policy rules are keyed by the check name in both cases.
+    """
+    known = _KNOWN_K8S | _KNOWN_SLURM
+    cluster = str(spec.get("slurmClusterRefName") or "")
+    prefix = f"{cluster}-"
+    if (
+        cluster
+        and resource_name not in known
+        and resource_name.startswith(prefix)
+        and resource_name[len(prefix) :] in known
+    ):
+        return resource_name[len(prefix) :]
+    return resource_name
 
 
 @lru_cache(maxsize=8)
@@ -636,8 +703,28 @@ def propose_checks_target(values: Mapping[str, Any]) -> tuple[dict[str, Any], tu
     return result, tuple(changes)
 
 
+def _canonical_selectors(value: Any) -> Any:
+    """A selector's In/NotIn values are a set; their order carries no meaning."""
+    if isinstance(value, Mapping):
+        result = {key: _canonical_selectors(item) for key, item in value.items()}
+        members = result.get("values")
+        if (
+            result.get("operator") in {"In", "NotIn"}
+            and isinstance(members, list)
+            and all(isinstance(item, str) for item in members)
+        ):
+            result["values"] = sorted(members)
+        return result
+    if isinstance(value, list):
+        return [_canonical_selectors(item) for item in value]
+    return value
+
+
 def _owned_check_values(values: Mapping[str, Any]) -> dict[str, Any]:
-    return {key: values.get(key) for key in ("soperator-checks", "soperator-activechecks")}
+    return {
+        key: _canonical_selectors(values.get(key))
+        for key in ("soperator-checks", "soperator-activechecks")
+    }
 
 
 def freeze_checks_proposal(values: Mapping[str, Any]) -> str:

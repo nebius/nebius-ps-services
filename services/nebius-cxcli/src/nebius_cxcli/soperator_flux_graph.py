@@ -19,6 +19,7 @@ from .soperator_adapter import (
 from .soperator_checks_binding import CHECKS_RELEASE, auxiliary_post_renderers
 from .soperator_jail_logs_binding import JAIL_LOGS_RELEASE, jail_logs_binding_operations
 from .soperator_release import SoperatorReleaseGraphNode, SoperatorReleaseSnapshot
+from .soperator_release_identity import soperator_release_major
 
 SOPERATOR_GRAPH_LABEL = "soperator.nebius.ai/release-graph"
 SOPERATOR_GRAPH_LABEL_VALUE = "nebius-cxcli"
@@ -356,7 +357,9 @@ def soperator_graph_post_render_patches(
                     {"op": "add", "path": "/spec/upgrade/disableHooks", "value": True},
                 ]
             )
-        if release_name == JAIL_LOGS_RELEASE:
+        # From Soperator 5 the collector reads job output from each worker boot disk
+        # and no longer mounts the jail, so there is nothing to bind.
+        if release_name == JAIL_LOGS_RELEASE and soperator_release_major(lock.release) < 5:
             patch.extend(jail_logs_binding_operations(values, adapter_documents or []))
         if release_name == _SLURM_CLUSTER_RELEASE_NAME:
             override_values = _nested(values, "slurmCluster", "overrideValues")

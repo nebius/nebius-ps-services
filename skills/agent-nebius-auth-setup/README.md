@@ -105,9 +105,7 @@ identity changes, and hook changes remain excluded.
 Hook installation is separate and explicit:
 
 ```bash
-./install-skills.sh \
-  --install-hooks agent-nebius-auth-setup/assets/hooks \
-  --register-hooks
+python3 -B install-plugins/scripts/install_plugins.py --local
 ```
 
 Commands with an explicit task project use:

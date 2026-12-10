@@ -67,7 +67,8 @@ def inspect_scheduling(checks: SoperatorChecksExecution, *, deferred: bool) -> S
         cluster_name = expected["slurmClusterRefName"]
         if cluster_name not in clusters:
             clusters[cluster_name] = checks._get("slurmcluster", cluster_name)
-        check, cron = active.get(rule.name, {}), crons.get(rule.name, {})
+        live = checks.policy.live_name(rule.name)
+        check, cron = active.get(live, {}), crons.get(live, {})
         spec, schedule = check.get("spec", {}), cron.get("spec", {})
         resource = f"ActiveCheck/{rule.name}"
         require(bool(check.get("metadata", {}).get("uid")), resource, "presence/uid")
@@ -177,7 +178,8 @@ def verify_deferred_diagnostics(
             (*inspection.problems, *(f"{name}: missing" for name in inspection.pending))
         )
     active, crons = inspection.active, inspection.crons
-    rules = {rule.name: rule for rule in checks.policy.rules}
+    # Keyed by the live resource name, which Soperator 5 prefixes with the cluster.
+    rules = {checks.policy.live_name(rule.name): rule for rule in checks.policy.rules}
     names = set(rules) | ({_AUXILIARY} if checks.policy.auxiliary_pvc else set())
     for job in checks._get("jobs").get("items", []):
         if any(
@@ -240,7 +242,7 @@ def verify_deferred_diagnostics(
             rule = rules.get(name)
             if rule and rule.bootstrap and rule.required and _owned(job, "CronJob", crons[name]):
                 verify_native_template(
-                    checks.policy.execution_specs[name],
+                    checks.policy.execution_specs[rule.name],
                     active[name],
                     job.get("spec", {}).get("template", {}),
                 )

@@ -438,15 +438,14 @@ separately, with the failure reason in JSON and the deployment summary.
 Readiness or a datasource health response cannot produce
 a delivery OK.
 
-Set `NEBIUS_PROFILE` to an explicit human Nebius CLI profile for the full managed
-validation, including the Grafana portal query path. Without one, for example in
-a pipeline running as the project service account, cxcli verifies delivery
-through the storage backend with the identity it is already running as and
-records the portal path as skipped in the report.
-The operator IAM token is used in memory for reads; it is separate from producer
-metadata credentials and is never written into reports. Preflight checks access
-to `https://grafana.nebius.dev/`, discovers organizations and matches datasource
-types and project read URLs without assuming organization 1 or fixed UIDs. No
+Managed validation needs no personal profile. cxcli reads the project's Nebius
+storage backends (the public read endpoints for metrics, logs and traces) with
+the identity it is already running as, so the check is the same on a laptop and
+in a pipeline. It does not query a hosted Grafana: Nebius has no per-project
+data sources there to match.
+The IAM token is used in memory for reads; it is separate from producer
+metadata credentials and is never written into reports. Preflight proves that
+the read identity is available before infrastructure changes. No
 managed dashboards or datasources are created or changed. Local Grafana uses its
 existing administrator Secret over a temporary loopback-only tunnel. Custom
 remote backend reads require HTTPS and their configured Secret references.

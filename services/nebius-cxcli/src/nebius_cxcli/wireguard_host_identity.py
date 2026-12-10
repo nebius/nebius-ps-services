@@ -192,13 +192,20 @@ class WireGuardHostIdentities:
         return self
 
     def __exit__(self, *exc: Any) -> None:
+        failure: Exception | None = None
         try:
             for journal in reversed(list(self.journals.values())):
-                journal.release()
+                try:
+                    journal.release()
+                except Exception as error:
+                    # Keep releasing the other gateways' locks.
+                    failure = failure or error
         finally:
             self.stack.close()
             self.env.clear()
             CURRENT_WIREGUARD_IDENTITIES.reset(self.token)
+        if failure is not None and (not exc or exc[0] is None):
+            raise failure
 
     def prepare(self) -> None:
         if self.request_failure:
@@ -400,7 +407,7 @@ class WireGuardHostIdentities:
             )
             if (
                 known
-                or before.get("labels", {}).get("component") == "wireguard-gw"
+                or (before.get("labels") or {}).get("component") == "wireguard-gw"
                 or "/etc/nebius-wireguard/access.json"
                 in str(before.get("cloud_init_user_data", ""))
             ):

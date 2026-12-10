@@ -67,6 +67,40 @@ class LocalPythonHeredocTests(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertIsNotNone(self.reason(self.command("value = '" + value + "'\n")))
 
+    def test_ambiguous_git_reference_refuses_metadata_and_magic_methods(self):
+        # Classification only: never execute these payloads or their methods.
+        bodies = (
+            "print({k:v for k,v in data.items() if k not in ['inventories','git','native_git_bindings']})\n",
+            "assert old['git'][name] == current['git'][name]\n",
+            "assert old['g\\x69t'] == expected\n",
+            "import subprocess\nclass R:\n def __getitem__(self,key): return subprocess.run([key,'push']).returncode\nrecord=R()\nassert record['git']==0\n",
+            "import subprocess\nclass R:\n def __eq__(self,other): return subprocess.run([other,'push']).returncode==0\nassert R() in ['git']\n",
+            "import subprocess\nsubprocess.run(['git', 'push'])\n",
+        )
+        for body in bodies:
+            for role in ("root", "worker"):
+                with self.subTest(body=body, role=role):
+                    self.assertEqual(
+                        self.reason(self.command(body), role=role),
+                        "Ambiguous inline Git reference; use a direct literal inspection command.",
+                    )
+
+    def test_comparison_syntax_does_not_authorize_dynamic_execution(self):
+        # Existing conservative decisions also cover protocol methods and aliases.
+        bodies = (
+            "import subprocess\nclass R:\n def __contains__(self,key): return subprocess.run([key,'push']).returncode==0\nassert 'git' in R()\n",
+            "command = old['git']\nrunner(command)\n",
+            "import subprocess\nsubprocess.run([record['git'], 'status'])\n",
+            "assert (command := old['git']) == expected\n",
+            "exec(code)\nassert old['git'] == expected\n",
+            "eval(code)\nassert old['git'] == expected\n",
+            "compile(code, filename, 'exec')\nassert old['git'] == expected\n",
+        )
+        for body in bodies:
+            for role in ("root", "worker"):
+                with self.subTest(body=body, role=role):
+                    self.assertIsNotNone(self.reason(self.command(body), role=role))
+
     def test_actual_shell_tail_retains_target_guard(self):
         body = "text = '''owner's note\nnext line'''\n"
         with mock.patch.object(
@@ -96,6 +130,40 @@ class LocalPythonHeredocTests(unittest.TestCase):
         tokens = policy.local_shell_words(self.command(body))
         for value in ("git", "push", "./scope", "owner's\nnote"):
             self.assertEqual(tokens.count(value), 1)
+
+    def test_empty_byte_comparisons_are_inert_literal_data(self):
+        literals = ("b''", 'b""', "B''", "br''", "rb''", "b''''''", 'b"""\\\n"""')
+        for literal in literals:
+            with self.subTest(literal=literal):
+                body = "from pathlib import Path\nlabel = 'é'; assert Path('./sample').read_bytes() == " + literal + "\n"
+                command = self.command(body)
+                with mock.patch.object(policy, "write_target_reason") as guard:
+                    self.assertEqual(self.evaluate(command), {})
+                    guard.assert_not_called()
+                words = policy.local_shell_words(command)
+                self.assertEqual(words.count(""), 1)
+                self.assertIn("./sample", words)
+                self.assertTrue(all(isinstance(word, str) for word in words))
+
+    def test_empty_bytes_do_not_hide_execution_or_worker_writes(self):
+        for body in (
+            "import subprocess\nsubprocess.run(['git', 'push', b''])\n",
+            "import subprocess\nsubprocess.run(['gh', 'pr', 'create', b''])\n",
+        ):
+            for role in ("root", "worker"):
+                with self.subTest(body=body, role=role):
+                    self.assertIsNotNone(self.reason(self.command(body), role=role))
+        self.assertIn("scoped file tools", self.reason(
+            self.command("from pathlib import Path\nPath('./output').write_bytes(b'')\n"),
+            role="worker",
+        ))
+
+    def test_empty_byte_read_check_retains_actual_shell_tail_target(self):
+        command = self.command("assert value == b''\n", tail="printf done > ./output.txt\n")
+        with mock.patch.object(policy, "write_target_reason", return_value="retained target denial") as guard:
+            self.assertEqual(self.reason(command), "retained target denial")
+            guard.assert_called_once()
+            self.assertEqual(guard.call_args.args[1], [(HOOK.parent / "output.txt").resolve()])
 
     def test_decoded_git_and_publication_arguments_remain_denied(self):
         bodies = (
@@ -127,7 +195,7 @@ class LocalPythonHeredocTests(unittest.TestCase):
             self.assertIn("appears to contain a secret", self.reason(command))
             guard.assert_called_once_with(command)
 
-    def test_dynamic_combined_and_byte_literals_stay_unsupported(self):
+    def test_dynamic_combined_and_nonempty_byte_literals_stay_unsupported(self):
         bodies = (
             "text = f'{1}'\n",
             "text = f'''value\n{1}'''\n",
@@ -135,6 +203,7 @@ class LocalPythonHeredocTests(unittest.TestCase):
             "text = ('''first\n''' 'second')\n",
             "text = b'bytes'\n",
             "text = b'''bytes\n'''\n",
+            "text = b'' b''\n",
         )
         for body in bodies:
             with self.subTest(body=body):

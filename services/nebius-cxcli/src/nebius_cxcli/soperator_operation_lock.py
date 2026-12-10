@@ -301,12 +301,16 @@ class SoperatorOperationLease:
                         if isinstance(spec, Mapping)
                         else ""
                     )
+                    lease_spec = spec if isinstance(spec, Mapping) else {}
                     foreign_holder = bool(holder and holder != self.holder_identity)
                     expired_takeover = self._expired(existing) if foreign_holder else False
                     if foreign_holder and not expired_takeover:
                         raise RuntimeError(
                             "Soperator is locked by another operation through Kubernetes "
-                            f"Lease {self._NAMESPACE}/{self.name}"
+                            f"Lease {self._NAMESPACE}/{self.name}. If that operation was "
+                            "stopped, its lock expires "
+                            f"{lease_spec.get('leaseDurationSeconds')}s after its last "
+                            f"renewal ({lease_spec.get('renewTime')}); rerun after that"
                         )
                     if expired_takeover:
                         self._takeover_quiescence_required = True
@@ -465,7 +469,9 @@ class SoperatorOperationLease:
 
     def _prior_writers_active(self) -> bool:
         authority = self.authority
-        selector = "app.kubernetes.io/managed-by=nebius-cxcli"
+        # Every fenced writer carries this label; not all of them (the jail copy Job
+        # and the Pods of protected Jobs) carry the managed-by label.
+        selector = "nebius-cxcli/fence-epoch"
         for kind in ("jobs", "pods"):
             result = self._kubectl("get", kind, "-A", "-l", selector, "-o", "json")
             if result.returncode != 0:
@@ -631,7 +637,13 @@ class SoperatorOperationLease:
         return authority
 
     def __enter__(self) -> SoperatorOperationLease:
-        self._acquire()
+        try:
+            self._acquire()
+        except BaseException:
+            # Acquisition can fail after the Lease already names this holder; give it
+            # back so a retry is not locked out by its own failed attempt.
+            self._release()
+            raise
         self._start_renew_thread()
         return self
 
@@ -640,6 +652,9 @@ class SoperatorOperationLease:
         if self._thread is not None:
             self._thread.join(timeout=5)
             self._thread = None
+        self._release()
+
+    def _release(self) -> None:
         with suppress(RuntimeError):
             self._patch(
                 (

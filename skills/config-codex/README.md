@@ -69,9 +69,9 @@ complex prompt initialize only an empty private scaffold; the parent agent owns
 the concise semantic summary. The shared helper also provides read-only nested
 permission auditing and an explicit content-preserving repair command.
 
-It relies on Codex's normal discovery of user-installed skills under
-`$HOME/.agents/skills`, including `global-context-management` and
-`config-codex`. Explicit `[[skills.config]]` entries remain optional.
+It relies on Codex's native `skills@nebius-ps-services` plugin discovery,
+including `global-context-management` and `config-codex`. Explicit
+`[[skills.config]]` entries remain optional for other standalone skills.
 
 ## Design Goal
 
@@ -422,7 +422,7 @@ setup.
 1. Install the reusable skills:
 
    ```bash
-   ./install-skills.sh
+   python3 -B install-plugins/scripts/install_plugins.py --local
    ```
 
 2. Ask Codex to use this skill from the target machine:
@@ -441,7 +441,7 @@ setup.
 
    ```text
    $CODEX_HOME=$HOME/.codex
-   skills home=$HOME/.agents/skills
+   plugin=skills@nebius-ps-services
    project root=<PROJECT_ROOT>
    ```
 
@@ -676,24 +676,16 @@ setup.
   Private implement directory and workspace access checks are likewise
   opt-in through `--require-implement-state`.
 
-Low-level hook file sync can use the root installer:
+Install reviewed hooks through the complete native plugin:
 
 ```bash
-./install-skills.sh --install-all-hooks
-./install-skills.sh --install-hooks config-codex/assets/hooks --register-hooks
+python3 -B install-plugins/scripts/install_plugins.py --local
 ```
 
-The first command syncs every reviewed hook-only bundle under the source skills
-folder. The second command syncs only this skill's hook payload templates. Both
-copy into `$CODEX_HOME/hooks` with `.template` stripped from installed file
-names, copy missing hook files, leave matching hook files unchanged, and
-record hook file provenance hashes. They back up differing existing hook files
-under `$CODEX_HOME/.install-hooks-state/backups/`, then refresh them from
-source. Add
-`--register-hooks` when the installer should semantically merge the bundle's
-hook registration into `$CODEX_HOME/hooks.json`; registration is validated
-before payload sync and still does not trust hooks, patch `config.toml`, replace
-`AGENTS.md`, or replace the full `config-codex` setup workflow.
+Native manifests own registrations. Do not copy the same hooks into global
+settings. The helper migrates proven legacy copies with retained backups and
+private state; custom ownership conflicts require reconciliation. Hook trust
+and fresh-session activation remain separate from installation.
 
 - `agents/openai.yaml`: UI metadata and implicit invocation policy.
 
@@ -732,17 +724,16 @@ native configuration or real credentials.
 
 ## Shared Host Runtime
 
-Hook installations carry `agent_runtime.py` and `hook_runtime.py` from the
-sibling `global-context-management/scripts/` directory. Native plugins render
-complete reviewed hook payloads into their own plugin data directory. Both
-routes use the same helpers, selected host's private state and native identity;
-never edit an installed plugin cache. Claude's Bash identity binding composes
-with the authentication hook and keeps worker identities distinct. Use the
-complete hook bundle for Implement and SDLC on Claude.
+The native plugin includes `agent_runtime.py` and `hook_runtime.py` from
+`global-context-management/scripts/`. Hooks project their reviewed payloads
+into private plugin data and use the selected host's state and native identity.
+Do not copy the same hooks into global configuration or edit a plugin cache.
+Claude's Bash identity binding composes with the authentication hook and keeps
+worker identities distinct.
 
-Codex configuration reconciliation remains owned by `config-codex`. Its copied
-hook templates require these shared support files even though the configured
-product and user home remain Codex. See the [catalog installation guide](../README.md#skills-installer).
+Codex configuration reconciliation remains owned by `config-codex`; plugin
+lifecycle belongs to `install-plugins`. See the
+[catalog installation guide](../README.md#plugin-installation).
 
 ## Headless browser default
 

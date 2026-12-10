@@ -424,9 +424,9 @@ mode installs only the Nebius collector, using the configured project and region
 Explicit per-signal opt-outs remain disabled across render and deploy; turning a
 signal back on reuses its saved route. Selecting the named managed mode resets
 custom write routes to Nebius defaults while retaining separately named query sources.
-Deployment requires current-run backend and Grafana query evidence before reporting
-success. Managed verification uses an explicit human `NEBIUS_PROFILE` with access
-to the project's datasources on `https://grafana.nebius.dev/`.
+Deployment requires current-run backend evidence, and Grafana query evidence for
+in-cluster stores, before reporting success. Managed verification reads the project's Nebius storage backends with the
+identity cxcli already runs as; it needs no personal profile or hosted Grafana.
 See [observability](docs/observability.md#creation-wizard-defaults) for setup,
 application instrumentation, validation and retained-store behavior.
 
@@ -763,8 +763,27 @@ onboarded clusters. Unattended `deploy` defaults to `wait-then-cancel` after `1h
 unlike upgrade's default; choose job controls explicitly before automation.
 
 Recover interrupted upgrades through `deploy` with the original generation and
-options; repeating `soperator upgrade` selects new intent. Status identifies the
-recovery entry point but cannot reconstruct all original options.
+options. Repeating `soperator upgrade` resumes an unfinished deployment from its
+saved generation and options in a private execution workspace before planning a
+new upgrade. Newer source, generated files, runtime state, and reports remain
+intact; the saved backend remains authoritative. Ambiguous or damaged saved
+attempts stop before execution. Status identifies
+the recovery entry point but cannot reconstruct all original options.
+Recovery restores declared scheduling flags on surviving checks, including
+Soperator 5 checks whose resource names carry the cluster prefix.
+
+An in-place upgrade that changes rootfs generations records the admitted image
+and storage contract before population. Recovery verifies the original Job,
+Pod, PVC, and PV identities; it never recreates a failed or missing population
+Job. A mounted target alone does not prove success. Retain these objects and the
+operation journals until the upgrade completes.
+Activated worker recovery verifies the native Kruise StatefulSet and NodeSet
+identities, cluster binding, and target jail claim.
+
+If interrupted rendering leaves both `generated/` and `.generated-backup-*`,
+cxcli preserves both and stops. Inspect their Terraform state and restore the
+intended bundle before retrying; a recreated trust file or report is not proof
+that the rendered bundle was promoted.
 
 ```bash
 nebius-cxcli soperator status "$CONFIG" --target TARGET_ID --show-checks
@@ -898,7 +917,10 @@ nebius-cxcli wireguard --gen-client-conf "$CONFIG" \
 ```
 
 Use one WireGuard configuration per device. Downloaded `.conf` files contain
-private keys and must not enter Git. Route changes affect future client files;
+private keys and must not enter Git. Before enrollment, cxcli verifies that the
+client output and temporary publication paths are ignored and untracked. It
+preserves existing ignore rules, adding narrowly scoped exclusions when needed,
+and rejects tracked output even with `--force`. Route changes affect future client files;
 existing distributed files are not automatically rewritten. See
 [VM access](docs/project-workflows.md#vm-access) for selectors and day-2 modes.
 

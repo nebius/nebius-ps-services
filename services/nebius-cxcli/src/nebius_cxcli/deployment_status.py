@@ -30,6 +30,11 @@ from .runtime_config import read_path, to_plain_data
 from .sdk_auth import init_nebius_sdk, suppress_expected_sdk_retry_logs
 
 
+def _is_not_found(exc: Exception) -> bool:
+    code = getattr(getattr(exc, "status", None), "code", None)
+    return getattr(code, "name", "") == "NOT_FOUND"
+
+
 def _as_text(value: Any) -> str:
     return str(value).strip() if value is not None else ""
 
@@ -983,14 +988,18 @@ class _ObjectStorageBucketStatusPoller:
         self._get_by_name_request = GetBucketByNameRequest
 
     def _find_bucket(self):
-        with suppress(Exception):
+        try:
             return self._bucket_client.get_by_name(
                 self._get_by_name_request(
                     parent_id=self._target.parent_id,
                     name=self._target.resource_name,
                 )
             ).wait()
-        return None
+        except Exception as exc:
+            # Only a definite "not found" means absent; anything else is unknown.
+            if _is_not_found(exc):
+                return None
+            raise
 
     def summary(self) -> str:
         bucket = self._find_bucket()
@@ -1167,14 +1176,18 @@ class _MysteryBoxSecretStatusPoller:
         self._get_by_name_request = GetSecretByNameRequest
 
     def _find_secret(self):
-        with suppress(Exception):
+        try:
             return self._secret_client.get_by_name(
                 self._get_by_name_request(
                     parent_id=self._target.parent_id,
                     name=self._target.resource_name,
                 )
             ).wait()
-        return None
+        except Exception as exc:
+            # Only a definite "not found" means absent; anything else is unknown.
+            if _is_not_found(exc):
+                return None
+            raise
 
     def summary(self) -> str:
         secret = self._find_secret()

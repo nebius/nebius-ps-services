@@ -262,6 +262,29 @@ separate from Soperator upgrade and is not shown by `soperator status`.
 Follow its own reported recovery instructions rather than using an upgrade
 receipt to resume it.
 
+A migration that stopped before workloads started moving (for example the
+replacement could not be created) can be resumed with the same `--execute`
+command or given up:
+
+```bash
+nebius-cxcli migrate node-group "$CONFIG" infra:mk8s@TARGET_ID \
+  --node-group worker --abandon --approve
+```
+
+Abandonment records rollback and deletion authority before changing configuration.
+It recovers an interrupted configuration transaction and inspects a saved
+Terraform plan that may delete only the recorded replacement and an unused GPU
+cluster created by this migration. The source and unrelated resources must stay
+unchanged. After independent absence checks and a fresh no-op plan, the receipt
+is archived as `abandoned-<operation-id>.json` beside the active receipt.
+
+If interrupted, repeat the same `--abandon --approve` command. Forward execution
+is refused once abandonment begins. Changed identities, uncertain creation, or
+unrelated plan changes stop recovery before deletion. Pods on replacement nodes
+may be rescheduled onto the remaining groups. Once workload cutover starts, the
+migration can only be finished with `--execute`. Unsupported older unfinished
+receipt schemas are refused without automatic translation.
+
 For Soperator placement, migration protects the frozen source workers, stages
 placement and cutover through its own executor, and restores its maintenance
 after final readiness. Quota, immutable resource identity, and protected-storage

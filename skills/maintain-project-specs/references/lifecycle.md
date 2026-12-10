@@ -106,8 +106,10 @@ Stop, or session completion.
 
 ## Workflow Boundaries
 
-Ordinary Implement follows its isolated-worktree contract and uses the canonical
-parser, paired publisher and exact receipt for project truth. A receipt does not
+Ordinary Implement follows its selected-project write-location contract and uses
+the canonical parser, paired publisher and exact receipt for project truth.
+Selected-project specs stay isolated; authorized outside-project specs are
+published in the current human checkout. A receipt does not
 grant execution authority. Retained historical workflows keep their original
 accepted-intent, objective-impact, plan, dispatch, resource, Git, validation,
 finalization, recovery and Stop ownership; these records do not activate

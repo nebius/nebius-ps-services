@@ -14,11 +14,14 @@ import tempfile
 
 
 TASK = "commit-transaction.implement-task.v1"
+ALLOCATION = "commit-transaction.implement-allocation.v1"
 SLICE = "commit-transaction.implement-slice.v1"
 OWNER = "commit-transaction.implement-owner.v1"
+ALLOCATION_OWNER = "commit-transaction.implement-allocation-owner.v1"
 RESERVATION = "commit-transaction.implement-reservation.v1"
 MAX_PATH_BYTES = 96 * 1024
 ID = re.compile(r"[a-z0-9][a-z0-9._-]{0,95}\Z")
+ALLOCATION_SCRATCH = re.compile(r"\.(task(?:\.owner)?\.json)\.[a-z0-9_]{8}\.tmp\Z")
 
 
 def _fail(tx, message, code="scope_changed"):
@@ -55,7 +58,7 @@ def _directory(path):
     return [info.st_dev, info.st_ino]
 
 
-def _receipt(tx, root, session, digest):
+def _receipt(tx, root, session, digest, *, allow_descendant_head=False):
     path = tx.expected_authorization_path(root, session).with_name("intent.json")
     private = tx._transaction_root(tx._common_dir(root))
     if not tx._safe_private_file(path, private):
@@ -68,6 +71,13 @@ def _receipt(tx, root, session, digest):
         "base_head": identity["head"],
         "session_sha256": tx._digest_text(session),
     }
+    if allow_descendant_head:
+        previous = receipt.get("base_head")
+        if (not tx._valid_object(previous)
+                or tx._run_git(root, ("merge-base", "--is-ancestor", previous, identity["head"]),
+                               check=False).returncode != 0):
+            _fail(tx, "root receipt history no longer precedes the human checkout")
+        expected["base_head"] = previous
     if (set(receipt) != {*expected, "turn_sha256", "prompt_sha256"}
             or any(receipt.get(k) != v for k, v in expected.items())
             or any(not tx._valid_digest(receipt.get(k)) for k in ("turn_sha256", "prompt_sha256"))
@@ -80,16 +90,34 @@ def _owner_path(task_path):
     return task_path.with_suffix(".owner.json")
 
 
-def _load_task(tx, arguments, *, allow_foreign_owner=False, allow_closed=False):
-    origin = tx._canonical_repo(arguments.origin_root)
+def _allocation_path(task_path, plan_sha256):
+    return task_path.with_suffix(".allocations") / plan_sha256 / "task.json"
+
+
+def _contained(tx, scopes, parent_scopes):
+    if any(not any(item == prefix or item.startswith(prefix + "/") for prefix in parent_scopes)
+           for item in scopes):
+        _fail(tx, "allocation scope exceeds the original task scope")
+
+
+def _task_record(tx, origin, path, *, root_only=False):
     private = tx._transaction_root(tx._common_dir(origin))
-    path = Path(arguments.task)
     if not tx._safe_private_file(path, private):
         _fail(tx, "Implement task is unavailable or unsafe")
     task = tx._load_json(path, "Implement task")
+    return _task_value(tx, origin, path, task, root_only=root_only)
+
+
+def _task_value(tx, origin, path, task, *, root_only=False):
+    """Validate published or staged bytes against their canonical task path."""
+    private = tx._transaction_root(tx._common_dir(origin))
     keys = {"schema", "origin", "origin_directory", "origin_session_sha256", "receipt_sha256",
             "plan_sha256", "scopes", "allowed_slices", "human_capture_authorized"}
-    if (set(task) != keys or task["schema"] != TASK
+    allocation = task.get("schema") == ALLOCATION
+    if allocation:
+        keys |= {"parent_task", "parent_task_sha256", "parent_owner_sha256", "receipt_base_head"}
+    if (set(task) != keys or task["schema"] not in {TASK, ALLOCATION}
+            or (root_only and allocation)
             or not isinstance(task["origin"], dict)
             or task["origin"].get("worktree") != str(origin)
             or task["origin"].get("common_dir") != str(tx._common_dir(origin))
@@ -97,27 +125,236 @@ def _load_task(tx, arguments, *, allow_foreign_owner=False, allow_closed=False):
             or not tx._valid_digest(task["origin_session_sha256"])
             or not tx._valid_digest(task["receipt_sha256"])
             or not tx._valid_digest(task["plan_sha256"])
-            or type(task["human_capture_authorized"]) is not bool
-            or path != private / "implement" / task["origin_session_sha256"] / (task["receipt_sha256"] + ".json")):
+            or type(task["human_capture_authorized"]) is not bool):
         _fail(tx, "Implement task identity changed")
     _scope(tx, task["scopes"])
     _slice_ids(tx, task["allowed_slices"])
+    if allocation:
+        if (not isinstance(task["parent_task"], str)
+                or not tx._valid_digest(task["parent_task_sha256"])
+                or not tx._valid_digest(task["parent_owner_sha256"])
+                or not tx._valid_object(task["receipt_base_head"])
+                or task["human_capture_authorized"]):
+            _fail(tx, "Implement allocation identity changed")
+        parent_path = Path(task["parent_task"])
+        parent = _task_record(tx, origin, parent_path, root_only=True)
+        if (path != _allocation_path(parent_path, task["plan_sha256"])
+                or tx._digest_bytes(tx._stable_json(parent)) != task["parent_task_sha256"]
+                or task["plan_sha256"] == parent["plan_sha256"]
+                or set(task["allowed_slices"]) & set(parent["allowed_slices"])):
+            _fail(tx, "Implement allocation parent changed")
+        _contained(tx, task["scopes"], parent["scopes"])
+    elif path != private / "implement" / task["origin_session_sha256"] / (task["receipt_sha256"] + ".json"):
+        _fail(tx, "Implement task identity changed")
+    return task
+
+
+def _owner_record(tx, origin, path, task):
+    private = tx._transaction_root(tx._common_dir(origin))
     owner_path = _owner_path(path)
     if not tx._safe_private_file(owner_path, private):
         _fail(tx, "Implement owner record is unavailable")
     owner = tx._load_json(owner_path, "Implement owner")
-    if (set(owner) != {"schema", "task_sha256", "session_sha256", "receipt_sha256", "state", "predecessor_sha256"}
-            or owner["schema"] != OWNER or owner["task_sha256"] != tx._digest_bytes(tx._stable_json(task))
+    allocation = task["schema"] == ALLOCATION
+    keys = {"schema", "task_sha256", "session_sha256", "receipt_sha256", "state", "predecessor_sha256"}
+    if allocation:
+        keys.add("parent_owner_sha256")
+    if (set(owner) != keys
+            or owner["schema"] != (ALLOCATION_OWNER if allocation else OWNER)
+            or owner["task_sha256"] != tx._digest_bytes(tx._stable_json(task))
             or owner["state"] not in {"ACTIVE", "CLOSED"}
             or not tx._valid_digest(owner["session_sha256"])
             or not tx._valid_digest(owner["receipt_sha256"])
-            or (owner["predecessor_sha256"] is not None and not tx._valid_digest(owner["predecessor_sha256"]))):
+            or (owner["predecessor_sha256"] is not None and not tx._valid_digest(owner["predecessor_sha256"]))
+            or (allocation and not tx._valid_digest(owner["parent_owner_sha256"]))):
         _fail(tx, "Implement owner record changed")
+    return owner
+
+
+def _parent_owner(tx, origin, task):
+    parent_path = Path(task["parent_task"])
+    parent = _task_record(tx, origin, parent_path, root_only=True)
+    return _owner_record(tx, origin, parent_path, parent)
+
+
+def _load_task(tx, arguments, *, allow_foreign_owner=False, allow_closed=False):
+    origin = tx._canonical_repo(arguments.origin_root)
+    path = Path(arguments.task)
+    task = _task_record(tx, origin, path)
+    owner = _owner_record(tx, origin, path, task)
     if owner["state"] != "ACTIVE" and not allow_closed:
         _fail(tx, "Implement task is closed", "task_closed")
     if not allow_foreign_owner and owner["session_sha256"] != tx._digest_text(arguments.session_id):
         _fail(tx, "resume the task with current root intent before taking ownership")
+    if task["schema"] == ALLOCATION:
+        parent_owner = _parent_owner(tx, origin, task)
+        if owner["state"] == "ACTIVE":
+            if parent_owner["state"] != "ACTIVE":
+                _fail(tx, "Implement allocation parent is closed", "task_closed")
+            if (not allow_foreign_owner and (
+                    owner["parent_owner_sha256"] != tx._digest_bytes(tx._stable_json(parent_owner))
+                    or any(owner[k] != parent_owner[k] for k in ("session_sha256", "receipt_sha256")))):
+                _fail(tx, "resume the allocation with the current parent owner")
     return origin, path, task, owner
+
+
+def _allocation_directory(tx, path, *, create=False):
+    if path.exists() or path.is_symlink():
+        info = path.lstat()
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid()
+                or info.st_mode & 0o077 or path.resolve() != path):
+            _fail(tx, "allocation directory is unsafe")
+    tx._secure_directory(path, create=create)
+
+
+def _allocation_entries(tx, task_path):
+    directory = task_path.with_suffix(".allocations")
+    if not directory.exists() and not directory.is_symlink():
+        return []
+    _allocation_directory(tx, directory)
+    entries = list(directory.iterdir())
+    if len(entries) > 4096:
+        _fail(tx, "allocation family exceeds the finite record bound")
+    for entry in entries:
+        _allocation_directory(tx, entry)
+        identity = entry.name.removeprefix(".pending-")
+        if not tx._valid_digest(identity):
+            _fail(tx, "allocation family contains an unknown record")
+    return sorted(entries)
+
+
+def _allocations(tx, origin, task_path, *, pending_path=None):
+    """Read the bounded append-only family while holding the repository lock."""
+    paths = []
+    for entry in _allocation_entries(tx, task_path):
+        if entry.name.startswith(".pending-"):
+            if pending_path is None or entry != pending_path:
+                _fail(tx, "unfinished allocation publication must be reconciled first")
+            continue
+        paths.append(entry / "task.json")
+    result = []
+    for path in sorted(paths):
+        task = _task_record(tx, origin, path)
+        if task["schema"] != ALLOCATION or task["parent_task"] != str(task_path):
+            _fail(tx, "allocation family parent changed")
+        owner = _owner_record(tx, origin, path, task)
+        result.append((path, task, owner))
+    return result
+
+
+def _initial_allocation_owner(tx, task):
+    return {"schema": ALLOCATION_OWNER, "task_sha256": tx._digest_bytes(tx._stable_json(task)),
+            "session_sha256": task["origin_session_sha256"], "receipt_sha256": task["receipt_sha256"],
+            "state": "ACTIVE", "predecessor_sha256": None,
+            "parent_owner_sha256": task["parent_owner_sha256"]}
+
+
+def _pending_records(tx, origin, pending):
+    """Atomic scratch is never authority; accept only the writer's exact shape."""
+    private = tx._transaction_root(tx._common_dir(origin))
+    entries = list(pending.iterdir())
+    if len(entries) > 3:
+        _fail(tx, "pending allocation contains unexpected records")
+    records, scratch = {}, {}
+    for entry in entries:
+        if not tx._safe_private_file(entry, private):
+            _fail(tx, "pending allocation is unsafe")
+        if entry.name in {"task.json", "task.owner.json"}:
+            records[entry.name] = tx._load_json(entry, "pending allocation")
+        else:
+            match = ALLOCATION_SCRATCH.fullmatch(entry.name)
+            if not match or match[1] in scratch or entry.stat().st_size > tx.MAX_JSON_BYTES:
+                _fail(tx, "pending allocation contains an unknown record")
+            scratch[match[1]] = entry
+    if (set(records) & set(scratch)
+            or ("task.json" not in records and ("task.owner.json" in records or "task.owner.json" in scratch))):
+        _fail(tx, "pending allocation records are contradictory")
+    return records, list(scratch.values())
+
+
+def _publish_allocation(tx, origin, path, pending, task, owner):
+    """Publish both records together; published missing owners never regenerate."""
+    expected = {"task.json": task, "task.owner.json": owner}
+    if any(len(tx._stable_json(value)) > tx.MAX_JSON_BYTES for value in expected.values()):
+        _fail(tx, "allocation exceeds the existing private record size bound")
+    _allocation_directory(tx, path.parent.parent, create=True)
+    _allocation_directory(tx, pending, create=True)
+    records, scratch = _pending_records(tx, origin, pending)
+    if any(value != expected[name] for name, value in records.items()):
+        _fail(tx, "pending allocation cannot change")
+    # All publishers hold the same repository lock. A retry cannot overlap the
+    # writer that left this unpublished scratch; resume also verifies quiescence.
+    for temporary in scratch:
+        temporary.unlink()
+    for name, value in expected.items():
+        record = pending / name
+        if name not in records:
+            tx._atomic_json(record, value)
+        descriptor = os.open(record, os.O_RDONLY | os.O_NOFOLLOW)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+    tx._fsync_directory(pending)
+    os.rename(pending, path.parent)
+    tx._fsync_directory(path.parent.parent)
+
+
+def _allocation_origin(tx, origin, current, record):
+    """Keep an existing allocation's snapshot across unrelated human commits."""
+    previous = record.get("origin")
+    if (not isinstance(previous, dict) or set(previous) != set(current)
+            or any(previous[k] != value for k, value in current.items() if k != "head")
+            or not tx._valid_object(previous.get("head"))
+            or tx._run_git(origin, ("merge-base", "--is-ancestor", previous["head"], current["head"]),
+                           check=False).returncode != 0):
+        _fail(tx, "allocation origin no longer precedes the human checkout")
+    return previous
+
+
+def _resume_allocations(tx, origin, parent_path, parent, parent_owner):
+    """Reconcile unpublished work after receipt, old-owner CAS and quiescence."""
+    entries = _allocation_entries(tx, parent_path)
+    pending_paths = [entry for entry in entries if entry.name.startswith(".pending-")]
+    if len(pending_paths) > 1:
+        _fail(tx, "multiple pending allocations require owner review")
+    pending = pending_paths[0] if pending_paths else None
+    family = _allocations(tx, origin, parent_path, pending_path=pending)
+    allocated = [*parent["allowed_slices"], *(unit for _, task, _ in family for unit in task["allowed_slices"])]
+    _slice_ids(tx, sorted(allocated))
+    if pending is not None:
+        target = _allocation_path(parent_path, pending.name.removeprefix(".pending-"))
+        if target.parent.exists():
+            _fail(tx, "published allocation has contradictory pending state")
+        records, scratch = _pending_records(tx, origin, pending)
+        task = records.get("task.json")
+        if task is not None:
+            _task_value(tx, origin, target, task)
+            owner_sha = tx._digest_bytes(tx._stable_json(parent_owner))
+            if (task["schema"] != ALLOCATION or task["parent_task"] != str(parent_path)
+                    or task["parent_owner_sha256"] != owner_sha
+                    or task["origin_session_sha256"] != parent_owner["session_sha256"]
+                    or task["receipt_sha256"] != parent_owner["receipt_sha256"]):
+                _fail(tx, "pending allocation differs from its original parent owner")
+            _allocation_origin(tx, origin, tx._identity(origin), task)
+            if tx._run_git(origin, ("merge-base", "--is-ancestor", task["receipt_base_head"], task["origin"]["head"]),
+                           check=False).returncode != 0:
+                _fail(tx, "pending allocation receipt history changed")
+            _slice_ids(tx, sorted([*allocated, *task["allowed_slices"]]))
+            initial_owner = _initial_allocation_owner(tx, task)
+            if records.get("task.owner.json", initial_owner) != initial_owner:
+                _fail(tx, "pending allocation owner is not its original unpublished owner")
+            _publish_allocation(tx, origin, target, pending, task, initial_owner)
+        else:
+            # No durable request exists. Discard only proven writer scratch;
+            # neither a partial file nor its directory name can create a grant.
+            for temporary in scratch:
+                temporary.unlink()
+            pending.rmdir()
+    directory = parent_path.with_suffix(".allocations")
+    if directory.exists():
+        # Also finish an uncertain prior rename before transferring ownership.
+        tx._fsync_directory(directory)
 
 
 def _slice_path(task_path, slice_id):
@@ -403,10 +640,150 @@ def resume(tx, args):
             _fail(tx, "prior owner and jobs must be reconciled before transfer")
         if tx._digest_bytes(tx._stable_json(owner)) != args.expected_owner_sha256:
             _fail(tx, "task owner changed")
+        if task["schema"] == ALLOCATION:
+            parent_owner = _parent_owner(tx, origin, task)
+            if (parent_owner["state"] != "ACTIVE"
+                    or parent_owner["session_sha256"] != tx._digest_text(args.session_id)
+                    or parent_owner["receipt_sha256"] != args.intent_sha256):
+                _fail(tx, "resume the parent with the same current root intent first")
+        else:
+            _resume_allocations(tx, origin, task_path, task, owner)
         updated = {**owner, "session_sha256": tx._digest_text(args.session_id),
                    "receipt_sha256": args.intent_sha256, "predecessor_sha256": args.expected_owner_sha256}
+        if task["schema"] == ALLOCATION:
+            updated["parent_owner_sha256"] = tx._digest_bytes(tx._stable_json(parent_owner))
         tx._atomic_json(_owner_path(task_path), updated)
         return {"status": "active", "owner_sha256": tx._digest_bytes(tx._stable_json(updated))}
+
+
+def allocate(tx, args):
+    """Append one finite, contained plan without changing its parent allowance."""
+    root = tx._canonical_repo(args.origin_root)
+    with tx._repository_lock(tx._common_dir(root)):
+        origin, parent_path, parent, parent_owner = _load_task(tx, args)
+        if parent["schema"] != TASK:
+            _fail(tx, "nested continuation allocations are forbidden")
+        parent_sha = tx._digest_bytes(tx._stable_json(parent))
+        owner_sha = tx._digest_bytes(tx._stable_json(parent_owner))
+        if parent_sha != args.expected_task_sha256:
+            _fail(tx, "allocation parent task changed")
+        if owner_sha != args.expected_owner_sha256:
+            _fail(tx, "task owner changed")
+        receipt, identity = _receipt(tx, origin, args.session_id, args.intent_sha256,
+                                     allow_descendant_head=True)
+        if parent_owner["receipt_sha256"] != args.intent_sha256:
+            _fail(tx, "resume the parent with current root intent before allocating")
+        if not tx._valid_digest(args.plan_sha256) or args.plan_sha256 == parent["plan_sha256"]:
+            _fail(tx, "continuation requires a distinct accepted plan digest")
+        scopes = _scope(tx, sorted(args.project_scope))
+        _contained(tx, scopes, parent["scopes"])
+        allowed = _slice_ids(tx, sorted(args.allow_slice))
+        path = _allocation_path(parent_path, args.plan_sha256)
+        pending = path.parent.with_name(".pending-" + args.plan_sha256)
+        family = _allocations(tx, origin, parent_path, pending_path=pending)
+        for sibling, record, _ in family:
+            if sibling == path:
+                identity = _allocation_origin(tx, origin, identity, record)
+        pending_task = pending / "task.json"
+        if pending_task.exists() or pending_task.is_symlink():
+            if not tx._safe_private_file(pending_task, tx._transaction_root(tx._common_dir(origin))):
+                _fail(tx, "pending allocation is unsafe")
+            identity = _allocation_origin(tx, origin, identity, tx._load_json(pending_task, "pending allocation"))
+        task = {"schema": ALLOCATION, "origin": identity, "origin_directory": _directory(origin),
+                "origin_session_sha256": tx._digest_text(args.session_id),
+                "receipt_sha256": args.intent_sha256, "plan_sha256": args.plan_sha256,
+                "scopes": scopes, "allowed_slices": allowed, "human_capture_authorized": False,
+                "parent_task": str(parent_path), "parent_task_sha256": parent_sha,
+                "parent_owner_sha256": owner_sha, "receipt_base_head": receipt["base_head"]}
+        allocated = list(parent["allowed_slices"])
+        existing_owner = None
+        for sibling, record, owner in family:
+            if sibling == path:
+                if record != task:
+                    _fail(tx, "continuation allocation cannot change")
+                existing_owner = owner
+            else:
+                allocated.extend(record["allowed_slices"])
+        if set(allowed) & set(allocated):
+            _fail(tx, "continuation slice identifier is already allocated")
+        # Reuse the existing finite serialization bound for the entire family.
+        _slice_ids(tx, sorted([*allocated, *allowed]))
+        if existing_owner is None:
+            existing_owner = _initial_allocation_owner(tx, task)
+            _publish_allocation(tx, origin, path, pending, task, existing_owner)
+        elif pending.exists() or pending.is_symlink():
+            _fail(tx, "published allocation has contradictory pending state")
+        # A prior rename may have completed before its directory fsync failed.
+        tx._fsync_directory(path.parent)
+        tx._fsync_directory(path.parent.parent)
+        # Exact replay never recreates or reopens a consumed child's owner.
+        return {"status": existing_owner["state"].lower(), "task": str(path),
+                "task_sha256": tx._digest_bytes(tx._stable_json(task)), "parent_task_sha256": parent_sha}
+
+
+def _validate_path_revision(tx, journal, expected):
+    if (not isinstance(journal, dict) or set(journal) != {"schema", "before", "after"}
+            or journal["schema"] != "commit/implement-path-revision-v1"):
+        _fail(tx, "path revision journal is invalid")
+    before, after = journal["before"], journal["after"]
+    for record in (before, after):
+        _validate_record(tx, record)
+        if record["state"] != "REGISTERED" or record["claim"] is not None:
+            _fail(tx, "only an unprepared registration may extend paths")
+    if (_registration_sha(tx, before) != expected
+            or not set(before["paths"]) < set(after["paths"])
+            or any(before[k] != after[k] for k in before if k != "paths")):
+        _fail(tx, "path revision must preserve the registration and only add files")
+    return before, after
+
+
+def _require_no_pending_path_revision(tx, path, record, *, replaying=None):
+    directory = path.with_suffix(".path-revisions")
+    if not directory.exists() and not directory.is_symlink():
+        return
+    tx._secure_directory(directory, create=False)
+    for journal_path in directory.glob("*.json"):
+        expected = journal_path.stem
+        if (not tx._valid_digest(expected)
+                or not tx._safe_private_file(journal_path, directory)):
+            _fail(tx, "path revision journal is unsafe")
+        journal = tx._load_json(journal_path, "path revision")
+        before, _ = _validate_path_revision(tx, journal, expected)
+        if expected != replaying and _registration_sha(tx, record) == _registration_sha(tx, before):
+            _fail(tx, "path revision is pending; replay its exact registration correction")
+
+
+def _extend_registration(tx, root, path, existing, requested, expected):
+    if not tx._valid_digest(expected):
+        _fail(tx, "expected registration digest is invalid")
+    directory = path.with_suffix(".path-revisions")
+    journal_path = directory / (expected + ".json")
+    journal = {"schema": "commit/implement-path-revision-v1", "before": existing, "after": requested}
+    if journal_path.exists() or journal_path.is_symlink():
+        if not tx._safe_private_file(journal_path, directory):
+            _fail(tx, "path revision journal is unsafe")
+        journal = tx._load_json(journal_path, "path revision")
+    before, after = _validate_path_revision(tx, journal, expected)
+    if after != requested or existing not in (before, after):
+        _fail(tx, "path revision replay changed or registration is no longer unprepared")
+    _require_no_pending_path_revision(tx, path, existing, replaying=expected)
+    _assert_root_unclaimed(tx, root)
+    reservation = _reservation_path(tx, root)
+    if not tx._safe_private_file(reservation, tx._transaction_root(tx._common_dir(root))):
+        _fail(tx, "Implement execution reservation changed")
+    observed = tx._load_json(reservation, "Implement reservation")
+    old_reservation, new_reservation = (_reservation(tx, root, path, value) for value in (before, after))
+    if (observed not in (old_reservation, new_reservation)
+            or (existing == after and observed != new_reservation)
+            or (not journal_path.exists() and observed != old_reservation)):
+        _fail(tx, "path revision reservation is missing, foreign or reversed")
+    # A durable before/after journal fences prepare even at the old/old boundary.
+    # Exact replay alone completes old/old, old/new or new/new publication.
+    tx._secure_directory(directory, create=True)
+    tx._atomic_json(journal_path, journal)
+    tx._atomic_json(reservation, new_reservation)
+    tx._atomic_json(path, after)
+    return {"status": "registered", "slice": str(path)}
 
 
 def register(tx, args):
@@ -448,6 +825,10 @@ def register(tx, args):
         if path.exists():
             existing = tx._load_json(path, "slice registration")
             _validate_record(tx, existing)
+            if args.expected_registration_sha256 is not None:
+                return _extend_registration(tx, root, path, existing, record,
+                                            args.expected_registration_sha256)
+            _require_no_pending_path_revision(tx, path, existing)
             if any(existing.get(k) != v for k, v in record.items() if k not in {"state", "claim"}):
                 _fail(tx, "slice registration cannot change")
             if existing["state"] not in {"COMMITTED", "NOOP"}:
@@ -457,6 +838,8 @@ def register(tx, args):
                     tx._atomic_json(reservation, _reservation(tx, root, path, existing))
                 _require_reservation(tx, root, path, existing)
             return {"status": existing["state"].lower(), "slice": str(path)}
+        if args.expected_registration_sha256 is not None:
+            _fail(tx, "path extension requires an existing registration")
         assert_unreserved(tx, root)
         _assert_root_unclaimed(tx, root)
         for sibling in path.parent.glob("*.json"):
@@ -475,6 +858,7 @@ def _load_slice(tx, args):
         _fail(tx, "slice is not registered")
     record = tx._load_json(path, "slice registration")
     _validate_record(tx, record)
+    _require_no_pending_path_revision(tx, path, record)
     if (record["slice_id"] != args.slice_id or record["slice_id"] not in task["allowed_slices"]
             or record["task_sha256"] != tx._digest_bytes(tx._stable_json(task))):
         _fail(tx, "slice record changed")
@@ -631,13 +1015,22 @@ def status(tx, args):
             value = tx._load_json(child, "slice registration")
             _validate_record(tx, value)
             rows.append({"slice": value["slice_id"], "state": value["state"], "worktree": value["identity"]["worktree"]})
-        return {"status": owner["state"].lower(), "owner_sha256": tx._digest_bytes(tx._stable_json(owner)), "slices": rows}
+        result = {"status": owner["state"].lower(), "owner_sha256": tx._digest_bytes(tx._stable_json(owner)), "slices": rows}
+        if task["schema"] == TASK:
+            result["allocations"] = [{"task": str(child), "plan_sha256": record["plan_sha256"],
+                                      "state": child_owner["state"]}
+                                     for child, record, child_owner in _allocations(tx, origin, path)]
+        return result
 
 
 def close(tx, args):
     origin = tx._canonical_repo(args.origin_root)
     with tx._repository_lock(tx._common_dir(origin)):
         origin, path, task, owner = _load_task(tx, args, allow_closed=True)
+        if task["schema"] == TASK:
+            if any(child_owner["state"] != "CLOSED"
+                   for _, _, child_owner in _allocations(tx, origin, path)):
+                _fail(tx, "unfinished continuation allocation prevents parent closure")
         for child in path.with_suffix(".slices").glob("*.json"):
             record = tx._load_json(child, "slice registration")
             _validate_record(tx, record)
@@ -660,18 +1053,22 @@ def close(tx, args):
 
 
 def add_parsers(subparsers):
-    for action in ("begin", "resume", "register", "merge", "prepare", "execute", "status", "close"):
+    for action in ("begin", "allocate", "resume", "register", "merge", "prepare", "execute", "status", "close"):
         parser = subparsers.add_parser("implement-" + action)
         parser.add_argument("--origin-root", required=True)
         parser.add_argument("--session-id", required=True)
-        if action == "begin":
+        if action in {"begin", "allocate"}:
             parser.add_argument("--intent-sha256", required=True)
             parser.add_argument("--plan-sha256", required=True)
             parser.add_argument("--project-scope", action="append", required=True)
             parser.add_argument("--allow-slice", action="append", required=True)
-            parser.add_argument("--allow-human-capture", action="store_true")
-        else:
+            if action == "begin":
+                parser.add_argument("--allow-human-capture", action="store_true")
+        if action != "begin":
             parser.add_argument("--task", required=True)
+        if action == "allocate":
+            parser.add_argument("--expected-task-sha256", required=True)
+            parser.add_argument("--expected-owner-sha256", required=True)
         if action == "resume":
             parser.add_argument("--intent-sha256", required=True)
             parser.add_argument("--expected-owner-sha256", required=True)
@@ -682,6 +1079,7 @@ def add_parsers(subparsers):
             parser.add_argument("--worktree", required=True)
             parser.add_argument("--expected-head", required=True)
             parser.add_argument("--paths", required=True)
+            parser.add_argument("--expected-registration-sha256")
             parser.add_argument("--human-capture", action="store_true")
             parser.add_argument("--merge-parent", action="append")
         if action == "execute":
@@ -693,7 +1091,10 @@ def add_parsers(subparsers):
 def validate_cli(tx, args):
     """Live entry is the selected installed owner and current native session."""
     from agent_runtime import installed_skills_dir, native_session_id
-    expected = installed_skills_dir() / "commit/scripts/commit_transaction.py"
+    try:
+        expected = installed_skills_dir() / "commit/scripts/commit_transaction.py"
+    except (OSError, ValueError, KeyError, TypeError):
+        _fail(tx, "use the complete canonical installed commit owner")
     actual = Path(tx.__file__).absolute()
     if actual != expected or actual.is_symlink() or not (expected.parent / "implement_local.py").is_file():
         _fail(tx, "use the complete canonical installed commit owner")
@@ -705,5 +1106,5 @@ def validate_cli(tx, args):
 
 def dispatch(tx, args):
     action = args.action.removeprefix("implement-")
-    return {"begin": begin, "resume": resume, "register": register, "merge": merge, "prepare": prepare,
+    return {"begin": begin, "allocate": allocate, "resume": resume, "register": register, "merge": merge, "prepare": prepare,
             "execute": execute, "status": status, "close": close}[action](tx, args)

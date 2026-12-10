@@ -279,19 +279,21 @@ def _mk8s_exec_credential_status(
             expiration is not None
             and (expiration - cache_now).total_seconds() > _MK8S_EXEC_CREDENTIAL_FALLBACK_SECONDS
         ):
-            _write_text_atomic(
-                cache_file,
-                json.dumps(
-                    _mk8s_exec_credential_cache_payload(
-                        binding_sha256=binding_sha256,
-                        status=status,
-                    ),
-                    indent=2,
-                    sort_keys=True,
+            # The credential is valid even when it cannot be cached.
+            with suppress(OSError):
+                _write_text_atomic(
+                    cache_file,
+                    json.dumps(
+                        _mk8s_exec_credential_cache_payload(
+                            binding_sha256=binding_sha256,
+                            status=status,
+                        ),
+                        indent=2,
+                        sort_keys=True,
+                    )
+                    + "\n",
+                    file_mode=0o600,
                 )
-                + "\n",
-                file_mode=0o600,
-            )
         return status
 
 

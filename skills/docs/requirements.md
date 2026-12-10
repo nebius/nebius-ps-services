@@ -16,10 +16,8 @@ reviewable supporting assets.
 - AC-001: Every installable skill is rooted at a directory containing
   `SKILL.md`, with optional scripts, references, assets, evaluations, and agent
   metadata kept within that skill boundary.
-- AC-002: The repository installer places user skills in the canonical
-  `${HOME}/.agents/skills` discovery root for Codex and
-  `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills` for Claude unless the caller
-  explicitly selects another destination.
+- AC-002: Native plugin managers place skills in their selected host installation.
+  REQ-104 owns migration from copied discovery roots and installer retirement.
 - AC-003: Skill instructions, examples, and generated public artifacts contain
   no secrets, private endpoints, customer data, or environment-specific
   credentials.
@@ -2991,15 +2989,16 @@ isolated-copy portability, installed runtime and live access proof separate.
 #### User Story
 
 Users need one in-place skill catalog installable through native Codex and
-Claude plugins, the skills CLI, and the local installer, with agent-neutral
+Claude plugins and the install-plugins lifecycle skill, with agent-neutral
 alignment and independently verified runtime behavior.
 
 #### Acceptance Criteria
 
 - AC-001: Git-root Codex and Claude marketplace catalogs reference native manifests under skills; existing skill directories stay in place and explicit paths exclude fixtures.
-- AC-002: The local installer defaults to all skills, reviewed hooks and registration for Codex; --agent claude selects Claude skills, hooks and settings. Combined installation reconciles exact managed registrations automatically and reruns without content changes or additional backups. Explicit hook-only and removal modes retain their documented boundaries.
+- AC-002: Native plugin installation and legacy-copy migration follow REQ-104;
+  native managers own all active hook registrations.
 - AC-003: Preflight, source ownership, backups and idempotency preserve unrelated files and settings. Claude hook replacement changes only the hooks member of settings.json.
-- AC-004: All seven hook owners support native host identity, isolated state, tool effects and Stop arbitration through shared adapters. Missing identity never grants authority; Codex state paths and workflow semantics remain intact.
+- AC-004: All classified hook owners preserve their declared native host identity, isolated state, tool effects and Stop arbitration through shared adapters. Missing identity never grants authority; Codex state paths and workflow semantics remain intact.
 - AC-005: align-skill has a portable core and separate Codex/Claude checks, preserves optional host metadata and intentional product-specific capabilities, and provides common trigger and quality evaluation interfaces.
 - AC-006: Public explicit-only and coordinator-only invocation boundaries survive packaging. Source, installed, fresh runtime and comparative quality evidence remain distinct.
 - AC-007: Every source skill has host-neutral execution guidance and native Codex/Claude invocation, while product-specific configuration targets, protocol identifiers, public actions, resources, authorization, worker ownership, state and recovery remain intact. Shared workflow paths resolve through the selected host adapter; unsupported capabilities are explicit and never replaced by weaker behavior.
@@ -3020,7 +3019,7 @@ alignment and independently verified runtime behavior.
 #### Validation Method
 
 Validate both native manifests and catalogs, host-aware skill contracts,
-installer syntax, deterministic adapters and the canonical specification pair.
+installer helper contracts, deterministic adapters and the canonical specification pair.
 
 #### Test Method
 
@@ -3093,7 +3092,7 @@ supported functionality and its current source layout.
 - AC-003: Actual pinned skills CLI discovery and copied installation for Codex and Claude run only in disposable locations and preserve required payloads and executable permissions. Missing resources, collisions or repeat-install divergence fail the check.
 - AC-004: Before editing each target, alignment captures its current working bytes and inventories actions, outputs, dependencies, metadata, hooks, authorization, state, idempotency and recovery. Compatibility changes preserve these contracts and use proportionate regression evidence.
 - AC-005: config-codex and config-claude retain their configured products. Implement and Agentic SDLC retain worker/commit ownership, native identity, continuation and recovery. Unsupported capabilities are disclosed without weaker substitutions.
-- AC-006: Format, host policy, installation, runtime and comparative quality have separate evidence. Hook/runtime setup stays with native plugins and the existing local installer.
+- AC-006: Format, host policy, installation, runtime and comparative quality have separate evidence. Hook/runtime setup stays with native plugins and the install-plugins native lifecycle helper.
 
 #### Negative Criteria
 
@@ -7429,8 +7428,9 @@ Do not infer whole-project delivery or unattended execution.
 #### User Story
 
 A laptop user can remove every SDLC skill and still use Implement for ordinary
-brownfield development in isolated Git worktrees with Codex or Claude while
-the human checkout remains available for independent edits and commits.
+brownfield development with its selected project isolated in Git worktrees,
+while authorized changes to other projects are immediately visible in the human
+checkout. Codex and Claude preserve concurrent human edits and commits.
 
 #### Acceptance Criteria
 
@@ -7440,12 +7440,15 @@ the human checkout remains available for independent edits and commits.
 - AC-002: Existing public session actions remain explicit-only instructions;
   they require no lifecycle stages, formal increment contracts or invented
   retry budgets. Respect explicit limits and preserve real failure evidence.
-- AC-003: Before repository writes, establish one owned persistent baseline
-  worktree/branch and a separate integration candidate. Keep the accepted
-  baseline clean and unchanged while a slice is developed and validated. Every
-  writing worker has a separate worktree and exact assignment commit/scope.
-  Keep the existing soft ceiling of eight executing workers and stricter actual
-  native/resource limits; the lead still consumes host capacity.
+- AC-003: Freeze the selected project from an explicit target folder, otherwise
+  the invocation working directory, and record its canonical repository-relative
+  scope and human outer checkout. Isolate writes inside that project in one clean
+  owned baseline and separate candidate/worker worktrees. Authorized writes
+  outside that project go directly to the corresponding paths in the current
+  human checkout, including sibling projects, skills, hooks and shared files.
+  A repository-root target isolates the whole repository. Changing command cwd
+  or following a symlink never silently changes the selected scope. Keep eight
+  executing workers as the soft ceiling and respect stricter actual limits.
 
 - AC-004: Installation, generic hooks, ordinary spec publication and default
   Implement verification operate with all sdlc-* source and installed folders
@@ -7461,34 +7464,36 @@ the human checkout remains available for independent edits and commits.
 - AC-008: Scoped installations preserve unrelated skills and hooks. Distinguish
   source checks, installation parity and actual fresh-session evidence.
 
-- AC-009: Preserve the human checkout, index, branch and unrelated work. A
-  dirty baseline does not require cleanup: capture only authorized working
-  inputs coherently, including deletions and untracked files, or report the
-  specific ambiguity. Later human edits and commits do not block owned work.
-- AC-010: Integrate each worker delta against its recorded starting snapshot
-  serially into the lead worktree. Detect conflicts and preserve prior lead
-  changes. Never silently copy a whole dirty worker tree over the lead.
-- AC-011: Long checks use immutable candidate inputs captured once from owned
-  work, with evidence bound to that candidate. Freeze only the candidate, not
-  the human checkout or all independent implementation.
-- AC-012: Accepted Implement authority includes local slice commits and
-  cleanup of its owned temporary trees/branches unless explicitly restricted.
-  Use the canonical commit owner and frozen scope. Promote only an exact
-  validated candidate into the Implement baseline. Human delivery requires its
-  recorded authority and fresh conflict checks; no push/PR/deployment is implied.
-  Ordinary-worktree scoped installation requires no archived engine.
+- AC-009: Preserve the human branch, index and unrelated work while making
+  authorized outside-project edits visible immediately. A dirty checkout does
+  not require cleanup. Capture only authorized selected-project inputs coherently,
+  including deletions and untracked files; later human work remains independent.
+  The routing rule adds no authority for unrelated projects or other repositories.
+- AC-010: Integrate each selected-project worker delta against its recorded
+  input serially into the lead worktree. Give outside-project workers disjoint
+  explicit ownership in the human checkout; serialize overlapping edits and
+  preserve concurrent changes. Never copy an entire dirty tree over either
+  destination or replay already-delivered outside-project files from a worktree.
+- AC-011: Bind long selected-project checks to immutable candidate inputs.
+  For outside-project changes, validate the actual human-checkout bytes and
+  recheck affected preimages when applying a prepared edit. Freeze neither the
+  whole human checkout nor unrelated implementation.
+- AC-012: Accepted Implement authority includes selected-project local slice
+  commits and exact owned-tree cleanup unless explicitly restricted. Use the
+  canonical commit owner and exact selected-project scope; outside-project
+  working changes are excluded from these commits and do not wait for them.
+  Human source edits do not stage, commit, switch branches, push or publish.
+  Existing separately authorized commit or delivery actions retain their owner.
 
-- AC-013: During active work, give concise progress at meaningful milestones,
-  every complete lead-accepted slice and on request, using the accepted scope
-  and its existing unit names or IDs. Name
-  the completion boundary; distinguish accepted work from partial work, observed
-  activity, blockers and next action. Small tasks need only a sentence; long
-  active work also gets a report about every 30 minutes since the last full
-  report, at normal execution opportunities. Shorter host updates stay separate.
-  Full reports also show currently executing delegated workers and the configured
-  soft ceiling, using one current status observation and the dispatch counting
-  rule. Exclude the lead and idle/completed handles; label unavailable, partial
-  or stale observations. Unused soft capacity is not guaranteed native capacity.
+- AC-013: Report about every 30 minutes of active work and at meaningful
+  milestones, on request and at handoff; surface blocking help promptly. Use
+  exactly seven concise fields: Done, Number of active workers, Issues at the
+  moment that is being resolved, Issues have been parked for your review later,
+  Current Task, Next Task and Any help from you needed. Done gives cumulative
+  accepted slices and progress since the last report. Count agents actually
+  implementing, including the lead when implementing; exclude read-only helpers.
+  Keep this report count separate from dispatch capacity. Shorter required host
+  updates remain separate; do not repeat full reports after minor checks.
 - AC-014: Reuse the existing private checkpoint and evidence. Establish a known
   count once, then apply accepted changes without duplicate counting. Preserve
   the scope basis, explain scope changes or reopened acceptance, and label stale
@@ -7496,24 +7501,24 @@ the human checkout remains available for independent edits and commits.
 - AC-015: Reporting adds no tracker, files, schema, script, hook, timer, service,
   mandatory percentage, ETA, historical audit or execution gate. Status stays
   read-only; missing counts do not delay useful authorized work.
-- AC-016: Prefix every implementation progress or status report, including brief
-  updates and completion/handoff, with the execution host's current local clock
-  time and time zone, including the UTC offset. Read the clock at report time;
-  do not infer it from the user's location or reuse an earlier report timestamp.
-  If unavailable, label the missing time or zone and continue. Help remains
+- AC-016: Prefix each full progress/status report with Report time and a fresh
+  reading of the user's laptop/workstation date, local time, time zone and UTC
+  offset. If that clock is unavailable, label the limitation; never substitute
+  a remote execution clock or reuse an earlier report timestamp. Help remains
   tool-free after the skill loads.
-- AC-017: Encountered skill, hook or helper defects and missing required steps
-  receive causal diagnosis through troubleshoot and source-first repair through
-  global-context-management. Repair in owned isolated worktrees, align changed
-  skills with align-skill, validate, install through the scoped owner, verify
-  activation and resume the original task. Preserve real denials, failed
-  evidence, budgets and consumer coordination; reuse existing task authority.
-- AC-018: Authorized human delivery reconciles the task delta against current
-  destination inputs in isolation, preserving unrelated project bytes and
-  staged/unstaged entries. Controlled scoped capture and delivery commits are
-  allowed within recorded authority; code editing stays in owned worktrees.
-  Fresh destination/ref/preimage checks reject drift; verified duplicate delivery
-  is a no-op. A dirty unrelated project never becomes implicit commit scope.
+- AC-017: Diagnose encountered skill, hook or helper defects through troubleshoot
+  and use global-context-management's source-first repair. Route the source by
+  the frozen project boundary: inside stays isolated; outside is edited directly
+  in the human checkout. Align, validate and install from the reviewed source
+  through the scoped installer, verify activation and resume. Preserve real
+  denials, failure evidence, budgets and shared-consumer coordination.
+- AC-018: Final selected-project delivery reconciles only its isolated task
+  delta into the current human checkout, preserving concurrent bytes and staging.
+  Reconcile already-owned outside-project worktree changes promptly into that
+  checkout without waiting for selected-project completion. Resolve overlaps
+  against their actual task input; preserve newer destination changes and treat
+  already-present results as no-ops. Do not replay outside-project deltas later
+  or silently expand an allowance to capture unrelated changes.
 
 - AC-019: Dispatch dependency-ready parallel work within the current slice,
   with existing capacity and ownership checks. At its boundary stop dispatch,
@@ -7531,7 +7536,7 @@ the human checkout remains available for independent edits and commits.
   One lead owns assignments; prevent duplicate active ownership and reconcile
   ambiguous launches before retrying. Missing dependencies or cycles hold the
   affected work while independent ready work in the same slice continues. No queue service,
-  database, new state schema or duplicate full-plan ledger is required. Missing
+  database, new queue schema or duplicate full-plan ledger is required. Missing
   checkpoint access does not block work or authorize a fallback queue file.
 
 - AC-021: Cleanup requires exact registered path/ref identity, ownership,
@@ -7552,9 +7557,31 @@ the human checkout remains available for independent edits and commits.
   exact baseline/candidate/delivery/cleanup identities, not a scheduler or
   duplicate lifecycle database. Status/help remain read-only.
 
+- AC-024: Explicit Implement start/continue on Codex arms a native dispatch
+  heartbeat every ten minutes by default; an explicitly requested integer
+  interval of one through sixty minutes is supported. At each delivered reminder
+  the lead reviews actual tasks, prerequisites, agents/jobs and resources, then
+  dispatches independent ready work within the existing eight executing-delegate
+  soft ceiling and stricter limits. The hook never launches workers or changes
+  authority. Delivery waits for a safe boundary during active work; idle turns
+  are not restarted. Progress reporting retains its separate cadence.
+- AC-025: Use one native one-shot asynchronous waiter per session, stable OS
+  locks, one pending generation/token and bounded re-notification. Keep protected
+  heartbeat bookkeeping beside existing session state without copying backlog,
+  prompts or credentials. Require native primary/session/origin binding and
+  reject genuine delegated callers. Timer expiry is distinct from delivery,
+  actual review and dispatch; none of those facts is inferred from another.
+- AC-026: Pause, cancel, checkpoint and completion invalidate heartbeat state.
+  Codex Interrupt, Stop, SessionEnd and startup/resume invalidate stale state
+  without waiting for the timer or ordinary state lock; compaction preserves it.
+  Stale context cannot authorize dispatch. Keep Claude heartbeat registration
+  inactive until an equivalent supported interruption boundary is selected and
+  observed. Install through the scoped owner and qualify at least one hour with
+  six real default-interval expirations, native deliveries and lead reviews.
+
 #### Negative Criteria
 
-- NC-001: No hidden SDLC adapter fallback, copied execution engine or scheduler.
+- NC-001: No hidden SDLC adapter fallback, copied execution engine or separate workflow scheduler.
 - NC-002: No weakened security controls or fabricated product acceptance.
 
 #### Validation Method
@@ -7733,7 +7760,9 @@ configured MCP tools or required recovery evidence.
 #### Acceptance Criteria
 
 - AC-001: Explicit invocation always reviews candidates and cleans proven safe
-  classes; 50 GB available is a warning, not an invocation or cleanup gate.
+  classes without routine confirmation; 50 GB available is a warning, not an
+  invocation or cleanup gate. Ask only when inspection cannot resolve a safety-critical
+  ambiguity necessary to fulfill the explicit request; otherwise hold and report.
 - AC-002: Help is tool-free and report-only performs no cleanup. Native Codex
   and Claude metadata disable implicit invocation.
 - AC-003: Cleanup ranks caches, unused Docker data and finished-work artifacts
@@ -7750,6 +7779,28 @@ configured MCP tools or required recovery evidence.
   their measurement covers the complete shared parent. Native managed objects
   retain their names or IDs separately from host storage paths; unknown paths
   are explicit rather than inferred. Public examples use synthetic paths.
+
+- AC-008: Distinguish immutable protected data subtrees/files from agent and state
+  container roots. Protect credentials, configuration, persistent application data
+  and runtime resources at default and selected locations while retaining eligible
+  exact completed-artifact cleanup beneath agent and state roots.
+- AC-009: Validate protected-path aliases and custom XDG/credential locations;
+  ambiguous paths hold mutation. Bind the complete protection context to prepared
+  snapshots and invalidate changed contexts before effects.
+- AC-010: Expose a private read-only native-cache path preflight that returns only
+  mechanical path preconditions, never deletion authority. Native cache checks
+  cannot bypass persistent-data overlaps or weaken raw Library protection.
+- AC-011: New package-cache cleanup is limited to proven unused entries with a
+  frozen native match set, reproducibility, offline-use and quiescence evidence.
+  Broad pip/Go purges, Homebrew installed-version removal, browser profile deletion,
+  model weights and development environments are not automatic cleanup.
+- AC-012: System APT, temporary-file and journal maintenance remains read-only
+  inspection and administrator guidance. Detect installed capabilities, including
+  Ubuntu 24.04's lack of systemd-tmpfiles dry-run before systemd 256.
+- AC-013: Age is a review hint, not safety evidence. Preserve unique diagnostic
+  logs and recovery evidence; report holds without routine disposition questions.
+- AC-014: Verify protections with disposable fixtures on macOS and Ubuntu 24.04;
+  distinguish static, native filesystem, install and model-output evidence.
 
 #### Negative Criteria
 
@@ -7773,6 +7824,154 @@ Keep static, installation, native trigger and comparative quality evidence separ
 unavailable native evidence is not a pass. Never test deletion on real user data.
 
 <!-- /REQUIREMENT: REQ-103 -->
+
+<!-- REQUIREMENT: REQ-104 status=active priority=P0 type=feature -->
+### REQ-104: Native plugin lifecycle from local and remote marketplaces
+
+#### User Story
+
+Users need one install-plugins skill to install, update, inspect and remove
+Codex and Claude plugins, including packaged skills, hooks and MCP definitions.
+
+#### Acceptance Criteria
+
+- AC-001: --local resolves the selected or current Git root and installs every
+  installable declared plugin, including working-tree source changes. Resolve
+  the caller directory independently of the installed helper location; local
+  selects the source repository, while installation remains user-level.
+- AC-002: --remote accepts Git sources and optional refs, requiring named plugins
+  or explicit --all. The selected host defaults to the executing agent.
+- AC-003: Native managers own plugin files and registrations. Source hook templates
+  and reviewed classifications generate complete host-specific hook declarations.
+- AC-004: Preserve Codex heartbeat async timing and lifecycle cleanup; report its
+  unsupported Claude capability explicitly. Exactly one completion arbiter remains.
+- AC-005: Shared runtime owners resolve a verified native plugin installation,
+  rejecting copied-path, forged, disabled, unsafe and ambiguous installations.
+- AC-006: Automatic migration preserves owned copied files in private backups,
+  checks quiescence and preimages, removes only exact owned registrations and
+  retains unrelated configuration and all workflow state.
+- AC-007: Repeated installation is idempotent. Update/remove use native operations;
+  removal retains persistent data and never changes unselected plugin scope.
+- AC-008: Report installation, hook trust, MCP authentication, reload and observed
+  activation independently. Missing runtime evidence is never reported as passing.
+- AC-009: Clean bootstrap uses native commands; existing installs can run the same
+  self-contained helper from source. Remove the old shell entrypoint and its
+  active callers without compatibility aliases after replacement qualification.
+  Document exact local and remote commands for both hosts, prerequisites,
+  source-name collisions, and the skills-only limits of npx skills.
+- AC-010: Quiescence refusals expose bounded numeric process IDs and fixed match
+  reasons without process arguments. Preserve the conservative migration gate.
+  Local refusals provide a shell-quoted external-terminal command bound to the
+  selected checkout and host homes when its source helper is available safely;
+  otherwise explain why a command cannot be provided. Never point to a temporary
+  snapshot or silently change a remote request to local. Session termination
+  requires the explicit local Codex force mode below.
+- AC-011: --force is valid only with --local and explicit --agent codex, from
+  an external terminal. Before shutdown, validate source packages, migration
+  ownership, copied/native conflicts and marketplace identity, and refuse pending
+  recovery. Stop the selected managed daemon through its native command; then
+  terminate only the current user's identified Codex processes and their proven
+  child jobs, including sessions in other repositories. Recheck identities before
+  TERM and bounded KILL escalation. Protect installer ancestors, unrelated
+  processes and other users. Recheck ordinary quiescence and preflight before
+  installation; new or ambiguous blockers still refuse. Force alone never trusts
+  hooks or restarts sessions. Report shutdown separately from installation and warn that
+  force interrupts active work. Default behavior remains non-terminating.
+
+- AC-012: --trust-and-enable-hooks is explicit consent for the selected plugins'
+  installed hook contents during default/local/remote installation or update.
+  Reject it with check/remove before effects. Run it after verified installation,
+  including unchanged packages. Omission preserves native review behavior.
+- AC-013: Use supported native inventory and configuration controls, preserving
+  unrelated hooks, global disabling and managed policy. Bind consent to selected
+  host/home, plugin identities and verified contents; reject drift or incomplete
+  inventory. Native hashes are never synthesized and trust is never bypassed.
+- AC-014: Report installation, hook trust/enablement, reload and actual execution
+  independently. A requested hook step that is blocked, unsupported or unverified
+  returns nonzero without rolling back successful installation. Retain proven
+  partial outcomes. Claude reports its native plugin enablement and policy limits
+  without claiming Codex-style per-hook trust. A continuation never silently
+  carries historical consent to changed source contents.
+
+#### Negative Criteria
+
+- NC-001: No duplicate global hook registration, hook trust without explicit
+  scoped consent, credential publication, ambient source fallback or deletion of
+  unrelated configuration.
+- NC-002: No invented MCP services, cross-host state transfer or Claude heartbeat
+  parity claim. Inspection/help do not mutate or grant installation authority.
+
+#### Validation Method
+
+Validate both manifests, source classification coverage, skill metadata and
+canonical installed-owner checks against current host documentation.
+
+#### Test Method
+
+Use disposable native homes, local/Git fixtures, failure injection and sentinel
+preservation. Cover source changes, ownership, rollback, hook semantics and MCPs.
+
+#### Evaluation Method
+
+Separate static, installation, authenticated fresh-session and output-quality
+proof. Test the new skill independently; unavailable lanes remain explicit.
+
+<!-- /REQUIREMENT: REQ-104 -->
+
+
+<!-- REQUIREMENT: REQ-105 status=satisfied priority=P1 type=feature -->
+### REQ-105: Repeatable repository plugin preparation and discovery aliases
+
+#### User Story
+
+Skill maintainers need repository-wide alignment to prepare native packaging
+and the installed installer to consume another repository without a copied helper.
+
+#### Acceptance Criteria
+
+- AC-001: Writable repository-wide align-skill prepares missing Codex and Claude
+  marketplace and plugin metadata, defaulting to one plugin per repository.
+  Single-skill, restricted, remote and report-only scope never widens its writes.
+- AC-002: Preserve existing package boundaries, identities, versions, custom
+  metadata, hooks, MCP declarations and invocation policy. Standard new packages
+  use portable skills/ layout; propose exact moves before restructuring others.
+- AC-003: Preparation is deterministic and repeat runs change no bytes. Missing
+  owner information and ambiguous/conflicting metadata require resolution;
+  concurrent edits cannot be overwritten. Preparation never installs or activates.
+- AC-004: Local installation and registered-local updates accept only validated
+  contained discovery aliases beneath .agents/skills and .claude/skills. Required
+  components cannot depend on aliases. Other unsafe links and special files fail.
+- AC-005: Source integrity includes alias targets, while installed payload parity
+  follows the host's verified layout. Migration/backup fingerprints remain strict;
+  concurrent retargeting fails. Remote and force authority do not broaden.
+- AC-006: Document globally installed skill invocation separately from the
+  repository-specific bootstrap helper. Missing packaging points to align-skill.
+- AC-007: With no action selected, the skill and helper default to local
+  installation from the caller's current Git root on the executing host. Explicit
+  actions remain authoritative; remote-only flags and force prerequisites remain
+  strict, and non-repository callers fail without a source fallback.
+
+#### Negative Criteria
+
+- NC-001: No automatic skill relocation, compatibility wrappers, invented owner
+  or license, implicit installation, hook trust or MCP execution.
+- NC-002: No blanket symlink exclusion, skipped required resources or destructive
+  repair of unrelated metadata and working-tree changes.
+
+#### Validation Method
+
+Validate generated manifests, changed skills, docs and the canonical pair.
+
+#### Test Method
+
+Use synthetic LinkedIn-layout and raw-skill repositories, disposable host homes,
+unsafe-path negatives, concurrency injection, repair and byte-identical reruns.
+
+#### Evaluation Method
+
+Separate deterministic, native installation, triggering and quality evidence.
+
+<!-- /REQUIREMENT: REQ-105 -->
 
 <!-- maintain-project-specs:requirements:end -->
 <!-- markdownlint-enable MD001 MD024 -->

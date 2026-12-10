@@ -32,6 +32,10 @@ from .runtime_config import to_plain_data
 from .sdk_auth import init_nebius_sdk
 
 
+class _ReadFailed(RuntimeError):
+    """One provider read failed; the caller decides whether to try again."""
+
+
 def infrastructure_component(config: Any, target_ref: str) -> Mapping[str, Any] | None:
     """Classify desired work, never endpoint reachability or a failed kubectl call."""
     payload = to_plain_data(config)
@@ -282,12 +286,22 @@ def wait_infrastructure_ready(
             try:
                 return method(value, timeout=min(30, remaining)).wait()
             except Exception:
-                raise RuntimeError(
+                raise _ReadFailed(
                     "MK8s infrastructure API read failed; readiness unverified"
                 ) from None
 
+        failed_reads = 0
         while True:
-            cluster = request(clusters.get, GetClusterRequest(id=cluster_id))
+            try:
+                cluster = request(clusters.get, GetClusterRequest(id=cluster_id))
+            except _ReadFailed:
+                # One failed read is not a verdict while the deadline allows another.
+                failed_reads += 1
+                if failed_reads > 5 or deadline - time.monotonic() <= poll_interval:
+                    raise
+                time.sleep(poll_interval)
+                continue
+            failed_reads = 0
             groups: list[Any] = []
             token = ""
             seen: set[str] = set()

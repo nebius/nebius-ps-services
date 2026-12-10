@@ -173,13 +173,37 @@ def child_verdict(script: str, output: str) -> dict:
     return {"status": "PASS"}
 
 
+def outputs_base(context: str) -> str:
+    """Return where the native wrapper of this context sends runner output.
+
+    Soperator 5 moved the outputs to a node-local subdirectory; the mounted
+    wrapper is the one that tells the native runner where to write.
+    """
+    try:
+        with open(f"/opt/slurm_scripts/{context}.sh", encoding="utf-8") as stream:
+            wrapper = stream.read()
+    except FileNotFoundError:
+        wrapper = ""
+    declared = set(
+        re.findall(r'(?m)^\s*export CHECKS_OUTPUTS_BASE_DIR="([^"\n]*)"\s*$', wrapper)
+    ) or {"/opt/soperator-outputs"}
+    if len(declared) != 1 or not declared <= {
+        "/opt/soperator-outputs",
+        "/opt/soperator-outputs/local",
+    }:
+        raise RuntimeError("native passive output directory differs from reviewed contract")
+    return declared.pop()
+
+
 def log_snapshot(context: str, worker: str, name: str = "check_runner") -> tuple[dict, str]:
     if any(
         not re.fullmatch(r"[A-Za-z0-9_.-]+", value) or value in {".", ".."}
         for value in (context, worker, name)
     ):
         raise RuntimeError("invalid native passive log identity")
-    path = Path("/mnt/jail/opt/soperator-outputs/slurm_scripts") / f"{worker}.{name}.{context}.out"
+    path = Path("/mnt/jail" + outputs_base(context) + "/slurm_scripts") / (
+        f"{worker}.{name}.{context}.out"
+    )
     limit = 2 * 1024 * 1024
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -301,7 +325,7 @@ def probe(expected: dict, mode: str) -> dict:
         SLURMD_NODENAME=worker,
         CHECKS_CONTEXT=context,
         CHECKS_CONFIG=str(base / "checks.json"),
-        CHECKS_OUTPUTS_BASE_DIR="/opt/soperator-outputs",
+        CHECKS_OUTPUTS_BASE_DIR=outputs_base(context),
         CHECKS_RUNNER_OUTPUT="/dev/stdout",
     )
     if context != "hc_program":
@@ -321,13 +345,20 @@ def probe(expected: dict, mode: str) -> dict:
     logging.disable(logging.CRITICAL)
     runner = runpy.run_path(str(base / "check_runner.py"), run_name="cxcli_native_observer")
     native_node = runner["get_node_info"]()
+    # The Soperator 5 runner no longer reads the reservation or the memory size
+    # from Slurm and takes its platform tags from node metadata at import.
     if (
         sorted(native_node.state_flags) != sorted(facts["state"])
-        or native_node.reservation != facts["reservation"]
-        or native_node.real_memory_bytes != facts["realMemory"] * 1024 * 1024
+        or getattr(native_node, "reservation", facts["reservation"]) != facts["reservation"]
+        or getattr(native_node, "real_memory_bytes", facts["realMemory"] * 1024 * 1024)
+        != facts["realMemory"] * 1024 * 1024
     ):
         raise RuntimeError("native passive applicability lost its node facts")
-    tags = runner["get_platform_tags"]()
+    tags = (
+        runner["get_platform_tags"]()
+        if "get_platform_tags" in runner
+        else list(runner["CHECKS_PLATFORM_TAGS"])
+    )
     if (
         expected["resources"]["gpus"] and str(expected["resources"]["gpus"]) + "xGPU" not in tags
     ) or (not expected["resources"]["gpus"] and tags != ["CPU"]):

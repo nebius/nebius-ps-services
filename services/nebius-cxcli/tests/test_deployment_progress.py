@@ -193,6 +193,8 @@ def test_final_observation_checks_graph_once_and_preserves_remaining_gates(
 
     def graph(paths, **kwargs):
         assert paths == runner.paths
+        # The wait reports what is still pending instead of waiting silently.
+        assert callable(kwargs.pop("emit"))
         assert kwargs == {"extra_env": env, "readiness_policy": policy}
         return check("graph", None)
 

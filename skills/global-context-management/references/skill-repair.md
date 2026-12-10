@@ -2,7 +2,7 @@
 
 Read before repairing an encountered repository-owned skill, hook or helper.
 Global-context-management owns this procedure. The target skill owns its source;
-align-skill owns skill quality, the existing installer owns synchronization, and
+align-skill owns skill quality, install-plugins owns native package lifecycle, and
 native setup owners own global instructions and hook registration/trust.
 
 ## Classify the Finding
@@ -42,18 +42,20 @@ or invocation policy. Unknown causes use the existing troubleshooting owner.
 
 ## Installation and Activation
 
-Inspect the existing installer's exact effects. A selected skill can carry hooks
-or cause shared-runtime updates. Workflow repairs use registered source checkouts
-and immutable per-run bundles, then explicitly adopt the reviewed version at
-quiescence. Other runs retain their pinned bundles. Setup-owned global installation
-remains separate: in-place copying is not atomic, so quiesce its affected consumers
-and defer when their boundary cannot be established. Frozen workflow
-revisions and worker/coordinator ownership retain their existing rules.
+Inspect the native installer's exact effects. A skill repair can affect sibling
+hooks and shared runtime within the same plugin. Use `install-plugins --local`
+for the current checkout, or its explicit remote selection. The package is the
+installation unit; preserve unrelated plugins. Native managers own caches and
+registrations. Do not copy files directly into an installed cache or restore an
+obsolete copied-skill route. Verify authenticated installation ownership, source
+parity and the selected host. Legacy copies require the helper's provenance and
+quiescence checks before migration. Global instruction patches remain setup-owned.
 
-Use the repository's supported scoped installer. Verify authenticated repository identity, skill scope and registered repair ownership,
-destination provenance, bytes and executable modes. Do not adopt unmanaged
-destinations, edit only installed copies, refresh the whole catalog, or silently
-replace a native plugin cache. Global instruction patches remain setup-owned.
+Retained workflow repairs still use reviewed immutable per-run bundles through
+`worktree/scripts/workflow_runtime_install.py`, then adopt at quiescence. Other
+runs keep their pinned revisions; global installation does not alter that
+workflow ownership. Coordinate affected consumers before native reload and
+retain the checkpoint when activation requires a fresh session.
 
 | Changed surface | Required evidence before relying on the correction |
 | --- | --- |
@@ -114,12 +116,17 @@ Sources: [Codex skills](https://learn.chatgpt.com/docs/build-skills),
 ## Workflow-owned source and runtime versions
 
 For an already-retained registered workflow binding, preserve its required
-support repair ownership before editing source. Ordinary Implement repairs use
-the owned isolated lead worktree and scoped installer; the human checkout stays
-available and no historical runtime is created. Seal only exact reviewed file
-claims at its retained revision.
-The supported installer builds an immutable run bundle; ordinary repairs cannot
-overwrite global helpers used by other sessions. Adopt at quiescence after tests
-and compatibility review, retaining previous versions, pause and all evidence.
+support repair ownership before editing source. Seal only exact reviewed file
+claims at its retained revision. Its supported installer builds an immutable run
+bundle; registered repairs cannot overwrite shared global helpers. Adopt at
+quiescence after tests and compatibility review, retaining previous versions,
+pause and all evidence.
+
+Ordinary Implement follows its frozen selected-project boundary: repair source
+inside that project in the owned lead worktree, and authorized source outside
+it directly in the current human checkout. Preserve concurrent edits and index;
+do not wait for application completion to expose a sibling-project repair.
+Validate and use the scoped installer from that source, coordinating affected
+shared-runtime consumers. No historical workflow runtime is created.
 Bootstrap hook installation and native reload/trust remain setup-owned and need
 separate activation proof. See the shared Worktree automatic-projects contract.

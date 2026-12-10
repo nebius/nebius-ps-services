@@ -121,6 +121,7 @@ _load_skill_support('sdlc-hook-state', __file__, 'worktree/assets/hooks/pre_tool
 
 from lib.sdlc_policy import (  # noqa: E402 — verified bootstrap precedes runtime imports
     allow,
+    checkpoint_write_targets,
     secret_finding,
     dangerous_shell_reason,
     deny,
@@ -233,7 +234,7 @@ def _local_shell_reason(
                 else:
                     break
             if tail and tail[0] in {",", "(", ")", "]"}:
-                return "Inline Git invocation cannot be classified; use a direct literal inspection command."
+                return "Ambiguous inline Git reference; use a direct literal inspection command."
             if tail and tail[0] not in git_reads:
                 if not primary_lead:
                     return "Local workflow Git mutations and publication belong to the runner."
@@ -379,7 +380,7 @@ def _local_review_shell_reason(context: LocalContext, command: str, cwd: Path) -
             arguments = arguments[2:]
         paths = arguments[1:] if arguments[:1] == ["--"] else arguments
         projection = (1, count, executable == "tail")
-    elif executable == "sed":
+    elif executable == "sed" or (executable == "/usr/bin/sed" and _heartbeat_literal_inspection(command, words)):
         if len(arguments) != 3 or arguments[0] != "-n":
             return denied
         match = re.fullmatch(r"([1-9][0-9]{0,5})(?:,([1-9][0-9]{0,5}))?p", arguments[1])
@@ -475,22 +476,103 @@ def _commit_record_write_reason(command, cwd):
     return None
 
 
+def _checkpoint_invocation_projection(payload, command, cwd):
+    """Exclude proven checkpoint data from helper guards, not from safety checks."""
+    if not ("implement_dispatch_heartbeat" in command
+            or ("implement-" in command and "commit_transaction" in command)):
+        return command, ()
+    if (any(payload.get(key) for key in ("agent_id", "is_subagent", "subagent_id", "parent_thread_id", "parent_session_id"))
+            or str(payload.get("agent_type") or "root").lower() not in {"root", "primary"}
+            or str(payload.get("role") or "root").lower() not in {"root", "primary"}):
+        return command, ()
+    try:
+        # Trust the interpreter already running this verified hook, not a PATH
+        # name or another executable with a Python-looking basename. /bin/cat
+        # is the fixed OS binary; neither command needs shell alias resolution.
+        python = Path(sys.executable).resolve(strict=True)
+        for executable, owners in ((python, {0, os.getuid()}), (Path("/bin/cat"), {0})):
+            info = executable.stat()
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid not in owners
+                    or info.st_mode & 0o022 or not info.st_mode & 0o111):
+                return command, ()
+        targets = checkpoint_write_targets(command, python_executable=str(python))
+    except (OSError, ValueError):
+        return command, ()
+    if targets is None:
+        return command, ()
+    from agent_runtime import native_session_id
+    if native_session_id() and native_session_id() != payload.get("session_id"):
+        return command, ()
+    try:
+        support = _load_skill_support(
+            'global-context', __file__, 'worktree/assets/hooks/pre_tool_use_sdlc_policy.py',
+        )
+        state = support["global_context_state"]
+        # These owner functions derive a path only. Never prepare/create/chmod
+        # state from PreToolUse, or take a target from the command as authority.
+        expected = state.state_file_for_payload(state.resolve_root(str(cwd)), payload)
+        if expected is None or targets != (str(expected),) or expected.resolve() != expected:
+            return command, ()
+        info = expected.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                or info.st_nlink != 1 or info.st_mode & 0o077):
+            return command, ()
+        return "checkpoint-data", (expected,)
+    except (OSError, ValueError, ImportError):
+        return command, ()
+
+
+def _implement_literal_search(command):
+    """Recognize one bounded system grep; quoted names are data, not calls.
+
+    This only excludes a proven inspection from the invocation guard. The
+    original command still traverses scope, secret and dangerous-shell checks.
+    """
+    if len(command) > 8192:
+        return False
+    match = re.fullmatch(
+        r"/usr/bin/grep -n -m ([1-9][0-9]{0,2}) -E '[^'\r\n\0]*' -- '([^'\r\n\0]+)'",
+        command,
+    )
+    if match is None or int(match[1]) > 200:
+        return False
+    try:
+        executable = Path("/usr/bin/grep").resolve(strict=True)
+        info = executable.stat()
+        target = Path(match[2])
+        source = target.lstat()
+        return (
+            stat.S_ISREG(info.st_mode) and info.st_uid == 0
+            and not info.st_mode & 0o022 and bool(info.st_mode & 0o111)
+            and target.is_absolute() and target.resolve(strict=True) == target
+            and stat.S_ISREG(source.st_mode) and source.st_size <= 1024 * 1024
+        )
+    except (OSError, ValueError):
+        return False
+
+
 def _implement_command_reason(payload, command, cwd):
     """Classify only the private native Implement commit facade, not arbitrary Python."""
     if "implement-" not in command or "commit_transaction" not in command:
+        return None
+    if _implement_literal_search(command):
         return None
     from agent_runtime import installed_skills_dir, native_session_id
     try:
         words = shlex.split(command)
     except ValueError:
         return "Implement transaction commands must be direct and unambiguous."
-    expected = installed_skills_dir() / "commit/scripts/commit_transaction.py"
-    if (payload.get("is_subagent") or str(payload.get("agent_type") or "root").lower() not in {"root", "primary"}
-            or any(token in command for token in (";", "|", "&", "\n", "`", "$", ">", "<"))):
+    try:
+        expected = installed_skills_dir() / "commit/scripts/commit_transaction.py"
+    except (OSError, ValueError, KeyError, TypeError):
+        return "Use the complete canonical installed Implement commit owner directly."
+    if (payload.get("is_subagent") or str(payload.get("agent_type") or "root").lower() not in {"root", "primary"}):
         return "Only the native primary lead may invoke a direct Implement transaction."
+    if any(token in command for token in (";", "|", "&", "\n", "`", "$", ">", "<")):
+        return "Implement transaction commands must be direct and unambiguous."
     if len(words) > 1 and words[1] == "-B":
         words = [words[0], *words[2:]]
-    actions = {"implement-" + name for name in ("begin", "resume", "register", "merge", "prepare", "execute", "status", "close")}
+    actions = {"implement-" + name for name in ("begin", "allocate", "resume", "register", "merge", "prepare", "execute", "status", "close")}
     if (len(words) < 3 or re.fullmatch(r"python(?:[0-9]+(?:\.[0-9]+)*)?", Path(words[0]).name) is None
             or words[1] != str(expected) or words[2] not in actions or not expected.is_file()
             or expected.is_symlink() or not (expected.parent / "implement_local.py").is_file()):
@@ -513,8 +595,222 @@ def _implement_command_reason(payload, command, cwd):
     return None
 
 
+def _heartbeat_literal_inspection(command, words):
+    """Recognize a literal sed projection, without granting workflow access."""
+    if (len(words) != 4 or words[0] != "/usr/bin/sed" or words[1] != "-n"
+            or any(char in command for char in "$`;|&<>()\n\r\0")
+            or words[3].startswith("-") or any(char in words[3] for char in "*?[]{}")):
+        return False
+    match = re.fullmatch(r"([1-9][0-9]{0,5})(?:,([1-9][0-9]{0,5}))?p", words[2])
+    if match is None or not int(match[1]) <= int(match[2] or match[1]) < int(match[1]) + 200:
+        return False
+    try:
+        expected = Path("/usr/bin/sed").resolve(strict=True)
+        info = expected.stat()
+        return (stat.S_ISREG(info.st_mode) and info.st_uid == 0
+                and not info.st_mode & 0o022 and bool(info.st_mode & 0o111))
+    except (OSError, ValueError):
+        return False
+
+
+def _heartbeat_source_removal(payload, command, words, cwd):
+    """Classify exact source-file operands after the native-primary guard.
+
+    This proves no helper invocation, not cleanup authority or preservation.
+    The original command must still traverse every downstream mutation guard.
+    """
+    if (not 3 <= len(words) <= 18 or words[0] != "/bin/rm" or words[1] != "--"
+            or len(command.encode("utf-8")) > 65536
+            or any(char in command for char in "$`;|&<>()\n\r\0")
+            or len(set(words[2:])) != len(words[2:])):
+        return False
+    from agent_runtime import agent_home, agent_name, installed_skills_dir, native_session_id
+    from lib.sdlc_state import git_common_dir, resolve_project_root, run_git
+    session = payload.get("session_id")
+    if (not isinstance(session, str) or re.fullmatch(r"[A-Za-z0-9._-]{1,80}", session) is None
+            or session in {".", ".."} or (native_session_id() and native_session_id() != session)
+            or not isinstance(payload.get("cwd"), str) or not Path(payload["cwd"]).is_absolute()):
+        return False
+    try:
+        expected = Path("/bin/rm").resolve(strict=True)
+        info = expected.stat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0
+                or info.st_mode & 0o022 or not info.st_mode & 0o111):
+            return False
+        protected = tuple(agent_home(host).resolve() for host in ("codex", "claude"))
+        protected += ((Path.home() / ".agents/skills").resolve(),)
+        for host in ("codex", "claude"):
+            try:
+                protected += (installed_skills_dir(host).resolve(),)
+            except (OSError, ValueError):
+                if host == agent_name():
+                    return False
+        common = git_common_dir(cwd)
+        if common is None:
+            return False
+        # A copied .git pointer can report the right common directory and a
+        # different toplevel. Require the actual canonical registration too.
+        inventory = run_git(cwd, ["worktree", "list", "--porcelain", "-z"])
+        if not inventory.endswith("\0\0") or len(inventory.encode("utf-8")) > 65536:
+            return False
+        records = inventory[:-2].split("\0\0")
+        if not 1 <= len(records) <= 256:
+            return False
+        registered, seen = set(), set()
+        for record in records:
+            fields = [field.partition(" ") for field in record.split("\0")]
+            labels = [field[0] for field in fields]
+            if (not fields or labels[0] != "worktree" or len(set(labels)) != len(labels)
+                    or set(labels) - {"worktree", "HEAD", "branch", "detached", "bare", "locked", "prunable"}):
+                return False
+            spelling = fields[0][2]
+            root = Path(spelling)
+            if (not root.is_absolute() or str(root) != spelling or root.resolve() != root or root in seen):
+                return False
+            seen.add(root)
+            if not {"bare", "prunable"}.intersection(labels):
+                registered.add(root)
+        if resolve_project_root(cwd) not in registered:
+            return False
+        roots, common_dirs = {}, {}
+        for argument in words[2:]:
+            path = Path(argument)
+            if (not path.is_absolute() or str(path) != argument or path.resolve(strict=True) != path
+                    or any(char in argument for char in "*?[]{}")
+                    or any(part.casefold() == ".git" for part in path.parts)
+                    or any(path.is_relative_to(root) for root in protected)):
+                return False
+            info = path.lstat()
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                    or info.st_nlink != 1 or info.st_mode & 0o022):
+                return False
+            if path.parent not in roots:
+                roots[path.parent] = resolve_project_root(path.parent)
+            root = roots[path.parent]
+            if root not in registered or not path.is_relative_to(root / "skills/implement"):
+                return False
+            if root not in common_dirs:
+                common_dirs[root] = git_common_dir(root)
+            if common_dirs[root] != common:
+                return False
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def _implement_heartbeat_reason(payload, command, cwd):
+    """Admit only the installed primary-session heartbeat's closed CLI surface."""
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return ("Implement heartbeat commands must be direct and unambiguous."
+                if "implement_dispatch_heartbeat" in command else None)
+    if "implement_dispatch_heartbeat" not in command and not any("implement_dispatch_heartbeat" in word for word in words):
+        return None
+    if _heartbeat_literal_inspection(command, words):
+        return None
+    from agent_runtime import installed_skills_dir, agent_name, native_session_id
+    if (agent_name() != "codex" or os.environ.get("SKILLS_AGENT", "codex") != "codex"
+            or any(payload.get(key) for key in ("agent_id", "is_subagent", "subagent_id", "parent_thread_id", "parent_session_id"))
+            or str(payload.get("agent_type") or "root").lower() not in {"root", "primary"}
+            or str(payload.get("role") or "root").lower() not in {"root", "primary"}):
+        return "Only the native Codex primary may invoke the direct Implement heartbeat."
+    if any(char in command for char in (";", "|", "&", "\n", "`", "$", ">", "<")):
+        return "Implement heartbeat commands must be direct and unambiguous."
+    if _heartbeat_source_removal(payload, command, words, cwd):
+        return None
+    if len(words) > 1 and words[1] == "-B":
+        words = [words[0], *words[2:]]
+    try:
+        expected = installed_skills_dir("codex") / "implement/assets/hooks/implement_dispatch_heartbeat.py"
+    except (OSError, ValueError, KeyError, TypeError):
+        return "Use the authenticated native plugin heartbeat owner directly."
+    try:
+        info = expected.lstat()
+        safe_entry = (stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid()
+                      and info.st_nlink == 1 and not info.st_mode & 0o022
+                      and expected.resolve(strict=True) == expected)
+    except OSError:
+        safe_entry = False
+    if (len(words) < 3 or not safe_entry or words[1] != str(expected)
+            or re.fullmatch(r"python(?:[0-9]+(?:\.[0-9]+)*)?", Path(words[0]).name) is None):
+        return "Use the canonical installed Implement heartbeat helper directly."
+    try:
+        import shutil
+        # Use the same trusted interpreter identity and ownership boundary as
+        # checkpoint data projection. A Python-looking basename is not proof:
+        # an absolute wrapper or a PATH shadow must never receive this route.
+        python = Path(sys.executable).resolve(strict=True)
+        info = python.stat()
+        selected = (words[0] if Path(words[0]).is_absolute()
+                    else shutil.which(words[0]) if Path(words[0]).name == words[0] else None)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid not in {0, os.getuid()}
+                or info.st_mode & 0o022 or not info.st_mode & 0o111
+                or not selected or not Path(selected).is_absolute()
+                or Path(selected).resolve(strict=True) != python):
+            return "Implement heartbeat requires the verified native hook interpreter."
+    except (OSError, ValueError):
+        return "Implement heartbeat interpreter could not be verified."
+    required = {
+        "status": set(),
+        "start": {"--expected-epoch", "--expected-generation"},
+        "review-ack": {"--generation", "--token", "--outcome"},
+        "stop": {"--generation"},
+    }
+    if len(words) < 7 or words[2] != "--origin-root" or words[4] != "--session-id":
+        return "Implement heartbeat requires origin and session options before its action."
+    action = words[6]
+    if action not in required:
+        return "Unsupported Implement heartbeat action."
+    needed = required[action] | {"--origin-root", "--session-id"}
+    permitted = needed | ({"--interval-minutes"} if action == "start" else set())
+    options = {}
+    arguments = words[2:6] + words[7:]
+    if len(arguments) % 2:
+        return "Implement heartbeat requires closed, paired options."
+    for name, value in zip(arguments[::2], arguments[1::2]):
+        if name not in permitted or name in options or not value or value.startswith("--"):
+            return "Implement heartbeat options are unknown, duplicated or malformed."
+        options[name] = value
+    if not needed.issubset(options):
+        return "Implement heartbeat requires its exact identity and action selectors."
+    for name in ("--expected-epoch", "--expected-generation", "--generation", "--token"):
+        if name in options and not (name.startswith("--expected-") and options[name] == "absent"):
+            if re.fullmatch(r"[0-9a-f]{32}", options[name]) is None:
+                return "Implement heartbeat generation and token selectors are invalid."
+    if "--outcome" in options and options["--outcome"] not in {"dispatched", "none"}:
+        return "Implement heartbeat review outcome must be dispatched or none."
+    interval = options.get("--interval-minutes")
+    if interval is not None and (re.fullmatch(r"[1-9][0-9]?", interval) is None or int(interval) > 60):
+        return "Implement heartbeat interval must be an integer from 1 through 60 minutes."
+    session = options["--session-id"]
+    if (re.fullmatch(r"[A-Za-z0-9._-]{1,80}", session) is None or session in {".", ".."}
+            or session != payload.get("session_id") or (native_session_id() and session != native_session_id())):
+        return "Implement heartbeat session must match the native payload and environment."
+    try:
+        support = _load_skill_support(
+            'global-context', __file__, 'worktree/assets/hooks/pre_tool_use_sdlc_policy.py',
+        )
+        state = support["global_context_state"]
+        origin = Path(options["--origin-root"])
+        tool_input = payload.get("tool_input")
+        tool_input = tool_input if isinstance(tool_input, dict) else {}
+        execution = tool_input.get("workdir", tool_input.get("cwd", str(cwd)))
+        if (not isinstance(payload.get("cwd"), str) or not payload["cwd"]
+                or not isinstance(execution, str) or not execution
+                or not origin.is_absolute() or origin.resolve(strict=True) != origin
+                or not origin.is_dir()
+                or Path(state.resolve_root(str(cwd))).resolve() != origin
+                or Path(state.resolve_root(str(resolve_path(execution, cwd)))).resolve() != origin):
+            return "Implement heartbeat origin must match the original native workspace."
+    except (OSError, ValueError, ImportError):
+        return "Implement heartbeat origin could not be verified."
+    return None
+
+
 def _evaluate_local(payload: dict[str, Any], context: LocalContext, cwd: Path,
-                    tool_name: str, tool_input: Any, command: str) -> dict[str, Any]:
+                    tool_name: str, tool_input: Any, command: str,
+                    invocation_command: str | None = None) -> dict[str, Any]:
     """No legacy discovery, phase routing, owner subprocess or history logging."""
     primary_lead = (context.role == "root" and context.quiescent and not payload.get("is_subagent")
                     and str(payload.get("agent_type") or "root").lower() in {"root", "primary"})
@@ -555,7 +851,8 @@ def _evaluate_local(payload: dict[str, Any], context: LocalContext, cwd: Path,
             return deny("Local workers cannot start workflows or publish independently.")
         return allow()
     if tool_name == "Bash":
-        if "commit_transaction" in command and "implement-" in command and not primary_lead:
+        invocation = command if invocation_command is None else invocation_command
+        if "commit_transaction" in invocation and "implement-" in invocation and not primary_lead:
             return deny("Implement commits belong to the quiescent native primary lead.")
         reason = _local_shell_reason(context, command, cwd, primary_lead=primary_lead)
         if reason:
@@ -623,20 +920,35 @@ def evaluate(payload: dict[str, Any]) -> dict[str, Any]:
         if any(path.is_relative_to(protected) or path.resolve().is_relative_to(protected) for path in targets):
             return deny("Commit control records are writable only by their canonical transaction owner.")
 
+    invocation_command, checkpoint_targets = command, ()
     if tool_name == "Bash":
         reason = _commit_record_write_reason(command, cwd)
         if reason:
             return deny(reason)
-        reason = _implement_command_reason(payload, command, cwd)
+        invocation_command, checkpoint_targets = _checkpoint_invocation_projection(payload, command, cwd)
+        reason = _implement_command_reason(payload, invocation_command, cwd)
         if reason:
             return deny(reason)
+        reason = _implement_heartbeat_reason(payload, invocation_command, cwd)
+        if reason:
+            return deny(reason)
+        if checkpoint_targets:
+            reason = dangerous_shell_reason(command)
+            if reason:
+                return deny(reason)
+            if secret_finding(command):
+                return deny("Blocked: shell command appears to contain a secret.")
 
     try:
         local = local_context(payload.get("cwd") or ".")
     except (LocalContextError, OSError, ValueError):
         return deny("Blocked: retained local workflow state is invalid or stale; preserve it and reconcile with its existing owner.")
     if local is not None:
-        return _evaluate_local(payload, local, cwd, tool_name, tool_input, command)
+        if checkpoint_targets:
+            reason = write_target_reason(local, list(checkpoint_targets))
+            if reason:
+                return deny(reason)
+        return _evaluate_local(payload, local, cwd, tool_name, tool_input, command, invocation_command)
 
     active = None
     try:

@@ -17,6 +17,7 @@ from .credential_compensation import (
     CredentialDeliveryAdapter,
     CredentialDeliveryDisposition,
 )
+from .nebius_api_helpers import provider_refused_request
 from .sdk_auth import init_nebius_sdk, suppress_deleted_key_refresh_logs
 from .soperator_install_progress import install_phase, install_progress_step
 
@@ -842,11 +843,19 @@ def _run_compensated_credential_issue[CredentialResult](
             journal.record_delivery_intent(intent)
             delivery_started = True
             disposition = delivery.deliver(result, intent)
-        except BaseException:
+        except BaseException as exc:
             if journal.payload is not None:
                 if delivery_started:
                     journal.mark_delivery_uncertain()
                 else:
+                    # Only a refused create proves nothing exists. A refused read after a
+                    # successful create leaves a live credential that recovery must find.
+                    if (
+                        isinstance(exc, CredentialProviderError)
+                        and exc.code.endswith(("-create-failed", "-issue-failed"))
+                        and provider_refused_request(exc)
+                    ):
+                        journal.discard_refused_intent()
                     journal.recover(delete=_delete, resolve=_resolve, delivery=delivery)
             raise
         if disposition is CredentialDeliveryDisposition.DELIVERED:

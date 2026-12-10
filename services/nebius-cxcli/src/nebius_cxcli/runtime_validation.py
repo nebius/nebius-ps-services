@@ -609,7 +609,11 @@ def _validate_soperator_policy(row: Mapping[str, Any], label: str) -> None:
         if not isinstance(row["registration"], Mapping):
             raise ValueError(f"{label}.registration must be a mapping")
         _validate_soperator_registration(row["registration"], f"{label}.registration")
-    _validate_deployment_testing({"soperator": row.get("deployment_testing")}, field_label=label)
+    _validate_deployment_testing(
+        {"soperator": row.get("deployment_testing")},
+        field_label=label,
+        soperator_label=f"{label}.deployment_testing",
+    )
 
 
 def _validate_cluster_secrets(secrets: Any, *, field_label: str, materialized: bool = True) -> None:
@@ -686,7 +690,7 @@ def _validate_cluster_secrets(secrets: Any, *, field_label: str, materialized: b
             )
 
 
-def _validate_deployment_testing(raw: Any, *, field_label: str) -> None:
+def _validate_deployment_testing(raw: Any, *, field_label: str, soperator_label: str = "") -> None:
     if raw is None:
         return
     if not isinstance(raw, Mapping):
@@ -742,28 +746,26 @@ def _validate_deployment_testing(raw: Any, *, field_label: str) -> None:
 
     soperator = raw.get("soperator")
     if soperator is not None:
+        soperator_label = soperator_label or f"{field_label}.soperator"
         if not isinstance(soperator, Mapping):
-            raise ValueError(f"{field_label}.soperator must be a mapping")
+            raise ValueError(f"{soperator_label} must be a mapping")
         unknown_soperator = sorted(str(key) for key in soperator if str(key) not in {"smoke"})
         if unknown_soperator:
             raise ValueError(
-                f"{field_label}.soperator has unsupported field(s): " + ", ".join(unknown_soperator)
+                f"{soperator_label} has unsupported field(s): " + ", ".join(unknown_soperator)
             )
         smoke = soperator.get("smoke")
         if smoke is not None:
             if not isinstance(smoke, Mapping):
-                raise ValueError(f"{field_label}.soperator.smoke must be a mapping")
+                raise ValueError(f"{soperator_label}.smoke must be a mapping")
             unknown_smoke = sorted(str(key) for key in smoke if str(key) not in {"enabled"})
             if unknown_smoke:
                 raise ValueError(
-                    f"{field_label}.soperator.smoke has unsupported field(s): "
-                    + ", ".join(unknown_smoke)
+                    f"{soperator_label}.smoke has unsupported field(s): " + ", ".join(unknown_smoke)
                 )
             enabled = smoke.get("enabled")
             if enabled is not None and not isinstance(enabled, bool):
-                raise ValueError(
-                    f"{field_label}.soperator.smoke.enabled must be true or false when set"
-                )
+                raise ValueError(f"{soperator_label}.smoke.enabled must be true or false when set")
 
 
 def _validate_mysterybox_credentials_secret(value: Any, *, field_label: str) -> None:

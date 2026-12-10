@@ -186,7 +186,7 @@ repository. Claims, source provenance, exact reviewed tree and coordinator
 identity bind sealing and installation. Use the supported installer:
 
 ```text
-install-skills.sh --build-runtime-bundle --run-dir <private-run> --operation <repair-id>
+python3 -B worktree/scripts/workflow_runtime_install.py --run-dir <private-run> --operation <repair-id>
 ```
 
 The installer enumerates the sealed commit's files and modes and checks source

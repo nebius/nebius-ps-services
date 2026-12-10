@@ -65,6 +65,11 @@ align-skill checks structure, safety, docs, and validation
 ## Workflow
 
 1. Detect the target skill scope.
+   Repository-wide writable requests also prepare native plugin metadata through
+   the [idempotent packaging workflow](references/plugin-packaging.md). Individual
+   skills and restricted/report-only requests do not widen their write scope.
+   Missing host declarations require an explicit mapping when components or
+   effective skill discovery cannot be preserved automatically.
 2. Capture current working bytes and inventory supported behavior; inspect
    skill files and select standard or repository policy.
 3. Verify relevant product or API claims against official docs.

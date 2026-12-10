@@ -9,7 +9,7 @@ from contextvars import ContextVar
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 from rich.markup import escape
@@ -52,7 +52,14 @@ from .runtime_config import to_plain_data
 from .soperator_config_materialization import frozen_soperator_topology
 from .soperator_generation import use_generation_soperator_releases
 from .soperator_upgrade_progress import SoperatorUpgradeProgress
-from .terraform_backend import backend_settings_from_config
+from .terraform_backend import (
+    TerraformBackendSettings,
+    backend_settings_from_config,
+    frozen_backend_settings,
+)
+
+if TYPE_CHECKING:
+    from .soperator_upgrade_resume import SavedDeploymentResume
 
 
 @dataclass(frozen=True)
@@ -210,8 +217,51 @@ def _deploy_validated_bundle(
             raise RuntimeError("Deployment backend differs from the rendered identity; rerender")
         assert_admitted_application_generation(paths, manifest)
         generation = DeploymentGeneration.capture(paths, manifest)
-    with deployment_preview(options.dry_run):
-        cli._ensure_terraform_backend_ready(config)
+    return _execute_deployment_generation(
+        config, paths, generation=generation, options=options, settings=settings
+    )
+
+
+@object_storage_scope()
+@prepared_deployment()
+def resume_saved_deployment(paths: ProjectPaths, selected: SavedDeploymentResume) -> Any:
+    from . import cli
+    from .frozen_catalog import use_frozen_catalog
+
+    generation = selected.generation
+    config = runtime_config_from_manifest(generation.manifest)
+    cli._require_soperator_lifecycle_scope(config, command="deploy")
+    with (
+        frozen_backend_settings(selected.backend),
+        use_frozen_catalog(generation.manifest.get("render", {}).get("inputs", {})),
+    ):
+        result = _execute_deployment_generation(
+            config,
+            paths,
+            generation=generation,
+            options=selected.options,
+            settings=selected.backend,
+            resume=selected,
+        )
+    cli.progress_console.print("Deploy: Result — completed")
+    if result is not None:
+        cli._print_deploy_command_footer(config, paths, result, succeeded=True)
+    return result
+
+
+@deployment_timing
+def _execute_deployment_generation(
+    config: Any,
+    paths: ProjectPaths,
+    *,
+    generation: DeploymentGeneration,
+    options: DeployOptions,
+    settings: TerraformBackendSettings,
+    resume: SavedDeploymentResume | None = None,
+) -> Any:
+    from . import cli
+
+    config = runtime_config_from_manifest(generation.manifest)
     store = LocalObjectStore.for_project(paths)
     lease_context = (
         nullcontext(None)
@@ -246,8 +296,11 @@ def _deploy_validated_bundle(
             assert_held=(lease.assert_held if lease else _preview_cannot_write),
             attempt=attempt,
         )
+        if resume is not None:
+            resume.assert_current(store, state.record_key)
         record = state.read()
         active = record.value.get("active") if record else None
+        cli._ensure_terraform_backend_ready(config)
         if not active:
             _refuse_forked_attempt(
                 state.unfinished_sibling(generation.identity),
@@ -259,7 +312,6 @@ def _deploy_validated_bundle(
         # The accepted source was observed before the campaign changed the cluster;
         # recovery can only take it from the copy saved with the active plan.
         source_generation = state.sealed_source_generation(active) if active else None
-        target_generations: dict[str, DeploymentGeneration] = {}
         desired_generation = generation
         execution_paths = _execution_paths(paths, Path(directory).resolve())
         execution_manifest: Mapping[str, Any] = generation.materialize(execution_paths)
@@ -300,7 +352,6 @@ def _deploy_validated_bundle(
         executor.desired_generation = desired_generation
         executor.source_generation = source_generation
         executor.accepted_evidence = accepted_record.get("evidence", {}) if accepted_record else {}
-        executor.target_generations = target_generations
         cli.progress_console.print("Deploy: Prepare")
         if active and active.get("recovery"):
             # Recheck both the authored render and its accepted jail projection
@@ -436,7 +487,6 @@ def _deploy_validated_bundle(
         cli.console.print(f"Deployment workflow: {plan.action.value}")
         for stage in plan.stages:
             cli.console.print(f"  {stage.name.value}")
-        executor.assert_supported_application_inventory()
         try:
             with selected_deployment_timing(to_plain_data(execution_config), plan.selected_targets):
                 result = run_deployment(
@@ -702,7 +752,6 @@ class _CliDeploymentExecutor:
         self._campaign_complete = False
         self.campaign_intent: Any = None
         self.accepted_evidence: Mapping[str, Any] = {}
-        self.target_generations: dict[str, DeploymentGeneration] = {}
         self._verified_targets: dict[str, Any] = {}
         self.compatibility_report: Mapping[str, Any] = {}
         self._observation: TerraformObservation | None = None
@@ -963,9 +1012,10 @@ class _CliDeploymentExecutor:
                         verify_source_projection,
                     )
 
+                    adapter = observe_adapter(self.cli, kube_env=env)
                     if live_release != str(selected[1].get("version")):
                         bind_observed_release_repository(
-                            self.observed_source, target_ref=selected[0]
+                            self.observed_source, target_ref=selected[0], adapter=adapter
                         )
 
                     self.observed_source = verify_source_projection(
@@ -974,7 +1024,7 @@ class _CliDeploymentExecutor:
                         paths=self.paths,
                         target_ref=selected[0],
                         upstream=live_values,
-                        adapter=observe_adapter(self.cli, kube_env=env),
+                        adapter=adapter,
                         kube_env=env,
                     )
                 else:
@@ -1100,12 +1150,14 @@ class _CliDeploymentExecutor:
         )
 
     def apply_admitted_project_terraform(
-        self, admission: StageAdmission, assert_authority: Any
+        self, admission: StageAdmission, assert_authority: Any, *, jail_projected: bool = False
     ) -> None:
         from .compatibility_execution import verify_constraint_replay
 
         verify_constraint_replay(
-            admission.application["compatibilityAdmission"], self.compatibility_report
+            admission.application["compatibilityAdmission"],
+            self.compatibility_report,
+            jail_projected=jail_projected,
         )
         plan_file, refreshed = self._terraform_plan(
             purpose="Refresh admitted project changes before apply"
@@ -1130,23 +1182,6 @@ class _CliDeploymentExecutor:
         _, after = self._terraform_plan(purpose="Verify project infrastructure convergence")
         if terraform_changes(after):
             raise RuntimeError("Project Terraform has not reached its admitted postconditions")
-
-    def assert_supported_application_inventory(self) -> None:
-        """Reject unowned pruning before creating active deployment authority."""
-        from .deployment_observation import target_documents
-
-        assert self.plan is not None and self.generation is not None
-        for ref in self.plan.selected_targets:
-            previous = self.target_generations.get(ref)
-            if previous is None:
-                continue
-            prior = target_documents(previous, ref, ordinary_only=True)
-            desired = target_documents(self.generation, ref, ordinary_only=True)
-            if prior.keys() - desired.keys():
-                raise RuntimeError(
-                    "deploy does not own removal or renaming of rendered application resources; "
-                    f"keep the accepted resource inventory for target {ref}"
-                )
 
     def _desired_application_generation(
         self,
@@ -1433,6 +1468,8 @@ class _CliDeploymentExecutor:
             target_paths,
             extra_env=dict(kube_env),
             readiness_policy=self._readiness_contract(target_paths),
+            # Say what is still pending instead of waiting silently.
+            emit=lambda detail: self.cli.console.print(escape(detail)),
         )
         proof = verify_desired_target(
             self.cli,
@@ -2227,7 +2264,6 @@ class _CliDeploymentExecutor:
                     generation=self._desired_application_generation(),
                     target_ref=ref,
                     kube_env=env,
-                    previous=self.target_generations.get(ref),
                 )
             except DesiredStateNotConverged:
                 return None

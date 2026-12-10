@@ -222,9 +222,16 @@ class SoperatorCampaignChecks:
 
     @staticmethod
     def _policy_restored(target: SoperatorChecksExecution) -> bool:
-        from .soperator_checks_scheduling import scheduling_inventory
+        from .soperator_checks_scheduling import inspect_scheduling
 
-        return scheduling_inventory(target, deferred=False) is not None
+        inspection = inspect_scheduling(target, deferred=False)
+        waiting = (*inspection.problems, *(f"{name}: missing" for name in inspection.pending))
+        # The controller needs time to reconcile the restored policy, so a difference
+        # is not an error yet; it is named so a wait that cannot end is visible.
+        if waiting and waiting != getattr(target, "_restore_waiting", ()):
+            target.emit("Check policy not restored yet: " + "; ".join(waiting))
+        target._restore_waiting = waiting  # type: ignore[attr-defined]
+        return not waiting
 
     def verify_handoff(self) -> None:
         policy, _workers, _gpu_workers = self.load_target()

@@ -18,6 +18,7 @@ _SOURCES = {
     "hook_runtime": "global-context-management/scripts/hook_runtime.py",
     "task_state_permissions": "global-context-management/scripts/task_state_permissions.py",
     "global_context_state": "global-context-management/assets/global_context_state.py.template",
+    "implement_heartbeat_state": "implement/assets/hooks/implement_heartbeat_state.py",
     "lib": "worktree/assets/hooks/lib/__init__.py",
     "lib.sdlc_state": "worktree/assets/hooks/lib/sdlc_state.py",
     "lib.sdlc_policy": "worktree/assets/hooks/lib/sdlc_policy.py",
@@ -33,6 +34,7 @@ _GROUPS = {
     "permissions": ("task_state_permissions",),
     "context-dependencies": ("git_environment", "agent_runtime", "task_state_permissions"),
     "global-context": ("git_environment", "agent_runtime", "task_state_permissions", "global_context_state"),
+    "implement-heartbeat": ("git_environment", "agent_runtime", "task_state_permissions", "global_context_state", "implement_heartbeat_state"),
     "sdlc-hook-state": ("git_environment", "agent_runtime", "lib", "lib.sdlc_state", "lib.sdlc_policy", "lib.local_workflow_context"),
     "protected-merge": ("merge_gate", "merge_recovery", "merge_completion"),
 }

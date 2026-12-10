@@ -6,19 +6,40 @@ import copy
 import json
 
 from .deployment_state import digest
-from .nsight_profiling import RUNTIME_IMAGE, activation_command
+from .nsight_profiling import RUNTIME_IMAGE, activation_command, installer_source
 
 REPAIR = "runtime-mounts"
 IMAGE_REPAIR = "runtime-image"
 PROFILE_REPAIR = "profile-order"
-PROFILE_SIGNATURE = (
-    "Traceback (most recent call last):\n"
-    '  File "<string>", line 705, in <module>\n'
-    '  File "<string>", line 696, in main\n'
-    '  File "<string>", line 645, in install\n'
-    '  File "<string>", line 583, in verify\n'
-    "RuntimeError: Login PATH selects another Nsight installation\n"
-) * 3
+
+
+def _profile_signature() -> str:
+    """Build the traceback the current installer prints for the profile-order failure.
+
+    The frame line numbers come from the installer source itself, so an edit to the
+    installer cannot leave this signature stale.
+    """
+    lines = installer_source().splitlines()
+
+    def line_of(text: str) -> int:
+        found = [number for number, line in enumerate(lines, 1) if line.strip().startswith(text)]
+        if len(found) != 1:
+            raise RuntimeError("Nsight installer no longer has one profile-order failure path")
+        return found[0]
+
+    return (
+        "Traceback (most recent call last):\n"
+        f'  File "<string>", line {line_of("main()")}, in <module>\n'
+        f'  File "<string>", line {line_of("result = install(")}, in main\n'
+        f'  File "<string>", line {line_of("receipt = verify(admission)")}, in install\n'
+        '  File "<string>", line '
+        f"{line_of('raise RuntimeError("Login PATH selects another Nsight installation")')}"
+        ", in verify\n"
+        "RuntimeError: Login PATH selects another Nsight installation\n"
+    ) * 3
+
+
+PROFILE_SIGNATURE = _profile_signature()
 
 
 def repair_stage(kind):

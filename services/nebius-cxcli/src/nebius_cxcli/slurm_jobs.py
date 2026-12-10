@@ -205,16 +205,143 @@ class SlurmJobControlRecord:
         }
 
 
+_SCONTROL_FREE_TEXT_FIELDS = frozenset(
+    {
+        "JobName", "Command", "Comment", "AdminComment", "SystemComment", "WorkDir",
+        "StdErr", "StdIn", "StdOut", "Extra", "MailUser",
+    }
+)  # fmt: skip
+_SCONTROL_JOB_FIELDS = frozenset(
+    [
+        "JobId",
+        "ArrayJobId",
+        "ArrayTaskId",
+        "ArrayTaskThrottle",
+        "JobName",
+        "UserId",
+        "GroupId",
+        "MCS_label",
+        "Priority",
+        "Nice",
+        "Account",
+        "QOS",
+        "WCKey",
+        "JobState",
+        "Reason",
+        "Dependency",
+        "Requeue",
+        "Restarts",
+        "BatchFlag",
+        "Reboot",
+        "ExitCode",
+        "DerivedExitCode",
+        "RunTime",
+        "TimeLimit",
+        "TimeMin",
+        "SubmitTime",
+        "EligibleTime",
+        "AccrueTime",
+        "StartTime",
+        "EndTime",
+        "Deadline",
+        "PreemptEligibleTime",
+        "PreemptTime",
+        "SuspendTime",
+        "SecsPreSuspend",
+        "LastSchedEval",
+        "Scheduler",
+        "Partition",
+        "ReqNodeList",
+        "ExcNodeList",
+        "NodeList",
+        "SchedNodeList",
+        "BatchHost",
+        "NumNodes",
+        "NumCPUs",
+        "NumTasks",
+        "ReqTRES",
+        "AllocTRES",
+        "TRES",
+        "CoreSpec",
+        "ThreadSpec",
+        "MinCPUsNode",
+        "MinMemoryNode",
+        "MinMemoryCPU",
+        "MinTmpDiskNode",
+        "Features",
+        "Prefer",
+        "DelayBoot",
+        "OverSubscribe",
+        "Contiguous",
+        "Licenses",
+        "LicensesAlloc",
+        "Network",
+        "Command",
+        "WorkDir",
+        "StdErr",
+        "StdIn",
+        "StdOut",
+        "Power",
+        "TresPerNode",
+        "TresPerTask",
+        "TresPerJob",
+        "TresPerSocket",
+        "TresBind",
+        "TresFreq",
+        "CpusPerTres",
+        "MemPerTres",
+        "NtasksPerTRES",
+        "MailUser",
+        "MailType",
+        "Comment",
+        "AdminComment",
+        "SystemComment",
+        "Container",
+        "ContainerID",
+        "Cluster",
+        "Reservation",
+        "HetJobId",
+        "HetJobOffset",
+        "HetJobIdSet",
+        "ResizeTime",
+        "BurstBuffer",
+        "BurstBufferState",
+        "Extra",
+        "SelinuxContext",
+        "StepMgrEnabled",
+        "SegmentSize",
+        "Switches",
+        "Wait4Switch",
+        "Nodes",
+        "CPU_IDs",
+        "Mem",
+        "GRES",
+        "JOB_GRES",
+    ]
+)
+
+
 def _scontrol_record_fields(record: str) -> dict[str, str]:
     text = str(record or "").strip()
     matches = tuple(re.finditer(r"(?:^|\s)([A-Za-z][A-Za-z0-9_]*)=", text))
     if not matches:
         raise ValueError("Slurm job control record contains no key=value fields")
+    # A user-written value (job name, command line, comment, path) may itself
+    # contain " word=". Inside such a value only a known scontrol key starts a field.
+    accepted: list[re.Match[str]] = []
+    for match in matches:
+        if (
+            accepted
+            and accepted[-1].group(1) in _SCONTROL_FREE_TEXT_FIELDS
+            and match.group(1) not in _SCONTROL_JOB_FIELDS
+        ):
+            continue
+        accepted.append(match)
     fields: dict[str, str] = {}
-    for index, match in enumerate(matches):
+    for index, match in enumerate(accepted):
         key = match.group(1)
         value_start = match.end()
-        value_end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        value_end = accepted[index + 1].start() if index + 1 < len(accepted) else len(text)
         if key in fields:
             raise ValueError(f"Slurm job control record contains duplicate field {key}")
         fields[key] = text[value_start:value_end].strip()
@@ -306,7 +433,9 @@ def slurm_job_control_record_from_query(
         raise ValueError("Slurm job identity is empty")
     detail = str(stderr or stdout or "")
     if returncode != 0:
-        if "invalid job id" in detail.lower() or "slurm_load_jobs error" in detail.lower():
+        # ``slurm_load_jobs error:`` prefixes every failure of this RPC, including an
+        # unreachable controller. Only the not-found text proves the job is gone.
+        if "invalid job id" in detail.lower():
             return None
         raise RuntimeError("Could not inspect authoritative Slurm job details")
     if not str(stdout or "").strip():
@@ -585,6 +714,19 @@ def canonical_slurm_partition_migration_record(
             )
         normalized.pop(per_node_key)
         normalized[per_cpu_key] = SLURM_PARTITION_MIGRATION_UNLIMITED_MEMORY_SENTINEL
+    # Newer Slurm reports one Exclusive field where older releases reported
+    # ExclusiveUser and ExclusiveTopo.
+    legacy = {
+        normalized.get("ExclusiveUser", "NO").upper(),
+        normalized.get("ExclusiveTopo", "NO").upper(),
+    }
+    if "Exclusive" not in normalized and legacy <= {"YES", "NO"}:
+        user = normalized.get("ExclusiveUser", "NO").upper() == "YES"
+        topo = normalized.get("ExclusiveTopo", "NO").upper() == "YES"
+        if not (user and topo) and ("ExclusiveUser" in normalized or "ExclusiveTopo" in normalized):
+            normalized.pop("ExclusiveUser", None)
+            normalized.pop("ExclusiveTopo", None)
+            normalized["Exclusive"] = "USER" if user else "TOPO" if topo else "NO"
     for key, value in SLURM_PARTITION_MIGRATION_VERSION_DEFAULTS.items():
         normalized.setdefault(key, value)
     return " ".join(f"{key}={normalized[key]}" for key in sorted(normalized))

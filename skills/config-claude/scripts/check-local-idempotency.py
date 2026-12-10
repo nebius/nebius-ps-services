@@ -15,7 +15,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--claude-home", type=Path, help="Absolute native home; defaults to CLAUDE_CONFIG_DIR or ~/.claude.")
     parser.add_argument("--source-root", type=Path, default=SKILL.parent, help="Reviewed complete skills catalog; read as data only.")
-    parser.add_argument("--hook-route", choices=("local", "plugin"), default="local")
+    parser.add_argument("--hook-route", choices=("local", "plugin"), default="plugin",
+                        help="Native plugin by default; local inspects a pre-migration installation only")
     parser.add_argument("--native-only", action="store_true", help="Inspect native files without claiming hook setup or dependencies.")
     parser.add_argument("--require-trusted-local", action="store_true")
     parser.add_argument("--require-delegation", action="store_true")

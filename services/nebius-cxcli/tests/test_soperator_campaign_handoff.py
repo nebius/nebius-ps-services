@@ -252,3 +252,134 @@ def test_unfinished_child_does_not_claim_handoff(tmp_path):
         )
         is None
     )
+
+
+def test_in_place_handoff_requires_sealed_population_and_matching_storage_transition(
+    tmp_path, monkeypatch
+):
+    import hashlib
+    import json
+
+    from nebius_cxcli import soperator_release_reconciler as reconciler
+    from nebius_cxcli.soperator_recovery_journal import SoperatorRecoveryJournal
+    from nebius_cxcli.soperator_strategy import SoperatorStrategy
+    from test_soperator_rootfs_refresh import RefreshFixture
+
+    local, intent, store, child, admission = fixture(tmp_path, protected=True)
+    old_path = (
+        local.reports_dir
+        / f"soperator-recovery-{child.operation_spec_sha256.removeprefix('sha256:')[:20]}.json"
+    )
+    old_path.unlink()
+    receipt_path = local.reports_dir / "soperator-release-reconcile-child.json"
+    receipt = json.loads(receipt_path.read_text())
+    spec = {**receipt["operation"]["spec"], "strategy": "in-place"}
+    operation_sha = digest(spec)
+    child = replace(child, strategy="in-place", operation_spec_sha256=operation_sha)
+    write_owner_only_json(
+        local.reports_dir / "soperator-release-intent-cluster.json", asdict(child)
+    )
+    setup = tmp_path / "refresh"
+    setup.mkdir()
+    refresh = RefreshFixture(setup, monkeypatch)
+    preflight = cli.SoperatorRootfsAdmissionPreflight.from_payload(admission["rootfsPreflight"])
+    # The execution fixture supplies the real journal API and real Job/Pod binding.
+    # Rebind its admitted storage observations to this campaign child.
+    original = refresh.preflight
+    refresh.objects[("pvc", preflight.live_pvc_name)] = refresh.objects.pop(
+        ("pvc", original.live_pvc_name)
+    )
+    refresh.objects[("pvc", preflight.live_pvc_name)]["metadata"].update(
+        name=preflight.live_pvc_name, uid=preflight.live_pvc_uid
+    )
+    target = preflight.storage_authority["targetGeneration"]
+    old_target = original.storage_authority["targetGeneration"]
+    pvc = refresh.objects.pop(("pvc", original.target_pvc_name))
+    pvc["metadata"]["name"] = preflight.target_pvc_name
+    pvc["spec"].update(
+        volumeName=target["pv_name"], storageClassName=preflight.target_storage_class_name
+    )
+    pvc["spec"]["resources"]["requests"]["storage"] = preflight.target_capacity
+    refresh.objects[("pvc", preflight.target_pvc_name)] = pvc
+    pv = refresh.objects.pop(("pv", old_target["pv_name"]))
+    pv["metadata"]["name"] = target["pv_name"]
+    pv["spec"]["local"]["path"] = target["local_path"]
+    pv["spec"]["claimRef"]["name"] = preflight.target_pvc_name
+    refresh.objects[("pv", target["pv_name"])] = pv
+    refresh.preflight = preflight
+    refresh.live_claim = preflight.live_pvc_name
+    refresh.identity = replace(
+        refresh.identity,
+        operation_id=operation_sha,
+        cluster_id=intent.cluster_id,
+        kubernetes_uid=intent.kubernetes_uid,
+        source_release=child.source_release,
+        target_release=child.target_release,
+        target_jail_image=preflight.target_image,
+        rootfs_classification_sha256=preflight.receipt_sha256,
+        infrastructure_receipt_sha256=spec["infrastructure_plan_sha256"],
+    )
+    refresh.journal_runner.resource = None
+    refresh.journal = SoperatorRecoveryJournal(
+        runner=refresh.journal_runner,
+        kube_context="ctx",
+        identity=refresh.identity,
+        local_path=setup / "campaign-journal.json",
+        assert_authority=lambda: None,
+    )
+    refresh.journal.establish()
+    population = refresh.execute()
+    write_owner_only_json(
+        local.reports_dir / f"soperator-recovery-{operation_sha.removeprefix('sha256:')[:20]}.json",
+        refresh.journal.snapshot(),
+    )
+    operation = {"spec": spec}
+    receipt_id = digest(operation).removeprefix("sha256:")
+    receipt = {
+        "schema": reconciler.SOPERATOR_RECONCILE_RECEIPT_SCHEMA,
+        "status": "complete",
+        "operationId": receipt_id,
+        "operation": operation,
+        "transitions": [],
+    }
+    predecessor_id = ""
+    predecessor_sha = digest({"operationId": receipt_id})
+    for index, (phase, mode, _, irreversible) in enumerate(
+        reconciler._transition_plan(SoperatorStrategy.IN_PLACE)
+    ):
+        step = {
+            "id": hashlib.sha256(f"{receipt_id}|{index}|{phase}|{mode.value}".encode()).hexdigest(),
+            "phase": phase,
+            "mode": mode.value,
+            "status": "complete",
+            "attempts": 1,
+            "predecessorId": predecessor_id,
+            "predecessorReceiptSha256": predecessor_sha,
+            "intent": {"mode": mode.value, "predecessorReceiptSha256": predecessor_sha},
+            "evidence": population if phase == "establish-boot-storage-barrier" else {},
+        }
+        step["receiptSha256"] = reconciler._transition_receipt_sha256(step)
+        receipt["transitions"].append(step)
+        predecessor_id, predecessor_sha = step["id"], step["receiptSha256"]
+        if irreversible and "irreversibleFrontier" not in receipt:
+            receipt["irreversibleFrontier"] = {
+                "phase": phase,
+                "disposition": "forward-only",
+                "transitionId": step["id"],
+                "transitionReceiptSha256": step["receiptSha256"],
+            }
+    write_owner_only_json(receipt_path, receipt)
+    target_row = {"target_ref": "cluster", "flux_dir": str(local.flux_dir / "targets/cluster")}
+    rendered = local.flux_dir / "targets/cluster/configmap-terraform-fluxcd-values.yaml"
+    rendered.parent.mkdir(parents=True, exist_ok=True)
+    rendered.write_text(yaml.safe_dump({"data": {"values.yaml": "{}"}}))
+    handoff = completed_release_handoff(
+        cli, paths=local, target=target_row, intent=intent, config_store=store
+    )
+    assert handoff["population"] == population
+    receipt["transitions"][1]["evidence"] = {}
+    write_owner_only_json(receipt_path, receipt)
+    with pytest.raises((ValueError, RuntimeError)):
+        completed_release_handoff(
+            cli, paths=local, target=target_row, intent=intent, config_store=store
+        )

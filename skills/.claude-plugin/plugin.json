@@ -1,7 +1,7 @@
 {
   "name": "skills",
-  "version": "0.1.0",
-  "description": "Reusable engineering skills and workflow hooks for Codex and Claude Code.",
+  "version": "0.2.0",
+  "description": "Nebius Platform Services engineering skills, hooks and plugin lifecycle.",
   "skills": [
     "./agent-nebius-auth-diagnose",
     "./agent-nebius-auth-setup",
@@ -36,6 +36,7 @@
     "./implement",
     "./implement-test",
     "./install-grafana-mcp-for-nebius",
+    "./install-plugins",
     "./jira-report",
     "./linter",
     "./maintain-project-specs",
@@ -77,6 +78,16 @@
         ]
       },
       {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/global-context-management/scripts/hook_runtime.py\" --agent claude --hook remediation_attempt_guard.py --plugin-root \"${CLAUDE_PLUGIN_ROOT}\"",
+            "timeout": 30
+          }
+        ]
+      },
+      {
         "hooks": [
           {
             "type": "command",
@@ -91,16 +102,6 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/global-context-management/scripts/hook_runtime.py\" --agent claude --hook pre_tool_use_sdlc_policy.py --plugin-root \"${CLAUDE_PLUGIN_ROOT}\"",
-            "timeout": 30
-          }
-        ]
-      },
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/global-context-management/scripts/hook_runtime.py\" --agent claude --hook remediation_attempt_guard.py --plugin-root \"${CLAUDE_PLUGIN_ROOT}\"",
             "timeout": 30
           }
         ]
@@ -138,8 +139,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/global-context-management/scripts/hook_runtime.py\" --agent claude --hook session_start_local_workflow.py --plugin-root \"${CLAUDE_PLUGIN_ROOT}\"",
-            "timeout": 10
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/global-context-management/scripts/hook_runtime.py\" --agent claude --hook remediation_attempt_guard.py --plugin-root \"${CLAUDE_PLUGIN_ROOT}\"",
+            "timeout": 30
           }
         ]
       },
@@ -147,8 +148,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/global-context-management/scripts/hook_runtime.py\" --agent claude --hook remediation_attempt_guard.py --plugin-root \"${CLAUDE_PLUGIN_ROOT}\"",
-            "timeout": 30
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/global-context-management/scripts/hook_runtime.py\" --agent claude --hook session_start_local_workflow.py --plugin-root \"${CLAUDE_PLUGIN_ROOT}\"",
+            "timeout": 10
           }
         ]
       }

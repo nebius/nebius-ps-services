@@ -66,11 +66,17 @@ def test_foreign_hook_is_never_replaced(hook, monkeypatch, kind):
             return os.stat_result(fields)
 
         monkeypatch.setattr(Path, "lstat", foreign)
-    before = hook.lstat(), hook.read_bytes()
+
+    def state() -> tuple[object, ...]:
+        # Reading the hook moves its access time; everything else must stay put.
+        observed = hook.lstat()
+        return (*observed[:7], observed.st_mtime, observed.st_ctime, hook.read_bytes())
+
+    before = state()
     for action in ("install", "verify"):
         with pytest.raises(RuntimeError, match="conflicting|unowned extra hardlink"):
             activation.activate(action)
-    assert (hook.lstat(), hook.read_bytes()) == before
+    assert state() == before
 
 
 @pytest.mark.parametrize(

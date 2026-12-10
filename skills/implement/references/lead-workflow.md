@@ -1,6 +1,9 @@
-# Lead delivery workflow
+# Retained lead delivery workflow
 
-Implement uses this procedure. One lead agent works in the active
+Retained workflow callers use this procedure. Ordinary Implement follows its
+[standalone procedure](implementation-loop.md), including selected-project
+isolation and direct human-checkout edits outside that project.
+One lead agent works in the active
 Codex or Claude session and owns scope, decisions, verification and integration.
 Use existing native tools and project tooling. No new runner, SQLite database,
 registered execution engine, background scheduler or mandatory worker is needed.

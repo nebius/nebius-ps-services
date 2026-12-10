@@ -11,6 +11,10 @@ from typing import Protocol
 from .iam_bootstrap import CIIdentityEnsureResult, ManagedIdentityDriftError
 
 
+class _NoManagedDrift(RuntimeError):
+    """A denial that managed-role reconciliation cannot repair."""
+
+
 def _iam_read_permission_denied(exc: Exception) -> bool:
     from grpc import StatusCode
     from nebius.aio.service_error import RequestError
@@ -115,14 +119,18 @@ class RuntimeIdentityVerifier:
                         except ManagedIdentityDriftError:
                             pass
                         else:
-                            raise RuntimeError(
-                                "Canonical IAM denial has no managed drift to repair"
+                            raise _NoManagedDrift(
+                                "The project service account was denied access, but its "
+                                "managed roles are intact; nothing was changed. Check the "
+                                "denied permission itself."
                             )
                     identity = self.ensure_identity(
                         **operator_options, allow_mutation=True, reconcile_managed_roles=True
                     )
                 if identity.service_account_id != material.service_account_id:
                     raise RuntimeError("Canonical runtime identity changed during reconciliation")
+            except _NoManagedDrift:
+                raise  # No repair was attempted; do not report one as failed.
             except Exception:
                 raise RuntimeError(
                     "Automatic canonical project permission reconciliation failed. "

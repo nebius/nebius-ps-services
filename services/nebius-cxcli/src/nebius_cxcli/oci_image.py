@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -160,12 +161,18 @@ def _redirect_request(
     return urllib.request.Request(target, headers=headers, method="GET")
 
 
-def _default_requester(request: urllib.request.Request) -> Response:
-    opener = urllib.request.build_opener(_NoRedirectHandler())
-    current = request
-    for _redirect_count in range(6):
+# Two registry outages of one to two minutes were seen in one day of live runs;
+# five attempts with backoff ride out about three minutes.
+_TRANSPORT_ATTEMPTS = 5
+
+
+def _open_with_retry(
+    opener: urllib.request.OpenerDirector, request: urllib.request.Request
+) -> Response:
+    """Send one registry read, retrying a connection that never produced a response."""
+    for attempt in range(_TRANSPORT_ATTEMPTS):
         try:
-            with opener.open(current, timeout=30) as response:  # noqa: S310
+            with opener.open(request, timeout=30) as response:  # noqa: S310
                 status = response.status
                 headers = dict(response.headers.items())
                 body = (
@@ -173,6 +180,7 @@ def _default_requester(request: urllib.request.Request) -> Response:
                     if status in _REDIRECT_STATUSES
                     else _read_control_response_body(response, headers=headers)
                 )
+            return status, headers, body
         except urllib.error.HTTPError as exc:
             try:
                 status = exc.code
@@ -184,6 +192,24 @@ def _default_requester(request: urllib.request.Request) -> Response:
                 )
             finally:
                 exc.close()
+            return status, headers, body
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+            # Registry reads are idempotent, so a handshake or connect timeout is retried.
+            if attempt + 1 == _TRANSPORT_ATTEMPTS:
+                host = urllib.parse.urlsplit(request.full_url).hostname or "the registry"
+                raise RuntimeError(
+                    f"OCI registry {host} could not be reached after "
+                    f"{_TRANSPORT_ATTEMPTS} attempts: {exc}"
+                ) from exc
+            time.sleep(float(2**attempt))
+    raise RuntimeError("OCI registry request loop ended without a response")  # pragma: no cover
+
+
+def _default_requester(request: urllib.request.Request) -> Response:
+    opener = urllib.request.build_opener(_NoRedirectHandler())
+    current = request
+    for _redirect_count in range(6):
+        status, headers, body = _open_with_retry(opener, current)
         if status not in _REDIRECT_STATUSES:
             return status, headers, body
         location = _header(headers, "Location")

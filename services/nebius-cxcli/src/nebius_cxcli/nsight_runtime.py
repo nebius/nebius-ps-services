@@ -27,15 +27,21 @@ class NsightKubernetes:
         self.runner = runner or subprocess.run
 
     def run(self, args, *, input_text=None, timeout=60):
-        result = self.runner(
-            ["kubectl", "--context", self.context, *args],
-            env=self.env,
-            input=input_text,
-            text=True,
-            capture_output=True,
-            timeout=timeout,
-            check=False,
-        )
+        try:
+            result = self.runner(
+                ["kubectl", "--context", self.context, *args],
+                env=self.env,
+                input=input_text,
+                text=True,
+                capture_output=True,
+                timeout=timeout,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            # The exception text carries the full command line, payload included.
+            raise RuntimeError(
+                f"Nsight Kubernetes operation did not complete ({args[0] if args else 'unknown'}); inspect the selected target"
+            ) from None
         if result.returncode:
             # kubectl errors can echo manifests, auth plugins or Secret contents.
             raise RuntimeError(
@@ -117,7 +123,9 @@ def validate_login_secret(kube: NsightKubernetes, row: Mapping[str, Any]) -> Non
         if not lines:
             raise RuntimeError(
                 f"Nsight login Secret {identity} does not exist; provide it through your "
-                "Secret-management workflow before retrying."
+                "Secret-management workflow before retrying, or let profiling install "
+                "create it: rerun without --no-interactive, or pipe a password with "
+                "--password-stdin."
             )
         if lines[0] != ref["secretName"]:
             raise RuntimeError(f"Nsight login Secret {identity} returned an unexpected identity")

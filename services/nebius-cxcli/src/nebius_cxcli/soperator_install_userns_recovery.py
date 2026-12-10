@@ -270,6 +270,8 @@ def close_userns_repair_reservation(
     saved = runner.state.get(key)
     if saved and saved != {"repair": identity, "status": "complete"}:
         raise RuntimeError("Enroot recovery identity changed")
+    if saved:
+        return  # Already closed; a resume must not revoke the reopened reservation.
     live = runner._get("job", proof["job"]["name"])
     if (
         live.get("metadata", {}).get("uid") != proof["job"]["uid"]

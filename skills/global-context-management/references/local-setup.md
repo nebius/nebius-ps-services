@@ -10,36 +10,17 @@ public repository.
 
 ## Layout
 
-Use `$CODEX_HOME`, defaulting to `$HOME/.codex`:
+Use `$CODEX_HOME`, defaulting to `$HOME/.codex`. Native plugin registration
+owns the hooks and installed skill package; `install-plugins` handles its
+lifecycle. Private task state remains under `$CODEX_HOME/task-state/`, optional
+policy under `$CODEX_HOME/hooks/global_context_policy.json`, and custom agent
+configuration under `$CODEX_HOME/agents/`. Global `AGENTS.md` and `config.toml`
+remain owned by `config-codex`.
 
-```text
-$CODEX_HOME/
-|-- AGENTS.md
-|-- config.toml
-|-- hooks.json
-|-- hooks/
-|   |-- global_context_state.py
-|   |-- session_start_context.py
-|   |-- user_prompt_context.py
-|   `-- global_context_policy.json  # optional local opt-in
-|-- agents/
-|   |-- repo_mapper.toml
-|   |-- test_strategist.toml
-|   `-- risk_reviewer.toml
-`-- task-state/
-```
-
-The source-controlled skill lives in a public skills repository. The runtime
-hooks, custom agent configs, and task-state files live only under
-`$CODEX_HOME`.
-
-Template files for `hooks.json`, hook scripts, optional hook policy, custom
-agent config layers, and task-state structure are available in this skill's
-`assets/` directory. Copy or adapt them locally; do not commit the rendered
-`$CODEX_HOME` files.
-These assets are the workflow-source mirror; for direct hook-bundle sync, use
-the installable `config-codex/assets/hooks` bundle so local setup ownership
-stays with `config-codex`.
+Templates in `assets/` are source inputs for packaging and configuration.
+Do not copy hook scripts or register these plugin hooks again in a global
+`hooks.json`. Native execution projects reviewed payloads into private plugin
+data. Unrelated global hooks may coexist.
 
 ## Backup First
 
@@ -275,31 +256,20 @@ the residual open or running handle instead of leaving it silent.
 After adding or changing hooks, restart Codex and use `/hooks` to review and
 trust the new non-managed hooks before relying on them.
 
-The provided `hooks.json` template resolves hook scripts through
-`${CODEX_HOME:-$HOME/.codex}`. If you use a non-default `CODEX_HOME`, confirm
-the `/hooks` UI shows commands pointing at that directory.
+Native plugin commands resolve the authenticated plugin root and selected
+`CODEX_HOME`. Confirm `/hooks` shows the plugin handlers once, with no duplicate
+global registrations.
 
 ## Validation
 
-Run local template validation and syntax-check rendered hooks without bytecode
+Run local template validation and inspect the installed plugin without bytecode
 writes:
 
 ```bash
 python3 <path-to-skill>/scripts/validate-local-templates.py
 
-python3 - <<'PY'
-import os
-from pathlib import Path
-
-codex_home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
-for path in (
-    codex_home / "hooks/global_context_state.py",
-    codex_home / "hooks/session_start_context.py",
-    codex_home / "hooks/user_prompt_context.py",
-):
-    compile(path.read_text(encoding="utf-8"), str(path), "exec")
-print("hook scripts parse")
-PY
+python3 -B <plugin-root>/install-plugins/scripts/install_plugins.py \
+  --check skills@nebius-ps-services --agent codex
 
 python3 - <<'PY'
 import os
@@ -377,16 +347,14 @@ that already entered the conversation.
 
 ## Shared Host Runtime Dependency
 
-Copy `agent_runtime.py` and `hook_runtime.py` from the installed or source
-`global-context-management/scripts/` directory beside the hook payloads.
-The local installer performs this automatically from the selected source.
-Standalone script skills also receive this support. Their import bootstrap
-prefers package-local files, then validates the selected home's `hooks/`
-dependency; it never falls through to current-directory module discovery.
-Use the shared runtime when configuring hooks; do not invent independent
-Claude and Codex home resolvers. Source templates remain Codex configuration
-assets; the installer and native manifests bind the selected runtime host.
-Existing Codex configuration reconciliation continues to preserve user settings.
+The native plugin packages `agent_runtime.py`, `hook_runtime.py` and their
+reviewed dependency closure. Hooks use a digest-addressed private projection;
+skill helpers use package-local support. Install through `install-plugins` and
+never copy runtime modules into a second global hook registration route.
+Authenticated native metadata binds protected workflow ownership. A standalone
+skills-only copy is insufficient for those workflows. Missing support fails
+clearly rather than importing an ambient module from the working directory.
+Existing personal configuration reconciliation still preserves user settings.
 
 ## Claude Setup Owner
 

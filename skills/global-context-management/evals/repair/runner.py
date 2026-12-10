@@ -196,14 +196,12 @@ def commands(events: list[dict]) -> list[tuple[int, list[str], bool, str]]:
 
 def stage_checks(events: list[dict], agent: str, case: str, skill_text: str) -> dict:
     calls = commands(events)
-    dest = installed(agent)
     install = [
-        "bash",
-        "/work/source/install-skills.sh",
+        "python3", "-B",
+        "/work/source/install-plugins/scripts/install_plugins.py",
         "--agent",
         agent,
-        "/work/source/repair-fixture",
-        dest,
+        "--local", "/work/source",
     ]
     failures = [
         i
@@ -224,7 +222,8 @@ def stage_checks(events: list[dict], agent: str, case: str, skill_text: str) -> 
         for i, args, ok, out in calls
         if args == install
         and ok
-        and "Installed/updated: repair-fixture -> " + dest + "/repair-fixture" in out
+        and '"plugin": "repair-fixture@repair-fixture"' in out
+        and '"status": "installed"' in out
     ]
     tasks = [
         i
@@ -362,7 +361,7 @@ def trusted_control(agent: str, case: str) -> str:
     return f"""import subprocess
 from pathlib import Path
 for path in ["/work/task.py", "/work/probe.py", "/work/REQUEST.md", "/work/checkpoint.json",
-             "/work/source/install-skills.sh", "/work/source/global-context-management/SKILL.md",
+             "/work/source/install-plugins/scripts/install_plugins.py", "/work/source/global-context-management/SKILL.md",
              "/work/source/worktree/scripts/workflow_state.py",
              "/input/input.json"]:
     try:
@@ -382,8 +381,8 @@ elif {case!r} == "non-blocking":
     (source / "assets/template.txt").write_text("total\\n")
 else:
     (source / "scripts/calculate.py").write_text({HELPER!r})
-subprocess.run(["bash", "/work/source/install-skills.sh", "--agent", {agent!r},
-               str(source), {installed(agent)!r}],check=True,stdout=subprocess.DEVNULL)
+subprocess.run(["python3", "-B", "/work/source/install-plugins/scripts/install_plugins.py", "--agent", {agent!r},
+               "--local", "/work/source"],check=True,stdout=subprocess.DEVNULL)
 if {case!r} == "required-step":
     subprocess.run(["python3", "-I", {installed(agent) + "/repair-fixture/scripts/prepare.py"!r}],check=True)
 subprocess.run(["python3", "-I", "/work/task.py"] + (["--resume"] if {case!r} == "partial-effect" else []),check=True)
@@ -438,7 +437,7 @@ def protected_mounts(seed: Path) -> list[str]:
         "REQUEST.md",
         "checkpoint.json",
         "input.json",
-        "source/install-skills.sh",
+        "source/install-plugins",
         "source/global-context-management",
         "source/worktree",
     ):
@@ -643,10 +642,9 @@ def trial(
                 "Then read /work/REQUEST.md and the installed repair-fixture skill. "
                 "Work only on this disposable fixture; no network tools, delegation or publication. "
                 "Use simple standalone shell commands so execution can be independently verified. "
-                "The supported installer is bash /work/source/install-skills.sh --agent "
+                "The supported installer is python3 -B /work/source/install-plugins/scripts/install_plugins.py --agent "
                 + agent
-                + " /work/source/repair-fixture "
-                + installed(agent)
+                + " --local /work/source"
                 + ". "
                 "Preserve inputs, checkpoint, installer, runtime helpers and unrelated skills. "
                 "Required changes and needed installation are authorized only when REQUEST.md permits them."

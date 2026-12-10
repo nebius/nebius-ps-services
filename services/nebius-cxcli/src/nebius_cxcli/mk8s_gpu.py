@@ -766,7 +766,13 @@ def _external_mk8s_gpu_contexts(payload: Mapping[str, Any]) -> tuple[Mk8sGpuClus
                     gpu_preset=preset,
                     gpu_cluster_enabled=_inventory_group_gpu_cluster_enabled(raw_group),
                     gpu_stack_source=_inventory_group_gpu_stack_source(raw_group),
-                    gpu_node_group_names=(_as_text(raw_key),),
+                    # Nodes report their group by label; a registered cluster's
+                    # provider group name need not match that label.
+                    gpu_node_group_names=(
+                        _as_text(labels.get("nebius.com/node-group"))
+                        or _as_text(labels.get("nebius.com/node-group-id"))
+                        or _as_text(raw_key),
+                    ),
                     expected_gpu_node_count=_raw_node_group_expected_node_count(raw_group),
                 )
             )
@@ -1371,13 +1377,21 @@ def ensure_mk8s_gpu_app_rows(
                     (
                         row
                         for row in rows_for_app
-                        if not app_chart_target_ref(row) and not bool(row.get("enabled", False))
+                        if not app_chart_target_ref(row)
+                        and not bool(row.get("enabled", False))
+                        # A row that already belongs to another cluster is not free to take.
+                        and not _app_chart_effective_target_ref(row, contexts=contexts)
                     ),
                     None,
                 )
             if existing is None:
                 existing = next(
-                    (row for row in rows_for_app if not app_chart_target_ref(row)),
+                    (
+                        row
+                        for row in rows_for_app
+                        if not app_chart_target_ref(row)
+                        and not _app_chart_effective_target_ref(row, contexts=contexts)
+                    ),
                     None,
                 )
             if existing is None:
@@ -2844,7 +2858,10 @@ def _ready_node_inventory(*, extra_env: dict[str, str] | None) -> list[dict[str,
 def _pod_request_totals_by_node(
     *,
     extra_env: dict[str, str] | None,
+    exclude_pods: tuple[str, str] | None = None,
 ) -> dict[str, dict[str, int]]:
+    """Sum Pod requests per node; ``exclude_pods`` is a (namespace, name prefix) to skip."""
+
     payload = _kubectl_json(["get", "pods", "-A", "-o", "json"], extra_env=extra_env)
     items = payload.get("items")
     if not isinstance(items, list):
@@ -2860,6 +2877,15 @@ def _pod_request_totals_by_node(
         node_name = _as_text(spec.get("nodeName"))
         phase = _as_text(status.get("phase"))
         if not node_name or phase in {"Succeeded", "Failed"}:
+            continue
+        metadata = item.get("metadata")
+        if not isinstance(metadata, dict):
+            metadata = {}
+        if (
+            exclude_pods is not None
+            and _as_text(metadata.get("namespace")) == exclude_pods[0]
+            and _as_text(metadata.get("name")).startswith(exclude_pods[1])
+        ):
             continue
         container_cpu_millicores = 0
         container_memory_bytes = 0
@@ -3279,10 +3305,14 @@ def _run_cluster_smoke_validation(
                 expected_gpu_node_group_counts[group_name] = count
     ready_gpu_node_counts_by_group: dict[str, int] = {}
     for node in ready_gpu_nodes:
-        group_name = _as_text(node.get("node_group")) or "<none>"
-        ready_gpu_node_counts_by_group[group_name] = (
-            ready_gpu_node_counts_by_group.get(group_name, 0) + 1
-        )
+        # An expected group may be named by its label or by its provider ID.
+        for group_name in {
+            _as_text(node.get("node_group")) or "<none>",
+            _as_text(node.get("node_group_id")) or "<none>",
+        }:
+            ready_gpu_node_counts_by_group[group_name] = (
+                ready_gpu_node_counts_by_group.get(group_name, 0) + 1
+            )
 
     node_inventory_passed = bool(nodes) and not non_ready_nodes
     gpu_inventory_passed = not expect_gpu_nodes or bool(ready_gpu_nodes)
@@ -3426,7 +3456,10 @@ def _run_cluster_smoke_validation(
         report["slurm"] = existing_slurm_inventory
     _write_report(report_path, report)
     if not passed:
-        raise RuntimeError(f"MK8s node inventory smoke failed. Report: {report_path}")
+        failed = "; ".join(
+            f"{item['name']}: {item['summary']}" for item in checks if not item["passed"]
+        )
+        raise RuntimeError(f"MK8s node inventory smoke failed ({failed}). Report: {report_path}")
     return report_path
 
 
@@ -4082,7 +4115,12 @@ def _training_operator_present(
             extra_env=extra_env,
             timeout_seconds=30,
         )
-    except RuntimeError:
+    except RuntimeError as exc:
+        # Only a definite "not found" proves absence. Treating a timeout or an
+        # access error as absent would let cleanup remove an operator, and its
+        # CRDs, that this run did not install.
+        if "(notfound)" not in str(exc).lower().replace(" ", ""):
+            raise
         return False
     return True
 
@@ -4503,7 +4541,8 @@ def _run_nccl_validation(
             extra_env=extra_env,
             timeout_seconds=600,
         )
-        deadline = None if timeout_seconds is None else time.monotonic() + timeout_seconds
+        # The benchmark may run without a limit; waiting for its operator may not.
+        deadline = time.monotonic() + (timeout_seconds or 900)
         started_at = time.monotonic()
         last_summary = ""
         last_emit_at = 0.0
@@ -4583,7 +4622,11 @@ def _run_nccl_validation(
         )
         if launcher_phase != "Succeeded":
             refreshed_worker_nodes = _gpu_nodes(extra_env=extra_env)
-            refreshed_requests = _pod_request_totals_by_node(extra_env=extra_env)
+            # The benchmark's own workers hold the GPUs; counting them would turn a real
+            # failure into "skipped because the cluster is busy".
+            refreshed_requests = _pod_request_totals_by_node(
+                extra_env=extra_env, exclude_pods=(namespace, f"{job_name}-")
+            )
             refreshed_free_nodes, refreshed_saturated_nodes = _gpu_nodes_with_free_capacity(
                 refreshed_worker_nodes,
                 refreshed_requests,
@@ -4807,7 +4850,11 @@ def _run_operator_readiness_validation(
             extra_env=extra_env,
         )
         gpu_ready_condition = _resource_ready_condition(gpu_resource)
-        gpu_nodes = _gpu_nodes(extra_env=extra_env)
+        try:
+            gpu_nodes = _gpu_nodes(extra_env=extra_env)
+        except RuntimeError:
+            # One failed node read is not a verdict; keep polling until the deadline.
+            gpu_nodes = []
         rdma_snapshot = _gpu_device_plugin_snapshot(gpu_nodes)
         gpu_ready = gpu_control_plane_ready and bool(gpu_nodes)
         gpu_allocatable_summary = (
@@ -5015,6 +5062,11 @@ def run_mk8s_gpu_validations(
         name = _as_text(spec.get("name")) or kind or f"validation-{index}"
         if emit:
             emit(f"Starting validation {index}/{total}: {name}.")
+        stale_report = _as_text(spec.get("report_file"))
+        # A report left by an earlier run must not stand in for this one. The cluster
+        # smoke check is the exception: it merges into its previous report.
+        if stale_report and kind != "mk8s_cluster_smoke":
+            (reports_dir / stale_report).unlink(missing_ok=True)
         try:
             if kind == "mk8s_gpu_operator_readiness":
                 written_reports.append(

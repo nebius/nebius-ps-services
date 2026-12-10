@@ -33,7 +33,8 @@ def test_renewable_handoff_reads_only_authorized_managed_output(tmp_path, monkey
     monkeypatch.setattr(cli, "_renewable_runtime_auth_env_available", lambda: True)
 
     def output(directory, name, *, extra_env, initialize):
-        assert initialize is False
+        # The backend is initialised only when the rendered root has none yet.
+        assert initialize is (not (directory / ".terraform").is_dir())
         reads.append((directory, name, extra_env))
         return "mk8scluster-test"
 

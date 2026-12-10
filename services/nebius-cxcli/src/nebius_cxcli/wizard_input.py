@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import yaml
 
 
@@ -53,3 +55,23 @@ def parse_collection(raw: str, *, kind: str | None, string_sequence: bool) -> ob
     if kind == "mapping" and not isinstance(parsed, dict):
         raise ValueError("Expected a YAML/JSON mapping value.")
     return parsed
+
+
+def discard_unfinished_wizard_entries(component: Any, in_progress: dict[str, str]) -> None:
+    """Remove a node group or subnet the user quit while still filling in.
+
+    Such an entry has only some of its fields. Saved as it is, the next wizard run
+    would refuse its name as "already exists" and could never complete it.
+    """
+    inputs = component.get("inputs") if isinstance(component, dict) else None
+    if not isinstance(inputs, dict):
+        return
+    for collection, key in list(in_progress.items()):
+        entries = inputs.get(collection)
+        if isinstance(entries, dict):
+            entries.pop(key, None)
+        if collection == "node_groups" and isinstance(inputs.get("gpu_clusters"), dict):
+            inputs["gpu_clusters"].pop(key, None)
+            if not inputs["gpu_clusters"]:
+                inputs.pop("gpu_clusters", None)
+    in_progress.clear()

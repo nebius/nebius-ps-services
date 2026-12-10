@@ -1,14 +1,17 @@
 # Eligibility and cleanup order
 
 Automatic authority is limited to the classes below after fresh safety checks.
-An unfamiliar class needs an exact user decision before it can be added to the
-current run; that decision does not silently extend future skill policy.
+An unfamiliar class stays held unless an existing exact request covers its
+disposition and all safety checks pass. Do not routinely solicit broader scope;
+ask only for unresolved safety-critical ambiguity necessary to fulfill the request.
+An exact decision does not silently extend future skill policy.
 
 <!-- markdownlint-disable MD013 -->
 
 | Class | Automatic eligibility | Hold or decision |
 | --- | --- | --- |
 | uv/npm cache | Native removal affects only unused reconstructible entries; no configured/runtime dependency or required offline copy | Held lock, cache-backed MCP environment, unknown affected set or broader purge |
+| Selected pip wheels | Native selector's complete frozen match set is proven unused and reproducible; owner remains quiescent; no offline or dormant-tool need | Broad purge, expanding selector, missing local build inputs or unknown consumers |
 | Temporary build/test cache | Known owner and completed lifecycle, no consumers, reproducible content and no unique evidence | Names or age alone; current/paused project artifacts |
 | Docker image/build cache | Verified local daemon, exact identities, no protected references, reliable use evidence outside the last 10 days | Incomplete last-use history; creation dates are not use dates |
 | Retired Docker builder | Exact retired owner, no builds/current-project references, exclusive disposable cache and complete removal effects | Ordinary stopped containers, persistent volumes or unknown cache mounts |
@@ -24,7 +27,9 @@ current run; that decision does not silently extend future skill policy.
   within an automatic class. Manual skill invocation supplies its authority.
 - **NEEDS_DISPOSITION_DECISION:** Identity, ownership and inactivity are proven,
   but retained value or a new cleanup class needs the user's choice. Show exact
-  objects, estimated size and consequences. Reuse approval for unchanged objects.
+  objects, estimated size and consequences as held; this is not a prompt mandate.
+  Reuse approval for unchanged objects. Ask only for necessary safety-critical
+  clarification, not optional extra reclamation.
 - **PROTECTED_OR_UNKNOWN:** Live use, necessary dependencies, ambiguous identity,
   missing current safety visibility or uncertain ownership. Approval alone cannot
   fix a safety

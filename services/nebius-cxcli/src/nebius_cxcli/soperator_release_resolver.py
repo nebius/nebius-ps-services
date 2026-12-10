@@ -787,10 +787,31 @@ def build_soperator_release_snapshot(
     cache_root: Path | None = None,
     emit: Callable[[str], None] | None = None,
 ) -> SoperatorReleaseSnapshot:
-    """Admit the complete required target inventory before sealing evidence."""
+    """Admit the complete required target inventory before sealing evidence.
+
+    One command renders the same target several times (observed source, each
+    stage admission, the release freeze). An identical request against the same
+    verified source selects the same inventory, so it is admitted once per process
+    instead of pulling and rendering every chart again.
+    """
     from .soperator_artifact_selection import build_required_snapshot
 
-    return build_required_snapshot(source, request, cache_root=cache_root, emit=emit)
+    key = (
+        request.fingerprint(source.identity_sha256),
+        str(cache_root),
+        # The verified tree is part of the identity: its path is content-addressed.
+        str(getattr(getattr(source, "source", None), "source_dir", "")),
+        id(build_required_snapshot),
+    )
+    cached = _ADMITTED_SNAPSHOTS.get(key)
+    if cached is not None:
+        return cached
+    snapshot = build_required_snapshot(source, request, cache_root=cache_root, emit=emit)
+    _ADMITTED_SNAPSHOTS[key] = snapshot
+    return snapshot
+
+
+_ADMITTED_SNAPSHOTS: dict[tuple[str, str, str, int], SoperatorReleaseSnapshot] = {}
 
 
 def _snapshot_cache_root(cache_root: Path | None) -> Path:

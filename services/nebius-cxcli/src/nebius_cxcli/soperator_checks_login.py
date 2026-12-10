@@ -15,6 +15,7 @@ _LOGIN_SCRIPTS = {
     "ssh-check": "scripts/ssh-check.sh",
 }
 _DEFAULT_LOGIN = "login-0.soperator-login-headless-svc.soperator.svc.cluster.local"
+_NATIVE_CLUSTER_BINDING = "{{ .Values.slurmClusterRefName }}"
 
 
 def native_login_commands(source_dir: Path, cluster_name: str) -> dict[str, list[str]]:
@@ -37,11 +38,52 @@ def native_login_commands(source_dir: Path, cluster_name: str) -> dict[str, list
         if not path.is_relative_to(chart.resolve()):
             raise ValueError("Native login script escapes verified chart")
         script = path.read_text()
+        if _NATIVE_CLUSTER_BINDING in script and _DEFAULT_LOGIN not in script:
+            # From Soperator 5 the chart renders the cluster name into the script
+            # itself, so there is no fixed host name to replace.
+            continue
         if script.count(_DEFAULT_LOGIN) != 1 or "{{" in script:
             raise ValueError("Native login script hostname contract changed")
         host = f"login-0.{cluster_name}-login-headless-svc.soperator.svc.cluster.local"
         commands[name] = ["bash", "-c", script.replace(_DEFAULT_LOGIN, host)]
     return commands
+
+
+def _drop_stale_bindings(overrides: dict[str, Any], cluster: str, *, bound: set[str]) -> None:
+    """Remove a binding written for a release whose script needed one.
+
+    Values read back from an installed 4.x cluster carry the bound command. A
+    release that renders the cluster name itself, or no longer ships the check,
+    must not inherit it as if it were an authored override.
+    """
+    checks = overrides.get("checks")
+    if not isinstance(checks, dict):
+        return
+    host = f"login-0.{cluster}-login-headless-svc.soperator.svc.cluster.local"
+    for name in set(_LOGIN_SCRIPTS) - bound:
+        check = checks.get(name)
+        spec = check.get("k8sJobSpec") if isinstance(check, dict) else None
+        container = spec.get("jobContainer") if isinstance(spec, dict) else None
+        command = container.get("command") if isinstance(container, dict) else None
+        if (
+            isinstance(check, dict)
+            and isinstance(spec, dict)
+            and isinstance(container, dict)
+            and isinstance(command, list)
+            and len(command) == 3
+            and command[:2] == ["bash", "-c"]
+            and isinstance(command[2], str)
+            and host in command[2]
+        ):
+            del container["command"]
+            if not container:
+                del spec["jobContainer"]
+            if not spec:
+                del check["k8sJobSpec"]
+            if not check:
+                del checks[name]
+    if not checks:
+        del overrides["checks"]
 
 
 def bind_checks_login(values: Mapping[str, Any], source_dir: Path) -> dict[str, Any]:
@@ -59,7 +101,9 @@ def bind_checks_login(values: Mapping[str, Any], source_dir: Path) -> dict[str, 
     if overrides.get("slurmClusterRefName", cluster) != cluster:
         raise ValueError("Native login binding conflicts with the checks cluster reference")
     overrides.setdefault("slurmClusterRefName", cluster)
-    for name, command in native_login_commands(source_dir, cluster).items():
+    commands = native_login_commands(source_dir, cluster)
+    _drop_stale_bindings(overrides, cluster, bound=set(commands))
+    for name, command in commands.items():
         check = overrides.setdefault("checks", {}).setdefault(name, {})
         if check.get("enabled") is False:
             continue

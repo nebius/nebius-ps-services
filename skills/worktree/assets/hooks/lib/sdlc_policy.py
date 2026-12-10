@@ -485,7 +485,11 @@ def _python_heredoc_path_projection(
             span = (row, len(body_lines[row - 1][:column].encode("utf-8")),
                     end_row, len(body_lines[end_row - 1][:end_column].encode("utf-8")))
             constants = constants_by_span.get(span, [])
-            if len(constants) != 1 or type(constants[0].value) is not str:
+            if len(constants) != 1:
+                raise ValueError("Unsupported combined or non-text Python literal")
+            constant = constants[0].value
+            empty_bytes = type(constant) is bytes and not constant
+            if type(constant) is not str and not empty_bytes:
                 raise ValueError("Unsupported combined or non-text Python literal")
             value = ast.literal_eval(token.string)
             start, stop = offsets[row - 1] + column, offsets[end_row - 1] + end_column
@@ -494,7 +498,9 @@ def _python_heredoc_path_projection(
             marker = f"__sdlc_python_literal_{len(literals)}__"
             if marker in existing_markers:
                 raise ValueError("Python literal marker collides with command")
-            literals[marker] = value
+            # Empty bytes cannot encode an executable or path. Keep them as one
+            # inert string token; every nonempty bytes payload stays unsupported.
+            literals[marker] = "" if empty_bytes else value
             replacements.append((start, stop, " " + marker + " "))
             continue
         if token.type != tokenize.COMMENT:
@@ -527,7 +533,7 @@ def local_shell_effect_projection(command: str) -> str:
     and the remaining shell tail for the existing effect guards. Callers retain
     the original text for secret and dangerous-command screening.
     """
-    if re.match(r"[ \t]*cat\b[^\n]*<<", command) is None:
+    if re.match(r"[ \t]*(?:/bin/)?cat\b[^\n]*<<", command) is None:
         return command
     if len(command) > 1024 * 1024 or len(command.encode("utf-8")) > 1024 * 1024 or "\0" in command:
         raise ValueError("Cat heredoc exceeds screening bounds")
@@ -536,16 +542,16 @@ def local_shell_effect_projection(command: str) -> str:
     index = 0
     while index < len(lines):
         line = lines[index]
-        if re.match(r"[ \t]*cat\b", line) is None or "<<" not in line:
+        if re.match(r"[ \t]*(?:/bin/)?cat\b", line) is None or "<<" not in line:
             break
         header = re.fullmatch(
-            r"[ \t]*cat[ \t]+>[ \t]*([A-Za-z0-9_./@+-]+)[ \t]+"
-            r"<<[ \t]*(['\"])([A-Za-z_][A-Za-z0-9_]{0,63})\2[ \t]*\n",
+            r"[ \t]*((?:/bin/)?cat)[ \t]+>[ \t]*([A-Za-z0-9_./@+-]+)[ \t]+"
+            r"<<[ \t]*(['\"])([A-Za-z_][A-Za-z0-9_]{0,63})\3[ \t]*\n",
             line,
         )
         if header is None:
             raise ValueError("Unsupported cat heredoc header")
-        delimiter = header.group(3)
+        delimiter = header.group(4)
         end = next(
             (offset for offset in range(index + 1, len(lines))
              if lines[offset].removesuffix("\n") == delimiter),
@@ -553,7 +559,7 @@ def local_shell_effect_projection(command: str) -> str:
         )
         if end is None:
             raise ValueError("Unclosed cat heredoc")
-        parts.append("cat > " + header.group(1) + "\n")
+        parts.append(header.group(1) + " > " + header.group(2) + "\n")
         index = end + 1
     if not parts:
         return command
@@ -580,6 +586,96 @@ def local_shell_words(command: str) -> list[str]:
     if any(count != 1 for count in marker_counts.values()):
         raise ValueError("Python literal lost its atomic token boundary")
     return [literals.get(token, token) for token in tokens]
+
+
+def checkpoint_write_targets(command: str, *, python_executable: str) -> tuple[str, ...] | None:
+    """Recognize only literal checkpoint writers, never evaluate their input.
+
+    This is a classification aid, not write authorization. The caller must bind
+    the returned destination to the current advertised task-state file. Unknown
+    syntax keeps the ordinary helper-invocation checks, including indirect calls.
+    Only the caller-bound absolute Python executable or fixed /bin/cat can be
+    exempted. A basename, PATH lookup or caller-supplied wrapper is not identity.
+    """
+    try:
+        if len(command.encode("utf-8")) > 65536 or "\0" in command:
+            return None
+        header_words = shlex.split(command.partition("\n")[0])
+        if (not Path(python_executable).is_absolute() or not header_words
+                or header_words[0] not in {python_executable, "/bin/cat"}):
+            return None
+        projected = local_shell_effect_projection(command)
+        if projected != command:
+            match = re.fullmatch(r"/bin/cat > ([A-Za-z0-9_./@+-]+)\n", projected)
+            return (match.group(1),) if match else None
+        # Reuse the existing closed header, UTF-8/token/span and literal rules.
+        # F-strings and combined literals remain unsupported. The checkpoint
+        # classifier below still requires literal text content, not bytes.
+        projected, _ = _python_heredoc_path_projection(command, all_literals=True)
+        if projected == command:
+            return None
+        lines = command.splitlines(keepends=True)
+        # Only isolated Python excludes cwd/PYTHONPATH shadowing of pathlib.
+        # The existing parser above still owns the exact closed header syntax.
+        if "-I" not in shlex.split(lines[0]):
+            return None
+        delimiter = re.search(r"<<\s*(['\"])([A-Za-z_][A-Za-z0-9_]*)\1\s*$", lines[0])
+        if delimiter is None:
+            return None
+        end = next(index for index, line in enumerate(lines[1:], 1)
+                   if line.rstrip("\r\n") == delimiter.group(2))
+        if "".join(lines[end + 1:]).strip():
+            return None
+        tree = ast.parse("".join(lines[1:end]), mode="exec")
+        if len(tree.body) > 32 or sum(1 for _ in ast.walk(tree)) > 256:
+            return None
+        first, *statements = tree.body
+        if (isinstance(first, ast.ImportFrom) and first.module == "pathlib"
+                and first.level == 0 and len(first.names) == 1
+                and first.names[0].name == "Path" and first.names[0].asname is None):
+            constructor = "Path"
+        elif (isinstance(first, ast.Import) and len(first.names) == 1
+                and first.names[0].name == "pathlib" and first.names[0].asname is None):
+            constructor = "pathlib"
+        else:
+            return None
+        values: dict[str, str] = {}
+        targets: list[str] = []
+        for node in statements:
+            if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                    and isinstance(node.targets[0], ast.Name)
+                    and node.targets[0].id not in {"Path", "pathlib", *values}
+                    and isinstance(node.value, ast.Constant) and type(node.value.value) is str):
+                values[node.targets[0].id] = node.value.value
+                continue
+            if not (isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)):
+                return None
+            call = node.value
+            if not (isinstance(call.func, ast.Attribute) and call.func.attr == "write_text"
+                    and isinstance(call.func.value, ast.Call) and len(call.args) == 1
+                    and (not call.keywords or len(call.keywords) == 1
+                         and call.keywords[0].arg == "encoding"
+                         and isinstance(call.keywords[0].value, ast.Constant)
+                         and call.keywords[0].value.value == "utf-8")):
+                return None
+            path = call.func.value
+            if not (len(path.args) == 1 and not path.keywords
+                    and isinstance(path.args[0], ast.Constant) and type(path.args[0].value) is str):
+                return None
+            if constructor == "Path":
+                if not (isinstance(path.func, ast.Name) and path.func.id == "Path"):
+                    return None
+            elif not (isinstance(path.func, ast.Attribute) and path.func.attr == "Path"
+                      and isinstance(path.func.value, ast.Name) and path.func.value.id == "pathlib"):
+                return None
+            content = call.args[0]
+            if not (isinstance(content, ast.Constant) and type(content.value) is str
+                    or isinstance(content, ast.Name) and content.id in values):
+                return None
+            targets.append(path.args[0].value)
+        return tuple(targets) if len(targets) == 1 else None
+    except (ValueError, SyntaxError, StopIteration, RecursionError, UnicodeError):
+        return None
 
 
 def extract_obvious_command_paths(command: str, cwd: Path) -> list[Path]:

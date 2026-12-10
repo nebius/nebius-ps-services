@@ -386,7 +386,8 @@ def test_completed_generation_allows_a_consecutive_generation(tmp_path: Path) ->
     )
     journal = json.loads(transaction.journal_path.read_text(encoding="utf-8"))
     staged = transaction.generations_dir / journal["generationId"] / "config.yaml"
-    staged.unlink()
+    # A completed generation keeps no staged copy; recovery must not need one.
+    assert not staged.exists()
     assert transaction.recover()
     assert transaction.current_generation_sha256() == generation_a
     transaction.commit(
@@ -546,3 +547,16 @@ def test_current_generation_rejects_noncanonical_generation_metadata(
 
     with pytest.raises(ProjectBundleSafetyError, match=expected_error):
         transaction.current_generation_sha256()
+
+
+def test_commits_do_not_accumulate_staged_generations(tmp_path: Path) -> None:
+    project = _project(tmp_path)
+    target = project / "config.yaml"
+    target.write_text("version: v2\n", encoding="utf-8")
+    transaction = ProjectBundleTransaction(project)
+    for index in range(3):
+        transaction.commit(
+            {target: f"version: v2\ncompatibility:\n  fixture: 'g{index}'\n".encode()}
+        )
+    assert list(transaction.generations_dir.iterdir()) == []
+    assert "g2" in target.read_text(encoding="utf-8")

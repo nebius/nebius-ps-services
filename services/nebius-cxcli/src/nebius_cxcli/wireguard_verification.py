@@ -79,7 +79,7 @@ def read_client(path: Path) -> dict:
             "text": text,
             "mtu": int(interface["MTU"]) if "MTU" in interface else None,
         }
-    except (KeyError, ValueError, configparser.Error, subprocess.SubprocessError):
+    except (KeyError, ValueError, OSError, configparser.Error, subprocess.SubprocessError):
         raise VerificationPending("Client configuration cannot be safely identified") from None
 
 
@@ -116,6 +116,16 @@ def active_interface(client: dict) -> tuple[str, int]:
             mtu_match = re.search(r"\bmtu (\d+)", text)
             if name_match and mtu_match and client["address"] in re.findall(r"\binet (\S+)", text):
                 matches.append((name_match[1], int(mtu_match[1])))
+        if len(matches) > 1:
+            # Every gateway gives its first client the same tunnel address, so
+            # two VPNs can share it. Only one interface carries this client's
+            # destination routes.
+            routed = set()
+            for route in client.get("routes") or []:
+                text = _run(["route", "-n", "get", str(route.network_address)])
+                found = re.search(r"\binterface:\s*(\S+)", text)
+                routed.add(found[1] if found else "")
+            matches = [m for m in matches if routed == {m[0]}]
         if len(matches) != 1:
             raise VerificationPending(
                 "The selected WireGuard client has no unique active tunnel interface"

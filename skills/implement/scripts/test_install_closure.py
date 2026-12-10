@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,7 @@ SELECTION = ("implement", "commit", "worktree", "global-context-management",
 
 
 class InstalledImplementTests(unittest.TestCase):
+
     def test_scoped_install_and_native_owner_preserve_other_project(self):
         with tempfile.TemporaryDirectory(prefix="implement-install-") as temporary:
             base = Path(temporary).resolve()
@@ -21,8 +23,8 @@ class InstalledImplementTests(unittest.TestCase):
             home.mkdir()
             agent = base / "agent"
             agent.mkdir(mode=0o700)
-            catalog = home / ".agents/skills"
-            unrelated = catalog / "fixture-unrelated"
+            catalog = agent / "plugins/cache/nebius-ps-services/skills/0.2.0"
+            unrelated = home / ".agents/skills/fixture-unrelated"
             unrelated.mkdir(parents=True)
             (unrelated / "SKILL.md").write_text("preserved\n")
             env = {**os.environ, "HOME": str(home), "CODEX_HOME": str(agent),
@@ -35,16 +37,16 @@ class InstalledImplementTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 return result
 
-            command = ["bash", str(CATALOG / "install-skills.sh"), "--agent", "codex"]
-            for name in SELECTION:
-                command += ["--skill", name]
-            command += [str(CATALOG), str(catalog)]
-            run(*command)
+            shutil.copytree(CATALOG, catalog, ignore=shutil.ignore_patterns("__pycache__", ".venv", ".pytest_cache", ".ruff_cache"))
+            (agent / "config.toml").write_text('[plugins."skills@nebius-ps-services"]\nenabled=true\n[marketplaces.nebius-ps-services]\nsource_type="local"\nsource="/fixture"\n')
+            env["PLUGIN_ROOT"] = str(catalog)
+            env["PLUGIN_DATA"] = str(agent / "plugins/data/fixture")
+            runtime = run(sys.executable, "-B", "-c",
+                          f"import runpy; from pathlib import Path; m=runpy.run_path({str(catalog / 'global-context-management/scripts/hook_runtime.py')!r}); print(m['plugin_runtime'](Path({str(catalog)!r}), 'codex'))")
+            hooks = Path(runtime.stdout.strip())
             self.assertEqual((unrelated / "SKILL.md").read_text(), "preserved\n")
             for relative in ("commit/scripts/implement_local.py", "implement/references/worktree-cleanup.md"):
                 self.assertEqual((catalog / relative).read_bytes(), (CATALOG / relative).read_bytes())
-            self.assertEqual((agent / "hooks/pre_tool_use_sdlc_policy.py").read_bytes(),
-                             (CATALOG / "worktree/assets/hooks/pre_tool_use_sdlc_policy.py").read_bytes())
             project = base / "project"
             project.mkdir()
             def git(*args):
@@ -58,7 +60,7 @@ class InstalledImplementTests(unittest.TestCase):
             git("add", "-A")
             git("commit", "-qm", "base")
             git("switch", "-qc", "feature/human")
-            hook = agent / "hooks/commit_intent.py"
+            hook = hooks / "commit_intent.py"
             run(sys.executable, "-B", str(hook), cwd=project, input=json.dumps({
                 "hook_event_name": "UserPromptSubmit", "cwd": str(project),
                 "session_id": "fixture-root", "turn_id": "fixture-turn", "agent_type": "root",

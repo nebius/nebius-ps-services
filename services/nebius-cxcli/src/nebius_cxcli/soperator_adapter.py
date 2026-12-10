@@ -17,9 +17,10 @@ from .soperator_checks_binding import bind_checks_gpu_allocation, bind_checks_ja
 from .soperator_deployment_profile import (
     apply_deployment_profile,
     deployment_profile,
+    profile_generation,
     validate_profile_workers,
 )
-from .soperator_enroot import enroot_profile_document
+from .soperator_enroot import enroot_profile_document, enroot_profile_loader_document
 from .soperator_jail_mounts import (
     JAIL_MANDATORY_PERSISTENT_MOUNT_PATHS,
     validate_retained_home_layout,
@@ -376,7 +377,9 @@ fi
 verify_mount
 prepare_paths
 for_each_path write_receipt
-while ready; do sleep 15; done
+# A function used as a loop condition runs with errexit off, so a failed check
+# inside it would be ignored. A fresh shell in verify mode fails as intended.
+while /bin/sh "$0" verify; do sleep 15; done
 exit 1
 """
 
@@ -401,6 +404,17 @@ until test -r "$config" \
 done
 """
 
+# Soperator 5 keeps generated settings in slurm_base.conf.noedit, which slurm.conf includes.
+_REST_JWT_CONFIG_GATE_SCRIPT_V5 = """config=/proof/etc/slurm/slurm.conf
+base=/proof/etc/slurm/slurm_base.conf.noedit
+until test -r "$config" \
+  && cat "$config" "$base" 2>/dev/null | grep -Eq '^AuthAltTypes=.*auth/jwt' \
+  && cat "$config" "$base" 2>/dev/null | grep -Eq '^AuthAltParameters=.*jwt_key='; do
+  echo 'Waiting for Slurm REST JWT configuration in the protected jail'
+  sleep 2
+done
+"""
+
 
 def soperator_rest_jwt_config_gate_patch_is_exact(
     current_script: object,
@@ -411,8 +425,16 @@ def soperator_rest_jwt_config_gate_patch_is_exact(
     return (
         isinstance(current_script, str)
         and isinstance(replacement_script, str)
-        and _REST_JWT_CONFIG_GATE_SCRIPT not in current_script
-        and replacement_script == current_script + _REST_JWT_CONFIG_GATE_SCRIPT
+        # No gate of either generation may be present yet: a retained 4.x gate
+        # would wait on a file Soperator 5 no longer writes the settings to.
+        and not any(
+            script in current_script
+            for script in (_REST_JWT_CONFIG_GATE_SCRIPT, _REST_JWT_CONFIG_GATE_SCRIPT_V5)
+        )
+        and any(
+            replacement_script == current_script + script
+            for script in (_REST_JWT_CONFIG_GATE_SCRIPT, _REST_JWT_CONFIG_GATE_SCRIPT_V5)
+        )
     )
 
 
@@ -712,7 +734,7 @@ def _service_storage_contract(
         "pvc_name": existing_pvc_name or f"{name}-pvc",
         "size": str(volume.get("size") or "128Gi").strip(),
         "storage_class_name": str(
-            volume.get("existingStorageClassName")
+            volume.get("existingStorageClassName") or ""
             if "existingStorageClassName" in volume
             else "slurm-local-pv"
         ),
@@ -1153,6 +1175,7 @@ def _compile_slurm_values(
     contract: Mapping[str, Any],
     mounts: list[dict[str, str]],
     gate_image: str,
+    generation: int = 4,
 ) -> dict[str, Any]:
     unsupported = sorted(key for key in _UNSUPPORTED_DOWNSTREAM_KEYS if key in values)
     if unsupported:
@@ -1279,7 +1302,11 @@ def _compile_slurm_values(
                     filesystem_id=str(contract["filesystem_id"]),
                     image=gate_image,
                     readiness_script=(
-                        _REST_JWT_CONFIG_GATE_SCRIPT
+                        (
+                            _REST_JWT_CONFIG_GATE_SCRIPT_V5
+                            if generation >= 5
+                            else _REST_JWT_CONFIG_GATE_SCRIPT
+                        )
                         if role_name == "controller" and rest_enabled
                         else ""
                     ),
@@ -1324,12 +1351,87 @@ def _worker_jail_submounts(
     return [*copy.deepcopy(existing), *generated]
 
 
+def _adapt_nodeset_for_generation_5(
+    item: dict[str, Any], volumes: dict[str, Any], *, cluster_name: str
+) -> None:
+    """Translate the saved NodeSet shape to the Soperator 5 contract.
+
+    The scripts ConfigMap is named after the cluster, and Docker is a NodeSet
+    setting instead of a replacement Supervisor configuration.
+    """
+    from .soperator_worker_docker import DOCKER_SUPERVISOR_CONFIG
+
+    for mount in volumes.get("customVolumeMounts") or []:
+        source = mount.get("volumeSource") if isinstance(mount, dict) else None
+        config_map = source.get("configMap") if isinstance(source, dict) else None
+        if isinstance(config_map, dict) and config_map.get("name") == "slurm-scripts":
+            config_map["name"] = f"{cluster_name}-slurm-scripts"
+    if item.get("configMapRefSupervisord") == DOCKER_SUPERVISOR_CONFIG:
+        item.pop("configMapRefSupervisord")
+        item["docker"] = {"enabled": True}
+
+
+# The DCGM exporter of Soperator 5 is OOM-killed at the chart's 128Mi on 8-GPU nodes.
+SOPERATOR_5_DCGM_EXPORTER_MEMORY_LIMIT = "512Mi"
+_SOPERATOR_5_DCGM_EXPORTER_CHART_MEMORY_LIMIT = "128Mi"
+
+
+def _adapt_observability_for_generation_5(umbrella: dict[str, Any]) -> None:
+    """Fit Soperator 5 observability defaults to a cxcli cluster."""
+    observability = umbrella.get("observability")
+    if not isinstance(observability, dict):
+        return
+    # The NCCL profile collector reads the jail from the host path /mnt/jail. A
+    # cxcli cluster mounts the jail into pods only, so the collector cannot start.
+    profiles = observability.setdefault("ncclProfiles", {})
+    if not isinstance(profiles, dict):
+        raise ValueError("values.observability.ncclProfiles must be a mapping")
+    # Release defaults are merged into these values before they reach here, so an
+    # authored request cannot be told from the chart default; both are switched off.
+    profiles["enabled"] = False
+    exporter = observability.get("dcgmExporter")
+    if isinstance(exporter, dict) and isinstance(exporter.get("values"), dict):
+        limits = exporter["values"].setdefault("resources", {}).setdefault("limits", {})
+        # The chart default arrives merged into these values, so it is replaced; any
+        # other limit is an authored choice and is kept.
+        if isinstance(limits, dict) and limits.get("memory") in (
+            None,
+            _SOPERATOR_5_DCGM_EXPORTER_CHART_MEMORY_LIMIT,
+        ):
+            limits["memory"] = SOPERATOR_5_DCGM_EXPORTER_MEMORY_LIMIT
+
+
+def restore_nodeset_from_generation_5(item: dict[str, Any], *, cluster_name: str) -> None:
+    """Invert the Soperator 5 translation on a NodeSet read back from a cluster.
+
+    Saved configuration keeps one release-independent NodeSet shape; values
+    observed on a Soperator 5 cluster carry the translated one.
+    """
+    from .soperator_worker_docker import DOCKER_SUPERVISOR_CONFIG
+
+    slurmd = item.get("slurmd")
+    volumes = slurmd.get("volumes") if isinstance(slurmd, dict) else None
+    for mount in (volumes.get("customVolumeMounts") if isinstance(volumes, dict) else None) or []:
+        source = mount.get("volumeSource") if isinstance(mount, dict) else None
+        config_map = source.get("configMap") if isinstance(source, dict) else None
+        if (
+            isinstance(config_map, dict)
+            and config_map.get("name") == f"{cluster_name}-slurm-scripts"
+        ):
+            config_map["name"] = "slurm-scripts"
+    if item.get("docker") == {"enabled": True} and "configMapRefSupervisord" not in item:
+        del item["docker"]
+        item["configMapRefSupervisord"] = DOCKER_SUPERVISOR_CONFIG
+
+
 def _compile_nodesets_values(
     values: Mapping[str, Any],
     *,
     contract: Mapping[str, Any],
     mounts: list[dict[str, str]],
     gate_image: str,
+    generation: int = 4,
+    cluster_name: str = "",
 ) -> dict[str, Any]:
     result: dict[str, Any] = {}
     if isinstance(values.get("priorityClasses"), list):
@@ -1345,6 +1447,8 @@ def _compile_nodesets_values(
         volumes = slurmd.get("volumes") if isinstance(slurmd, dict) else None
         if not isinstance(volumes, dict):
             continue
+        if generation >= 5:
+            _adapt_nodeset_for_generation_5(item, volumes, cluster_name=cluster_name)
         volumes["jail"] = {
             "persistentVolumeClaim": {
                 "claimName": str(contract["active_pvc"]),
@@ -1434,9 +1538,16 @@ def _compile_nodesets_values(
 
 
 def compile_upstream_soperator_values(
-    values: Mapping[str, Any], *, release: SoperatorReleaseSnapshot | VerifiedSoperatorSource
+    values: Mapping[str, Any],
+    *,
+    release: SoperatorReleaseSnapshot | VerifiedSoperatorSource,
+    generation: int | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Return upstream umbrella values and the normalized adapter contract."""
+    """Return upstream umbrella values and the normalized adapter contract.
+
+    ``generation`` overrides the release generation only to reproduce what an
+    installed release of another generation compiled, when its values are read back.
+    """
 
     from .soperator_values import validate_observability_values
 
@@ -1444,6 +1555,8 @@ def compile_upstream_soperator_values(
     validate_profile_workers(values)
     validate_observability_values(values)
     pinned = release
+    if generation is None:
+        generation = profile_generation(pinned.release)
     contract = _jail_contract(values)
     jail_image = resolve_soperator_jail_image_authority(values, release=pinned)
     contract["target_image"] = jail_image.image
@@ -1471,7 +1584,14 @@ def compile_upstream_soperator_values(
         contract=contract,
         mounts=mounts,
         gate_image=pinned.mount_image,
+        generation=generation,
     )
+    if generation >= 5:
+        # The SlurmCluster schema dropped slurmConfig.topologyPlugin; topology is
+        # declared under topology.topologies and stays unset here.
+        slurm_config = slurm_values.get("slurmConfig")
+        if isinstance(slurm_config, dict):
+            slurm_config.pop("topologyPlugin", None)
     slurm_images = slurm_values.setdefault("images", {})
     if not isinstance(slurm_images, dict):
         raise ValueError("images must be a mapping")
@@ -1486,9 +1606,8 @@ def compile_upstream_soperator_values(
         "mariadbOperator": {
             "enabled": True,
         },
-        "securityProfilesOperator": {
-            "enabled": True,
-        },
+        # Soperator 5 no longer ships the security profiles operator.
+        **({"securityProfilesOperator": {"enabled": True}} if generation < 5 else {}),
         "slurmCluster": {
             "enabled": True,
             "version": pinned.release,
@@ -1503,6 +1622,14 @@ def compile_upstream_soperator_values(
                 contract=contract,
                 mounts=mounts,
                 gate_image=pinned.mount_image,
+                generation=generation,
+                cluster_name=str(slurm_values.get("clusterName") or ""),
+            ),
+            # The webhook that bound NodeSets to their cluster is gone in Soperator 5.
+            **(
+                {"clusterName": str(slurm_values.get("clusterName") or "")}
+                if generation >= 5
+                else {}
             ),
         },
         "nfsServer": {"enabled": False},
@@ -1567,7 +1694,9 @@ def compile_upstream_soperator_values(
         "version": pinned.release,
         "overrideValues": activechecks or None,
     }
-    apply_deployment_profile(umbrella, profile)
+    apply_deployment_profile(umbrella, profile, generation=generation)
+    if generation >= 5:
+        _adapt_observability_for_generation_5(umbrella)
     umbrella["customConfigmaps"] = {"enabled": True, "version": pinned.release}
     if "soperator-notifier" in values:
         umbrella["notifier"] = {
@@ -1938,7 +2067,17 @@ def render_soperator_adapter_documents(
     controller_spool = contract["controller_spool"]
     accounting = contract["accounting"]
     docs: list[dict[str, Any]] = [
-        enroot_profile_document(_lifecycle_labels(labels, SOPERATOR_LIFECYCLE_RECREATABLE)),
+        # Up to 4.x the security profiles operator loads the Enroot profile from this
+        # resource. Soperator 5 no longer installs it, so a DaemonSet loads the
+        # profile with the node's own parser.
+        (
+            enroot_profile_document(_lifecycle_labels(labels, SOPERATOR_LIFECYCLE_RECREATABLE))
+            if profile_generation(pinned.release) < 5
+            else enroot_profile_loader_document(
+                image=pinned.mount_image,
+                labels=_lifecycle_labels(labels, SOPERATOR_LIFECYCLE_RECREATABLE),
+            )
+        ),
         {
             "apiVersion": "storage.k8s.io/v1",
             "kind": "StorageClass",

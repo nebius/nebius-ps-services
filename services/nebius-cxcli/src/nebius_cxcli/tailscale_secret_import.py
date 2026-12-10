@@ -9,9 +9,14 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from .nebius_api_helpers import provider_refused_request
 from .secretstash import decode_payload, sdk_context
 from .tailscale_cli_io import protected_json
 from .tailscale_config import secret
+
+
+class _ImportRefused(RuntimeError):
+    """The provider definitely refused the request, so no operation exists."""
 
 
 def import_pair(
@@ -101,7 +106,7 @@ def import_pair(
             raise RuntimeError("OAuth import binding changed; reconcile the original import")
         with sdk_context(ref["project_id"], ref.get("nebius_auth")) as sdk:
 
-            def call(method: Any, value: Any, **kwargs: Any) -> Any:
+            def call(method: Any, value: Any, *, refusable: bool = False, **kwargs: Any) -> Any:
                 try:
                     return method(
                         value,
@@ -111,7 +116,13 @@ def import_pair(
                         retries=1,
                         **kwargs,
                     ).wait()
-                except Exception:
+                except Exception as exc:
+                    # Only the create call can be "refused with nothing created".
+                    if refusable and provider_refused_request(exc):
+                        raise _ImportRefused(
+                            "SecretStash refused the request; nothing was created. "
+                            "Correct the cause and run the import again."
+                        ) from None
                     raise RuntimeError(
                         "SecretStash import outcome unavailable; retain its journal and reconcile"
                     ) from None
@@ -132,20 +143,27 @@ def import_pair(
                 validate_pair(client_id, value)
                 record["submitted"] = True
                 protected_json(target, record)
-                operation = call(
-                    versions.create,
-                    CreateSecretVersionRequest(
-                        metadata=ResourceMetadata(parent_id=ref["secret_id"]),
-                        spec=SecretVersionSpec(
-                            set_primary=False,
-                            payload=[
-                                Payload(key="client_id", string_value=client_id),
-                                Payload(key="client_secret", string_value=value),
-                            ],
+                try:
+                    operation = call(
+                        versions.create,
+                        CreateSecretVersionRequest(
+                            metadata=ResourceMetadata(parent_id=ref["secret_id"]),
+                            spec=SecretVersionSpec(
+                                set_primary=False,
+                                payload=[
+                                    Payload(key="client_id", string_value=client_id),
+                                    Payload(key="client_secret", string_value=value),
+                                ],
+                            ),
                         ),
-                    ),
-                    metadata=[("x-idempotency-key", record["nonce"])],
-                )
+                        metadata=[("x-idempotency-key", record["nonce"])],
+                        refusable=True,
+                    )
+                except _ImportRefused:
+                    # A refused request never became an operation; allow a clean retry.
+                    record["submitted"] = False
+                    protected_json(target, record)
+                    raise
                 record["operation_id"] = operation.id
                 protected_json(target, record)
             elif not record["version_id"]:

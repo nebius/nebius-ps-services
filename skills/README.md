@@ -1,7 +1,7 @@
 # Skills
 
 Reusable engineering procedures for Codex and Claude Code. Install the complete
-catalog with the existing installer; no cloud service or background daemon is
+catalog as the Nebius Platform Services native plugin; no cloud service or background daemon is
 required for local software delivery.
 
 ## Local software delivery
@@ -11,9 +11,12 @@ for its safe-to-exit report. A new session resumes with `$implement --continue`
 from the same project; private handoffs retain native session identity, isolated
 worktrees, evidence and limits. No commit or background service is introduced.
 
-Use `$implement [request]` for ordinary brownfield changes in isolated Git
-worktrees. Keep the human checkout available for concurrent edits and commits. Its [coding guidance](implement/references/implementation-loop.md) is
-self-contained. Load engineering guidance only when the task needs it.
+Use `$implement [request]` for ordinary brownfield changes. The selected project,
+from an explicit folder or the invocation working directory, stays in isolated
+Git worktrees. Authorized changes outside it go directly into the current human
+checkout, including skills and sibling projects, while preserving concurrent
+edits and staging. Its [coding guidance](implement/references/implementation-loop.md)
+is self-contained. Load engineering guidance only when the task needs it.
 All current skills and CI use retained owners. SDLC skill calls are rejected;
 shared Stop hooks do not resume archived work.
 
@@ -25,8 +28,10 @@ Eight active task workers is a ceiling, not a required count. Dependencies,
 conflicting ownership and host resources determine useful parallelism. The lead
 owns serial integration into its worktree, promptly reuses available workers for
 useful ready tasks within the open slice, and reports actual activity, completed checks and blockers.
-Each writing worker uses a separate worktree. Long checks freeze only their
-validation candidate. Delivery to the human checkout requires explicit authority.
+Selected-project writing workers use separate worktrees. Outside-project workers
+receive disjoint human-checkout paths; overlapping edits are serialized. Long
+checks freeze only their validation candidate. Selected-project delivery retains
+its existing authority; outside-project edits are visible as work proceeds.
 No SQLite installation, background scheduler, cloud fleet or user configuration
 is required. `continue` and `status` use the private lead checkpoint; they do not
 restart a retired runner. Each accepted combined slice is locally committed
@@ -35,11 +40,16 @@ baseline, then its ephemeral worktrees/branches are safely retired before the
 next slice. Final human delivery and retirement of the task baseline remain
 separate. Unknown data or consumers hold cleanup; other-project work survives.
 
-Implement progress uses fresh host-local time and **Done, Workers, Active, Blockers, Next**, reusing the private
-checkpoint and existing acceptance evidence. Counts identify their scope and
-proof boundary; partial work and unknown totals stay explicit. Reports appear
-at meaningful milestones, on request and about every 30 minutes of active work,
-without a new tracker or runtime.
+Implement progress starts with a fresh laptop/workstation date, local time, time
+zone and UTC offset; unavailable clock data is explicit, and a remote clock is
+never mislabeled as the laptop clock. It then uses seven concise fields: **Done**, **Number of active workers**,
+**Issues at the moment that is being resolved**, **Issues have been parked for your review later**,
+**Current Task**, **Next Task**, and **Any help from you needed**. Done includes
+cumulative accepted slices and progress since the last report; partial work stays
+explicit. Count active implementers, including the lead, and exclude read-only
+helpers. Report at substantial milestones, on request and about every 30 minutes
+of active work. Omit routine proof inventories and soft-limit figures;
+add no tracker or runtime.
 
 Preserve dirty files, staging, branch changes, candidates, acceptance and consumed
 budgets. A one-off handoff first stops the old owner, then records retained
@@ -47,11 +57,28 @@ evidence and outstanding work. Historical databases and journals remain evidence
 not an automatic fallback. Scoped local slice commits use accepted Implement
 authority; remote publication remains separately authorized.
 
-The session hook is report-only on supported events, with bounded safe text,
+Reuse standing user permission for same-repository skill fixes and behavior
+changes, local acceptance commits and scoped reinstallation without repeated
+confirmation. All repository edits stay in isolated worktrees; finite commit
+ownership, explicit limits and other action scopes remain enforced.
+
+The session reporting hook is report-only on supported events, with bounded safe text,
 staleness checks and sixty-second per-session deduplication. It never reconnects
 a workflow, dispatches work or sends desktop popups. An idle native session has
 no guaranteed message or autonomous wake. The lead continues active work and
 checkpoints interruptions honestly.
+
+Separately, explicit Implement start/continue on Codex arms a native dispatch
+heartbeat at ten minutes by default; a natural-language request may select an
+integer from 1–60 minutes. At an active safe boundary it prompts the lead to
+review live capacity, prerequisites and resource admission, dispatch ready work
+or explain why none fits, then acknowledge the current token. The hook never
+launches workers or wakes an idle conversation. Pause, cancel, checkpoint,
+completion and native interruption disarm it; compaction preserves its owner.
+Claude heartbeat support is unavailable. See the
+[private lead procedure](implement/references/dispatch-heartbeat.md) for native
+trust, start/review/stop and proof boundaries. Full progress reports keep their
+existing cadence and seven fields.
 
 See [Implement](implement/README.md) and
 [historical runner contracts](docs/history/local-runner-contracts.md).
@@ -62,13 +89,12 @@ See [Implement](implement/README.md) and
 - [Using Skills in Codex and Claude](#using-skills-in-codex-and-claude)
 - [Skill Details](#skill-details)
 - [Source Hook Catalog](#source-hook-catalog)
-- [Native Plugins and npx](#native-plugins-and-npx)
-- [Skills Installer](#skills-installer)
+- [Plugin Installation](#plugin-installation)
 - [Ordinary PR and publication completion](#ordinary-pr-and-publication-completion)
 
 ## Skill Catalog
 
-The catalog contains 60 flat skill folders with shared execution instructions,
+The catalog contains 61 flat skill folders with shared execution instructions,
 native invocation controls, and separate standard, host and distribution checks.
 Stateful workflows use the selected host's private home, identity and hook
 adapters. Read the [executing-agent contract](global-context-management/references/agent-hosts.md)
@@ -119,6 +145,7 @@ Plugin invocation uses `/skills:skill-name`; local Claude skills use
 | `jira-report` | Implicit allowed | Report one person's dated Jira involvement, including Participants additions, through an existing MCP connection; filter by user, start date and title text, with ticket number, title, latest involvement date and current status. |
 | `config-claude` | Explicit only | Reconcile native Claude instructions, settings, roles, shared hooks and private task state; preserve personal configuration and offer selected MCP integrations, including Nebius Docs, and recovery. |
 | `config-codex` | Explicit only | Configure a public-safe local Codex home setup, including global policy, selected MCP integrations such as Nebius Docs, hooks, task-state layout, custom read-only agents, owner-correct repo-guard recovery, and validation. |
+| `install-plugins` | Implicit allowed | Install, inspect, update or remove native plugins from local or remote marketplaces, including packaged skills, hooks and MCP configurations. |
 | `install-grafana-mcp-for-nebius` | Explicit only | Install Nebius Grafana MCP with a pinned human CLI profile, private identity binding, protected token cache, and enforced read-only tools. |
 | `diskspace-freeup` | Explicit only | Inspect and reclaim proven disposable local storage on macOS and Linux; protect projects, MCP tools and agent history. |
 | `nosleep4mac` | Explicit only | Converge one per-user macOS LaunchAgent that keeps the logged-in Mac awake on AC power, including while its screen is locked. |
@@ -175,7 +202,7 @@ measuring performance.
 | `scaffold-project` | Implicit allowed | Own repository topology, exact technology-to-unit binding, per-path routing, candidate validation, digest integrity, validation, and guarded scaffold apply after architecture approval. |
 | `shell-scripting` | Implicit allowed | Create, refactor, or review Bash automation with strict mode, safe argument parsing, idempotency, and readable CLI output. |
 | `system-design-rules` | Implicit allowed | Evaluate system designs, ADRs, architecture options, APIs, data ownership, reliability, security, observability, scale, cost, and team boundaries with a practical design checklist. |
-| `implement` | Explicit only | Use only when explicitly invoked to implement an accepted plan or request in isolated lead and worker worktrees, with focused checks and reviewed integration. Use continue or status by project folder; not remote publication. |
+| `implement` | Explicit only | Isolate the selected project in lead and worker worktrees; make authorized outside-project edits in the human checkout. Use focused checks, reviewed integration, and continue or status by project folder; not remote publication. |
 | `implement-test` | Explicit only | Check standalone Implement source and optional installed parity; clean only an existing historical fixture when explicitly requested. |
 | `terraform` | Implicit allowed | Scaffold, standardize, or improve Terraform repositories and modules with state guidance, validation, security controls, examples, and CI. |
 | `troubleshoot` | Implicit allowed | Trace failures with bounded evidence and causal proof; report blocked state, safe errors, reviewable evidence, actual budget use and concrete operator actions. |
@@ -748,8 +775,11 @@ needs, and open questions instead of treating principles as universal laws.
 Use `$implement [request]`, `$implement continue [project-folder]` or
 `$implement status [project-folder]`. The lead inspects existing code, selects
 a bounded change, implements directly or delegates independent scope, verifies,
-reviews and integrates into the owned lead worktree before continuing. Preserve
-the human checkout; use separate worker worktrees and frozen validation inputs.
+reviews and integrates selected-project changes into the owned lead worktree.
+Authorized outside-project changes go directly into the human checkout without
+waiting for that project's completion. Preserve concurrent edits and staging;
+use separate worktrees for selected-project workers and disjoint paths for
+outside-project workers.
 See the [entry](implement/SKILL.md)
 and [standalone procedure](implement/references/implementation-loop.md).
 Existing requirements and acceptance remain authoritative; an ordinary brownfield
@@ -855,7 +885,7 @@ It never falls back to inherited auth, a global default file, or a single
 credential filename, and it clears ambient bearer variables instead of
 injecting a universal expiring token. Install or refresh it only when the user
 explicitly requests that separate action. Use
-`./install-skills.sh --install-hooks agent-nebius-auth-setup/assets/hooks --register-hooks`.
+`$install-plugins --local` from a checkout.
 Normal CLI/profile and supported SDK credential paths own renewal. Raw Bash,
 Python, or API children use
 `python3 "$CODEX_NEBIUS_TOKEN_HELPER" exec-token -- <command>`; an explicitly
@@ -1122,17 +1152,28 @@ query path.
 Use `$diskspace-freeup` for an on-demand ranked review and safe cleanup on macOS
 or Linux. It always reviews candidates; 50 GB free is a warning rather than a
 cleanup gate. Proven unused caches and disposable finished-work artifacts can
-be cleaned automatically. Unique inactive backups need a disposition decision;
-unknown safety, active projects, MCP dependencies and task summaries stay protected.
+be cleaned automatically without routine confirmation, including exact eligible
+completed artifacts inside agent/state storage. Hold and report unique inactive
+backups and excluded broad purges; ask only for an unresolved safety-critical
+ambiguity necessary to fulfill an explicit request. Unknown safety, active projects,
+MCP dependencies and task summaries stay protected.
 Chat histories are last-resort, explicitly approved native operations.
 
 Ranked reports include a visible folder path alongside size and disposition.
 Grouped entries identify their measured locations, and native Docker object
 names/IDs remain distinct from shared host storage paths.
 
+Protection checks cover default and custom credential/XDG locations, path aliases
+and changed snapshot contexts. Native cache-path checks are read-only preconditions,
+not deletion authority. Selective pip wheels need full unused/reproduction evidence;
+whole-cache pip/Go purges and Homebrew installed-version cleanup are not automatic.
+Browser and system-maintenance guidance preserves credentials, sessions and settings;
+no sudo, system cleanup or automatic application stops are introduced.
+
 Use `$diskspace-freeup --report-only` for inspection without mutations, or
 `$diskspace-freeup --help` for tool-free usage. No background cleanup or changes
-to Global Context Management are installed. See the
+to Global Context Management are installed. Reviewing or editing the skill never
+authorizes cleanup, even when its body is attached. See the
 [skill contract](diskspace-freeup/SKILL.md) and its conditional references.
 
 ### `nosleep4mac`
@@ -1513,11 +1554,10 @@ complete repair instruction listing all missing canonical fields.
 
 ## Source Hook Catalog
 
-The current source tree contains six installer-discovered hook bundles. Their
-14 manifest entries converge to 13 distinct registrations backed by nine
-Python entrypoints. Worktree and Troubleshoot share one Stop arbiter entry.
-`--install-all-hooks` discovers each direct child skill that contains both
-`SKILL.md` and `assets/hooks/`. Shared hooks remain available after SDLC retirement.
+Native manifests are generated from every classified source hook template.
+Worktree and Troubleshoot share one completion arbiter. Codex additionally
+registers the Implement dispatch heartbeat and its lifecycle cleanup. Shared
+hooks remain available after SDLC retirement.
 
 | Registration | Source entrypoint | Description |
 | --- | --- | --- |
@@ -1562,229 +1602,302 @@ not create cloud credentials, configure
 models, or perform `config-codex` reconciliation. Restart the selected agent
 after changing installed hooks.
 
-## Native Plugins and npx
+## Plugin Installation
 
-Codex and Claude compatibility means independent installation and use. Each
-agent retains its own state, locks and workflow ownership. Concurrent
-cross-agent execution and workflow handoff are outside this contract.
+The **Nebius Platform Services** plugin packages all 61 skills, their reviewed
+native hooks and any declared MCP configurations. The technical selector is
+`skills@nebius-ps-services`. Both Git-root marketplaces point to `./skills`;
+skill folders stay in place. This bundle currently declares no MCP servers.
+Future MCP definitions belong in the native manifest/configuration, with secrets
+kept in the host's protected runtime storage.
 
-Choose one active installation route per agent: native plugin, local script,
-or npx skills plus the script's explicit hook-only installation. Do not combine
-a native plugin with locally registered copies of these hooks. The installer
-and plugin runtime reject detected competing registrations instead of silently
-running duplicates. Review/remove an older installation through its owning
-route before switching; private workflow state is retained. Moving an active
-workflow between hosts is unsupported.
+Use the `install-plugins` skill for lifecycle operations. These are agent skill
+invocations, not a shell executable named `install-plugins`:
 
-The Git root holds `.agents/plugins/marketplace.json` for Codex and
-`.claude-plugin/marketplace.json` for Claude. Both point to `./skills`; native
-manifests live in `skills/.codex-plugin/plugin.json` and
-`skills/.claude-plugin/plugin.json`. No skill folders move. Native plugins carry
-all skills and reviewed hooks. Hook payloads render into digest-addressed native
-plugin data directories; the installed plugin cache stays unchanged.
+```text
+$install-plugins --local
+$install-plugins --local /path/to/nebius-ps-services
+$install-plugins --local --trust-and-enable-hooks
+$install-plugins --remote nebius/nebius-ps-services --plugin skills
+$install-plugins --remote owner/marketplace --all --ref main
+$install-plugins --update skills@nebius-ps-services
+$install-plugins --check skills@nebius-ps-services
+$install-plugins --remove skills@nebius-ps-services
+```
 
-Once these source changes are published, install from GitHub:
+Local mode discovers the Git root from the current directory (including
+`skills/`) and installs every installable marketplace entry from the current
+working tree. The caller's repository is independent of the installed skill's
+location. `--local` selects the source; the helper installs at user scope, not
+only for the current project. Remote mode requires repeated `--plugin NAME` selections or
+explicit `--all`; `--ref` selects the remote revision. Add `--agent claude` or
+`--agent codex` to choose a host; the default is the executing agent.
+Claude's packaged skill invocation is `/skills:install-plugins`.
+
+Add `--trust-and-enable-hooks` to install/update to authorize selected installed
+hook trust and enablement without a second confirmation, including unchanged
+packages. Omission preserves native review. Managed policy and global disabling
+remain effective. Hook failures retain successful installation and return nonzero;
+Claude effective hook policy remains unverified by this adapter. See the
+[hook activation contract](install-plugins/references/hook-activation.md).
+
+### First installation
+
+Install the selected host's CLI first. The native commands below were checked
+with Codex 0.174.0 and Claude Code 2.1.332. The source migration helper also
+requires Python 3.11+ and Git. No Node.js dependency or preinstalled
+`install-plugins` skill is required for the native path.
+
+### Use the installed installer with any repository
+
+Once this catalog is installed, use the namespaced skill in Codex chat:
+
+```text
+$skills:install-plugins
+```
+
+The default is `--local`: install from the caller's current Git repository on
+the executing host. Explicit actions override this default; `--force` remains
+opt-in and requires explicit `--local --agent codex`. To select another checkout:
+
+```text
+$skills:install-plugins --local /path/to/repository --agent codex
+```
+
+The helper belongs to the installed skill, while `--local` selects the target
+Git checkout. The target does not need a copy of this catalog's Python helper.
+For raw skills without plugin metadata, prepare the repository first:
+
+```text
+$skills:align-skill /path/to/repository
+$skills:install-plugins --local /path/to/repository --agent codex
+```
+
+Repository-wide alignment prepares missing metadata for both hosts, preserving
+existing package boundaries. Nonstandard layouts receive a relocation proposal
+before files move. Single-skill and report-only requests remain narrow.
+Host-specific components and differing skill discovery require an explicit
+mapping before adding missing host metadata.
+See [plugin preparation](align-skill/references/plugin-packaging.md).
+
+### Bootstrap or refresh this catalog
+
+The commands below apply to this catalog checkout. They are separate from using
+the installed skill to target another repository.
+
+Choose the appropriate starting point:
+
+| Existing setup | Installation path |
+| --- | --- |
+| No copied skills/hooks from this catalog | Native commands below |
+| This catalog's copied skills or direct hooks exist | [Migrate copied installations](#migrate-copied-installations) |
+| Native plugin already installed from this source | `$install-plugins --local` to refresh local changes |
+
+For a clean installation from a local checkout, run the commands for your host
+from the Git root or any descendant. The one plugin contains all 61 skills,
+including `install-plugins`, and the host's declared hooks.
+
+Codex:
+
+```bash
+repo_root="$(git rev-parse --show-toplevel)"
+codex plugin marketplace add "$repo_root"
+codex plugin add skills@nebius-ps-services
+```
+
+Claude Code:
+
+```bash
+repo_root="$(git rev-parse --show-toplevel)"
+claude plugin marketplace add "$repo_root"
+claude plugin install skills@nebius-ps-services --scope user
+```
+
+For a clean installation from GitHub, the selected published revision must
+contain the plugin manifests and marketplaces. Choose one host:
 
 ```bash
 codex plugin marketplace add https://github.com/nebius/nebius-ps-services
 codex plugin add skills@nebius-ps-services
+```
 
+```bash
 claude plugin marketplace add https://github.com/nebius/nebius-ps-services
-claude plugin install skills@nebius-ps-services
+claude plugin install skills@nebius-ps-services --scope user
 ```
 
-For a local checkout, replace the marketplace URL with the absolute Git-root
-path (the parent of `skills/`). The current interactive managers are `/plugins`
-in Codex and `/plugin` in Claude. These commands follow the
-[Codex plugin documentation](https://developers.openai.com/plugins/build/plugins)
-and [Claude marketplace documentation](https://code.claude.com/docs/en/plugin-marketplaces).
+These commands install the revision published to Git. Unpublished local changes
+are available only through local installation. For a specific remote revision,
+Codex accepts `marketplace add <source> --ref <ref>`; Claude accepts
+`marketplace add <source>#<ref>`. A marketplace name already registered to a
+different source must be reconciled before switching between local and remote:
+inspect `codex plugin marketplace list` or `claude plugin marketplace list`.
+Do not register a competing source under the same name.
 
-The [skills CLI](https://github.com/vercel-labs/skills) installs skill files;
-it does not register this catalog's hooks:
+Start a fresh Codex session and review new hooks with `/hooks`. For Claude,
+start a fresh session or run `/reload-plugins`. Native installation does not
+prove hook trust, MCP authentication or successful runtime execution. See
+[Codex hooks](https://learn.chatgpt.com/docs/hooks) and
+[Claude plugin installation](https://code.claude.com/docs/en/discover-plugins).
+
+### Migrate copied installations
+
+If this catalog was previously installed as copied skills or direct hooks,
+close the matching host sessions and run the checkout helper from an external
+terminal. For Codex, from the Git root or any descendant:
 
 ```bash
-npx skills add nebius/nebius-ps-services --skill '*' -a codex -a claude-code --copy
-# Or select one skill:
-npx skills add nebius/nebius-ps-services --skill align-skill -a codex -a claude-code --copy
-
-# From a complete checkout's skills directory, add hooks if required:
-./install-skills.sh --install-all-hooks --register-hooks
-./install-skills.sh --agent claude --install-all-hooks --register-hooks
+repo_root="$(git rev-parse --show-toplevel)"
+python3 -B "$repo_root/skills/install-plugins/scripts/install_plugins.py" \
+  --local "$repo_root" --agent codex
 ```
 
-Install the full catalog for workflows that call sibling skills/helpers. A
-single copied `align-skill` supports structural checks after installing its
-declared `align-skill/scripts/requirements.txt` dependency; its complete review
-workflow also uses the sibling review/security/authoring skills it names.
-Single copied skills that use the shared runtime need the hook-only setup above
-before their scripts run. Missing runtime support produces an installation
-diagnostic; it is never imported from the current directory.
-
-## Skills Installer
-
-With no arguments, `./install-skills.sh` installs all sibling skills, copies all
-reviewed hook bundles and their shared runtime, and merges their hook
-registrations for Codex. `--agent claude` performs the same operation for Claude.
-Existing explicit hook-only and skill-removal modes remain available.
-
-Combined installation automatically refreshes exact managed registrations,
-including direct commands replaced by the shared runtime and updated matchers.
-It preserves unrelated hooks and settings, backs up changed registration files,
-and rejects custom or ambiguous conflicts before installing anything. Once the
-installation matches source, another run changes no file content and creates no
-additional backups. No refresh flag is needed for this default operation.
-
-| Selection | Default skill directory | Hook payloads and registration |
-| --- | --- | --- |
-| Codex (default or `--agent codex`) | `~/.agents/skills` | `${CODEX_HOME:-~/.codex}/hooks/` and `hooks.json` |
-| `--agent claude` | `${CLAUDE_CONFIG_DIR:-~/.claude}/skills` | `${CLAUDE_CONFIG_DIR:-~/.claude}/hooks/` and `settings.json` |
-
-A positional destination changes the skill directory only. All selected-host
-private state remains under its configuration home. Shared schemas and existing
-project-owned `.codex/project-specs.json` policy filenames stay stable; they do
-not make Claude read Codex's user home.
-
-### Requirements
-
-Use Bash, rsync, Python 3.11 or newer, standard POSIX utilities, and shasum or
-sha256sum. Git is required for GitHub sources. Native plugin hooks also require
-Python 3.11 or newer. Claude must supply native `prompt_id` (2.1.196 or newer);
-missing identity cannot authorize a workflow action. Installation was checked
-with Codex 0.154.0 and Claude Code 2.1.236; model behavior requires separate evals.
-
-### Usage
+For Claude Code:
 
 ```bash
-./install-skills.sh [--agent codex|claude] [source] [destination_dir]
-./install-skills.sh [--agent codex|claude] --remove-skill <skill_name> [destination_dir]
-./install-skills.sh [--agent codex|claude] --install-hooks <source_hook_dir> [--register-hooks] [--refresh-hook-registrations|--replace-hooks-json]
-./install-skills.sh [--agent codex|claude] --install-all-hooks [--register-hooks] [--refresh-hook-registrations|--replace-hooks-json]
-./install-skills.sh --help
+repo_root="$(git rev-parse --show-toplevel)"
+python3 -B "$repo_root/skills/install-plugins/scripts/install_plugins.py" \
+  --local "$repo_root" --agent claude
 ```
 
-Sources can be a local multi-skill directory, one local skill containing
-`SKILL.md`, a GitHub repository URL, or a GitHub tree URL with ref/subpath.
-Combined installation discovers hooks only under the selected source; sources
-without hook bundles also receive available shared runtime support when installed
-from this repository. This supports standalone script helpers such as Worktree;
-workflows that depend on other skills still need the full catalog. External
-instruction-only skills need no runtime bundle. A source missing a required
-runtime dependency fails before installation. The selected home, hooks directory
-and installed shared runtime files must be owned by the current user without
-group/world write access. Hook-only modes copy payloads but
-register only when `--register-hooks` is supplied. Shared dependencies must be
-present alongside the selected source; they are never borrowed from an
-unrelated installed version. Downloaded payloads are copied, not executed by
-installer preflight.
-
-### Examples
+For Codex, explicitly opt into stopping active sessions and jobs before installing
+by adding `--force` to the source helper command in an external terminal:
 
 ```bash
-# Complete local installation
-./install-skills.sh
-./install-skills.sh --agent claude
-
-# Custom skill destination; hooks still use the selected configuration home
-./install-skills.sh --agent claude ./ ~/custom-skills
-
-# Install from this repository's nested skills folder
-./install-skills.sh https://github.com/nebius/nebius-ps-services/tree/main/skills
-
-# Explicit hook-only refresh (combined installation already does this)
-./install-skills.sh --install-all-hooks --register-hooks --refresh-hook-registrations
-
-# Explicit hook-only installation
-./install-skills.sh --agent claude --install-hooks commit/assets/hooks --register-hooks
-
-# Explicitly replace only the selected host's hooks map after making a backup
-./install-skills.sh --agent claude --install-all-hooks --register-hooks --replace-hooks-json
-
-# Remove a skill by its frontmatter name or installed folder name
-./install-skills.sh --agent claude --remove-skill align-skill
+repo_root="$(git rev-parse --show-toplevel)"
+python3 -B "$repo_root/skills/install-plugins/scripts/install_plugins.py" \
+  --local "$repo_root" --agent codex --force
 ```
 
-### Ownership, Backups, and Reinstallation
+This can interrupt your Codex work across repositories. It validates the source
+and ownership, refuses pending recovery, stops the selected-home managed daemon,
+then sends TERM and, after a bounded wait, KILL to remaining identified Codex
+processes and their child jobs. It rechecks identities before signals and normal
+quiescence before installation. It refuses to stop its own Codex host, unrelated
+processes, other users' processes or unproven copied-runtime jobs. Restarted hosts
+remain blockers; close the reconnecting client before retrying. The option
+requires explicit `--agent codex` and local packages on macOS/Linux. Shutdown
+results are reported separately if installation fails; nothing is automatically
+restarted and hook trust still requires review.
 
-Reruns converge with rsync. Generated Python bytecode and `__pycache__` directories
-are excluded from synchronization; existing destination caches are preserved.
-Unmanaged or other-source-owned skill folders are
-skipped. A local individual skill and its parent catalog count as the same
-source when they resolve to the same skill directory or authenticated native
-Git worktrees of the same repository and relative source scope. Linked
-worktrees retain the primary source identity, including a newly authored skill
-whose directory does not yet exist in the human checkout. The installer never
-creates that missing baseline directory. Unregistered Git indirection and
-unrelated repositories cannot adopt managed destinations; registered repair
-worktrees retain their separate immutable-bundle admission guard.
-`Skip (existing unmanaged directory)` means the destination has no nonempty
-`.install-source-id` ownership marker. A separate copy installer can replace
-the directory and discard that marker even when the skill content still
-matches. Use this installer consistently for managed skills; do not refresh
-the same destination through a different copy installer. If a marker was lost,
-verify the prior source and the entire installed tree before restoring that
-exact source identity. Matching names alone are not ownership evidence.
-Reinstallation updates the ownership marker to the selected source; installing
-one skill preserves catalog-owned siblings. Obsolete same-source skills are
-removed. Other extra skills and hook
-files/registrations are reported for review, not automatically removed.
-`--remove-skill` removes the selected skill and its installer manifest entries;
-it does not uninstall hooks. Reinstalling a source that still contains that
-skill adds it back. Unmanaged copies require deliberate removal through their
-owning route before changing installation ownership, unless verified prior
-ownership is being restored without replacing their content.
+Keep the original `HOME` and any custom `CODEX_HOME` or `CLAUDE_CONFIG_DIR`.
+The helper works before the skill is installed and performs migration only
+when ownership is proven. Do not use direct native installation to skip it.
 
-Differing hook payloads are backed up under the selected home's
-`.install-hooks-state/backups/` before refresh. Registration preflight rejects
-malformed settings and conflicting handlers before installing skills or hooks.
-Identical shared payloads in standalone bundles converge on one installed file
-and registration without a duplicate-destination notice. Differing payloads
-targeting the same filename still fail preflight before installation.
-Shared runtime helpers are included in the expected-file inventory and hook
-update totals. A change confined to those helpers still triggers the restart
-notice, including installation of a skill without its own hook bundle. Extra
-files without proven ownership remain visible for review and are preserved.
-Ordinary merges preserve unrelated registrations and Claude settings keys.
-`--refresh-hook-registrations` permits only the same event/script with unchanged
-handlers apart from status metadata and an exact managed command's host binding.
-It does not replace custom commands, mixed handler lists, or differing custom
-entry options.
+`QUIESCENCE_REQUIRED` reports bounded process IDs and match reasons, plus an
+exact `details.continuation.command` when a safe checkout helper is available.
+Copy that command into an external terminal after the matching sessions exit;
+closing a chat tab may leave the host process running. The check is conservative
+and can match other sessions of the selected host. It does not claim that each
+process is actually using the copied runtime. Waiting inside a blocking session
+or installing the installer again cannot resolve that condition.
 
-`--replace-hooks-json` requires an explicit hook-only mode plus
-`--register-hooks`, backs up the selected settings file, and replaces its hooks
-map with the selected source manifests. Claude's permissions and other settings
-keys are preserved; malformed Claude JSON always requires repair first. Codex's
-standalone `hooks.json` can be explicitly replaced even when malformed. Keep the
-backup until the restarted agent has loaded the intended hooks.
-
-### Validation and Evidence
-
-The skills CI workflow runs current Implement, shared-hook, installer and
-publication checks. Retired SDLC and runner qualification lanes are historical.
-Disposable installation and mocked integration checks do not establish fresh
-native-session activation or live product acceptance.
-
-`align-skill` now assesses the Agent Skills format, both native hosts and npx
-installation for every target, with a before/after behavior inventory. Native
-controls, product-specific capabilities, workflow ownership and recovery stay
-intact. Strict standard-only frontmatter exceptions are reported explicitly.
-Install the validator dependency in your selected Python environment first:
-`python3 -m pip install -r align-skill/scripts/requirements.txt`.
+Finish or cancel background jobs through their owning sessions, exit terminal
+Codex sessions with `/quit`, and quit desktop/IDE clients. A managed background
+server may remain after those windows close. Once its work is finished, stop it
+from the external terminal, then rerun the source migration command:
 
 ```bash
-python3 global-context-management/scripts/check-plugin-manifests.py --catalogs
-python3 global-context-management/scripts/test-agent-installation.py
-python3 align-skill/scripts/test-skill-frontmatter.py
-python3 align-skill/scripts/test-npx-compatibility.py
-python3 align-skill/scripts/check-npx-compatibility.py .
-python3 align-skill/scripts/validate-skill-structure.py --policy repository --agent codex --require-evals .
-python3 align-skill/scripts/validate-skill-structure.py --policy repository --agent claude --require-evals .
+codex app-server daemon stop
 ```
 
-Static validation, isolated installed-hook tests, native CLI installation,
-fresh-model trigger runs, and baseline quality comparisons are distinct checks.
-The [align-skill evaluation guide](align-skill/references/evaluation-guide.md)
-documents the native runner and reports unavailable credentials or traces as
-`UNAVAILABLE`, never a runtime pass.
+Stopping the daemon disconnects its sessions; it does not exit independent CLI
+sessions. After successful migration, users of the managed daemon can restart
+it with `codex app-server daemon start`, then reconnect and review new hooks.
+Do not terminate every process matching a name. The installer reports any
+remaining matches for inspection. See the
+[migration and recovery guide](install-plugins/references/migration.md).
+
+### Standalone skills with npx
+
+With Node.js/npm available, `npx skills` can install standalone skill folders.
+From this checkout's Git root, install all skills into the current project:
+
+```bash
+npx skills add ./skills --skill '*' --agent codex
+```
+
+Add `--global` for the user skill directory; use `--agent claude-code` for
+Claude. `--skill install-plugins` selects only that skill. Use `--skill '*'`
+with an explicit agent to keep the target scoped; `--all` selects all agents.
+See the [Skills CLI reference](https://github.com/vercel-labs/skills/blob/main/docs/commands.md).
+
+This is a skills-only distribution option. It does not register this native
+plugin, its bundled hooks or MCP configuration, or migrate existing copied
+registrations. Some workflow helpers require the authenticated native runtime.
+Use native plugin installation for the complete bundle; adding just the
+installer with npx still leaves the same migration preflight to complete.
+
+### Hooks, migration and activation
+
+Native manifests are the sole hook registration route. Do not copy plugin
+hooks into global settings. The installer archives this repository's proven
+legacy skill copies and hook payloads, removes only exact owned registrations,
+and preserves unrelated settings and private workflow state. It refuses foreign
+or modified hook ownership, mixed registrations and active consumers. Close
+sessions using copied runtime code and run the source helper from a terminal
+for that one-time migration. See [migration and recovery](install-plugins/references/migration.md).
+Codex's existing `[hooks.state]` trust and enablement records are preserved;
+inline event registrations still require reconciliation. Local preflight reports
+ownership or active-session blockers before calling native inventory.
+The former Bash installer is retired; no compatibility wrapper is provided.
+
+Versioned Claude local packages may require a scoped native uninstall with
+`--keep-data` and reinstall to refresh unchanged versions; the helper performs
+this and checks source parity. A failed refresh may require reinstalling that
+plugin. Codex uses a native cache copy. Claude can read local relative-source packages
+directly from their checkout. Re-run local installation after source changes;
+start a new session or use the host's supported reload. The helper reports
+installation, declared hooks/MCPs, dependencies, trust, authentication and
+observed activation separately. New/changed Codex hooks still require native
+review through `/hooks` or the desktop controls. Installing MCP configuration
+does not complete sign-in or install external executables automatically.
+
+The Codex Implement heartbeat retains native asynchronous scheduling, streaming
+output and its 3660-second timeout through a direct exec launcher. Interrupt,
+Stop, SessionEnd and startup/resume cleanup retain three-second timeouts.
+Claude receives the other supported hooks and explicitly reports heartbeat
+unavailability. Exactly one shared Stop arbiter owns completion decisions;
+heartbeat cleanup is a separate nonblocking handler.
+
+Removal preserves plugin data and shared private state. Failed migration keeps
+private backups and a recovery journal. Repeated installs compare source and
+installed bytes; interrupted effects and native timeouts require reconciliation.
+Single-plugin updates refuse native operations that would update other plugins.
+Local updates validate source declarations before replacing the installed package
+and verify source stability and installed payload parity before reporting success.
+Selected operations scope native inventory to their marketplace so an unrelated
+global catalog cannot delay local installation. An unqualified `--check` still
+lists all native inventory and can require access to that catalog.
+
+Inspection follows each host's component defaults and manifest precedence,
+including Codex's Claude-format fallback and portable MCP-only packages. Remote
+reinstalls check copied/native conflicts even when source bytes are unchanged.
+Migration rollback preserves destinations recreated by concurrent writers using
+atomic no-replace restoration; unsupported filesystems retain recovery backups.
+
+### Skills-only tools and verification
+
+`npx skills` can discover/copy individual portable skills, but it does not install
+this plugin's hooks or MCP configuration. It is not the installation route for
+protected workflows that need sibling owners and authenticated native ownership.
+Use the native plugin for the full catalog.
+
+```bash
+python3 -B global-context-management/scripts/check-plugin-manifests.py --catalogs
+python3 -B install-plugins/scripts/test_install_plugins.py
+python3 -B config-codex/scripts/test-plugin-hooks.py
+python3 -B global-context-management/scripts/test-agent-installation.py
+python3 -B worktree/scripts/test_lead_workflow_install.py
+```
+
+The source generator (`check-plugin-manifests.py --write --catalogs`) detects
+unclassified hook templates and regenerates both host declarations. Installation
+smokes use disposable native homes; static checks do not prove native hook trust,
+fresh-session delivery or MCP authentication.
+See [OpenAI plugins](https://developers.openai.com/plugins/build/plugins),
+[Codex hooks](https://learn.chatgpt.com/docs/hooks) and
+[Claude marketplace management](https://code.claude.com/docs/en/plugin-marketplaces).
 
 ## Ordinary PR and publication completion
 
@@ -1839,8 +1952,9 @@ The [Implement coding guidance](implement/references/implementation-loop.md)
 owns ordinary brownfield work. One lead owns scope, optional delegation, checks,
 review, integration and the next increment.
 
-Session reporting is advisory and event-driven, not a minute dispatch timer.
-There are no desktop notifications. Sleep or a closed session interrupts work;
+Session reporting is advisory and separate from the Codex dispatch heartbeat.
+Neither promises idle wakeup or desktop notifications. Sleep or a closed session
+interrupts work;
 continue from the private checkpoint and actual job state. Explicit
 [`nosleep4mac`](nosleep4mac/README.md) remains separate host policy.
 

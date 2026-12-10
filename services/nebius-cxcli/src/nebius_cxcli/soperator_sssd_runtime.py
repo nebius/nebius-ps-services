@@ -81,7 +81,8 @@ def _file_material(
     path = _input_path(obj, target_ref, extra_env, prompt=prompt)
     if not path:
         raise RuntimeError(
-            f"Set {env_name} or precreate the referenced SSSD {obj.kind} with key {obj.key}"
+            f"Set {env_name} to the file for the SSSD {obj.kind} key {obj.key}; "
+            "deploy checks this file even when the object already exists in the cluster"
         )
     try:
         material = read_soperator_input_text(Path(path))

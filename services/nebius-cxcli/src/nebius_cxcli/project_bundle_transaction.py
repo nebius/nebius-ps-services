@@ -509,6 +509,30 @@ class ProjectBundleTransaction:
         completed["status"] = "complete"
         _atomic_owner_only_json(self.journal_path, completed)
         self._failpoint("after-complete")
+        self._prune_generations()
+
+    def _prune_generations(self) -> None:
+        """Remove staged copies that no journal can need any more.
+
+        Staged files are read only for a ``committed`` journal. Once the journal is
+        complete, or absent, every generation directory is leftover: each commit
+        would otherwise keep a full copy of the config and generated files forever.
+        Removal is best effort; whatever is missed goes with the next commit.
+        """
+        import shutil
+
+        try:
+            children = list(self.generations_dir.iterdir())
+        except OSError:
+            return
+        for child in children:
+            with suppress(OSError):
+                if child.is_symlink() or not child.is_dir():
+                    child.unlink()
+                else:
+                    shutil.rmtree(child)
+        with suppress(OSError):
+            _fsync_directory(self.generations_dir)
 
     def recover(self) -> bool:
         """Finish one committed generation; return whether a journal existed."""
@@ -709,6 +733,9 @@ class ProjectBundleTransaction:
                     for item in normalized
                 ]
                 logical_generation = _sha256(_stable_json({"targets": generation_payload}))
+            # The journal is complete or absent here, so this also clears a directory
+            # left by a commit that failed before it wrote its journal.
+            self._prune_generations()
             generation_id = uuid.uuid4().hex
             generation_dir = self.generations_dir / generation_id
             generation_dir.mkdir(mode=0o700)

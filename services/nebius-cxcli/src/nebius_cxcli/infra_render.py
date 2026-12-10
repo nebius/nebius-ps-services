@@ -135,10 +135,16 @@ def _terraform_required_version() -> str:
     return token or DEFAULT_TERRAFORM_REQUIRED_VERSION
 
 
-def _terraform_versions_block() -> str:
+def _terraform_versions_block(*, minimum: str = "") -> str:
+    required = _terraform_required_version()
+    if minimum and minimum not in required:
+        # A root can need a newer Terraform than the project-wide constraint.
+        required = (
+            minimum if required == DEFAULT_TERRAFORM_REQUIRED_VERSION else f"{required}, {minimum}"
+        )
     return (
         "terraform {\n"
-        f'  required_version = "{_terraform_required_version()}"\n\n'
+        f'  required_version = "{required}"\n\n'
         "  required_providers {\n"
         "    nebius = {\n"
         f'      source  = "{NEBIUS_PROVIDER_SOURCE}"\n'
@@ -322,6 +328,12 @@ def _canonical_module_source(
 
     explicit_ref = _normalize_git_ref(module_version)
     if source.startswith("git::"):
+        if explicit_ref is None and str(module_version or "").strip() and "?ref=" not in source:
+            # Dropping an unusable version would silently fetch the default branch.
+            raise ValueError(
+                f"Module version {str(module_version).strip()!r} is not a usable Git ref for "
+                f"{source}"
+            )
         return _module_source_with_ref(source, explicit_ref)
     if source.startswith(("http://", "https://", "oci://")):
         return source
@@ -1106,10 +1118,10 @@ def _build_module_plans(
 def _render_module_block(plan: _ModulePlan) -> str:
     lines = [
         f'module "{plan.module_name}" {{',
-        f'  source = "{plan.module_source}"',
+        f"  source = {_hcl_literal_string(plan.module_source)}",
     ]
     if plan.module_version and _is_registry_source(plan.module_source):
-        lines.append(f'  version = "{plan.module_version}"')
+        lines.append(f"  version = {_hcl_literal_string(plan.module_version)}")
     for binding in plan.bindings:
         if binding.expression is not None:
             lines.append(f"  {binding.argument_name} = {binding.expression}")
@@ -1553,7 +1565,7 @@ def _render_access_artifacts(
         )
     files = {
         "backend.tf": render_backend_tf(access_backend(backend)),
-        "versions.tf": _terraform_versions_block().replace(">= 1.10.0", ">= 1.11.0"),
+        "versions.tf": _terraform_versions_block(minimum=">= 1.11.0"),
         "providers.tf": _terraform_providers_block(),
         "variables.tf": _render_variables_tf(plans),
         "main.tf": "\n\n".join(blocks) + "\n",

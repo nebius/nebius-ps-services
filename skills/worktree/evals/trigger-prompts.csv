@@ -1,4 +1,5 @@
 id,should_trigger,prompt
+worktree-source-search-no-workflow,false,Search the commit helper source for private Implement action names without invoking a transaction or changing a worktree.
 worktree-current-retention,true,Qualify the exact current-generation stopped and integrated failed workers for protected retention before delivery; preserve their failed history and capacity charges.
 worktree-helper-composition-supersession,true,Supersede this quiescent successful composition after a counted and reviewed helper-only repair; retain the original receipt and require fresh candidate and aggregate validation.
 worktree-parallel-lookahead,true,"Inspect independent unregistered slices before waiting; retain genuine dependency and claim barriers, refresh demonstrated native capacity, and let peer coordination continue during composition validation."

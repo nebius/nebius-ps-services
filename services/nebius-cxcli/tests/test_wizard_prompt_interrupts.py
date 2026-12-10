@@ -3925,7 +3925,8 @@ def test_prompt_choice_override_optional_empty_prompt_mentions_blank_keeps_unset
 
     assert should_stop is False
     assert value == ""
-    assert captured["default"] == "us-central1-a"
+    # A real prompt returns its default on Enter, so "blank keeps unset" needs an empty one.
+    assert captured["default"] == ""
     assert "blank keeps unset" in str(captured["text"])
 
 

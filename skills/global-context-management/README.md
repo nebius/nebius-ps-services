@@ -571,27 +571,20 @@ observations do not prevent native commands or cleanup. Profile, configuration,
 marker and origin files retain the 64 KiB bound. Oversized or unsafe files keep
 their precise rejection; only decoding errors are reported as invalid JSON.
 
-Hook installations carry `agent_runtime.py` and `hook_runtime.py` from the
-sibling `global-context-management/scripts/` directory. Native plugins render
-complete reviewed hook payloads into their own plugin data directory. Both
-routes use the same helpers, selected host's private state and native identity;
-never edit an installed plugin cache. Claude's Bash identity binding composes
-with the authentication hook and keeps worker identities distinct. Use the
-complete hook bundle for Implement and SDLC on Claude.
+The native plugin includes `agent_runtime.py` and `hook_runtime.py`, projects
+complete reviewed hook payloads into private plugin data, and binds execution
+to the selected host's state and authenticated package identity. Do not edit
+native cache files or register the same hooks globally. Claude's Bash identity
+binding composes with the authentication hook and keeps workers distinct.
 
-Standalone copied helpers resolve support from the selected home's `hooks/`
-when package-local support is absent. That fallback requires owned, regular
-runtime files without symlinks or group/world write access. Missing support
-fails with an installation diagnostic; the current directory is never a
-fallback import source. The local installer supplies these files even for a
-selected script skill with no hook bundle of its own.
-Before replacing shared support, the installer checks retained hook dependency
-groups without executing hooks. An incomplete selected closure fails before
-installation writes; include the named owning bundle explicitly to repair it.
+Install or refresh the complete plugin through `install-plugins`; a copied
+single skill is insufficient for workflows that require sibling support.
+Missing support fails with an installation diagnostic. Private retained
+workflow bundles keep their own revision and ownership checks.
 
-Codex configuration reconciliation remains owned by `config-codex`. Its copied
-hook templates require these shared support files even though the configured
-product and user home remain Codex. See the [catalog installation guide](../README.md#skills-installer).
+Codex configuration reconciliation remains owned by `config-codex`, while
+plugin lifecycle belongs to `install-plugins`. See the
+[catalog installation guide](../README.md#plugin-installation).
 
 ## Host Memory Safety
 

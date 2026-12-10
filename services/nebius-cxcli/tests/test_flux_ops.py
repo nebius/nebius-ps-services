@@ -444,6 +444,9 @@ def test_delete_rendered_flux_skips_when_flux_crds_are_absent(
         calls.append(cmd)
         if cmd[:2] == ["kubectl", "cluster-info"]:
             return SimpleNamespace(returncode=0, stdout="ok\n", stderr="")
+        if cmd[:3] == ["kubectl", "get", "crd"] and "--ignore-not-found" in cmd:
+            # A successful read with no output: the CRD is definitely absent.
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
         raise AssertionError(f"Unexpected kubectl invocation: {cmd}")
 
     monkeypatch.setattr(flux_ops.kubernetes_process, "run", _fake_run)
@@ -454,7 +457,9 @@ def test_delete_rendered_flux_skips_when_flux_crds_are_absent(
         emit=messages.append,
     )
 
-    assert calls == [["kubectl", "cluster-info"]]
+    assert calls[0] == ["kubectl", "cluster-info"]
+    # Absence is confirmed by one conclusive read per Flux CRD; nothing is deleted.
+    assert all(call[:3] == ["kubectl", "get", "crd"] for call in calls[1:])
     assert messages == [
         "Flux resource APIs are not installed in the target cluster; "
         "skipping rendered Flux resource deletion."

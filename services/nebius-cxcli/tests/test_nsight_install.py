@@ -264,7 +264,8 @@ def test_explicit_mount_repair_preserves_failed_history_and_normal_install_resum
 
 
 @pytest.fixture
-def installed_project(tmp_path, monkeypatch):
+def installed_project(tmp_path, monkeypatch, request):
+    switched = getattr(request, "param", False)
     monkeypatch.setattr(
         "nebius_cxcli.nsight_credentials.prepare_login_credentials", lambda **kw: None
     )
@@ -316,6 +317,26 @@ def installed_project(tmp_path, monkeypatch):
     )
     generation.materialize(local)
     local.config_path.write_text(source)
+    effective = generation
+    if switched:
+        # An upgrade switched the jail root filesystem slot: the accepted effective
+        # generation carries it while the authored bundle keeps the old slot.
+        from nebius_cxcli.soperator_populate_jail import (
+            switch_active_passive_jail_rootfs_values,
+        )
+
+        moved = copy.deepcopy(payload)
+        moved["apps"]["charts"][0]["values"] = switch_active_passive_jail_rootfs_values(values)
+        docs, adapter = render_soperator_adapter_documents(moved["apps"]["charts"][0]["values"])
+        effective = DeploymentGeneration(
+            {**manifest, "runtime_config": moved},
+            {
+                **generation.files,
+                "flux/targets/cluster/soperator-nebius-adapter.yaml": base64.b64encode(
+                    yaml.safe_dump_all(docs).encode()
+                ).decode(),
+            },
+        )
     storage = {
         "activePvcName": adapter["activePvc"],
         "volumes": {adapter["activePvc"]: {"pvcUid": "pvc-uid", "pvUid": "pv-uid"}},
@@ -327,7 +348,7 @@ def installed_project(tmp_path, monkeypatch):
     record = state.begin(generation, plan={"semanticPlan": {"selectedTargets": ["cluster"]}})
     jail = build_jail_state_receipt(
         authored=generation,
-        effective=generation,
+        effective=effective,
         target_ref="cluster",
         identity=IDENTITY,
         storage_evidence=storage,
@@ -340,13 +361,13 @@ def installed_project(tmp_path, monkeypatch):
                 "cluster": {
                     "identity": IDENTITY,
                     "generation": generation.identity,
-                    "effectiveGeneration": generation.identity,
+                    "effectiveGeneration": effective.identity,
                     "jailState": jail,
                     "desiredBundle": jail["desiredBundle"],
                 }
             },
         },
-        derived_generations=(generation,),
+        derived_generations=(effective,),
     )
     ordinary_apps.accept_ordinary_app_baseline(
         local,
@@ -963,3 +984,27 @@ def test_same_install_repairs_proven_omissions_then_returns_to_healthy_noop(
     )
     nsight_install.install_profiling(local.config_path, **kwargs)
     assert state.read().value["accepted"] == after and len(jobs) == 4
+
+
+@pytest.mark.parametrize("installed_project", [True], indirect=True)
+def test_install_after_an_upgrade_switched_the_jail_slot_builds_on_the_accepted_state(
+    installed_project,
+):
+    local, authored, state, jobs, _, applied = installed_project
+    before = state.read().value["accepted"]["evidence"]["targets"]["cluster"]
+    assert before["effectiveGeneration"] != authored.identity
+    nsight_install.install_profiling(
+        local.config_path,
+        target_ref="cluster",
+        secret_name="nsight-streamer-auth",
+        reports_path="/data/nsight-reports",
+    )
+    accepted = state.read().value["accepted"]["evidence"]["targets"]["cluster"]
+    assert applied == ["cluster"] and len(jobs) == 3
+    # The accepted jail state is carried over, and the project now shows it.
+    assert accepted["jailState"]["jailProtection"] == before["jailState"]["jailProtection"]
+    published = yaml.safe_load(local.config_path.read_text())
+    rootfs = published["apps"]["charts"][0]["values"]["jailRootfs"]
+    effective = state.generation(before["effectiveGeneration"])
+    expected = effective.manifest["runtime_config"]["apps"]["charts"][0]["values"]["jailRootfs"]
+    assert rootfs["activeSlot"] == expected["activeSlot"] != "" and rootfs == expected

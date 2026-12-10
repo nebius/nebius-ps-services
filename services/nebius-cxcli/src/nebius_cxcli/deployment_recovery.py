@@ -176,6 +176,26 @@ def capture_execution_cache(root: Path) -> dict[str, str]:
     return cache
 
 
+def _stale_rendered_flux_files(root: Path, restored: set[Path]) -> list[Path]:
+    """Return rendered Flux files of restored projects that the saved bundle lacks."""
+    flux_roots = {
+        root / Path(*path.relative_to(root).parts[:2]) / "generated" / "flux"
+        for path in restored
+        if len(path.relative_to(root).parts) > 4
+        and path.relative_to(root).parts[2:4] == ("generated", "flux")
+    }
+    stale: list[Path] = []
+    for flux_root in sorted(flux_roots):
+        if flux_root.is_symlink() or not flux_root.is_dir():
+            continue
+        for path in sorted(flux_root.rglob("*")):
+            if path.is_symlink() or not path.is_file() or path in restored:
+                continue
+            if _cache_file(path.relative_to(root)):
+                stale.append(path)
+    return stale
+
+
 def restore_execution_cache(root: Path, cache: Mapping[str, Any]) -> None:
     """Overlay an authenticated remote cache onto a newly created private directory."""
     if len(canonical_json(cache)) > 64 * 1024 * 1024:
@@ -188,6 +208,11 @@ def restore_execution_cache(root: Path, cache: Mapping[str, Any]) -> None:
         data = base64.b64decode(encoded, validate=True)
         _validate_journal_bytes(relative, data)
         decoded[root / relative] = data
+    # The directory already holds the freshly materialized desired bundle. A saved
+    # bundle with fewer rendered Flux files (the handoff-only source of an onboarded
+    # cluster) must not inherit the rest, or it stops matching its recorded snapshot.
+    for stale in _stale_rendered_flux_files(root, set(decoded)):
+        stale.unlink()
     # Validate the complete archive before publishing any file.
     for path, data in decoded.items():
         if path.exists() and path.stat(follow_symlinks=False).st_nlink != 1:

@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from .operation_config_authority import (
     ConfigGenerationTransition,
@@ -19,8 +21,15 @@ from .operation_config_authority import (
 )
 from .soperator_receipt_io import read_owner_only_json, write_owner_only_json
 
-NODE_GROUP_MIGRATION_INTENT_SCHEMA = "nebius-cxcli.mk8s-node-group-migration.v3"
-NODE_GROUP_MIGRATION_RECEIPT_SCHEMA = "nebius-cxcli.mk8s-node-group-migration-receipt.v3"
+NODE_GROUP_MIGRATION_INTENT_SCHEMA = "nebius-cxcli.mk8s-node-group-migration.v4"
+NODE_GROUP_MIGRATION_RECEIPT_SCHEMA = "nebius-cxcli.mk8s-node-group-migration-receipt.v4"
+ABANDONMENT_STATES = (
+    "planned",
+    "generation-applied",
+    "deletion-running",
+    "absence-verified",
+    "complete",
+)
 
 MIGRATION_PHASES = (
     "replacement-configured",
@@ -333,6 +342,7 @@ class MigrationPhaseReceipt:
 @dataclass(frozen=True)
 class NodeGroupMigrationReceipt:
     schema: str
+    operation_id: str
     status: str
     recovery_mode: str
     intent_sha256: str
@@ -343,6 +353,8 @@ class NodeGroupMigrationReceipt:
     maintenance: str
     maintenance_evidence: Mapping[str, Any]
     config_generations: tuple[ConfigGenerationTransition, ...]
+    creation_ownership: Mapping[str, Any] | None
+    abandonment: Mapping[str, Any] | None
     phases: tuple[MigrationPhaseReceipt, ...]
     created_at: str
     updated_at: str
@@ -413,6 +425,7 @@ def _new_receipt(intent: NodeGroupMigrationIntent) -> NodeGroupMigrationReceipt:
     now = _utc_now()
     return NodeGroupMigrationReceipt(
         schema=NODE_GROUP_MIGRATION_RECEIPT_SCHEMA,
+        operation_id=uuid4().hex,
         status="active",
         recovery_mode="pre-cutover",
         intent_sha256=intent.digest,
@@ -423,6 +436,8 @@ def _new_receipt(intent: NodeGroupMigrationIntent) -> NodeGroupMigrationReceipt:
         maintenance="pending",
         maintenance_evidence={},
         config_generations=(),
+        creation_ownership=None,
+        abandonment=None,
         phases=tuple(
             MigrationPhaseReceipt(name=name, status="pending", evidence={})
             for name in MIGRATION_PHASES
@@ -458,6 +473,7 @@ def _from_payload(payload: object) -> NodeGroupMigrationReceipt:
         )
         receipt = NodeGroupMigrationReceipt(
             schema=str(payload.get("schema", "")),
+            operation_id=str(payload.get("operation_id", "")),
             status=str(payload.get("status", "")),
             recovery_mode=str(payload.get("recovery_mode", "")),
             intent_sha256=str(payload.get("intent_sha256", "")),
@@ -482,6 +498,8 @@ def _from_payload(payload: object) -> NodeGroupMigrationReceipt:
                     label="config generations",
                 )
             ),
+            creation_ownership=payload["creation_ownership"],
+            abandonment=payload["abandonment"],
             phases=phases,
             created_at=str(payload.get("created_at", "")),
             updated_at=str(payload.get("updated_at", "")),
@@ -490,8 +508,9 @@ def _from_payload(payload: object) -> NodeGroupMigrationReceipt:
         raise RuntimeError("node-group migration receipt is invalid") from exc
     if (
         receipt.schema != NODE_GROUP_MIGRATION_RECEIPT_SCHEMA
-        or receipt.status not in {"active", "complete"}
-        or receipt.recovery_mode not in {"pre-cutover", "forward-only", "complete"}
+        or re.fullmatch(r"[a-f0-9]{32}", receipt.operation_id) is None
+        or receipt.status not in {"active", "complete", "abandoned"}
+        or receipt.recovery_mode not in {"pre-cutover", "forward-only", "complete", "abandoned"}
         or receipt.maintenance not in {"pending", "entering", "active", "restoring", "restored"}
         or not _SHA256.fullmatch(receipt.intent_sha256)
         or _sha256(receipt.intent) != receipt.intent_sha256
@@ -504,6 +523,34 @@ def _from_payload(payload: object) -> NodeGroupMigrationReceipt:
     ):
         raise RuntimeError("node-group migration receipt has an invalid contract")
     intent = node_group_migration_intent_from_payload(receipt.intent)
+    ownership = receipt.creation_ownership
+    if ownership is not None and (
+        not isinstance(ownership, Mapping)
+        or set(ownership) != {"sourceNodeGroupId", "createdGpuClusterKey"}
+        or not isinstance(ownership["sourceNodeGroupId"], str)
+        or not ownership["sourceNodeGroupId"]
+        or not isinstance(ownership["createdGpuClusterKey"], str)
+        or ownership["createdGpuClusterKey"] not in {"", intent.target_gpu_cluster_key}
+    ):
+        raise RuntimeError("node-group migration creation ownership is invalid")
+    if receipt.config_generations and ownership is None:
+        raise RuntimeError("node-group migration configuration has no creation ownership")
+    abandonment = receipt.abandonment
+    if abandonment is not None:
+        if (
+            not isinstance(abandonment, Mapping)
+            or set(abandonment) != {"status", "scope", "scopeSha256", "evidence"}
+            or abandonment["status"] not in ABANDONMENT_STATES
+            or not isinstance(abandonment["scope"], Mapping)
+            or _sha256(abandonment["scope"]) != abandonment["scopeSha256"]
+            or not isinstance(abandonment["evidence"], Mapping)
+            or receipt.maintenance != "pending"
+            or any(phase.status != "pending" for phase in receipt.phases[3:])
+            or (abandonment["status"] == "complete") != (receipt.status == "abandoned")
+        ):
+            raise RuntimeError("node-group migration abandonment authority is invalid")
+    elif receipt.status == "abandoned":
+        raise RuntimeError("abandoned migration has no completed abandonment evidence")
     validate_config_transition_chain(
         receipt.config_generations,
         initial_config_sha256=intent.source_config_sha256,
@@ -568,6 +615,97 @@ class MigrationConfigTransitionStore:
         )
 
 
+def can_abandon_node_group_migration(receipt: NodeGroupMigrationReceipt) -> bool:
+    """A migration can be given up only before maintenance and placement changes begin."""
+
+    started = {phase.name for phase in receipt.phases if phase.status != "pending"}
+    return (
+        receipt.status == "active"
+        and receipt.recovery_mode == "pre-cutover"
+        and receipt.maintenance == "pending"
+        and started <= set(MIGRATION_PHASES[:3])
+    )
+
+
+def archive_abandoned_node_group_migration(path: Path) -> Path:
+    """Move an abandoned receipt aside so a new migration of the same group can start."""
+
+    receipt = load_node_group_migration_receipt(path)
+    if receipt is None or receipt.status != "abandoned":
+        raise RuntimeError("Only a verified completed abandonment can be archived")
+    archived = path.with_name(f"abandoned-{receipt.operation_id}.json")
+    if archived.exists():
+        if load_node_group_migration_receipt(archived) != receipt:
+            raise RuntimeError("Abandoned migration archive has conflicting evidence")
+        path.unlink()
+    else:
+        os.replace(path, archived)
+    descriptor = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+    return archived
+
+
+def record_migration_creation_ownership(
+    path: Path, intent: NodeGroupMigrationIntent, *, source_id: str, created_gpu_cluster_key: str
+) -> Mapping[str, Any]:
+    receipt = load_node_group_migration_receipt(path)
+    if receipt is None or receipt.intent_sha256 != intent.digest or receipt.abandonment is not None:
+        raise RuntimeError("Migration creation ownership cannot be established")
+    ownership = {"sourceNodeGroupId": source_id, "createdGpuClusterKey": created_gpu_cluster_key}
+    if receipt.creation_ownership is not None:
+        if receipt.creation_ownership != ownership:
+            raise RuntimeError("Migration creation ownership changed")
+        return receipt.creation_ownership
+    candidate = replace(receipt, creation_ownership=ownership, updated_at=_utc_now())
+    _from_payload(json.loads(json.dumps(asdict(candidate))))
+    _write(path, candidate)
+    return ownership
+
+
+def checkpoint_abandonment(
+    path: Path,
+    intent: NodeGroupMigrationIntent,
+    *,
+    status: str,
+    scope: Mapping[str, Any],
+    evidence: Mapping[str, Any] | None = None,
+) -> NodeGroupMigrationReceipt:
+    receipt = load_node_group_migration_receipt(path)
+    if receipt is None or receipt.intent_sha256 != intent.digest:
+        raise RuntimeError("Migration abandonment receipt changed")
+    previous = receipt.abandonment
+    if status not in ABANDONMENT_STATES:
+        raise RuntimeError("Invalid migration abandonment checkpoint")
+    if previous is None:
+        if status != "planned" or not can_abandon_node_group_migration(receipt):
+            raise RuntimeError("Migration cannot begin abandonment")
+    elif previous["scope"] != scope or ABANDONMENT_STATES.index(status) not in {
+        ABANDONMENT_STATES.index(previous["status"]),
+        ABANDONMENT_STATES.index(previous["status"]) + 1,
+    }:
+        raise RuntimeError("Migration abandonment authority or checkpoint changed")
+    recorded_evidence = dict(previous["evidence"]) if previous is not None else {}
+    recorded_evidence.update(evidence or {})
+    candidate = replace(
+        receipt,
+        abandonment={
+            "status": status,
+            "scope": dict(scope),
+            "scopeSha256": _sha256(scope),
+            "evidence": recorded_evidence,
+        },
+        status="abandoned" if status == "complete" else receipt.status,
+        recovery_mode="abandoned" if status == "complete" else receipt.recovery_mode,
+        updated_at=_utc_now(),
+    )
+    _from_payload(json.loads(json.dumps(asdict(candidate))))
+    _write(path, candidate)
+    return candidate
+
+
 def create_or_resume_node_group_migration(
     *,
     path: Path,
@@ -589,6 +727,8 @@ def create_or_resume_node_group_migration(
             "recovery-required: the unfinished node-group migration belongs to "
             "different frozen intent"
         )
+    if receipt.abandonment is not None:
+        raise RuntimeError("Migration abandonment has begun; rerun --abandon --approve")
     return receipt
 
 
@@ -744,6 +884,8 @@ def run_node_group_migration(
 
 
 __all__ = [
+    "archive_abandoned_node_group_migration",
+    "can_abandon_node_group_migration",
     "CUTOVER_PHASE",
     "MIGRATION_PHASES",
     "MigrationPhaseReceipt",

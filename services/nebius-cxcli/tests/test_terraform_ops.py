@@ -1096,3 +1096,163 @@ def test_terraform_destroy_rejects_malformed_state_without_execution(monkeypatch
     monkeypatch.setattr(terraform_ops, "_run", lambda *a, **k: pytest.fail("unexpected destroy"))
     with pytest.raises(RuntimeError, match="state"):
         terraform_ops.terraform_destroy(tmp_path, initialize=False)
+
+
+_DNS_FAILURE = (
+    "Terraform command `terraform plan` failed in /tmp/infra:\n"
+    "│ resource reading failed: service get: rpc error: code = Unavailable desc =\n"
+    '│ connection error: desc = "transport: Error while dialing: dial tcp: lookup\n'
+    '│ cpl.iam.api.nebius.cloud: no such host"\n'
+)
+
+
+def test_terraform_plan_retries_a_temporary_network_error(monkeypatch) -> None:
+    attempts: list[int] = []
+
+    def _plan(*_args: object, **_kwargs: object) -> tuple[str, str]:
+        attempts.append(1)
+        if len(attempts) < 3:
+            raise RuntimeError(_DNS_FAILURE)
+        return "", ""
+
+    monkeypatch.setattr("nebius_cxcli.terraform_ops._require_terraform", lambda: "terraform")
+    monkeypatch.setattr("nebius_cxcli.terraform_ops._run_capture", _plan)
+    monkeypatch.setattr("nebius_cxcli.terraform_ops.time.sleep", lambda _seconds: None)
+
+    terraform_plan(Path("/tmp/infra"), initialize=False, quiet=True)
+
+    assert len(attempts) == 3
+
+
+def test_terraform_plan_gives_up_after_three_network_errors(monkeypatch) -> None:
+    attempts: list[int] = []
+
+    def _plan(*_args: object, **_kwargs: object) -> tuple[str, str]:
+        attempts.append(1)
+        raise RuntimeError(_DNS_FAILURE)
+
+    monkeypatch.setattr("nebius_cxcli.terraform_ops._require_terraform", lambda: "terraform")
+    monkeypatch.setattr("nebius_cxcli.terraform_ops._run_capture", _plan)
+    monkeypatch.setattr("nebius_cxcli.terraform_ops.time.sleep", lambda _seconds: None)
+
+    with pytest.raises(RuntimeError, match="no such host"):
+        terraform_plan(Path("/tmp/infra"), initialize=False, quiet=True)
+
+    assert len(attempts) == 3
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "rpc error: code = PermissionDenied desc = permission denied",
+        "rpc error: code = ResourceExhausted desc = quota exceeded",
+        "Error: Invalid reference",
+    ],
+)
+def test_terraform_plan_does_not_retry_an_answer_from_the_api(monkeypatch, answer: str) -> None:
+    attempts: list[int] = []
+
+    def _plan(*_args: object, **_kwargs: object) -> tuple[str, str]:
+        attempts.append(1)
+        raise RuntimeError(answer)
+
+    monkeypatch.setattr("nebius_cxcli.terraform_ops._require_terraform", lambda: "terraform")
+    monkeypatch.setattr("nebius_cxcli.terraform_ops._run_capture", _plan)
+
+    with pytest.raises(RuntimeError):
+        terraform_plan(Path("/tmp/infra"), initialize=False, quiet=True)
+
+    assert len(attempts) == 1
+
+
+@pytest.mark.parametrize(
+    "diagnostic",
+    [
+        # The four failures seen in live runs, as Terraform wrapped them.
+        "\u2502 resource reading failed: service get: rpc error: code = Unavailable desc =\n"
+        '\u2502 connection error: desc = "transport: Error while dialing: dial tcp: lookup\n'
+        '\u2502 cpl.iam.api.nebius.cloud: no such host"',
+        "\u2502 datasource reading by ID failed: service get: rpc error: code = Unavailable\n"
+        '\u2502 desc = connection error: desc = "transport: Error while dialing: dial tcp:\n'
+        '\u2502 lookup vpc.api.nebius.cloud: no such host"',
+        "\u2502 resource reading failed: service get: rpc error: code = Unavailable desc =\n"
+        '\u2502 connection error: desc = "transport: Error while dialing: dial tcp\n'
+        '\u2502 192.0.2.10:443: connect: operation timed out"',
+        "\u2502 resource reading failed: service get: rpc error: code = Unavailable desc =\n"
+        '\u2502 connection error: desc = "transport: authentication handshake failed: read\n'
+        '\u2502 tcp 192.0.2.20:51003->192.0.2.10:443: read: operation timed out"',
+    ],
+)
+def test_live_unreachable_api_failures_are_recognized(diagnostic: str) -> None:
+    from nebius_cxcli.terraform_ops import _is_transient_network_failure
+
+    assert _is_transient_network_failure(diagnostic)
+
+
+@pytest.mark.parametrize(
+    "diagnostic",
+    [
+        "rpc error: code = Unavailable desc = service is overloaded",
+        "rpc error: code = DeadlineExceeded desc = context deadline exceeded",
+        "rpc error: code = NotFound desc = resource not found",
+    ],
+)
+def test_answers_and_ambiguous_failures_are_not_recognized(diagnostic: str) -> None:
+    from nebius_cxcli.terraform_ops import _is_transient_network_failure
+
+    assert not _is_transient_network_failure(diagnostic)
+
+
+_REGISTRY_OUTAGE = (
+    "Terraform command `terraform init -input=false -no-color` failed in /x:\n"
+    "Error: Failed to install provider\n\n"
+    "Error while installing nebius/nebius v0.6.96: could not query provider\n"
+    "registry for registry.terraform.io/nebius/nebius: failed to retrieve\n"
+    "authentication checksums for provider: the request failed after 2 attempts,\n"
+    "please try again later: 502 Bad Gateway returned from github.com"
+)
+
+
+@pytest.mark.parametrize(
+    ("failures", "error", "expected_calls"),
+    [
+        (1, _REGISTRY_OUTAGE, 2),
+        (9, _REGISTRY_OUTAGE, 3),
+        (9, "Error: Failed to install provider\n\nchecksum mismatch for nebius/nebius", 1),
+        (
+            9,
+            "Error: Failed to install provider\n\nnebius/nebius 0.5.502 doesn't match any "
+            "of the checksums",
+            1,
+        ),
+        (
+            1,
+            _REGISTRY_OUTAGE.replace("please try again later", "please try again\n\u2502 later"),
+            2,
+        ),
+    ],
+)
+def test_terraform_init_retries_only_a_provider_registry_outage(
+    tmp_path: Path, monkeypatch, failures: int, error: str, expected_calls: int
+) -> None:
+    """A 502 from the provider registry stopped a live upgrade before any change."""
+    calls: list[tuple[str, ...]] = []
+    infra_dir = tmp_path / "infra"
+    infra_dir.mkdir(parents=True, exist_ok=True)
+
+    def _run(cmd, *, cwd, timeout, extra_env=None):
+        calls.append(tuple(cmd))
+        if len(calls) <= failures:
+            raise RuntimeError(error)
+
+    monkeypatch.setattr("nebius_cxcli.terraform_ops._require_terraform", lambda: "terraform")
+    monkeypatch.setattr("nebius_cxcli.terraform_ops._run", _run)
+    monkeypatch.setattr("nebius_cxcli.terraform_ops.time.sleep", lambda _seconds: None)
+
+    if failures < expected_calls:
+        terraform_init(infra_dir, backend=False)
+    else:
+        with pytest.raises(RuntimeError):
+            terraform_init(infra_dir, backend=False)
+
+    assert len(calls) == expected_calls

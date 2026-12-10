@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import copy
 import json
 import re
@@ -38,6 +39,19 @@ _JOB_ID = re.compile(r"[1-9][0-9]*")
 _LABEL = "cxcli.nebius.ai/check-operation"
 
 
+_READ_NODE_OUTPUT = (
+    "import base64,json,os,sys\n"
+    "path,limit=sys.argv[1],int(sys.argv[2])\n"
+    "fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW)\n"
+    "with os.fdopen(fd,'rb') as source: data=source.read(limit)\n"
+    "print(json.dumps({'path':path,'output':base64.b64encode(data).decode()}))\n"
+)
+# Chart objects that Soperator 5 names "<cluster>-<name>".
+_CLUSTER_SCOPED_OBJECTS = frozenset(
+    {("configmap", "slurm-scripts"), ("job", "wait-for-active-checks")}
+)
+
+
 def _identifier(value: str) -> str:
     if not _IDENTIFIER.fullmatch(value):
         raise RuntimeError("invalid Soperator check resource identity")
@@ -54,8 +68,16 @@ def native_acceptance_job(
     job_name: str = "",
     gpu_count: int = 0,
     sbatch_script: str | None = None,
+    direct_submission: bool = False,
 ) -> dict[str, Any]:
-    """Copy upstream execution verbatim except deterministic identity and allocation."""
+    """Copy upstream execution verbatim except deterministic identity and allocation.
+
+    ``direct_submission`` is for Soperator 5, whose entrypoint has no reservation
+    branch: its per-worker submitter skips every node in RESERVED state, which is
+    each node of the maintenance reservation. The job is then submitted once, with
+    the worker pinned by the allocation script and the reservation given to sbatch
+    through its input environment.
+    """
     _identifier(reservation)
     if worker:
         _identifier(worker)
@@ -94,6 +116,9 @@ def native_acceptance_job(
     }
     if gpu_count:
         environment["SBATCH_GPUS_PER_NODE"] = str(gpu_count)
+    if direct_submission and rule.check_type == "slurmJob":
+        environment["SBATCH_RESERVATION"] = reservation
+        environment["EACH_WORKER_JOBS"] = "false"
     container = containers[0]
     if any(
         item.get("name") in {"SBATCH_NODELIST", "SBATCH_NODES"} for item in container.get("env", [])
@@ -109,13 +134,18 @@ def native_acceptance_job(
         annotations[SCRIPT_ANNOTATION] = allocation
         volumes = pod["spec"].get("volumes", [])
         scripts = [v for v in volumes if v.get("name") == "sbatch-volume"]
-        if (
-            len(scripts) != 1
-            or scripts[0].get("configMap", {}).get("name") != "sbatch-script-" + rule.name
+        script_name = str(scripts[0].get("configMap", {}).get("name") or "") if scripts else ""
+        if len(scripts) != 1 or not (
+            script_name == "sbatch-script-" + rule.name
+            # Soperator 5: sbatch-script-<cluster>-<check>
+            or (script_name.startswith("sbatch-script-") and script_name.endswith("-" + rule.name))
         ):
             raise RuntimeError("native acceptance script volume is unavailable")
         volumes[volumes.index(scripts[0])] = copy.deepcopy(SCRIPT_VOLUME)
     return {"apiVersion": "batch/v1", "kind": "Job", **template}
+
+
+_PATCH_CONFLICT_ATTEMPTS = 5
 
 
 class SoperatorAcceptanceJobError(RuntimeError):
@@ -257,37 +287,106 @@ class SoperatorChecksExecution:
     def _patch(
         self, kind: str, name: str, namespace: str, patch: Mapping[str, Any], *, uid: str
     ) -> Mapping[str, Any]:
-        before = self._get(kind, name, namespace)
-        metadata = before.get("metadata", {})
-        if metadata.get("uid") != uid or not metadata.get("resourceVersion"):
-            raise RuntimeError("Soperator check mutation has no resource identity")
-        patch = {
-            **patch,
-            "metadata": {"uid": metadata["uid"], "resourceVersion": metadata["resourceVersion"]},
-        }
-        self.authority()
-        return self.kube(
-            [
-                "patch",
-                kind,
-                _identifier(name),
-                "-n",
-                _identifier(namespace),
-                "--type=merge",
-                "-p",
-                json.dumps(patch),
-                "-o",
-                "json",
-            ],
-            None,
-        )
+        # A controller that writes status between the read and the patch moves
+        # the resource version. The patch is re-read and re-fenced, never forced.
+        for attempt in range(_PATCH_CONFLICT_ATTEMPTS):
+            before = self._get(kind, name, namespace)
+            metadata = before.get("metadata", {})
+            if metadata.get("uid") != uid or not metadata.get("resourceVersion"):
+                raise RuntimeError("Soperator check mutation has no resource identity")
+            fenced = {
+                **patch,
+                "metadata": {
+                    "uid": metadata["uid"],
+                    "resourceVersion": metadata["resourceVersion"],
+                },
+            }
+            self.authority()
+            try:
+                return self.kube(
+                    [
+                        "patch",
+                        kind,
+                        _identifier(str(metadata.get("name") or name)),
+                        "-n",
+                        _identifier(namespace),
+                        "--type=merge",
+                        "-p",
+                        json.dumps(fenced),
+                        "-o",
+                        "json",
+                    ],
+                    None,
+                )
+            except RuntimeError as exc:
+                # A ConfigMap has no status: a conflict there is another writer's
+                # data change, which the caller validated against its own read.
+                if (
+                    attempt == _PATCH_CONFLICT_ATTEMPTS - 1
+                    or "(Conflict)" not in str(exc)
+                    or kind.lower().startswith("configmap")
+                ):
+                    raise
+                time.sleep(1)
+        raise AssertionError("unreachable")
 
     def _get(self, kind: str, name: str = "", namespace: str = "soperator") -> Mapping[str, Any]:
         args = ["get", kind]
         if name:
             args.append(_identifier(name))
         args.extend(["-n", _identifier(namespace), "-o", "json", "--ignore-not-found"])
-        return self.kube(args, None)
+        found = self.kube(args, None)
+        prefix = getattr(self.policy, "resource_prefix", "")
+        if not found and prefix and (kind, name) in _CLUSTER_SCOPED_OBJECTS:
+            # Soperator 5 names these chart objects after the cluster; a source
+            # release from 4.x keeps the bare name, so both are looked up.
+            return self._get(kind, prefix + name, namespace)
+        return found
+
+    def _node_output_reader(self) -> Callable[[str, str, int], str] | None:
+        """Return a reader for node-local job output, which Soperator 5 uses."""
+        if not getattr(self.policy, "resource_prefix", ""):
+            return None
+
+        def read(node: str, path: str, limit: int) -> str:
+            # The worker pod is named after its Slurm node and mounts the node-local
+            # outputs under the jail's upper directory.
+            result = self.kube(
+                [
+                    "exec",
+                    "-n",
+                    "soperator",
+                    _identifier(node),
+                    "-c",
+                    "slurmd",
+                    "--",
+                    "python3",
+                    "-c",
+                    _READ_NODE_OUTPUT,
+                    "/mnt/jail.upper" + path,
+                    str(limit),
+                ],
+                None,
+            )
+            if result.get("path") != "/mnt/jail.upper" + path or not isinstance(
+                result.get("output"), str
+            ):
+                raise RuntimeError("native diagnostic output could not be read from its node")
+            try:
+                # Exact bytes, so the size limit and the digest see the file itself.
+                return base64.b64decode(result["output"], validate=True).decode(
+                    "utf-8", "surrogateescape"
+                )
+            except ValueError as exc:
+                raise RuntimeError(
+                    "native diagnostic output could not be read from its node"
+                ) from exc
+
+        return read
+
+    def _check(self, name: str) -> Mapping[str, Any]:
+        """Return the live ActiveCheck of a policy rule."""
+        return self._get("activecheck", self.policy.live_name(name))
 
     def _until(self, action: Callable[[], Any], description: str) -> Any:
         started = self.clock()
@@ -404,8 +503,10 @@ class SoperatorChecksExecution:
             self._save()
         if "sourceWriters" not in self.state:
             resources = list(checks)
-            if self.policy.auxiliary_pvc:
-                resources.append(self._get("cronjob", "run-extensive-check-on-reservations"))
+            # A 4.x source keeps this CronJob even when the target release has none.
+            source_auxiliary = self._get("cronjob", "run-extensive-check-on-reservations")
+            if self.policy.auxiliary_pvc or source_auxiliary:
+                resources.append(source_auxiliary)
             if self.policy.passive.get("supported"):
                 passive_config = self._get("configmap", "slurm-scripts")
                 if passive_config:
@@ -447,8 +548,8 @@ class SoperatorChecksExecution:
             return True
 
         self._until(writers_quiet, "source check declarative writers to quiesce")
-        if self.policy.auxiliary_pvc:
-            auxiliary = self._get("cronjob", "run-extensive-check-on-reservations")
+        auxiliary = self._get("cronjob", "run-extensive-check-on-reservations")
+        if self.policy.auxiliary_pvc or auxiliary or "sourceAuxiliary" in self.state:
             if "sourceAuxiliary" not in self.state:
                 metadata = auxiliary.get("metadata", {})
                 if not metadata.get("uid"):
@@ -528,7 +629,11 @@ class SoperatorChecksExecution:
                     and ref.get("kind") == "CronJob"
                     for ref in j.get("metadata", {}).get("ownerReferences", [])
                 )
-                or j.get("metadata", {}).get("labels", {}).get("component") == "soperatorchecks"
+                or "soperatorchecks"
+                in (
+                    j.get("metadata", {}).get("labels", {}).get("component"),
+                    j.get("metadata", {}).get("labels", {}).get("app.kubernetes.io/component"),
+                )
             )
 
         self._until(quiet, "in-flight upstream checks to finish")
@@ -1095,7 +1200,11 @@ class SoperatorChecksExecution:
                         raise RuntimeError("released native diagnostic evidence is invalid")
                 else:
                     verdict = read_native_verdict(
-                        self.slurm, check=entry["check"], name=name, result=result
+                        self.slurm,
+                        check=entry["check"],
+                        name=name,
+                        result=result,
+                        node_reader=self._node_output_reader(),
                     )
                     if verdict != entry.get("diagnosticResult"):
                         raise RuntimeError(
@@ -1130,7 +1239,7 @@ class SoperatorChecksExecution:
     def _verify_execution_authority(
         self, name: str, epoch: Mapping[str, Any], *, generation: bool
     ) -> None:
-        check = self._get("activecheck", name)
+        check = self._check(name)
         metadata = check.get("metadata", {})
         if metadata.get("uid") != epoch["uid"] or (
             generation and metadata.get("generation") != epoch["generation"]
@@ -1148,7 +1257,7 @@ class SoperatorChecksExecution:
         )
 
     def _target_cronjob(self, name: str) -> Mapping[str, Any] | None:
-        cron = self._get("cronjob", name)
+        cron = self._get("cronjob", self.policy.live_name(name))
         if not self._target_template(
             cron.get("spec", {}).get("jobTemplate", {}).get("spec", {}).get("template", {})
         ):
@@ -1158,7 +1267,7 @@ class SoperatorChecksExecution:
         expected = self.policy.execution_specs.get(name)
         if not expected:
             raise RuntimeError("verified upstream execution contract is unavailable")
-        check = self._get("activecheck", name)
+        check = self._check(name)
         verify_native_template(expected, check, cron["spec"]["jobTemplate"]["spec"]["template"])
         self._script_identity(name)
         return cron
@@ -1209,9 +1318,7 @@ class SoperatorChecksExecution:
             raise RuntimeError("recovery-required: acceptance allocation changed")
         self.state["acceptance"] = expected
         if "checkPreimages" not in self.state["validation"]:
-            observations = {
-                rule.name: self._get("activecheck", rule.name) for rule in self.policy.required
-            }
+            observations = {rule.name: self._check(rule.name) for rule in self.policy.required}
             self.state["validation"]["checkPreimages"] = {
                 name: copy.deepcopy(check.get("status", {})) for name, check in observations.items()
             }
@@ -1255,7 +1362,7 @@ class SoperatorChecksExecution:
                 target_cron,
                 f"target {rule.name} template convergence",
             )
-            check = self._get("activecheck", rule.name)
+            check = self._check(rule.name)
             epoch = {
                 "uid": check.get("metadata", {}).get("uid"),
                 "generation": check.get("metadata", {}).get("generation"),
@@ -1312,7 +1419,7 @@ class SoperatorChecksExecution:
                         and rule.check_type == "slurmJob"
                         and worker == selected[0]
                     ):
-                        initial_name = rule.name + "-initial-run"
+                        initial_name = self.policy.live_name(rule.name) + "-initial-run"
                         initial = live_jobs.get(initial_name)
                         if not initial:
                             job_name = initial_name
@@ -1335,6 +1442,7 @@ class SoperatorChecksExecution:
                         sbatch_script=self.policy.execution_specs[rule.name]
                         .get("slurmJobSpec", {})
                         .get("sbatchScript"),
+                        direct_submission=bool(self.policy.resource_prefix),
                     )
                     name = job["metadata"]["name"]
                     entry = self.state["jobs"].get(name)
@@ -1470,7 +1578,11 @@ class SoperatorChecksExecution:
                                 complete = False
                                 continue
                             verdict = read_native_verdict(
-                                self.slurm, check=rule.name, name=name, result=result
+                                self.slurm,
+                                check=rule.name,
+                                name=name,
+                                result=result,
+                                node_reader=self._node_output_reader(),
                             )
                             if entry.get("status") == "complete" and verdict != entry.get(
                                 "diagnosticResult"
@@ -1496,7 +1608,7 @@ class SoperatorChecksExecution:
 
             def controller_consumed(rule=rule, epoch=epoch) -> bool:
                 self._verify_execution_authority(rule.name, epoch, generation=True)
-                check = self._get("activecheck", rule.name)
+                check = self._check(rule.name)
                 names = {
                     name
                     for name, entry in self.state["jobs"].items()
@@ -1510,10 +1622,25 @@ class SoperatorChecksExecution:
                         if name in names
                         for job_id in entry.get("slurmIds", [])
                     }
+                    if str(status.get("lastRunId")) in ids and status.get("lastRunStatus") in {
+                        "Failed",
+                        "Error",
+                        "Cancelled",
+                    }:
+                        raise RuntimeError(
+                            f"upstream controller reports the accepted {rule.name} run as "
+                            + str(status.get("lastRunStatus"))
+                        )
+                    # The run id is the identity. Soperator 5 rewrites the status on
+                    # later reconciles with an empty run name, so only a name that
+                    # is present has to be one of ours.
                     return bool(
                         status.get("lastTransitionTime")
                         and str(status.get("lastRunId")) in ids
-                        and status.get("lastRunName") in names
+                        and (
+                            status.get("lastRunName") in names
+                            or (bool(self.policy.resource_prefix) and not status.get("lastRunName"))
+                        )
                         and status.get("lastRunStatus") == "Complete"
                     )
                 status = check.get("status", {}).get("k8sJobsStatus", {})
@@ -1549,7 +1676,7 @@ class SoperatorChecksExecution:
             return {}
         self.verify_acceptance()
         return {
-            rule.name: {
+            self.policy.live_name(rule.name): {
                 "uid": proof["checkIdentities"][rule.name],
                 "execution": copy.deepcopy(self.policy.execution_specs[rule.name]),
                 "priorStatus": copy.deepcopy(proof["checkPreimages"][rule.name]),

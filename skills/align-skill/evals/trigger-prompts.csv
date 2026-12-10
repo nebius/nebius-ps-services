@@ -17,3 +17,6 @@ align-skill-claude-portability,true,/align-skill Use align-skill to review and h
 align-skill-quoted-command,false,"Treat ""/skills:align-skill"" as sample text in this punctuation exercise; count its punctuation characters only."
 align-repair-evidence,true,Align the self-repair skill contract and its executable continuation evaluation coverage.
 align-active-repair,false,An installed helper just failed during an authorized operation; repair its canonical source and resume the task.
+align-repository-packaging,true,"Align the existing skills in this repository and prepare Codex and Claude plugin packaging idempotently."
+align-report-packaging,true,"Report missing plugin packaging for this skill repository without changing any files."
+align-install-packaged,false,"Install this already packaged marketplace into my Codex account without changing its source."

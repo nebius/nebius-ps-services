@@ -1626,6 +1626,11 @@ def _soperator_release(
     for release in releases:
         chart = str(release.get("chart", "") or release.get("chart_name", "") or "").lower()
         name = str(release.get("name", "") or "").strip().lower()
+        release_namespace = str(release.get("namespace", "") or "").strip().lower()
+        if requested_release and name != requested_release:
+            continue
+        if requested_namespace and release_namespace != requested_namespace:
+            continue
         if (
             "soperator" in chart
             or "slurm-operator" in chart
