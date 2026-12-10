@@ -5,6 +5,28 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
+## Current desired base for native review — 2026-12-09
+
+The private [current native review compiler](current-native-review.md) derives its
+base from the original installation's retained desired import. Current project
+authority, expected generation, head locking and retained scope/recovery checks
+precede exact three-kind historical compilation. The unsigned complete payload
+remains in the trusted operator workflow and preserves unrelated settings.
+
+The same 219 selected cases pass from source and ordinary installed wheels:
+186 unit cases, 23 authenticated HTTPS/PostgreSQL regressions and 10
+actual original installation/import trials. Ordered outcomes within each independent group, phases, dependencies,
+frozen inputs and package bytes agree, with independent exact resource cleanup.
+The same original database contains product-created login sessions, projects and
+drafts. Tests cover unchanged state, missing/current grants, absent or stale heads,
+wrong scope/binding/history, real lock waits, expiry and cancellation recognition
+while retaining the blocked worker. Preliminary admission has fixed SQL limits
+and restores the identical pooled backend after success/refusal. Concurrent initial
+import and compilation produce safe outcomes followed by a fresh exact read; this
+does not establish deterministic SQL ordering or qualify successor-import races. Identity/role setup and deliberate faults remain explicit fixtures; earlier
+failed assertions remain retained. There is no provider operation, credential
+enrollment, approval, signing, activation, publication or whole-slice acceptance.
+
 ## Artifact destination draft registration and review — 2026-12-09
 
 The [artifact destination owner](artifact-destination-drafts.md) implements the

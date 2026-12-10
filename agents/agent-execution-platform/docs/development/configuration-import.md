@@ -6,6 +6,11 @@ configuration candidate, then atomically retains the import and desired head.
 It exposes no public command, raw connection, SQL callback or caller-supplied
 successful report. Active generation stays absent after initial import.
 
+The separate [current native review compiler](current-native-review.md) consumes
+the retained original payload and desired revision through this same original
+database owner. Compilation checks the expected head and current project grants;
+it neither imports a successor nor turns its unsigned result into a publication.
+
 ## Original custody and candidate identity
 
 The [database owner](configuration-database.md) retains the actual migration

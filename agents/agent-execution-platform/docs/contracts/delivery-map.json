@@ -18252,7 +18252,7 @@
         "source": "docs/design.md"
       },
       "FEAT-011": {
-        "definition_sha256": "3ccf5fe272c9c42b38806d4c0e3fb0d8a96ec32341b32e1e564d8231cc74f4d4",
+        "definition_sha256": "0df02b1d967ceb81c39de4d663535eb2df51b4c89c66c88732450a5584e48b3d",
         "first_packages": [],
         "locator": "#feat-011-corporate-sso-administrator-guide",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18260,7 +18260,7 @@
         "source": "docs/design.md"
       },
       "FEAT-012": {
-        "definition_sha256": "1db92c9e1826fe8da7c6acad6bd67499f606f73c3cdecd1447037fd818d169ec",
+        "definition_sha256": "074885ea90d598ada70a4c14db98f9dceaadd01826cbad6ebd4e2248df1999a3",
         "first_packages": [],
         "locator": "#feat-012-git-repositories-builds-and-artifact-publication",
         "original_definition_relation": "no-retained-direct-definition",
@@ -99422,10 +99422,10 @@
       ],
       "role": "behavior-contract",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "c0b3384fd3376b654c5146352386ff34470f07d71f462992fcce03716d19794e",
+      "sha256": "229e7a76b3645174ba6c3cd122af7d5402f8e2ac2d6af45159f5697d56915984",
       "slices": [],
-      "unit_count": 54,
-      "unit_manifest_sha256": "3d5faac578e36ac9ea54d436c01ba4dd6c36606671a67859900650b3740a0c4b"
+      "unit_count": 55,
+      "unit_manifest_sha256": "59f42442fdfaeb182085cf08fd0902093c82bbd9c3a948b1ed610c3ec3365bf4"
     },
     "docs/contracts/behavior/hosted-extensions.md": {
       "authority": "current",
@@ -118229,7 +118229,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "c82751aa11774377e26836179e28d5188abb98cc02f4188f2c12518fbba259fe",
+      "sha256": "e616b94b554cd2c19695ed638d6f8bcd418ec4f0c95741835fd42d893abf6528",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118241,8 +118241,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3329,
-      "unit_manifest_sha256": "9a26addedfc3bcc7221dadc8f83fbfe7755439f9001678a510fcbe0a10dc40e8"
+      "unit_count": 3338,
+      "unit_manifest_sha256": "2de4feaa57894bd55814e92964cea73c8c691a89828badad5d123753601efab9"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -118994,13 +118994,13 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "60a974274b4cada57c0bf6b3f381095e405342775f4cee2a0c8eab65938f2ee9",
+      "sha256": "2a373fc51e737b46b49052f89794872b7b82dfb27bc4a10ac42f4618ff39d6b7",
       "slices": [
         "SLICE-024",
         "SLICE-172"
       ],
       "unit_count": 12,
-      "unit_manifest_sha256": "79e5d6fac14886bf9029cca16da0d8fefd1f9c57777888ac58b797e64d147135"
+      "unit_manifest_sha256": "f4e9909871ce7404c5df66e341a96687bd8e11444382a56272008924e5b47c80"
     },
     "docs/development/configuration-evidence-retention.md": {
       "authority": "mixed",
@@ -119052,13 +119052,13 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "484c684a5780aa518013e535b2e7805255cb85e2f0f3413a37260d2e63a5c751",
+      "sha256": "cbfaa522cfb7635f74a1887f1e970fb97699d2a1a1a1da7a0c84c9f8af38644d",
       "slices": [
         "SLICE-024",
         "SLICE-172"
       ],
-      "unit_count": 14,
-      "unit_manifest_sha256": "061947f1a033e2dcca5b6cd289936111b19b9112af6d0a1a49e6c8ceb168af2f"
+      "unit_count": 15,
+      "unit_manifest_sha256": "133ef1021f70412ff48961e471e527abaf74912fde4c780a32712909a5f7d73b"
     },
     "docs/development/configuration-provenance.md": {
       "authority": "mixed",
@@ -119451,6 +119451,32 @@
       "unit_count": 14,
       "unit_manifest_sha256": "4346719045e8ab33bd73a8a7733a3bd5cd456e811c152d16ae3101a39a89bb98"
     },
+    "docs/development/current-native-review.md": {
+      "authority": "mixed",
+      "binding": "frozen",
+      "criteria": [],
+      "features": [
+        "FEAT-012"
+      ],
+      "gaps": [
+        "unit-22c211ff3a5024b5"
+      ],
+      "packages": [
+        "W-01"
+      ],
+      "rationale": "Private original-owned current-desired-base native review component; current applicability, provider qualification, review approval, activation, publication and whole-slice acceptance remain open.",
+      "requirements": [
+        "REQ-012"
+      ],
+      "role": "implementation-operations-evidence",
+      "semantic_status": "mapped-at-unit-scope",
+      "sha256": "4e0fc765963b7d3d5510caaedb64a9c78d4cd07b0c07254d187afc9869890e18",
+      "slices": [
+        "SLICE-016"
+      ],
+      "unit_count": 16,
+      "unit_manifest_sha256": "a62e0720573120b408f3eb9d4e5dc7b56f99735faa09779cc95b0a9f291668f7"
+    },
     "docs/development/current-status.md": {
       "authority": "mixed",
       "binding": "frozen",
@@ -119482,10 +119508,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "dd4a2935264638e836c20ffb24f6b98db78a21b073f200f583d5c9c3cdcabf68",
+      "sha256": "88147db82d595d479f462dc4b15c8d0c9091ecd4ae1fa26985378ad2ca30a72e",
       "slices": [],
-      "unit_count": 186,
-      "unit_manifest_sha256": "def991908cd1307b9357a79e0c4843bc94cd26c29a30a8e2a222baf038bc99a7"
+      "unit_count": 189,
+      "unit_manifest_sha256": "6438f25b3994609f2182a12ad0e56fb4b62623f7a349e2a42667d2561ad48e3d"
     },
     "docs/development/custom-access-roles.md": {
       "authority": "mixed",
@@ -121255,13 +121281,13 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "6f45f0523240b5a344708f796aae68757eab1d375cc60769fc4a8e599e6ec57a",
+      "sha256": "40cf79a3c04e58b2b9f934bb5779c3113691b6bf44d061ac8867e133d21a41a5",
       "slices": [
         "SLICE-016",
         "SLICE-172"
       ],
-      "unit_count": 21,
-      "unit_manifest_sha256": "7a90be39b5ae9cc7ef5798e62a59f97ad2985114e9573c6221097763e0181f1a"
+      "unit_count": 22,
+      "unit_manifest_sha256": "dbe8b9a7f5b29544e46cb22b36e59f66ba37d5885a2dac18b82de5013629b6e6"
     },
     "docs/development/oidc-login.md": {
       "authority": "mixed",
@@ -123337,8 +123363,8 @@
       "readiness": 23,
       "requirements": 46
     },
-    "documents": 644,
-    "frozen_structural_units": 737979,
+    "documents": 645,
+    "frozen_structural_units": 738010,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -123361,7 +123387,7 @@
       "historical-planning-projection": 1,
       "historical-preview-validation": 2,
       "historical-provenance-index": 1,
-      "implementation-operations-evidence": 150,
+      "implementation-operations-evidence": 151,
       "machine-contract": 22,
       "mixed-provider-profile": 1,
       "navigation": 2,
@@ -123376,8 +123402,8 @@
       "synthetic-contract-fixtures": 27,
       "system-architecture": 1
     },
-    "unit_routed_documents": 183,
-    "unit_routed_structural_units": 119588,
+    "unit_routed_documents": 184,
+    "unit_routed_structural_units": 119606,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -362442,7 +362468,7 @@
           "gap": "unit-75d166379a2fbde2",
           "gates": [],
           "packages": [],
-          "rationale": "Private original connection supports distinct observation and authenticated inert desired import operations.",
+          "rationale": "Private original connection supports distinct observations, authenticated inert desired import and current-base native review; complete candidate remains private.",
           "requirements": [
             "REQ-017",
             "REQ-020",
@@ -362672,7 +362698,7 @@
           "selector": "#cleanup-and-evidence/block-3"
         }
       ],
-      "source_sha256": "60a974274b4cada57c0bf6b3f381095e405342775f4cee2a0c8eab65938f2ee9"
+      "source_sha256": "2a373fc51e737b46b49052f89794872b7b82dfb27bc4a10ac42f4618ff39d6b7"
     },
     "docs/development/configuration-evidence-retention.md": {
       "routes": [
@@ -363168,9 +363194,33 @@
             "REQ-026"
           ],
           "selector": "#qualification-boundary/block-2"
+        },
+        {
+          "checks": [
+            "W-02-C3"
+          ],
+          "criteria": [],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-017",
+            "FEAT-020",
+            "FEAT-025",
+            "FEAT-026"
+          ],
+          "gap": "unit-75d166379a2fbde2",
+          "gates": [],
+          "packages": [],
+          "rationale": "Separate original-owned current review consumes retained payload and expected head without importing or publishing a successor.",
+          "requirements": [
+            "REQ-017",
+            "REQ-020",
+            "REQ-025",
+            "REQ-026"
+          ],
+          "selector": "#original-owned-desired-configuration-import/block-3"
         }
       ],
-      "source_sha256": "484c684a5780aa518013e535b2e7805255cb85e2f0f3413a37260d2e63a5c751"
+      "source_sha256": "cbfaa522cfb7635f74a1887f1e970fb97699d2a1a1a1da7a0c84c9f8af38644d"
     },
     "docs/development/configuration-publication.md": {
       "routes": [
@@ -367286,6 +367336,315 @@
         }
       ],
       "source_sha256": "54402dd4f1286b14b7c40127bdbba63283c16e503fb65e8a7961005a659f967c"
+    },
+    "docs/development/current-native-review.md": {
+      "routes": [
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Guide heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#native-review-from-current-desired-configuration/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Fixed private interface derives installation scope from original custody.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#native-review-from-current-desired-configuration/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Compose current project admission, retained desired import and exact three-kind historical revision compilation.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#native-review-from-current-desired-configuration/block-3"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current authority and base heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#current-authority-and-retained-base/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Detached inputs, both current management grants and exact original database binding.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#current-authority-and-retained-base/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Original and schema guards precede desired-head locking and post-wait authorization.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#current-authority-and-retained-base/block-3"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Retained import, original revision and payload, scope and reconstructed profile identities agree.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#current-authority-and-retained-base/block-4"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Canonical closed transport, bounds before parsing and decoding, and existing aggregate limits.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#current-authority-and-retained-base/block-5"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Exact historical revisions and scoped replacement preserve unrelated configuration.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#current-authority-and-retained-base/block-6"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Return and confidentiality heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#return-and-confidentiality/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Current authority and custody through transaction exit; joined cancellation without persistent writes.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#return-and-confidentiality/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Detached nonserializable unsigned observation grants no continuing authority.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#return-and-confidentiality/block-3"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Complete deployment payload remains in the trusted private operator workflow.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#return-and-confidentiality/block-4"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Verification boundary heading.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#verification-and-remaining-work/block-1"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Declared local unit and original-installation trials with actual product login, drafts and signed import; identity roles and negative faults remain explicit fixtures.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#verification-and-remaining-work/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "future-work",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Exact observation and cleanup boundary; later current review and publication CAS, provider qualification and full-slice acceptance remain separate.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#verification-and-remaining-work/block-3"
+        }
+      ],
+      "source_sha256": "4e0fc765963b7d3d5510caaedb64a9c78d4cd07b0c07254d187afc9869890e18"
     },
     "docs/development/custom-access-roles.md": {
       "routes": [
@@ -385659,7 +386018,7 @@
           "requirements": [
             "REQ-012"
           ],
-          "selector": "#review-compilation-and-signed-declarations/block-2"
+          "selector": "#review-compilation-and-signed-declarations/block-3"
         },
         {
           "checks": [
@@ -385678,7 +386037,7 @@
           "requirements": [
             "REQ-012"
           ],
-          "selector": "#review-compilation-and-signed-declarations/block-3"
+          "selector": "#review-compilation-and-signed-declarations/block-4"
         },
         {
           "checks": [
@@ -385697,7 +386056,7 @@
           "requirements": [
             "REQ-012"
           ],
-          "selector": "#review-compilation-and-signed-declarations/block-4"
+          "selector": "#review-compilation-and-signed-declarations/block-5"
         },
         {
           "checks": [
@@ -385716,7 +386075,7 @@
           "requirements": [
             "REQ-012"
           ],
-          "selector": "#review-compilation-and-signed-declarations/block-5"
+          "selector": "#review-compilation-and-signed-declarations/block-6"
         },
         {
           "checks": [
@@ -385735,7 +386094,7 @@
           "requirements": [
             "REQ-012"
           ],
-          "selector": "#review-compilation-and-signed-declarations/block-6"
+          "selector": "#review-compilation-and-signed-declarations/block-7"
         },
         {
           "checks": [
@@ -385754,7 +386113,7 @@
           "requirements": [
             "REQ-012"
           ],
-          "selector": "#review-compilation-and-signed-declarations/block-7"
+          "selector": "#review-compilation-and-signed-declarations/block-8"
         },
         {
           "checks": [
@@ -385773,10 +386132,30 @@
           "requirements": [
             "REQ-012"
           ],
-          "selector": "#review-compilation-and-signed-declarations/block-8"
+          "selector": "#review-compilation-and-signed-declarations/block-9"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Original-owned current-base compiler has no caller payload or environment; complete output stays in the private workflow.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#review-compilation-and-signed-declarations/block-2"
         }
       ],
-      "source_sha256": "6f45f0523240b5a344708f796aae68757eab1d375cc60769fc4a8e599e6ec57a"
+      "source_sha256": "40cf79a3c04e58b2b9f934bb5779c3113691b6bf44d061ac8867e133d21a41a5"
     },
     "docs/development/project-configuration-evidence.md": {
       "routes": [

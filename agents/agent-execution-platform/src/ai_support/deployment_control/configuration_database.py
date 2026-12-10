@@ -236,6 +236,32 @@ class _ConfigurationDatabase:
 
         return await self._invoke(operation)
 
+    async def compile_current_native_review(
+        self,
+        *,
+        domain,
+        request,
+        tenant_id,
+        application_project_id,
+        expected_desired_generation,
+        raw_capability_selection,
+    ):
+        """Compile within private operator custody; never expose a project payload route."""
+        from ai_support.native_profiles.current_review import _compile
+
+        async def operation():
+            return await _compile(
+                self,
+                domain=domain,
+                request=request,
+                tenant_id=tenant_id,
+                application_project_id=application_project_id,
+                expected_desired_generation=expected_desired_generation,
+                raw_capability_selection=raw_capability_selection,
+            )
+
+        return await self._invoke(operation)
+
     async def import_configuration(
         self,
         *,

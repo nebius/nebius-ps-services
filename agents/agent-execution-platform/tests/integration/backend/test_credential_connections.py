@@ -153,7 +153,7 @@ def grant(protocol, role, *, project=None):
 
 
 @contextmanager
-def prepared_connection_protocol(database):
+def prepared_connection_protocol(database, *, environment_id="test-environment"):
     with ObservedProtocol(database) as result:
         observe_owned("api-started", pid=result.server.pid, directory=str(result.directory))
         assert result.login()[0].status_code == 303
@@ -173,7 +173,7 @@ def prepared_connection_protocol(database):
         ).json()
         identity = {
             "application_project_id": result.project,
-            "environment_id": "test-environment",
+            "environment_id": environment_id,
             "service": "declared-service",
             "display_name": "Declared connection owner",
             "principal_kind": "provider_account",

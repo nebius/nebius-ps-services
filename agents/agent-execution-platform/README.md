@@ -31,6 +31,15 @@ seal while retaining custody through connection cleanup. Import authenticates th
 signed candidate and acquired coordinator, then atomically stores inert desired
 state. Current allocation, spending and activation remain unavailable.
 
+The private [current native review compiler](docs/development/current-native-review.md)
+combines that retained desired configuration with exact project draft revisions.
+It authenticates the project session on the original database connection, locks
+the expected desired head and returns an unsigned private candidate. It preserves
+other projects and deployment settings; later review and publication require their
+own current checks.
+Private admission bounds identity and authorization SQL before any lock wait and
+restores connection settings when returning the pooled connection.
+
 The pure [denial planner](docs/development/installation-denial-reconciliation.md)
 reconciles exact supplied journal history with a closed destination snapshot.
 It proposes only restrictive changes, preserves stronger denials and retains

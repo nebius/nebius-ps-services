@@ -58,6 +58,11 @@ There is no environment filter or history endpoint.
 
 ## Review compilation and signed declarations
 
+The [current native review compiler](current-native-review.md) derives its base
+from the original installation's locked desired head and retained import. Its
+fixed private interface accepts no caller payload or environment. The complete
+candidate stays in the trusted operator workflow; there is no project payload route.
+
 `compile_native_review_candidate` is an internal read-only owner accepting the
 actual Domain, authenticated Request, explicit tenant/project/environment, complete
 target configuration payload and authoring CapabilitySelection. It resolves only
@@ -65,6 +70,9 @@ target configuration payload and authoring CapabilitySelection. It resolves only
 no new HTTP route or caller-supplied admission proof. Both
 `project.integrations.manage` and `project.credentials.manage` are required, even
 for an empty native selection. Session activity is not refreshed.
+This caller-payload operation establishes exact historical revision integrity;
+it does not establish that its supplied base is the installation's current desired
+configuration.
 
 The owner reads each selected immutable revision directly, compares the full
 scope/ID/revision/digest tuple and checks its canonical configuration against the

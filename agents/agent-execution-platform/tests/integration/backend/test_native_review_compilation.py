@@ -11,6 +11,7 @@ import hashlib
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -24,6 +25,7 @@ from tests.integration.backend import test_repository_bindings as repositories
 from tests.unit.test_configuration_native_resources import candidate, selection
 
 from ai_support.contracts import ContractRegistry, canonical_json, strict_json
+from ai_support.db.pool import DomainPool
 from ai_support.domain import COOKIE, Domain
 from ai_support.login_freshness import load_recovery_generation
 from ai_support.native_profiles import review_compilation as owner
@@ -34,10 +36,64 @@ connection_protocol = profiles.connection_protocol
 protocol = profiles.protocol
 
 
-def invocation(protocol, record=None):
+def runtime_observe(protocol, query, parameters=()):
+    """Independent read-only session with visibility of its own runtime role."""
+    assert query.lstrip().upper().startswith("SELECT")
+    with protocol.database.connect(runtime=True) as connection, connection.transaction():
+        connection.execute("SET TRANSACTION READ ONLY")
+        assert connection.execute("SELECT current_user").fetchone() == (
+            protocol.database.bindings["application"]["runtime_role"],
+        )
+        return connection.execute(query, parameters).fetchall()
+
+
+@contextmanager
+def runtime_pool(protocol):
+    """Real product checkout owner; startup precedes declared contention faults."""
+    pool = DomainPool(
+        protocol.database.bindings["application"],
+        protocol.database.runtime_urls["application_db"],
+    )
+    identity = None
+    try:
+        pool.open()
+        with pool.connection() as connection:
+            pid = connection.info.backend_pid
+            started = connection.execute(
+                "SELECT backend_start FROM pg_stat_activity WHERE pid=pg_backend_pid()"
+            ).fetchone()[0]
+            identity = pid, started
+        # Ordinary observers cannot see another role's backend_start. Establish
+        # positive visibility before using absence as cleanup evidence.
+        assert runtime_observe(
+            protocol,
+            "SELECT 1 FROM pg_stat_activity WHERE pid=%s AND backend_start=%s",
+            identity,
+        ) == [(1,)]
+        yield pool
+    finally:
+        pool.close()
+        assert pool._pool.closed
+        if identity is not None:
+            assert (
+                runtime_observe(
+                    protocol,
+                    "SELECT 1 FROM pg_stat_activity WHERE pid=%s AND backend_start=%s",
+                    identity,
+                )
+                == []
+            )
+
+
+def invocation(protocol, record=None, *, pool=None):
     settings = json.loads((protocol.directory / "server.json").read_bytes())["settings"]
     domain = Domain(
-        SimpleNamespace(connection=lambda: protocol.database.connect(runtime=True)),
+        pool
+        if pool is not None
+        else SimpleNamespace(
+            connection=lambda: protocol.database.connect(runtime=True),
+            binding=protocol.database.bindings["application"],
+        ),
         ContractRegistry(),
         base64.b64decode(settings["session_secret"]),
         protocol.session["contract_identity"],

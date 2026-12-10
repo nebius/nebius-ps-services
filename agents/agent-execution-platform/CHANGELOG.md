@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- Compile private native review candidates from the original installation's
+  retained desired configuration and exact project draft revisions. Check current
+  management grants, expected generation, retained scope and recovery identity,
+  including authorization after head-lock waits. Preserve unrelated configuration;
+  return unsigned observations without publication or activation authority.
+  Bound preliminary identity and session admission queries so cancellation can
+  join a lock-blocked worker without depending on an external unlock.
+
 - Add immutable artifact-destination drafts for OCI images/charts, classic Helm
   charts and release assets, with explicit visibility and conflict-control intent.
   Reuse current authorization, exact historical native review and protected project

@@ -89,10 +89,10 @@ class _Admission:
         raise TypeError("Project evidence admission is not serializable")
 
     @classmethod
-    def capture(cls, domain, request, tenant, project):
+    def capture(cls, domain, request, tenant, project, *, _bounded=False):
         _require(type(domain) is Domain and isinstance(request, Request))
         with domain.session_context(
-            request, project, tenant, content=True, activity=False
+            request, project, tenant, content=True, activity=False, _bounded=_bounded
         ) as context:
             if not context.authority.project_permissions >= PERMISSIONS:
                 fail(403)

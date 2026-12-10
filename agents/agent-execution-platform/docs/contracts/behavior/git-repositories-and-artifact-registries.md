@@ -184,6 +184,17 @@ connection disconnection;
 this makes no current applicability claim. Existing original-input signature
 verification retains the declarations without adding publication or activation.
 
+The private current-base compiler obtains deployment, environment and database
+identity from original installation custody. It locks the desired head, checks
+the expected generation and retained import/recovery scope, then reads exact
+three-kind draft history under both current project management grants. It checks
+authority after waits and through transaction exit. The complete unsigned payload
+stays within the trusted operator workflow, preserving unrelated project and
+deployment content. The returned head, generation, import digest and source commit
+identify an observation; later publication requires a fresh current review and CAS.
+No HTTP disclosure, credential enrollment, provider qualification or activation
+follows from compilation. See the [current native review guide](../../development/current-native-review.md).
+
 RepositoryBinding fixes tenant/project/environment, transport connection, canonical
 repository resource, allowed refs, optional independently authorized provider-API
 connection, and current revision. GitHub/GitLab private configuration publication

@@ -2869,7 +2869,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-011 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=21 -->
+<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=23 -->
 ### FEAT-012: Git repositories, builds, and artifact publication
 
 #### Requirements Covered
@@ -3639,6 +3639,106 @@ Frontend generation, type checking and all 92 selected frontend cases pass.
 These observations establish draft/history components, not provider qualification,
 credential enrollment, current applicability, activation, publication or full
 GRA-01/SLICE016 acceptance.
+
+#### Native review from the authenticated current desired configuration
+
+Select one fixed private compile_current_native_review operation on the existing
+original configuration-database owner. Its inputs are a genuine Domain/Request,
+exact tenant/project, positive safe expected_desired_generation and bounded immutable
+CapabilitySelection bytes. Original custody supplies deployment, environment and
+physical database binding. Require the Domain pool binding to match that actual
+owner; neither custody alone nor a detached admission object is project authority.
+The existing caller-payload historical compiler keeps its distinct historical-only
+claim and is not a current-desired-base admission path.
+
+Use the existing joined operation, refresh, cancellation/deadline and original
+transaction lifecycle. Snapshot schema and immutable selection inputs before waits.
+Capture the actual current project session with both management grants through the
+shared admission owner; even an empty native selection requires both grants.
+Use fixed transaction-local runtime admission limits before checkout identity SQL:
+2-second lock, 5-second statement/idle and 10-second transaction timeouts, within
+one outer transaction that retains the existing session/exit checks. Normal API
+sessions keep their current behavior. Caller-selected limits and activity refresh
+are unavailable on this private path; bounds expire before the pooled connection
+is reused, following PostgreSQL 18 [transaction-local SET semantics](https://www.postgresql.org/docs/18/sql-set.html)
+ and [timeout definitions](https://www.postgresql.org/docs/18/runtime-config-client.html). Runtime-role observations must first prove backend visibility; hidden
+statistics fields cannot establish cleanup.
+On the actual original-owned SQL connection, preserve schema, platform and unsealed
+checks before tenant-scoped authority. Acquire the existing desired-head row lock,
+then recheck current principal/grants and owner expiry/cancellation after the wait.
+Refuse absent heads and mismatching expected generation. Retain the lock through
+reads, final checks and outer transaction exit. PostgreSQL 18's
+[row-lock semantics](https://www.postgresql.org/docs/18/explicit-locking.html) and
+Psycopg 3.3.9's [nested transaction contexts](https://github.com/psycopg/psycopg/blob/3.3.9/docs/basic/transactions.rst)
+keep this bounded observation within the existing outer transaction; no new lease
+or desired-head owner is introduced.
+
+Read the immutable retained import selected by that head. Beyond byte hashes,
+join its deployment, environment, desired revision/generation, payload digest and
+source commit to the original-owned scope and locked head. Match head and import
+recovery generations to the actual original platform generation. Bound canonical
+retained loader transport before parsing or base64 decoding; require its closed
+structure and validate the consumed original payload/revision encodings and size.
+Use original raw_payload bytes, never the reconstructed profile with injected
+configuration/release digest fields. Malformed or substituted retained inputs fail
+without returning a candidate.
+
+Reuse the existing exact three-kind immutable reader and pure native compiler.
+Read only selected scoped revisions, check current authority after reads, preserve
+100-entry/one-MiB aggregate bounds and replace only the exact project/environment
+native declarations. Preserve unrelated projects, shared settings and authorizing
+policy. Recheck authority after the tenant context exits and before outer commit;
+release the result only after successful transaction exit and final original-owner
+checks. All synchronous database work stays in the existing joined worker lifecycle.
+No session activity, native record, evidence, desired generation or effect state changes.
+
+Return a detached private frozen result containing the exact scope, observed head
+revision/desired generation, import receipt digest, original base digest/source
+commit and unsigned NativeReviewCandidate, with runtime qualification fixed false.
+Suppress content in repr and refuse generic serialization. Complete deployment
+bytes remain inside the trusted private operator/compiler workflow. A project grant
+permits only its scoped transformation; it cannot obtain other projects' payloads
+through a response, download, log or generic serializer. Python privacy is not an
+in-process adversary boundary. After lock release, the result is an observation
+of that exact base, never continuously current state or transferable permission;
+any later publication requires its own current checks and exact CAS/review binding.
+
+Reject the simpler caller-payload base because it cannot prove current desired
+identity. Reject a parallel compiler/publisher because the existing pure compiler,
+original custody, admission and import owners already define these responsibilities.
+This is deterministic private orchestration with no new stack, model, provider,
+public API, table, migration, signing or publication authority. Revisit the result
+interface before adding any project-facing consumer.
+
+Verify authentic original installation and actual desired import in the same
+database as genuine product login, project creation and all three native draft
+kinds. Declare identity/role setup separately. Cover each missing grant, scope and
+binding substitution, absent/stale desired state, invalid retained bytes/recovery,
+head contention and competing imports, expiry/revocation/cancellation, exact history,
+unrelated-scope preservation, unchanged durable/effect state and joined cleanup.
+Match source and ordinary installed package behavior with exact input/dependency/
+import-byte guards. Retain failed trials and independent resource cleanup evidence.
+Provider qualification, enrollment, activation, signing, publication, runtime
+composition and complete GRA-01/SLICE016 acceptance remain outside this component.
+
+The private current-desired native review owner is implemented. The same 219
+selected cases pass from source and ordinary installed wheels: 186 unit cases,
+23 authenticated HTTPS/PostgreSQL regression cases and 10 actual original
+installation/import trials. Exact ordered outcomes within each independent group, phases, dependency/input and
+package-byte guards agree, with independently observed owned-resource cleanup.
+The original trials use the same database for product login, project and three-kind
+draft history, signed import and compilation. They cover current grants, absence,
+staleness, scope/binding/history refusals, head waits, actual expiry and cancellation
+recognition with retained blocked-worker custody. Preliminary runtime admission
+times out or joins cancellation while its tenant blocker remains held; the same
+pooled backend restores its original settings. Concurrent initial-import calls
+produce a safe refusal or exact committed base, followed by a fresh-owner exact
+read. This does not establish deterministic SQL ordering or successor-import qualification. The result remains unsigned/private
+and leaves persistent state unchanged. Identity/role setup and deliberate negative
+faults are separate from product transitions; earlier failed trials are retained.
+Current applicability, provider qualification, enrollment, approval, signing,
+activation, publication, runtime composition and full GRA-01/SLICE016 acceptance
+remain open.
 
 <!-- /FEATURE: FEAT-012 -->
 

@@ -356,7 +356,10 @@ class Domain:
         session_write=False,
         content=False,
         activity=True,
+        _bounded=False,
     ):
+        if type(_bounded) is not bool or (_bounded and activity):
+            raise ValueError("Private bounded admission cannot record activity")
         token = request.cookies.get(COOKIE, "")
         try:
             envelope = unseal(self.secret, "session", token)
@@ -367,7 +370,8 @@ class Domain:
             fail(401)
         if tenant is not None and tenant != own_tenant:
             fail(404)
-        with self.pool.connection() as connection:
+        checkout = self.pool._bounded_connection if _bounded else self.pool.connection
+        with checkout() as connection:
             try:
                 if activity and browser_activity(request):
                     self.observe_browser_activity(connection, request, own_tenant, digest(token))
