@@ -498,8 +498,10 @@ def admission(configuration):
             found = None
             if sql.startswith("SELECT request_digest,status,response,location,expires_at"):
                 found = copy.deepcopy(state.rows.get(values))
+            elif sql.startswith("SELECT revision FROM aep.agent_definition_heads"):
+                assert sql.endswith("FOR UPDATE")
+                found = None if state.row is None else (state.row[3],)
             elif sql.startswith("SELECT h.agent_definition_id"):
-                assert sql.endswith("FOR UPDATE OF h")
                 found = copy.deepcopy(state.row)
             elif sql.startswith("UPDATE aep.agent_definition_heads"):
                 state.row[5:7] = [values[0], copy.deepcopy(values[1].obj)]

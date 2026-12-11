@@ -140,15 +140,28 @@ class AgentDrafts:
                 used += size
         return page.response(rows)
 
-    def validate(self, body, identity, candidate, fresh):
-        row = self.db.execute(
-            self.select() + "AND h.agent_definition_id=%s FOR UPDATE OF h",
+    def _locked_record(self, identity, fresh):
+        head = self.db.execute(
+            "SELECT revision FROM aep.agent_definition_heads "
+            "WHERE tenant_id=%s AND application_project_id=%s AND agent_definition_id=%s "
+            "FOR UPDATE",
             (self.tenant, self.project, identity),
         ).fetchone()
         fresh()
+        if head is None:
+            fail(404)
+        # A new statement sees the immutable revision committed by a writer
+        # that held this head lock. A joined pre-lock snapshot can miss it.
+        row = self.db.execute(
+            self.select() + "AND h.agent_definition_id=%s",
+            (self.tenant, self.project, identity),
+        ).fetchone()
         if row is None:
             fail(404)
-        record = self.record(row)
+        return self.record(row)
+
+    def validate(self, body, identity, candidate, fresh):
+        record = self._locked_record(identity, fresh)
         if (
             record["revision"] != body["expected_revision"]
             or record["candidate_digest"] != body["candidate_digest"]
@@ -178,14 +191,7 @@ class AgentDrafts:
 
     def refuse_activation(self, body, identity, candidate, fresh):
         """Check the exact saved head without treating diagnostics as authority."""
-        row = self.db.execute(
-            self.select() + "AND h.agent_definition_id=%s FOR UPDATE OF h",
-            (self.tenant, self.project, identity),
-        ).fetchone()
-        fresh()
-        if row is None:
-            fail(404)
-        record = self.record(row)
+        record = self._locked_record(identity, fresh)
         if (
             record["revision"] != body["expected_revision"]
             or record["candidate_digest"] != body["candidate_digest"]

@@ -101,6 +101,11 @@ The TEN-01 trials cover:
   forged project requests and an independently observed own-tenant creation.
 - Governance metadata access without model-content access or mutation effects.
 
+The positive SQL write control changes draft-head blocker metadata and verifies
+its readback and rollback, including absence of the inserted head and revision.
+Direct disablement without its immutable fence remains a separate denial control;
+tenant ownership alone does not authorize a lifecycle transition.
+
 Synthetic records, identities and role assignments are pre-trial fixtures.
 Product migrations, RLS, transaction handling and the observed HTTP operations
 remain the behavior under test. Separate read-only database observations check

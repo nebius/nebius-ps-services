@@ -931,17 +931,30 @@ def test_validation_keeps_active_predecessor_and_forced_scope(protocol):
             )
 
 
+def shorten_session_lease(protocol):
+    """Fixture setup keeps idle evidence valid within the shortened lease."""
+    with protocol.database.connect() as db:
+        db.execute("SELECT set_config('aep.tenant_id',%s,true)", (protocol.tenant,))
+        rows = db.execute(
+            "UPDATE aep.sessions SET expires_at=clock_timestamp()+interval '2 seconds' WHERE tenant_id=%s RETURNING expires_at",
+            (protocol.tenant,),
+        ).fetchall()
+        assert len(rows) == 1
+        expiry = rows[0][0]
+        assert db.execute(
+            "UPDATE aep.session_activity SET idle_expires_at=%s WHERE tenant_id=%s "
+            "RETURNING idle_expires_at",
+            (expiry, protocol.tenant),
+        ).fetchall() == [(expiry,)]
+    return expiry
+
+
 def test_validation_head_wait_rechecks_expiry_without_writes(protocol):
     created = post(protocol, protocol.base, {"settings": settings()})
     assert created.status_code == 201
     location, body = created.headers["location"], validation_input(created.json())
     before = draft_effects(protocol)
-    with protocol.database.connect() as db:
-        db.execute("SELECT set_config('aep.tenant_id',%s,true)", (protocol.tenant,))
-        expiry = db.execute(
-            "UPDATE aep.sessions SET expires_at=clock_timestamp()+interval '2 seconds' WHERE tenant_id=%s RETURNING expires_at",
-            (protocol.tenant,),
-        ).fetchone()[0]
+    expiry = shorten_session_lease(protocol)
     with ThreadPoolExecutor(max_workers=1) as executor:
         with protocol.database.connect(runtime=True) as blocker:
             blocker.execute("SELECT set_config('aep.tenant_id',%s,true)", (protocol.tenant,))
@@ -1152,16 +1165,11 @@ def test_activation_wait_rechecks_expiry_before_refusal(protocol, lock):
                 blocker.execute(
                     "SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (json.dumps(scope),)
                 )
-            # Keep the whole-state scan outside the short lease. Only this
-            # declared fixture update changes the expected sessions baseline.
-            with protocol.database.connect() as db:
-                db.execute("SELECT set_config('aep.tenant_id',%s,true)", (protocol.tenant,))
-                expiry = db.execute(
-                    "UPDATE aep.sessions SET expires_at=clock_timestamp()+interval '2 seconds' "
-                    "WHERE tenant_id=%s RETURNING expires_at",
-                    (protocol.tenant,),
-                ).fetchone()[0]
-            before[0]["sessions"] = activation_table_snapshot(protocol, "sessions")
+            # Keep the whole-state scan outside the short lease. Only the
+            # declared fixture deadline updates change these two baselines.
+            expiry = shorten_session_lease(protocol)
+            for table in ("sessions", "session_activity"):
+                before[0][table] = activation_table_snapshot(protocol, table)
             pending = executor.submit(post, protocol, location + "/activate", body, headers)
             try:
                 deadline = time.monotonic() + 5
@@ -1360,16 +1368,23 @@ def test_disable_receipt_failure_rolls_back_head(protocol):
     assert post(protocol, location + "/disable", command, headers).status_code == 200
 
 
-@pytest.mark.parametrize("expected_revision", [1, 2])
-def test_waiting_disable_uses_committed_head(protocol, expected_revision):
+def check_waiting_draft_command(protocol, expected_revision, command):
     saved = post(protocol, protocol.base, {"settings": settings()})
     identity, location = saved.json()["agent_definition_id"], saved.headers["location"]
     saved_revision, release = Event(), Event()
     writer_pid, waiter_pid = Queue(), Queue()
     domain = Domain(None, ContractRegistry(), b"d" * 32, {}, "fixture")
     replacement = settings("Replacement")
+    observed_heads = []
 
-    def write(disabling):
+    class ObservedDrafts(AgentDrafts):
+        @staticmethod
+        def record(row):
+            record = AgentDrafts.record(row)
+            observed_heads.append(copy.deepcopy(record))
+            return record
+
+    def write(waiting):
         value = (
             {
                 "expected_revision": expected_revision,
@@ -1377,7 +1392,7 @@ def test_waiting_disable_uses_committed_head(protocol, expected_revision):
                     canonical_json(replacement if expected_revision == 2 else settings())
                 ).hexdigest(),
             }
-            if disabling
+            if waiting
             else {"expected_revision": 1, "settings": replacement}
         )
         try:
@@ -1388,26 +1403,34 @@ def test_waiting_disable_uses_committed_head(protocol, expected_revision):
                 ),
             ):
                 db.execute("SELECT set_config('aep.project_id',%s,true)", (protocol.project,))
-                (waiter_pid if disabling else writer_pid).put(db.info.backend_pid)
-                service = AgentDrafts(db, domain, protocol.session, protocol.project)
+                (waiter_pid if waiting else writer_pid).put(db.info.backend_pid)
+                service_type = ObservedDrafts if waiting and command != "disable" else AgentDrafts
+                service = service_type(db, domain, protocol.session, protocol.project)
+
+                def produce(_):
+                    if not waiting:
+                        return service.save(value, identity)
+                    if command == "validate":
+                        return service.validate(value, identity, None, lambda: None)
+                    if command == "activate":
+                        return service.refuse_activation(value, identity, None, lambda: None)
+                    return service.disable(value, identity, lambda: None)
+
                 result = domain.admitted(
                     db,
                     protocol.session,
                     uuid.uuid4().hex,
-                    "disable_project_agent" if disabling else "revise_project_agent",
-                    location + ("/disable" if disabling else "/revisions"),
+                    command + "_project_agent" if waiting else "revise_project_agent",
+                    location + ("/" + command if waiting else "/revisions"),
                     value,
-                    lambda _: (
-                        service.disable(value, identity, lambda: None)
-                        if disabling
-                        else service.save(value, identity)
-                    ),
+                    produce,
                 )
-                if not disabling:
+                if not waiting:
                     # Only delay commit after product writes; never synthesize the revision.
                     saved_revision.set()
                     assert release.wait(10), "Fixture commit gate was not released"
-                return result[0], result[1]
+                record = result[1]["record"] if waiting and command == "validate" else result[1]
+                return result[0], record
         except HTTPException as exc:
             return exc.status_code, None
 
@@ -1422,7 +1445,7 @@ def test_waiting_disable_uses_committed_head(protocol, expected_revision):
             while not protocol.database.observe(
                 "SELECT %s=ANY(pg_blocking_pids(%s))", (blocker, waiter)
             )[0][0]:
-                assert time.monotonic() < deadline, "Disable did not wait on the writer"
+                assert time.monotonic() < deadline, "Draft command did not wait on the writer"
                 time.sleep(0.01)
             assert protocol.database.observe(
                 "SELECT revision FROM aep.agent_definition_heads WHERE tenant_id=%s",
@@ -1432,11 +1455,33 @@ def test_waiting_disable_uses_committed_head(protocol, expected_revision):
             release.set()
         assert first.result(timeout=5)[0] == 200
         status, record = second.result(timeout=5)
-    assert status == (409 if expected_revision == 1 else 200)
+    if command != "disable":
+        # Observe the real conversion result without substituting rows or policy.
+        # A generic activation 409 alone cannot prove which head was consumed.
+        assert len(observed_heads) == 1
+        assert observed_heads[0]["revision"] == 2
+        assert observed_heads[0]["settings"] == replacement
+        assert (
+            observed_heads[0]["candidate_digest"]
+            == hashlib.sha256(canonical_json(replacement)).hexdigest()
+        )
+    assert status == (409 if expected_revision == 1 or command == "activate" else 200)
     if record is not None:
         assert record["revision"] == 2 and record["settings"] == replacement
-        assert record["state"] == "disabled" and record["active_revision"] is None
+        assert record["state"] == ("disabled" if command == "disable" else "draft")
+        assert record["active_revision"] is None
     assert protocol.database.observe(
         "SELECT revision,state FROM aep.agent_definition_heads WHERE tenant_id=%s",
         (protocol.tenant,),
-    ) == [(2, "draft" if expected_revision == 1 else "disabled")]
+    ) == [(2, "disabled" if command == "disable" and expected_revision == 2 else "draft")]
+
+
+@pytest.mark.parametrize("expected_revision", [1, 2])
+def test_waiting_disable_uses_committed_head(protocol, expected_revision):
+    check_waiting_draft_command(protocol, expected_revision, "disable")
+
+
+@pytest.mark.parametrize("command", ["validate", "activate"])
+@pytest.mark.parametrize("expected_revision", [1, 2])
+def test_waiting_validation_and_activation_use_committed_head(protocol, expected_revision, command):
+    check_waiting_draft_command(protocol, expected_revision, command)
