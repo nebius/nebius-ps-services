@@ -47,24 +47,16 @@ include = ["aep_deployment", "aep_deployment.*"]
 
 [tool.setuptools.package-data]
 aep_deployment = [
+  "py.typed",
   "data/*.json",
-  "data/charts/aep-foundation/Chart.yaml",
-  "data/charts/aep-foundation/values.yaml",
-  "data/charts/aep-foundation/values.schema.json",
-  "data/charts/aep-foundation/README.md",
-  "data/charts/aep-foundation/templates/_helpers.tpl",
-  "data/charts/aep-foundation/templates/NOTES.txt",
-  "data/charts/aep-foundation/templates/namespaces.yaml",
-  "data/charts/aep-foundation/templates/quotas.yaml",
-  "data/charts/aep-foundation/templates/network-policies.yaml",
-  "data/charts/aep-workers/Chart.yaml",
-  "data/charts/aep-workers/values.yaml",
-  "data/charts/aep-workers/values.schema.json",
-  "data/charts/aep-workers/README.md",
-  "data/charts/aep-workers/templates/_helpers.tpl",
-  "data/charts/aep-workers/templates/NOTES.txt",
-  "data/charts/aep-workers/templates/deployment.yaml",
-  "data/charts/aep-workers/templates/serviceaccount.yaml",
+  "data/charts/aep/Chart.yaml",
+  "data/charts/aep/values.yaml",
+  "data/charts/aep/values.schema.json",
+  "data/charts/aep/README.md",
+  "data/charts/aep/templates/_helpers.tpl",
+  "data/charts/aep/templates/NOTES.txt",
+  "data/charts/aep/templates/foundation.yaml",
+  "data/charts/aep/templates/workloads.yaml",
 ]
 
 [tool.setuptools_scm]

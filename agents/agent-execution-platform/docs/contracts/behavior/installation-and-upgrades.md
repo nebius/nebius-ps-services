@@ -3,7 +3,7 @@
 > Installation selection amended 2026-12-05; earlier component evidence is retained.
 > Combined-chart implementation and runtime qualification remain pending.
 
-Normative companion to [packaging](packaging-configuration-and-deployment.md). The [deployment catalog](../deployment.json) owns the phase graph and lifecycle units; its [schema](../schemas/deployment.schema.json) checks the recipe. The [compiled plan schema](../schemas/deployment-plan.schema.json) owns resolved instance identities. [Domain schemas](../schemas/domain.schema.json) own InstallationSettings and ReleaseUpgradeEdge. This is the implementation specification; full installation and upgrade qualification remains pending.
+Normative companion to [packaging](packaging-configuration-and-deployment.md). The [deployment catalog](../deployment.json) owns the phase graph and lifecycle units; its [schema](../schemas/deployment.schema.json) checks the recipe. The [compiled plan schema](../schemas/deployment-plan.schema.json) owns separate release, lifecycle-step, worker-build and retained-custody identities. [Domain schemas](../schemas/domain.schema.json) own InstallationSettings and ReleaseUpgradeEdge. This is the implementation specification; full installation and upgrade qualification remains pending.
 
 ## Contents
 
@@ -17,8 +17,7 @@ Normative companion to [packaging](packaging-configuration-and-deployment.md). T
 - [Upgrade and retirement procedure](#upgrade-and-retirement-procedure)
 - [Alternatives and design review](#alternatives-and-design-review)
 - [/plan handoff](#plan-handoff)
-  - [Fixed private foundation component](#fixed-private-foundation-component)
-  - [Fixed original-input foundation apply](#fixed-original-input-foundation-apply)
+  - [Current installation component boundary](#current-installation-component-boundary)
   - [Development-slice integration trials](#development-slice-integration-trials)
 - [Capability administration extension](#capability-administration-extension)
 - [Initial configuration and candidate verification](#initial-configuration-and-candidate-verification)
@@ -75,31 +74,36 @@ selection. Kubernetes site bindings require explicit paired gateway/connector
 selection, and selected site workloads require their bindings. Reject inconsistent
 declarations rather than silently enabling these authored optional choices.
 
-Resolve each application unit namespace through `DeploymentProfile.spec.namespace_bindings`; the workers release uses `control`, and runtime content registration uses `control`; C-02 project-lifecycle owns dynamic execution namespaces. All five static namespace bindings must be valid, distinct Kubernetes namespace names; aliases cannot merge trust zones. Operator namespaces come from installation bindings and site namespaces from their site bindings. Compare actual planned namespaces to those authorities, including retained worker instances; a syntactically valid namespace is insufficient. Runtime-content registers signed workspace content only; the controller-created sandbox belongs to an admitted task in a ready project namespace, never to a release or Job.
+Resolve each application unit namespace through `DeploymentProfile.spec.namespace_bindings`; worker placements in the central release use `control`, and runtime content registration uses `control`; C-02 project-lifecycle owns dynamic execution namespaces. All five static namespace bindings must be valid, distinct Kubernetes namespace names; aliases cannot merge trust zones. Operator namespaces come from installation bindings and site namespaces from their site bindings. Compare actual planned namespaces to those authorities, including retained worker builds; a syntactically valid namespace is insufficient. Runtime-content registers signed workspace content only; the controller-created sandbox belongs to an admitted task in a ready project namespace, never to a release or Job.
 
 The compiler emits a closed plan with:
 
 - Deployment identity, stable cluster binding, candidate release digest, private configuration digest and deployment catalog digest.
-- One instance ID per concrete release, operation, content/runtime registration or supplied binding. Each Helm instance includes target cluster, namespace, release name, owner, explicit install/reuse mode and generated values digest.
-- Exact family-to-artifact-ID bindings under a verified manifest digest for each instance, plus its configuration digest and explicit worker build identity. Several versions of one family are legal; selecting a family without selecting its exact artifact is not. Retained workers reference their original verified release manifest, images, codec and configuration, not the new release's defaults.
-- Expanded instance dependencies and mandatory postconditions. Expand every worker build/authority, diagnostic target and site before validating the graph. A recipe is not a fully compiled delivery plan.
-- Normalized rendered object identities `(cluster, API group, kind, namespace, name)` and their single owner; API version is excluded from identity. Compare against typed observed resource UIDs and deployment/owner/instance/release identities before apply; a locally scoped instance name is insufficient. Include chart hooks and cluster-scoped objects in the inventory; separately verify operator-generated ownership and images.
-- For an upgrade, the observed predecessor manifest, application data version and complete retained-worker instance snapshots, including original build, release coordinates, artifact/configuration bindings and values digests. Preserve those identities; dependency edges may expand to include the candidate. Check the resulting data version against every retained and binary-rollback manifest's supported interval. These observations must be refreshed under the deployment lock; caller-supplied strings are not proof.
-- A site binding ID on every site instance and a one-to-one match with configured Kubernetes sites, including cluster, namespace and release name. An undeclared remote cluster or missing second site fails planning.
+- One release instance per actual Helm/Flux release, with exactly one central product release, separate upstream releases, connector releases per site and immutable finite-operation releases. Each binds exact target/owner/source coordinates and a values digest.
+- Independent lifecycle steps bind selected recipes, workloads, operation/attempt or site identity, prerequisites and mandatory postconditions. Shared central release ownership never collapses the internal readiness graph.
+- Exact family-to-artifact-ID bindings under the candidate manifest, with retained workers separately bound to their original manifest, image and configuration. Several artifact versions are legal; family-only selection is insufficient.
+- The exact union of candidate and retained worker builds, including every corresponding placement and expanded dependency. Retained builds remain Deployments inside central ownership, not separate worker Helm releases.
+- Normalized object identities `(cluster, API group, kind, namespace, name)` with one release or retained owner and explicit placement step/API version. API version is excluded from identity but included in placement authorization. Compare actual UIDs and owner identities before mutation; annotations alone are not authority.
+- For an upgrade, predecessor manifest/data version, active build manifest inventory and complete retained-build records. Check compatibility with every retained and binary-rollback manifest under refreshed deployment coordination.
+- One connector release and step for every configured site, with exact site coordinates. Missing, duplicate or undeclared remote sites fail planning.
 
-Generated values and Helm/Flux delivery inputs are private derived outputs. Verify their digests immediately before use. Changed configuration, artifact, target identity, ownership or prior state requires recompilation; never patch generated output. Schema success does not authorize an operation. Reused entries are independently checked prerequisites, omitted from the mutating apply set. Existing release collisions fail without takeover or forced replacement. The current catalog/compiler structures are predecessor contracts; W-01 must align them coherently with the selected combined chart before delivery.
+Generated values and Helm/Flux delivery inputs are private derived outputs. Verify their digests immediately before use. Changed configuration, artifact, target identity, ownership or prior state requires recompilation; never patch generated output. Schema success does not authorize an operation. Reused entries are independently checked prerequisites, omitted from the mutating apply set. Existing release collisions fail without takeover or forced replacement. The current catalog and structural compiler use the combined-chart contract. Full source authentication, runtime assembly and installed delivery qualification remain W-01/W-02 obligations.
 
 The native [deployment validator — excluded source artifact](../../reports/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/omissions.md) checks structural closure, graph ordering, required artifact edges, exact instance bindings, normalized resource collisions, backend selection and declared upgrade eligibility. Its fixtures use synthetic manifests and representative object identities. Actual signature verification, configuration compilation, rendering, live ownership observation and qualification remain implementation work.
 
 ### Rendered-resource namespace authorization
 
 Validate every nonempty rendered resource namespace against its lifecycle owner.
-Ordinary releases, workers, migration Jobs and site releases use their bound
-instance namespace. Foundation and credential units may target only declared
-application namespaces; bootstrap pull credentials target only declared operator
-namespaces. Operator output is bounded by its installation namespace and explicitly
+Ordinary placements use the selected recipe's namespace role; a central release
+may own distinct declared trust-zone placements. Connector placements use their
+site namespace. Foundation and credential units require catalog-declared shared
+namespace references and exact GVK allowances; bootstrap pull credentials target
+only declared operator namespaces. Operator output is bounded by its installation namespace and explicitly
 resolved application watch namespaces. Unknown watch references reject the plan.
-These are namespace ceilings, not permission to create arbitrary objects, copy
+Only foundation quota/limit-range/network-policy resources and credential Secrets
+may declare shared static-zone placement; paired namespace/GVK declarations must
+be unique and cannot grant another component cross-zone rights. These are
+namespace ceilings, not permission to create arbitrary objects, copy
 credentials or broaden RBAC; exact owner, purpose, consumer and object checks still
 apply. Cross-namespace chart output outside those bounds requires a reviewed
 contract amendment before rendering or apply.
@@ -141,7 +145,7 @@ The finite lifecycle runner executes only approved product operations and checks
 
 | Boundary | Required implementation |
 | --- | --- |
-| Foundation bootstrap | For the selected first-apply profile, the installer owns the exact `namespace_bindings.control` Namespace and coordination Lease/nonsecret receipts. The foundation chart excludes those objects: it renders the other four static Namespaces, all five quotas and all five default-deny policies. Its release namespace remains control. The ownership normalizer rejects foundation ownership of the control Namespace even with a cluster-owner grant. No sixth namespace, new lifecycle unit or legacy rendering switch is introduced. Shared operator namespaces remain platform-owned. Preserve namespaces on application uninstall. |
+| Foundation bootstrap | Minimal delivery bootstrap precedes the finite reservation operation. Retained installation custody owns all five static Namespaces, the stable Lease and protected receipts independently of ordinary chart cleanup. The central chart owns quotas and default-deny policies in those namespaces; its foundation readiness follows reservation. No central Namespace adoption or sixth namespace is allowed. Shared operator namespaces remain platform-owned. |
 | Workload prerequisites | Each chart owns its own service accounts, RBAC, network allowances and Services. A migration operation's chart creates its narrow prerequisites before its Job. Default-deny policy must allow the explicitly needed DNS, API, database, webhook and exporter paths before declaring readiness. |
 | Upstream adapters | Ship reviewed mappings for each exact chart version: external credentials, image digests, CRD owner, bundled dependencies, schema/bootstrap hooks, probes and persistence. Disable chart-owned database creation/migrations, sample dependencies and duplicate collectors where the phase runner owns them. Render and inspect the result. |
 | Temporal schema ownership | Explicit Jobs alone create/upgrade persistence and visibility schemas. Disable the pinned Temporal chart's schema-management/database-creation paths; verify no competing hook/Job is rendered. Current upstream values use datastore schema-management controls, but the release adapter must verify the selected version instead of copying keys from another release. [Temporal values](https://github.com/temporalio/helm-charts/blob/main/charts/temporal/values.yaml) |
@@ -195,134 +199,26 @@ Validation in the application repository includes lock consistency, image/embedd
 
 Update the future README's prerequisites → plan → apply → verify → activate journey, installation/configuration/upgrades/recovery guides and CHANGELOG Unreleased entry alongside executable behavior. In this workspace, maintain the canonical design, contract index, acceptance/compatibility catalogs and validation report; also maintain the existing root README. No CHANGELOG exists in this design workspace. Exact deployment commands/options are finalized and tested with the implementation, not presented here as working commands.
 
-### Fixed private foundation component
+### Current installation component boundary
 
-The [selected coordination/foundation increment](../../design.md#fixed-private-coordination-and-foundation-component--selected-increment)
-implements the fixed application-side owner before broader phase composition.
-It uses the existing protected target, complete verifier inputs and pure
-foundation adapter; the deployment wheel gains no application dependency.
-Control Namespace bootstrap, stable deployment Lease and nonsecret attempt
-receipts remain outside ordinary chart ownership. UID/resourceVersion conflict
-or unresolved earlier writers stops new mutation; expiry alone permits no
-takeover. The stable Lease pins the current/last attempt receipt name, UID and
-intent; local child exit alone cannot clear submitted/unknown attempt uncertainty.
-This component and its declared harness expose no production install bypass,
-qualification flag or activation path. Actual fourteen-object presence
-is distinct from CNI enforcement and the remaining W-01-C2 composition below;
-all complete-release and later installation/activation obligations remain intact.
+The combined chart, candidate graph, source/values/build joins and placement
+normalizer are implemented structural components. The exact pending-worker
+handoff remains unqualified for actual Kubernetes custody or readiness.
+Operator custom-resource runtime assembly currently refuses explicitly.
 
-### Fixed original-input foundation apply
+The current private `installation.apply_installation` boundary refuses before
+input inspection, credential reads, private-file writes, coordination or process
+creation. The old standalone foundation writer and its specialized terminal
+coordination methods have been retired; no legacy wrapper or alternate writer
+remains. Shared original-input capture, bounded parsing, read-only chart preview,
+generic coordination and release/configuration verification retain their owners.
 
-The private application-side foundation_apply handler accepts a closed frozen
-FoundationOriginalInputs carrier, protected target and invocation files, pinned
-Cosign/Helm executables and its exact private directory. The carrier contains
-every original configuration-reference verification input, original trust/key/
-signature bundles, complete release/artifact/evidence maps and historical signed
-manifests, and a complete canonical raw plan with upgrade_from null. It accepts
-no callback, preverified result, approval boolean or caller-created intent.
-Configuration and release inputs must join exactly. Capture the original bounded
-bytes once, preserving the existing internal schema-snapshot seam and public
-verifier interface; compare installed schema mirrors rather than choosing one.
-
-The independently protected target binds origin, CA and bearer references,
-deployment/environment/owner/cluster/control identities. Invocation data binds
-operation/attempt, original expiry and pinned tool identity; it is not release
-qualification. Full signed inventories, evidence and baseline-plan closure are
-mandatory even in a controlled component trial. The fixture may supply complete
-signed synthetic inputs and declared target authority; it cannot manufacture
-current production approval. No public dispatcher or production bypass is added.
-
-The unique foundation instance must join the authenticated catalog, selection,
-manifest, exact chart:aep-foundation artifact, compiled values and all expected
-ownership/scope fields. Derive the four noncontrol Namespace grants; accept no
-caller grant map or surplus control-Namespace grant. Preserve complete-plan
-dependencies and postconditions beyond that one instance.
-
-The single pure predicate owner is aep_deployment.plan, with unchanged callable
-plan_errors(plan, catalog, packaging, manifests, selection, observed_resources=())
-and helper closure graph_errors, upgrade_errors and resource_key. Move existing
-algorithms and diagnostics unchanged. The design validator imports these
-functions directly and declares the ordinary aep-deployment dependency with
-non-editable uv source ../../deployment and a generated lock. No wrapper, second
-algorithm, dynamic loading or sys.path fallback is permitted. The deployment
-wheel is application-independent, not dependency-free. Its existing dependency
-constraints remain. Include the exact canonical deployment-plan.schema.json in
-its source archive and wheel without changing the schema or package topology.
-
-Build both source distributions, then their actual wheels, and install both in
-a fresh consumer with the locked third-party closure. Verify both import origins,
-declared metadata dependency, direct function identity and installed schema bytes.
-Exercise a complete valid plan and original dependency/artifact/namespace/
-collision/missing-prerequisite negatives. A source import or dependency built
-implicitly from the checkout does not establish this installed proof.
-
-One bounded offline Helm template invocation precedes exactly one mutating first
-install; both use the same pinned binary, archive and canonical values. Only
-install receives target credentials. Bind the exact nine regular chart members
-to the installed adapter: compare eight members byte-for-byte and Chart.yaml
-through bounded duplicate-safe complete metadata equality and the pinned Helm's
-normalized chart output. Two fixed read-only helm show chart probes compare the
-installed tree and archive; these are additional to the one render and one
-mutating install, and receive no target credentials. Preserve the existing
-packaging qualification. Reject extra members, hooks,
-CRDs and dependencies. Reopen/hash consumed originals and retain private snapshots.
-Parse bounded render output with duplicate-key rejection and require exactly
-four noncontrol Namespaces, five quotas and five default-deny policies, matching
-the full plan through the existing normalizer.
-
-For pinned Helm 4.3.2 the fixed install profile uses explicit release, namespace,
-private kubeconfig and values; no-hooks, skip-crds, server-side=false,
-wait=hookOnly, bounded remaining timeout, hide-notes and JSON output. Bind
-description aep-foundation:<intent-digest>. Use no shell, remote chart, plugin,
-dependency update, create-namespace, replace, force, upgrade, rollback or retry.
-The original total deadline remains authoritative; Helm's operation timeout
-cannot extend it. The private kubeconfig contains one explicit server/CA/user/
-context and captured bearer material, with no exec provider, impersonation, TLS
-bypass, ambient proxies, KUBECONFIG or Helm directories. Never log or digest
-credentials. Retain credential custody until every exact child/group is absent.
-[Helm flags](https://raw.githubusercontent.com/helm/helm/v4.3.2/pkg/cmd/install.go)
-and [kubeconfig fields](https://kubernetes.io/docs/reference/config-api/kubeconfig.v1/)
-define the underlying tool behavior.
-
-Declare coordinator Namespace/Lease/receipt effects, fourteen chart resources,
-Helm's separate revision-one Secret and required discovery/history reads. The
-operator credential must already authorize this footprint; the handler adds no
-RBAC or IAM. Before dispatch, acquire exact coordination, recheck original
-authority/inputs and all expected-object/release-record absence, then persist
-and reread submitted state and the Lease's pinned receipt. Only then create the
-single install child. Retain its handle/group even if reporting or handoff fails.
-
-Keep the existing 30-second Lease and original maximum 60-second coordination
-budget. Renew while owned work runs, stop new writes and the exact child on loss,
-cancel, deadline or observation failure. Cleanup may outlive mutation authority
-to establish quiescence; it never renews that authority. No expired-holder
-takeover, external quiescence assertion or blocked-state reset is allowed.
-
-After child/group absence, independently compare live UIDs, resourceVersions,
-owner and release annotations, all quota hard allocations without extra scopes,
-and default-deny selectors/types/rules. Compare Kubernetes quantities by exact
-numeric value. Require the exact sh.helm.release.v1.<release>.v1 Secret, deployed
-state, intent description, chart, values and rendered manifest. Decode under
-finite bounds; retain only nonsecret pins/digests. Helm can return zero after
-final release-record persistence fails, so its exit code is not this oracle.
-[Helm installation](https://raw.githubusercontent.com/helm/helm/v4.3.2/pkg/action/install.go),
-[Secret storage](https://raw.githubusercontent.com/helm/helm/v4.3.2/pkg/storage/driver/secrets.go)
-and [quantities](https://kubernetes.io/docs/reference/kubernetes-api/common-definitions/quantity/)
-supply the decisive behavior.
-
-Only complete current postconditions plus retained ownership/deadline and local
-quiescence permit observed receipt CAS and orderly release. These postconditions
-may settle an outcome even after a nonzero child exit. Definite no-child-created
-failure plus fresh unchanged prestate may settle failed. All other post-dispatch
-partial, absent, pending or ambiguous effects remain unknown without another
-apply. Lost terminal/release acknowledgment permits exact same-owner readback,
-not blind mutation replay. Retain the last-attempt pointer. Extend coordination
-with fixed private observation/reconciliation operations, never caller-supplied
-success/quiescent setters. Presence is not CNI enforcement. Original journal
-genesis and independent lineage retention remain later fixed installation/
-recovery actions; foundation creation cannot open local authentication.
-
-This composition is selected and not yet implemented or runtime-qualified.
+The former fourteen-object/revision-one foundation trials and separate worker
+chart results remain predecessor evidence. They cannot satisfy current whole
+installation, exclusive Helm/Flux delivery, business postconditions or recovery
+qualification. Implement those obligations through the selected
+[product installation contract](product-installation.md) and verify actual
+original-input, installed-artifact and native target boundaries separately.
 
 ### Development-slice integration trials
 
@@ -385,11 +281,31 @@ After I-01 establishes the coordination lock and approved namespace ownership, `
 
 ## Domain schema ownership
 
+Fresh original application-schema postconditions version 3 provide the named
+runtime SELECT columns needed for exact ledger, checksum, schema-origin and
+platform-origin and mutation-seal readback. The irreversible local source seal
+and exact mutation guards follow the [local operator journal contract](local-operator-journal.md).
+Historical migrations 1–53 remain unchanged. The shared
+schema verifier rejects missing or excessive grants, grant options, PUBLIC access,
+runtime role memberships and wrong guard ownership. Earlier projections reject
+without adoption or upgrade. The private runtime predicate takes the foundation
+lock before the platform lock and checks the exact original anchor and journal
+pin in its caller's active transaction. It supplies no original-input authority,
+credential acquisition or runtime authentication admission.
+
 Install/upgrade targets application-schema, knowledge-schema and memory-schema independently, under distinct migration identities/locks/checksum ledgers. One schema distribution may contain all three sets. A data-version-changing release lists all affected domain jobs before serving and retains their separate compatibility evidence; absence of a migration is explicit, not inferred from Application success. Physical cluster backup/PITR remains shared when databases share C-05. Restore cannot reopen a domain before its denial journal and cross-domain dependencies reconcile. No installation or migration is executed by this documentation update.
 
 ## Identity bootstrap and configuration ownership
 
 DeploymentProfile requires `human_access` with a product permission-catalog digest, approved provider host policy, a maximum identity age no greater than 3600 seconds and a protected bootstrap Secret reference (null after qualified enrollment). Before opening administrative ingress, the privileged installation lifecycle performs the protected local-operator password/MFA enrollment ceremony, consumes its one-time authority and verifies independent recovery. Missing enrollment keeps administration unavailable; it never opens anonymous tenant creation. Fresh installation requires bootstrap material; upgrades cannot recreate a consumed bootstrap identity or reset live roles/provider heads.
+
+The [protected operator lifecycle](../../development/installation-local-operators.md)
+authenticates retained originals and original key custody for each action. Fixed
+SQL children check schema and exact original anchor/journal pin in the transaction.
+Only initial prepare reads bootstrap material. Ordinary management preserves
+original profile/recovery provenance after physical bootstrap removal; changed
+configuration and recovery succession are separate authority transitions. The
+CLI requests fresh confirmation factors only after original authentication.
 
 The protected opening producer records readiness only after original installation
 lineage, exact journal pin/genesis, usable local enrollment and actual independent

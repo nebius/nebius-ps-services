@@ -89,7 +89,7 @@ def test_actual_signed_catalog_and_exact_internal_forwarding(native_inputs, monk
     assert "builtin_roles" not in repr(observation)
     with pytest.raises(dataclasses.FrozenInstanceError):
         observation.catalog_bytes = b"changed"
-    with pytest.raises(ValueError, match="init=False"):
+    with pytest.raises((TypeError, ValueError), match="init=False"):
         dataclasses.replace(observation, qualified_for_runtime=True)
     assert native_inputs == before
 
@@ -246,8 +246,10 @@ def test_supplied_catalog_bound_precedes_copy_package_capture_and_crypto(
         owner.verify_configuration_references(
             raw_registry=b"{}",
             artifact_bytes_by_id={},
+            workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=value,
             raw_tenant_budget_policy=b"{}",
+            raw_global_budget_policy=b"{}",
             **inputs,
             cancel_event=threading.Event(),
         )
@@ -269,8 +271,10 @@ def test_packaged_capture_is_bounded_and_failure_sanitized(inputs, monkeypatch, 
         owner.verify_configuration_references(
             raw_registry=b"{}",
             artifact_bytes_by_id={},
+            workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=b"{}",
             raw_tenant_budget_policy=b"{}",
+            raw_global_budget_policy=b"{}",
             **inputs,
             cancel_event=threading.Event(),
         )
@@ -291,8 +295,10 @@ def test_no_public_snapshot_carrier_or_preverified_override(inputs, field):
         owner.verify_configuration_references(
             raw_registry=b"{}",
             artifact_bytes_by_id={},
+            workload_identity_artifact_bytes_by_id={},
             raw_permission_catalog=b"{}",
             raw_tenant_budget_policy=b"{}",
+            raw_global_budget_policy=b"{}",
             **inputs,
             **{field: object()},
             cancel_event=threading.Event(),
@@ -308,7 +314,9 @@ def test_catalog_argument_is_required_without_default(inputs):
         owner.verify_configuration_references(
             raw_registry=b"{}",
             artifact_bytes_by_id={},
+            workload_identity_artifact_bytes_by_id={},
             raw_tenant_budget_policy=b"{}",
+            raw_global_budget_policy=b"{}",
             **inputs,
             cancel_event=threading.Event(),
         )

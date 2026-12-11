@@ -4,13 +4,19 @@
 for an active session with `tenant.access.manage`. The route must match the
 current tenant. No project selection or project permission is required.
 
-The panel creates and renames tenant-owned groups, manages their built-in role
+The panel creates and renames tenant-owned groups, manages their builtin and tenant-owned custom role
 assignments, lists current member pages,
 and finds eligible people matching an explicit literal name search. Group and member
 pages request 50 entries; searches accept 3–120 Unicode characters and request
 at most 20 results. Names are primary, with read-only identifiers to distinguish
 duplicates. A page or candidate search does not establish absence or effective
 rights. Tenant groups must have a tenant owner and a null project identifier.
+
+The shared member view moves focus to its heading after successful **Next
+members**, with the current page summary available as its description. Failed
+reads, changed groups and readers who moved elsewhere retain their focus.
+Member names and identity details wrap on narrow screens. This behavior does
+not change tenant catalog navigation or membership authorization.
 
 Create and rename require an explicit review. Names contain 1–512 Unicode
 characters without NUL; spaces are preserved without trimming or normalization.
@@ -67,7 +73,7 @@ Select a tenant-owned group, then load the role and assignment pages explicitly.
 Roles come from `GET /v1/tenants/{tenant_id}/access/roles`; assignments come from
 the existing tenant-wide `/access/role-assignments` catalog. The assignment view
 shows only the selected group's entries on that page. It does not claim that
-an empty page means the group has no assignments. Unknown, custom and platform
+an empty page means the group has no assignments. Unknown, foreign-tenant and platform
 roles cannot be selected, and project-owned groups remain outside this panel.
 
 A tenant role uses an explicit tenant scope with a null project. A project role
@@ -122,7 +128,7 @@ bindings, invalid catalogs, bounded name eviction, late responses, authority
 refresh, historical revoke followed by new-ID regrant, and the shared six-action
 uncertainty barrier. The existing membership/group cases remain intact.
 
-Tenant group deletion, custom roles, user-directory management and account
+Tenant group deletion, role-definition editing, user-directory management and account
 status are outside this increment.
 
 ## Local browser qualification
@@ -160,3 +166,8 @@ intervention. The existing build-size warning and earlier trial evidence remain.
 This is local single-project proof with a broad administrator, not minimum-role,
 second-project isolation, last-administrator, suspension, corporate SSO,
 deployment or complete IAM qualification.
+
+Role definitions are managed separately in [Tenant roles Settings](custom-access-roles.md).
+An unresolved role-definition command shares this panel's tenant-access barrier:
+membership and assignment changes remain paused until its outcome is confirmed.
+A list refresh does not resolve an earlier command.

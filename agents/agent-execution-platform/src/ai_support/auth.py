@@ -28,6 +28,7 @@ from ai_support.login_identity import (
 from ai_support.oidc_jwks import JWKSCache
 from ai_support.oidc_profile import OIDCProfile
 from ai_support.security import digest, seal, unseal
+from ai_support.session_activity import issue_activity
 
 TRANSACTION_COOKIE = "__Host-aep-login"
 SENSITIVE = "sensitive_reauthentication"
@@ -600,6 +601,7 @@ class Authentication:
                         ),
                     ),
                 )
+                issue_activity(db, tenant, digest(bearer), now, expires)
             result = RedirectResponse("/", status_code=303)
             result.delete_cookie(
                 TRANSACTION_COOKIE, path="/", secure=True, httponly=True, samesite="lax"

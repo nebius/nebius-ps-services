@@ -1,6 +1,5 @@
 """Tenant-owned discovery and membership commands under the existing tenant guard."""
 
-import hashlib
 from urllib.parse import quote
 
 from ai_support.access.journal import (
@@ -9,6 +8,7 @@ from ai_support.access.journal import (
     tenant_catalog_change,
 )
 from ai_support.access.principals import member_candidates, reconcile_group, reconcile_users
+from ai_support.access.roles import role_catalog
 from ai_support.domain import fail, identifier
 
 MAX_REVISION = 9007199254740991
@@ -97,30 +97,7 @@ class TenantAccess:
         return member_candidates(self.db, self.tenant, query, limit)
 
     def roles(self, page):
-        rows = []
-        for role in self.domain.roles.values():
-            if (
-                role["scope"] not in {"tenant", "project"}
-                or role["scope"] not in role["assignable_scopes"]
-            ):
-                continue
-            key = hashlib.sha256(role["role_id"].encode()).digest()
-            if key > page.after:
-                rows.append(
-                    (
-                        key,
-                        {
-                            "tenant_id": None,
-                            "role_id": role["role_id"],
-                            "name": role["name"],
-                            "kind": "builtin",
-                            "scope": role["scope"],
-                            "permissions": role["permissions"],
-                            "revision": 1,
-                        },
-                    )
-                )
-        return page.response(sorted(rows, key=lambda row: row[0]))
+        return role_catalog(self.db, self.domain.registry, self.domain.roles, self.tenant, page)
 
     def assignment_record(self, row):
         assignment, group, role, project, revision = row
@@ -153,7 +130,7 @@ class TenantAccess:
     def create_assignment(self, value):
         group, role_id = value["group_id"], value["role_id"]
         self.owned_group(group)
-        role = self.domain.roles.get(role_id)
+        role = self.domain.current_roles(self.db, self.tenant, [role_id]).get(role_id)
         scope = value["scope"]
         project = scope["application_project_id"]
         if (
@@ -182,7 +159,7 @@ class TenantAccess:
             "INSERT INTO aep.role_assignments VALUES (%s,%s,%s,%s,%s,1)",
             (self.tenant, assignment, group, role_id, project),
         )
-        reconcile_group(self.db, self.domain.roles, self.tenant, group)
+        reconcile_group(self.db, self.domain, self.tenant, group)
         tenant_assignment_change(
             self.db,
             self.domain.registry,
@@ -212,7 +189,7 @@ class TenantAccess:
         if row is None:
             fail(404)
         group, role_id, project, revision = row
-        role = self.domain.roles.get(role_id)
+        role = self.domain.current_roles(self.db, self.tenant, [role_id]).get(role_id)
         kind = "tenant" if project is None else "project"
         if role is None or role["scope"] != kind or kind not in role["assignable_scopes"]:
             fail(403)
@@ -222,7 +199,7 @@ class TenantAccess:
             "DELETE FROM aep.role_assignments WHERE tenant_id=%s AND assignment_id=%s",
             (self.tenant, assignment),
         )
-        reconcile_group(self.db, self.domain.roles, self.tenant, group)
+        reconcile_group(self.db, self.domain, self.tenant, group)
         self.preserve_assignment_administrators(project)
         authorization = tenant_assignment_change(
             self.db,
@@ -389,14 +366,15 @@ class TenantAccess:
     def permissions(self, group):
         roles = self.db.execute(
             "SELECT DISTINCT role_id,application_project_id IS NULL FROM aep.role_assignments "
-            "WHERE tenant_id=%s AND group_id=%s AND role_id=ANY(%s::text[])",
-            (self.tenant, group, list(self.domain.roles)),
+            "WHERE tenant_id=%s AND group_id=%s",
+            (self.tenant, group),
         ).fetchall()
+        current = self.domain.current_roles(self.db, self.tenant, [role for role, _ in roles])
         return sorted(
             {
                 permission
                 for role_id, tenant_scope in roles
-                if (role := self.domain.roles.get(role_id)) is not None
+                if (role := current.get(role_id)) is not None
                 and role["scope"] == ("tenant" if tenant_scope else "project")
                 for permission in role["permissions"]
             }
@@ -448,7 +426,7 @@ class TenantAccess:
                 "DELETE FROM aep.group_memberships WHERE tenant_id=%s AND group_id=%s AND user_id=%s",
                 (self.tenant, group, user),
             )
-        reconcile_users(self.db, self.domain.roles, self.tenant, [user], fence_suspended=True)
+        reconcile_users(self.db, self.domain, self.tenant, [user], fence_suspended=True)
         if not value["member"]:
             self.preserve_administrators(group)
         authorization = tenant_access_change(

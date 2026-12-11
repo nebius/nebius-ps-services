@@ -1,0 +1,90 @@
+{{- include "aep.validate" . -}}
+{{- range .Values.workloads }}
+{{- $row := . -}}
+{{- $labels := include "aep.labels" (list $ .workload_id) | fromJson -}}
+{{- $selector := dict "app.kubernetes.io/instance" $.Release.Name "aep.nebius.com/workload-instance" .object_name -}}
+{{- $_ := set $labels "aep.nebius.com/workload-instance" .object_name -}}
+{{- $annotations := include "aep.annotations" (list $ .step_id) | fromJson -}}
+{{- $_ := set $annotations "aep.nebius.com/release-manifest-digest" (printf "sha256:%s" .release_manifest_digest) -}}
+{{- $_ := set $annotations "aep.nebius.com/configuration-digest" (printf "sha256:%s" .configuration_digest) -}}
+{{- if .build_id -}}{{- $_ := set $annotations "aep.nebius.com/build-id" .build_id -}}{{- end -}}
+{{- if .runtime.environment_id -}}{{- $_ := set $annotations "aep.nebius.com/environment-id" .runtime.environment_id -}}{{- end -}}
+{{- if $.Values.operation_id -}}
+{{- $_ := set $annotations "aep.nebius.com/operation-id" $.Values.operation_id -}}
+{{- $_ := set $annotations "aep.nebius.com/attempt-id" $.Values.attempt_id -}}
+{{- end -}}
+{{- $env := list -}}
+{{- range .runtime.env -}}
+{{- if hasKey . "value" -}}
+{{- $env = append $env (dict "name" .name "value" .value) -}}
+{{- else if hasKey . "secret_name" -}}
+{{- $env = append $env (dict "name" .name "valueFrom" (dict "secretKeyRef" (dict "name" .secret_name "key" .secret_key))) -}}
+{{- else -}}
+{{- $env = append $env (dict "name" .name "valueFrom" (dict "fieldRef" (dict "apiVersion" "v1" "fieldPath" .field_path))) -}}
+{{- end -}}
+{{- end -}}
+{{- $volumes := list -}}
+{{- range .runtime.volumes -}}
+{{- $volume := dict "name" .name -}}
+{{- if eq .kind "memory" -}}
+{{- $size := printf "%.0f" .size_bytes -}}
+{{- if and (eq $row.workload_id "workers") (eq .name "aep-worker-identity") -}}{{- $size = "1Mi" -}}{{- end -}}
+{{- $_ := set $volume "emptyDir" (dict "medium" "Memory" "sizeLimit" $size) -}}
+{{- else if eq .kind "secret" -}}
+{{- $_ := set $volume "secret" (dict "secretName" .source_name "defaultMode" 292) -}}
+{{- else if eq .kind "config_map" -}}
+{{- $_ := set $volume "configMap" (dict "name" .source_name "defaultMode" 292) -}}
+{{- else -}}
+{{- $_ := set $volume "persistentVolumeClaim" (dict "claimName" .source_name) -}}
+{{- end -}}
+{{- if hasKey . "items" -}}
+{{- if eq .kind "secret" -}}{{- $_ := set $volume.secret "items" .items -}}
+{{- else if eq .kind "config_map" -}}{{- $_ := set $volume.configMap "items" .items -}}
+{{- else -}}{{- fail "selected volume items require a Secret or ConfigMap" -}}{{- end -}}
+{{- end -}}
+{{- $volumes = append $volumes $volume -}}
+{{- end -}}
+{{- $mounts := list -}}
+{{- range .runtime.volume_mounts -}}
+{{- $mount := dict "name" .name "mountPath" .mount_path "readOnly" .read_only -}}
+{{- if hasKey . "sub_path" -}}{{- $_ := set $mount "subPath" .sub_path -}}{{- end -}}
+{{- $mounts = append $mounts $mount -}}
+{{- end -}}
+{{- $ports := list -}}{{- $servicePorts := list -}}
+{{- range .runtime.ports -}}
+{{- $ports = append $ports (dict "name" .name "containerPort" .port "protocol" .protocol) -}}
+{{- if .service -}}{{- $servicePorts = append $servicePorts (dict "name" .name "port" .port "targetPort" .name "protocol" .protocol) -}}{{- end -}}
+{{- end -}}
+{{- $container := dict "name" .runtime.container_name "image" .image "imagePullPolicy" "IfNotPresent"
+"command" .runtime.command "args" .runtime.args "workingDir" .runtime.working_directory
+"securityContext" (dict "readOnlyRootFilesystem" true "allowPrivilegeEscalation" false "privileged" false "capabilities" (dict "drop" (list "ALL")))
+"resources" .resources "env" $env "ports" $ports "volumeMounts" $mounts -}}
+{{- range $key := list "readiness" "liveness" "startup" -}}
+{{- $probe := index $row.runtime $key -}}
+{{- if $probe -}}{{- $_ := set $container (printf "%sProbe" $key) (dict "exec" (dict "command" $probe.command) "timeoutSeconds" $probe.timeout_seconds "periodSeconds" $probe.period_seconds "failureThreshold" $probe.failure_threshold) -}}{{- end -}}
+{{- end -}}
+{{- $pullSecrets := list -}}{{- range .runtime.image_pull_secrets -}}{{- $pullSecrets = append $pullSecrets (dict "name" .) -}}{{- end -}}
+{{- $pod := dict "serviceAccountName" .runtime.service_account_name "automountServiceAccountToken" false
+"terminationGracePeriodSeconds" .runtime.termination_grace_seconds
+"nodeSelector" (dict "kubernetes.io/os" "linux" "kubernetes.io/arch" "amd64")
+"securityContext" (dict "runAsNonRoot" true "runAsUser" .runtime.uid "runAsGroup" .runtime.gid "seccompProfile" (dict "type" "RuntimeDefault"))
+"containers" (list $container) "volumes" $volumes "imagePullSecrets" $pullSecrets -}}
+{{- $template := dict "metadata" (dict "labels" $labels "annotations" $annotations) "spec" $pod -}}
+{{- $spec := dict "template" $template -}}
+{{- $apiVersion := "apps/v1" -}}
+{{- if eq .kind "Deployment" -}}
+{{- $_ := set $spec "replicas" .runtime.replicas -}}
+{{- $_ := set $spec "selector" (dict "matchLabels" $selector) -}}
+{{- else -}}
+{{- $apiVersion = "batch/v1" -}}
+{{- $_ := set $pod "restartPolicy" "Never" -}}
+{{- $_ := set $spec "backoffLimit" 0 -}}
+{{- $_ := set $spec "activeDeadlineSeconds" .runtime.active_deadline_seconds -}}
+{{- end }}
+---
+{{ dict "apiVersion" $apiVersion "kind" .kind "metadata" (dict "name" .object_name "namespace" .namespace "labels" $labels "annotations" $annotations) "spec" $spec | toPrettyJson }}
+{{- if $servicePorts }}
+---
+{{ dict "apiVersion" "v1" "kind" "Service" "metadata" (dict "name" .object_name "namespace" .namespace "labels" $labels "annotations" $annotations) "spec" (dict "type" "ClusterIP" "selector" $selector "ports" $servicePorts) | toPrettyJson }}
+{{- end -}}
+{{- end -}}

@@ -1302,7 +1302,7 @@
     {
       "id": "TENANT-BUDGET-ALLOCATION",
       "owner": "api",
-      "authority": "application_db allocation authority and domain-local budget ledgers; signed TenantBudgetPolicy",
+      "authority": "application_db allocation authority and domain-local budget ledgers; signed TenantBudgetPolicy and private GlobalBudgetCapacityPolicy",
       "states": [
         "reserved",
         "imported",
@@ -1315,7 +1315,7 @@
         "Reviewed finite allocation -> domain import -> local admission; transfer fences donor -> durable reduction acknowledgment -> recipient increase."
       ],
       "ordered_rules": [
-        "All tenant ceiling reservations fit global limits; finite domain allocations sum within each tenant dimension. Namespace resources allocate only to application_db.",
+        "All tenant ceiling reservations fit global limits; finite domain allocations sum within each tenant dimension. Namespace resources allocate only to application_db. Exact private configuration digests select both policies; deployment/window match and one tenant fits each global ceiling. Signed claims alone do not establish aggregate conservation, current authority, window transitions or physical occupancy continuity.",
         "Each domain atomically checks tenant/project/job settled+held+proposed and writes reservation plus dispatch outbox. No cross-database transaction or copied full allowance.",
         "Project creation/retry/suspend/enable cannot replenish allowance or free count slots. Failed/unknown reservations remain held.",
         "Transfer reduction acknowledgment precedes recipient increase; revision/restore replays retained allocation and revocation receipts before new admission. Missing or indeterminate balances fail closed."
@@ -1378,6 +1378,10 @@
         "See behavior/distributed-agent-runs.md for guarded progression; terminal evidence remains immutable."
       ],
       "ordered_rules": [
+        "RunCreate repositories are explicit, bounded to 1-16 and unique by repository ID; omission means none. Exact full source and target refs only. Inspect forbids targets; propose_changes requires the existing target expectation.",
+        "After current receipt-read authority, exact committed retries return their original immutable manifest before provider resolution; changed payload conflicts. New ref resolution happens outside SQL and idempotency locks, then current tenant/project/environment, repository/resource/connection revisions and rights are rechecked in existing Run admission.",
+        "Assignment digest binds the immutable repository manifest digest and allowed entries. Result checkout_id binds manifest, repository, complete task Binding, recovery generation and attempt; integration repository_manifest_id matches target and expected head. Inspect entries cannot integrate changes.",
+        "Resolve is a bounded read-only observation with current source/read rights checked before and after IO. It allocates no Run, checkout, reservation or grant. Unknown cleanup retains custody and charges.",
         "Verify immutable result and writer quiescence before target lease.",
         "One fenced repository/target owner; deterministic merge order; combined validation; expected-old-head CAS.",
         "Publication through existing effects owner; multi-repository partial outcomes explicit."

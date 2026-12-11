@@ -343,7 +343,7 @@ it.each([
   { permissions: ["project.access.manage"] },
   { tenant_id: "foreign" },
 ])("rejects noncanonical project role %j", (change) => {
-  expect(() => validateRole({ ...role, ...change })).toThrow();
+  expect(() => validateRole({ ...role, ...change }, scope)).toThrow();
 });
 it.each([
   { items: [group, { ...group, name: "Other" }], next_cursor: null },
@@ -425,4 +425,22 @@ it.each([
       revokeCommand(scope, assignment),
     ),
   ).toThrow();
+});
+
+it("accepts matching custom project roles and refuses foreign role grants", () => {
+  const custom: AccessRole = {
+    ...role,
+    kind: "custom",
+    tenant_id: scope.tenant,
+    role_id: "role-custom",
+    permissions: ["case.read"],
+    revision: 1,
+  };
+  expect(validateRole(custom, scope)).toEqual(custom);
+  expect(grantCommand(scope, group, custom).body).toMatchObject({
+    role_id: custom.role_id,
+  });
+  const foreign = { ...custom, tenant_id: "foreign" };
+  expect(() => validateRole(foreign, scope)).toThrow();
+  expect(() => grantCommand(scope, group, foreign)).toThrow();
 });

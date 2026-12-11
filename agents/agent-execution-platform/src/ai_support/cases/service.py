@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy
 import re
 from dataclasses import asdict
 
@@ -12,12 +11,14 @@ from psycopg.types.json import Jsonb
 from starlette.concurrency import run_in_threadpool
 
 from ai_support.cases.authority import CaseAuthority, instant, require, sha
+from ai_support.cases.cancellation import CaseCancellation
 from ai_support.cases.contracts import (
     TASK_QUEUE,
     WORKFLOW_TYPE,
     InitiatingAuthority,
     case_deadlines,
 )
+from ai_support.cases.projections import read_projection
 from ai_support.contracts import canonical_json, strict_json
 from ai_support.domain import CurrentProjectAuthority, fail, identifier
 from ai_support.security import seal
@@ -106,7 +107,10 @@ class Cases:
             fail(404)
         command, payload, kind = row
         self.domain.registry.validate("Command", command)
-        require((kind, command["kind"]) in {("case_create", "create"), ("case_message", "message")})
+        require(
+            (kind, command["kind"])
+            in {("case_create", "create"), ("case_message", "message"), ("case_cancel", "cancel")}
+        )
         require(command["tenant_id"] == scope[0] and command["application_project_id"] == scope[1])
         require(command["command_id"] == command_id == command["payload_ref"])
         require(command["payload_digest"] == sha(payload))
@@ -118,8 +122,13 @@ class Cases:
             self.domain.registry.validate("CaseCreate", payload["request"])
             require(payload["request"]["application_project_id"] == scope[1])
         else:
-            require(payload["source_operation"] == MESSAGE_OPERATION and command["sequence"] > 1)
-            self.domain.registry.validate("CaseMessage", payload["request"])
+            operation, schema = (
+                ("cancel_case", "CaseControl")
+                if kind == "case_cancel"
+                else (MESSAGE_OPERATION, "CaseMessage")
+            )
+            require(payload["source_operation"] == operation and command["sequence"] > 1)
+            self.domain.registry.validate(schema, payload["request"])
             require(payload["request"]["generation"] == command["generation"])
             require(
                 payload["request"]["expected_objective_revision"]
@@ -130,13 +139,15 @@ class Cases:
         return command, payload
 
     def authorize_receipt(self, db, session, command_id):
-        self.permission(session, "chat.use")
         command, payload = self.command(db, session, command_id)
+        self.permission(session, "task.cancel" if command["kind"] == "cancel" else "chat.use")
         if command["principal_id"] != session["principal_id"]:
             fail(404)
         if command["kind"] == "message":
             self.permission(session, "case.contribute")
             self.access(db, session, command["case_id"])
+        if command["kind"] == "cancel":
+            CaseCancellation(self).authorize(db, session, command["case_id"])
         authority = self.authority(db, session)
         authority.historical_source(payload)
         return command, payload
@@ -206,8 +217,8 @@ class Cases:
     def get(self, db, session, case_id):
         self.permission(session, "case.read")
         try:
-            stored, _, payload = self.access(db, session, case_id)
-            result = copy.deepcopy(stored)
+            stored, command, payload = self.access(db, session, case_id)
+            result = read_projection(db, self.domain.registry, session, stored, command)
             result["events_cursor"] = self.cursor(session, case_id, result["projection_version"])
             self.domain.registry.validate("Case", result)
             self.authority(db, session).historical_source(payload)
@@ -392,7 +403,7 @@ class Cases:
                 sequence = position
                 yield record
 
-    def capacity(self, db, session, binding_id, registration, proposed=None):
+    def capacity(self, db, session, binding_id, registration, proposed=None, *, control=False):
         count = 1 if proposed is not None else 0
         size = len(canonical_json(proposed)) if proposed is not None else 0
         for command, kind, payload, stored, receipt in self.capacity_rows(db, session, binding_id):
@@ -421,14 +432,15 @@ class Cases:
                 command["payload_ref"] == command["command_id"]
                 and command["payload_digest"] == sha(payload)
             )
-            require(kind in {"approval", "case_create", "case_message"})
+            require(kind in {"approval", "case_create", "case_message", "case_cancel"})
             if kind != "approval" or stored is not None:
                 require(stored is not None and bytes(stored) == raw)
             count += 1
             size += len(raw)
-        if (
-            count > registration.max_pending_commands - registration.reserved_control_commands
-            or size > registration.max_pending_command_bytes - registration.reserved_control_bytes
+        if count > registration.max_pending_commands - (
+            0 if control else registration.reserved_control_commands
+        ) or size > registration.max_pending_command_bytes - (
+            0 if control else registration.reserved_control_bytes
         ):
             fail(429)
 
@@ -650,6 +662,9 @@ class Cases:
             "admission_open": True,
             "recovery_generation": authority.recovery,
             "generation_deadline": deadlines.generation_deadline.isoformat(),
+            "cancel_requested": False,
+            "cancellation_generation": 0,
+            "effect_admission_generation": 0,
         }
         db.execute(
             "INSERT INTO aep.case_fences(tenant_id,application_project_id,case_id,record) VALUES(%s,%s,%s,%s)",
@@ -803,5 +818,24 @@ def install_routes(app, domain, settings, *, body, query, output, admitted_respo
         query(request)
         with domain.session(request, resource=("case", id), content=True) as (db, session, _):
             return output("Case", cases.get(db, session, id))
+
+    def cancel_transaction(request, case_id, value):
+        with domain.session_context(request, resource=("case", case_id), content=True) as context:
+            result = CaseCancellation(cases).admit(
+                context.db,
+                context.view,
+                request,
+                case_id,
+                value,
+                origin,
+                current_authority=context.authority,
+            )
+        return admitted_response(result)
+
+    @app.post("/v1/cases/{id}/cancel", operation_id="cancel_case")
+    async def cancel_case(request: Request, id: str):
+        query(request)
+        value = await body(request, "CaseControl")
+        return await run_in_threadpool(cancel_transaction, request, id, value)
 
     return cases

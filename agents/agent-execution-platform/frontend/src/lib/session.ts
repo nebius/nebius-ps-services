@@ -8,12 +8,28 @@ import {
   opaqueIdentity,
   opaqueKey,
 } from "./session-outcomes";
+import type { TenantRoleAttempt } from "./session-outcomes";
+import {
+  createExtensionUploadOwner,
+  extensionUploadPath,
+  MAX_EXTENSION_BYTES,
+} from "./extension-upload";
+import {
+  extensionScope,
+  extensionScopeKey,
+  type ExtensionScope,
+  type ExtensionPermission,
+} from "./extension-scope";
 export type {
   FederationUpload,
   ModelCredentialTarget,
   ModelCredentialAttempt,
+  ModelCatalogAttempt,
   WorkspaceUploadAttempt,
   WorkspacePublication,
+  ProjectLifecycleAttempt,
+  TenantRoleAttempt,
+  ExtensionAttempt,
 } from "./session-outcomes";
 
 export class ContractMismatchError extends Error {
@@ -47,7 +63,7 @@ export type CreationKind =
   | "tenant-model"
   | "tenant-access"
   | "federation-test"
-  | "federation-activation"
+  | "federation-write"
   | "project-model"
   | "workspace"
   | "workspace-specification"
@@ -264,6 +280,43 @@ export function createSessionClient(
   const creates = new Map<string, symbol>();
   const createListeners = new Set<() => void>();
   const outcomes = createOutcomeRegistry(() => current);
+  const extensionUploads = createExtensionUploadOwner(
+    () => current,
+    async (originalScope, path, file, retryKey, signal) => {
+      const scope = extensionScope(current, originalScope, "install");
+      if (
+        !scope ||
+        extensionScopeKey(scope) !== extensionScopeKey(originalScope) ||
+        path !== extensionUploadPath(scope) ||
+        !opaqueKey(retryKey) ||
+        !(file instanceof File) ||
+        !Number.isSafeInteger(file.size) ||
+        file.size < 1 ||
+        file.size > MAX_EXTENSION_BYTES
+      )
+        throw new Error("Current scoped ZIP upload required");
+      const session = current!;
+      return request(
+        path,
+        {
+          method: "POST",
+          redirect: "error",
+          cache: "no-store",
+          signal,
+          headers: {
+            "Content-Type": "application/zip",
+            "X-CSRF-Token": session.csrf_token,
+            "X-AEP-Contract-Identity": identityDigest(
+              session.contract_identity,
+            ),
+            "Idempotency-Key": retryKey,
+          },
+          body: file,
+        },
+        epoch,
+      );
+    },
+  );
   function creationScope(kind: CreationKind): string | null {
     const project = current?.project_permissions?.application_project_id;
     if (
@@ -272,7 +325,7 @@ export function createSessionClient(
       (kind !== "tenant-model" &&
         kind !== "tenant-access" &&
         kind !== "federation-test" &&
-        kind !== "federation-activation" &&
+        kind !== "federation-write" &&
         !project)
     )
       return null;
@@ -283,7 +336,7 @@ export function createSessionClient(
       kind === "tenant-model" ||
       kind === "tenant-access" ||
       kind === "federation-test" ||
-      kind === "federation-activation"
+      kind === "federation-write"
         ? null
         : project,
     ]);
@@ -298,6 +351,7 @@ export function createSessionClient(
   ): void {
     epoch += 1;
     current = null;
+    extensionUploads.invalidate();
     outcomes.notify();
     for (const controller of controllers) controller.abort();
     controllers.clear();
@@ -322,7 +376,8 @@ export function createSessionClient(
     ownerSignal?.addEventListener("abort", cancel, { once: true });
     if (ownerSignal?.aborted) cancel();
     const deadline =
-      /\/workspaces\/[^/]+\/(?:uploads|files|revisions)(?:\/|$)/.test(path)
+      /\/workspaces\/[^/]+\/(?:uploads|files|revisions)(?:\/|$)/.test(path) ||
+      /\/(?:tools|foundation)\/uploads$/.test(path)
         ? setTimeout(cancel, 10 * 60 * 1000)
         : null;
     const started = {
@@ -468,6 +523,12 @@ export function createSessionClient(
   }
 
   return {
+    extensionUpload: {
+      snapshot: extensionUploads.snapshot,
+      subscribe: extensionUploads.subscribe,
+      select: extensionUploads.select,
+      submit: extensionUploads.submit,
+    },
     // Invalidation keeps unresolved operation metadata; only logout/disposal
     // erase it. This performs no request and grants no new session authority.
     clearAccess(): void {
@@ -495,11 +556,21 @@ export function createSessionClient(
     },
     hasUnconfirmedCreate(kind: CreationKind): boolean {
       const scope = creationScope(kind);
-      return scope !== null && creates.has(scope);
+      return (
+        scope !== null &&
+        (creates.has(scope) ||
+          (kind === "tenant-access" && outcomes.tenantRole() !== null))
+      );
     },
     beginCreate(kind: CreationKind): () => void {
       const scope = creationScope(kind);
-      if (scope === null || creates.has(scope))
+      if (
+        scope === null ||
+        creates.has(scope) ||
+        (kind === "workspace-specification" &&
+          outcomes.hasWorkspaceLifecycle()) ||
+        (kind === "tenant-access" && outcomes.tenantRole() !== null)
+      )
         throw new Error("Create outcome must be resolved first");
       const operation = Symbol();
       creates.set(scope, operation);
@@ -520,6 +591,43 @@ export function createSessionClient(
       const { notify: _notify, clear: _clear, ...api } = outcomes;
       return api;
     })(),
+    beginWorkspaceLifecycle(workspace: string, operationKey: string) {
+      const scope = creationScope("workspace-specification");
+      if (scope !== null && creates.has(scope))
+        throw new Error("Resolve the specification operation first");
+      return outcomes.beginWorkspaceLifecycle(workspace, operationKey);
+    },
+    beginTenantRole(input: Omit<TenantRoleAttempt, "operation">) {
+      const scope = creationScope("tenant-access");
+      if (scope === null || creates.has(scope))
+        throw new Error("Resolve the previous tenant access command first");
+      const attempt = outcomes.beginTenantRole(input);
+      notifyCreates();
+      return attempt;
+    },
+    resolveTenantRole(operation: symbol) {
+      outcomes.resolveTenantRole(operation);
+      notifyCreates();
+    },
+    extensionAccessEpoch: () => epoch,
+    hasExtensionAccess(
+      expected: SessionView,
+      scope: ExtensionScope,
+      permission?: ExtensionPermission,
+    ): boolean {
+      const observed = extensionScope(current, scope, permission);
+      const original = extensionScope(expected, scope, permission);
+      return (
+        !!observed &&
+        !!original &&
+        extensionScopeKey(observed) === extensionScopeKey(scope) &&
+        extensionScopeKey(original) === extensionScopeKey(scope) &&
+        current!.authorization_revision === expected.authorization_revision &&
+        (scope.kind === "tenant" ||
+          current!.project_permissions!.authorization_revision ===
+            expected.project_permissions!.authorization_revision)
+      );
+    },
     async query<T = unknown>(
       key: readonly unknown[],
       path: string,
@@ -548,6 +656,7 @@ export function createSessionClient(
       value: unknown,
       retryKey: string,
       signal?: AbortSignal,
+      method: "POST" | "PUT" = "POST",
     ): Promise<ResponseResult<T>> {
       if (!current) throw new Error("Session required");
       if (!/^[A-Za-z0-9_.~-]{16,128}$/.test(retryKey))
@@ -556,7 +665,7 @@ export function createSessionClient(
       return (await request(
         path,
         {
-          method: "POST",
+          method,
           redirect: "error",
           signal,
           headers: {
@@ -634,6 +743,7 @@ export function createSessionClient(
       creates.clear();
       notifyCreates();
       outcomes.clear();
+      extensionUploads.dispose();
       if (!session) return;
       await request(
         "/auth/logout",
@@ -669,6 +779,7 @@ export function createSessionClient(
       creates.clear();
       notifyCreates();
       outcomes.clear();
+      extensionUploads.dispose();
     },
   };
 }

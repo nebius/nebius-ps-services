@@ -14,6 +14,7 @@ from aep_deployment import selection
 CONTRACTS = Path(__file__).resolve().parents[3] / "docs/contracts"
 BACKENDS = {"metrics", "logs", "traces", "kafka-operator", "kafka", "grafana", "grafana-db"}
 BASELINE = {
+    "installation-producer",
     "foundation",
     "cnpg",
     "barman",
@@ -184,6 +185,8 @@ def test_external_baseline_is_detached_deterministic_and_not_inventory_enablemen
     assert inputs == before
     assert set(result.enabled_workload_ids) == BASELINE
     assert set(result.enabled_unit_ids) == {
+        "delivery-bootstrap",
+        "installation-reservation",
         "platform",
         "installer",
         "foundation",

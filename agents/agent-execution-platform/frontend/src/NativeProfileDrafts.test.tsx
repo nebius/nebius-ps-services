@@ -971,3 +971,42 @@ it("isolates the opaque native create marker by project and principal", async ()
   await app.refresh({ ...nativeSession(), principal_id: "other-person" });
   expect(app.client.hasUnconfirmedCreate("native-profile")).toBe(false);
 });
+
+it("retains an unknown revision across editor navigation and blocks fresh disablement", async () => {
+  const app = await setup({ mutate: async () => broken() });
+  await openCurrent();
+  reviewAndSave();
+  await screen.findByText(/This save could not be confirmed/);
+  app.rerender(<div>Elsewhere</div>);
+  app.rerender(app.ui());
+  await openCurrent();
+  expect(app.client.hasUnconfirmedCreate("native-profile")).toBe(true);
+  expect(
+    screen.getByRole("button", { name: "New native integration profile" }),
+  ).toBeDisabled();
+  expect(
+    screen.getByRole("button", { name: "Review native draft disablement" }),
+  ).toBeDisabled();
+  expect(
+    screen.queryByRole("button", { name: "Retry exact native profile save" }),
+  ).toBeNull();
+  expect(app.writes).toHaveLength(1);
+});
+it("does not extend the original revision retry deadline with a later response", async () => {
+  const deadline = new Date(Date.now() + 10000).toISOString();
+  const app = await setup({
+    mutate: async (_write, call) => broken(call === 1 ? deadline : expiry),
+  });
+  await openCurrent();
+  reviewAndSave();
+  const retry = await screen.findByRole("button", {
+    name: "Retry exact native profile save",
+  });
+  fireEvent.click(retry);
+  await waitFor(() => expect(app.writes).toHaveLength(2));
+  await waitFor(() => expect(retry).toBeEnabled());
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 20000);
+  fireEvent.click(retry);
+  await screen.findByText(/retry window has closed/);
+  expect(app.writes).toHaveLength(2);
+});

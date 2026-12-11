@@ -1,4 +1,11 @@
 import type { SessionView } from "./contracts";
+import {
+  extensionScope,
+  extensionScopeKey,
+  type ExtensionScope,
+  type ExtensionPermission,
+} from "./extension-scope";
+import type { components } from "./generated/api";
 
 export type FederationUpload = {
   readonly operation: symbol;
@@ -19,6 +26,19 @@ export type ModelCredentialAttempt = Readonly<{
     | "reconciliation_required"
     | "succeeded"
     | "failed";
+}>;
+export type ModelCatalogAttempt = Readonly<{
+  operation: symbol;
+  operationKey: string;
+  revision: number;
+  credentialOperationId: string;
+  operationId: string | null;
+  state: ModelCredentialAttempt["state"] | "running";
+  observation:
+    | (Readonly<
+        Omit<components["schemas"]["ModelCatalogObservation"], "model_ids">
+      > & { readonly model_ids: readonly string[] })
+    | null;
 }>;
 export type WorkspaceUploadAttempt = Readonly<{
   operation: symbol;
@@ -45,11 +65,53 @@ export type WorkspacePublication = Readonly<{
   expectedHead: string | null;
   manifestDigest: string;
 }>;
+export type WorkspaceLifecycleAttempt = Readonly<{
+  operation: symbol;
+  operationKey: string;
+  state: "unconfirmed" | "suspended";
+}>;
+export type CaseCancellationAttempt = Readonly<{
+  operation: symbol;
+  operationKey: string;
+  generation: number;
+  objectiveRevision: number;
+  state: "unconfirmed" | "received";
+}>;
+export type ProjectLifecycleAttempt = Readonly<{
+  operation: symbol;
+  operationKey: string;
+  revision: number;
+  authorization: number;
+  requestDigest: string;
+  receiptId: string | null;
+}>;
+export type TenantRoleAttempt = Readonly<{
+  operation: symbol;
+  operationKey: string;
+  kind: "create" | "update" | "delete";
+  roleId: string | null;
+  expectedRevision: number | null;
+  requestDigest: string;
+}>;
+export type ExtensionAttempt = Readonly<{
+  operation: symbol;
+  operationKey: string;
+  action: "install" | "validate" | "test" | "disable" | "remove";
+  installationId: string | null;
+  expectedRevision: number;
+  requestDigest: string;
+}>;
 type OutcomeValues = {
+  extension: ExtensionAttempt;
+  "tenant-role": TenantRoleAttempt;
   federation: FederationUpload;
   model: ModelCredentialAttempt;
+  "model-catalog": ModelCatalogAttempt;
   "workspace-upload": WorkspaceUploadAttempt;
   "workspace-publication": WorkspacePublication;
+  "workspace-lifecycle": WorkspaceLifecycleAttempt;
+  "case-cancellation": CaseCancellationAttempt;
+  "project-lifecycle": ProjectLifecycleAttempt;
 };
 type Outcome = {
   [K in keyof OutcomeValues]: { kind: K; value: OutcomeValues[K] };
@@ -146,9 +208,46 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
       target.connectionId,
     ]);
   }
+  function catalogScope(target: ModelCredentialTarget): string | null {
+    const scope = modelScope(target);
+    return scope &&
+      target.owner === "project" &&
+      session()?.project_permissions?.permissions.includes(
+        "project.models.manage",
+      )
+      ? JSON.stringify(["model-catalog", scope])
+      : null;
+  }
+  function caseScope(
+    caseId: string,
+    generation: number,
+    write = false,
+  ): string | null {
+    const active = base();
+    const project = active?.[0].project_permissions;
+    if (
+      !active ||
+      !project ||
+      active[0].principal_type !== "tenant_user" ||
+      !opaqueIdentity(caseId) ||
+      !Number.isSafeInteger(generation) ||
+      generation < 1 ||
+      !project.permissions.includes("case.read") ||
+      (write && !project.permissions.includes("task.cancel"))
+    )
+      return null;
+    return JSON.stringify([
+      "case-cancellation",
+      active[1],
+      active[2],
+      project.application_project_id,
+      caseId,
+      generation,
+    ]);
+  }
   function workspaceScope(
     workspace: string,
-    kind: "workspace-upload" | "workspace-publication",
+    kind: "workspace-upload" | "workspace-publication" | "workspace-lifecycle",
     write = false,
   ): string | null {
     const active = base();
@@ -158,7 +257,12 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
       !project ||
       !opaqueIdentity(workspace) ||
       !project.permissions.includes("project.workspaces.read") ||
-      (write && !project.permissions.includes("project.workspaces.write"))
+      (write &&
+        !project.permissions.includes(
+          kind === "workspace-lifecycle"
+            ? "project.workspaces.manage"
+            : "project.workspaces.write",
+        ))
     )
       return null;
     return JSON.stringify([
@@ -176,13 +280,216 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
     const value = scope === null ? undefined : records.get(scope);
     return value?.kind === kind ? (value.value as OutcomeValues[K]) : null;
   }
+  function lifecycleScope(project: string): string | null {
+    const active = base();
+    if (
+      !active ||
+      !opaqueIdentity(project) ||
+      active[0].project_permissions?.application_project_id !== project ||
+      !(
+        active[0].governance_permissions.includes("tenant.projects.manage") ||
+        active[0].project_permissions.permissions.includes(
+          "project.lifecycle.manage",
+        )
+      )
+    )
+      return null;
+    return JSON.stringify(["project-lifecycle", active[1], active[2], project]);
+  }
+  function extensionKey(
+    scope: ExtensionScope,
+    permission?: ExtensionPermission,
+  ): string | null {
+    const current = extensionScope(session(), scope, permission);
+    return current && extensionScopeKey(current) === extensionScopeKey(scope)
+      ? JSON.stringify(["extension", extensionScopeKey(scope)])
+      : null;
+  }
+  function tenantRoleScope(): string | null {
+    const active = base();
+    return active &&
+      active[0].governance_permissions.includes("tenant.access.manage")
+      ? JSON.stringify(["tenant-role", active[1], active[2]])
+      : null;
+  }
   return {
     notify,
     clear() {
       records.clear();
       notify();
     },
+    subscribeExtensions: subscribe,
+    extensionAttempt(scope: ExtensionScope) {
+      return get(extensionKey(scope), "extension");
+    },
+    beginExtension(
+      target: ExtensionScope,
+      input: Omit<ExtensionAttempt, "operation">,
+    ): ExtensionAttempt {
+      const permission =
+        input.action === "install" ||
+        input.action === "validate" ||
+        input.action === "test"
+          ? "install"
+          : "manage";
+      const scope = extensionKey(target, permission);
+      if (
+        scope === null ||
+        records.has(scope) ||
+        [...records.values()].filter((record) => record.kind === "extension")
+          .length >= 32 ||
+        !opaqueKey(input.operationKey) ||
+        !digest(input.requestDigest) ||
+        !["install", "validate", "test", "disable", "remove"].includes(
+          input.action,
+        ) ||
+        !Number.isSafeInteger(input.expectedRevision) ||
+        input.expectedRevision < 0 ||
+        input.expectedRevision >= Number.MAX_SAFE_INTEGER ||
+        (input.action === "install"
+          ? input.installationId !== null
+          : input.installationId === null ||
+            !opaqueIdentity(input.installationId) ||
+            input.expectedRevision < 1)
+      )
+        throw new Error(
+          "Resolve the previous extension command first; unresolved slots cannot be replaced",
+        );
+      const value = Object.freeze({
+        operation: Symbol(),
+        operationKey: input.operationKey,
+        action: input.action,
+        installationId: input.installationId,
+        expectedRevision: input.expectedRevision,
+        requestDigest: input.requestDigest,
+      });
+      records.set(scope, { kind: "extension", value });
+      notify();
+      return value;
+    },
+    resolveExtension(operation: symbol) {
+      // Only the original operation capability may settle its own receipt, even after navigation.
+      for (const [scope, record] of records) {
+        if (
+          record.kind === "extension" &&
+          record.value.operation === operation
+        ) {
+          records.delete(scope);
+          notify();
+          return;
+        }
+      }
+    },
+    subscribeTenantRoles: subscribe,
+    tenantRole() {
+      return get(tenantRoleScope(), "tenant-role");
+    },
+    beginTenantRole(
+      input: Omit<TenantRoleAttempt, "operation">,
+    ): TenantRoleAttempt {
+      const scope = tenantRoleScope();
+      if (
+        scope === null ||
+        records.has(scope) ||
+        !opaqueKey(input.operationKey) ||
+        !digest(input.requestDigest) ||
+        !["create", "update", "delete"].includes(input.kind) ||
+        (input.kind === "create"
+          ? input.roleId !== null || input.expectedRevision !== null
+          : input.roleId === null ||
+            !opaqueIdentity(input.roleId) ||
+            input.expectedRevision === null ||
+            !Number.isSafeInteger(input.expectedRevision) ||
+            input.expectedRevision < 1 ||
+            input.expectedRevision >= Number.MAX_SAFE_INTEGER)
+      )
+        throw new Error("Resolve the previous tenant access command first");
+      const value = Object.freeze({
+        operation: Symbol(),
+        operationKey: input.operationKey,
+        kind: input.kind,
+        roleId: input.roleId,
+        expectedRevision: input.expectedRevision,
+        requestDigest: input.requestDigest,
+      });
+      records.set(scope, { kind: "tenant-role", value });
+      notify();
+      return value;
+    },
+    resolveTenantRole(operation: symbol) {
+      // The operation capability may settle a definite rejection after session teardown.
+      for (const [scope, record] of records) {
+        if (
+          record.kind === "tenant-role" &&
+          record.value.operation === operation
+        ) {
+          records.delete(scope);
+          notify();
+          return;
+        }
+      }
+    },
     subscribeFederationUploads: subscribe,
+    subscribeProjectLifecycle: subscribe,
+    projectLifecycle(project: string) {
+      return get(lifecycleScope(project), "project-lifecycle");
+    },
+    beginProjectLifecycle(
+      project: string,
+      input: Omit<ProjectLifecycleAttempt, "operation" | "receiptId">,
+    ): ProjectLifecycleAttempt {
+      const scope = lifecycleScope(project);
+      if (
+        scope === null ||
+        records.has(scope) ||
+        !opaqueKey(input.operationKey) ||
+        !digest(input.requestDigest) ||
+        ![input.revision, input.authorization].every(
+          (n) =>
+            Number.isSafeInteger(n) && n >= 0 && n < Number.MAX_SAFE_INTEGER,
+        )
+      )
+        throw new Error("Resolve the previous lifecycle command first");
+      const value = Object.freeze({
+        operation: Symbol(),
+        operationKey: input.operationKey,
+        revision: input.revision,
+        authorization: input.authorization,
+        requestDigest: input.requestDigest,
+        receiptId: null,
+      });
+      records.set(scope, { kind: "project-lifecycle", value });
+      notify();
+      return value;
+    },
+    recordProjectLifecycleReceipt(
+      project: string,
+      operation: symbol,
+      receiptId: string,
+    ) {
+      const scope = lifecycleScope(project),
+        previous = get(scope, "project-lifecycle");
+      if (
+        scope === null ||
+        previous?.operation !== operation ||
+        !opaqueIdentity(receiptId) ||
+        (previous.receiptId !== null && previous.receiptId !== receiptId)
+      )
+        throw new Error("Invalid lifecycle receipt identity");
+      const value = Object.freeze({ ...previous, receiptId });
+      records.set(scope, { kind: "project-lifecycle", value });
+      notify();
+    },
+    resolveProjectLifecycle(project: string, operation: symbol) {
+      const scope = lifecycleScope(project);
+      if (
+        scope !== null &&
+        get(scope, "project-lifecycle")?.operation === operation
+      ) {
+        records.delete(scope);
+        notify();
+      }
+    },
     federationUpload(provider: string) {
       return get(federationScope(provider), "federation");
     },
@@ -236,6 +543,104 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
       }
     },
     subscribeModelCredentialAttempts: subscribe,
+    subscribeModelCatalogAttempts: subscribe,
+    modelCatalogAttempt(target: ModelCredentialTarget) {
+      return get(catalogScope(target), "model-catalog");
+    },
+    beginModelCatalogAttempt(
+      target: ModelCredentialTarget,
+      operationKey: string,
+      revision: number,
+      credentialOperationId: string,
+    ): ModelCatalogAttempt {
+      const scope = catalogScope(target),
+        previous = get(scope, "model-catalog");
+      if (
+        scope === null ||
+        !opaqueKey(operationKey) ||
+        !Number.isSafeInteger(revision) ||
+        revision <= 0 ||
+        !opaqueIdentity(credentialOperationId) ||
+        (previous && !["succeeded", "failed"].includes(previous.state))
+      )
+        throw new Error("Resolve the original catalog check first");
+      const value: ModelCatalogAttempt = Object.freeze({
+        operation: Symbol(),
+        operationKey,
+        revision,
+        credentialOperationId,
+        operationId: null,
+        state: "unconfirmed",
+        observation: null,
+      });
+      records.set(scope, { kind: "model-catalog", value });
+      notify();
+      return value;
+    },
+    recordModelCatalogOperation(
+      target: ModelCredentialTarget,
+      operation: symbol,
+      update: {
+        operationId: string;
+        state: Exclude<ModelCatalogAttempt["state"], "unconfirmed">;
+        observation: ModelCatalogAttempt["observation"];
+      },
+    ) {
+      const scope = catalogScope(target),
+        value = get(scope, "model-catalog");
+      const states = [
+        "accepted",
+        "running",
+        "reconciliation_required",
+        "succeeded",
+        "failed",
+      ];
+      if (
+        scope === null ||
+        !value ||
+        value.operation !== operation ||
+        !opaqueIdentity(update.operationId) ||
+        !states.includes(update.state) ||
+        (value.operationId !== null &&
+          value.operationId !== update.operationId) ||
+        (["succeeded", "failed", "reconciliation_required"].includes(
+          value.state,
+        ) &&
+          value.state !== update.state) ||
+        (value.state === "running" && update.state === "accepted")
+      )
+        return;
+      const observation =
+        update.observation === null
+          ? null
+          : Object.freeze({
+              outcome: update.observation.outcome,
+              attempted_sends: update.observation.attempted_sends,
+              http_status: update.observation.http_status,
+              model_ids: Object.freeze([...update.observation.model_ids]),
+              credential_access: update.observation.credential_access,
+              identity_and_billing: update.observation.identity_and_billing,
+              runtime_qualification: update.observation.runtime_qualification,
+              credential_promotion: update.observation.credential_promotion,
+            });
+      if (
+        ["succeeded", "failed", "reconciliation_required"].includes(
+          value.state,
+        ) &&
+        JSON.stringify(value.observation) !== JSON.stringify(observation)
+      )
+        return;
+      records.set(scope, {
+        kind: "model-catalog",
+        value: Object.freeze({
+          ...value,
+          operationId: update.operationId,
+          state: update.state,
+          observation,
+        }),
+      });
+      notify();
+    },
     modelCredentialAttempt(target: ModelCredentialTarget) {
       return get(modelScope(target), "model");
     },
@@ -303,7 +708,125 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
       });
       notify();
     },
+    subscribeCaseCancellation: subscribe,
+    caseCancellation(caseId: string, generation: number) {
+      return get(caseScope(caseId, generation), "case-cancellation");
+    },
+    beginCaseCancellation(
+      caseId: string,
+      generation: number,
+      objectiveRevision: number,
+      operationKey: string,
+    ): CaseCancellationAttempt {
+      const scope = caseScope(caseId, generation, true);
+      if (
+        scope === null ||
+        records.has(scope) ||
+        generation !== 1 ||
+        !Number.isSafeInteger(objectiveRevision) ||
+        objectiveRevision < 1 ||
+        !opaqueKey(operationKey)
+      )
+        throw new Error("Resolve the existing Case cancellation first");
+      const value = Object.freeze({
+        operation: Symbol(),
+        operationKey,
+        generation,
+        objectiveRevision,
+        state: "unconfirmed" as const,
+      });
+      records.set(scope, { kind: "case-cancellation", value });
+      notify();
+      return value;
+    },
+    settleCaseCancellation(operation: symbol, received: boolean) {
+      for (const [scope, record] of records) {
+        if (
+          record.kind !== "case-cancellation" ||
+          record.value.operation !== operation
+        )
+          continue;
+        if (received)
+          records.set(scope, {
+            kind: "case-cancellation",
+            value: Object.freeze({ ...record.value, state: "received" }),
+          });
+        else if (record.value.state === "unconfirmed") records.delete(scope);
+        notify();
+        return;
+      }
+    },
     subscribeWorkspaceFiles: subscribe,
+    subscribeWorkspaceLifecycle: subscribe,
+    workspaceLifecycle(workspace: string) {
+      return get(
+        workspaceScope(workspace, "workspace-lifecycle"),
+        "workspace-lifecycle",
+      );
+    },
+    hasWorkspaceLifecycle() {
+      const active = base();
+      const project = active?.[0].project_permissions?.application_project_id;
+      return (
+        !!active &&
+        !!project &&
+        [...records.entries()].some(([key, record]) => {
+          const scope = JSON.parse(key) as unknown[];
+          return (
+            record.kind === "workspace-lifecycle" &&
+            record.value.state === "unconfirmed" &&
+            scope[1] === active[1] &&
+            scope[2] === active[2] &&
+            scope[3] === project
+          );
+        })
+      );
+    },
+    beginWorkspaceLifecycle(
+      workspace: string,
+      operationKey: string,
+    ): WorkspaceLifecycleAttempt {
+      const scope = workspaceScope(workspace, "workspace-lifecycle", true);
+      if (
+        scope === null ||
+        records.has(scope) ||
+        !opaqueKey(operationKey) ||
+        get(
+          workspaceScope(workspace, "workspace-upload"),
+          "workspace-upload",
+        ) ||
+        get(
+          workspaceScope(workspace, "workspace-publication"),
+          "workspace-publication",
+        )
+      )
+        throw new Error("Resolve workspace writers before suspension");
+      const value = Object.freeze({
+        operation: Symbol(),
+        operationKey,
+        state: "unconfirmed" as const,
+      });
+      records.set(scope, { kind: "workspace-lifecycle", value });
+      notify();
+      return value;
+    },
+    settleWorkspaceLifecycle(operation: symbol, suspended: boolean) {
+      for (const [scope, record] of records) {
+        if (
+          record.kind !== "workspace-lifecycle" ||
+          record.value.operation !== operation
+        )
+          continue;
+        if (suspended)
+          records.set(scope, {
+            kind: "workspace-lifecycle",
+            value: Object.freeze({ ...record.value, state: "suspended" }),
+          });
+        else if (record.value.state !== "suspended") records.delete(scope);
+        notify();
+        return;
+      }
+    },
     workspaceUpload(workspace: string) {
       return get(
         workspaceScope(workspace, "workspace-upload"),
@@ -321,6 +844,10 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
         records.has(scope) ||
         !opaqueKey(operationKey) ||
         !digest(intentDigest) ||
+        get(
+          workspaceScope(workspace, "workspace-lifecycle"),
+          "workspace-lifecycle",
+        ) ||
         get(
           workspaceScope(workspace, "workspace-publication"),
           "workspace-publication",
@@ -450,6 +977,10 @@ export function createOutcomeRegistry(session: () => SessionView | null) {
         records.has(scope) ||
         !opaqueKey(operationKey) ||
         !digest(manifestDigest) ||
+        get(
+          workspaceScope(workspace, "workspace-lifecycle"),
+          "workspace-lifecycle",
+        ) ||
         (expectedHead !== null && !opaqueIdentity(expectedHead))
       )
         throw new Error("Resolve the previous revision first");

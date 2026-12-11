@@ -1,6 +1,7 @@
 # Deny by default. This Dockerfile uses the AEP project root as its context.
 **
 !pyproject.toml
+!deployment/pyproject.toml
 !uv.lock
 !MANIFEST.in
 !README.md
@@ -13,6 +14,7 @@
 !src/ai_support/data/agent-templates.json
 !src/ai_support/data/schemas/capabilities.schema.json
 !src/ai_support/data/schemas/domain.schema.json
+!src/ai_support/data/schemas/model-credential-approvals.schema.json
 !src/ai_support/data/schemas/role-catalog.schema.json
 # Build outputs and hidden local material never override the allowlist.
 src/**/__pycache__/**

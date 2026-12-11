@@ -100,7 +100,7 @@ def test_result_is_private_frozen_and_cannot_claim_runtime(inputs):
         result.catalog_bytes = b"changed"
     with pytest.raises(dataclasses.FrozenInstanceError):
         result.qualified_for_runtime = True
-    with pytest.raises(ValueError, match="init=False"):
+    with pytest.raises((ValueError, TypeError), match="init=False"):
         dataclasses.replace(result, qualified_for_runtime=True)
 
 

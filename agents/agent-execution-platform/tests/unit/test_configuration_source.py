@@ -326,8 +326,10 @@ def test_parser_does_not_change_global_yaml_or_chart_semantics(source_inputs):
     owner.compile_configuration_source(**arguments)
     assert constructors == yaml.SafeLoader.yaml_constructors
     assert resolvers == yaml.SafeLoader.yaml_implicit_resolvers
-    metadata = _chart_metadata(b"name: example\nflag: yes\n", cancel_event=threading.Event())
-    assert metadata[0]["flag"] is True
+    assert (
+        _chart_metadata(b"name: example\nflag: yes\n", cancel_event=threading.Event())[0]["flag"]
+        is True
+    )
 
 
 @pytest.mark.parametrize("name,limit", [("application.yaml", 1048576), ("release.yaml", 16384)])

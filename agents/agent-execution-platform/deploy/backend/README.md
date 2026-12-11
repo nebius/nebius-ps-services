@@ -11,13 +11,16 @@ image execution, package availability, vulnerability status or release approval.
 
 Use the AEP project root as the build context. `Dockerfile.dockerignore` is a
 closed allowlist of package metadata, the license, ordinary Python source and the
-five declared JSON resources. It excludes Git, environments, dependency caches,
+six declared JSON resources. It includes the local deployment peer's
+`pyproject.toml` for lock validation. It excludes Git, environments, dependency caches,
 credentials, test trees, frontend assets and generated version/lock resources.
 The existing `src/_aep_build.py` embeds the exact root `uv.lock` in the ordinary
 wheel; neither the hook nor the sole lock is changed by this recipe.
 
 The builder installs the locked development group into a separate build-tool
-environment. It runs the existing setuptools wheel backend through
+environment, excluding the local deployment peer itself. Its static metadata
+lets uv validate the complete lock without building or installing that peer.
+It runs the existing setuptools wheel backend through
 `python -m build --no-isolation --wheel`, so no isolated build resolver selects
 new versions. The runtime environment is separately synchronized with
 `--locked --no-default-groups --no-install-project --no-build`, without optional
@@ -78,11 +81,19 @@ polling, Temporal/Case calls, migrations and agent execution are outside this
 pending target. Mount credentials only at runtime through the chart's existing
 protected interfaces; no credentials belong in the build context or image.
 
-Source inspection is not an image qualification. Actual Linux/amd64 build,
-installed package/import inventories, no-SDK/no-development-runtime checks,
-non-root/read-only execution, probes, signals, image scanning/SBOM/signing and
-Kubernetes enrollment remain separate validation obligations. An ARM64 host's
-emulated build alone would not qualify native AMD64 runtime behavior.
+The current Linux/amd64 build and installed-process trial pass under ARM64
+Docker Desktop emulation. The trial verifies 40 exact distributions, all seven
+package resources including the embedded lock, installed import origins and
+absence of the optional SDK, deployment peer and build environment. The actual
+default process runs as UID/GID 65532 with a read-only root, no external network,
+no mounts or published ports, removed capabilities and bounded CPU/memory/PIDs.
+Fixed live/ready probes, rejected paths/methods/arguments, ten seconds of stable
+pending readiness and graceful SIGTERM pass; exact container and output-image
+removal is independently verified. Earlier build and harness failures are retained.
+
+These are package and pending-process checks. Native AMD64 behavior, image
+scanning/SBOM/signing, Kubernetes custody/enrollment and application readiness
+remain separate validation obligations.
 
 Relevant tool semantics are documented by
 [uv's Docker guide](https://docs.astral.sh/uv/guides/integration/docker/),

@@ -670,7 +670,8 @@ def docker(*arguments: str, check: bool = True) -> subprocess.CompletedProcess:
 class DatabaseFixture:
     """One exactly owned resource; credentials have no printable representation."""
 
-    def __init__(self):
+    def __init__(self, *, migrate_schemas=True):
+        self.migrate_schemas = migrate_schemas
         self.owner = "aep-foundation-" + uuid.uuid4().hex
         self.container_id = None
         self.volume_ids = []
@@ -689,6 +690,30 @@ class DatabaseFixture:
         except BaseException:
             self.close()
             raise
+
+    def server_arguments(self):
+        """Optional native fixture server setup; existing callers stay unchanged."""
+        return (), ()
+
+    def connection_parameters(self, parameters):
+        return parameters
+
+    def domain_binding(self, domain, prefix):
+        name = domain.removesuffix("_db")
+        return {
+            "database_name": domain,
+            "cluster_binding_id": "disposable-domain-cluster",
+            "owner_role": prefix + "_owner",
+            "runtime_role": prefix + "_runtime",
+            "migration_role": prefix + "_migration",
+            "pool_limit": 2,
+            "migration_ledger": "aep." + name + "_migrations",
+            "object_namespace": name + "-artifacts",
+            "runtime_secret_ref": name + "-runtime",
+            "migration_secret_ref": name + "-migration",
+            "runtime_database_access": [domain],
+            "migration_database_access": [domain],
+        }
 
     def _start(self):
         # Missing implementation is expected initial TDD feedback. Resolve it
@@ -712,6 +737,7 @@ class DatabaseFixture:
             environment,
             ("POSTGRES_USER=fixture_admin\nPOSTGRES_PASSWORD=" + password + "\n").encode(),
         )
+        server_options, server_command = self.server_arguments()
         started = docker(
             "run",
             "--detach",
@@ -730,7 +756,9 @@ class DatabaseFixture:
             "127.0.0.1::5432",
             "--env-file",
             str(environment),
+            *server_options,
             POSTGRES_IMAGE,
+            *server_command,
         )
         candidate_id = started.stdout.strip()
         if re.fullmatch(r"[a-f0-9]{64}", candidate_id) is None:
@@ -752,14 +780,16 @@ class DatabaseFixture:
             ).stdout
         )
         assert len(ports) == 1 and ports[0]["HostIp"] == "127.0.0.1"
-        connection = {
-            "host": "127.0.0.1",
-            "port": ports[0]["HostPort"],
-            "user": "fixture_admin",
-            "password": password,
-            "dbname": "fixture_admin",
-            "connect_timeout": 2,
-        }
+        connection = self.connection_parameters(
+            {
+                "host": "127.0.0.1",
+                "port": ports[0]["HostPort"],
+                "user": "fixture_admin",
+                "password": password,
+                "dbname": "fixture_admin",
+                "connect_timeout": 2,
+            }
+        )
         deadline = time.monotonic() + 45
         while True:
             try:
@@ -783,21 +813,8 @@ class DatabaseFixture:
             self.admin_url = make_conninfo(**connection)
             for domain, prefix in DOMAINS.items():
                 name = domain.removesuffix("_db")
-                runtime, migration = prefix + "_runtime", prefix + "_migration"
-                binding = {
-                    "database_name": domain,
-                    "cluster_binding_id": "disposable-domain-cluster",
-                    "owner_role": prefix + "_owner",
-                    "runtime_role": runtime,
-                    "migration_role": migration,
-                    "pool_limit": 2,
-                    "migration_ledger": "aep." + name + "_migrations",
-                    "object_namespace": name + "-artifacts",
-                    "runtime_secret_ref": name + "-runtime",
-                    "migration_secret_ref": name + "-migration",
-                    "runtime_database_access": [domain],
-                    "migration_database_access": [domain],
-                }
+                binding = self.domain_binding(domain, prefix)
+                runtime, migration = binding["runtime_role"], binding["migration_role"]
                 self.bindings[name] = binding
                 credentials = {
                     runtime: secrets.token_urlsafe(32),
@@ -841,7 +858,8 @@ class DatabaseFixture:
                         sql.Identifier(domain)
                     )
                 )
-        migrate(self.migration_urls, self.bindings)
+        if self.migrate_schemas:
+            migrate(self.migration_urls, self.bindings)
         self.identity = {
             "image": POSTGRES_IMAGE,
             "image_id": docker(
@@ -980,12 +998,20 @@ class ProtocolFixture:
         *,
         resolved_address="93.184.216.34",
         workspace_upload_settings=None,
+        extension_upload_settings=None,
         federation_staging=False,
     ):
         if type(federation_staging) is not bool:
             raise ValueError("Invalid federation custody fixture mode")
         self.federation_staging = federation_staging
         self.workspace_upload_settings = {}
+        self.extension_upload_settings = {}
+        if extension_upload_settings is not None:
+            if type(extension_upload_settings) is not dict or set(extension_upload_settings) != {
+                "extension_quarantine"
+            }:
+                raise ValueError("Extension fixture settings require the quarantine input")
+            self.extension_upload_settings = dict(extension_upload_settings)
         if workspace_upload_settings is not None:
             allowed = {
                 "workspace_upload_profile",
@@ -1224,6 +1250,7 @@ class ProtocolFixture:
                 "session_secret": base64.b64encode(session_secret).decode(),
                 **self.custody.runtime_settings(),
                 **self.workspace_upload_settings,
+                **self.extension_upload_settings,
             },
             "profile": profile,
             "jwk": jwk,
@@ -1496,6 +1523,29 @@ def serve_protocol(config_path):
             signal.signal(number, handler)
     if cancel_event.is_set():
         raise RuntimeError("Owned API startup cancelled")
+    # Observe naturally loaded modules during fixture setup; never force imports.
+    module_origins = {}
+    for module_name, module in sorted(tuple(sys.modules.items())):
+        if module_name.split(".")[0] not in {"ai_support", "aep_deployment"}:
+            continue
+        filename = getattr(module, "__file__", None)
+        if filename is not None:
+            module_path = Path(filename).resolve(strict=True)
+            module_origins[module_name] = {
+                "path": str(module_path),
+                "sha256": hashlib.sha256(module_path.read_bytes()).hexdigest(),
+            }
+    protected_file(
+        directory / "product-module-origins.json",
+        json.dumps(
+            {
+                "mode": "installed" if "installed_binding" in config else "source",
+                "python_prefix": str(Path(sys.prefix).resolve()),
+                "modules": module_origins,
+            },
+            sort_keys=True,
+        ).encode(),
+    )
     listener = socket.socket(fileno=config["listener_fd"])
     server = uvicorn.Server(
         uvicorn.Config(

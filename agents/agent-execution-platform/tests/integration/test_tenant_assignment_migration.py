@@ -11,6 +11,7 @@ from psycopg.types.json import Jsonb
 from tests.integration import test_tenant_catalog_migration as catalog
 from tests.integration import test_tenant_group_membership as membership
 from tests.integration import test_tenant_role_assignments as commands
+from tests.integration.migration_support import migration_function, migration_module
 
 pytestmark = pytest.mark.local_network
 database = membership.database
@@ -201,9 +202,65 @@ def populate(database):
 @pytest.mark.parametrize("fault", [False, True])
 def test_populated_schema16_upgrade_is_atomic_repeatable_and_preserves_old_data(monkeypatch, fault):
     owner = importlib.import_module("ai_support.db.migrate")
-    original = owner.migrate_tenant_assignments
+    original = migration_function("migrate_tenant_assignments")
     with monkeypatch.context() as patch:
-        patch.setattr(owner, "migrate_tenant_assignments", lambda *_: None)
+        patch.setattr(
+            migration_module("migrate_tenant_assignments"),
+            "migrate_tenant_assignments",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_user_sessions"), "migrate_user_sessions", lambda *_: None
+        )
+        patch.setattr(
+            migration_module("migrate_federation_disablement"),
+            "migrate_federation_disablement",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_custom_roles"), "migrate_custom_roles", lambda *_: None
+        )
+        patch.setattr(
+            migration_module("migrate_model_disablement"),
+            "migrate_model_disablement",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_native_profile_disablement"),
+            "migrate_native_profile_disablement",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_connection_disconnection"),
+            "migrate_connection_disconnection",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_model_connection_disablement"),
+            "migrate_model_connection_disablement",
+            lambda *_: None,
+        )
+        # M48 cannot run while its M44 predecessor is omitted by this fixture.
+        patch.setattr(
+            migration_module("migrate_retained_workspace_lifecycle"),
+            "migrate_retained_workspace_lifecycle",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_workspace_lifecycle"),
+            "migrate_workspace_lifecycle",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_case_cancellation"),
+            "migrate_case_cancellation",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_extension_uploads"),
+            "migrate_extension_uploads",
+            lambda *_: None,
+        )
         with membership.fixture.foundation.DatabaseFixture() as database:
             populate(database)
             before = catalog.histories(database)
@@ -242,7 +299,7 @@ def test_populated_schema16_upgrade_is_atomic_repeatable_and_preserves_old_data(
 
             if fault:
                 patch.setattr(
-                    owner,
+                    migration_module("migrate_tenant_assignments"),
                     "migrate_tenant_assignments",
                     lambda db, ledger, runtime: original(FaultConnection(db), ledger, runtime),
                 )
@@ -263,7 +320,11 @@ def test_populated_schema16_upgrade_is_atomic_repeatable_and_preserves_old_data(
                     assert db.execute(
                         "SELECT to_regprocedure('aep.tenant_denial_matches_outbox()')"
                     ).fetchone() == (None,)
-            patch.setattr(owner, "migrate_tenant_assignments", original)
+            patch.setattr(
+                migration_module("migrate_tenant_assignments"),
+                "migrate_tenant_assignments",
+                original,
+            )
             owner.migrate(database.migration_urls, database.bindings)
             owner.migrate(database.migration_urls, database.bindings)
             assert catalog.histories(database) == before and policies(database) == oldpolicies
@@ -276,9 +337,65 @@ def test_populated_schema16_upgrade_is_atomic_repeatable_and_preserves_old_data(
 
 def test_hidden_historical_denial_divergence_blocks_migration_without_rewriting(monkeypatch):
     owner = importlib.import_module("ai_support.db.migrate")
-    original = owner.migrate_tenant_assignments
+    original = migration_function("migrate_tenant_assignments")
     with monkeypatch.context() as patch:
-        patch.setattr(owner, "migrate_tenant_assignments", lambda *_: None)
+        patch.setattr(
+            migration_module("migrate_tenant_assignments"),
+            "migrate_tenant_assignments",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_user_sessions"), "migrate_user_sessions", lambda *_: None
+        )
+        patch.setattr(
+            migration_module("migrate_federation_disablement"),
+            "migrate_federation_disablement",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_custom_roles"), "migrate_custom_roles", lambda *_: None
+        )
+        patch.setattr(
+            migration_module("migrate_model_disablement"),
+            "migrate_model_disablement",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_native_profile_disablement"),
+            "migrate_native_profile_disablement",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_connection_disconnection"),
+            "migrate_connection_disconnection",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_model_connection_disablement"),
+            "migrate_model_connection_disablement",
+            lambda *_: None,
+        )
+        # M48 cannot run while its M44 predecessor is omitted by this fixture.
+        patch.setattr(
+            migration_module("migrate_retained_workspace_lifecycle"),
+            "migrate_retained_workspace_lifecycle",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_workspace_lifecycle"),
+            "migrate_workspace_lifecycle",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_case_cancellation"),
+            "migrate_case_cancellation",
+            lambda *_: None,
+        )
+        patch.setattr(
+            migration_module("migrate_extension_uploads"),
+            "migrate_extension_uploads",
+            lambda *_: None,
+        )
         with membership.fixture.foundation.DatabaseFixture() as database:
             tenants = populate(database)
             with database.connect() as db:
@@ -291,7 +408,11 @@ def test_hidden_historical_denial_divergence_blocks_migration_without_rewriting(
             before = catalog.histories(database)
             oldflags = flags(database)
             oldpolicies = policies(database)
-            patch.setattr(owner, "migrate_tenant_assignments", original)
+            patch.setattr(
+                migration_module("migrate_tenant_assignments"),
+                "migrate_tenant_assignments",
+                original,
+            )
             with pytest.raises(ValueError, match="Inconsistent tenant assignment history"):
                 owner.migrate(database.migration_urls, database.bindings)
             assert (

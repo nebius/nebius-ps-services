@@ -84,16 +84,24 @@ class Database:
         self.records = fixture.predecessor_records(now=NOW)
         self.inputs = {}
         self.commands = {}
+        self.fences = {}
         self.retry = None
         self.inserted = []
         self.transaction = nullcontext
 
     def execute(self, query, params=()):
+        if isinstance(query, str) and query.startswith("SELECT record FROM aep.case_fences"):
+            value = self.fences.get(params[-1])
+            return Rows([] if value is None else [(value,)])
         query = query if isinstance(query, str) else query.as_string()
         self.queries.append((query, params))
         query = query.replace(chr(34), "")
         if query == "SELECT clock_timestamp()":
             return Rows([(self.now,)])
+        if query.startswith("SELECT idle_expires_at"):
+            return Rows([(self.expires,)])
+        if query.startswith("UPDATE aep.session_activity"):
+            return Rows()
         if query.startswith("SELECT current_setting"):
             return Rows([(None, None, None)])
         if query.startswith("SELECT principal_id,identity_provider_id"):
@@ -177,6 +185,8 @@ class Database:
             self.inserted.append((query, params))
             if query.startswith("INSERT INTO aep.commands("):
                 self.commands[params[2]] = copy.deepcopy(params[-1].obj)
+            if query.startswith("INSERT INTO aep.case_fences("):
+                self.fences[params[2]] = copy.deepcopy(params[-1].obj)
             if query.startswith("INSERT INTO aep.command_inputs("):
                 assert canonical_json(params[-2].obj) == params[-1]
                 self.inputs[params[2]] = copy.deepcopy(params[-2].obj)
@@ -222,6 +232,7 @@ def context():
     request = Request(
         {
             "type": "http",
+            "method": "POST",
             "headers": [
                 (b"cookie", (COOKIE + "=" + token).encode()),
                 (b"idempotency-key", b"original-authority-retry-123"),
@@ -452,7 +463,7 @@ def test_production_reference_is_private_digest_bound_and_replay_never_replaces_
         (b"x-csrf-token", domain.csrf(later).encode()),
     ]
     second, _, repeated = produce(
-        (domain, db, Request({"type": "http", "headers": headers}), later)
+        (domain, db, Request({"type": "http", "method": "POST", "headers": headers}), later)
     )
     assert second == first and repeated == original
     assert len(db.inputs) == 1

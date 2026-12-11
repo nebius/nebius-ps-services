@@ -19,6 +19,22 @@ tests independently enforce the pinned executable digest and version. The driver
 does not download a tool, accept a historical result or substitute a mock.
 `server`, `client` and `components` do not need this native prerequisite.
 
+Execution uses the strict `reviewed-current-composition` input profile described
+in [local source composition](local-composition.md). Diagnostics identify that
+profile. The original frozen inventory and its historical verifier remain
+unchanged; current postimages are accepted exclusively, and mixed or historical
+bytes fail current composition. The current human-access generation case joins
+the mandatory OpenAPI and domain-schema generation cases. Current postimages
+also bind the accepted catalog/extension contracts, strict-JSON node limits and
+package/catalog proof cases. The client domain pin follows that reviewed source;
+the frozen corpus and historical input inventory remain unchanged. Agreement
+with these pins is a prerequisite, not a fresh full-driver qualification.
+The driver requires Python 3.12, uv 0.13.10, Node 26 and npm 11.20.0. Use the
+exact tools in a scoped environment; newer global installations do not satisfy
+these version checks. Its local deployment dependency is verified against the
+frozen source directory and non-editable installation metadata, while ordinary
+installed dependencies must match their exact locked versions.
+
 ## Preserved release-binding obligations
 
 The original eight RSA-era cases now map to the canonical manifest verifier and

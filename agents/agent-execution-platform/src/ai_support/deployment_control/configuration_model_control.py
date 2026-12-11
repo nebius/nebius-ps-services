@@ -1,6 +1,6 @@
 """Concrete protected model-probe composition; no caller plans or effect callbacks.
 
-The original import owner still refuses unavailable installation provenance.
+Desired state must already be imported; current allocation authority remains unavailable.
 Template presence and authenticated content are prerequisites, not qualifications.
 """
 
@@ -19,7 +19,6 @@ from ai_support.domain import Domain
 
 from .configuration_inputs import (
     MODEL_PROFILE,
-    ConfigurationOriginalInputs,
     check_cancellation,
     closed,
     digest,
@@ -33,7 +32,6 @@ from .configuration_publication import (
     _head,
     _read_imported_configuration,
     _transaction,
-    import_revision,
 )
 from .coordination import _Coordinator
 from .registry import _binding, _clock, _guard
@@ -44,12 +42,6 @@ from .transport import peer_from_scope
 class ModelProbeProfile:
     """Protected startup inputs; none can originate in an HTTP selector."""
 
-    original: ConfigurationOriginalInputs
-    model_profile_id: str
-    import_operation_id: str
-    review_evidence_id: str
-    evidence_artifact_id: str
-    expected_prior_generation: int | None
     template_artifact_id: str
     template_sha256: str
     ca_file: Path
@@ -57,18 +49,8 @@ class ModelProbeProfile:
     private_key_file: Path
 
     def __post_init__(self):
-        require(type(self.original) is ConfigurationOriginalInputs)
-        for value in (
-            self.model_profile_id,
-            self.import_operation_id,
-            self.review_evidence_id,
-            self.evidence_artifact_id,
-            self.template_artifact_id,
-        ):
-            identity(value)
+        identity(self.template_artifact_id)
         hex_digest(self.template_sha256)
-        if self.expected_prior_generation is not None:
-            integer(self.expected_prior_generation)
         for path in (self.ca_file, self.certificate_file, self.private_key_file):
             require(isinstance(path, Path) and path.is_absolute())
 
@@ -369,23 +351,11 @@ class ModelQualificationControl:
                         return validate_operation(canonical_json(operation["record"]), selector)
                 require(not cancel_event.is_set(), "configuration_cancelled")
                 profile = self._profile
-                await import_revision(
-                    connection,
-                    self._binding,
-                    operation_id=profile.import_operation_id,
-                    review_evidence_id=profile.review_evidence_id,
-                    evidence_artifact_id=profile.evidence_artifact_id,
-                    original=profile.original,
-                    model_profile_id=profile.model_profile_id,
-                    expected_prior_generation=profile.expected_prior_generation,
-                    coordination_owner=self._coordination,
-                    cancel_event=cancel_event,
-                )
                 with _transaction(connection, self._binding):
                     admission, operation = self._operation(connection, selector, relay)
                     _guard(connection, self._deployment, self._environment)
                     head = _head(connection, self._deployment, self._environment, lock=True)
-                    require(head is not None)
+                    require(head is not None, "configuration_import_unavailable")
                     recheck_probe_candidate(connection, admission=admission, operation=operation)
                     imported = _read_imported_configuration(
                         connection,
@@ -446,7 +416,7 @@ class ModelQualificationControl:
             # Closed owner conditions only. A committed claim is never failed as
             # a pre-send refusal; the authoritative status remains reconciliation.
             if relay is not None and str(error) in {
-                "configuration_installation_origin_unavailable",
+                "configuration_import_unavailable",
                 "configuration_current_policy_unavailable",
                 "configuration_probe_template_unavailable",
                 "configuration_verification_plan_changed",

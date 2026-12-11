@@ -90,6 +90,17 @@ textarea {
   list-style: none;
   padding: 0;
 }
+.draft-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  padding-left: 1.5rem;
+}
+.draft-steps [aria-current="step"] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
 .draft-list button {
   text-align: left;
 }
@@ -175,4 +186,25 @@ button:disabled {
 }
 .federation-settings dt {
   font-weight: 600;
+}
+
+.tenant-roles p,
+.tenant-roles details {
+  overflow-wrap: anywhere;
+}
+.project-access,
+.access-members {
+  overflow-wrap: anywhere;
+}
+.permission-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.permission-choice input[type="checkbox"] {
+  width: auto;
+  flex: none;
+  margin: 0;
 }

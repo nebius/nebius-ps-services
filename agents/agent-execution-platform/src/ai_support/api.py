@@ -25,14 +25,24 @@ from starlette.responses import JSONResponse, Response
 
 from ai_support._protected_key import check_cancelled
 from ai_support.access.routes import install_routes
+from ai_support.administration_operations import (
+    install_routes as install_administration_operation_routes,
+)
 from ai_support.agent_profiles import install_routes as install_profile_routes
 from ai_support.agents.service import install_routes as install_agent_routes
+from ai_support.agents.tool_setup import install_routes as install_agent_tool_setup_routes
 from ai_support.agents.validation import load_validation_candidate
+from ai_support.artifact_destinations.service import (
+    install_routes as install_artifact_destination_routes,
+)
 from ai_support.auth import Authentication
 from ai_support.authoring_options import install_routes as install_authoring_routes
 from ai_support.authoring_options import load_startup_options
 from ai_support.cases.contracts import load_case_intake_settings
 from ai_support.cases.service import install_routes as install_case_routes
+from ai_support.cloud_workspaces.lifecycle import (
+    install_routes as install_workspace_lifecycle_routes,
+)
 from ai_support.cloud_workspaces.service import install_routes as install_workspace_routes
 from ai_support.cloud_workspaces.specification_assessments import (
     install_routes as install_readiness_routes,
@@ -52,6 +62,10 @@ from ai_support.federation_drafts.activation import (
 )
 from ai_support.federation_drafts.credential_custody import FederationCredentialCustody
 from ai_support.federation_drafts.credentials import install_routes as install_credential_routes
+from ai_support.federation_drafts.disablement import FederationDisablement
+from ai_support.federation_drafts.disablement import (
+    install_routes as install_federation_disablement_routes,
+)
 from ai_support.federation_drafts.policy import approved_profiles
 from ai_support.federation_drafts.service import install_routes as install_federation_routes
 from ai_support.federation_drafts.testing import FederationTesting
@@ -64,6 +78,7 @@ from ai_support.model_configurations.qualification_relay import QualificationRel
 from ai_support.model_configurations.service import (
     install_routes as install_model_configuration_routes,
 )
+from ai_support.model_connections.catalog_policy import load_catalog_approvals
 from ai_support.model_connections.credential_custody import ModelCredentialCustody
 from ai_support.model_connections.credential_policy import (
     load_approvals as load_model_credential_approvals,
@@ -74,6 +89,8 @@ from ai_support.model_connections.credential_routes import (
 from ai_support.model_connections.service import install_routes as install_model_routes
 from ai_support.native_profiles.service import install_routes as install_native_profile_routes
 from ai_support.pagination import Page
+from ai_support.project_lifecycle import suspend_project
+from ai_support.repositories.service import install_routes as install_repository_routes
 from ai_support.security import IssuerHTTP, digest
 from ai_support.task_permissions.service import TaskPermissions
 
@@ -108,10 +125,12 @@ class Settings(BaseModel):
     model_configuration_approvals: dict[str, object] | None = None
     model_qualification_relay: ModelQualificationRelaySettings | None = None
     model_credential_approvals: dict[str, object] | None = None
+    model_catalog_approvals: dict[str, object] | None = None
     workspace_upload_profile: StrictStr | None = None
     workspace_object_store: dict[str, object] | None = None
     workspace_scanner: dict[str, object] | None = None
     workspace_storage_quota_bytes: StrictInt | None = None
+    extension_quarantine: dict[str, object] | None = None
 
 
 def problem(status, *, contract_mismatch=False):
@@ -195,6 +214,12 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
     model_credential_approvals = load_model_credential_approvals(
         config.model_credential_approvals, config.deployment_profile, registry
     )
+    model_catalog_approvals = load_catalog_approvals(
+        config.model_catalog_approvals,
+        config.deployment_profile,
+        registry,
+        model_credential_approvals,
+    )
     case_settings = load_case_intake_settings(
         config.case_intake, config.deployment_profile, config.environment_id
     )
@@ -227,6 +252,19 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
         config.public_origin,
     )
     task_permissions = TaskPermissions(domain)
+    from ai_support.extensions.installation_runtime import ExtensionInstallations
+    from ai_support.extensions.installation_runtime import (
+        install_routes as install_extension_installations,
+    )
+    from ai_support.extensions.upload_runtime import configure as configure_extensions
+    from ai_support.extensions.upload_runtime import install_routes as install_extension_uploads
+
+    extension_uploads = configure_extensions(
+        config.extension_quarantine, domain, config.public_origin
+    )
+    extension_installations = ExtensionInstallations(
+        domain, config.public_origin, extension_uploads
+    )
     issuer = IssuerHTTP(oidc_http, resolve_host)
     authentication = Authentication(domain, issuer, credentials, config.public_origin)
     federation_testing = FederationTesting(
@@ -250,6 +288,12 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
             cancel_event.set()
             if uploads is not None:
                 await run_in_threadpool(uploads.close)
+            if extension_uploads is not None:
+                quiet = await run_in_threadpool(extension_uploads.close)
+                if not await run_in_threadpool(extension_installations.close, quiescent=quiet):
+                    logging.getLogger(__name__).warning(
+                        "Extension validation shutdown retains unresolved claims"
+                    )
             await authentication.jwks_cache.close()
             await credentials.close()
             pending = issuer.close()
@@ -395,7 +439,13 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
 
     @app.get("/v1/tenants/{tenant_id}/projects", operation_id="list_access_projects")
     def list_projects(request: Request, tenant_id: str):
-        with domain.session(request, tenant=tenant_id) as (db, session, visible):
+        with domain.session(request, tenant=tenant_id) as (db, session, _visible):
+            _, permissions = domain.assigned_permissions(
+                db, tenant_id, session["principal_id"], active=session["access_state"] == "active"
+            )
+            visible = {
+                project for project, grants in permissions.items() if "project.view" in grants
+            }
             page = Page(request, domain.secret, session, visible, "projects")
             rows = db.execute(
                 "SELECT sha256(convert_to(application_project_id,'UTF8')) AS page_key,record "
@@ -443,7 +493,12 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
     )
     def get_project(request: Request, tenant_id: str, application_project_id: str):
         query(request)
-        with domain.session(request, application_project_id, tenant_id) as (db, _session, _visible):
+        with domain.session(request, application_project_id, tenant_id) as (db, session, _visible):
+            if (
+                "tenant.projects.manage" not in session["governance_permissions"]
+                and "project.view" not in session["project_permissions"]["permissions"]
+            ):
+                fail(403)
             row = db.execute(
                 "SELECT record FROM aep.access_projects WHERE application_project_id=%s",
                 (application_project_id,),
@@ -451,6 +506,49 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
             if row is None:
                 fail(404)
             return output("AccessProject", row[0])
+
+    def lifecycle_transaction(request, tenant, project, value):
+        with domain.session(request, project, tenant, authorization_write=True) as (
+            db,
+            session,
+            _visible,
+        ):
+            permission = (
+                "tenant.projects.manage"
+                if "tenant.projects.manage" in session["governance_permissions"]
+                else "project.lifecycle.manage"
+            )
+            key = domain.mutation(request, session, permission, config.public_origin)
+            if any(
+                type(value[name]) is not int
+                for name in ("expected_revision", "expected_authorization_revision")
+            ):
+                fail(422)
+            if value["operation"] != "suspend":
+                fail(503)
+            result = domain.admitted(
+                db,
+                session,
+                key,
+                "change_project_lifecycle",
+                request.url.path,
+                value,
+                lambda request_digest: suspend_project(
+                    db, domain, session, project, value, request_digest
+                ),
+            )
+        return admitted_response(result)
+
+    @app.post(
+        "/v1/tenants/{tenant_id}/projects/{application_project_id}/lifecycle",
+        operation_id="change_project_lifecycle",
+    )
+    async def lifecycle(request: Request, tenant_id: str, application_project_id: str):
+        query(request)
+        value = await body(request, "AccessProjectLifecycleCommand")
+        return await run_in_threadpool(
+            lifecycle_transaction, request, tenant_id, application_project_id, value
+        )
 
     @app.get(
         "/v1/tenants/{tenant_id}/projects/{application_project_id}/provisioning/{id}",
@@ -463,11 +561,12 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
                 "SELECT record FROM aep.project_provisioning_receipts WHERE application_project_id=%s AND receipt_id=%s",
                 (application_project_id, id),
             ).fetchone()
-            if (
-                row is None
-                or row[0]["requester_id"] != session["principal_id"]
-                or "tenant.projects.create" not in session["governance_permissions"]
-            ):
+            project_permissions = session["project_permissions"]
+            can_view = "tenant.projects.manage" in session["governance_permissions"] or (
+                project_permissions is not None
+                and "project.view" in project_permissions["permissions"]
+            )
+            if row is None or not can_view:
                 fail(404)
             return output("ProjectProvisioningReceipt", row[0])
 
@@ -510,7 +609,7 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
             ).fetchone()
             if row is None:
                 fail(404)
-            if row[0] in {"create", "message"}:
+            if row[0] in {"create", "message", "cancel"}:
                 return output("CommandReceipt", case_service.receipt(db, session, id))
             if row[0] == "approval":
                 return output("CommandReceipt", task_permissions.receipt(db, session, id))
@@ -537,6 +636,15 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
         origin=config.public_origin,
     )
 
+    install_workspace_lifecycle_routes(
+        app,
+        domain,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
     install_workspace_routes(
         app,
         domain,
@@ -575,6 +683,18 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
         admitted_response=admitted_response,
         origin=config.public_origin,
     )
+    install_extension_uploads(
+        app, domain, extension_uploads, output=output, origin=config.public_origin
+    )
+    install_extension_installations(
+        app,
+        domain,
+        extension_installations,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+    )
     install_federation_routes(
         app,
         domain,
@@ -592,6 +712,13 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
     )
     install_federation_activation_routes(
         app, federation_activation, body=body, query=query, admitted_response=admitted_response
+    )
+    install_federation_disablement_routes(
+        app,
+        FederationDisablement(federation_activation),
+        body=body,
+        query=query,
+        admitted_response=admitted_response,
     )
     install_credential_routes(
         app,
@@ -614,6 +741,15 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
         admitted_response=admitted_response,
         origin=config.public_origin,
     )
+    install_agent_tool_setup_routes(
+        app,
+        domain,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
     install_model_routes(
         app,
         domain,
@@ -627,6 +763,7 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
         app,
         domain,
         approvals=model_credential_approvals,
+        catalog_approvals=model_catalog_approvals,
         custody=ModelCredentialCustody(credentials),
         body=body,
         query=query,
@@ -676,15 +813,37 @@ def create_app(settings, *, cancel_event: threading.Event, oidc_http=None, resol
         admitted_response=admitted_response,
         origin=config.public_origin,
     )
+    install_repository_routes(
+        app,
+        domain,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+    install_artifact_destination_routes(
+        app,
+        domain,
+        body=body,
+        query=query,
+        output=output,
+        admitted_response=admitted_response,
+        origin=config.public_origin,
+    )
+
+    install_administration_operation_routes(app, domain, query=query, output=output)
 
     @app.api_route("/v1/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
     def unavailable(request: Request, path: str):
         parts = path.split("/")
         if len(parts) >= 5 and parts[0] == "tenants" and parts[2] == "projects":
             access_path = parts[4] == "access"
-            with domain.session(request, parts[3], parts[1], content=not access_path):
+            with domain.session(
+                request, parts[3], parts[1], content=not access_path, activity=False
+            ):
                 fail(404 if access_path else 503)
-        with domain.session(request):
+        with domain.session(request, activity=False):
             fail(503)
 
     source = json.loads((contracts / "openapi.json").read_text())

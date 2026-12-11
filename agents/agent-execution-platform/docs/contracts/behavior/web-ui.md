@@ -459,6 +459,14 @@ error summaries, dialog focus restoration and non-drag alternatives. Preserve
 password-manager/paste support and the existing accessible authentication flow.
 Do not rely on hover, color, animation or timing to communicate required state.
 
+The implemented project access catalogs and shared group-member view move focus
+to the page heading after explicit successful forward paging. Describe the
+bounded page and continuation at that heading. Initial loading, failed reads,
+scope changes and background refreshes do not move focus; preserve a reader's
+move to another control during loading. Long access identifiers and permission
+names wrap within the narrow panel. This local contribution does not qualify
+the complete UI-08 screen-reader, zoom, theme or browser matrix.
+
 Use escaped plain text by default. If Markdown is enabled, use a reviewed bounded
 parser with raw HTML disabled, allowlisted URL schemes and no remote images or
 active embeds. Render code/diffs as inert text. A typed tool card is selected by

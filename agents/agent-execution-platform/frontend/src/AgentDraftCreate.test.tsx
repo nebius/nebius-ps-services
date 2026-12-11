@@ -257,6 +257,36 @@ async function setup(
   );
   return { client, calls, writes, session, refreshAccess, component, rendered };
 }
+it("does not steal initial focus on choices arrival or advance an invalid purpose", async () => {
+  let resolveOptions!: (response: Response) => void;
+  const result = await setup({
+    profile: null,
+    choices: () =>
+      new Promise<Response>((resolve) => {
+        resolveOptions = resolve;
+      }),
+  });
+  const name = screen.getByLabelText("New agent name");
+  name.focus();
+  await act(async () => {
+    resolveOptions(json(choices()));
+  });
+  expect(name).toHaveFocus();
+  const next = screen.getByRole("button", {
+    name: "Choose draft capabilities",
+  });
+  next.focus();
+  fireEvent.click(next);
+  expect(next).toHaveFocus();
+  expect(
+    screen.getByRole("heading", { name: "Purpose (step 1 of 3)" }),
+  ).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "Enter a name and instructions",
+  );
+  expect(result.writes).toHaveLength(0);
+});
+
 function purpose() {
   fireEvent.change(screen.getByLabelText("New agent name"), {
     target: { value: "My draft" },
@@ -272,6 +302,41 @@ function purpose() {
     screen.getByRole("button", { name: "Choose draft capabilities" }),
   );
 }
+it("keeps keyboard focus and entered purpose when moving between draft steps", async () => {
+  const result = await setup({ profile: null });
+  const name = screen.getByLabelText("New agent name");
+  name.focus();
+  fireEvent.change(name, { target: { value: "Keyboard draft" } });
+  fireEvent.change(screen.getByLabelText("New agent instructions"), {
+    target: { value: "Keep these instructions through navigation." },
+  });
+  const next = screen.getByRole("button", {
+    name: "Choose draft capabilities",
+  });
+  next.focus();
+  fireEvent.click(next);
+  expect(
+    screen.getByRole("heading", { name: "Capabilities (step 2 of 3)" }),
+  ).toHaveFocus();
+  expect(
+    screen
+      .getByRole("list", { name: "New draft steps" })
+      .querySelector('[aria-current="step"]'),
+  ).toHaveTextContent("Capabilities");
+  const back = screen.getByRole("button", {
+    name: "Back to new draft purpose",
+  });
+  back.focus();
+  fireEvent.click(back);
+  expect(
+    screen.getByRole("heading", { name: "Purpose (step 1 of 3)" }),
+  ).toHaveFocus();
+  expect(screen.getByLabelText("New agent name")).toHaveValue("Keyboard draft");
+  expect(screen.getByLabelText("New agent instructions")).toHaveValue(
+    "Keep these instructions through navigation.",
+  );
+  expect(result.writes).toHaveLength(0);
+});
 async function review() {
   purpose();
   await screen.findByRole("option", { name: "runtime-declared" });

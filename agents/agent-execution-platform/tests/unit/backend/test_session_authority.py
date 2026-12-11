@@ -35,6 +35,8 @@ def resolve(created_revision, *, generation="current"):
             result = (row[0], row[1], row[6], False)
         elif query == "SELECT clock_timestamp()":
             result = (datetime.now(UTC),)
+        elif query.startswith("SELECT idle_expires_at"):
+            result = (row[6] - timedelta(minutes=30),)
         else:
             result = (*row, False, "active", 1, "provider", row[4], "active")
         return SimpleNamespace(fetchone=lambda: result)

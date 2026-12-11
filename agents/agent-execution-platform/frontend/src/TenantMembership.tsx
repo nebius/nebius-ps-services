@@ -298,7 +298,7 @@ function MembershipPanel({
       [kind, group.group_id, after],
       (value) => {
         if (kind === "roles") {
-          const page = validateRoles(value, after);
+          const page = validateRoles(value, scope, after);
           setRoles(page);
           setRoleNames((previous) =>
             remember(previous, page.items, (item) => item.role_id),

@@ -246,7 +246,10 @@ def _lease(value: Any, expected: OwnershipInputs) -> _Lease:
 
 
 def _tls(runtime: KubernetesRuntime) -> ssl.SSLContext:
-    raw = protected_read(runtime.ca_file, 65536)
+    return _tls_bytes(protected_read(runtime.ca_file, 65536))
+
+
+def _tls_bytes(raw: bytes) -> ssl.SSLContext:
     if not _CA.fullmatch(raw):
         _fail("invalid_tls_input")
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)

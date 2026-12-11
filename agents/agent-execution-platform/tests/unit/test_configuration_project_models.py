@@ -43,16 +43,9 @@ def synthetic_mapping(*, authentication_target="provider"):
     environment = profile["spec"]["configuration_repositories"][0]["environment_id"]
     model = profile["spec"]["model_profiles"][0]
     assert model["protocol"] == "responses"
-    service = {
-        "binding_id": model["binding_id"],
-        "kind": "model",
-        "endpoint": "https://model.example.invalid",
-        "secret_refs": [],
-        "scope_profile_id": "scope",
-        "capability_profile_id": "capability",
-        "residency": "region",
-    }
-    profile["spec"]["services"].append(service)
+    service = next(
+        row for row in profile["spec"]["services"] if row["binding_id"] == model["binding_id"]
+    )
     auth = {
         "profile_id": "anonymous",
         "target": {"kind": "model_provider", "definition_id": authentication_target},
@@ -653,7 +646,10 @@ def test_compiler_rejects_inconsistent_original_and_selected_facts(case):
         field = "target_payload_bytes"
         value = json.loads(args[field])
         if case == "target":
-            value["spec"]["services"][-1]["endpoint"] = "https://replacement.example.invalid"
+            binding_id = value["spec"]["model_profiles"][0]["binding_id"]
+            next(row for row in value["spec"]["services"] if row["binding_id"] == binding_id)[
+                "endpoint"
+            ] = "https://replacement.example.invalid"
         else:
             value["spec"]["model_profiles"][0]["max_output_tokens"] = True
     elif case == "registry":

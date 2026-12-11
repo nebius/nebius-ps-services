@@ -528,3 +528,47 @@ it("clears access on contract mismatch and never replays the secret", async () =
   expect(screen.queryByLabelText("Model API key")).not.toBeInTheDocument();
   expect(app.writes).toHaveLength(1);
 });
+it("preserves credential status reads while metadata writes are uncertain", async () => {
+  const app = await setup();
+  enter();
+  submit();
+  await screen.findByText(
+    "Credential staging accepted; confirmation is pending.",
+  );
+  act(() => {
+    app.client.beginCreate("project-model");
+  });
+  expect(
+    screen.getByRole("button", { name: "Refresh and reconcile credential" }),
+  ).toBeDisabled();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Check credential submission" }),
+  );
+  await waitFor(() => expect(app.reads).toHaveLength(1));
+  expect(app.writes).toHaveLength(1);
+  expect(app.client.hasUnconfirmedCreate("project-model")).toBe(true);
+});
+it("does not reconcile when metadata becomes uncertain during the awaited detail read", async () => {
+  let finish!: (value: Response) => void;
+  const app = await setup({
+    read: async () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  });
+  enter();
+  submit();
+  await screen.findByText(
+    "Credential staging accepted; confirmation is pending.",
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Refresh and reconcile credential" }),
+  );
+  await waitFor(() => expect(app.reads).toHaveLength(1));
+  act(() => {
+    app.client.beginCreate("project-model");
+  });
+  await act(async () => finish(json(record())));
+  expect(app.writes).toHaveLength(1);
+  expect(app.client.hasUnconfirmedCreate("project-model")).toBe(true);
+});

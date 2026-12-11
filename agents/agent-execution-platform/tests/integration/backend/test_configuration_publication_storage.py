@@ -837,7 +837,7 @@ def test_actual_runtime_login_cannot_write_protected_storage_or_cross_rls_scope(
     assert snapshot(database, scenario) == before
 
 
-def test_exact_reservation_replay_keeps_original_reference_and_single_transition(
+def test_unpublished_allocation_refuses_concurrent_reservation_but_retains_history(
     database, scenario
 ):
     kwargs = dict(
@@ -862,32 +862,27 @@ def test_exact_reservation_replay_keeps_original_reference_and_single_transition
 
     with ThreadPoolExecutor(max_workers=2) as executor:
         futures = [executor.submit(reserve_once) for _ in range(2)]
-        first, second = [future.result(timeout=10) for future in futures]
-    assert first.canonical_bytes == second.canonical_bytes
-    held = snapshot(database, scenario)
-    assert (
-        held["configuration_verification_budgets"] == before["configuration_verification_budgets"]
-    )
+        for future in futures:
+            with pytest.raises(ValueError, match="configuration_current_policy_unavailable"):
+                future.result(timeout=10)
+    assert snapshot(database, scenario) == before
     assert database.observe(
         "SELECT state,reservation_revision FROM aep.configuration_verification_grants WHERE verification_id=%s",
         (scenario.verification,),
-    ) == [("held", 2)]
-    # Synthetic transition represents already-owned storage, not a genuine send.
+    ) == [("issued", 1)]
+    # Explicit historical storage fixture, never a genuine reservation or send.
     with migration(database) as connection:
-        transition(
-            connection,
-            scenario,
-            state="claimed",
-            reservation_revision=3,
-            attempt_id="attempt-" + scenario.verification,
-            claim_receipt=blob("retained-claim"),
-        )
+        claimed(connection, scenario)
     claimed_rows = snapshot(database, scenario)
     with psycopg.connect(database.migration_urls["application_db"], autocommit=True) as connection:
         replay = verification.reserve_verification(
             connection, database.bindings["application"], **kwargs
         )
-        assert replay.canonical_bytes == first.canonical_bytes
+        second = verification.reserve_verification(
+            connection, database.bindings["application"], **kwargs
+        )
+        assert replay.canonical_bytes == second.canonical_bytes
+        assert replay.record["reservation_revision"] == 2
         for changes in (
             {"request_bytes": blob("different-request")},
             {"operation_id": "different-operation"},

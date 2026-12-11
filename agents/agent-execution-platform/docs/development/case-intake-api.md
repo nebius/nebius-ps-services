@@ -31,6 +31,12 @@ project-group output audience. The creator bypasses membership only. Project-wid
 cursors bind the actual reader, Case, project, committed projection and authority;
 this increment does not implement event streaming.
 
+The later [detail-reader extension](case-projection-reads.md) consumes committed
+M30/M33 application projections. It retains projection zero for absent progress
+or negative initialization, uses the latest committed projection for applied
+history, and never advances from a pending or rejected message alone. Current
+access checks and command admission retain their existing owners.
+
 ## Ordinary message admission
 
 `POST /v1/cases/{id}/messages` accepts the closed `CaseMessage`: `message`,

@@ -12,9 +12,9 @@ def driver():
     return module
 
 
-def test_frozen_inputs_match_reviewed_sources():
+def test_current_composition_inputs_match_reviewed_sources():
     module = driver()
-    module.immutable_inputs(module.PROJECT)
+    module.composition_inputs(module.PROJECT)
 
 
 def test_current_signature_cases_remain_mandatory():

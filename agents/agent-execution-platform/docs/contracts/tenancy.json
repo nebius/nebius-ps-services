@@ -112,6 +112,8 @@
       "suspended",
       "provisioning_failed"
     ],
-    "transfer": "Fence donor, reconcile settled+held+unknown, durable signed reduction acknowledgment, then activate unique recipient increase. Never concurrent old/new allocation authority."
+    "transfer": "Fence donor, reconcile settled+held+unknown, durable signed reduction acknowledgment, then activate unique recipient increase. Never concurrent old/new allocation authority.",
+    "global_schema": "GlobalBudgetCapacityPolicy",
+    "global_configuration_digest": "ProjectExecutionPolicy.global_budget_policy_digest"
   }
 }

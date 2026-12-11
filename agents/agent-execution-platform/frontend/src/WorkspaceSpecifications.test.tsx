@@ -212,6 +212,7 @@ async function setupReadiness(
   options: {
     stored?: boolean;
     accept?: boolean;
+    manage?: boolean;
     create?: boolean;
     source?: Revision;
     post?: (
@@ -878,6 +879,7 @@ const clients: ReturnType<typeof createSessionClient>[] = [],
   caches: QueryClient[] = [];
 async function setup(
   options: {
+    manage?: boolean;
     read?: boolean;
     create?: boolean;
     accept?: boolean;
@@ -893,6 +895,7 @@ async function setup(
     authorization_revision: 1,
     permissions: [
       "project.workspaces.read",
+      ...(options.manage ? ["project.workspaces.manage" as const] : []),
       ...(options.read === false
         ? []
         : ["project.specifications.read" as const]),
@@ -973,6 +976,32 @@ afterEach(() => {
   clients.splice(0).forEach((c) => c.dispose());
   caches.splice(0).forEach((c) => c.clear());
   vi.restoreAllMocks();
+});
+
+it("pauses specification controls for another workspace's unknown suspension and recovers on settlement", async () => {
+  const t = await setup({ manage: true });
+  prepare();
+  let attempt!: ReturnType<typeof t.client.beginWorkspaceLifecycle>;
+  act(() => {
+    attempt = t.client.beginWorkspaceLifecycle(
+      "another-workspace",
+      crypto.randomUUID(),
+    );
+  });
+  expect(
+    screen.queryByRole("button", { name: "Review specification draft" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByText(/Specification changes are paused/),
+  ).toBeInTheDocument();
+  expect(() => t.client.beginCreate("workspace-specification")).toThrow();
+  expect(t.writes).toHaveLength(0);
+  act(() => t.client.settleWorkspaceLifecycle(attempt.operation, false));
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "New specification draft" }),
+    ).toBeEnabled(),
+  );
 });
 
 it("invalid declarations never dispatch or retain a creation marker", async () => {

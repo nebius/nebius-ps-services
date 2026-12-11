@@ -27,15 +27,40 @@ predicate closure otherwise uses only supplied data and the standard library.
 The native directory-source lock row has a dynamic version; the report records
 the installed version while binding its actual code. Registry dependency version
 checks remain unchanged. Generated build/cache
-files and frozen `design-extractions` are excluded from the active input set.
-Archive links are checked for existence; archive content is preserved separately.
+files and frozen `design-extractions` are excluded from the active predicate set.
+The complete documentation snapshot also captures every regular file under
+`docs`, including hidden and historical files. Its bytes and inventory are
+rechecked at exit and included in the result manifest; archives remain historical
+evidence rather than current schema or runtime authority.
 Maintained provenance must cover every active contract and tooling file, plus the
 canonical requirements/design pair, with matching hashes and no duplicate paths.
 Schema identities must be unique, including nested `$id` aliases. Local JSON
 pointers follow [RFC 6901](https://datatracker.ietf.org/doc/html/rfc6901).
 
-The explicit registry covers 27 fixture files and 100 families: 1,233 shape
-examples, 86 HTTP examples, 1,996 synthetic predicate/hybrid rows and 42 unexecuted
+The default `delivery-coverage` suite validates the
+[delivery map](../../docs/development/delivery-map.md), all document roles and
+bindings, original slice/phase identities, exact current obligation catalogs and
+reviewed current overlays. Markdown headings and blocks, JSON/YAML scalar leaves
+and empty containers, and CSV headers/rows have deterministic structural units.
+YAML expansion is bounded to 100,000 visited nodes and 64 ancestor containers;
+aliases cannot create unbounded expanded work. Duplicate keys, merge keys,
+cycles, non-JSON types and non-finite numbers are rejected.
+Each source commits to the entire ordered unit inventory; document-level routing
+does not imply that every clause has independently verified implementation proof.
+Reviewed unit routes refine named objects and Markdown blocks. Exact pointer-token
+and heading boundaries prevent prefix collisions; uncovered units, duplicate or
+unused selectors, unknown owners and missing gap references fail validation.
+Requirement-domain joins bind the canonical owning reference to the readiness
+scope contract. Comments, code examples, escaped links and images cannot supply
+that declaration; gate acceptance and supplemental same-contract associations
+remain distinct and do not establish per-clause equivalence.
+The map, its human view and provenance are bound by the enclosing result snapshot
+instead of circular self-hashes. Missing sources, changed units, unknown ownership
+and overstated summary claims fail. A valid map may contain explicit open gaps;
+the report exposes those gaps and grants no new full-slice acceptance credit.
+
+The explicit registry covers 27 fixture files and 102 families: 1,294 shape
+examples, 86 HTTP examples, 2,109 synthetic predicate/hybrid rows and 42 unexecuted
 runtime plans. It also binds 102 trigger definitions, 49 quality definitions and
 28 diagnostic plans. Missing/new families and unsupported predicate pointers
 fail, including families nested in list containers; add a runner and tests before
@@ -55,6 +80,11 @@ the existing intersection oracle. Shared definitions remain unchanged. These
 synthetic object/CAS checks do not prove database atomicity, HTTP replay, installation,
 current runtime authority or complete dependency closure. The whole SLICE018
 dependency and later tool/user journeys remain separate obligations.
+
+Human API checks distinguish the closed staged-credential catalog command from
+secret ingestion. Catalog requests contain only saved revision, digest and
+operation references; ingestion and reconciliation retain metadata-only secret
+receipt persistence checks. This static distinction does not qualify execution.
 
 All 605 acceptance cases remain `not-run`, all 23 qualification inputs remain
 `not-qualified`, and W-01–W-08 remain `not-started`. The absent historical

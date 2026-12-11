@@ -6,7 +6,7 @@ import asyncio
 import hashlib
 import hmac
 import uuid
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import timedelta
 from threading import Lock
 
@@ -153,6 +153,7 @@ class ArgonPool:
             state.borrowers += 1
             self._state = state
         self._closed = False
+        self._owned_future = None
 
     @property
     def pending(self):
@@ -170,6 +171,7 @@ class ArgonPool:
                 raise ArgonNotStarted("Local factor capacity unavailable")
             future = self._state.executor.submit(function, *args)
             self._state.pending = future
+            self._owned_future = future
         future.add_done_callback(self._done)
         return await asyncio.shield(asyncio.wrap_future(future))
 
@@ -182,6 +184,11 @@ class ArgonPool:
             last = self._state.borrowers == 0
             if last:
                 self._state.closing = True
+            owned = self._owned_future
+        # Closing a non-last borrower must still join the work it admitted.
+        # Cancellation of its asyncio waiter never stopped that actual Future.
+        if owned is not None:
+            wait((owned,))
         if last:
             self._state.executor.shutdown(wait=True, cancel_futures=False)
             with self._registry_lock:

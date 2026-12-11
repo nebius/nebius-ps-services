@@ -24,6 +24,7 @@ from ai_support.cases.authority import (
     integer,
     observation,
     require,
+    require_uncanceled_case,
     scope,
     sha,
     text,
@@ -249,6 +250,7 @@ def resolve_pending_message_authority(
         _pending_time(db, deadlines)
         authority = CaseAuthority(db, domain, current_authority, settings)
         initial, original, generation_deadline = _target(authority, command, payload)
+        require_uncanceled_case(db, command)
         deadlines += (generation_deadline,)
         current = authority.current()
         require(current.registration == registration)

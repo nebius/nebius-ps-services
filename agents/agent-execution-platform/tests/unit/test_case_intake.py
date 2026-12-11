@@ -367,12 +367,17 @@ def test_current_case_object_rights_are_independent_of_receipt_permission(
 
     class Membership:
         def execute(self, query, parameters):
+            if "FROM aep.case_application_heads" in query:
+                return self
             assert "g.application_project_id=%s" in query
             assert parameters[-2] == "stored-audience"
             return self
 
         def fetchone(self):
             return (1,) if member else None
+
+        def fetchall(self):
+            return []
 
     service = Cases(domain, None)
     monkeypatch.setattr(service, "authority", lambda *_: ObjectAuthority())

@@ -74,9 +74,12 @@ class Result:
 
 
 class DraftDB:
-    def __init__(self, approvals, *, revision=1, environment="environment"):
+    def __init__(
+        self, approvals, *, revision=1, environment="environment", connection_state="draft"
+    ):
         self.statements = []
         self.connection_locked = False
+        self.connection_state = connection_state
         self.revision, self.environment = revision, environment
         self.connection = {
             "name": "synthetic",
@@ -105,15 +108,15 @@ class DraftDB:
         self.statements.append((query, params))
         if query.startswith("SELECT environment_id"):
             return Result(("environment",))
-        if query.startswith("SELECT revision FROM aep.model_connections"):
+        if query.startswith("SELECT revision,state FROM aep.model_connections"):
             self.connection_locked = True
-            return Result((1,))
+            return Result((1, self.connection_state))
         if query.startswith("SELECT settings,credential_connection_id"):
             return Result((self.connection, "credential"))
         if query.startswith("SELECT revision,environment_id,active_revision"):
             if not self.connection_locked:
                 raise AssertionError("model head acquired before connection")
-            return Result((self.revision, self.environment, 1))
+            return Result((self.revision, self.environment, 1, "draft", 5))
         if query.startswith("SELECT source_pins"):
             return Result((self.pins,))
         return Result()
@@ -145,6 +148,7 @@ def test_revision_locks_connection_before_model_and_preserves_active_revision():
         {"settings": settings(), "expected_revision": 1}, "configuration"
     )
     assert status == 200 and record["revision"] == 2 and record["active_revision"] == 1
+    assert record["credential_generation"] == 5
     locks = [query for query, _ in db.statements if "FOR SHARE" in query or "FOR UPDATE" in query]
     assert "model_connections" in locks[0] and "project_model_configurations" in locks[1]
     assert len([query for query, _ in db.statements if query.startswith("INSERT")]) == 1
@@ -157,6 +161,18 @@ def test_post_connection_wait_rechecks_exact_revision_and_immutable_scope(change
         service.save({"settings": settings(), "expected_revision": 1}, "configuration")
     assert error.value.status_code == 409
     assert not any(query.startswith(("INSERT", "UPDATE")) for query, _ in db.statements)
+
+
+@pytest.mark.parametrize("state", ["disabled", "revoked"])
+def test_revision_rejects_closed_connection_before_model_lock_or_write(state):
+    db, service = draft_service(connection_state=state)
+    with pytest.raises(HTTPException) as error:
+        service.save({"settings": settings(), "expected_revision": 1}, "configuration")
+    assert error.value.status_code == 409
+    assert not any(
+        query.startswith(("SELECT revision,environment_id,active_revision", "INSERT", "UPDATE"))
+        for query, _ in db.statements
+    )
 
 
 def operation_service(monkeypatch, *, credentials=False):

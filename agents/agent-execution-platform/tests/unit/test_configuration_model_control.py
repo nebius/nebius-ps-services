@@ -270,58 +270,6 @@ def test_actual_dispatch_path_refuses_before_fixture_binding_or_children(
         verification._ATTEMPTS.discard(owner)
 
 
-def test_cancel_during_review_does_not_start_original_verifier(monkeypatch):
-    cancelled = threading.Event()
-    original = SimpleNamespace(
-        raw_registry=b"registry",
-        raw_permission_catalog=b"permissions",
-        raw_tenant_budget_policy=b"budget",
-    )
-    capture = (
-        {},
-        {"prior_desired_commit_sha": None},
-        {},
-        {"deployment_id": "d", "environment_id": "e"},
-        "a" * 64,
-        {},
-        {},
-    )
-    calls = []
-    monkeypatch.setattr(publication, "capture_originals", lambda *_a, **_k: capture)
-    monkeypatch.setattr(publication, "_transaction", lambda *_: nullcontext())
-    monkeypatch.setattr(publication, "_guard", lambda *_: None)
-    monkeypatch.setattr(publication, "_head", lambda *_: None)
-
-    async def review(**_kwargs):
-        calls.append("review")
-        cancelled.set()
-        return object()
-
-    monkeypatch.setattr(publication, "read_configuration_review_evidence", review)
-    monkeypatch.setattr(
-        publication,
-        "verify_originals",
-        lambda *_a, **_k: pytest.fail("Verifier started after cancellation"),
-    )
-    db = SimpleNamespace(execute=lambda *_: SimpleNamespace(fetchone=lambda: None))
-    with pytest.raises(ValueError, match="configuration_cancelled"):
-        asyncio.run(
-            publication.import_revision(
-                db,
-                {},
-                operation_id="o",
-                review_evidence_id="r",
-                evidence_artifact_id="e",
-                original=original,
-                model_profile_id="m",
-                expected_prior_generation=None,
-                coordination_owner=object(),
-                cancel_event=cancelled,
-            )
-        )
-    assert calls == ["review"]
-
-
 def test_original_verifier_thread_is_responsive_and_joined_on_request_cancellation(monkeypatch):
     cancelled = threading.Event()
     closed = threading.Event()
@@ -401,6 +349,7 @@ def test_original_verifier_facades_receive_same_event_outside_signed_inputs(
         raw_registry=b"registry",
         raw_permission_catalog=b"permissions",
         raw_tenant_budget_policy=b"budget",
+        raw_global_budget_policy=b"global-budget",
         artifact_root=object(),
     )
     observed = SimpleNamespace(
@@ -536,7 +485,7 @@ def test_task_creation_rejection_closes_coroutine_before_allocation(monkeypatch,
 
 
 @pytest.mark.parametrize("phase", ["issue", "claim"])
-def test_cancel_during_lease_does_not_debit_or_claim(monkeypatch, phase):
+def test_missing_policy_or_cancelled_lease_does_not_debit_or_claim(monkeypatch, phase):
     from tests.unit.test_configuration_verification import issuing_record, state
 
     cancelled = threading.Event()
@@ -572,7 +521,12 @@ def test_cancel_during_lease_does_not_debit_or_claim(monkeypatch, phase):
 
     coordinator = SimpleNamespace(publication_lease=lease)
     try:
-        with pytest.raises(ValueError, match="configuration_cancelled"):
+        expected = (
+            "configuration_current_policy_unavailable"
+            if phase == "issue"
+            else "configuration_cancelled"
+        )
+        with pytest.raises(ValueError, match=expected):
             if phase == "issue":
                 asyncio.run(
                     verification.issue_verification(
@@ -598,6 +552,6 @@ def test_cancel_during_lease_does_not_debit_or_claim(monkeypatch, phase):
                         cancel_event=cancelled,
                     )
                 )
-        assert len(db_calls) == (1 if phase == "issue" else 0)
+        assert db_calls == []
     finally:
         verification._ATTEMPTS.discard(owner)

@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.example.com/agent-execution-platform/model-catalog-approvals-v1.json",
+  "title": "Protected project model catalog observation approvals",
+  "description": "Operator-owned finite catalog-check permission, separate from credential staging and inference qualification. Exact staging approval and reviewed deployment service binding must agree. No provider identity, credential validity, model capability or activation is inferred.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "deployment_profile_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "ca_pem": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1048576
+    },
+    "approvals": {
+      "type": "array",
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "properties": {
+          "tenant_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "application_project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "environment_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "provider_profile_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "model_service_binding_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "provider_project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "deadline_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          },
+          "max_response_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2097152
+          },
+          "max_models": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "max_pending_checks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "tenant_id",
+          "application_project_id",
+          "environment_id",
+          "provider_profile_id",
+          "model_service_binding_id",
+          "provider_project_id",
+          "deadline_seconds",
+          "max_response_bytes",
+          "max_models",
+          "max_pending_checks"
+        ]
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "deployment_profile_sha256",
+    "ca_pem",
+    "approvals"
+  ],
+  "additionalProperties": false
+}

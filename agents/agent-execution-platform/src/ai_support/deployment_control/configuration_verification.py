@@ -599,6 +599,15 @@ def _budget_identity(policy, environment):
     )
 
 
+def _application_budget_caps(policy):
+    """Read independently allocated ceilings in the protected ledger's order."""
+    limits = {
+        row["dimension"]: integer(row["domain_allocations"]["application_db"], 0)
+        for row in policy["dimensions"]
+    }
+    return limits["tokens"], limits["tool_calls"], limits["cost_microunits"]
+
+
 def _debit_budget(connection, *, deployment_id, root_ledger, policy_sha256, caps, amount, cost):
     """One tenant/window ledger is shared by all environments of this deployment."""
     connection.execute(
@@ -630,6 +639,16 @@ def _read_verification_plan(connection, *, deployment_id, environment_id, operat
     return raw
 
 
+def _require_current_policy():
+    """Desired policy bytes are not a genuine current allocation publication.
+
+    Keep new spending and cutover unavailable until the protected revisioned
+    allocation producer and its same-transaction current read are composed.
+    Historical completion/reconciliation cannot call this as dispatch admission.
+    """
+    require(False, "configuration_current_policy_unavailable")
+
+
 async def issue_verification(
     connection,
     binding,
@@ -654,6 +673,7 @@ async def issue_verification(
     # Current protected DB authority always precedes an original receipt lookup.
     with _transaction(connection, binding):
         attempt_owner._admit_current_operation(connection)
+        _require_current_policy()
         require(
             _read_verification_plan(
                 connection,
@@ -730,12 +750,8 @@ async def issue_verification(
         require(
             policy["deployment_id"] == deployment_id and policy["tenant_id"] == plan["tenant_id"]
         )
-        limits = {
-            row["dimension"]: integer(row["domain_allocations"]["application_db"], 0)
-            for row in policy["dimensions"]
-        }
         root_ledger = _budget_identity(policy, environment_id)
-        caps = (limits["tokens"], limits["tokens"], limits["cost_microunits"])
+        caps = _application_budget_caps(policy)
         amount, cost = plan["budget"]["max_tokens"], plan["budget"]["max_cost_microunits"]
         check_cancellation(cancel_event)
         _debit_budget(
@@ -931,6 +947,7 @@ def _current(connection, record, state, now, *, dispatch):
         row is not None and row[0] == grant["recovery_generation"], "configuration_recovery_changed"
     )
     if dispatch:
+        _require_current_policy()
         from .configuration_publication import _head
 
         head = _head(connection, grant["deployment_id"], grant["environment_id"])

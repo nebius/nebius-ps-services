@@ -260,6 +260,45 @@ function deferred<T>() {
   });
   return { resolve, promise };
 }
+
+it("settles a historical create receipt without replacing a list-learned suspended workspace", async () => {
+  const historic = record({ name: "New private workspace" });
+  const suspended = {
+    ...historic,
+    state: "suspended" as const,
+    lifecycle_revision: 1,
+  };
+  const result = await setup({
+    permissions: [
+      "project.workspaces.read",
+      "project.workspaces.create",
+      "project.workspaces.write",
+    ],
+    records: [suspended],
+    mutate: async (_write, call) =>
+      call === 1
+        ? json({}, 503, expiry)
+        : json(historic, 201, expiry, {
+            Location: workspacePath(scope, historic.cloud_workspace_id),
+          }),
+  });
+  await screen.findByRole("button", { name: historic.name });
+  create();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Retry same workspace create" }),
+  );
+  await waitFor(() =>
+    expect(result.client.hasUnconfirmedCreate("workspace")).toBe(false),
+  );
+  expect(
+    screen.getByRole("region", { name: "Workspace details" }),
+  ).toHaveTextContent("suspended");
+  expect(
+    screen.queryByRole("region", { name: "Workspace files" }),
+  ).not.toBeInTheDocument();
+  expect(result.writes).toHaveLength(2);
+  expect(result.writes[1].key).toBe(result.writes[0].key);
+});
 afterEach(() => {
   cleanup();
   clients.splice(0).forEach((client) => client.dispose());
@@ -999,7 +1038,11 @@ it("passes independent specification permissions without requiring workspace wri
   expect(
     screen.queryByRole("button", { name: "New specification draft" }),
   ).toBeNull();
-  expect(t.calls.some((path) => path.includes("/specifications?"))).toBe(true);
+  await waitFor(() =>
+    expect(t.calls.some((path) => path.includes("/specifications?"))).toBe(
+      true,
+    ),
+  );
 });
 
 it("does not discover workspaces from specification permission alone", async () => {

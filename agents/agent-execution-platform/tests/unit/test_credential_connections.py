@@ -56,6 +56,40 @@ def reserve(value):
     return result, db.calls
 
 
+def disconnected_reservation():
+    (_, record, _), _ = reserve(configuration())
+    return {
+        **record,
+        "state": "disconnected",
+        "authorization_generation": 2,
+        "blocking_codes": ["connection_disconnected"],
+    }
+
+
+def test_packaged_contract_accepts_never_enrolled_disconnected_reservation():
+    record = disconnected_reservation()
+    assert ContractRegistry().validate("CredentialConnection", record) == record
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"generation": 2},
+        {"authorization_generation": 1},
+        {"credential_generation": 1},
+        {"credential_ref": "unresolved-material"},
+        {"granted_scopes": ["read"]},
+        {"refresh_supported": True},
+        {"blocking_codes": []},
+    ],
+)
+def test_packaged_disconnected_reservation_does_not_infer_enrollment(changes):
+    with pytest.raises(ValueError, match="Contract rejected"):
+        ContractRegistry().validate(
+            "CredentialConnection", {**disconnected_reservation(), **changes}
+        )
+
+
 @pytest.mark.parametrize("kind", ["mcp", "git", "provider_api", "oci_registry", "helm_repository"])
 def test_request_is_retained_as_reserved_metadata(kind):
     value = configuration(target={"kind": kind, "definition_id": "unresolved-definition"})

@@ -20,26 +20,32 @@
       "multiplicity": "single",
       "postconditions": [
         "platform-and-external-bindings-qualified"
-      ]
+      ],
+      "release_profile": null,
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "bootstrap-pull-credentials",
       "workload_ids": [],
       "chart_id": null,
-      "phase": 1,
+      "phase": 0,
       "needs": [
-        "foundation"
+        "delivery-bootstrap"
       ],
       "optional_needs": [],
       "namespace_role": "control",
       "kind": "credential",
-      "owner": "deployment",
+      "owner": "external",
       "uninstall": "retain",
       "multiplicity": "single",
       "postconditions": [
         "namespace-owned-pull-secrets",
         "installer-artifact-auth-separate"
-      ]
+      ],
+      "release_profile": null,
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "installer",
@@ -57,28 +63,105 @@
       "multiplicity": "single",
       "postconditions": [
         "toolchain-and-trust-verified"
-      ]
+      ],
+      "release_profile": null,
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
+    },
+    {
+      "id": "delivery-bootstrap",
+      "workload_ids": [],
+      "chart_id": null,
+      "phase": 0,
+      "needs": [
+        "platform"
+      ],
+      "optional_needs": [],
+      "namespace_role": "control",
+      "kind": "binding",
+      "owner": "external",
+      "uninstall": "retain",
+      "multiplicity": "single",
+      "postconditions": [
+        "control-namespace-uid",
+        "lifecycle-identity-network-credential-references"
+      ],
+      "release_profile": null,
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
+    },
+    {
+      "id": "installation-reservation",
+      "workload_ids": [
+        "installation-producer"
+      ],
+      "chart_id": "chart:aep",
+      "phase": 0,
+      "needs": [
+        "delivery-bootstrap",
+        "bootstrap-pull-credentials",
+        "installer"
+      ],
+      "optional_needs": [],
+      "namespace_role": "control",
+      "kind": "operation",
+      "owner": "deployment",
+      "uninstall": "retain",
+      "multiplicity": "operation",
+      "postconditions": [
+        "original-installation-intent-reserved",
+        "static-namespace-custody"
+      ],
+      "release_profile": "lifecycle",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "foundation",
       "workload_ids": [
         "foundation"
       ],
-      "chart_id": "chart:aep-foundation",
+      "chart_id": "chart:aep",
       "phase": 1,
       "needs": [
         "platform",
-        "installer"
+        "installer",
+        "installation-reservation"
       ],
       "optional_needs": [],
       "namespace_role": "control",
-      "kind": "release",
+      "kind": "component",
       "owner": "deployment",
       "uninstall": "retain",
       "multiplicity": "single",
       "postconditions": [
         "namespace-ownership",
         "network-policy-enforced"
+      ],
+      "release_profile": "central",
+      "shared_namespace_refs": [
+        "control",
+        "integrations",
+        "data",
+        "temporal",
+        "observability"
+      ],
+      "shared_resource_gvks": [
+        {
+          "api_group": "",
+          "version": "v1",
+          "kind": "ResourceQuota"
+        },
+        {
+          "api_group": "",
+          "version": "v1",
+          "kind": "LimitRange"
+        },
+        {
+          "api_group": "networking.k8s.io",
+          "version": "v1",
+          "kind": "NetworkPolicy"
+        }
       ]
     },
     {
@@ -101,7 +184,10 @@
       "postconditions": [
         "crds-established",
         "certificate-api-ready"
-      ]
+      ],
+      "release_profile": "upstream",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "cnpg",
@@ -123,7 +209,10 @@
       "postconditions": [
         "crds-established",
         "operator-watch-scope"
-      ]
+      ],
+      "release_profile": "upstream",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "barman",
@@ -145,7 +234,10 @@
       "postconditions": [
         "plugin-certificate-ready",
         "plugin-registered"
-      ]
+      ],
+      "release_profile": "upstream",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "kafka-operator",
@@ -167,7 +259,10 @@
       "postconditions": [
         "crds-established",
         "operator-watch-scope"
-      ]
+      ],
+      "release_profile": "upstream",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "credentials",
@@ -186,6 +281,21 @@
       "postconditions": [
         "secret-binding-ownership",
         "required-keys-resolve"
+      ],
+      "release_profile": null,
+      "shared_namespace_refs": [
+        "control",
+        "integrations",
+        "data",
+        "temporal",
+        "observability"
+      ],
+      "shared_resource_gvks": [
+        {
+          "api_group": "",
+          "version": "v1",
+          "kind": "Secret"
+        }
       ]
     },
     {
@@ -212,7 +322,10 @@
         "backup-and-wal-configured",
         "three-domain-databases",
         "separate-owners-runtime-migration-credentials-pools"
-      ]
+      ],
+      "release_profile": "upstream",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "temporal-db",
@@ -234,7 +347,10 @@
       "postconditions": [
         "database-roles-and-tls",
         "replication-and-backup-configured"
-      ]
+      ],
+      "release_profile": "upstream",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "redis",
@@ -255,7 +371,10 @@
       "postconditions": [
         "sentinel-tls-discovery",
         "quorum-and-persistence"
-      ]
+      ],
+      "release_profile": "upstream",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "grafana-db",
@@ -277,7 +396,10 @@
       "postconditions": [
         "database-roles-and-tls",
         "replication-and-backup-configured"
-      ]
+      ],
+      "release_profile": "upstream",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "metrics",
@@ -297,7 +419,10 @@
       "multiplicity": "single",
       "postconditions": [
         "owned-resources-ready"
-      ]
+      ],
+      "release_profile": "upstream",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "logs",
@@ -317,14 +442,17 @@
       "multiplicity": "single",
       "postconditions": [
         "owned-resources-ready"
-      ]
+      ],
+      "release_profile": "upstream",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "kafka",
       "workload_ids": [
         "kafka"
       ],
-      "chart_id": "chart:aep-observability-resources",
+      "chart_id": "chart:aep",
       "phase": 4,
       "needs": [
         "kafka-operator",
@@ -332,13 +460,16 @@
       ],
       "optional_needs": [],
       "namespace_role": "observability",
-      "kind": "release",
+      "kind": "component",
       "owner": "deployment",
       "uninstall": "retain",
       "multiplicity": "single",
       "postconditions": [
         "owned-resources-ready"
-      ]
+      ],
+      "release_profile": "central",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "traces",
@@ -359,7 +490,10 @@
       "multiplicity": "single",
       "postconditions": [
         "owned-resources-ready"
-      ]
+      ],
+      "release_profile": "upstream",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "grafana",
@@ -380,7 +514,10 @@
       "multiplicity": "single",
       "postconditions": [
         "owned-resources-ready"
-      ]
+      ],
+      "release_profile": "upstream",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "otel-node",
@@ -406,7 +543,10 @@
         "collector-local-ready",
         "bounded-queue-policy",
         "remote-outage-degraded"
-      ]
+      ],
+      "release_profile": "upstream",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "otel-cluster",
@@ -432,7 +572,10 @@
         "collector-local-ready",
         "bounded-queue-policy",
         "remote-outage-degraded"
-      ]
+      ],
+      "release_profile": "upstream",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "otel-export",
@@ -460,42 +603,48 @@
         "remote-outage-degraded",
         "statefulset-stable-identity",
         "exclusive-replica-pvc-queues"
-      ]
+      ],
+      "release_profile": "upstream",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "application-schema",
       "workload_ids": [
         "lifecycle"
       ],
-      "chart_id": "chart:aep-lifecycle-jobs",
+      "chart_id": "chart:aep",
       "phase": 5,
       "needs": [
         "app-db"
       ],
       "optional_needs": [],
       "namespace_role": "data",
-      "kind": "job",
+      "kind": "operation",
       "owner": "deployment",
       "uninstall": "retain",
       "multiplicity": "operation",
       "postconditions": [
         "migration-lock-and-checksums",
         "application-schema-ledger"
-      ]
+      ],
+      "release_profile": "lifecycle",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "knowledge-schema",
       "workload_ids": [
         "lifecycle"
       ],
-      "chart_id": "chart:aep-lifecycle-jobs",
+      "chart_id": "chart:aep",
       "phase": 5,
       "needs": [
         "app-db"
       ],
       "optional_needs": [],
       "namespace_role": "data",
-      "kind": "job",
+      "kind": "operation",
       "owner": "deployment",
       "uninstall": "retain",
       "multiplicity": "operation",
@@ -503,21 +652,24 @@
         "migration-lock-and-checksums",
         "knowledge-schema-ledger",
         "knowledge-database-exclusive-roles"
-      ]
+      ],
+      "release_profile": "lifecycle",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "memory-schema",
       "workload_ids": [
         "lifecycle"
       ],
-      "chart_id": "chart:aep-lifecycle-jobs",
+      "chart_id": "chart:aep",
       "phase": 5,
       "needs": [
         "app-db"
       ],
       "optional_needs": [],
       "namespace_role": "data",
-      "kind": "job",
+      "kind": "operation",
       "owner": "deployment",
       "uninstall": "retain",
       "multiplicity": "operation",
@@ -525,28 +677,34 @@
         "migration-lock-and-checksums",
         "memory-schema-ledger",
         "memory-database-exclusive-roles"
-      ]
+      ],
+      "release_profile": "lifecycle",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "temporal-schema",
       "workload_ids": [
         "temporal-bootstrap"
       ],
-      "chart_id": "chart:aep-lifecycle-jobs",
+      "chart_id": "chart:aep",
       "phase": 5,
       "needs": [
         "temporal-db"
       ],
       "optional_needs": [],
       "namespace_role": "temporal",
-      "kind": "job",
+      "kind": "operation",
       "owner": "deployment",
       "uninstall": "retain",
       "multiplicity": "operation",
       "postconditions": [
         "temporal-default-schema",
         "temporal-visibility-schema"
-      ]
+      ],
+      "release_profile": "lifecycle",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "temporal",
@@ -568,21 +726,24 @@
       "postconditions": [
         "namespace-and-rpc-auth",
         "schema-compatible-server"
-      ]
+      ],
+      "release_profile": "upstream",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "temporal-bootstrap",
       "workload_ids": [
         "temporal-bootstrap"
       ],
-      "chart_id": "chart:aep-lifecycle-jobs",
+      "chart_id": "chart:aep",
       "phase": 6,
       "needs": [
         "temporal"
       ],
       "optional_needs": [],
       "namespace_role": "temporal",
-      "kind": "job",
+      "kind": "operation",
       "owner": "deployment",
       "uninstall": "retain",
       "multiplicity": "operation",
@@ -590,7 +751,10 @@
         "namespace-retention",
         "search-attribute-types",
         "schedules-paused"
-      ]
+      ],
+      "release_profile": "lifecycle",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "core",
@@ -608,7 +772,7 @@
         "memory-submit-mcp",
         "project-lifecycle"
       ],
-      "chart_id": "chart:aep-core",
+      "chart_id": "chart:aep",
       "phase": 7,
       "needs": [
         "application-schema",
@@ -619,14 +783,17 @@
       ],
       "optional_needs": [],
       "namespace_role": "control",
-      "kind": "release",
+      "kind": "component",
       "owner": "deployment",
       "uninstall": "drain_then_remove",
       "multiplicity": "single",
       "postconditions": [
         "internal-health",
         "public-intake-disabled"
-      ]
+      ],
+      "release_profile": "central",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "integrations",
@@ -637,7 +804,7 @@
         "codec-decoder",
         "site-gateway"
       ],
-      "chart_id": "chart:aep-integrations",
+      "chart_id": "chart:aep",
       "phase": 7,
       "needs": [
         "application-schema",
@@ -645,21 +812,24 @@
       ],
       "optional_needs": [],
       "namespace_role": "integrations",
-      "kind": "release",
+      "kind": "component",
       "owner": "deployment",
       "uninstall": "drain_then_remove",
       "multiplicity": "single",
       "postconditions": [
         "consumer-identities",
         "effects-disabled"
-      ]
+      ],
+      "release_profile": "central",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "configuration-import",
       "workload_ids": [
         "lifecycle"
       ],
-      "chart_id": "chart:aep-lifecycle-jobs",
+      "chart_id": "chart:aep",
       "phase": 7,
       "needs": [
         "core",
@@ -667,28 +837,31 @@
       ],
       "optional_needs": [],
       "namespace_role": "control",
-      "kind": "job",
+      "kind": "operation",
       "owner": "deployment",
       "uninstall": "retain",
       "multiplicity": "operation",
       "postconditions": [
         "candidate-revision-imported",
         "no-activation"
-      ]
+      ],
+      "release_profile": "lifecycle",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "workers",
       "workload_ids": [
         "workers"
       ],
-      "chart_id": "chart:aep-workers",
+      "chart_id": "chart:aep",
       "phase": 7,
       "needs": [
         "configuration-import"
       ],
       "optional_needs": [],
       "namespace_role": "control",
-      "kind": "release",
+      "kind": "component",
       "owner": "deployment",
       "uninstall": "drain_then_remove",
       "multiplicity": "build_role",
@@ -696,7 +869,10 @@
         "all-required-queues-polling",
         "build-routing-qualified",
         "runtime-controller-ready"
-      ]
+      ],
+      "release_profile": "central",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "grafana-mcp",
@@ -716,7 +892,10 @@
       "multiplicity": "target",
       "postconditions": [
         "read-only-source-authority"
-      ]
+      ],
+      "release_profile": "upstream",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "victoriametrics-mcp",
@@ -736,14 +915,17 @@
       "multiplicity": "target",
       "postconditions": [
         "read-only-source-authority"
-      ]
+      ],
+      "release_profile": "upstream",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "observability-provisioning",
       "workload_ids": [
         "observability-resources"
       ],
-      "chart_id": "chart:aep-observability-resources",
+      "chart_id": "chart:aep",
       "phase": 7,
       "needs": [
         "configuration-import"
@@ -752,14 +934,17 @@
         "grafana"
       ],
       "namespace_role": "observability",
-      "kind": "job",
+      "kind": "operation",
       "owner": "deployment",
       "uninstall": "retain",
       "multiplicity": "operation",
       "postconditions": [
         "owned-remote-assets",
         "separate-provisioning-identity"
-      ]
+      ],
+      "release_profile": "lifecycle",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "runtime-content",
@@ -785,14 +970,17 @@
         "project-namespace-template-qualified",
         "dedicated-runtime-template",
         "root-child-independent-runtime-leases"
-      ]
+      ],
+      "release_profile": null,
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "site-connector",
       "workload_ids": [
         "site-connector"
       ],
-      "chart_id": "chart:aep-site-connector",
+      "chart_id": "chart:aep",
       "phase": 8,
       "needs": [
         "integrations",
@@ -800,20 +988,23 @@
       ],
       "optional_needs": [],
       "namespace_role": "site",
-      "kind": "release",
+      "kind": "connector",
       "owner": "deployment",
       "uninstall": "drain_then_remove",
       "multiplicity": "site",
       "postconditions": [
         "site-protocol-and-fencing"
-      ]
+      ],
+      "release_profile": "connector",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "verification",
       "workload_ids": [
         "lifecycle"
       ],
-      "chart_id": "chart:aep-lifecycle-jobs",
+      "chart_id": "chart:aep",
       "phase": 9,
       "needs": [
         "runtime-content"
@@ -854,7 +1045,7 @@
         "memory-schema"
       ],
       "namespace_role": "control",
-      "kind": "job",
+      "kind": "operation",
       "owner": "deployment",
       "uninstall": "retain",
       "multiplicity": "operation",
@@ -863,21 +1054,24 @@
         "independent-core-postconditions",
         "exact-candidate-verification-authority",
         "candidate-results-independent"
-      ]
+      ],
+      "release_profile": "lifecycle",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     },
     {
       "id": "activation",
       "workload_ids": [
         "lifecycle"
       ],
-      "chart_id": "chart:aep-lifecycle-jobs",
+      "chart_id": "chart:aep",
       "phase": 10,
       "needs": [
         "verification"
       ],
       "optional_needs": [],
       "namespace_role": "control",
-      "kind": "job",
+      "kind": "operation",
       "owner": "deployment",
       "uninstall": "retain",
       "multiplicity": "operation",
@@ -886,7 +1080,10 @@
         "routes-and-approved-schedules-enabled",
         "current-desired-and-review-evidence",
         "verification-grant-fenced"
-      ]
+      ],
+      "release_profile": "lifecycle",
+      "shared_namespace_refs": [],
+      "shared_resource_gvks": []
     }
   ],
   "excluded_workload_ids": [

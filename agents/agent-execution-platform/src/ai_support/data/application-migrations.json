@@ -1,0 +1,429 @@
+{
+  "format": "aep.application-migration-inventory.v1",
+  "domain": "application_db",
+  "target_version": 60,
+  "units": [
+    {
+      "version": 1,
+      "entrypoint": "ai_support.db.foundation_migration:migrate_foundation",
+      "source_paths": [
+        "ai_support/db/foundation_migration.py"
+      ]
+    },
+    {
+      "version": 2,
+      "entrypoint": "ai_support.task_permissions.migration:migrate_permissions",
+      "source_paths": [
+        "ai_support/task_permissions/migration.py"
+      ]
+    },
+    {
+      "version": 3,
+      "entrypoint": "ai_support.access.migration:migrate_access",
+      "source_paths": [
+        "ai_support/access/migration.py"
+      ]
+    },
+    {
+      "version": 4,
+      "entrypoint": "ai_support.db.foundation_migration:migrate_credential_location",
+      "source_paths": [
+        "ai_support/db/foundation_migration.py"
+      ]
+    },
+    {
+      "version": 5,
+      "entrypoint": "ai_support.db.login_migration:migrate_login",
+      "source_paths": [
+        "ai_support/db/login_migration.py"
+      ]
+    },
+    {
+      "version": 6,
+      "entrypoint": "ai_support.agents.migration:migrate_agents",
+      "source_paths": [
+        "ai_support/agents/migration.py"
+      ]
+    },
+    {
+      "version": 7,
+      "entrypoint": "ai_support.model_connections.migration:migrate_models",
+      "source_paths": [
+        "ai_support/model_connections/migration.py"
+      ]
+    },
+    {
+      "version": 8,
+      "entrypoint": "ai_support.federation_drafts.migration:migrate_federation",
+      "source_paths": [
+        "ai_support/federation_drafts/migration.py"
+      ]
+    },
+    {
+      "version": 9,
+      "entrypoint": "ai_support.federation_drafts.credential_migration:migrate_federation_credentials",
+      "source_paths": [
+        "ai_support/federation_drafts/credential_migration.py"
+      ]
+    },
+    {
+      "version": 10,
+      "entrypoint": "ai_support.cloud_workspaces.migration:migrate_cloud_workspaces",
+      "source_paths": [
+        "ai_support/cloud_workspaces/migration.py"
+      ]
+    },
+    {
+      "version": 11,
+      "entrypoint": "ai_support.model_configurations.migration:migrate_model_configurations",
+      "source_paths": [
+        "ai_support/model_configurations/migration.py"
+      ]
+    },
+    {
+      "version": 12,
+      "entrypoint": "ai_support.access.tenant_migration:migrate_tenant_access",
+      "source_paths": [
+        "ai_support/access/tenant_migration.py"
+      ]
+    },
+    {
+      "version": 13,
+      "entrypoint": "ai_support.cloud_workspaces.upload_migration:migrate_workspace_uploads",
+      "source_paths": [
+        "ai_support/cloud_workspaces/upload_migration.py"
+      ]
+    },
+    {
+      "version": 14,
+      "entrypoint": "ai_support.model_connections.credential_migration:migrate_model_credentials",
+      "source_paths": [
+        "ai_support/model_connections/credential_migration.py"
+      ]
+    },
+    {
+      "version": 15,
+      "entrypoint": "ai_support.deployment_control.migration:migrate_deployment_identity",
+      "source_paths": [
+        "ai_support/deployment_control/migration.py"
+      ]
+    },
+    {
+      "version": 16,
+      "entrypoint": "ai_support.access.catalog_migration:migrate_tenant_catalog",
+      "source_paths": [
+        "ai_support/access/catalog_migration.py"
+      ]
+    },
+    {
+      "version": 17,
+      "entrypoint": "ai_support.cloud_workspaces.specification_migration:migrate_workspace_specifications",
+      "source_paths": [
+        "ai_support/cloud_workspaces/specification_migration.py"
+      ]
+    },
+    {
+      "version": 18,
+      "entrypoint": "ai_support.integration_identities.migration:migrate_integration_identities",
+      "source_paths": [
+        "ai_support/integration_identities/migration.py"
+      ]
+    },
+    {
+      "version": 19,
+      "entrypoint": "ai_support.access.assignment_migration:migrate_tenant_assignments",
+      "source_paths": [
+        "ai_support/access/assignment_migration.py"
+      ]
+    },
+    {
+      "version": 20,
+      "entrypoint": "ai_support.federation_drafts.test_migration:migrate_federation_tests",
+      "source_paths": [
+        "ai_support/federation_drafts/test_migration.py"
+      ]
+    },
+    {
+      "version": 21,
+      "entrypoint": "ai_support.federation_drafts.activation_migration:migrate_federation_activation",
+      "source_paths": [
+        "ai_support/federation_drafts/activation_migration.py"
+      ]
+    },
+    {
+      "version": 22,
+      "entrypoint": "ai_support.credential_connections.migration:migrate_connection_reservations",
+      "source_paths": [
+        "ai_support/credential_connections/migration.py"
+      ]
+    },
+    {
+      "version": 23,
+      "entrypoint": "ai_support.cloud_workspaces.specification_readiness_migration:migrate_specification_readiness",
+      "source_paths": [
+        "ai_support/cloud_workspaces/specification_readiness_migration.py"
+      ]
+    },
+    {
+      "version": 24,
+      "entrypoint": "ai_support.native_profiles.migration:migrate_native_profiles",
+      "source_paths": [
+        "ai_support/native_profiles/migration.py"
+      ]
+    },
+    {
+      "version": 25,
+      "entrypoint": "ai_support.local_operators.migration:migrate_local_operators",
+      "source_paths": [
+        "ai_support/local_operators/migration.py"
+      ]
+    },
+    {
+      "version": 26,
+      "entrypoint": "ai_support.local_operators.authentication_migration:migrate_local_authentication",
+      "source_paths": [
+        "ai_support/local_operators/authentication_migration.py"
+      ]
+    },
+    {
+      "version": 27,
+      "entrypoint": "ai_support.cases.migration:migrate_cases",
+      "source_paths": [
+        "ai_support/cases/migration.py"
+      ]
+    },
+    {
+      "version": 28,
+      "entrypoint": "ai_support.local_operators.journal_migration:migrate_local_journal",
+      "source_paths": [
+        "ai_support/local_operators/journal_migration.py"
+      ]
+    },
+    {
+      "version": 29,
+      "entrypoint": "ai_support.access.audience_migration:migrate_case_audiences",
+      "source_paths": [
+        "ai_support/access/audience_migration.py"
+      ]
+    },
+    {
+      "version": 30,
+      "entrypoint": "ai_support.cases.application_migration:migrate_case_application",
+      "source_paths": [
+        "ai_support/cases/application_migration.py"
+      ]
+    },
+    {
+      "version": 31,
+      "entrypoint": "ai_support.deployment_control.configuration_evidence_migration:migrate_configuration_evidence",
+      "source_paths": [
+        "ai_support/deployment_control/configuration_evidence_migration.py"
+      ]
+    },
+    {
+      "version": 32,
+      "entrypoint": "ai_support.cases.message_migration:migrate_case_messages",
+      "source_paths": [
+        "ai_support/cases/message_migration.py"
+      ]
+    },
+    {
+      "version": 33,
+      "entrypoint": "ai_support.cases.message_application_migration:migrate_case_message_application",
+      "source_paths": [
+        "ai_support/cases/message_application_migration.py"
+      ]
+    },
+    {
+      "version": 34,
+      "entrypoint": "ai_support.deployment_control.configuration_publication_migration:migrate_configuration_publication",
+      "source_paths": [
+        "ai_support/deployment_control/configuration_publication_migration.py"
+      ]
+    },
+    {
+      "version": 35,
+      "entrypoint": "ai_support.model_configurations.qualification_migration:migrate_model_qualifications",
+      "source_paths": [
+        "ai_support/model_configurations/qualification_migration.py"
+      ]
+    },
+    {
+      "version": 36,
+      "entrypoint": "ai_support.model_gateway.migration:migrate_model_gateway",
+      "source_paths": [
+        "ai_support/model_gateway/migration.py"
+      ]
+    },
+    {
+      "version": 37,
+      "entrypoint": "ai_support.access.user_session_migration:migrate_user_sessions",
+      "source_paths": [
+        "ai_support/access/user_session_migration.py"
+      ]
+    },
+    {
+      "version": 38,
+      "entrypoint": "ai_support.federation_drafts.disablement_migration:migrate_federation_disablement",
+      "source_paths": [
+        "ai_support/federation_drafts/disablement_migration.py"
+      ]
+    },
+    {
+      "version": 39,
+      "entrypoint": "ai_support.access.role_migration:migrate_custom_roles",
+      "source_paths": [
+        "ai_support/access/role_migration.py"
+      ]
+    },
+    {
+      "version": 40,
+      "entrypoint": "ai_support.model_configurations.disablement_migration:migrate_model_disablement",
+      "source_paths": [
+        "ai_support/model_configurations/disablement_migration.py"
+      ]
+    },
+    {
+      "version": 41,
+      "entrypoint": "ai_support.native_profiles.disablement_migration:migrate_native_profile_disablement",
+      "source_paths": [
+        "ai_support/native_profiles/disablement_migration.py"
+      ]
+    },
+    {
+      "version": 42,
+      "entrypoint": "ai_support.credential_connections.disconnection_migration:migrate_connection_disconnection",
+      "source_paths": [
+        "ai_support/credential_connections/disconnection_migration.py"
+      ]
+    },
+    {
+      "version": 43,
+      "entrypoint": "ai_support.model_connections.disablement_migration:migrate_model_connection_disablement",
+      "source_paths": [
+        "ai_support/model_connections/disablement_migration.py"
+      ]
+    },
+    {
+      "version": 44,
+      "entrypoint": "ai_support.cloud_workspaces.lifecycle_migration:migrate_workspace_lifecycle",
+      "source_paths": [
+        "ai_support/cloud_workspaces/lifecycle_migration.py"
+      ]
+    },
+    {
+      "version": 45,
+      "entrypoint": "ai_support.cases.cancellation_migration:migrate_case_cancellation",
+      "source_paths": [
+        "ai_support/cases/cancellation_migration.py"
+      ]
+    },
+    {
+      "version": 46,
+      "entrypoint": "ai_support.extensions.upload_migration:migrate_extension_uploads",
+      "source_paths": [
+        "ai_support/extensions/upload_migration.py"
+      ]
+    },
+    {
+      "version": 47,
+      "entrypoint": "ai_support.resource_reservations.migration:migrate_resource_reservations",
+      "source_paths": [
+        "ai_support/resource_reservations/migration.py"
+      ]
+    },
+    {
+      "version": 48,
+      "entrypoint": "ai_support.cloud_workspaces.retained_lifecycle_migration:migrate_retained_workspace_lifecycle",
+      "source_paths": [
+        "ai_support/cloud_workspaces/retained_lifecycle_migration.py"
+      ]
+    },
+    {
+      "version": 49,
+      "entrypoint": "ai_support.db.session_activity_migration:migrate_session_activity",
+      "source_paths": [
+        "ai_support/db/session_activity_migration.py"
+      ]
+    },
+    {
+      "version": 50,
+      "entrypoint": "ai_support.agents.tool_setup_migration:migrate_agent_tool_setup",
+      "source_paths": [
+        "ai_support/agents/tool_setup_migration.py"
+      ]
+    },
+    {
+      "version": 51,
+      "entrypoint": "ai_support.task_graphs.migration:migrate_task_graphs",
+      "source_paths": [
+        "ai_support/task_graphs/migration.py"
+      ]
+    },
+    {
+      "version": 52,
+      "entrypoint": "ai_support.model_connections.catalog_migration:migrate_model_catalog_checks",
+      "source_paths": [
+        "ai_support/model_connections/catalog_migration.py"
+      ]
+    },
+    {
+      "version": 53,
+      "entrypoint": "ai_support.local_operators.installation_migration:migrate_original_database",
+      "source_paths": [
+        "ai_support/local_operators/installation_migration.py"
+      ]
+    },
+    {
+      "version": 54,
+      "entrypoint": "ai_support.extensions.installation_migration:migrate_extension_installations",
+      "source_paths": [
+        "ai_support/extensions/installation_migration.py"
+      ]
+    },
+    {
+      "version": 55,
+      "entrypoint": "ai_support.extensions.qualification_migration:migrate_extension_qualification",
+      "source_paths": [
+        "ai_support/extensions/qualification_migration.py"
+      ]
+    },
+    {
+      "version": 56,
+      "entrypoint": "ai_support.native_profiles.review_evidence_migration:migrate_project_configuration_evidence",
+      "source_paths": [
+        "ai_support/deployment_control/configuration_evidence_migration.py",
+        "ai_support/native_profiles/review_evidence_migration.py"
+      ]
+    },
+    {
+      "version": 57,
+      "entrypoint": "ai_support.domain_budgets.migration:migrate_application_budgets",
+      "source_paths": [
+        "ai_support/domain_budgets/migration.py",
+        "ai_support/domain_budgets/transitions.py"
+      ]
+    },
+    {
+      "version": 58,
+      "entrypoint": "ai_support.repositories.migration:migrate_repository_bindings",
+      "source_paths": [
+        "ai_support/repositories/migration.py"
+      ]
+    },
+    {
+      "version": 59,
+      "entrypoint": "ai_support.artifact_destinations.migration:migrate_artifact_destinations",
+      "source_paths": [
+        "ai_support/artifact_destinations/migration.py"
+      ]
+    },
+    {
+      "version": 60,
+      "entrypoint": "ai_support.native_profiles.change_migration:migrate_configuration_changes",
+      "source_paths": [
+        "ai_support/native_profiles/change_migration.py"
+      ]
+    }
+  ]
+}

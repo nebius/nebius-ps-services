@@ -59,6 +59,17 @@ Full page reload loses session-memory correlation and does not discover an
 unknown submission. The server's retained-custody checks remain authoritative.
 Operator cleanup and reload discovery are outside this slice.
 
+## Metadata disablement and retained custody
+
+Project connection disablement uses model authority and retains earlier credential
+outcome metadata. Disabled heads reject fresh staging; original status and
+reconciliation remain available with current credential authority. An uncertain
+metadata command blocks staging and reconciliation, including after an awaited
+detail read, while original status remains readable. The unsent input is cleared
+when metadata writes, authority or the connection state make staging unavailable.
+See [connection disablement](model-connection-disablement.md) for accepted,
+dispatched, staged and uncertain custody outcomes; none implies provider cleanup.
+
 ## Verification boundary
 
 Focused adapter and component tests cover scope/permission separation, exact
