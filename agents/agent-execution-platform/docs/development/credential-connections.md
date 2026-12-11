@@ -46,6 +46,15 @@ review. It preserves this inert record and requires current management grants an
 an absent disconnect fence. Its observation does not implement enrollment or
 establish continued eligibility after its transaction ends.
 
+The [private native correspondence owner](native-connection-review-correspondence.md)
+additionally checks the current enabled native-profile revision against its whole
+signed Create request, with both lifecycle fences held under the same original
+transaction. Captured identity integrity is separate from signed approval: native
+Create contains no integration-identity binding. Matched local source and ordinary
+installed checks pass. Native original scenarios cover Git over HTTPS with
+controlled providers; other native target kinds and SSH retain pure coverage.
+This grants no enrollment, provider ownership or runtime qualification.
+
 ## Disconnect a never-enrolled reservation
 
 POST `/v1/tenants/{tenant}/agent-administration/connections/{id}/disconnect`

@@ -118,6 +118,50 @@ def _mcp_review_declarations(profile, registry, manifest):
     return blobs
 
 
+def _native_review_declarations(profile, registry):
+    """Declare auth/destinations before signing; runtime native rows come from HTTP."""
+    for kind in ("git", "provider_api", "oci_registry", "helm_repository"):
+        binding = "native-review-" + kind + "-destination"
+        profile["spec"]["services"].append(
+            {
+                "binding_id": binding,
+                "kind": "site",
+                "endpoint": "https://native-" + kind.replace("_", "-") + ".example.invalid",
+                "secret_refs": [],
+                "scope_profile_id": "declared-native-scope",
+                "capability_profile_id": "declared-native-capability",
+                "residency": "local-fixture",
+            }
+        )
+        modes = (
+            ("none", "service_api_key", "ssh_key") if kind == "git" else ("none", "service_api_key")
+        )
+        for mode in modes:
+            registry["authentication_profiles"].append(
+                {
+                    "profile_id": "native-review-" + kind + "-" + mode,
+                    "target": {"kind": kind, "definition_id": "native-review-" + kind},
+                    "auth_profile": mode,
+                    "credential_scheme": {
+                        "none": "none",
+                        "service_api_key": "bearer_api_key",
+                        "ssh_key": "ssh_private_key",
+                    }[mode],
+                    "identity_verifier_id": None
+                    if mode == "none"
+                    else "unqualified-native-verifier",
+                    "issuer_binding_id": None,
+                    "client_registration": "none",
+                    "allowed_destination_binding_ids": [binding],
+                    "allowed_resource_ids": [],
+                    "scope_ceiling": [],
+                    "refresh_policy": "none",
+                    "qualification_evidence_ref": "unqualified-native-auth-evidence",
+                }
+            )
+    assert profile["spec"].get("native_resource_reviews", []) == []
+
+
 def produce(
     root: Path,
     *,
@@ -127,6 +171,7 @@ def produce(
     application_wheel=None,
     local_enrollment=False,
     mcp_review=False,
+    native_review=False,
 ) -> SignedProductPreviewFixture:
     """Produce originals only; actual product verifiers remain the test consumers."""
     artifacts_root, evidence_root = root / "artifacts", root / "evidence"
@@ -296,6 +341,8 @@ print(json.dumps(dict(profile=r['profile'], manifest=json.loads(r['raw_manifest'
         wire["runtime_digest"] = runner["digest"]
         wire["execution_policy_sha256"] = digest(model_contents["model-policy"])
     mcp_contents = _mcp_review_declarations(profile, registry, manifest) if mcp_review else {}
+    if native_review:
+        _native_review_declarations(profile, registry)
     reseal(profile, registry, carrier)
     registry_raw = canonical_json(registry)
     blobs = {

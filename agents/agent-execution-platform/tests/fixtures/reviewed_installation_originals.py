@@ -118,6 +118,7 @@ class ReviewedOriginals:
         application_wheel=None,
         local_enrollment=False,
         mcp_review=False,
+        native_review=False,
     ):
         self.directory = directory
         self.server = self.thread = None
@@ -244,6 +245,7 @@ class ReviewedOriginals:
                 application_wheel=application_wheel,
                 local_enrollment=local_enrollment,
                 mcp_review=mcp_review,
+                native_review=native_review,
             )
             self.original = resign_revision(
                 self.signed.original, commit_sha=M, review_evidence_id="reviewed-original-fixture"

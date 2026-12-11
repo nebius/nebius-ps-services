@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- Keep paired native review/import test owners within their original lifetime by
+  completing both custody admissions before starting either owner. Verify cleanup
+  after both owners exit, including failure and cancellation cases.
+
+- Compare a current enabled native-profile revision and inert reservation with
+  signed native declarations and protected current project review. Preserve exact
+  profile/configuration joins, captured identity integrity and lifecycle fences;
+  return a private observation without enrollment or provider authority.
+
 - Compare a reserved MCP connection with current imported configuration and
   protected project review on the original database. Check exact declaration and
   identity joins, current grants and disconnection ordering; return bounded private

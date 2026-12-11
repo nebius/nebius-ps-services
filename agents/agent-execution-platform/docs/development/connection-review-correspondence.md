@@ -133,6 +133,9 @@ connection-local isolation settings are declared negative fixture faults.
 
 This component adds no public API/UI, enrollment, credential access, provider or
 MCP call, activation, migration or new persistent effect. Original custody refresh
-remains required. Native/Git/REST/SMTP correspondence and the later credential and
-activation workflow remain open. ADM-26, TEN-09 and whole-slice qualification are
-not completed by this private observation.
+remains required. The separate [current native-profile correspondence owner](native-connection-review-correspondence.md)
+has its own revision and lifecycle checks. Its matched local source and ordinary-installed
+Q5 evidence passes within the linked fixture and delayed-audit limits.
+Repository/resource joins, SMTP correspondence and the later credential
+and activation workflow remain open. ADM-26, TEN-09 and whole-slice qualification
+are not completed by this private observation.

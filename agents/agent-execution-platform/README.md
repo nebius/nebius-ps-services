@@ -59,6 +59,14 @@ joins one inert reservation to current imported configuration and protected proj
 review history. It checks exact declarations, identity pins and disconnection under
 current authority. Its bounded observation grants no later enrollment or activation.
 
+The private [native connection correspondence reader](docs/development/native-connection-review-correspondence.md)
+also binds the current enabled native-profile revision and complete signed Create
+request. It checks captured identity integrity, native disablement and connection
+disconnection while preserving the reservation. Matched local source and ordinary
+installed validation passes 912 cases per mode. Native original scenarios cover
+Git over HTTPS with controlled providers; other native targets and SSH have pure
+coverage. This grants no enrollment, provider or runtime qualification.
+
 The pure [denial planner](docs/development/installation-denial-reconciliation.md)
 reconciles exact supplied journal history with a closed destination snapshot.
 It proposes only restrictive changes, preserves stronger denials and retains

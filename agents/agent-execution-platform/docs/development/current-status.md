@@ -5,6 +5,58 @@ an owned isolated Git worktree, preserving the human checkout for concurrent
 edits and commits. Each writing worker has its own worktree; native Git and the
 active lead coordinate the work without a retained SDLC run or scheduler.
 
+## Current native connection review correspondence — 2026-12-10
+
+The [private native correspondence owner](native-connection-review-correspondence.md)
+joins the current enabled native-profile revision and inert reservation to exact
+signed native declarations and protected current project review, with current
+grants and fresh lifecycle fences. Matched local source and ordinary-installed
+validation passes 912 unique cases per mode: 862 unit, three authenticated backend
+and 47 original installation/import cases. Ordered cases and phases, one frozen
+product/test input snapshot, product package bytes and dependency versions match;
+third-party dependency file bytes are not hashed. Exact owned-resource audits
+pass, including secret-file absence for original scenarios. Native-profile
+original scenarios exercise Git over HTTPS with controlled providers; other native
+target kinds and SSH have pure coverage. Controlled arrival barriers and shortened
+session expiry do not establish uncontrolled timing or natural full-session or
+24-hour lifetime behavior. Preexecution command-wrapper and CPU-admission failures
+were resolved before their affected targets ran; they remain orchestration records
+and do not claim product fixes. Captured identity integrity grants no signed
+identity approval or provider authority. Enrollment, provider/core-role
+qualification, ADM-26, TEN-09 and whole-slice acceptance remain open.
+
+Q1's source import-ordering failure and passing cleanup remain retained. The
+instrumented D1 diagnostic passed but contributes no qualification credit. A
+fixture-only repair moves genuine native compilation into the initial-import
+owner while preserving later staging and product deadlines. Only two test files
+changed; product bytes did not change. The cause of the original sequential exit
+remains unknown. Q2 subsequently failed both source native disconnect-ordering
+calls at the test adapter's inherited-header access; its passing cleanup is
+retained separately. A second test-only repair replaces that adapter's attribute
+copy with explicit client, base, session and bound-header delegation. Only the
+connection_protocol function in one integration test file changes from Q2 to Q3;
+product bytes do not change. Q3 later failed its source native-wait resource
+audit after the four runtime cases passed: one recorded numeric port remained
+unresolved. Its historical cause is unknown. Two pin-cohort audits completed
+after a daemon restart and establish delayed absence only; the installed pin
+runtime's native exit observation was lost. D2 records separate same-socket
+audit diagnostics and grants neither qualification nor historical-cause credit.
+Q4 subsequently failed both source import-ordering scenarios and the installed
+successor/import-first scenarios. The source failures reached fixed owner expiry;
+the installed successor witness failure remains unexplained. D3 through D7 are
+separate diagnostics and contribute no qualification credit. The first concurrent
+custody prototype failed the real exclusive lock; the revised fixture serializes
+both genuine custody admissions before starting either unchanged configuration
+owner. It preserves fixed deadlines, every product entry, outcome assertions and
+strict cleanup after both owners exit. Ten unit regressions cover overlap,
+failures, cancellation and cleanup. Q5 rebuilds ordinary artifacts and installs
+them into the existing test environment, then runs the complete source/installed
+case union plus those ten regressions. No prior trial or diagnostic supplies Q5
+qualification credit. These fixture repairs are not product fixes and do not
+establish the cause of the historical witness failure.
+
+During Q5, an orchestration-daemon restart interrupted observation of the original parent command. The original source pin-cohort report completed after that restart and retained passing setup, call and teardown phases, pytest exit zero and clean integrity guards. Its outer process exit and the original parent-command exit remain unavailable. The first original cleanup audit ran after recovery and passed; it establishes absence when observed, not immediate cleanup or proof that the restart had no cleanup effect. The lead reconciled process quiescence and the completed prefix before continuing only unused labels in their original order. No completed runtime or audit was replayed, and no assertion, deadline, test selection or product input changed. The lead issued no recovery signals or cleanup mutations. A read-only continuation preflight first rejected backend secret-absence metadata; it was corrected to the unchanged cohort contract before any workload launch, with the failed helper retained. All 36 runtime reports and 30 original audits subsequently satisfied the frozen aggregate checks for 912 cases per mode. The resumed command and aggregate verifiers exited successfully. Separate audit-observation verification covered 466 recorded port observations and supplies no additional qualification or historical-cause credit. These results do not establish uninterrupted orchestration, every original outer exit, a product fix, or whole-slice acceptance.
+
 ## Current MCP connection review correspondence — 2026-12-10
 
 The [private connection correspondence owner](connection-review-correspondence.md)

@@ -18172,7 +18172,7 @@
     },
     "features": {
       "FEAT-001": {
-        "definition_sha256": "f05299629a2077b95b390fef0c756f0de88e8e5635eb073a44df498c0abef8fb",
+        "definition_sha256": "4c83e5ab842dfb218c07dae6445b419b4eb5efa48cc9a9ff576755c8e417d2e7",
         "first_packages": [],
         "locator": "#feat-001-administrator-capabilities-and-connections",
         "original_definition_relation": "no-retained-direct-definition",
@@ -118229,7 +118229,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "44f6a619e5d1345dc0c0b02e9ca511aa93ee053b86a95b05c8fccdf93c2b26f3",
+      "sha256": "79bc8165d9ff53222d4f0d7f4ee08ce507143b8bcd5d5d2c61aa27640334f991",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118241,8 +118241,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3372,
-      "unit_manifest_sha256": "e98f9cef8830d6e9fd96f1b48e1f73e6759a57dea905565b6031fe4d83dfaec6"
+      "unit_count": 3378,
+      "unit_manifest_sha256": "95ee4b93ac056333c77e6ea2c3ac7a06718a3d376069eeaf49f84469190aa10d"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -119477,10 +119477,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "f0ff2a265adb33f43e30f4d818a4ec924f73f6aada414453e8652ddd08618cb9",
+      "sha256": "51e47bc0c10a68bec70557169c8b6859fe49120e426322c3fcae3ef5b7cc4e3b",
       "slices": [],
       "unit_count": 15,
-      "unit_manifest_sha256": "d20a464167663ed5c876930de998c88d113d2ef242a307d12df3cd8eb9bac3cd"
+      "unit_manifest_sha256": "870fd30728d4137f222eed70504d1baff049898ec6817b414225b0920fa45b84"
     },
     "docs/development/controlled-model-qualification.md": {
       "authority": "mixed",
@@ -119529,10 +119529,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "814e71f98e087b08842f8bb2acc83f635d745ff30b16c537ff29763cd450de02",
+      "sha256": "f416c14424194adb2d80571f02d744f9372521d8f36804a58a63dab9a72d6914",
       "slices": [],
-      "unit_count": 15,
-      "unit_manifest_sha256": "b3bcc42b5fdd02831ce540807bbe30da4378a40cc5422d5dad229cbb8d418c28"
+      "unit_count": 16,
+      "unit_manifest_sha256": "bb62b295f6e31a93471addf7844a825bcc962236d296106abf64c51427169215"
     },
     "docs/development/current-configuration-intent.md": {
       "authority": "mixed",
@@ -119621,10 +119621,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "d85d7f04daaade0cf3019b2c96c67867fe47195378fba37aa54aed46a6782037",
+      "sha256": "74dddc59d1a1fbc1187eb712da041108916ab5957642be660098f44fa1121544",
       "slices": [],
-      "unit_count": 198,
-      "unit_manifest_sha256": "9a82d9661b1e6384f2cbe277c69d57743f5aae5a36c34d56624ad98fdcadec94"
+      "unit_count": 202,
+      "unit_manifest_sha256": "08a7eae578839a33b880574b760abb863717abe153389017981573bc5435a3dd"
     },
     "docs/development/custom-access-roles.md": {
       "authority": "mixed",
@@ -121301,6 +121301,35 @@
       "unit_count": 11,
       "unit_manifest_sha256": "8fcb80a32e575e278e44c7027be432f9f8e57e7a4bfeb152c58649c9cbd3383d"
     },
+    "docs/development/native-connection-review-correspondence.md": {
+      "authority": "mixed",
+      "binding": "frozen",
+      "criteria": [],
+      "features": [
+        "FEAT-001",
+        "FEAT-018",
+        "FEAT-034"
+      ],
+      "gaps": [
+        "unit-b19ef1e4b3b25135"
+      ],
+      "packages": [
+        "W-02",
+        "W-06"
+      ],
+      "rationale": "Private current native-profile connection/review correspondence has matched local source and ordinary-installed Q5 evidence within explicit fixture and delayed-audit limits; provider authority and whole-slice acceptance remain open.",
+      "requirements": [
+        "REQ-001",
+        "REQ-018",
+        "REQ-034"
+      ],
+      "role": "implementation-operations-evidence",
+      "semantic_status": "mapped-at-unit-scope",
+      "sha256": "34ad96cfc2c43827fa8aae2c9c28fa3e0c7d26dbab215e16ee5b5c50ee32f2a2",
+      "slices": [],
+      "unit_count": 20,
+      "unit_manifest_sha256": "887280423ed4ad3094f3884f18560e9c432a047d86bad1a894292e0608572862"
+    },
     "docs/development/native-profile-disablement.md": {
       "authority": "mixed",
       "binding": "frozen",
@@ -121376,31 +121405,36 @@
       "binding": "frozen",
       "criteria": [],
       "features": [
+        "FEAT-001",
         "FEAT-012",
         "FEAT-015",
-        "FEAT-018"
+        "FEAT-018",
+        "FEAT-034"
       ],
       "gaps": [
-        "unit-22c211ff3a5024b5"
+        "unit-22c211ff3a5024b5",
+        "unit-b19ef1e4b3b25135"
       ],
       "packages": [
         "W-01"
       ],
       "rationale": "Implemented behavior, operations and historical trials coexist; preserve source/installed/deployment proof boundaries. Precise requirement routing remains unresolved in this bounded review.",
       "requirements": [
+        "REQ-001",
         "REQ-012",
         "REQ-015",
-        "REQ-018"
+        "REQ-018",
+        "REQ-034"
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "40cf79a3c04e58b2b9f934bb5779c3113691b6bf44d061ac8867e133d21a41a5",
+      "sha256": "47dc11d8ed822e439984b28e80d664b30329f4c4300d44140ebfc4bd908ea548",
       "slices": [
         "SLICE-016",
         "SLICE-172"
       ],
-      "unit_count": 22,
-      "unit_manifest_sha256": "dbe8b9a7f5b29544e46cb22b36e59f66ba37d5885a2dac18b82de5013629b6e6"
+      "unit_count": 23,
+      "unit_manifest_sha256": "98e4e2bc86acfcd83b8a302626d6a067412566c96dbaa7b5c3042ed206001af4"
     },
     "docs/development/oidc-login.md": {
       "authority": "mixed",
@@ -123476,8 +123510,8 @@
       "readiness": 23,
       "requirements": 46
     },
-    "documents": 649,
-    "frozen_structural_units": 738117,
+    "documents": 650,
+    "frozen_structural_units": 738149,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -123500,7 +123534,7 @@
       "historical-planning-projection": 1,
       "historical-preview-validation": 2,
       "historical-provenance-index": 1,
-      "implementation-operations-evidence": 155,
+      "implementation-operations-evidence": 156,
       "machine-contract": 22,
       "mixed-provider-profile": 1,
       "navigation": 2,
@@ -123515,8 +123549,8 @@
       "synthetic-contract-fixtures": 27,
       "system-architecture": 1
     },
-    "unit_routed_documents": 188,
-    "unit_routed_structural_units": 119667,
+    "unit_routed_documents": 189,
+    "unit_routed_structural_units": 119689,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -368023,7 +368057,7 @@
             "Q-PROJECT-ISOLATION"
           ],
           "packages": [],
-          "rationale": "Provider/core-role qualification, enrollment, credential access, activation and whole ADM-26/TEN-09 acceptance remain open.",
+          "rationale": "Provider/core-role qualification, enrollment, credential access, activation and whole ADM-26/TEN-09 acceptance remain open. The separate native-profile owner has independent current-revision/lifecycle joins and matched local Q5 source/installed evidence within its documented fixture and delayed-audit limits.",
           "requirements": [
             "REQ-001",
             "REQ-018",
@@ -368032,7 +368066,7 @@
           "selector": "#validation-and-remaining-work/block-3"
         }
       ],
-      "source_sha256": "f0ff2a265adb33f43e30f4d818a4ec924f73f6aada414453e8652ddd08618cb9"
+      "source_sha256": "51e47bc0c10a68bec70557169c8b6859fe49120e426322c3fcae3ef5b7cc4e3b"
     },
     "docs/development/controlled-model-qualification.md": {
       "routes": [
@@ -368461,9 +368495,38 @@
             "REQ-034"
           ],
           "selector": "#connection-reservation-metadata/block-7"
+        },
+        {
+          "checks": [
+            "W-02-C5",
+            "W-06-C11"
+          ],
+          "criteria": [
+            "ADM-26",
+            "TEN-09"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": "unit-b19ef1e4b3b25135",
+          "gates": [
+            "Q-ADMIN-CONNECTIONS",
+            "Q-PROJECT-ISOLATION"
+          ],
+          "packages": [],
+          "rationale": "Current enabled native revision and whole signed Create join the inert reservation under both lifecycle fences; captured identity is not signed approval. Local Q5 evidence passes within the documented audit and fixture limits; provider and whole-slice qualification remain open.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#connection-reservation-metadata/block-8"
         }
       ],
-      "source_sha256": "814e71f98e087b08842f8bb2acc83f635d745ff30b16c537ff29763cd450de02"
+      "source_sha256": "f416c14424194adb2d80571f02d744f9372521d8f36804a58a63dab9a72d6914"
     },
     "docs/development/current-configuration-intent.md": {
       "routes": [
@@ -386500,6 +386563,546 @@
       ],
       "source_sha256": "1d2b2ea9ce4407f00bee744805bd96b485a674f4858970416538dc8e86e340ed"
     },
+    "docs/development/native-connection-review-correspondence.md": {
+      "routes": [
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Section heading; material paragraphs are routed separately.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#private-native-connection-review-correspondence/block-1"
+        },
+        {
+          "checks": [
+            "W-02-C5",
+            "W-06-C11"
+          ],
+          "criteria": [
+            "ADM-26",
+            "TEN-09"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": "unit-b19ef1e4b3b25135",
+          "gates": [
+            "Q-ADMIN-CONNECTIONS",
+            "Q-PROJECT-ISOLATION"
+          ],
+          "packages": [],
+          "rationale": "Private original-owned correspondence observes one current native revision and inert reservation without persistent effects; scoped local qualification is recorded below, while provider and whole-slice qualification remain open.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#private-native-connection-review-correspondence/block-2"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Section heading; material paragraphs are routed separately.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#inputs-and-current-authority/block-1"
+        },
+        {
+          "checks": [
+            "W-02-C5",
+            "W-06-C11"
+          ],
+          "criteria": [
+            "ADM-26",
+            "TEN-09"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": "unit-b19ef1e4b3b25135",
+          "gates": [
+            "Q-ADMIN-CONNECTIONS",
+            "Q-PROJECT-ISOLATION"
+          ],
+          "packages": [],
+          "rationale": "Whole closed command bytes and explicit IDs join original deployment/environment custody under both current management grants.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#inputs-and-current-authority/block-2"
+        },
+        {
+          "checks": [
+            "W-02-C5",
+            "W-06-C11"
+          ],
+          "criteria": [
+            "ADM-26",
+            "TEN-09"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": "unit-b19ef1e4b3b25135",
+          "gates": [
+            "Q-ADMIN-CONNECTIONS",
+            "Q-PROJECT-ISOLATION"
+          ],
+          "packages": [],
+          "rationale": "Desired/native/reservation lock order, bounded originals, fresh lifecycle fences and post-wait/final admission bound current observation without new authority.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#inputs-and-current-authority/block-3"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Section heading; material paragraphs are routed separately.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#exact-content-and-declaration-joins/block-1"
+        },
+        {
+          "checks": [
+            "W-02-C5",
+            "W-06-C11"
+          ],
+          "criteria": [
+            "ADM-26",
+            "TEN-09"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": "unit-b19ef1e4b3b25135",
+          "gates": [
+            "Q-ADMIN-CONNECTIONS",
+            "Q-PROJECT-ISOLATION"
+          ],
+          "packages": [],
+          "rationale": "Whole canonical Create, exact scoped native identity/revision/digest and nullable reviewed connection are matched; changed or disabled current heads refuse.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#exact-content-and-declaration-joins/block-2"
+        },
+        {
+          "checks": [
+            "W-02-C5",
+            "W-06-C11"
+          ],
+          "criteria": [
+            "ADM-26",
+            "TEN-09"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": "unit-b19ef1e4b3b25135",
+          "gates": [
+            "Q-ADMIN-CONNECTIONS",
+            "Q-PROJECT-ISOLATION"
+          ],
+          "packages": [],
+          "rationale": "Complete generation-one inert reservation and protected/imported originals retain independent review scopes, pins and optional prior ancestry.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#exact-content-and-declaration-joins/block-3"
+        },
+        {
+          "checks": [
+            "W-02-C5",
+            "W-06-C11"
+          ],
+          "criteria": [
+            "ADM-26",
+            "TEN-09"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": "unit-b19ef1e4b3b25135",
+          "gates": [
+            "Q-ADMIN-CONNECTIONS",
+            "Q-PROJECT-ISOLATION"
+          ],
+          "packages": [],
+          "rationale": "Four native targets join signed authentication and destination declarations; SSH and anonymous transport constraints grant no adapter or provider capabilities.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#exact-content-and-declaration-joins/block-4"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Section heading; material paragraphs are routed separately.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#captured-identity-integrity/block-1"
+        },
+        {
+          "checks": [
+            "W-02-C5",
+            "W-06-C11"
+          ],
+          "criteria": [
+            "ADM-26",
+            "TEN-09"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": "unit-b19ef1e4b3b25135",
+          "gates": [
+            "Q-ADMIN-CONNECTIONS",
+            "Q-PROJECT-ISOLATION"
+          ],
+          "packages": [],
+          "rationale": "Reservation identity integrity is separate from signed native approval; no identity binding is fabricated.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#captured-identity-integrity/block-2"
+        },
+        {
+          "checks": [
+            "W-02-C5",
+            "W-06-C11"
+          ],
+          "criteria": [
+            "ADM-26",
+            "TEN-09"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": "unit-b19ef1e4b3b25135",
+          "gates": [
+            "Q-ADMIN-CONNECTIONS",
+            "Q-PROJECT-ISOLATION"
+          ],
+          "packages": [],
+          "rationale": "Anonymous null identity and authenticated scoped immutable unverified tuples use the identity owner intent/digest validation without provider-ownership proof.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#captured-identity-integrity/block-3"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Section heading; material paragraphs are routed separately.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#result-and-verification-boundary/block-1"
+        },
+        {
+          "checks": [
+            "W-02-C5",
+            "W-06-C11"
+          ],
+          "criteria": [
+            "ADM-26",
+            "TEN-09"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": "unit-b19ef1e4b3b25135",
+          "gates": [
+            "Q-ADMIN-CONNECTIONS",
+            "Q-PROJECT-ISOLATION"
+          ],
+          "packages": [],
+          "rationale": "Bounded frozen redacted nonserializable metadata excludes protected content and fixes runtime qualification false.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#result-and-verification-boundary/block-2"
+        },
+        {
+          "checks": [
+            "W-02-C5",
+            "W-06-C11"
+          ],
+          "criteria": [
+            "ADM-26",
+            "TEN-09"
+          ],
+          "disposition": "future-work",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": "unit-b19ef1e4b3b25135",
+          "gates": [
+            "Q-ADMIN-CONNECTIONS",
+            "Q-PROJECT-ISOLATION"
+          ],
+          "packages": [],
+          "rationale": "Later enrollment must repeat current checks inside its own committing transaction; this observation grants no continuing eligibility.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#result-and-verification-boundary/block-3"
+        },
+        {
+          "checks": [
+            "W-02-C5",
+            "W-06-C11"
+          ],
+          "criteria": [
+            "ADM-26",
+            "TEN-09"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": "unit-b19ef1e4b3b25135",
+          "gates": [
+            "Q-ADMIN-CONNECTIONS",
+            "Q-PROJECT-ISOLATION"
+          ],
+          "packages": [],
+          "rationale": "Local source and ordinary-installed Q5 evidence covers 912 cases per mode with exact cases, phases and product-package bindings; audit timing limits remain explicit, and hosted-provider and whole-slice qualification are not established.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#result-and-verification-boundary/block-4"
+        },
+        {
+          "checks": [
+            "W-02-C5",
+            "W-06-C11"
+          ],
+          "criteria": [
+            "ADM-26",
+            "TEN-09"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": "unit-b19ef1e4b3b25135",
+          "gates": [
+            "Q-ADMIN-CONNECTIONS",
+            "Q-PROJECT-ISOLATION"
+          ],
+          "packages": [],
+          "rationale": "Git HTTPS original paths, controlled ordering and shortened expiry retain their fixture limits; other target kinds, natural lifetime, provider authority and uncontrolled timing are not qualified.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#result-and-verification-boundary/block-5"
+        },
+        {
+          "checks": [
+            "W-02-C5",
+            "W-06-C11"
+          ],
+          "criteria": [
+            "ADM-26",
+            "TEN-09"
+          ],
+          "disposition": "historical-evidence",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": "unit-b19ef1e4b3b25135",
+          "gates": [
+            "Q-ADMIN-CONNECTIONS",
+            "Q-PROJECT-ISOLATION"
+          ],
+          "packages": [],
+          "rationale": "Retains Q1-Q4 failures, unknown historical causes and separate diagnostics; fixture-only repairs grant no product-fix or prior-trial qualification credit.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#result-and-verification-boundary/block-6"
+        },
+        {
+          "checks": [
+            "W-02-C5",
+            "W-06-C11"
+          ],
+          "criteria": [
+            "ADM-26",
+            "TEN-09"
+          ],
+          "disposition": "historical-evidence",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": "unit-b19ef1e4b3b25135",
+          "gates": [
+            "Q-ADMIN-CONNECTIONS",
+            "Q-PROJECT-ISOLATION"
+          ],
+          "packages": [],
+          "rationale": "Records the Q5 restart, unavailable original outer exits, delayed observed absence and unknown restart cleanup effect; unchanged no-replay continuation and aggregate results do not prove uninterrupted execution or a product fix.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#result-and-verification-boundary/block-7"
+        },
+        {
+          "checks": [
+            "W-02-C5",
+            "W-06-C11"
+          ],
+          "criteria": [
+            "ADM-26",
+            "TEN-09"
+          ],
+          "disposition": "future-work",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": "unit-b19ef1e4b3b25135",
+          "gates": [
+            "Q-ADMIN-CONNECTIONS",
+            "Q-PROJECT-ISOLATION"
+          ],
+          "packages": [],
+          "rationale": "Repository/resource joins, provider/core-role qualification, credential lifecycle and whole ADM-26/TEN-09 acceptance remain open.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#result-and-verification-boundary/block-8"
+        }
+      ],
+      "source_sha256": "34ad96cfc2c43827fa8aae2c9c28fa3e0c7d26dbab215e16ee5b5c50ee32f2a2"
+    },
     "docs/development/native-profile-disablement.md": {
       "routes": [
         {
@@ -387356,7 +387959,7 @@
             "REQ-015",
             "REQ-018"
           ],
-          "selector": "#verification-boundary/block-2"
+          "selector": "#verification-boundary/block-3"
         },
         {
           "checks": [
@@ -387380,7 +387983,7 @@
             "REQ-015",
             "REQ-018"
           ],
-          "selector": "#verification-boundary/block-3"
+          "selector": "#verification-boundary/block-4"
         },
         {
           "checks": [],
@@ -387550,9 +388153,38 @@
             "REQ-012"
           ],
           "selector": "#review-compilation-and-signed-declarations/block-2"
+        },
+        {
+          "checks": [
+            "W-02-C5",
+            "W-06-C11"
+          ],
+          "criteria": [
+            "ADM-26",
+            "TEN-09"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-001",
+            "FEAT-018",
+            "FEAT-034"
+          ],
+          "gap": "unit-b19ef1e4b3b25135",
+          "gates": [
+            "Q-ADMIN-CONNECTIONS",
+            "Q-PROJECT-ISOLATION"
+          ],
+          "packages": [],
+          "rationale": "Current native correspondence distinguishes enabled head/fresh lifecycle eligibility from historical compilation. Local source and ordinary-installed Q5 evidence passes within the documented limits; provider qualification and whole-slice acceptance remain open.",
+          "requirements": [
+            "REQ-001",
+            "REQ-018",
+            "REQ-034"
+          ],
+          "selector": "#verification-boundary/block-2"
         }
       ],
-      "source_sha256": "40cf79a3c04e58b2b9f934bb5779c3113691b6bf44d061ac8867e133d21a41a5"
+      "source_sha256": "47dc11d8ed822e439984b28e80d664b30329f4c4300d44140ebfc4bd908ea548"
     },
     "docs/development/project-configuration-evidence.md": {
       "routes": [

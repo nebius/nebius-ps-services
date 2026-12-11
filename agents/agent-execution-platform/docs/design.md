@@ -97,7 +97,7 @@ definitions and identified source-interpretation conflicts remain visible;
 this tooling evidence does not advance any product feature or phase acceptance.
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-001 reqs=REQ-001 status=ready delivery=unassessed priority=P0 version=17 -->
+<!-- FEATURE: FEAT-001 reqs=REQ-001 status=ready delivery=unassessed priority=P0 version=19 -->
 ### FEAT-001: Administrator capabilities and connections
 
 #### Requirements Covered
@@ -585,6 +585,89 @@ a product fix nor trial relabeling. Controlled arrivals establish scheduled orde
 uncontrolled timing or deadline performance.
 ADM-26, TEN-09, Q-ADMIN-CONNECTIONS and whole-slice acceptance remain open. REQ-034 project isolation and REQ-018 credential boundaries
 continue to apply.
+
+#### Current native-profile review correspondence — selected contract
+
+Extend private original-owned correspondence to the four native target kinds.
+Resolve an explicit native profile and connection reservation against the exact
+currently imported signed project review. The complete canonical
+NativeIntegrationProfileCreate bytes, current immutable native revision and exact
+native_resource_reviews declaration must agree on scope, profile, revision and
+digest. A reviewed null connection reference supports the existing draft-before-
+enrollment flow; a nonnull reference must equal the selected reservation.
+The caller profile ID, reservation profile ID, current revision and signed resource
+ID remain exact even for the null-reference flow.
+
+Require current integration and credential management grants, unchanged original
+database/schema/lineage custody and Read Committed isolation. Acquire the desired
+head lock, native head share lock and reservation share lock in that order. Reject
+changed native revisions and read fresh disablement/disconnect fences after both
+resource locks. Recheck authority and local expiry after waits and before commit;
+perform equal activity-free final admission after the transaction. Preserve the
+existing cancellation owner and fixed redacted errors.
+
+Match signed authentication target, profile and allowed destination with the native
+Create endpoint and declared service binding. SSH requires the existing Git/key/
+host-fingerprint contract. Anonymous connections use HTTPS. Validate reservation-
+captured identity pins and canonical intent separately: native Create has no signed
+identity binding, and this comparison cannot approve a provider subject or grants.
+The private bounded nonserializable result reports exact native revision/digest,
+reviewed nullable connection and reservation-captured identity integrity, always
+with qualified_for_runtime false.
+
+The contribution changes no public route, database schema, enrollment, credentials,
+provider operation, activation or adapter capability ceiling. Genuine HTTP draft,
+reservation and revision producers plus the existing native compiler, signer,
+project evidence owner and desired importer must supply original-path tests.
+Source and ordinary-installed proof must cover current/disabled/revised heads,
+null references, exact signed bytes, identity integrity, grant loss, real waits,
+disconnect ordering, final admission, cancellation and unchanged persistent state.
+Matched local source and ordinary-installed proof passes 912 cases per mode:
+862 unit, three authenticated backend and 47 original installation/import cases,
+including 38 native original scenarios and ten new fixture unit regressions.
+Ordered cases and phases, frozen
+product/test inputs, product package bytes and dependency versions match.
+Third-party dependency file bytes are not captured. Independent audits record
+observed resource and temporary secret-file absence. The delayed-audit limits
+below constrain cleanup attribution.
+
+Original-path native scenarios use controlled Git HTTPS declarations and genuine
+profile/reservation/revision producers. Other native target kinds and SSH have
+pure validation coverage, not original-path or provider qualification. Controlled
+arrival barriers establish scheduled ordering; shortened expiry and explicit
+authorization/storage faults retain their fixture limits. No uncontrolled timing,
+deadline performance, full receipt lifetime or hosted-provider/core-role proof is
+claimed. See the [native correspondence guide](development/native-connection-review-correspondence.md)
+for the evidence boundary.
+Q1's source import-ordering failure and passing cleanup remain retained; D1 is
+diagnostic only. The fixture lifetime repair moved genuine compilation into the
+initial-import owner without changing product deadlines or product bytes.
+The original sequential exit cause remains unknown. Q2 then failed both source
+native disconnect-ordering calls at inherited-header access in the test adapter;
+its passing cleanup is separate evidence. The adapter-only repair preserves the
+bound header method and explicitly delegates client, base and session values.
+Q3 later failed its source native-wait resource audit after passing runtime
+cases; one recorded numeric port remained unresolved and its historical cause
+is unknown. Two pin-cohort audits completed after a daemon restart and prove
+delayed absence only; the installed pin runtime's native exit observation was
+lost. D2 is separate same-socket audit diagnostic evidence, with no qualification
+or historical-cause credit. Q4 later failed source ordering and installed
+successor/import-first scenarios. The source failures reached fixed owner expiry;
+the historical installed witness failure remains unexplained. D3 through D7 are
+diagnostics only. The paired fixture now serializes both genuine original custody
+admissions before releasing unchanged configuration-owner constructors. Both
+product contexts exit before strict cleanup checks, with failure/cancellation
+regressions. Product deadlines, entries and assertions remain unchanged. Q5
+verifies 912 cases per mode across 18 paired cohorts using freshly rebuilt
+ordinary artifacts installed into the existing test environment. During Q5,
+a daemon restart preceded completion of the source pins-02 report. Original
+outer process exits were unavailable, and the first audit for that cohort was
+delayed: it proves absence when observed and cannot exclude a restart effect
+on cleanup. Continuation reused completed evidence without replay and preserved
+frozen inputs, selection, assertions and deadlines. No earlier trial
+contributes qualification credit. Fixture repairs are not product fixes and do
+not establish the historical witness cause.
+ADM-26, TEN-09, Q-ADMIN-CONNECTIONS and original whole-slice acceptance remain open.
 
 <!-- /FEATURE: FEAT-001 -->
 

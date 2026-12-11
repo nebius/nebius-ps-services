@@ -428,6 +428,36 @@ class _ConfigurationDatabase:
 
         return await self._invoke(operation)
 
+    async def observe_current_native_profile_review(
+        self,
+        *,
+        domain,
+        request,
+        tenant_id,
+        application_project_id,
+        integration_profile_id,
+        connection_id,
+        raw_native_profile_create,
+        raw_connection_enrollment,
+    ):
+        """Observe current native correspondence without enrolling the reservation."""
+        from ai_support.native_profiles.current_connection_review import _observe
+
+        async def operation():
+            return await _observe(
+                self,
+                domain=domain,
+                request=request,
+                tenant_id=tenant_id,
+                application_project_id=application_project_id,
+                integration_profile_id=integration_profile_id,
+                connection_id=connection_id,
+                raw_native_profile_create=raw_native_profile_create,
+                raw_connection_enrollment=raw_connection_enrollment,
+            )
+
+        return await self._invoke(operation)
+
     async def import_configuration(
         self,
         *,

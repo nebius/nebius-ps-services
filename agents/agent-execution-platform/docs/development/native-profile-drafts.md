@@ -127,6 +127,17 @@ private row values. These checks do not establish provider qualification.
 
 ## Verification boundary
 
+The [private current correspondence owner](native-connection-review-correspondence.md)
+joins the enabled current profile revision, one inert reservation and protected
+signed review. It retains native-head and reservation locks through the original
+transaction and checks fresh disablement/disconnection fences. Unlike historical
+revision compilation, this observation refuses a changed or disabled current
+head. Signed authentication/destination declarations and captured identity
+integrity remain distinct from provider qualification. Matched local source and
+ordinary-installed checks pass. Native original scenarios exercise Git over HTTPS
+with controlled providers; other native target kinds and SSH have pure coverage.
+These checks grant no enrollment, provider/core-role or whole-slice qualification.
+
 Focused unit tests cover declaration and digest semantics, independent connection
 joins, strict numeric/string input and expiry after a head wait. Native tests use
 the existing owned HTTPS/PostgreSQL fixture for product create/reserve/revise,
