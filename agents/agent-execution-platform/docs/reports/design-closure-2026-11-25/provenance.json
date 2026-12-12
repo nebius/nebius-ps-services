@@ -98,7 +98,7 @@
     },
     {
       "active": "contracts/delivery-map.json",
-      "active_sha256": "2c99dc9888326b5bfe21f64971b225058e89d0ac24d4f0c7663e4826cd563811",
+      "active_sha256": "c45733e92714b9888d80ab71aafc3ae8a0c4801d3393a8cffd4cc846a0bc5194",
       "origin": "Current delivery accounting and validation; historical planning and runtime acceptance remain distinct."
     },
     {
@@ -110,8 +110,8 @@
   "archive_revision": "3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2",
   "base_edition": "1.41",
   "canonical_pair": {
-    "docs/design.md": "72502a471c0c3a10e6950abc3d07053156a4ee2c220a0d532ad7714fbd2d1cbb",
-    "docs/requirements.md": "4f69f3a3dca3b2d846ea4d38bb8c1dd559de6afed5dc85e0edf2b9ae03bc5f63"
+    "docs/design.md": "1cfa724cd079f4c04ab1cd44d79445fb64679221e7c9bc5aa281e71512e85147",
+    "docs/requirements.md": "8bc8c8360f26ce3a4769931cdb67560b61f8478561f4c99a97ff9e015850601e"
   },
   "files": [
     {
@@ -128,7 +128,7 @@
     },
     {
       "active": "contracts/protocols.json",
-      "active_sha256": "037096380f520049525f8b10be57b61618c837ad94dc6fe0c33984f66c757603",
+      "active_sha256": "d60b7cbdb95d4a29b2aad17e8948913ffb1c3b61279fca840f3c70d71abef8eb",
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/protocols.json",
       "source_sha256": "240e0522ea715eb52384a74982dd2efafa469dac5ed7c44432a9db990d301643"
     },
@@ -266,7 +266,7 @@
     },
     {
       "active": "contracts/openapi.json",
-      "active_sha256": "fffcf268205dbd52396a87c195467628988d712c4795ff0ebb490827e9e266e2",
+      "active_sha256": "01dfacf07ef7d239f03b952e819c448a1aab33740e1ba4e7ff9af947581af309",
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/openapi.json",
       "source_sha256": "36f47ca5bee3f413c2d724f1459c95f9e27a77eb36029716e307662175a2a476"
     },
@@ -404,7 +404,7 @@
     },
     {
       "active": "contracts/behavior/agent-resource-management.md",
-      "active_sha256": "663f1fba39a4b06ab7da2edcfff03617d543169b3882a934e2907daa1f263119",
+      "active_sha256": "65836f67d9d60a1c6e802fdffa36f23430c4ff06630b8756c2a12c9deb98b6e3",
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/agent-resource-management.md",
       "source_sha256": "56cd74107a16f6c94b42fa053d02789dd2f7a4510249a7ef1b6932cf335d6b51"
     },
@@ -716,7 +716,7 @@
     },
     {
       "active": "contracts/schemas/domain.schema.json",
-      "active_sha256": "06564d6ceac97cdd4f65ad91f81e94cfcb8974f78884c5c1e91f1d376fc35dc4",
+      "active_sha256": "d7cab37278e3eb29d0d5f6d0ca341c741c367336f4f6610f652b94181ce52473",
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/domain.schema.json",
       "source_sha256": "6f191d54137dbf830847f32504e93b8f5f7899993c35f270c4508cb1d1e15c81"
     },
@@ -764,7 +764,7 @@
     },
     {
       "active": "contracts/fixtures/domain.json",
-      "active_sha256": "0e596930db4ce86b67f0a3f8d30f86194176ed3cb36192558391b71d1a742cd2",
+      "active_sha256": "dd6552bd8da93d4e45f0ae972f8ae803e62a3c349cf54ac280ae07990ac8ca9d",
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/domain.json",
       "source_sha256": "0f73515cdff4177354546af9fb1f65d22dbc9836da5570571e13ffb90ebe04b2"
     },
@@ -830,7 +830,7 @@
     },
     {
       "active": "contracts/fixtures/resources.json",
-      "active_sha256": "871f3341d82bedc6f21af580fd6e8707409d6d6def613cb42eec2d8e04f839d9",
+      "active_sha256": "66ff3e69e183ffa5802704ac7ca347179b5e7c6d38878f71c6149d2b6dc6f64b",
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/fixtures/resources.json",
       "source_sha256": "871f3341d82bedc6f21af580fd6e8707409d6d6def613cb42eec2d8e04f839d9"
     },
@@ -1498,7 +1498,7 @@
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/fixture-registry.json",
-        "sha256": "1f30d6da003249d43937893bff8fe34678300735d1311815637acd6c038b5ced"
+        "sha256": "7bb97313a30789613c83f066b53296c9b094618f5fa102714920b53becb4ff26"
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/predicates/__init__.py",
@@ -1582,7 +1582,7 @@
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/predicates/resource_validation.py",
-        "sha256": "a3eeaec651a6326546808257ac6edd9af020af6f521368e18455e2a2e2937416"
+        "sha256": "aa938e56cfcb8642267c47c2b2339998403a24a899cf2772b834bf2a2e02ed34"
       },
       {
         "project_relative": "tools/design-validation/src/aep_design_validation/predicates/runtime_validation.py",

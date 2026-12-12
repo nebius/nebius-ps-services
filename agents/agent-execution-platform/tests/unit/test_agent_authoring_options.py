@@ -228,3 +228,30 @@ def test_invalid_startup_profiles_fail_before_runtime_setup(profile, case):
         load(profile)
     with pytest.raises(ValueError, match=refusal):
         create_app(settings, cancel_event=threading.Event())
+
+
+@pytest.mark.parametrize("change", ["recovery", "qualification"])
+def test_recovery_declarations_bind_source_identity_without_expanding_options(profile, change):
+    profile["spec"]["public_origin"] = "https://aep.example.invalid"
+    first = scoped(load(profile))
+    policy = profile["spec"]["resource_management"]
+    if change == "recovery":
+        policy["workload_profiles"][0]["recovery"]["metric_rules"][2]["threshold"] += 1
+    else:
+        policy["platform_qualification"]["bound_methods"][0]["measurement_error"] += 1
+        policy["platform_profile_digest"] = digest(policy["platform_qualification"])
+    second = scoped(load(profile))
+    assert second["resource_profiles"] == first["resource_profiles"]
+    assert second["budget_profiles"] == first["budget_profiles"]
+    assert second["deployment_profile_sha256"] != first["deployment_profile_sha256"]
+    assert second["projection_sha256"] != first["projection_sha256"]
+    assert second["qualified_for_runtime"] is False
+
+
+def test_unselected_recovery_rule_refuses_startup_options(profile):
+    profile["spec"]["public_origin"] = "https://aep.example.invalid"
+    profile["spec"]["resource_management"]["workload_profiles"][1]["recovery"][
+        "required_pressure_conditions"
+    ] = ["foreign"]
+    with pytest.raises(ValueError, match="^resource_policy_schema$"):
+        load(profile)

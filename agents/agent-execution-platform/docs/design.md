@@ -860,7 +860,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-003 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-004 reqs=REQ-004 status=ready delivery=unassessed priority=P0 version=13 -->
+<!-- FEATURE: FEAT-004 reqs=REQ-004 status=ready delivery=unassessed priority=P0 version=20 -->
 ### FEAT-004: Agent resource management and self-monitoring
 
 #### Requirements Covered
@@ -1287,6 +1287,340 @@ Prioritize direct-SQL counter/limit bypasses, concurrent final-capacity acquisit
 all-or-nothing vectors, child conservation, exact replay, unknown retention,
 control-reserve exclusion and release-evidence reuse. No capacity, throughput,
 controller safety or complete runtime acceptance follows from these kernel tests.
+
+#### Explicit policy and continuous recovery contract
+
+Use ResourceManagementPolicy schema version 2 only. Require an inline
+PlatformQualification version 1 and each workload profile's closed recovery rules;
+retain original signed version-1 evidence without reinterpretation or fallback.
+The [resource contract](contracts/behavior/agent-resource-management.md#explicit-policy-and-continuous-recovery)
+owns exact public fields, private correspondence records, bounds and failures.
+
+Use one product semantic reducer for the canonical byte compiler and the existing
+schema-valid configuration consumer. Keep their existing authentication/schema
+owners and complete field retention. The explicit measured reserve has no universal
+100-MiB minimum; percentage boundaries use ceiling with strictly ordered rounded
+recovery, warning, shedding and reserve-clipped drainage. The independent design
+predicate implements these equations without importing product logic.
+
+Required observation proof arrays retain exact original source/sequence/batch and
+first-receive custody. Registered qualified methods supply complete extrema,
+conservative all-contender growth or complete pressure history; endpoint samples,
+safe averages and signatures alone never establish coverage. Qualified clock
+correlation narrows intervals. Recovery intersects all required continuously safe
+metric and condition windows, preserving every reservation and earliest stop.
+
+Private coverage/recovery candidates remain immutable and unqualified. C-20 owns
+registration authentication, current service/Run/lease authority, retained original
+receipts, controller fencing, CAS/history and final dispatch rechecks. A lost lease,
+committed stop or suspended execution cannot return to same-epoch work. New-epoch
+candidacy lists fresh initiating-user resume and reconstruction as unperformed duties.
+Clock restart without conservative deadline translation requires stop/reconciliation.
+
+Initial independent preparation separates the product compiler/configuration owner,
+the independent predicate/fixtures owner, and the coverage/observation correspondence
+owner. Recovery evaluation follows accepted compiler and coverage interfaces; custody
+storage follows its exact closed participant contract. Remaining private storage
+and real producer closures are explicit in the behavior guide and do not become
+fabricated adapters. The selected [pure coverage interface](contracts/behavior/agent-resource-management.md#pure-coverage-correspondence-interface)
+uses exact CoverageRegistration, CoverageMethodReceipt, CoverageQualification,
+CoverageIngestionInput, CoverageReceiveCustody and RecoveryCoverageCandidate records.
+It reuses original observation types and shared recovery key/registration/interval
+classes. Each original ingestion entry requires its actual first accepted new
+ObservationBatchCandidate or explicit None; current envelope custody likewise
+permits explicit None. The original owner atomically retains the first result,
+envelope, allocated receipt and receive pins. Its replay groups and new deltas
+partition observations exactly, preserving older receipts inside mixed batches
+even when later exact replay returns only the mixed batch's receipt. Compare
+full envelope digests against current/first candidates; replay receipts have no
+full-envelope digest. No reconstructed first result establishes provenance.
+
+Retain 64 original batches, 1-MiB envelopes, a 4-MiB aggregate including repeated
+candidate byte fields, and at most 256 correlations. The complete fingerprint
+includes all named fields, canonical bytes, retained first results and explicit
+nulls, excluding only cancellation control state. Validity uses the controller
+receive clock, bounded signed clock error and conservative transport lag from
+each observation's original receipt. Exact comparisons do not overflow timestamp
+coordinates; comparison intermediates remain exact integers. No later receipt
+refreshes old coverage.
+
+Missing custody, a current unknown disposition or unsupported qualification
+produces wholly empty interval tuples. When current or its first result is
+missing, available current replay groups identify retained entries for validation
+only; they cannot supply the missing partition or coverage. All supplied
+contradictions, unused entries and cancellation remain observable before a gap
+return. Preserve original receipt/proof associations, bounded partitions and
+all-field fingerprints with exact replay, pruning, null-custody and arithmetic
+boundary controls. All results remain unqualified. Publication and exact
+observation pins precede preparation; no authentic clock, platform producer or
+durable receipt is created.
+
+Version 16 makes the selected C3 interpretation explicit. Recovery metric keys
+equal the complete original registered source/incarnation/kind/scope/UID and
+allowed-metric expansion; required_keys remains the separate point-observation
+completeness subset. Each signal slot has the exact declared scope, metric and
+unit. Method receipts cover exactly the distinct methods referenced by all
+registered metric and condition keys, even when this batch supplies no proof
+for a method. Missing, extra or duplicate receipts refuse; all are fingerprinted.
+Fully validate and fingerprint unreferenced signed slots and methods too.
+
+Mandatory conditions cover exactly the registered UID set for the selected scope
+and coverage role, and each supplied condition key binds an actual source row.
+Multiple metric sources at one UID do not demand a condition from each source:
+one or more distinct valid source assignments per required UID are allowed,
+and every supplied assignment remains required evidence. Reject duplicate full
+keys. Original topology owners still prove the roster complete.
+
+Complete-extrema claims are already conservative qualified bounds, without a
+second measurement_error adjustment. Growth checks compute the exact bound and
+preserve a stronger conservative claim; a negative computed available-capacity
+bound contradicts any nonnegative lower-bound claim and refuses without clipping.
+Present endpoints obey the claimed upper/lower bound and finite limit, but
+cannot prove continuity. A clear pressure condition requires complete proof and
+present, ordered, unchanged counters; invalid clear evidence refuses rather than
+becoming unknown.
+
+After validating every supplied declaration, identity, receipt and proof,
+structurally valid unusable method/source combinations yield wholly empty
+coverage: growth for CPU/latency, condition-history for metrics, other methods
+for conditions and workspace-advisory recovery. Missing/malformed joins or later
+contradictions still refuse before a gap. In particular, schema-valid
+memory_bytes with volume scope is unsupported metric/scope identity and refuses
+resource_coverage_identity; valid volume storage/condition controls use
+storage_bytes. This does not weaken signed policy or registration qualification.
+
+Canonical key order compares UTF-8 canonical_json bytes of the full named-field
+projection, independent of dataclass field declaration order. Registration tuples
+must already be ordered and unique. Output intervals sort by full key, then by
+numeric original sequence, so 2 precedes 10; never deduplicate tied evidence.
+Fingerprints retain original supplied tuple order. A fallback batch receipt
+validates available evidence only: it cannot replace an older observation's
+original receive/lag clock. Only an actual retained first candidate marking that
+observation new supplies its original pins; missing provenance leaves a gap.
+
+C3 source preparation implements this correspondence with unchanged original
+observation classes and immutable unqualified results. The initial combined
+coverage/observation selection passed 265 tests. Review found one P2 in shared
+private key projection/order: tuple-membership type comparison could invoke
+foreign metaclass equality. Existing C3 entrypoint exact-identity guards already
+protected its call path; this was not a demonstrated entrypoint bypass. Two
+added direct helper controls each reproduced two equality callbacks against
+the retained original. Exact type-identity repair passed the current 267-test
+selection with zero callbacks in those controls. The runs overlap and are not
+additive. Independent static rereview reported zero remaining findings and
+44 stable review pins. The exact C3 source component and its current documentation
+are accepted locally after alignment; runtime qualification remains open.
+
+The declared feature remains ready with delivery unassessed. This focused source
+evidence grants no C1 compiler/configuration acceptance, C4 recovery evaluation,
+persistence, actual C-20 owner, installation or runtime qualification. Original
+producer, clock, authority and durable-custody qualification remain open.
+
+Validate reserve equality/one-byte shortfall, below-100-MiB synthetic inputs,
+nondivisible and collapsed rounded boundaries through every actual consumer.
+Retain existing negative fixtures. Separately test full-scope proof, contradictory
+history, original replay age, one-winner CAS, lock-wait fence changes and unchanged
+stop deadlines. Original-owner runtime trials must observe real pressure, independent
+containment and current resume/dispatch boundaries without pre-satisfying them.
+
+#### Current policy compiler and configuration evidence — C1
+
+The schema-version-2 product compiler now uses one semantic reducer with the
+existing configuration consumer. It retains complete immutable policy, profile,
+inline qualification and typed recovery data, canonical policy/profile digests,
+all timing and reserve fields, and a fingerprint over the complete selected
+contract. The byte entry validates original canonical policy/schema bytes;
+schema-valid consumers retain their original schema and authentication owners.
+Resource and budget indexes retain their existing return shape and denial order.
+Compilation always returns `qualified_for_runtime=false`; declarations and
+content hashes do not authenticate a platform or establish capacity.
+
+The retained focused run passed 448 pure cases across policy compilation, agent
+configuration, profile selection, startup authoring options and configuration
+source processing. It includes all 15 policy-changing cases from the accepted
+independent C2 predicate/fixture set, with separate arithmetic expectations,
+selected/unselected-profile refusals, complete field retention, immutable
+snapshots and fingerprint sensitivity. Independent source/security review and
+scoped alignment of the eight changed source/test files found no confirmed
+material findings. These are source-component results; C2 remains independent
+source proof, not runtime qualification.
+
+Nine current signed-assembly cases are authored and statically checked only:
+seven arithmetic cases and selected/unselected recovery-reference refusals.
+They have not been collected or executed, and no signing, installed-consumer or
+native configuration-composition result is inferred from the 448 pure passes.
+Original signed version-1 evidence remains unchanged.
+
+The exact C1 source component and its current schema/protocol/fixture
+documentation composition are accepted locally. C3 coverage source is accepted
+separately. Native configuration integration, original producer
+and controller authority, and runtime pressure/containment qualification remain
+separate gates. This evidence does not close REQ-004, RM-01–RM-12, W-04 or a full
+slice; design remains ready with delivery unassessed.
+
+#### Selected complete pure recovery contract — C4
+
+The [pure recovery correspondence API](contracts/behavior/agent-resource-management.md#pure-recovery-correspondence-api)
+now closes the exact private field/nullability tables, enums, finite bounds,
+ordered diagnostics and every-field fingerprints. It imports the accepted C1
+compiler and C3 coverage records without moving their ownership or changing
+their public schema. The implemented source and focused-test evidence are
+recorded below.
+
+Never-observed windows have jointly nullable last-evidence metadata; accepted
+heads and effective limits survive resets. Preserve the original restriction,
+factual lease-loss history and sticky same-epoch disqualification. Complete
+interval identities govern replay, numeric sequence order and conservative
+reset cutoffs; an elapsed poll grants no coverage. Identity/receive-clock
+changes preserve the predecessor stop with no proposed state or history append.
+
+Recompile the complete supplied policy through the one arithmetic owner, validate
+all bounded inputs before reduction, and bind full original decision/reservation/
+authority/containment records. Same-clock stop comparisons retain the earlier
+complete record; no wall-clock renewal, fabricated translation or hybrid receipt
+is allowed. The selected unsafe/unknown/collecting/eligible reduction and
+same/new-epoch table retain all fixed false grant, release and runtime flags.
+Owner-action lists describe unperformed obligations.
+
+C1 and C3 acceptance supplies local source prerequisites only. The C5 store,
+current Run/lease/fence/resume owners, authenticated topology/coverage/custody
+producers, original deadline translation, CAS publication and runtime dispatch
+remain unimplemented or unqualified. REQ-004, RM-01–RM-12 and W-04 retain their
+full independent qualification obligations. Feature delivery stays unassessed.
+
+#### Pure recovery evaluator source evidence — C4
+
+The selected evaluator and focused test owner are implemented using the actual
+C1 compiler and C3 records. The final four-suite pure selector passes 640 cases,
+retaining all 626 prior cases and adding 14 physical-storage controls. Earlier
+and final runs overlap. The corrected original controls produced eight failures
+and six passes before repair; initial fixture-compaction errors are retained
+and were corrected before the product change. All 14 repaired controls pass.
+
+Cancellation admits the selected exact CPython 3.12 Event and exact two-entry
+dict layout. It checks built-in `dict.__sizeof__(state) <= 1024` before
+iteration or lookup, then exact string keys `_cond`/`_flag` and exact
+boolean flag. It uses the original `Event.is_set`, never inspects/calls the
+condition or invokes caller callbacks, and passes the same Event to C1.
+Large sparse dictionaries are refused despite two live entries. This bounds
+native representation/checkpoint scanning, not RAM or total memory allocation.
+
+The final independent static rereview reports zero material findings, verifies
+the 14 meaningful controls and preserved earlier test prefix, and attributes
+the repair solely to the cancellation guard. It does not rerun the suite.
+Suffix/reset semantics, sticky lineage, future-time checks and UTC/monotonic
+stop preservation remain unchanged; all grant/release/runtime flags stay false.
+See the [source evidence](contracts/behavior/agent-resource-management.md#pure-recovery-source-evidence)
+and exact native cancellation boundary in the owning guide.
+
+This is pure source-component evidence. It creates no current service/Run/lease
+owner, physical observation or containment, durable checkpoint/CAS, recovery
+clearance, resume or runtime grant. Earlier C1/C3 evidence and their limits remain
+unchanged. C5 successor planning stays with its separate composition owner.
+REQ-004, RM-01–RM-12, W-04 and full-feature delivery remain unaccepted;
+FEAT-004 stays ready with delivery unassessed.
+
+#### Selected durable resource custody contract — C5
+
+The [C-20 retained-state contract](contracts/behavior/agent-resource-management.md#c-20-retained-state-cas-and-stop-deadlines)
+now selects complete owner-only storage preparation: twelve exact private records,
+closed original-byte request envelopes, seven transaction-participant APIs and
+ten application-database tables. RegistrationReceipt and DurableRecoveryReceipt
+retain their existing fields; DurableIngestionReceipt wraps the unchanged public
+observation receipt. All original proofs, first candidates, per-observation
+receive custody and full retained recovery inputs remain exact canonical bytea.
+
+SourceAssignment identity and canonical order use the complete
+`(source_id, source_incarnation, scope, scope_uid)` tuple, preserving supported
+multiple scope/UID assignments for one source/incarnation. SourceHeadRevision
+retains its pair identity/order; SQL source-head keys, locks and all existing
+source limits remain unchanged. Duplicate full assignment keys and wrong
+full-key order refuse with the existing `resource_control_identity` diagnostic.
+Hashes compare content and never authenticate an issuer.
+
+Require an existing transaction, actual application table-owner current_user and
+exact full-Binding scope. FORCE RLS and revoke PUBLIC without runtime grants,
+new roles, API, worker or scheduler. Every mutation takes the project custody
+budget, Binding/resource-generation root and canonical source heads; existing
+outer authorization/Case/Run/lease and M47 locks precede them. This replaces the
+preliminary ingestion-only-source order so fence, registration revocation and
+custody quota cannot race publication. The store reads no clock or network,
+commits no outer transaction and grants no execution or reservation release.
+
+Retain exact original request/expected-predecessor bytes and historical receipts.
+Current owner/fence/status checks precede replay; later revisions do not rewrite
+a prior result. Mixed batches preserve each observation's first receipt and age.
+Recompute ingestion with the actual observation and C3 coverage owners from
+DB-owned prior custody. Recompile original policy through actual C1 and rerun
+accepted C4 against locked original prior state before recovery CAS. Compare
+complete projections; null next state, unknown ingestion and failed CAS publish
+no new head/history. Commit original history, receipt and candidate-change
+outbox together, with no execution command or delivery consumer.
+
+Select finite custody: 16 MiB per complete encoded request, 1 MiB per structured
+original component, unchanged C3/C4 4 MiB semantic bounds, 64 sources/selected
+batches and 256 retained sequence entries per snapshot. Per project, allow at
+most 256 binding roots, 4096 request receipts and 128 MiB of charged retained
+bytea copies. Ordinary writes stop at 3840 receipts/112 MiB; the final 256 receipts/16 MiB
+is reserved for same-root fence, revocation and recovery obligations. Charge
+every physical payload copy; exact historical replay adds no charge. No TTL,
+eviction, deletion or automatic quota/reset is supported. Exhaustion retains
+prior stop and reconciliation duties; finite reserves do not promise unlimited
+cleanup history or measured platform capacity.
+
+Initially C5 supports one original receive clock per Binding/resource generation.
+Preserve original UTC/monotonic pins and the earliest complete stop across fence
+changes, registration renewal and unknown evidence. Different-clock ingestion
+or recovery refuses; C5 provides no deadline translation or external quiescence
+proof. Stored candidacy remains distinct from current Run/lease/resume authority.
+
+The pure twelve-record/five-request/four-codec component is implemented in
+`resource_control_records.py`. Its retained focused run passes 243 tests:
+228 new codec cases and 15 unchanged strict-JSON cases, using real original
+C1/C2/C3/C4 pure functions and fixtures outside the codec. All 34 original
+dataclass value types retain their exact classes and fields. ContractRegistry
+is a dependency, not a serialized 35th value. The unchanged four-field public
+observation receipt remains original bytes through ByteRecord; Binding keeps
+all twelve fields and the case/generation conditional. No public schema changes.
+
+Clock evidence IDs are the sorted unique correlation IDs with matching blob
+digests, retaining the original <=256 bound. Qualification evidence IDs are
+the sorted unique union of the qualification receipt and every method receipt,
+up to 65 distinct IDs. Different methods may share an ID only when every
+referenced digest agrees. Method-ID uniqueness does not imply receipt-ID
+uniqueness. The separate RegistrationReceipt <=64 field remains unchanged.
+
+The representation keeps a 16 MiB request ceiling and separate 128 MiB raw /
+256 MiB encoded standalone ceilings, depth 32 and 100,000 final wire nodes.
+A complete >16 MiB snapshot from 40 original ingestion requests and 2,560
+observations round-tripped without truncation; an exact 16 MiB request passed
+and one byte over refused. The 128/256 MiB ceilings have arithmetic preflight
+controls, not full-size allocation, measured memory or store/runtime proof.
+Actual C3/C4 4 MiB invocation budgets and future projected-copy/charged-original
+correspondence obligations remain unchanged. Earlier failures and overlapping
+runs are retained. AST, Ruff and formatting passed. Independent review identified
+premature hashing of oversized request strings, a missing nonempty
+RecoveryRegistration metric-key invariant, and omitted original RecoveryInterval
+limit equality, finite-counter bounds and CPU ceiling. All three were repaired.
+Four new controls failed before the first repairs; a second 21-case matrix
+produced 13 failures and eight passes before the interval repair. The final
+243-test selection passes, with zero remaining findings in independent re-review.
+The original 218 passes and later runs overlap; they are not additive coverage.
+This evidence supports only local pure component acceptance.
+
+C5 store implementation, SQL validation and runtime qualification remain
+pending. Exact C4 source/type acceptance and its 640-case evidence remain
+unchanged. The pure codec was implemented before SQL migration numbering.
+Existing
+predecessor reconciliation, serial migration/registry allocation and every
+original producer/current-authority gate still precede their respective store
+integration. No migration number is assigned by this design. Preserve all C1/C3
+and accepted C4 evidence. The twelve
+focused C5 test families cover actual reducers, original custody, exact replay,
+one-winner CAS, real database role/scope isolation, rollback, stop preservation
+and exhaustion, with synthetic predecessor inputs explicitly separated from
+original-producer proof. REQ-004, RM-01–RM-12 and W-04 remain unfulfilled by this
+documentation; design is ready and delivery stays unassessed.
 
 <!-- /FEATURE: FEAT-004 -->
 

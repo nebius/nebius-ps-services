@@ -393,6 +393,68 @@ def test_signed_payload_must_pass_shared_resource_budget_semantics(native_inputs
         owner.verify_and_assemble_configuration(**native_inputs, cancel_event=threading.Event())
 
 
+@pytest.mark.parametrize(
+    "case",
+    [
+        row
+        for row in json.loads((ROOT / "docs/contracts/fixtures/resources.json").read_text())[
+            "cases"
+        ]
+        if row["name"]
+        in {
+            "explicit-below-100MiB",
+            "exact-response-reserve",
+            "one-byte-response-deficit",
+            "fractional-clipped-stop-equality",
+            "fractional-small-boundaries",
+            "rounded-boundary-collapse",
+            "safe-integer-intermediates",
+        }
+    ],
+    ids=lambda case: case["name"],
+)
+def test_signed_current_resource_arithmetic_preserves_original_assembly(
+    native_inputs, monkeypatch, case
+):
+    """Fresh genuine signatures; no semantic or authentication replacement."""
+    payload = strict_json(native_inputs["raw_payload"])
+    policy = next(change["value"] for change in case["mutations"] if change["path"] == ["policy"])
+    payload["spec"]["resource_management"] = copy.deepcopy(policy)
+    configuration(native_inputs, payload)
+    original = owner._schemas
+    captures = []
+
+    def capture():
+        snapshot = original()
+        captures.append(sha(snapshot[2]))
+        return snapshot
+
+    monkeypatch.setattr(owner, "_schemas", capture)
+    before = copy.deepcopy(native_inputs)
+    if case["expected_codes"]:
+        with pytest.raises(ValueError, match="^configuration_assembly_profile$"):
+            owner.verify_and_assemble_configuration(**native_inputs, cancel_event=threading.Event())
+        assert len(captures) == 1
+    else:
+        result = owner.verify_and_assemble_configuration(
+            **native_inputs, cancel_event=threading.Event()
+        )
+        assert strict_json(result.profile_bytes)["spec"]["resource_management"] == policy
+        assert captures == [result.schema_sha256]
+        assert result.qualified_for_runtime is False
+    assert native_inputs == before
+
+
+@pytest.mark.parametrize("selected", [True, False])
+def test_signed_selected_and_unselected_recovery_reference_refuses(native_inputs, selected):
+    payload = strict_json(native_inputs["raw_payload"])
+    profiles = payload["spec"]["resource_management"]["workload_profiles"]
+    profiles[0 if selected else 1]["recovery"]["metric_rules"][0]["signal_slot"] = "foreign"
+    configuration(native_inputs, payload)
+    with pytest.raises(ValueError, match="^configuration_assembly_profile$"):
+        owner.verify_and_assemble_configuration(**native_inputs, cancel_event=threading.Event())
+
+
 @pytest.mark.parametrize("field", ["max_pending_runs_per_tenant", "max_pending_runs_global"])
 def test_signed_distributed_policy_rejects_inverted_scope_order(native_inputs, field):
     payload = strict_json(native_inputs["raw_payload"])

@@ -148,3 +148,75 @@ def test_distributed_exact_bounds_and_lowered_limits_preserve_input(inputs, case
     before = copy.deepcopy(inputs)
     assert compile_agent_configuration(settings, deployment)["qualified_for_runtime"] is False
     assert inputs == before
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        case
+        for case in RESOURCE_FIXTURES["cases"]
+        if any(mutation["path"][0] == "policy" for mutation in case["mutations"])
+    ],
+    ids=lambda case: case["name"],
+)
+def test_current_policy_cases_reach_original_configuration_consumer(inputs, case):
+    from aep_design_validation.predicates.resource_validation import policy_errors
+
+    from ai_support.contracts import ContractRegistry
+
+    settings, deployment = inputs
+    state = {"policy": copy.deepcopy(RESOURCE_FIXTURES["policy"])}
+    for change in case["mutations"]:
+        if change["path"][0] != "policy":
+            continue
+        target = state
+        for part in change["path"][:-1]:
+            target = target[part]
+        target[change["path"][-1]] = copy.deepcopy(change["value"])
+    deployment["spec"]["resource_management"] = state["policy"]
+    before = copy.deepcopy(inputs)
+    if policy_errors(state["policy"], ContractRegistry().schema):
+        with pytest.raises(ValueError):
+            compile_agent_configuration(settings, deployment)
+    else:
+        result = compile_agent_configuration(settings, deployment)
+        assert result["resource_profile"] == state["policy"]["workload_profiles"][0]
+        assert result["qualified_for_runtime"] is False
+    assert inputs == before
+
+
+def test_shared_reducer_runs_once_preserving_original_resource_budget_indexes(inputs, monkeypatch):
+    from ai_support import configuration, resource_policy
+    from ai_support.contracts import ContractRegistry
+
+    _, deployment = inputs
+    registry = ContractRegistry()
+    calls = []
+    original = configuration._compile_validated_resource_policy
+
+    def observe(*, policy, cancel_event):
+        calls.append((policy, cancel_event))
+        return original(policy=policy, cancel_event=cancel_event)
+
+    def forbidden(**kwargs):
+        pytest.fail("schema-valid consumer fabricated a byte-entry invocation")
+
+    monkeypatch.setattr(configuration, "_compile_validated_resource_policy", observe)
+    monkeypatch.setattr(resource_policy, "_compile_resource_policy", forbidden)
+    resources, budgets = configuration.agent_configuration_profiles(deployment, registry=registry)
+    spec = deployment["spec"]
+    assert len(calls) == 1 and calls[0][0] is spec["resource_management"] and calls[0][1] is None
+    assert all(
+        resources[row["profile_id"]] is row
+        for row in spec["resource_management"]["workload_profiles"]
+    )
+    assert all(budgets[row["profile_id"]] is row for row in spec["agent_budget_profiles"])
+
+
+@pytest.mark.parametrize("selected", [True, False])
+def test_recovery_references_reject_selected_and_unselected_profiles(inputs, selected):
+    settings, deployment = inputs
+    rows = deployment["spec"]["resource_management"]["workload_profiles"]
+    rows[0 if selected else 1]["recovery"]["metric_rules"][0]["signal_slot"] = "foreign"
+    with pytest.raises(ValueError, match="^resource_policy_schema$"):
+        compile_agent_configuration(settings, deployment)

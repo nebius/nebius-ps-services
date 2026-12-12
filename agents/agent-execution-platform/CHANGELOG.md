@@ -13,6 +13,90 @@
   Cross-domain authority, later admission closure and positive allocation/runtime
   qualification remain unfinished.
 
+- Implement twelve pure resource records, five complete request envelopes and
+  four codecs, preserving all 34 original dataclass value types, exact public
+  receipt bytes, fixed false flags, cancellation and bounded occurrence
+  accounting. The focused run passes 243 tests: 228 codec cases plus 15 existing
+  strict-JSON cases, with real C1/C2/C3/C4 pure interoperability. Preserve prior
+  failures and overlapping-run attribution. A complete >16 MiB snapshot and
+  exact 16 MiB request were exercised; 128/256 MiB ceiling checks use arithmetic
+  preflight rather than full-size allocation. Clarify ContractRegistry as a
+  dependency, clock evidence IDs up to 256, qualification IDs up to 65, and
+  shared method receipt IDs only with matching digests. Repair three confirmed
+  review findings: request string admission before hashing, nonempty recovery
+  metric keys, and original interval limit/counter bounds. The repaired 243-test
+  selection and independent zero-finding re-review establish local pure evidence.
+  Existing C1/C3/C4 evidence,
+  source-assignment identities, SQL contracts and all runtime gates are unchanged.
+
+- Select the complete C5 resource custody preparation: twelve closed records,
+  five original-byte requests, seven transaction APIs and ten protected tables.
+  Preserve all accepted C1/C3/C4 source evidence and original owner boundaries.
+  Select the pure record codec before SQL numbering, carrying the unchanged
+  public observation receipt as canonical bytes through ByteRecord and retaining
+  all twelve actual Binding fields. Bound standalone records at 128 MiB of raw
+  byte occurrences and 256 MiB encoded, with complete custody and unchanged
+  request/reducer budgets. Root review, publication and validation precede coding;
+  store, migration, original producer and runtime qualification remain pending.
+
+- Implement the pure C4 recovery evaluator with actual C1/C3 composition and
+  unchanged suffix, sticky lineage, future-time and UTC/monotonic stop semantics.
+  Preserve the exact native Event/two-key dict layout; check built-in
+  `dict.__sizeof__(state) <= 1024` before iteration or lookup, without caller
+  callbacks or condition calls. Retain the original Event through the compiler.
+  The final four-suite run passes 640 cases, preserving 626 earlier cases and
+  14 new storage controls. Retain corrected original controls (eight failures,
+  six passes), all 14 repaired passes and earlier fixture-compaction errors.
+  Final independent static rereview reports zero material findings.
+  This is pure source evidence and a native representation bound, not a RAM
+  quota, physical qualification, durable recovery, runtime grant or full delivery.
+
+- Select the complete private C4 recovery contract with exact immutable fields,
+  nullable initial windows, retained effective limits, full replay identities,
+  conservative reset cutoffs, sticky lineage and original stop preservation.
+  Freeze complete input/history fingerprints, reservation and owner joins,
+  ordered reduction and same/new-epoch candidacy. C4 implementation is pending;
+  candidates grant no dispatch, release or runtime qualification. C5, current
+  authority, authenticated producers, translation and publication remain with
+  their unfinished original owners.
+
+- Implement the complete version-2 resource policy compiler and shared
+  configuration reducer, preserving original schema/authentication owners,
+  resource/budget indexes, immutable recovery/qualification fields and full
+  content fingerprints. Retain 448 passing pure cases and independent review
+  with no confirmed material findings. Nine signed-assembly cases are authored
+  and statically checked only. Accept the exact C1 source component and its
+  current documentation composition, with separate local C3 source acceptance;
+  native composition, C4 implementation and runtime qualification remain pending.
+
+- Implement the pure C3 coverage correspondence owner with complete registered
+  metric/condition expansion, exact method-receipt coverage, original custody,
+  conservative extrema/growth checks and canonical full-key/numeric-sequence
+  ordering. Refuse memory_bytes/volume as an unsupported identity; validate
+  contradictions before a qualification gap, and never use a fallback batch
+  receipt as an older observation's receive clock. Preserve the initial
+  265-test pass and the two direct comparator controls that each reproduced
+  two equality callbacks. Exact type-identity repair passes the current
+  267-test selection; the runs overlap. Independent static rereview reported
+  zero remaining findings. Accept the exact C3 source component and current
+  documentation after alignment. This C3 evidence supplies no C1, C4,
+  persistence or runtime credit.
+
+- Complete the private coverage contract with retained first-ingestion candidates,
+  explicit missing custody and per-observation receipt preservation through mixed
+  batch replay. Bind every input field, enforce conservative clock/transport
+  bounds and validate contradictory evidence before returning empty coverage.
+  This custody completion preserves the selected public schema and observation
+  classifier semantics. It does not establish durable custody, producer
+  qualification or runtime recovery.
+
+- Specify resource-policy version 2 with explicit independently qualified reserves,
+  ceiling pressure boundaries, inline qualification declarations and required
+  continuous proof arrays. Preserve original receive custody, reservations and
+  stop deadlines; pure candidates grant no dispatch or recovery authority.
+  Existing signed historical policies remain immutable. Implementation and runtime
+  qualification are separate from this source-preparation contract.
+
 - Compare a current repository binding and its transport and optional provider
   roles with one signed imported review on the original database. Bind exact
   repository and native revisions, acquire resource locks in stable order, and
