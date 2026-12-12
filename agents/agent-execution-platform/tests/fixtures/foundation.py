@@ -31,6 +31,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 POSTGRES_IMAGE = "postgres@sha256:86c951e05bf56c93d95d397747fb8820ac76cc3bedb78f43abd83eedbe3666ae"
@@ -70,6 +71,36 @@ def protocol_process(config_path):
         command.insert(1, "-I")
         env["AEP_FOUNDATION_INSTALLED_BINDING"] = binding
     return command, env
+
+
+@contextmanager
+def repository_identifier_fixture(enabled):
+    """Declare reverse resource/event IDs in the actual HTTP child, only when requested."""
+    if type(enabled) is not bool:
+        raise ValueError("Invalid repository identifier fixture mode")
+    if not enabled:
+        yield
+        return
+    from ai_support.credential_connections import service as connections
+    from ai_support.native_profiles import service as profiles
+
+    counter, lock = 2**128, threading.Lock()
+
+    def allocate():
+        nonlocal counter
+        with lock:
+            counter -= 1
+            if counter < 0:
+                raise RuntimeError("Fixture identifier range exhausted")
+            return f"{counter:032x}"
+
+    # One sequence includes both services' audit IDs, avoiding shared-table
+    # collisions without changing validation, authenticated routes or SQL writes.
+    with (
+        patch.object(profiles, "identifier", allocate),
+        patch.object(connections, "identifier", allocate),
+    ):
+        yield
 
 
 def oidc_discovery_metadata(profile):
@@ -1000,10 +1031,14 @@ class ProtocolFixture:
         workspace_upload_settings=None,
         extension_upload_settings=None,
         federation_staging=False,
+        reverse_repository_ids=False,
     ):
         if type(federation_staging) is not bool:
             raise ValueError("Invalid federation custody fixture mode")
         self.federation_staging = federation_staging
+        if type(reverse_repository_ids) is not bool:
+            raise ValueError("Invalid repository identifier fixture mode")
+        self.reverse_repository_ids = reverse_repository_ids
         self.workspace_upload_settings = {}
         self.extension_upload_settings = {}
         if extension_upload_settings is not None:
@@ -1258,6 +1293,7 @@ class ProtocolFixture:
             "listener_fd": self.listener.fileno(),
             "credential_file": str(self.directory / "issuer-client-secret"),
             "resolved_address": self.resolved_address,
+            "reverse_repository_ids": self.reverse_repository_ids,
         }
         if "AEP_FOUNDATION_INSTALLED_BINDING" in os.environ:
             config["installed_binding"] = os.environ["AEP_FOUNDATION_INSTALLED_BINDING"]
@@ -1563,7 +1599,8 @@ def serve_protocol(config_path):
         )
     )
     try:
-        server.run(sockets=[listener])
+        with repository_identifier_fixture(config["reverse_repository_ids"]):
+            server.run(sockets=[listener])
     finally:
         cancel_event.set()
 

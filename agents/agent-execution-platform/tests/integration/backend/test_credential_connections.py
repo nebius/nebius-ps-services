@@ -153,8 +153,10 @@ def grant(protocol, role, *, project=None):
 
 
 @contextmanager
-def prepared_connection_protocol(database, *, environment_id="test-environment"):
-    with ObservedProtocol(database) as result:
+def prepared_connection_protocol(
+    database, *, environment_id="test-environment", reverse_repository_ids=False
+):
+    with ObservedProtocol(database, reverse_repository_ids=reverse_repository_ids) as result:
         observe_owned("api-started", pid=result.server.pid, directory=str(result.directory))
         assert result.login()[0].status_code == 303
         session = result.client.get("/v1/session").json()

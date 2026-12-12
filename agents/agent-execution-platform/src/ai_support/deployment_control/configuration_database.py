@@ -458,6 +458,44 @@ class _ConfigurationDatabase:
 
         return await self._invoke(operation)
 
+    async def observe_current_repository_review(
+        self,
+        *,
+        domain,
+        request,
+        tenant_id,
+        application_project_id,
+        repository_id,
+        raw_repository_binding_create,
+        transport_integration_profile_id,
+        raw_transport_native_profile_create,
+        raw_transport_connection_enrollment,
+        provider_integration_profile_id=None,
+        raw_provider_native_profile_create=None,
+        raw_provider_connection_enrollment=None,
+    ):
+        """Observe current repository correspondence without granting source access."""
+        from ai_support.repositories.current_review import _observe
+
+        async def operation():
+            return await _observe(
+                self,
+                domain=domain,
+                request=request,
+                tenant_id=tenant_id,
+                application_project_id=application_project_id,
+                repository_id=repository_id,
+                raw_repository_binding_create=raw_repository_binding_create,
+                transport_integration_profile_id=transport_integration_profile_id,
+                raw_transport_native_profile_create=raw_transport_native_profile_create,
+                raw_transport_connection_enrollment=raw_transport_connection_enrollment,
+                provider_integration_profile_id=provider_integration_profile_id,
+                raw_provider_native_profile_create=raw_provider_native_profile_create,
+                raw_provider_connection_enrollment=raw_provider_connection_enrollment,
+            )
+
+        return await self._invoke(operation)
+
     async def import_configuration(
         self,
         *,

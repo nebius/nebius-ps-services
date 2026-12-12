@@ -3065,7 +3065,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-011 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=29 -->
+<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=31 -->
 ### FEAT-012: Git repositories, builds, and artifact publication
 
 #### Requirements Covered
@@ -4197,6 +4197,103 @@ provider/signing setup are declared fixtures. Short real waits and controlled
 clock substitution do not establish a naturally elapsed 24-hour lifetime. This
 component proof grants no hosted-provider, core-role or runtime qualification,
 draft-identity approval, full lifecycle or full feature/slice acceptance.
+
+#### Private current repository review correspondence
+
+Provide one fixed private observe_current_repository_review operation on the
+existing original-custody configuration database owner. Accept the genuine
+Domain/Request and exact tenant/project, a repository identity and canonical
+RepositoryBindingCreate bytes, the transport native-profile identity/Create and
+ConnectionEnrollment, and an optional complete provider profile/Create/enrollment
+group. Derive both connection identities from the exact four-field repository
+configuration. The provider group is all present or all absent according to the
+nullable provider_api_connection_id; do not invent a provider obligation when absent.
+
+Join the current repository head and its immutable revision to exactly one signed
+repository_binding declaration in the current imported review. Require exact
+tenant/project/environment, resource identity, revision, configuration digest,
+complete canonical configuration and immutable inert draft projection. Reuse the
+existing revision/declaration owner. Preserve the distinction between this product
+repository identity and the configuration-repository binding used by installation.
+repository_resource_id and allowed_refs remain signed declarations; this operation
+does not resolve provider resources, refs, commits or source permissions.
+
+Join the git transport and optional provider_api reservation to each role's current
+enabled native profile and signed declaration. Their target definition IDs may
+differ. Reuse existing native-profile and reservation correspondence, exact command
+digests, generation and authorization-generation rules, authentication/destination
+bindings and captured identity integrity. Both enrollment commands must name the
+same current desired generation, reviewed configuration and protected project
+review. Read one current import, registry/release binding and retained evidence
+within the same original-owned transaction. Two independently successful native
+observations cannot establish a coherent repository observation.
+
+Require Read Committed without silently changing inherited isolation. Hold the
+desired-head update lock, then the selected repository-head share lock, then all
+selected native-profile head share locks in sorted distinct identity order, then
+all reservation share locks in sorted distinct connection order. Read immutable
+revisions under their held heads with SQL byte bounds. After waits, issue separate
+fresh statements for every native disablement and connection disconnection fence.
+This matches existing repository/native revision owners' head-before-connection
+order and avoids reversed connection acquisition for the two roles. PostgreSQL 18
+[row locks](https://www.postgresql.org/docs/18/explicit-locking.html) and
+[Read Committed snapshots](https://www.postgresql.org/docs/18/transaction-iso.html)
+define this observation boundary; released locks confer no continuing authority.
+
+Reuse bounded activity-free admission with both current management grants and
+project content/session checks. Recheck authority and original custody after each
+read or wait, after tenant-context exit and before outer transaction completion.
+Release a result only after successful original transaction exit and equivalent
+final admission. Preserve the existing cancellation and joined cleanup owner.
+Never use caller connections, callbacks or detached observations as authority.
+
+Return bounded frozen private redacted metadata: repository revision/digest,
+common review/import/release pins and each selected profile/connection's immutable
+revision and captured identity tuple. The document accessor returns a fresh copy;
+generic serialization refuses and qualified_for_runtime remains false. Return no
+raw configuration, allowed-ref contents, endpoint or credential. No persistent
+record, session activity, audit/outbox, enrollment, provider call, activation,
+publication or source-access grant changes. Later consumers must repeat their own
+current checks. This adds no public endpoint, migration, compatibility alias or
+parallel review store.
+
+Verify transport-only and optional-provider success, distinct target definitions,
+every repository field and revision mismatch, stale native heads, foreign scope,
+mixed review/generation, role substitution and lifecycle fences. Exercise both
+winner orders for repository revision and each connection role's disconnect,
+native-head/fence contention, reversed identity ordering, current-authority expiry
+after actual waits and joined cancellation while a blocker remains held. Compare
+whole-row and resource state before and after the observation independently.
+
+Build genuine repository/native draft declarations and signed retained review
+through existing product owners on the same original-custody database. Declare
+signing/provider advancement, authority faults and contention barriers separately
+from the product workflow. Qualify the new selected cases from source and an
+ordinary installed artifact with frozen inputs, dependency versions, import/package
+origins, complete test phases and independently observed cleanup. Retain failures
+and do not replay or relabel earlier qualification trials.
+
+The private reader and its original-owner wiring are implemented. A frozen local
+qualification passed six source and ordinary-installed runs, with 182 matched
+cases per mode: 122 pure/owner-wiring, 19 retained backend and 41 original-input
+scenarios. The original scenarios cover both mutation winner orders, reversed
+role identities, current authority after actual waits and joined cancellation.
+Four independent cleanup audits passed, including unchanged resource postconditions
+and temporary secret-file absence. A separate non-intervening observer verified
+the audit input and completion bindings; it adds no independent product scenario
+or qualification credit. Final result reports and input pins were retained and
+independently checked after all owned trial processes exited.
+
+Product package bytes, import origins and dependency versions matched the frozen
+trial. Declared installed RECORD payloads were also checked; this is local payload
+consistency, not upstream authenticity or complete dependency-file capture. The
+real elapsed expiry scenarios use shortened fixture lifetimes, not a naturally
+elapsed full session or 24-hour lifetime. Controlled provider/signing setup and
+arrival barriers remain fixtures. Earlier failed trials retain their original
+status. This establishes only local repository-review correspondence; hosted
+provider access, enrollment, credential custody, ownership verification, lifecycle
+authority, future currentness, public API/UI, runtime execution, full GRA-01 and
+original-slice acceptance remain open.
 
 <!-- /FEATURE: FEAT-012 -->
 

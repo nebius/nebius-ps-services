@@ -45,10 +45,10 @@ pytestmark = pytest.mark.local_network
 
 
 @contextmanager
-def review_protocol(database, *, environment_id):
+def review_protocol(database, *, environment_id, reverse_repository_ids=False):
     with (
         credentials.prepared_connection_protocol(
-            database, environment_id=environment_id
+            database, environment_id=environment_id, reverse_repository_ids=reverse_repository_ids
         ) as protocol,
         historical.runtime_pool(protocol) as pool,
     ):

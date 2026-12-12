@@ -72,6 +72,12 @@ same compiler with a distinct five-field Create configuration.
 
 ## Verification boundary
 
+The private [current repository correspondence reader](repository-review-correspondence.md)
+also compares the current repository head and both selected connection roles with
+one imported signed review. It uses original custody and current project authority;
+historical compilation alone does not establish current correspondence. Its local
+runtime qualification is tracked separately from these draft-route checks.
+
 Unit cases cover closed commands, safe scalars, discriminated observations and
 signed declaration retention. Local HTTPS/PostgreSQL tests exercise actual product
 routes, concurrent retries and revisions, disconnection, authorization expiry,

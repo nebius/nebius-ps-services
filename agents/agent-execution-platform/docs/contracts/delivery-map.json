@@ -18252,7 +18252,7 @@
         "source": "docs/design.md"
       },
       "FEAT-011": {
-        "definition_sha256": "ba30a8f84d9932ce0d48add31cec0d7c37710eb6fc08aa1c028c108dafcd8270",
+        "definition_sha256": "0d935307b0917cb33ee1d015e0ab501b9eca008047a46855e9f9abeaf446e44f",
         "first_packages": [],
         "locator": "#feat-011-corporate-sso-administrator-guide",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18260,7 +18260,7 @@
         "source": "docs/design.md"
       },
       "FEAT-012": {
-        "definition_sha256": "6bff72714dbacb13a07d6da7764eb35cdb4077159a4c26af1a8a3f2a08e1493a",
+        "definition_sha256": "4ab5e13e579edb10b4030f1228902bbc2927cf7722de3a71132fbeb6eff6d4a5",
         "first_packages": [],
         "locator": "#feat-012-git-repositories-builds-and-artifact-publication",
         "original_definition_relation": "no-retained-direct-definition",
@@ -118229,7 +118229,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "79bc8165d9ff53222d4f0d7f4ee08ce507143b8bcd5d5d2c61aa27640334f991",
+      "sha256": "7e86f6b2e8188a0f6f4faf32553eae5c42c35c0eb4495ae823f015dabcad3800",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118241,8 +118241,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3378,
-      "unit_manifest_sha256": "95ee4b93ac056333c77e6ea2c3ac7a06718a3d376069eeaf49f84469190aa10d"
+      "unit_count": 3389,
+      "unit_manifest_sha256": "920bcd61d6b79ed75e2b3665a2e510b6c392c0e0c4b09892422dfd3c86762ca4"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -118400,10 +118400,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "6c5692059142d05d8fad1092fae102f964edfb052473222e98b142c023f46802",
+      "sha256": "5818675b9b033b9dcc87d5c472bccbabfb0fb0abcc3cd4131c6a3339a3b68700",
       "slices": [],
-      "unit_count": 49,
-      "unit_manifest_sha256": "e59d4dd438e4df965e4d41045cc3f4601fb8e75166431af102e134fb348d1123"
+      "unit_count": 51,
+      "unit_manifest_sha256": "3f833fb43596c2c9341662e4e29e700c02ef17a9d60e32316a4c91c243902767"
     },
     "docs/development/agent-profile-catalog.md": {
       "authority": "mixed",
@@ -118578,10 +118578,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "553be5c0be98a0ea1d88ddf1ed5548d9420cdd7afcb36f2cb16dfc3d2cd6af87",
+      "sha256": "3d1d12fc47bd7ba9eafa3d5d963c339db0fba19e1fb3548b3b320f0fa0ade302",
       "slices": [],
       "unit_count": 11,
-      "unit_manifest_sha256": "6a3a79f139702dcbeb77210c4a64650b62069dd7bf8183d715251efc62a9f667"
+      "unit_manifest_sha256": "a020f0eb8b7ae99a2f768bdbfb4c30848278728871697f309f2142893fb32634"
     },
     "docs/development/budget-conservation.md": {
       "authority": "mixed",
@@ -119843,12 +119843,12 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "18c0776984d4c7577449fd1c767c208206aebb1015725f13b094a607f4b96f06",
+      "sha256": "d2306be031e03e6033f8e8e99902383629b3c797456868389220debf2fe46467",
       "slices": [
         "SLICE-172"
       ],
       "unit_count": 20,
-      "unit_manifest_sha256": "1c972910b513f1ea5f321bf81ed5a1e1f0a10367a249ad9af5336cc4f8af74b7"
+      "unit_manifest_sha256": "748a7de024b8afaf1de13d265a9d895fdd20f881f4f130dc4b3327dcb38f9df3"
     },
     "docs/development/extension-bundle-candidates.md": {
       "authority": "mixed",
@@ -121991,12 +121991,38 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "94546c8944f2e4204bd2e2fe05c35f42344e433622d6e0a57203d8cff8f59d2b",
+      "sha256": "6d1a90820bdffd82d53adb09e140d44defb563f4b742231254bf5991f5323420",
       "slices": [
         "SLICE-016"
       ],
-      "unit_count": 16,
-      "unit_manifest_sha256": "80be1b9f70672d5c7df31b1ef2d87d205031e68adb9c72cc2068918ec21d2de7"
+      "unit_count": 17,
+      "unit_manifest_sha256": "f5ef4ae6bccb325dfb41c943f2c9e9f7d2bdbb1c4f95af5ea7d595795472c9ab"
+    },
+    "docs/development/repository-review-correspondence.md": {
+      "authority": "mixed",
+      "binding": "frozen",
+      "criteria": [],
+      "features": [
+        "FEAT-012"
+      ],
+      "gaps": [
+        "unit-22c211ff3a5024b5"
+      ],
+      "packages": [
+        "W-01"
+      ],
+      "rationale": "Private current repository correspondence and bounded local source/ordinary-installed qualification; provider authority, future currentness, public execution and full GRA-01/original-slice acceptance remain open.",
+      "requirements": [
+        "REQ-012"
+      ],
+      "role": "implementation-operations-evidence",
+      "semantic_status": "mapped-at-document-scope",
+      "sha256": "a2907023314c6075328caf5e23eb2a5f99986f36f7e903a410b0a442462dc702",
+      "slices": [
+        "SLICE-016"
+      ],
+      "unit_count": 20,
+      "unit_manifest_sha256": "445a5d164ea6188c02fb78cfe64eaa47616dafb2bfc3351b1dbff680749c607b"
     },
     "docs/development/resource-measurements.md": {
       "authority": "mixed",
@@ -122292,10 +122318,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "0a428ef918ab794e5b14647ed9a1ca27f1dc14d9acd4b4b28f5f64d8094d32da",
+      "sha256": "a467cdcf098788702ad9bfdbcd501c181f551fe880e384af987fc6e43eb68012",
       "slices": [],
-      "unit_count": 22,
-      "unit_manifest_sha256": "393dba1371ce2be3adddaa0b1cc66c826996485686cddbe5d104e9b3bd2ee302"
+      "unit_count": 23,
+      "unit_manifest_sha256": "b925cfdb3e8e0741f5180a6bcad5732fbe9bc3459fb307fd9f1d3cdd3c3e5c5f"
     },
     "docs/development/tenant-budget-content.md": {
       "authority": "mixed",
@@ -123510,8 +123536,8 @@
       "readiness": 23,
       "requirements": 46
     },
-    "documents": 650,
-    "frozen_structural_units": 738153,
+    "documents": 651,
+    "frozen_structural_units": 738188,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -123534,7 +123560,7 @@
       "historical-planning-projection": 1,
       "historical-preview-validation": 2,
       "historical-provenance-index": 1,
-      "implementation-operations-evidence": 156,
+      "implementation-operations-evidence": 157,
       "machine-contract": 22,
       "mixed-provider-profile": 1,
       "navigation": 2,
@@ -123550,7 +123576,7 @@
       "system-architecture": 1
     },
     "unit_routed_documents": 189,
-    "unit_routed_structural_units": 119689,
+    "unit_routed_structural_units": 119690,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -370983,7 +371009,7 @@
           "selector": "#referenced-library-behavior/block-2"
         }
       ],
-      "source_sha256": "18c0776984d4c7577449fd1c767c208206aebb1015725f13b094a607f4b96f06"
+      "source_sha256": "d2306be031e03e6033f8e8e99902383629b3c797456868389220debf2fe46467"
     },
     "docs/development/extension-bundle-candidates.md": {
       "routes": [
@@ -390447,11 +390473,31 @@
           "gap": "unit-22c211ff3a5024b5",
           "gates": [],
           "packages": [],
-          "rationale": "Matched source/ordinary-installed unit and real HTTPS/PostgreSQL trials cover component behavior, migration/catalog faults and independent cleanup; fixture setup is separate.",
+          "rationale": "Private current repository correspondence binds original custody and current authority; bounded local qualification remains separate from provider, public execution and full GRA-01/original-slice acceptance.",
           "requirements": [
             "REQ-012"
           ],
           "selector": "#verification-boundary/block-2"
+        },
+        {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Matched source/ordinary-installed unit and real HTTPS/PostgreSQL trials cover component behavior, migration/catalog faults and independent cleanup; fixture setup is separate.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#verification-boundary/block-3"
         },
         {
           "checks": [
@@ -390471,10 +390517,10 @@
           "requirements": [
             "REQ-012"
           ],
-          "selector": "#verification-boundary/block-3"
+          "selector": "#verification-boundary/block-4"
         }
       ],
-      "source_sha256": "94546c8944f2e4204bd2e2fe05c35f42344e433622d6e0a57203d8cff8f59d2b"
+      "source_sha256": "6d1a90820bdffd82d53adb09e140d44defb563f4b742231254bf5991f5323420"
     },
     "docs/development/resource-measurements.md": {
       "routes": [

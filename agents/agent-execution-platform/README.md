@@ -69,6 +69,16 @@ coverage. This grants no enrollment, provider or runtime qualification. Native
 review records keep their runtime-qualification flag fixed to false, including
 after rejected replacement attempts.
 
+The private [repository correspondence reader](docs/development/repository-review-correspondence.md)
+joins a current repository revision, its Git transport and optional provider API
+role within one original-owned transaction. Each role must match its current
+enabled native profile, inert reservation and the same protected imported review.
+Repository resource and ref declarations remain inert; the result grants no source
+access or runtime authority. Matched local source and ordinary-installed checks
+pass 182 cases per mode, including 41 original-input scenarios and independently
+observed cleanup. The guide records the fixture and temporal limits; hosted
+provider access, enrollment and runtime qualification remain open.
+
 The pure [denial planner](docs/development/installation-denial-reconciliation.md)
 reconciles exact supplied journal history with a closed destination snapshot.
 It proposes only restrictive changes, preserves stronger denials and retains

@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+- Compare a current repository binding and its transport and optional provider
+  roles with one signed imported review on the original database. Bind exact
+  repository and native revisions, acquire resource locks in stable order, and
+  recheck current authority and lifecycle fences. Return private inert metadata
+  without granting source access, enrollment or runtime authority.
+  Exercise reversed resource-lock order using declared identifiers in the HTTP
+  fixture process, with shared audit-ID allocation and unchanged product routes.
+  Qualify 182 matched local cases per source/installed mode with four independent
+  cleanup audits. Retain shortened-lifetime and controlled-provider limits;
+  no hosted access, enrollment, runtime or whole-slice acceptance is claimed.
+
 - Read agent validation and activation candidates after acquiring the saved-head
   lock, preventing a concurrent revision commit from appearing missing. Preserve
   stale-revision conflicts and authority checks, with controlled wait regressions
