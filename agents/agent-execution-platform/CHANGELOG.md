@@ -12,8 +12,10 @@
   pin in all four Resource consumers; pass 1,069 composed focused tests and retain
   same-length digest-rejection coverage. Current source custody, authorization,
   enrollment, serving and runtime qualification remain unfinished.
-- Select bounded inert gateway process/code/binding records before runtime
-  ownership and qualification.
+- Implement bounded inert gateway process/code/binding records and exact
+  CPython 3.12 canonicalization; pass 98 new-code and 70 existing gateway unit
+  checks. Preserve positive runtime refusal and fixed-false authority and
+  qualification; live process ownership and compatibility remain separate.
 - Separate Case registration structural parsing from registrar-only validation
   against actual protected original installer inputs.
 

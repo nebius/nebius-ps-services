@@ -11509,7 +11509,7 @@ SQL integration and provider/runtime qualification remain separate unfinished wo
 <!-- /FEATURE: FEAT-019 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=unassessed priority=P0 version=27 -->
+<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=unassessed priority=P0 version=28 -->
 ### FEAT-020: Model provider administration
 
 #### Requirements Covered
@@ -12175,6 +12175,16 @@ prevent complete equality; authority and qualification flags remain false.
 Prepare four source/test files while preserving runtime positive refusal.
 Future authenticated no-site bootstrap and Linux/amd64 process/container/direct
 manifest qualification remain separately owned gates.
+
+The inert implementation is now present in `process_code.py` and
+`process_records.py` with exact-type preflight, finite tagged constants,
+canonical code bytes, bounded records, binding graph joins and fixed-false
+runtime authority/qualification. Unreferenced code declarations remain compared;
+reachability applies to binding nodes. Runtime slots prevent complete equality.
+Current-base verification passes 98 focused canonicalization/record tests and
+70 existing gateway tests. These are local pure-code checks; authenticated
+artifact provenance, live process observation, Linux/amd64 compatibility and
+positive runtime admission remain unverified and unchanged.
 
 <!-- /FEATURE: FEAT-020 -->
 

@@ -143,13 +143,13 @@ mounting and positive executing-runtime qualification remain explicit gates.
 
 ## Inert process profile and declared closure
 
-The first process component prepares inert records and pure CPython 3.12
+The first process component implements inert records and pure CPython 3.12
 code/binding canonicalization. It observes no process, authenticates no artifact
 and grants no runtime admission. `runtime.py` keeps its positive refusal.
 Expected provenance and declared observations have distinct closed types.
 
-Implement only `model_gateway/process_records.py`, `process_code.py` and their
-two focused unit files. Records are exact native frozen/slotted dataclasses with
+Implementation is limited to `model_gateway/process_records.py`, `process_code.py`
+and their two focused unit files. Records are exact native frozen/slotted dataclasses with
 private representations. Reject subclasses and coercion before callbacks. No
 filesystem, network, target import, compilation, live object traversal or process
 startup belongs to these APIs:
@@ -212,7 +212,8 @@ pairs. Unused payloads are `None`.
 | `runtime_slot` | Tagged declared type `dict`, `list`, `set` or `bytearray`; no edges |
 
 Every ID resolves with the required target kind. Ordered indices are contiguous;
-duplicate/dangling IDs, unreachable nodes and unknown native symbols refuse.
+duplicate/dangling IDs, unreachable binding nodes and unknown native symbols refuse.
+Unreferenced code declarations are allowed and remain part of the comparison.
 Explicit-ID graph cycles are allowed without recursive expansion. Runtime slots
 carry no observed contents and always prevent complete equality.
 
@@ -257,6 +258,11 @@ observation's `profile_sha256`. Compare code identity/bytes, bindings and roots.
 `mismatched_binding_ids`, `unresolved_slot_ids`, and fixed-false
 `authority_granted` and `runtime_qualified`. Equality requires no mismatch or
 unresolved slot; equality never authenticates a producer or grants authority.
+
+Current-base local verification passes 98 focused code/record cases and 70
+existing gateway cases. These checks cover canonical bytes, bounded expansion,
+hostile types, graph joins and authority refusal; they do not qualify live
+process observation, authenticated provenance or Linux/amd64 compatibility.
 
 Tests cover changed code/constants/exception tables/names/filename/line data,
 defaults/closures/globals/builtins/descriptors, distinct expected and observed

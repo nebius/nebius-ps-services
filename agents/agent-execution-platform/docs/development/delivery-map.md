@@ -7,7 +7,7 @@ The [recovered projection](../planning/recovered-program.json) retains original 
 
 ## Coverage and proof boundaries
 
-- Documents: **655**, with **747,409** frozen structural units.
+- Documents: **655**, with **747,411** frozen structural units.
 - Derived documents bound by the enclosing validation result: **3**.
 - Original slices: **190**; recovered definitions: **180**; unavailable definitions: **10**.
 - Component evidence: **84** native contributions plus **1** separately unallocated delivered commit.
@@ -909,7 +909,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/task-permissions.json](../contracts/task-permissions.json) | current | mapped-at-unit-scope | 56 |
 | [contracts/tenancy.json](../contracts/tenancy.json) | current | mapped-at-unit-scope | 97 |
 | [contracts/ui/README.md](../contracts/ui/README.md) | historical | historical | 61 |
-| [design.md](../design.md) | mixed | mapped-at-document-scope | 3497 |
+| [design.md](../design.md) | mixed | mapped-at-document-scope | 3498 |
 | [development/admission-predicates.md](../development/admission-predicates.md) | mixed | mapped-at-document-scope | 40 |
 | [development/agent-authoring-options.md](../development/agent-authoring-options.md) | mixed | mapped-at-unit-scope | 22 |
 | [development/agent-configuration.md](../development/agent-configuration.md) | mixed | mapped-at-document-scope | 17 |
@@ -1020,7 +1020,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/model-connection-drafts.md](../development/model-connection-drafts.md) | mixed | mapped-at-document-scope | 24 |
 | [development/model-credential-staging.md](../development/model-credential-staging.md) | mixed | mapped-at-document-scope | 21 |
 | [development/model-credential-ui.md](../development/model-credential-ui.md) | mixed | mapped-at-document-scope | 15 |
-| [development/model-gateway.md](../development/model-gateway.md) | mixed | mapped-at-document-scope | 39 |
+| [development/model-gateway.md](../development/model-gateway.md) | mixed | mapped-at-document-scope | 40 |
 | [development/model-qualification-relay.md](../development/model-qualification-relay.md) | mixed | mapped-at-document-scope | 7 |
 | [development/model-qualification.md](../development/model-qualification.md) | mixed | mapped-at-unit-scope | 22 |
 | [development/namespace-quotas.md](../development/namespace-quotas.md) | mixed | mapped-at-unit-scope | 11 |

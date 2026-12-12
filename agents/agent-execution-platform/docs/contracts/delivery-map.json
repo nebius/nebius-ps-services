@@ -18420,7 +18420,7 @@
         "source": "docs/design.md"
       },
       "FEAT-019": {
-        "definition_sha256": "06cd0b1385d71ba6bf3194a539b9a8fd5bb3f7b231668a1c9b367d9ff14f6001",
+        "definition_sha256": "5ca9319919ef8eb14e6afe79116f90e8a0f631e4bd1b4a1243e4251b57e46a3a",
         "first_packages": [],
         "locator": "#feat-019-knowledge-retrieval-and-memory",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18428,7 +18428,7 @@
         "source": "docs/design.md"
       },
       "FEAT-020": {
-        "definition_sha256": "ca2fba9e82d1c8ea13f4006fb024fd3ee23c7275791700c57469f1c2e5e47543",
+        "definition_sha256": "c72c117192013d2571777acdd87c584e094388a5ba453926d784e86cefe07e0b",
         "first_packages": [],
         "locator": "#feat-020-model-provider-administration",
         "original_definition_relation": "no-retained-direct-definition",
@@ -118590,7 +118590,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "e8789d22948678860ef2daa159c5c982cc030b69805056818eb1d6854f33755b",
+      "sha256": "88674ff84cf32f8f3ab57607ed90580710cd7dc533ec6c28a6dcac30e0debec5",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118602,8 +118602,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3497,
-      "unit_manifest_sha256": "a447940be68f8be6f815999c22f6a42eec6dda3a6db8c7d6d02b3290f76ca0b9"
+      "unit_count": 3498,
+      "unit_manifest_sha256": "ebbed9686c5845e8b877cd5c44b6687a5bb30461a19f5e62023bfb430dd3c06f"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -121619,10 +121619,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "05cacbebbc963019d4508843049c506b4384ed6d9ac731a127f02e3925db4825",
+      "sha256": "eecc867fdddef7bf3163a03a431327d9444bee58edf718ccb680636bb0410b4c",
       "slices": [],
-      "unit_count": 39,
-      "unit_manifest_sha256": "4095d1bd0442a92e8ec13ca924cc490dc637804159190302e98256b4706ae8ca"
+      "unit_count": 40,
+      "unit_manifest_sha256": "0e655e3d0bc2170b3a8dbcfa156d6a327a3aa98ed9ff134e83ac4800e4fd62ed"
     },
     "docs/development/model-qualification-relay.md": {
       "authority": "mixed",
@@ -123998,7 +123998,7 @@
       "requirements": 46
     },
     "documents": 655,
-    "frozen_structural_units": 747409,
+    "frozen_structural_units": 747411,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,

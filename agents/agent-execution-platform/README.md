@@ -1481,6 +1481,8 @@ and Resource checks pass 1,069 tests; all four Resource consumers enforce the on
 current schema digest. Current source custody, authorization, enrollment and
 serving remain separate unfinished work.
 
-The next preparation contract covers [inert gateway process records](docs/development/model-gateway.md#inert-process-profile-and-declared-closure);
-process qualification remains separate. Case registration records separate
+The [inert gateway process records](docs/development/model-gateway.md#inert-process-profile-and-declared-closure)
+and code/binding comparison are implemented, with 168 current-base unit checks.
+They grant no runtime authority; process qualification remains separate.
+Case registration records separate
 retained-record parsing from protected original-input checks.
