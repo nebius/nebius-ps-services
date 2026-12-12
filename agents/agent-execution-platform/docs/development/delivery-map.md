@@ -7,13 +7,13 @@ The [recovered projection](../planning/recovered-program.json) retains original 
 
 ## Coverage and proof boundaries
 
-- Documents: **655**, with **747,409** frozen structural units.
+- Documents: **656**, with **747,452** frozen structural units.
 - Derived documents bound by the enclosing validation result: **3**.
 - Original slices: **190**; recovered definitions: **180**; unavailable definitions: **10**.
 - Component evidence: **84** native contributions plus **1** separately unallocated delivered commit.
 - New full-slice acceptance credit from this map: **0**. Current product acceptance is **not reverified**.
 - Open accounting and qualification gaps: **109**; see their owners and actions below.
-- Reviewed structural routing: **190** documents / **127,240** units; **11** explicitly unresolved routes.
+- Reviewed structural routing: **190** documents / **127,241** units; **11** explicitly unresolved routes.
 
 The inherited 12/190 checkpoint is historical and not freshly reverified. The recovered migration has ten whole-slice records; later SLICE-006/021 context must not be fabricated from task admissions.
 
@@ -275,7 +275,7 @@ or establish per-clause completion-check equivalence.
 | [REQ-009](../requirements.md#req-009-cloud-workspaces-sustained-work-and-automations) / FEAT-009 | 44 | W-06 | Q-WORKFLOW, Q-API, Q-HUMAN-ACCESS, Q-CLOUD-WORKSPACE | 30 |
 | [REQ-010](../requirements.md#req-010-distributed-agent-runs) / FEAT-010 | 37 | W-04 | Q-DISTRIBUTED, Q-AEP-PLATFORM | 13 |
 | [REQ-011](../requirements.md#req-011-corporate-sso-administrator-guide) / FEAT-011 | 15 | W-01 | Q-HUMAN-ACCESS | 13 |
-| [REQ-012](../requirements.md#req-012-git-repositories-builds-and-artifact-publication) / FEAT-012 | 56 | W-06 | Q-GIT-CONNECTIONS, Q-AEP-BUILDS, Q-ARTIFACT-PUBLICATION | 4 |
+| [REQ-012](../requirements.md#req-012-git-repositories-builds-and-artifact-publication) / FEAT-012 | 57 | W-06 | Q-GIT-CONNECTIONS, Q-AEP-BUILDS, Q-ARTIFACT-PUBLICATION | 4 |
 | [REQ-013](../requirements.md#req-013-hosted-extensions) / FEAT-013 | 30 | W-04 | Q-HOSTED-EXTENSIONS | 5 |
 | [REQ-014](../requirements.md#req-014-human-access-and-federation) / FEAT-014 | 62 | W-01 | Q-HUMAN-ACCESS | 13 |
 | [REQ-015](../requirements.md#req-015-identity-and-access-management) / FEAT-015 | 64 | W-01 | Q-HUMAN-ACCESS, Q-PROJECT-ISOLATION | 24 |
@@ -909,7 +909,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/task-permissions.json](../contracts/task-permissions.json) | current | mapped-at-unit-scope | 56 |
 | [contracts/tenancy.json](../contracts/tenancy.json) | current | mapped-at-unit-scope | 97 |
 | [contracts/ui/README.md](../contracts/ui/README.md) | historical | historical | 61 |
-| [design.md](../design.md) | mixed | mapped-at-document-scope | 3497 |
+| [design.md](../design.md) | mixed | mapped-at-document-scope | 3514 |
 | [development/admission-predicates.md](../development/admission-predicates.md) | mixed | mapped-at-document-scope | 40 |
 | [development/agent-authoring-options.md](../development/agent-authoring-options.md) | mixed | mapped-at-unit-scope | 22 |
 | [development/agent-configuration.md](../development/agent-configuration.md) | mixed | mapped-at-document-scope | 17 |
@@ -918,7 +918,8 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/agent-runtime-package.md](../development/agent-runtime-package.md) | mixed | mapped-at-unit-scope | 17 |
 | [development/agent-tool-setup.md](../development/agent-tool-setup.md) | mixed | mapped-at-document-scope | 16 |
 | [development/agent-validation-ui.md](../development/agent-validation-ui.md) | mixed | mapped-at-unit-scope | 8 |
-| [development/artifact-destination-drafts.md](../development/artifact-destination-drafts.md) | mixed | mapped-at-unit-scope | 18 |
+| [development/artifact-destination-drafts.md](../development/artifact-destination-drafts.md) | mixed | mapped-at-unit-scope | 19 |
+| [development/artifact-destination-review-correspondence.md](../development/artifact-destination-review-correspondence.md) | mixed | mapped-at-document-scope | 25 |
 | [development/authoring-contracts.md](../development/authoring-contracts.md) | mixed | mapped-at-document-scope | 7 |
 | [development/browser-session-idle.md](../development/browser-session-idle.md) | mixed | mapped-at-document-scope | 11 |
 | [development/budget-allocation-owner.md](../development/budget-allocation-owner.md) | current | mapped-at-unit-scope | 250 |

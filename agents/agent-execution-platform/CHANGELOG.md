@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Add private current artifact-destination review correspondence with exact signed
+  declaration/native joins, bounded original-database reads and current lifecycle
+  fences. Preserve management/public-read separation and return unqualified
+  metadata without provider access or publication effects.
 - Integrate Human identity lease SQL/auth and revoke-all with ordinary M62 and
   installation postconditions 12. Pass 153 distinct local installed cases across
   154 executions and independently verify 136 fixture owners cleaned. Preserve
