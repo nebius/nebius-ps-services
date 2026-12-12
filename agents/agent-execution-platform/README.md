@@ -76,6 +76,20 @@ C1/C3/C4 source evidence remains separate; C5 persistence, SQL validation,
 original producers, current Run/lease authority and runtime qualification
 remain open. No codec result grants dispatch or reservation release.
 
+The selected [human identity lease contract](docs/development/human-identity-leases.md)
+defines original publication from verified OIDC login and immutable current SQL
+revocation facts. Its pure record module now implements six private factories,
+five inert immutable native records and unchanged public canonical lease bytes.
+The focused local run passed 300 tests (285 new plus 15 unchanged strict-JSON
+controls), with no material issue in independent static review. The original
+SQL/auth/revocation owner remains later integration work.
+The contract preserves browser/Case checks, separates ordinary logout from a
+finite work identity lease and binds explicit revoke-all to original denial
+evidence. Bounded retention can refuse new login establishment at capacity.
+Original SQL/auth implementation and its acceptance, plus installed qualification,
+remain pending; pure records grant no current identity, work, dispatch, resume
+or recovery authority.
+
 The [design and delivery map](docs/development/delivery-map.md) preserves all 190
 original slice IDs, current design obligations and the component delivery index.
 It distinguishes complete document accounting from unresolved semantic joins and
@@ -176,6 +190,26 @@ automatic delivery, scope isolation, pagination and joined shutdown. The
 [installed catalog command](docs/development/model-catalog-check.md#installed-process-command)
 loads protected original inputs and joins shutdown on Unix signals. Deployment
 installation and inference-runtime qualification remain unfinished.
+
+The [Run control records](docs/development/run-control-records.md) implement four
+immutable private records and two pure canonical byte codecs. They check bounded
+fields and intrinsic fence/resume combinations without consulting current
+authority or a database. The local source suite passes 1,625 tests, including
+15 unchanged strict-JSON checks, and independent source/test review found no
+material issue. This qualifies inert data handling; original Run admission,
+leases, storage, installed-package and runtime qualification remain unfinished.
+
+The [Run owner records](docs/development/run-owner-records.md) implement ten
+inert records, strict original-byte envelopes and two separate pure codecs.
+The composed selection passes 2,288 tests: 378 owner-codec cases and 1,910 existing
+control, human-parser and strict-JSON cases. Independent review found no remaining
+material issue after repairing oversized decoder-selector admission before
+hashing. Three producer/replay record formats remain explicitly refused. Actual
+HTTP target binding, original authority/activation, SQL migration, installed
+packaging and runtime qualification remain separate gates. Existing test counts
+overlap earlier suites and are not additive coverage. Composition replaced an
+obsolete version-1 test policy with the canonical Resource version-2 fixture;
+the production decoder is unchanged and still rejects version 1.
 
 The private [task graph accounting participant](docs/development/task-graphs.md)
 retains immutable lifetime task identities and graph revisions in PostgreSQL.

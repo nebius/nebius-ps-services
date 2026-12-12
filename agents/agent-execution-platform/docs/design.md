@@ -3158,7 +3158,7 @@ execution, deployment and real-provider qualification remain separate.
 <!-- /FEATURE: FEAT-009 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-010 reqs=REQ-010 status=ready delivery=unassessed priority=P0 version=6 -->
+<!-- FEATURE: FEAT-010 reqs=REQ-010 status=ready delivery=unassessed priority=P0 version=11 -->
 ### FEAT-010: Distributed agent Runs
 
 #### Requirements Covered
@@ -3305,6 +3305,151 @@ late-fault rollback and retry; existing historical migration fixtures preserve
 their exact declared predecessor. These are local scoped proofs, not cloud
 qualification, execution, full DW-01 or full SLICE-027 acceptance. Earlier failing
 fixture trials remain retained separately from their corrected successful trials.
+
+#### Pure Run control record preparation
+
+Select one pure production boundary in `src/ai_support/runs/records.py` for
+`RunLeaseTarget`, `RunFenceOriginal`, `RunLeaseRenewalOriginal` and
+`RunResumeOutcomeOriginal`. The exact fields, scalar bounds, intrinsic matrices
+and two private codecs are specified in the
+[Run control records guide](development/run-control-records.md). The package
+marker contains documentation only. No other Run record is selected here.
+
+`_decode_run_control(kind, raw)` accepts only a fixed selected record name and
+exact canonical UTF-8 bytes; `_encode_run_control(record)` accepts only the exact
+four immutable record classes. Both enforce the same closed fields, required
+exact integer `schema_version=1`, 65,536-byte ceiling, native scalar types and
+bounded sorted unique original-ID tuples. Reuse the existing strict JSON and
+canonical JSON helpers after exact native-type admission; reject malformed data
+with fixed `run_owner_input` and no value disclosure or caller callbacks.
+
+Fence kind, reason, cause-pair and nested lease-target nullability are intrinsic.
+Resume outcome, reason, successor, checkpoint, quiescence and reconciliation-ID
+combinations are intrinsic. Current retained-human nullability, genuine cause
+originals, head/lease/epoch joins, database time, cancellation dominance, replay
+and successor atomicity belong to the future actual owner. Codec acceptance is
+neither authentication nor an observed state transition. Existing public record
+schemas and CommandReceipt statuses remain unchanged.
+
+These final records and their pure unit tests may be implemented before a SQL
+migration is allocated after exact canonical publication, frozen dependencies and
+fresh isolated admission. The later store imports this same module directly;
+there is no temporary codec, alias, migration sentinel or placeholder owner.
+SQL storage, permission bridges, current-human evidence construction, receipt
+provenance, actual producer wiring and their post-predecessor migration and
+qualification gates remain unselected or unfinished. This selection does not
+adopt the wider Run owner foundation by implication.
+
+The four-record production module and its focused tests are implemented. The
+ordinary source package passes 1,625 local tests: 1,610 new record/codec controls
+and 15 unchanged strict-JSON checks. They cover round trips, every field/type and
+intrinsic matrix, exact 65,536-byte acceptance and one-over refusal in both
+directions, immutable detached values, forged encoder inputs and zero hostile
+callbacks. Ruff, formatting, AST and scoped alignment pass. Independent complete
+source/test review found no material issue; all 26 review inputs stayed fixed.
+Initial test warnings and formatting failure were corrected and retained; no
+functional test failure occurred in this contribution.
+
+This evidence qualifies the local pure byte/record boundary only. No ordinary
+installed-package, SQL, original admission/controller or runtime qualification
+is supplied. The later actual owner must still prove every original/current
+join and state transition. FEAT-010 remains ready with unassessed full delivery;
+full DW-01/S027 remains open.
+
+#### Selected inert Run owner records
+
+Ten additional immutable private records and two separate pure codecs are
+implemented in `src/ai_support/runs/owner_records.py`, specified in the
+[Run owner records guide](development/run-owner-records.md). The focused source
+selection passes 2,288 tests: 378 owner-codec controls and 1,910 existing selected
+control, human-parser and strict-JSON tests. The four control classes and APIs
+remain unchanged. Existing suites overlap prior evidence and are not additive
+coverage. Independent review found zero remaining material findings on the
+earlier source.
+
+After composition with the current Resource contract, one copied version-1
+policy fixture was correctly rejected. The test now reads the canonical version-2
+Resource fixture, and a new encoder/decoder control retains rejection of version 1.
+The production decoder is unchanged. The retained first composition run has one
+failure and 2,271 passes; six focused repaired controls pass, followed by the
+2,288-test selection including 15 strict-JSON cases. Earlier 2,287-test evidence
+retains its original candidate and overlaps this selection. This is a test-fixture
+repair and combined pure-source proof, not a product or runtime fix.
+
+The selected names are `DependencyOriginal`, `RunOriginalHumanReference`,
+`RunWorkflowBinding`, `RunCommandHandoff`, `RunCommandTuple`, `RunControlInput`,
+`RunHead`, `RunLeaseHead`, `RunResumeClaim` and `RunOwnerCustody`.
+`RunAdmissionOriginal`, `RunEpochOriginal` and `RunOwnerHistory` are explicitly
+refused selectors until their original producer and exact replay formats are
+selected. Public registrations, projections or arbitrary bytes cannot replace
+those formats. Provenance-only `CurrentRunHumanEvidence` and `StoredRunReceipt`
+construction remains with the actual later owners.
+
+`_decode_run_owner_record(kind, raw, *, registry)` and
+`_encode_run_owner_record(record, *, registry)` use the exact existing
+`ContractRegistry` supplied by their composition owner. They enforce closed
+fields, exact native types, immutable detached values, finite encoded/decoded
+bounds and fixed `run_owner_input` errors without caller callbacks. They do not
+instantiate a registry, read files or clocks, perform SQL/network I/O, issue IDs,
+produce authority or widen `_decode_run_control`/`_encode_run_control`.
+
+Nested original bytes use exactly `{encoding,sha256,data}`, with encoding
+`base64`, the SHA256 of decoded original bytes and strict canonical standard
+padded base64. Keep decoded originals unchanged; `DependencyOriginal.canonical_bytes`
+is its original payload, never its own envelope recursively. Both decoded and
+outer encoded ceilings apply, including base64 expansion. Public record schemas
+and timestamp representations are unchanged.
+
+Dependency dispatch has five exact schema/identity/revision mappings: immutable
+saved AgentSettings revisions, ResourceManagementPolicy, AgentBudgetProfile,
+DistributedExecutionPolicy and HumanIdentityLease. An original's own revision is
+retained only when its actual producer supplies one; otherwise it is null.
+Provider/authorization revisions and content SHA are distinct facts. Accepted
+`ai_support.human_lease_records._validate_original` is the sole human original
+payload validator. Its exact accepted module, original tests and documentation
+are integrated into this source checkout. The consumer reuses it directly, with exact-registry and error-sanitization
+controls. This pure correspondence does not prove actual issuance.
+
+`RunControlInput.kind` is only `cancel` or `resume_authorization`, bound to the
+unchanged public RunCancel/RunResumeAuthorization bodies and operation IDs.
+Absent public expectation fields remain null, including execution epoch. Fences
+remain exclusively private `RunFenceOriginal`/`record_run_fence` with distinct
+history dispatch and no new public route. The exact semantic projection excludes
+command/session/transport/time data; original-byte SHA, the existing Domain
+canonical `{operation,target,body}` digest, semantic identity and enclosing
+record hashes have separate preimages. Preserve exact Domain target text and
+retained equality only: actual HTTP route/scope/Run encoding and binding remain
+gated, with no URL normalization or raw route-template substitution.
+
+Future custody charges every actually retained bytea payload copy, including
+encoded envelopes/base64 expansion and separately stored decoded originals.
+There is no digest deduplication, eviction or quota reset. The unchanged finite
+limits are payload accounting, not PostgreSQL page/TOAST/WAL or index sizing.
+Exact charged columns, row classes and replacement deltas belong to the later
+store/transaction owner; the pure custody record validates counters only.
+
+The access, record, identity, lock and bounds architecture is selected as
+preparation only. Exact post-predecessor migration/registry allocation remains
+serial before SQL. Positive agent activation, original service/Case/controller
+formats, current identity/selection/resource/budget producers, complete history
+retry preimages, final lock/current-actor closure, committed receipt provenance,
+installed-package and runtime qualification remain open. The guide defines
+meaningful independent positive and negative controls, including frozen complete
+wire/SHA vectors for all ten selectors, hostile-carrier rejection without caller
+callbacks, nested duplicate/noncanonical original rejection, field/nullability
+matrices and file/network/database/clock/UUID/process purity tripwires.
+An oversized decoder selector initially reached hashing before length admission;
+one retained negative control reproduced the defect. The repaired source rejects
+it before lookup and the final 2,287-test selection passes without warnings.
+Ruff and formatting pass; independent review reverified all 230 pins, including
+219 unchanged dependencies, and ran no tests itself.
+
+Depth/node and decoded 64 KiB/1 MiB positive ceiling controls are parser/carrier
+seam evidence, not schema-valid complete records at those exact limits. A valid
+complete 1 MiB composite and one byte over are exercised separately. These pure
+source checks establish no SQL, current authority, installed package or runtime
+qualification. FEAT-010 remains ready with unassessed full delivery and unchanged
+REQ-010/public schemas.
 
 <!-- /FEATURE: FEAT-010 -->
 
@@ -5361,7 +5506,7 @@ full-slice progress remains 12/190.
 <!-- /FEATURE: FEAT-013 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-014 reqs=REQ-014 status=ready delivery=unassessed priority=P0 version=15 -->
+<!-- FEATURE: FEAT-014 reqs=REQ-014 status=ready delivery=unassessed priority=P0 version=18 -->
 ### FEAT-014: Human access and federation
 
 #### Requirements Covered
@@ -5730,6 +5875,90 @@ This is scoped local source/runtime evidence. It does not qualify a selected
 external provider's disablement propagation, SSE, deployment or full S090 and
 OIDC-04. See the [idle-expiry guide](development/browser-session-idle.md).
 FEAT-014 remains ready with unassessed full delivery.
+
+#### Selected human identity lease preparation — 2026-12-12
+
+Select one bounded tenant-human original owner under
+`identity.human_leases_and_revocations`, using the existing signed OIDC
+authorization-code callback and checked application runtime. Preserve the exact
+public HumanIdentityLease record. Publish one immutable original with its actual
+new session/activity and database-derived audit/outbox, or roll back the whole
+establishment. Old sessions receive no lease backfill; local operators and
+service-owned work cannot supply a tenant-human original.
+
+The selected [human identity lease guide](development/human-identity-leases.md)
+closes six native records, six pure helper interfaces and four SQL interfaces,
+with original source joins, ordered diagnostics, exact SQL constraints and
+trigger/privilege closure.
+The current reader returns immutable SQL facts with a nonreplaceable
+`runtime_qualified = false` property. It adds no Domain, Case or Run wiring,
+public lease endpoint, independent recovery proof or positive work grant.
+
+Ordinary logout and browser idle end browser authority without replacing,
+renewing or themselves revoking an already captured finite work identity lease.
+Its original expiry and current provider/principal/recovery/permission fences
+still apply. Explicit revoke-all additionally advances a monotonic lease floor
+from its exact existing denial and current principal/tenant revisions, in the
+same transaction. The journal API and historical receipt/replay semantics remain
+unchanged. Membership additions do not advance that floor or broaden admitted
+work. Fresh login never resumes work.
+
+Retain at most 4096 originals per tenant and 512 per principal, 32768 original
+bytes and 64 MiB of charged original/audit/outbox payload per tenant, with exactly
+one audit and one outbox per original. Expired rows still count. Exhaustion
+refuses new establishment before commit/cookie issuance; revocation does not
+consume issuance quota. There is no automatic eviction, quota increase or expiry
+extension. These finite preparation limits constrain login availability and
+are not production sizing qualification.
+
+Original SQL/auth implementation, exact numbered migration/installation closure,
+canonical-source acceptance and installed tests remain pending. The pure record
+implementation and local evidence below do not supply those owners. Independent
+tenant denial sequencing, complete-tail recovery/quarantine and the actual
+authenticated work consumer remain separate missing owners. Preserve all earlier
+FEAT-014 implementation evidence; no installed or runtime credit is added by the
+pure record contribution. FEAT-014 remains ready with full delivery unassessed.
+
+#### Pure record module sequencing — 2026-12-12
+
+`src/ai_support/human_lease_records.py` is implemented as the sole six-record
+codec/data/`HumanLeaseError` owner, with
+`tests/unit/test_human_identity_lease_records.py`. Its six private factories
+preserve unchanged public canonical lease bytes and five inert immutable native
+records. The selected
+[pure interfaces](development/human-identity-leases.md#selected-pure-interfaces)
+validate original bytes and intrinsic supplied record shape, preserve all
+existing scalar/custody/event/snapshot rules and keep snapshot qualification
+fixed to false. All six new factories report invalid supplied
+data only as `HumanLeaseError("invalid_argument")`; the later SQL owner retains
+its original retained-row diagnostics and error vocabulary.
+
+This final production module and its pure tests were prepared before migration
+numbering on the published contract and frozen source/schema. It imports no
+SQL/Domain owner and adds no placeholder migration, alternate registry or authority
+path. The later original owner imports it directly. Its factories do not choose
+current identity status, issue originals, read a clock/database, mint evidence or
+authorize work.
+
+Exact native UTC forms are detached to the UTC singleton without float
+conversion; arbitrary timezone hooks and extra wire aliases reject. Exact
+ContractRegistry/class-owned validation retains schema/cache integrity with the
+existing owner. Snapshot construction checks supplied shape only, including the
+status/reason/nullability matrix, and never derives current SQL diagnosis.
+
+The frozen local source run passed 300 tests: 285 new record controls and 15
+unchanged strict-JSON controls. Ruff, formatting, AST and scoped Align passed;
+independent complete static review found no material issue. The guide records
+source verification, execution and review boundaries, and explains why byte/node ceiling
+controls are helper-only rather than maximum-sized valid lease evidence. No pure
+fixture is credited as SQL, OIDC issuance or current-authority proof.
+
+The four SQL APIs, actual OIDC callback/revoke-all wiring, numbered
+migration/registry/catalog closure and original database validation remain
+later serial work. Preserve existing public schemas, current browser/Case
+semantics and all independent denial/recovery/Run gates. This pure source evidence
+does not complete those gates or qualify installed behavior or runtime authority;
+FEAT-014 remains ready with full delivery unassessed.
 
 <!-- /FEATURE: FEAT-014 -->
 

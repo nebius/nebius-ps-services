@@ -7,7 +7,7 @@ The [recovered projection](../planning/recovered-program.json) retains original 
 
 ## Coverage and proof boundaries
 
-- Documents: **652**, with **746,614** frozen structural units.
+- Documents: **655**, with **747,027** frozen structural units.
 - Derived documents bound by the enclosing validation result: **3**.
 - Original slices: **190**; recovered definitions: **180**; unavailable definitions: **10**.
 - Component evidence: **84** native contributions plus **1** separately unallocated delivered commit.
@@ -273,11 +273,11 @@ or establish per-clause completion-check equivalence.
 | [REQ-007](../requirements.md#req-007-capability-registration-and-configuration) / FEAT-007 | 37 | W-01 | Q-CAPABILITIES | 5 |
 | [REQ-008](../requirements.md#req-008-channels-and-public-api) / FEAT-008 | 33 | W-06 | Q-API | 6 |
 | [REQ-009](../requirements.md#req-009-cloud-workspaces-sustained-work-and-automations) / FEAT-009 | 44 | W-06 | Q-WORKFLOW, Q-API, Q-HUMAN-ACCESS, Q-CLOUD-WORKSPACE | 30 |
-| [REQ-010](../requirements.md#req-010-distributed-agent-runs) / FEAT-010 | 35 | W-04 | Q-DISTRIBUTED, Q-AEP-PLATFORM | 13 |
+| [REQ-010](../requirements.md#req-010-distributed-agent-runs) / FEAT-010 | 37 | W-04 | Q-DISTRIBUTED, Q-AEP-PLATFORM | 13 |
 | [REQ-011](../requirements.md#req-011-corporate-sso-administrator-guide) / FEAT-011 | 15 | W-01 | Q-HUMAN-ACCESS | 13 |
 | [REQ-012](../requirements.md#req-012-git-repositories-builds-and-artifact-publication) / FEAT-012 | 56 | W-06 | Q-GIT-CONNECTIONS, Q-AEP-BUILDS, Q-ARTIFACT-PUBLICATION | 4 |
 | [REQ-013](../requirements.md#req-013-hosted-extensions) / FEAT-013 | 30 | W-04 | Q-HOSTED-EXTENSIONS | 5 |
-| [REQ-014](../requirements.md#req-014-human-access-and-federation) / FEAT-014 | 61 | W-01 | Q-HUMAN-ACCESS | 13 |
+| [REQ-014](../requirements.md#req-014-human-access-and-federation) / FEAT-014 | 62 | W-01 | Q-HUMAN-ACCESS | 13 |
 | [REQ-015](../requirements.md#req-015-identity-and-access-management) / FEAT-015 | 64 | W-01 | Q-HUMAN-ACCESS, Q-PROJECT-ISOLATION | 24 |
 | [REQ-016](../requirements.md#req-016-information-boundaries-and-handling) / FEAT-016 | 44 | W-01 | Q-RELEASE | 7 |
 | [REQ-017](../requirements.md#req-017-whole-system-installation-and-upgrade-contract) / FEAT-017 | 61 | W-01 | Q-RELEASE | 7 |
@@ -908,7 +908,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/task-permissions.json](../contracts/task-permissions.json) | current | mapped-at-unit-scope | 56 |
 | [contracts/tenancy.json](../contracts/tenancy.json) | current | mapped-at-unit-scope | 97 |
 | [contracts/ui/README.md](../contracts/ui/README.md) | historical | historical | 61 |
-| [design.md](../design.md) | mixed | mapped-at-document-scope | 3447 |
+| [design.md](../design.md) | mixed | mapped-at-document-scope | 3477 |
 | [development/admission-predicates.md](../development/admission-predicates.md) | mixed | mapped-at-document-scope | 40 |
 | [development/agent-authoring-options.md](../development/agent-authoring-options.md) | mixed | mapped-at-unit-scope | 22 |
 | [development/agent-configuration.md](../development/agent-configuration.md) | mixed | mapped-at-document-scope | 17 |
@@ -983,6 +983,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/foundation-chart.md](../development/foundation-chart.md) | mixed | mapped-at-unit-scope | 12 |
 | [development/foundation.md](../development/foundation.md) | mixed | mapped-at-unit-scope | 34 |
 | [development/global-budget-content.md](../development/global-budget-content.md) | mixed | mapped-at-unit-scope | 9 |
+| [development/human-identity-leases.md](../development/human-identity-leases.md) | current | mapped-at-document-scope | 178 |
 | [development/human-permission-catalog.md](../development/human-permission-catalog.md) | mixed | mapped-at-unit-scope | 13 |
 | [development/information-boundary-checker.md](../development/information-boundary-checker.md) | mixed | mapped-at-document-scope | 57 |
 | [development/installation-database-initialization.md](../development/installation-database-initialization.md) | mixed | mapped-at-unit-scope | 32 |
@@ -1049,6 +1050,8 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/repository-review-correspondence.md](../development/repository-review-correspondence.md) | mixed | mapped-at-document-scope | 20 |
 | [development/resource-measurements.md](../development/resource-measurements.md) | mixed | mapped-at-unit-scope | 14 |
 | [development/resource-reservations.md](../development/resource-reservations.md) | mixed | mapped-at-unit-scope | 19 |
+| [development/run-control-records.md](../development/run-control-records.md) | current | mapped-at-document-scope | 57 |
+| [development/run-owner-records.md](../development/run-owner-records.md) | current | mapped-at-document-scope | 148 |
 | [development/runtime-content-templates.md](../development/runtime-content-templates.md) | mixed | mapped-at-unit-scope | 12 |
 | [development/session-revocation.md](../development/session-revocation.md) | mixed | mapped-at-unit-scope | 15 |
 | [development/specialist-contracts.md](../development/specialist-contracts.md) | mixed | mapped-at-unit-scope | 16 |
