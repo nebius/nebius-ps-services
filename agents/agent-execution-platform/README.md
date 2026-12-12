@@ -18,6 +18,64 @@ The application design is in
 
 ## Development status
 
+The [resource recovery contract](docs/contracts/behavior/agent-resource-management.md#explicit-policy-and-continuous-recovery)
+selects explicit qualified reserves, signed policy version 2 and complete continuous
+evidence with preserved stop deadlines. This is source preparation: authenticated
+observation producers, current C-20 authority and runtime qualification remain open.
+
+The implemented pure C3 coverage owner retains the first-ingestion result so
+mixed-batch replay preserves each observation's original receipt and age. It
+checks full registered metric/condition expansion, method receipts and
+conservative interval bounds. Missing custody yields empty coverage after
+available evidence is checked; contradictions and memory_bytes/volume refuse.
+Fallback batch receipts cannot invent an older observation's receive clock.
+The initial combined selection passed 265 tests; two direct comparator controls
+then exposed a callback defect, and the repaired selection passed 267. These
+runs overlap. Independent static rereview reported zero remaining findings;
+the exact C3 source component and current documentation are accepted locally
+after alignment.
+This evidence does not qualify C1, C4, persistence, producers, C-20 authority or
+runtime recovery. Complete fingerprints never authenticate their inputs.
+
+The implemented
+[pure recovery evaluator](docs/contracts/behavior/agent-resource-management.md#pure-recovery-correspondence-api)
+retains interval heads and limits, replay/reset cutoffs, sticky lease/restriction
+history and original stop deadlines. The final four-suite pure run passes
+640 cases, including all 626 prior cases and 14 new storage-bound controls.
+The final independent static rereview reports zero material findings.
+
+Its native cancellation guard checks the exact Event/two-entry dict layout and
+built-in `dict.__sizeof__(state) <= 1024` before scanning, then exact string
+keys and boolean flag. It rejects sparse retained tables without caller callbacks,
+preserves the original Event and passes it to C1. This is a representation/scan
+bound, not a RAM quota. The guide retains original failures and repair evidence.
+Candidates grant no dispatch, reservation release or runtime recovery clearance.
+C5 persistence, authenticated producers, current Run/lease/resume authority,
+physical qualification and original deadline translation remain separate owners.
+
+The selected [durable resource custody contract](docs/contracts/behavior/agent-resource-management.md#c-20-retained-state-cas-and-stop-deadlines)
+defines twelve private records, five original-byte envelopes, seven transaction
+APIs and ten tables with owner-only scope, common locks and finite closure
+reserves. The implemented pure record/request codecs preserve all 34 original
+dataclass value types and unchanged public receipt bytes through ByteRecord.
+Their focused run passes 243 tests: 228 codec cases plus 15 existing strict-JSON
+cases, including real original-owner pure interoperability. ContractRegistry
+is a dependency, not a serialized value. Derived evidence lists preserve up to
+256 clock IDs and 65 qualification IDs; shared method receipt IDs require
+matching digests. The separate RegistrationReceipt <=64 field is unchanged.
+
+A complete snapshot over 16 MiB, built from 40 ingestion requests, retained
+2,560 observations without truncation; an exact 16 MiB request passed and one byte
+over refused. The 128 MiB raw / 256 MiB encoded standalone ceilings have
+arithmetic preflight controls, not full-size allocation or measured storage
+proof. Three independent-review findings were repaired: request string admission
+before hashing, nonempty recovery metric keys, and original interval limit and
+counter bounds. The repaired selection passes 243 tests; independent re-review
+reports zero remaining findings. This is local pure component evidence. Existing
+C1/C3/C4 source evidence remains separate; C5 persistence, SQL validation,
+original producers, current Run/lease authority and runtime qualification
+remain open. No codec result grants dispatch or reservation release.
+
 The [design and delivery map](docs/development/delivery-map.md) preserves all 190
 original slice IDs, current design obligations and the component delivery index.
 It distinguishes complete document accounting from unresolved semantic joins and
@@ -894,6 +952,17 @@ tool name on different servers; names still cannot collide within one server.
 Its separate model-setting helper checks explicit choices against supplied
 capabilities and returns compatibility diagnostics. It supplies no defaults or
 eligibility and performs no provider or lifecycle operation.
+The current version-2 resource policy compiler shares one semantic reducer with
+configuration consumers and retains complete immutable qualification/recovery
+data. The focused source run passed 448 pure cases, followed by independent
+review with no confirmed material findings. Its accepted independent design
+predicate remains separate source proof. Nine current signed-assembly cases are
+authored and statically checked only. The exact C1 source component and its
+current documentation composition are accepted locally, with separate local C3
+source acceptance; native configuration composition and runtime qualification
+remain pending. C4 pure source evidence is recorded above. See the
+[resource contract](docs/contracts/behavior/agent-resource-management.md#compilerconfiguration-source-evidence).
+
 The [authoring options API](docs/development/agent-authoring-options.md) supplies
 current-authorized resource and budget choices from explicit immutable startup
 configuration. It shares profile validation with the compiler and exposes no

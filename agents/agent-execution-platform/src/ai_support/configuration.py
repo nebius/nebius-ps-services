@@ -16,6 +16,7 @@ from ai_support.configuration_native_resources import _check_native_resource_rev
 from ai_support.configuration_project_models import _check_project_model_publications
 from ai_support.contracts import DATA, ContractRegistry, canonical_json, strict_json
 from ai_support.release_manifest import verify_release_manifest
+from ai_support.resource_policy import _compile_validated_resource_policy
 
 
 def compile_tenant_budget(policy):
@@ -269,91 +270,7 @@ def agent_configuration_profile_policy(deployment_profile, *, schema=None):
             raise ValueError("Finite integer agent budgets required")
         if budget["max_parallel_children"] > budget["max_children"]:
             raise ValueError("Parallel children exceed total child budget")
-    for resource in resources.values():
-        for key, value in resource.items():
-            if key in {"profile_id", "workload_class"}:
-                continue
-            quantities = value.values() if isinstance(value, dict) else (value,)
-            if any(type(quantity) is not int for quantity in quantities):
-                raise ValueError("Finite integer resource quantities required")
-    for key, value in policy.items():
-        if (
-            key
-            not in {
-                "policy_id",
-                "platform_profile_digest",
-                "workload_profiles",
-                "memory_request_equals_limit",
-                "unknown_reservations_held",
-            }
-            and type(value) is not int
-        ):
-            raise ValueError("Finite integer resource policy quantities required")
-    if not (
-        policy["node_warning_available_bytes"]
-        > policy["node_shedding_available_bytes"]
-        > policy["node_draining_available_bytes"]
-        > 0
-    ) or (
-        policy["local_stale_ms"] < policy["local_sample_ms"]
-        or policy["node_stale_ms"] < policy["node_sample_ms"]
-    ):
-        raise ValueError("Invalid resource observation policy")
-    response_ms = (
-        max(policy["local_stale_ms"], policy["node_stale_ms"])
-        + policy["visibility_loss_ms"]
-        + policy["decision_latency_ms"]
-        + policy["stop_latency_ms"]
-    )
-    for profile in resources.values():
-        requests, limits = profile["requests"], profile["limits"]
-        if (
-            any(requests[key] > limits[key] for key in requests)
-            or requests["memory_bytes"] != limits["memory_bytes"]
-            or any(
-                limits[key] <= 0
-                for key in (
-                    "cpu_millicores",
-                    "memory_bytes",
-                    "ephemeral_bytes",
-                    "pids",
-                    "output_bytes",
-                )
-            )
-        ):
-            raise ValueError("Invalid resource request or limit")
-        watermarks = profile["memory_watermarks"]
-        reserve = profile["response_reserve_bytes"]
-        required_millibytes = profile["max_allocation_bytes_per_second"] * response_ms + 1000 * (
-            profile["max_uninterruptible_allocation_bytes"] + profile["checkpoint_guard_bytes"]
-        )
-        if (
-            reserve < 100 * 1024 * 1024
-            or required_millibytes > reserve * 1000
-            or reserve >= limits["memory_bytes"]
-        ):
-            raise ValueError("Insufficient resource response reserve")
-        stop_bytes = min(
-            limits["memory_bytes"] * watermarks["draining_percent"] // 100,
-            limits["memory_bytes"] - reserve,
-        )
-        if (
-            not (
-                watermarks["recovery_percent"]
-                < watermarks["warning_percent"]
-                < watermarks["shedding_percent"]
-                < watermarks["draining_percent"]
-            )
-            or limits["memory_bytes"] * watermarks["shedding_percent"] // 100 >= stop_bytes
-        ):
-            raise ValueError("Invalid resource pressure watermarks")
-        if (
-            profile["inode_reserve"] >= limits["storage_inodes"]
-            or profile["pid_reserve"] >= limits["pids"]
-            or profile["storage_reserve_bytes"] >= limits["ephemeral_bytes"]
-            or profile["max_stream_bytes"] > limits["memory_bytes"]
-        ):
-            raise ValueError("Invalid resource reserve range")
+    _compile_validated_resource_policy(policy=policy, cancel_event=None)
     return resources, budgets
 
 

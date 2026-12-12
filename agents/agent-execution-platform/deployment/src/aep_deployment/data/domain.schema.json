@@ -35107,6 +35107,9 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 60000
+        },
+        "recovery": {
+          "$ref": "#/$defs/ResourceRecoveryPolicy"
         }
       },
       "required": [
@@ -35126,7 +35129,8 @@
         "max_stream_bytes",
         "cpu_throttled_shedding_basis_points",
         "control_latency_draining_ms",
-        "pressure_window_ms"
+        "pressure_window_ms",
+        "recovery"
       ],
       "additionalProperties": false
     },
@@ -35134,7 +35138,8 @@
       "type": "object",
       "properties": {
         "schema_version": {
-          "const": 1
+          "type": "integer",
+          "const": 2
         },
         "policy_id": {
           "type": "string",
@@ -35143,7 +35148,10 @@
         },
         "platform_profile_digest": {
           "type": "string",
-          "pattern": "^[a-f0-9]{64}$"
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 of the complete canonical inline platform_qualification object, outside that object; signed declaration identity only, not runtime qualification."
         },
         "workload_profiles": {
           "type": "array",
@@ -35219,6 +35227,9 @@
         },
         "unknown_reservations_held": {
           "const": true
+        },
+        "platform_qualification": {
+          "$ref": "#/$defs/PlatformQualification"
         }
       },
       "required": [
@@ -35239,7 +35250,8 @@
         "node_shedding_available_bytes",
         "node_draining_available_bytes",
         "memory_request_equals_limit",
-        "unknown_reservations_held"
+        "unknown_reservations_held",
+        "platform_qualification"
       ],
       "additionalProperties": false
     },
@@ -35480,13 +35492,34 @@
           "minItems": 1,
           "maxItems": 64,
           "uniqueItems": true
+        },
+        "metric_coverage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MetricCoverage"
+          },
+          "minItems": 0,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "condition_coverage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConditionCoverage"
+          },
+          "minItems": 0,
+          "maxItems": 64,
+          "uniqueItems": true
         }
       },
       "required": [
         "batch_id",
-        "observations"
+        "observations",
+        "metric_coverage",
+        "condition_coverage"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "One current closed envelope. Both proof arrays are required; empty arrays attest point ingestion only. Replay binds all original batch/proof bytes and preserves first-receive custody; it grants no new freshness, capacity, dispatch or reservation release."
     },
     "ResourceObservationReceipt": {
       "type": "object",
@@ -52012,6 +52045,1122 @@
       ],
       "additionalProperties": false,
       "description": "Private signed global ceiling content. Authority and window identifiers are claims, not current ownership or accounting evidence. All tenant reservations must fit one global authority; revision or window changes never reset physical occupancy or retained liabilities."
+    },
+    "PlatformTuple": {
+      "type": "object",
+      "properties": {
+        "kernel_release": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "runtime_release": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "orchestrator_release": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "node_image_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "observer_image_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "kernel_release",
+        "runtime_release",
+        "orchestrator_release",
+        "node_image_sha256",
+        "observer_image_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "MetricSlot": {
+      "type": "object",
+      "properties": {
+        "slot_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "container",
+            "ancestor",
+            "node",
+            "volume"
+          ]
+        },
+        "metric": {
+          "type": "string",
+          "enum": [
+            "memory_bytes",
+            "storage_bytes",
+            "storage_inodes",
+            "pids",
+            "cpu_throttled_basis_points",
+            "control_latency_ms"
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "bytes",
+            "count",
+            "basis_points",
+            "milliseconds"
+          ]
+        },
+        "coverage_role": {
+          "type": "string",
+          "enum": [
+            "bound_container",
+            "all_effective_ancestors",
+            "bound_node",
+            "all_bound_volumes"
+          ]
+        },
+        "bound_method_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000]+$"
+        }
+      },
+      "required": [
+        "slot_id",
+        "scope",
+        "metric",
+        "unit",
+        "coverage_role",
+        "bound_method_id"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "enum": [
+                  "container"
+                ]
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "coverage_role": {
+                "const": "bound_container"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "enum": [
+                  "ancestor"
+                ]
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "coverage_role": {
+                "const": "all_effective_ancestors"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "enum": [
+                  "node"
+                ]
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "coverage_role": {
+                "const": "bound_node"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "enum": [
+                  "volume"
+                ]
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "coverage_role": {
+                "const": "all_bound_volumes"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "metric": {
+                "enum": [
+                  "memory_bytes",
+                  "storage_bytes"
+                ]
+              }
+            },
+            "required": [
+              "metric"
+            ]
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "const": "bytes"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "metric": {
+                "enum": [
+                  "storage_inodes",
+                  "pids"
+                ]
+              }
+            },
+            "required": [
+              "metric"
+            ]
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "const": "count"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "metric": {
+                "enum": [
+                  "cpu_throttled_basis_points"
+                ]
+              }
+            },
+            "required": [
+              "metric"
+            ]
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "const": "basis_points"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "metric": {
+                "enum": [
+                  "control_latency_ms"
+                ]
+              }
+            },
+            "required": [
+              "metric"
+            ]
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "const": "milliseconds"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PressureCondition": {
+      "type": "object",
+      "properties": {
+        "condition_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "container",
+            "ancestor",
+            "node",
+            "volume"
+          ]
+        },
+        "coverage_role": {
+          "type": "string",
+          "enum": [
+            "bound_container",
+            "all_effective_ancestors",
+            "bound_node",
+            "all_bound_volumes"
+          ]
+        },
+        "semantics_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "bound_method_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000]+$"
+        }
+      },
+      "required": [
+        "condition_id",
+        "scope",
+        "coverage_role",
+        "semantics_sha256",
+        "bound_method_id"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "enum": [
+                  "container"
+                ]
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "coverage_role": {
+                "const": "bound_container"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "enum": [
+                  "ancestor"
+                ]
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "coverage_role": {
+                "const": "all_effective_ancestors"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "enum": [
+                  "node"
+                ]
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "coverage_role": {
+                "const": "bound_node"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "enum": [
+                  "volume"
+                ]
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "coverage_role": {
+                "const": "all_bound_volumes"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "BoundMethod": {
+      "type": "object",
+      "properties": {
+        "method_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "complete_extrema",
+            "qualified_growth_bound",
+            "complete_condition_history"
+          ]
+        },
+        "maximum_change_per_second": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "maximum_burst": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "measurement_error": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "maximum_clock_error_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "maximum_transport_lag_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[^\\u0000]+$"
+          },
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "method_id",
+        "kind",
+        "maximum_change_per_second",
+        "maximum_burst",
+        "measurement_error",
+        "maximum_clock_error_ms",
+        "maximum_transport_lag_ms",
+        "evidence_ids"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "qualified_growth_bound"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "maximum_change_per_second": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "maximum_burst": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "maximum_change_per_second": {
+                "type": "null"
+              },
+              "maximum_burst": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "QualificationEvidenceRef": {
+      "type": "object",
+      "properties": {
+        "evidence_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "evidence_id",
+        "artifact_id",
+        "sha256",
+        "bytes"
+      ],
+      "additionalProperties": false
+    },
+    "PlatformQualification": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "const": 1
+        },
+        "platform_tuple": {
+          "$ref": "#/$defs/PlatformTuple"
+        },
+        "metric_slots": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MetricSlot"
+          },
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "pressure_conditions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PressureCondition"
+          },
+          "minItems": 0,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "bound_methods": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BoundMethod"
+          },
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QualificationEvidenceRef"
+          },
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "version",
+        "platform_tuple",
+        "metric_slots",
+        "pressure_conditions",
+        "bound_methods",
+        "evidence_refs"
+      ],
+      "additionalProperties": false,
+      "description": "Signed declaration only. The original protected owners must qualify complete topology, methods and evidence before registration; a signature or digest grants no runtime authority."
+    },
+    "RecoveryMetricRule": {
+      "type": "object",
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "signal_slot": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "container",
+            "ancestor",
+            "node",
+            "volume"
+          ]
+        },
+        "metric": {
+          "type": "string",
+          "enum": [
+            "memory_bytes",
+            "storage_bytes",
+            "storage_inodes",
+            "pids",
+            "cpu_throttled_basis_points",
+            "control_latency_ms"
+          ]
+        },
+        "predicate": {
+          "type": "string",
+          "enum": [
+            "memory_recovery",
+            "available_above",
+            "usage_below"
+          ]
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "rule_id",
+        "signal_slot",
+        "scope",
+        "metric",
+        "predicate",
+        "threshold"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "metric": {
+                "enum": [
+                  "memory_bytes"
+                ]
+              }
+            },
+            "required": [
+              "metric"
+            ]
+          },
+          "then": {
+            "properties": {
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "container",
+                  "ancestor",
+                  "node"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "metric": {
+                "const": "memory_bytes"
+              },
+              "scope": {
+                "enum": [
+                  "container",
+                  "ancestor"
+                ]
+              }
+            },
+            "required": [
+              "metric",
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "predicate": {
+                "const": "memory_recovery"
+              },
+              "threshold": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "metric": {
+                "const": "memory_bytes"
+              },
+              "scope": {
+                "const": "node"
+              }
+            },
+            "required": [
+              "metric",
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "predicate": {
+                "const": "available_above"
+              },
+              "threshold": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "metric": {
+                "enum": [
+                  "storage_bytes",
+                  "storage_inodes",
+                  "pids"
+                ]
+              }
+            },
+            "required": [
+              "metric"
+            ]
+          },
+          "then": {
+            "properties": {
+              "predicate": {
+                "const": "available_above"
+              },
+              "threshold": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "metric": {
+                "enum": [
+                  "cpu_throttled_basis_points"
+                ]
+              }
+            },
+            "required": [
+              "metric"
+            ]
+          },
+          "then": {
+            "properties": {
+              "predicate": {
+                "const": "usage_below"
+              },
+              "threshold": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "metric": {
+                "enum": [
+                  "control_latency_ms"
+                ]
+              }
+            },
+            "required": [
+              "metric"
+            ]
+          },
+          "then": {
+            "properties": {
+              "predicate": {
+                "const": "usage_below"
+              },
+              "threshold": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ResourceRecoveryPolicy": {
+      "type": "object",
+      "properties": {
+        "metric_rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RecoveryMetricRule"
+          },
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "required_pressure_conditions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[^\\u0000]+$"
+          },
+          "minItems": 0,
+          "maxItems": 64,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "metric_rules",
+        "required_pressure_conditions"
+      ],
+      "additionalProperties": false,
+      "description": "Rules and required conditions resolve exactly to the signed platform qualification. Semantic identity uniqueness, complete expanded scope coverage, threshold ordering and finite operating ranges are mandatory compiler/registration checks; empty conditions are not proof of absence."
+    },
+    "MetricCoverage": {
+      "type": "object",
+      "properties": {
+        "observation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "method_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "clock_correlation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "source_clock_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "source_start_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "source_end_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "coverage_complete": {
+          "type": "boolean"
+        },
+        "max_usage": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "min_available": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "effective_limit": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "initial_value": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "terminal_value": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "observation_id",
+        "method_id",
+        "clock_correlation_id",
+        "source_clock_id",
+        "source_start_ms",
+        "source_end_ms",
+        "coverage_complete",
+        "max_usage",
+        "min_available",
+        "effective_limit",
+        "initial_value",
+        "terminal_value",
+        "evidence_sha256"
+      ],
+      "additionalProperties": false,
+      "description": "Original source evidence for one observation and exact registered method. Require start < end and conservative clock conversion; metric-specific nullability and recomputed growth bounds are semantic joins. Point values never establish continuous coverage."
+    },
+    "ConditionCoverage": {
+      "type": "object",
+      "properties": {
+        "observation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "condition_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "method_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "clock_correlation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "source_clock_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "source_start_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "source_end_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "coverage_complete": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "clear",
+            "present",
+            "unknown"
+          ]
+        },
+        "initial_counter": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "terminal_counter": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "observation_id",
+        "condition_id",
+        "method_id",
+        "clock_correlation_id",
+        "source_clock_id",
+        "source_start_ms",
+        "source_end_ms",
+        "coverage_complete",
+        "status",
+        "initial_counter",
+        "terminal_counter",
+        "evidence_sha256"
+      ],
+      "additionalProperties": false,
+      "description": "Complete qualified condition history joins the original observation and condition. Clear requires complete coverage and unchanged nonnull ordered counters without reset/wrap/gaps; unchanged counters alone do not prove absence of a persistent condition."
     }
   }
 }

@@ -1,11 +1,202 @@
 """Synthetic resource predicates; never proof of cgroup or runtime enforcement."""
 
 import copy
+import hashlib
+import json
 from datetime import datetime
 
 from jsonschema import FormatChecker
 
 from ..schemas import validator as Draft202012Validator
+
+MAX_INTEGER = 9007199254740991
+
+
+def _exact_wire(value):
+    """Require exact JSON scalar classes and finite safe-integer numeric values."""
+    if value is None or type(value) is bool:
+        return True
+    if type(value) is int:
+        return -MAX_INTEGER <= value <= MAX_INTEGER
+    if type(value) is str:
+        value.encode("utf-8", errors="strict")
+        return "\x00" not in value
+    if type(value) is list:
+        return all(_exact_wire(item) for item in value)
+    if type(value) is dict:
+        return all(
+            type(key) is str and _exact_wire(key) and _exact_wire(item)
+            for key, item in value.items()
+        )
+    return False
+
+
+def _schema_valid(value, definition, domain):
+    """Use the supplied current closed schema; never read files or import product logic."""
+    try:
+        if not _exact_wire(value):
+            return False
+        schema = {"$defs": domain["$defs"], "$ref": "#/$defs/" + definition}
+        return Draft202012Validator(schema, format_checker=FormatChecker()).is_valid(value)
+    except (UnicodeError, RecursionError):
+        return False
+
+
+def _qualification_errors(policy):
+    """Check signed declaration identity and references, not its authentication."""
+    errors = set()
+    qualification = policy["platform_qualification"]
+    # All closed declaration keys are ASCII and all numbers are exact safe ints.
+    # This independent serialization has the canonical JSON representation of
+    # those values; arrays retain their original order. No product hasher is used.
+    encoded = json.dumps(
+        qualification, sort_keys=True, ensure_ascii=False, separators=(",", ":")
+    ).encode()
+    if hashlib.sha256(encoded).hexdigest() != policy["platform_profile_digest"]:
+        errors.add("RESOURCE_PLATFORM_DIGEST")
+    groups = (
+        ("metric_slots", "slot_id"),
+        ("pressure_conditions", "condition_id"),
+        ("bound_methods", "method_id"),
+        ("evidence_refs", "evidence_id"),
+    )
+    for collection, key in groups:
+        rows = qualification[collection]
+        if len({row[key] for row in rows}) != len(rows):
+            errors.add("RESOURCE_QUALIFICATION_ID")
+    methods = {row["method_id"]: row for row in qualification["bound_methods"]}
+    evidence_ids = {row["evidence_id"] for row in qualification["evidence_refs"]}
+    for method in methods.values():
+        if not set(method["evidence_ids"]) <= evidence_ids:
+            errors.add("RESOURCE_QUALIFICATION_REFERENCE")
+    for slot in qualification["metric_slots"]:
+        method = methods.get(slot["bound_method_id"])
+        if (
+            method is None
+            or method["kind"] not in {"complete_extrema", "qualified_growth_bound"}
+            or (
+                slot["metric"] in {"cpu_throttled_basis_points", "control_latency_ms"}
+                and method["kind"] != "complete_extrema"
+            )
+        ):
+            errors.add("RESOURCE_QUALIFICATION_REFERENCE")
+    for condition in qualification["pressure_conditions"]:
+        method = methods.get(condition["bound_method_id"])
+        if method is None or method["kind"] != "complete_condition_history":
+            errors.add("RESOURCE_QUALIFICATION_REFERENCE")
+    return errors
+
+
+def _recovery_errors(profile, policy):
+    """Check abstract signed rule coverage; actual UID expansion is a later owner gate."""
+    errors = set()
+    recovery = profile["recovery"]
+    rules = recovery["metric_rules"]
+    qualification = policy["platform_qualification"]
+    slots = {row["slot_id"]: row for row in qualification["metric_slots"]}
+    conditions = {row["condition_id"] for row in qualification["pressure_conditions"]}
+    rule_ids = {row["rule_id"] for row in rules}
+    keys = {(row["signal_slot"], row["scope"], row["metric"]) for row in rules}
+    if len(rule_ids) != len(rules) or len(keys) != len(rules):
+        errors.add("RESOURCE_RECOVERY_RULE")
+    if {row["signal_slot"] for row in rules} != set(slots) or set(
+        recovery["required_pressure_conditions"]
+    ) != conditions:
+        errors.add("RESOURCE_RECOVERY_COVERAGE")
+    for rule in rules:
+        slot = slots.get(rule["signal_slot"])
+        if slot is None or any(rule[key] != slot[key] for key in ("scope", "metric")):
+            errors.add("RESOURCE_RECOVERY_RULE")
+            continue
+        metric, threshold = rule["metric"], rule["threshold"]
+        if metric == "memory_bytes" and rule["scope"] == "node":
+            valid = threshold > policy["node_warning_available_bytes"]
+        elif metric in {"storage_bytes", "storage_inodes", "pids"}:
+            reserve, capacity = {
+                "storage_bytes": ("storage_reserve_bytes", "ephemeral_bytes"),
+                "storage_inodes": ("inode_reserve", "storage_inodes"),
+                "pids": ("pid_reserve", "pids"),
+            }[metric]
+            valid = threshold > profile[reserve]
+            if rule["scope"] == "container":
+                valid = valid and threshold < profile["limits"][capacity]
+        elif metric == "cpu_throttled_basis_points":
+            valid = threshold < profile["cpu_throttled_shedding_basis_points"]
+        elif metric == "control_latency_ms":
+            valid = threshold < profile["control_latency_draining_ms"]
+        else:
+            valid = True  # Schema fixed memory_recovery/null for container/ancestor.
+        if not valid:
+            errors.add("RESOURCE_RECOVERY_THRESHOLD")
+    return errors
+
+
+def _metric_values_valid(proof, observation):
+    """Check intrinsic bounds only; a supplied limit is not qualified capacity.
+
+    Method qualification and growth-bound arithmetic need the signed declaration,
+    which this batch does not carry. Optional endpoints remain optional here and
+    never replace interval extrema. In particular, node available memory has no
+    inferred limit, including when its original point observation supplies one.
+    """
+    metric, scope = observation["metric"], observation["scope"]
+    if metric == "memory_bytes":
+        if scope not in {"container", "ancestor", "node"}:
+            return False
+        usage = bounded = scope in {"container", "ancestor"}
+    elif metric in {"storage_bytes", "storage_inodes", "pids"}:
+        usage, bounded = False, True
+    else:  # The closed schema leaves only CPU throttling and control latency.
+        usage, bounded = True, False
+    required, absent = ("max_usage", "min_available") if usage else ("min_available", "max_usage")
+    if proof[required] is None or proof[absent] is not None:
+        return False
+    limit = proof["effective_limit"]
+    if bounded:
+        if limit is None:
+            return False
+    elif limit is not None:
+        return False
+    if metric == "cpu_throttled_basis_points":
+        limit = 10000
+    return limit is None or all(
+        proof[key] is None or proof[key] <= limit
+        for key in (required, "initial_value", "terminal_value")
+    )
+
+
+def batch_errors(batch, domain):
+    """Proof arrays bind original batch observations; these checks do not qualify evidence."""
+    if not _schema_valid(batch, "ResourceObservationBatch", domain):
+        return ["RESOURCE_COVERAGE_SCHEMA"]
+    errors = set()
+    observations = {row["observation_id"]: row for row in batch["observations"]}
+    observation_ids = set(observations)
+    metrics, conditions = batch["metric_coverage"], batch["condition_coverage"]
+    if (
+        len(observation_ids) != len(batch["observations"])
+        or len({row["observation_id"] for row in metrics}) != len(metrics)
+        or len({(row["observation_id"], row["condition_id"]) for row in conditions})
+        != len(conditions)
+    ):
+        errors.add("RESOURCE_COVERAGE_IDENTITY")
+    for proof in metrics + conditions:
+        if proof["observation_id"] not in observation_ids:
+            errors.add("RESOURCE_COVERAGE_IDENTITY")
+        if proof["source_start_ms"] >= proof["source_end_ms"]:
+            errors.add("RESOURCE_COVERAGE_INTERVAL")
+    for proof in metrics:
+        observation = observations.get(proof["observation_id"])
+        if observation is not None and not _metric_values_valid(proof, observation):
+            errors.add("RESOURCE_COVERAGE_VALUE")
+    for proof in conditions:
+        if proof["status"] == "clear" and (
+            not proof["coverage_complete"]
+            or proof["initial_counter"] is None
+            or proof["initial_counter"] != proof["terminal_counter"]
+        ):
+            errors.add("RESOURCE_COVERAGE_COUNTER")
+    return sorted(errors)
 
 
 def milliseconds(value):
@@ -13,9 +204,18 @@ def milliseconds(value):
     return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp() * 1000
 
 
-def policy_errors(policy):
+def policy_errors(policy, domain):
     """Reject unsafe finite envelopes independently of a controller's decision."""
-    errors = set()
+    if not _schema_valid(policy, "ResourceManagementPolicy", domain):
+        return ["RESOURCE_POLICY_SCHEMA"]
+    if (
+        type(policy["memory_request_equals_limit"]) is not bool
+        or type(policy["unknown_reservations_held"]) is not bool
+    ):
+        return ["RESOURCE_POLICY_SCHEMA"]
+    if len(json.dumps(policy, ensure_ascii=False, separators=(",", ":")).encode()) > 1024 * 1024:
+        return ["RESOURCE_POLICY_SCHEMA"]
+    errors = _qualification_errors(policy)
     profiles = policy["workload_profiles"]
     if len({p["profile_id"] for p in profiles}) != len(profiles):
         errors.add("RESOURCE_PROFILE_ID")
@@ -56,20 +256,32 @@ def policy_errors(policy):
             < watermarks["draining_percent"]
         ):
             errors.add("RESOURCE_WATERMARK_ORDER")
-        required_millibytes = profile["max_allocation_bytes_per_second"] * response_ms + 1000 * (
-            profile["max_uninterruptible_allocation_bytes"] + profile["checkpoint_guard_bytes"]
+        growth = profile["max_allocation_bytes_per_second"] * response_ms
+        required_reserve = (
+            (growth + 999) // 1000
+            + profile["max_uninterruptible_allocation_bytes"]
+            + profile["checkpoint_guard_bytes"]
         )
         if (
-            profile["response_reserve_bytes"] < 100 * 1024 * 1024
-            or required_millibytes > profile["response_reserve_bytes"] * 1000
+            required_reserve > MAX_INTEGER
+            or required_reserve > profile["response_reserve_bytes"]
             or profile["response_reserve_bytes"] >= limits["memory_bytes"]
         ):
             errors.add("RESOURCE_RESPONSE_RESERVE")
+        boundaries = [
+            (limits["memory_bytes"] * watermarks[key] + 99) // 100
+            for key in (
+                "recovery_percent",
+                "warning_percent",
+                "shedding_percent",
+                "draining_percent",
+            )
+        ]
         effective_stop = min(
-            limits["memory_bytes"] * watermarks["draining_percent"] // 100,
+            boundaries[-1],
             limits["memory_bytes"] - profile["response_reserve_bytes"],
         )
-        if limits["memory_bytes"] * watermarks["shedding_percent"] // 100 >= effective_stop:
+        if not 0 < boundaries[0] < boundaries[1] < boundaries[2] < effective_stop:
             errors.add("RESOURCE_WATERMARK_ORDER")
         if (
             profile["inode_reserve"] >= limits["storage_inodes"]
@@ -78,13 +290,16 @@ def policy_errors(policy):
             or profile["max_stream_bytes"] > limits["memory_bytes"]
         ):
             errors.add("RESOURCE_RESERVE_RANGE")
+        errors.update(_recovery_errors(profile, policy))
     return sorted(errors)
 
 
-def resource_errors(state):
+def resource_errors(state, domain):
     """Compare supplied synthetic facts with frozen safety invariants."""
     policy, observation, decision = (state[key] for key in ("policy", "observation", "decision"))
-    errors = set(policy_errors(policy))
+    errors = set(policy_errors(policy, domain))
+    if "RESOURCE_POLICY_SCHEMA" in errors:
+        return sorted(errors)
     now = milliseconds(state["now"])
     age = now - milliseconds(observation["observed_at"])
     stale_ms = policy["node_stale_ms" if observation["scope"] == "node" else "local_stale_ms"]
@@ -199,16 +414,16 @@ def validate_resources(load, domain, check):
         check(issues == case["errors"], f"Resource projection {case['name']}: {issues}")
 
     for fixture in fixtures["schemas"]:
-        schema = {"$defs": domain["$defs"], "$ref": "#/$defs/" + fixture["definition"]}
-        issues = list(
-            Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(
-                fixture["value"]
-            )
-        )
+        issues = not _schema_valid(fixture["value"], fixture["definition"], domain)
         check(
             (not issues) == fixture["valid"],
-            f"Resource schema {fixture['name']}: {[issue.message for issue in issues]}",
+            f"Resource schema {fixture['name']}: invalid={issues}",
         )
+        if fixture["valid"] and fixture["definition"] == "ResourceObservationBatch":
+            check(
+                not batch_errors(fixture["value"], domain),
+                f"Resource proof joins {fixture['name']}",
+            )
     for case in fixtures["cases"]:
         state = copy.deepcopy(fixtures["base"])
         for mutation in case["mutations"]:
@@ -216,7 +431,7 @@ def validate_resources(load, domain, check):
             for part in mutation["path"][:-1]:
                 parent = parent[part]
             parent[mutation["path"][-1]] = mutation["value"]
-        issues = resource_errors(state)
+        issues = resource_errors(state, domain)
         check(issues == case["expected_codes"], f"Resource predicate {case['name']}: {issues}")
     definitions = domain["$defs"]
     check(
@@ -247,5 +462,5 @@ def validate_resources(load, domain, check):
     )
     for fixture in load("fixtures/domain.json")["fixtures"]:
         if fixture["definition"] == "DeploymentProfile" and fixture["expected_valid"]:
-            issues = policy_errors(fixture["value"]["spec"]["resource_management"])
+            issues = policy_errors(fixture["value"]["spec"]["resource_management"], domain)
             check(not issues, f"Deployment resource policy {fixture['name']}: {issues}")

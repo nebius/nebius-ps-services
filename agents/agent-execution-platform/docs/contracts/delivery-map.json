@@ -13121,6 +13121,14 @@
         ],
         "source": "docs/contracts/schemas/domain.schema.json"
       },
+      "BoundMethod": {
+        "definition_sha256": "764438a5962cb2f7d649f611d26c37f03dcf24b4c03427f47383b98892bd9dbc",
+        "first_packages": [],
+        "locator": "/$defs/BoundMethod",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/schemas/domain.schema.json"
+      },
       "Budget": {
         "definition_sha256": "99c3cb140f6a981545c1ef1ce3aa46923e4b208d40225139e7f35d05d350db79",
         "first_packages": [],
@@ -13587,6 +13595,14 @@
         "original_primary_slices": [
           "SLICE-165"
         ],
+        "source": "docs/contracts/schemas/domain.schema.json"
+      },
+      "ConditionCoverage": {
+        "definition_sha256": "9db62bc52de2bb2a120dee469cf42e87ae974806f15a1dbb283bca9b49d63b7c",
+        "first_packages": [],
+        "locator": "/$defs/ConditionCoverage",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
         "source": "docs/contracts/schemas/domain.schema.json"
       },
       "ConfigurationActivation": {
@@ -15091,6 +15107,22 @@
         ],
         "source": "docs/contracts/schemas/domain.schema.json"
       },
+      "MetricCoverage": {
+        "definition_sha256": "4f8181866a894bc4292f2599f4fd478e5f81956b64c7d3d0112b825d3372dc47",
+        "first_packages": [],
+        "locator": "/$defs/MetricCoverage",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/schemas/domain.schema.json"
+      },
+      "MetricSlot": {
+        "definition_sha256": "05c67ac8c771f9390d07cd255b2d0a087af574f4dd26b9f46cd8d52fa4b074ea",
+        "first_packages": [],
+        "locator": "/$defs/MetricSlot",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/schemas/domain.schema.json"
+      },
       "ModelBindingReference": {
         "definition_sha256": "a339667a0f175aecd4037cf79516d2a7e5b69f18f65d206402a479b344b4b846",
         "first_packages": [],
@@ -15617,6 +15649,22 @@
         "original_primary_slices": [],
         "source": "docs/contracts/schemas/domain.schema.json"
       },
+      "PlatformQualification": {
+        "definition_sha256": "3fcaaa0ec6e0f67a4acd62b16e70687c083864cd89cabbf576e6813de7d41f0a",
+        "first_packages": [],
+        "locator": "/$defs/PlatformQualification",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/schemas/domain.schema.json"
+      },
+      "PlatformTuple": {
+        "definition_sha256": "812e77556a60d3215f074d24407d8ce2b3da82df58396506c395ba179dcb069e",
+        "first_packages": [],
+        "locator": "/$defs/PlatformTuple",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/schemas/domain.schema.json"
+      },
       "PluginManifest": {
         "definition_sha256": "7fe391dc3fb5df5ab803ec8774039ec7b9d2a36d850b1493678187884c61edcb",
         "first_packages": [],
@@ -15665,6 +15713,14 @@
         "original_primary_slices": [
           "SLICE-152"
         ],
+        "source": "docs/contracts/schemas/domain.schema.json"
+      },
+      "PressureCondition": {
+        "definition_sha256": "4a0427fbf0e4a097a6ebb15fcbb27fa2f5fbba316f21f76607ffa0b9b3eb7a23",
+        "first_packages": [],
+        "locator": "/$defs/PressureCondition",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
         "source": "docs/contracts/schemas/domain.schema.json"
       },
       "ProjectAgentDefaults": {
@@ -15981,6 +16037,14 @@
         ],
         "source": "docs/contracts/schemas/domain.schema.json"
       },
+      "QualificationEvidenceRef": {
+        "definition_sha256": "6d8004831333b69b4c9a32106e11aef806ecb6f738157886d0b821161a396f9b",
+        "first_packages": [],
+        "locator": "/$defs/QualificationEvidenceRef",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/schemas/domain.schema.json"
+      },
       "QualifiedProfileReference": {
         "definition_sha256": "617ace378513bff5baa6b5b70bf4a6954b9323a5ab8c338d7630d6725674fa39",
         "first_packages": [],
@@ -15999,6 +16063,14 @@
         "original_primary_slices": [
           "SLICE-156"
         ],
+        "source": "docs/contracts/schemas/domain.schema.json"
+      },
+      "RecoveryMetricRule": {
+        "definition_sha256": "d696d2a35547ef7454a21be91d2b59c78eba7fb185cf14dd0c9eae29510605b3",
+        "first_packages": [],
+        "locator": "/$defs/RecoveryMetricRule",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
         "source": "docs/contracts/schemas/domain.schema.json"
       },
       "RegistryBundle": {
@@ -16308,7 +16380,7 @@
         "source": "docs/contracts/schemas/domain.schema.json"
       },
       "ResourceManagementPolicy": {
-        "definition_sha256": "5d88949237fecc2ee0c574506d748202c7e073410a1c1eec2e1982ec22e82599",
+        "definition_sha256": "11530f95dfec0a2e4294753f8657d45df187f5a04389e83389719d242a17b04c",
         "first_packages": [],
         "locator": "/$defs/ResourceManagementPolicy",
         "original_definition_relation": "no-retained-direct-definition",
@@ -16328,7 +16400,7 @@
         "source": "docs/contracts/schemas/domain.schema.json"
       },
       "ResourceObservationBatch": {
-        "definition_sha256": "fb1a3f704c422959a6e998392af94020df1b91e359795c3ab46fce106cc82abe",
+        "definition_sha256": "d8f7a74198eb4ed1b7f1ebef6beb07e587274e81336e7bd3850fe512c7adc38f",
         "first_packages": [],
         "locator": "/$defs/ResourceObservationBatch",
         "original_definition_relation": "no-retained-direct-definition",
@@ -16367,6 +16439,14 @@
         ],
         "source": "docs/contracts/schemas/domain.schema.json"
       },
+      "ResourceRecoveryPolicy": {
+        "definition_sha256": "21dcfd1d04713c02e2bb5dac52ced6360754fc2a8f88c1a5b623462382b57fa8",
+        "first_packages": [],
+        "locator": "/$defs/ResourceRecoveryPolicy",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/schemas/domain.schema.json"
+      },
       "ResourceWatermarks": {
         "definition_sha256": "ba101aca905fb0e07a872df6a0108b96199bb77cb1bfcb88cf5aab44e2ccd413",
         "first_packages": [],
@@ -16378,7 +16458,7 @@
         "source": "docs/contracts/schemas/domain.schema.json"
       },
       "ResourceWorkloadProfile": {
-        "definition_sha256": "21dcad57eac3673079b2688e552409e0114b1a7c983df716660381c9763a4d7a",
+        "definition_sha256": "58f282ff1353d70c38e840da439b0f062ce137db50070f4df6e74d2adc38e6d4",
         "first_packages": [],
         "locator": "/$defs/ResourceWorkloadProfile",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18188,7 +18268,7 @@
         "source": "docs/design.md"
       },
       "FEAT-003": {
-        "definition_sha256": "821ca2dce515522763b06fa892dfc629f7abdd4e0825c6c842e93940371e8640",
+        "definition_sha256": "9bdf2467121a7f32cd8bfd6564723efbacb54173ebc59b17a53db52f067cd52e",
         "first_packages": [],
         "locator": "#feat-003-agent-feature-and-context-engineering-roadmap",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18196,7 +18276,7 @@
         "source": "docs/design.md"
       },
       "FEAT-004": {
-        "definition_sha256": "c4e2d95db19fc840ce451d5ac35a0462fb016882716b4ea13c89fb3aaaa97cf6",
+        "definition_sha256": "48903c3ae80bec87eef41a00ea359eff1085356107c62ea124d7da5b6e048640",
         "first_packages": [],
         "locator": "#feat-004-agent-resource-management-and-self-monitoring",
         "original_definition_relation": "no-retained-direct-definition",
@@ -27574,7 +27654,7 @@
         "source": "docs/contracts/fixtures/domain.json"
       },
       "docs/contracts/fixtures/domain.json#/fixtures:DeploymentProfile-extra-field-invalid": {
-        "definition_sha256": "de0bc2decf60f312654a971727f020a540f35499adc1fd8bc3f267522604df9c",
+        "definition_sha256": "0fbf35d05cd1ce84dc1ff630e4684bc653f41426e8dcf6a5398d692ad71ccbf1",
         "first_packages": [],
         "locator": "/fixtures/67",
         "original_definition_relation": "no-retained-direct-definition",
@@ -27582,7 +27662,7 @@
         "source": "docs/contracts/fixtures/domain.json"
       },
       "docs/contracts/fixtures/domain.json#/fixtures:DeploymentProfile-nebius-synthetic-retention": {
-        "definition_sha256": "30219e782fc61c8583941e1c0daeb028e8787c275de3fa8a431de9a46695fe08",
+        "definition_sha256": "10a4c03077f8880ebf1e1450725a95c430553ef07205d539dfa07d127b523059",
         "first_packages": [],
         "locator": "/fixtures/554",
         "original_definition_relation": "no-retained-direct-definition",
@@ -27590,7 +27670,7 @@
         "source": "docs/contracts/fixtures/domain.json"
       },
       "docs/contracts/fixtures/domain.json#/fixtures:DeploymentProfile-nebius-target-synthetic": {
-        "definition_sha256": "8b85db3ae52707b59d1da15cb1692138f3b17f8b9d0cd9257ab9bebf20ab3677",
+        "definition_sha256": "b958cd2f4743641da8dded4cbe244a1320bc83648432960fbc7ccaf6d19363b3",
         "first_packages": [],
         "locator": "/fixtures/555",
         "original_definition_relation": "no-retained-direct-definition",
@@ -27598,7 +27678,7 @@
         "source": "docs/contracts/fixtures/domain.json"
       },
       "docs/contracts/fixtures/domain.json#/fixtures:DeploymentProfile-valid": {
-        "definition_sha256": "c5799f957bbfcbc246891339c248d64c33abff81dc55b0c7add5aeff669f72fa",
+        "definition_sha256": "5b47ce0efa8cc901dfbddccd24dcf6b9ca0fe23a4a2ff0f190ea276853f25480",
         "first_packages": [],
         "locator": "/fixtures/66",
         "original_definition_relation": "no-retained-direct-definition",
@@ -30246,7 +30326,7 @@
         "source": "docs/contracts/fixtures/domain.json"
       },
       "docs/contracts/fixtures/domain.json#/fixtures:capability-activation-repository-required": {
-        "definition_sha256": "a86dd3d7a7eaba494718c9b8d70e69378a37d7064b2a0e311373db5e7dd0f9cb",
+        "definition_sha256": "09e9ab4745744707465d12865f874ceecd7d9e17656cba2d63518cd6c251f364",
         "first_packages": [],
         "locator": "/fixtures/342",
         "original_definition_relation": "no-retained-direct-definition",
@@ -42613,10 +42693,42 @@
         "original_primary_slices": [],
         "source": "docs/contracts/fixtures/resources.json"
       },
+      "docs/contracts/fixtures/resources.json#/cases:exact-response-reserve": {
+        "definition_sha256": "a911d86f2582bdc21b88e3ad32fd9771a95a736032a8ac6823dfa2c7764ffb79",
+        "first_packages": [],
+        "locator": "/cases/39",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
       "docs/contracts/fixtures/resources.json#/cases:expired-decision": {
         "definition_sha256": "7bb4586dfde84676c862bd74ab407ed749bc1f0f3a43e2fa48dc06d1c8b83da6",
         "first_packages": [],
         "locator": "/cases/15",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
+      "docs/contracts/fixtures/resources.json#/cases:explicit-below-100MiB": {
+        "definition_sha256": "a1eb8438658683aaa944eff099c45e2e7a297bf3a7a67f319b686ebb1580894b",
+        "first_packages": [],
+        "locator": "/cases/38",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
+      "docs/contracts/fixtures/resources.json#/cases:fractional-clipped-stop-equality": {
+        "definition_sha256": "9e43931c49542782ba3a2bddd294251df36747196a5c4e28a636014b7955a0d9",
+        "first_packages": [],
+        "locator": "/cases/41",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
+      "docs/contracts/fixtures/resources.json#/cases:fractional-small-boundaries": {
+        "definition_sha256": "93e1e0093b808a5c73d7630a9d9eaf8f2b957b46313206b974d410b4f85febac",
+        "first_packages": [],
+        "locator": "/cases/42",
         "original_definition_relation": "no-retained-direct-definition",
         "original_primary_slices": [],
         "source": "docs/contracts/fixtures/resources.json"
@@ -42662,7 +42774,7 @@
         "source": "docs/contracts/fixtures/resources.json"
       },
       "docs/contracts/fixtures/resources.json#/cases:inode-reserve-exceeds-limit": {
-        "definition_sha256": "247f71b1e4600dbcc9d57dc50d3371ab70e3432870354ffd596734895dc38aa1",
+        "definition_sha256": "9d9b3c5d0a6eb3cef177bfc35db641a858b8424a4e3b8688d48a36463bd9fc9f",
         "first_packages": [],
         "locator": "/cases/28",
         "original_definition_relation": "no-retained-direct-definition",
@@ -42713,6 +42825,14 @@
         "definition_sha256": "a0a65ca51fbccbf94359e00eebb3222a591af14721ec8622bf2d61c8fd3678f2",
         "first_packages": [],
         "locator": "/cases/29",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
+      "docs/contracts/fixtures/resources.json#/cases:one-byte-response-deficit": {
+        "definition_sha256": "26f8da804f9f839e3614b3f005dd034f982d605c18f65917d20ebaa8ff38e5c0",
+        "first_packages": [],
+        "locator": "/cases/40",
         "original_definition_relation": "no-retained-direct-definition",
         "original_primary_slices": [],
         "source": "docs/contracts/fixtures/resources.json"
@@ -42793,6 +42913,22 @@
         "definition_sha256": "3d184c6dcd67275a903f6a5a6721f86310ebf31c694f0309f8892b068b989fdc",
         "first_packages": [],
         "locator": "/cases/27",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
+      "docs/contracts/fixtures/resources.json#/cases:rounded-boundary-collapse": {
+        "definition_sha256": "a34c2e30df988b2b2cdf621c81fe9c1f1d2d8205cc9a7cc14ff07b115fe330a8",
+        "first_packages": [],
+        "locator": "/cases/43",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
+      "docs/contracts/fixtures/resources.json#/cases:safe-integer-intermediates": {
+        "definition_sha256": "467d7e7643dc87343e127914791692bb8a4d0a693c0a5f8d47255addbe305cf8",
+        "first_packages": [],
+        "locator": "/cases/44",
         "original_definition_relation": "no-retained-direct-definition",
         "original_primary_slices": [],
         "source": "docs/contracts/fixtures/resources.json"
@@ -42941,6 +43077,70 @@
         "original_primary_slices": [],
         "source": "docs/contracts/fixtures/resources.json"
       },
+      "docs/contracts/fixtures/resources.json#/schemas:ConditionCoverage-missing-completeness": {
+        "definition_sha256": "60a93b10f98b6dd2a818d32642802d41e11f796072896fe1039e8b474ea692d9",
+        "first_packages": [],
+        "locator": "/schemas/35",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
+      "docs/contracts/fixtures/resources.json#/schemas:ConditionCoverage-unknown-field": {
+        "definition_sha256": "a3832cb3acbbd96e15880b9df56d61b95fbfddf0d5240451b30b7383e8ae1524",
+        "first_packages": [],
+        "locator": "/schemas/34",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
+      "docs/contracts/fixtures/resources.json#/schemas:ConditionCoverage-valid": {
+        "definition_sha256": "3811e7d7fbfd2dbbe4dd1cfb26fa24109973e8a8ff57dc18d3b8610ea0f94177",
+        "first_packages": [],
+        "locator": "/schemas/31",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
+      "docs/contracts/fixtures/resources.json#/schemas:MetricCoverage-missing-completeness": {
+        "definition_sha256": "5bae1c99d37d18fca179f91096c9f25fed1ebd622e3e95db3d13b4b2f3dabdae",
+        "first_packages": [],
+        "locator": "/schemas/33",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
+      "docs/contracts/fixtures/resources.json#/schemas:MetricCoverage-unknown-field": {
+        "definition_sha256": "42268aa01c1c51d09eb5ecc351fbcbf74221051f423c532a80dfb03ad9a53fb0",
+        "first_packages": [],
+        "locator": "/schemas/32",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
+      "docs/contracts/fixtures/resources.json#/schemas:MetricCoverage-valid": {
+        "definition_sha256": "e2a554c7868c9554f105790523743ef3936363e38b13b651d8c0501408824ebf",
+        "first_packages": [],
+        "locator": "/schemas/30",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
+      "docs/contracts/fixtures/resources.json#/schemas:PlatformQualification-unknown-field": {
+        "definition_sha256": "2877a0c93fac4dfc0bd73bdb2a0b6e09e79955083c42629bd11cdeb4a424555e",
+        "first_packages": [],
+        "locator": "/schemas/23",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
+      "docs/contracts/fixtures/resources.json#/schemas:PlatformQualification-valid": {
+        "definition_sha256": "551f2ddabe81014592154e5560fdc675bbb564c3482713792381df9fd6923dca",
+        "first_packages": [],
+        "locator": "/schemas/22",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
       "docs/contracts/fixtures/resources.json#/schemas:ResourceDecision-unknown-field": {
         "definition_sha256": "631e29b8a437bb9918afc24af262a7f3f345f6ddef69acab3c717a21be6ba5b0",
         "first_packages": [],
@@ -42957,8 +43157,24 @@
         "original_primary_slices": [],
         "source": "docs/contracts/fixtures/resources.json"
       },
+      "docs/contracts/fixtures/resources.json#/schemas:ResourceManagementPolicy-missing-platform_qualification": {
+        "definition_sha256": "82acf43658169fdfebfddd6a8de9daf5b82d83792061926ba52b98a872bb6d53",
+        "first_packages": [],
+        "locator": "/schemas/24",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
+      "docs/contracts/fixtures/resources.json#/schemas:ResourceManagementPolicy-missing-schema_version": {
+        "definition_sha256": "61bb4d21bb3ebd8597fbad19f56351875db4f5c254bf9161e43f7269baeb53f1",
+        "first_packages": [],
+        "locator": "/schemas/25",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
       "docs/contracts/fixtures/resources.json#/schemas:ResourceManagementPolicy-unknown-field": {
-        "definition_sha256": "888c549755e35f971bfac51c4de2dfd4e7d8d86033faafd11ea7a4cfc05160cd",
+        "definition_sha256": "1dc5bc324f45d042821c6fb9c9c0e0549f9f4c904012c83bbe944f2778c7bc08",
         "first_packages": [],
         "locator": "/schemas/7",
         "original_definition_relation": "no-retained-direct-definition",
@@ -42966,9 +43182,17 @@
         "source": "docs/contracts/fixtures/resources.json"
       },
       "docs/contracts/fixtures/resources.json#/schemas:ResourceManagementPolicy-valid": {
-        "definition_sha256": "244054629a9595ba016e3690c665d5f5ceba33e29589f24d7f4efab32e958bf6",
+        "definition_sha256": "b0701dae4fe2191d5e5ea41b04d03cd8756c9535d167066bf0d88dff3b0d2b3c",
         "first_packages": [],
         "locator": "/schemas/6",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
+      "docs/contracts/fixtures/resources.json#/schemas:ResourceManagementPolicy-version-one-refused": {
+        "definition_sha256": "fb026e332fafeaa3324b08f922fa2fa92a68e25293f9abb4a0c433bcd49ee27d",
+        "first_packages": [],
+        "locator": "/schemas/26",
         "original_definition_relation": "no-retained-direct-definition",
         "original_primary_slices": [],
         "source": "docs/contracts/fixtures/resources.json"
@@ -42989,8 +43213,24 @@
         "original_primary_slices": [],
         "source": "docs/contracts/fixtures/resources.json"
       },
+      "docs/contracts/fixtures/resources.json#/schemas:ResourceObservationBatch-missing-condition_coverage": {
+        "definition_sha256": "5e19aac254190aa2aaff22acd535614ddb6835797f262fa0cc786230f1650df3",
+        "first_packages": [],
+        "locator": "/schemas/29",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
+      "docs/contracts/fixtures/resources.json#/schemas:ResourceObservationBatch-missing-metric_coverage": {
+        "definition_sha256": "787083dc99486aa3258c487cbf171430ee8d4ce6f3a1e558f67d905746c37722",
+        "first_packages": [],
+        "locator": "/schemas/28",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
       "docs/contracts/fixtures/resources.json#/schemas:ResourceObservationBatch-unknown-field": {
-        "definition_sha256": "1d6b7dd833d9814340f43de10ab35bd76c7f152d211bf45f79c90b6331fe4639",
+        "definition_sha256": "ef11084b23291fedb8236dc3a6540f61bc6b5f5fe28026d319fa8af30431212c",
         "first_packages": [],
         "locator": "/schemas/11",
         "original_definition_relation": "no-retained-direct-definition",
@@ -42998,9 +43238,17 @@
         "source": "docs/contracts/fixtures/resources.json"
       },
       "docs/contracts/fixtures/resources.json#/schemas:ResourceObservationBatch-valid": {
-        "definition_sha256": "a304dbc142df7f52562455e127c1c6cfcc51a9aea6ef0ebd9dec04680917ce14",
+        "definition_sha256": "7dc0039c58b7f6ed6778b7f6aef2f5f8ee5d1f70d3104f365f6548ef5a7041ab",
         "first_packages": [],
         "locator": "/schemas/10",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
+      "docs/contracts/fixtures/resources.json#/schemas:ResourceObservationBatch-with-proofs": {
+        "definition_sha256": "102564d84d6c4566052de5a572f910785236a0e94b128519144e5cb7e53c968c",
+        "first_packages": [],
+        "locator": "/schemas/36",
         "original_definition_relation": "no-retained-direct-definition",
         "original_primary_slices": [],
         "source": "docs/contracts/fixtures/resources.json"
@@ -43053,8 +43301,16 @@
         "original_primary_slices": [],
         "source": "docs/contracts/fixtures/resources.json"
       },
+      "docs/contracts/fixtures/resources.json#/schemas:ResourceWorkloadProfile-missing-recovery": {
+        "definition_sha256": "972dedccd7b3baf04ef0645c608af799cf9e586232f80125a23552f4419354a8",
+        "first_packages": [],
+        "locator": "/schemas/27",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/fixtures/resources.json"
+      },
       "docs/contracts/fixtures/resources.json#/schemas:ResourceWorkloadProfile-unknown-field": {
-        "definition_sha256": "0eae3b49216f571c18f5a9ab12c57cf1b920c3b1e963b3ca861e7b1fc595fc0a",
+        "definition_sha256": "39eb781aa054bc5be0258d433a5e265d8dbb947c373c64e2e22d963ac3622639",
         "first_packages": [],
         "locator": "/schemas/5",
         "original_definition_relation": "no-retained-direct-definition",
@@ -43062,7 +43318,7 @@
         "source": "docs/contracts/fixtures/resources.json"
       },
       "docs/contracts/fixtures/resources.json#/schemas:ResourceWorkloadProfile-valid": {
-        "definition_sha256": "1936790a34ccbf9d8d9e94a6d4bacccd6c9f5f0c4183d918f362f841608fa756",
+        "definition_sha256": "5ce59bad856df8093ed2f923c3eefc4c241d4068799f4b215e324c1760a6875b",
         "first_packages": [],
         "locator": "/schemas/4",
         "original_definition_relation": "no-retained-direct-definition",
@@ -50178,7 +50434,7 @@
         "source": "docs/contracts/openapi.json"
       },
       "record_resource_observations": {
-        "definition_sha256": "9321e2cc5c2732c58ca63b8600e1139ef84adf9a19af96eae84e27a5c6e79540",
+        "definition_sha256": "ed4b7dfa5196e33e1c4fb9f867fa5901f5074c8bfb7ab1317f126234d7e65dde",
         "first_packages": [],
         "locator": "/paths/~1internal~1v1~1resource-observations/post",
         "original_definition_relation": "no-retained-direct-definition",
@@ -51982,7 +52238,7 @@
         "source": "docs/contracts/protocols.json"
       },
       "RESOURCE-CONTROL": {
-        "definition_sha256": "885a3e58d8ab137a5f3cdade373d83e44f9b74298a58c832758d0b78ca625f93",
+        "definition_sha256": "715bf447b1e8ae0e4067c179984a43fdf1b1acdd09f2b2b5e331c04b651c26d6",
         "first_packages": [],
         "locator": "/protocols/46",
         "original_definition_relation": "no-retained-direct-definition",
@@ -52456,7 +52712,7 @@
         "source": "docs/requirements.md"
       },
       "REQ-004": {
-        "definition_sha256": "8aec92fb8b47036342d1e4d18bfbeed143f1fb8d45aebf5666bde6f637c612ca",
+        "definition_sha256": "5fe574415de330bd7a1de10c935ce91b2306cd8782414a89ef0f96c96ba40ad2",
         "first_packages": [],
         "locator": "#req-004-agent-resource-management-and-self-monitoring",
         "original_definition_relation": "no-retained-direct-definition",
@@ -54540,6 +54796,58 @@
         "REQ-004",
         "REQ-026",
         "REQ-034"
+      ]
+    },
+    {
+      "acceptance": [],
+      "basis": "reviewed-current-relation",
+      "checks": [],
+      "definitions": [
+        "BoundMethod",
+        "ConditionCoverage",
+        "MetricCoverage",
+        "MetricSlot",
+        "PlatformQualification",
+        "PlatformTuple",
+        "PressureCondition",
+        "QualificationEvidenceRef",
+        "RecoveryMetricRule",
+        "ResourceRecoveryPolicy"
+      ],
+      "features": [
+        "FEAT-004"
+      ],
+      "fixture_cases": [
+        "docs/contracts/fixtures/resources.json#/cases:exact-response-reserve",
+        "docs/contracts/fixtures/resources.json#/cases:explicit-below-100MiB",
+        "docs/contracts/fixtures/resources.json#/cases:fractional-clipped-stop-equality",
+        "docs/contracts/fixtures/resources.json#/cases:fractional-small-boundaries",
+        "docs/contracts/fixtures/resources.json#/cases:one-byte-response-deficit",
+        "docs/contracts/fixtures/resources.json#/cases:rounded-boundary-collapse",
+        "docs/contracts/fixtures/resources.json#/cases:safe-integer-intermediates",
+        "docs/contracts/fixtures/resources.json#/schemas:ConditionCoverage-missing-completeness",
+        "docs/contracts/fixtures/resources.json#/schemas:ConditionCoverage-unknown-field",
+        "docs/contracts/fixtures/resources.json#/schemas:ConditionCoverage-valid",
+        "docs/contracts/fixtures/resources.json#/schemas:MetricCoverage-missing-completeness",
+        "docs/contracts/fixtures/resources.json#/schemas:MetricCoverage-unknown-field",
+        "docs/contracts/fixtures/resources.json#/schemas:MetricCoverage-valid",
+        "docs/contracts/fixtures/resources.json#/schemas:PlatformQualification-unknown-field",
+        "docs/contracts/fixtures/resources.json#/schemas:PlatformQualification-valid",
+        "docs/contracts/fixtures/resources.json#/schemas:ResourceManagementPolicy-missing-platform_qualification",
+        "docs/contracts/fixtures/resources.json#/schemas:ResourceManagementPolicy-missing-schema_version",
+        "docs/contracts/fixtures/resources.json#/schemas:ResourceManagementPolicy-version-one-refused",
+        "docs/contracts/fixtures/resources.json#/schemas:ResourceObservationBatch-missing-condition_coverage",
+        "docs/contracts/fixtures/resources.json#/schemas:ResourceObservationBatch-missing-metric_coverage",
+        "docs/contracts/fixtures/resources.json#/schemas:ResourceObservationBatch-with-proofs",
+        "docs/contracts/fixtures/resources.json#/schemas:ResourceWorkloadProfile-missing-recovery"
+      ],
+      "gates": [],
+      "id": "resource-v2-policy-and-continuous-coverage",
+      "operations": [],
+      "rationale": "Explicit v2 policy, qualified interval and condition coverage, and recovery rules bind these current resource definitions and synthetic fixture cases to the resource-management contract.",
+      "remaining_obligation": "These current shape and pure arithmetic/coverage specifications establish no authenticated producer, durable controller, platform qualification, runtime recovery or historical slice acceptance.",
+      "requirements": [
+        "REQ-004"
       ]
     }
   ],
@@ -99054,10 +99362,10 @@
       ],
       "role": "behavior-contract",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "663f1fba39a4b06ab7da2edcfff03617d543169b3882a934e2907daa1f263119",
+      "sha256": "65836f67d9d60a1c6e802fdffa36f23430c4ff06630b8756c2a12c9deb98b6e3",
       "slices": [],
-      "unit_count": 92,
-      "unit_manifest_sha256": "ac2b57a5f1d8fdae7e8bcc4cb61642fd9393a1f99e21d36b35774e3ec845abf5"
+      "unit_count": 443,
+      "unit_manifest_sha256": "eaaa18e9e40b7d84836459fd1538c9c459ca5acdb76ef84cdc7e1261bb35ec16"
     },
     "docs/contracts/behavior/asa-aep-api-boundary.md": {
       "authority": "current",
@@ -110456,7 +110764,7 @@
       ],
       "role": "synthetic-contract-fixtures",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "0e596930db4ce86b67f0a3f8d30f86194176ed3cb36192558391b71d1a742cd2",
+      "sha256": "dd6552bd8da93d4e45f0ae972f8ae803e62a3c349cf54ac280ae07990ac8ca9d",
       "slices": [
         "SLICE-013",
         "SLICE-017",
@@ -110491,8 +110799,8 @@
         "SLICE-172",
         "SLICE-185"
       ],
-      "unit_count": 25906,
-      "unit_manifest_sha256": "231e598f71a615e83383f18c11848f26772bfb9cc4552e88a9c38e6e6ab9bf91"
+      "unit_count": 27771,
+      "unit_manifest_sha256": "455354e6dcba37ae7ce746a6061373d5c8406383bf431b332ed593abd5c41adf"
     },
     "docs/contracts/fixtures/human-access.json": {
       "authority": "evidence",
@@ -110876,12 +111184,12 @@
       ],
       "role": "synthetic-contract-fixtures",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "871f3341d82bedc6f21af580fd6e8707409d6d6def613cb42eec2d8e04f839d9",
+      "sha256": "66ff3e69e183ffa5802704ac7ca347179b5e7c6d38878f71c6149d2b6dc6f64b",
       "slices": [
         "SLICE-138"
       ],
-      "unit_count": 1854,
-      "unit_manifest_sha256": "19b2299c0a921f62e8b292f7d47fa442dce5a9a605655ae33379c21ce18fc18d"
+      "unit_count": 7281,
+      "unit_manifest_sha256": "4d4d0da65573137aca9d093c161a1bb144ce73b9668ad1619b60c565aa70fa33"
     },
     "docs/contracts/fixtures/runtime.json": {
       "authority": "evidence",
@@ -112625,7 +112933,7 @@
       ],
       "role": "machine-contract",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "fffcf268205dbd52396a87c195467628988d712c4795ff0ebb490827e9e266e2",
+      "sha256": "01dfacf07ef7d239f03b952e819c448a1aab33740e1ba4e7ff9af947581af309",
       "slices": [
         "SLICE-006",
         "SLICE-007",
@@ -112729,7 +113037,7 @@
         "SLICE-186"
       ],
       "unit_count": 27114,
-      "unit_manifest_sha256": "48e3ae69ea4dee126aabb5d1751de86c452310edc1e2c598f52c9ca3b3a051eb"
+      "unit_manifest_sha256": "d3d8f5ea341455707926af108e7c89dd5795cb55c1057d078c3e1b3c567176eb"
     },
     "docs/contracts/packaging.json": {
       "authority": "current",
@@ -113021,7 +113329,7 @@
       ],
       "role": "machine-contract",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "037096380f520049525f8b10be57b61618c837ad94dc6fe0c33984f66c757603",
+      "sha256": "d60b7cbdb95d4a29b2aad17e8948913ffb1c3b61279fca840f3c70d71abef8eb",
       "slices": [
         "SLICE-006",
         "SLICE-007",
@@ -113141,8 +113449,8 @@
         "SLICE-189",
         "SLICE-190"
       ],
-      "unit_count": 1593,
-      "unit_manifest_sha256": "712a9c1c80876b1998eca120cda15df98fb2c41e7db905754632956916d4a24e"
+      "unit_count": 1601,
+      "unit_manifest_sha256": "85fb182cb6c8f35b01d587b4dcae45937bd41af9185dedf609c666cd67d94b98"
     },
     "docs/contracts/provider-profiles/nebius-capacity-planning.md": {
       "authority": "mixed",
@@ -115160,7 +115468,7 @@
       ],
       "role": "schema-contract",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "06564d6ceac97cdd4f65ad91f81e94cfcb8974f78884c5c1e91f1d376fc35dc4",
+      "sha256": "d7cab37278e3eb29d0d5f6d0ca341c741c367336f4f6610f652b94181ce52473",
       "slices": [
         "SLICE-136",
         "SLICE-138",
@@ -115186,8 +115494,8 @@
         "SLICE-166",
         "SLICE-167"
       ],
-      "unit_count": 25039,
-      "unit_manifest_sha256": "25afc4d10863bf8041f3ed708ecccb838023bd388d8015a5232466ea4d486ec5"
+      "unit_count": 25514,
+      "unit_manifest_sha256": "be01cd5aa9eaa0b74f15a00aec06f5424a2bf0ad146662293caa926726c803ad"
     },
     "docs/contracts/schemas/information-boundaries.schema.json": {
       "authority": "current",
@@ -118229,7 +118537,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "7e86f6b2e8188a0f6f4faf32553eae5c42c35c0eb4495ae823f015dabcad3800",
+      "sha256": "5feb13d5996cf923e41f1201def2e5d67896042558d4ef67e84cd0544ee5da8a",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118241,8 +118549,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3389,
-      "unit_manifest_sha256": "920bcd61d6b79ed75e2b3665a2e510b6c392c0e0c4b09892422dfd3c86762ca4"
+      "unit_count": 3431,
+      "unit_manifest_sha256": "bfc124fafdc17a43cac3a8186413c5b170b6539f14dd0ae5e776af50d0ed33d2"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -123506,7 +123814,7 @@
       ],
       "role": "canonical-requirements",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "4f69f3a3dca3b2d846ea4d38bb8c1dd559de6afed5dc85e0edf2b9ae03bc5f63",
+      "sha256": "8bc8c8360f26ce3a4769931cdb67560b61f8478561f4c99a97ff9e015850601e",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -123518,17 +123826,17 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 766,
-      "unit_manifest_sha256": "950b15c823b939fc37b51b5af93471d0bc7905b8a6ac4177a1eead867d9dd6c6"
+      "unit_count": 770,
+      "unit_manifest_sha256": "ffea1c3f86f857a6c975e56385be92493ae423aa71b307946a555b8651a60f87"
     }
   },
   "summary": {
     "current_catalogs": {
       "acceptance": 605,
       "checks": 134,
-      "definitions": 611,
+      "definitions": 621,
       "features": 46,
-      "fixture_cases": 3550,
+      "fixture_cases": 3572,
       "gates": 42,
       "operations": 423,
       "packages": 8,
@@ -123537,7 +123845,7 @@
       "requirements": 46
     },
     "documents": 651,
-    "frozen_structural_units": 738188,
+    "frozen_structural_units": 746360,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -123576,7 +123884,7 @@
       "system-architecture": 1
     },
     "unit_routed_documents": 189,
-    "unit_routed_structural_units": 119690,
+    "unit_routed_structural_units": 126990,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -223501,7 +223809,7 @@
           "selector": "/fixtures/660"
         }
       ],
-      "source_sha256": "0e596930db4ce86b67f0a3f8d30f86194176ed3cb36192558391b71d1a742cd2"
+      "source_sha256": "dd6552bd8da93d4e45f0ae972f8ae803e62a3c349cf54ac280ae07990ac8ca9d"
     },
     "docs/contracts/fixtures/human-access.json": {
       "routes": [
@@ -248312,9 +248620,405 @@
             "REQ-004"
           ],
           "selector": "/view"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/cases:exact-response-reserve"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/cases/39"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/cases:explicit-below-100MiB"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/cases/38"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/cases:fractional-clipped-stop-equality"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/cases/41"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/cases:fractional-small-boundaries"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/cases/42"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/cases:one-byte-response-deficit"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/cases/40"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/cases:rounded-boundary-collapse"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/cases/43"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/cases:safe-integer-intermediates"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/cases/44"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/schemas:ConditionCoverage-missing-completeness"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/schemas/35"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/schemas:ConditionCoverage-unknown-field"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/schemas/34"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/schemas:ConditionCoverage-valid"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/schemas/31"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/schemas:MetricCoverage-missing-completeness"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/schemas/33"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/schemas:MetricCoverage-unknown-field"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/schemas/32"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/schemas:MetricCoverage-valid"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/schemas/30"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/schemas:PlatformQualification-unknown-field"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/schemas/23"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/schemas:PlatformQualification-valid"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/schemas/22"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/schemas:ResourceManagementPolicy-missing-platform_qualification"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/schemas/24"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/schemas:ResourceManagementPolicy-missing-schema_version"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/schemas/25"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/schemas:ResourceManagementPolicy-version-one-refused"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/schemas/26"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/schemas:ResourceObservationBatch-missing-condition_coverage"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/schemas/29"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/schemas:ResourceObservationBatch-missing-metric_coverage"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/schemas/28"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/schemas:ResourceObservationBatch-with-proofs"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/schemas/36"
+        },
+        {
+          "checks": [],
+          "criteria": [
+            "docs/contracts/fixtures/resources.json#/schemas:ResourceWorkloadProfile-missing-recovery"
+          ],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-004"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [],
+          "rationale": "Current resource v2 synthetic fixture specification; exact current case identity and bytes are bound independently, with no historical slice or live runtime acceptance implied.",
+          "requirements": [
+            "REQ-004"
+          ],
+          "selector": "/schemas/27"
         }
       ],
-      "source_sha256": "871f3341d82bedc6f21af580fd6e8707409d6d6def613cb42eec2d8e04f839d9"
+      "source_sha256": "66ff3e69e183ffa5802704ac7ca347179b5e7c6d38878f71c6149d2b6dc6f64b"
     },
     "docs/contracts/fixtures/runtime.json": {
       "routes": [
@@ -328323,7 +329027,7 @@
           "selector": "/x-asa-service-boundary/definition_authoring"
         }
       ],
-      "source_sha256": "fffcf268205dbd52396a87c195467628988d712c4795ff0ebb490827e9e266e2"
+      "source_sha256": "01dfacf07ef7d239f03b952e819c448a1aab33740e1ba4e7ff9af947581af309"
     },
     "docs/contracts/packaging.json": {
       "routes": [
@@ -334145,7 +334849,7 @@
           "selector": "/protocols/62"
         }
       ],
-      "source_sha256": "037096380f520049525f8b10be57b61618c837ad94dc6fe0c33984f66c757603"
+      "source_sha256": "d60b7cbdb95d4a29b2aad17e8948913ffb1c3b61279fca840f3c70d71abef8eb"
     },
     "docs/contracts/provider-profiles/nebius-capacity-planning.md": {
       "routes": [

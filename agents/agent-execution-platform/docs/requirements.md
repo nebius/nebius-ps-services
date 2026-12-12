@@ -172,6 +172,25 @@ Judge observed outcomes against the current active passing_evidence and qualific
 
 [Native builder and storage](contracts/behavior/portable-execution-profiles.md). Apply NBUILD-01–NBUILD-08 in addition to the inherited acceptance, with exact first owners in [implementation.json](contracts/implementation.json). Design readiness does not satisfy runtime qualification.
 
+#### Explicit resource policy and continuous recovery
+
+The current signed resource policy uses schema version 2, an explicit independently
+qualified response reserve and ceiling percentage boundaries with strict rounded
+ordering. No universal byte floor or omitted-value default supplies authority.
+Every workload profile declares closed recovery rules; the policy carries a signed
+inline platform qualification declaration. Required continuous metric/condition
+proof arrays retain original receive custody and never qualify themselves.
+
+Recovery candidacy requires complete fresh continuous evidence, current independent
+authority and retained reservations. Preserve the earliest stop deadline across
+unknown samples, retry and restart; no wall-clock or polling renewal is permitted.
+A lost lease or committed stop requires original-owner reconciliation, fresh resume
+and a new admitted execution epoch. Pure results cannot dispatch or release capacity.
+
+Validate exact original schema/identity joins, independent arithmetic agreement,
+all-scope continuous coverage, conservative clock conversion, replay/CAS and retained
+stop history. Source preparation remains distinct from original-owner runtime proof.
+
 <!-- /REQUIREMENT: REQ-004 -->
 
 <!-- REQUIREMENT: REQ-005 status=active priority=P0 type=feature -->

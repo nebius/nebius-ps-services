@@ -1,10 +1,22 @@
 {
-  "schema_version": 1,
   "files": {
     "docs/contracts/fixtures/administration.json": {
-      "/families/availability/cases": {
+      "/families/anonymous/cases": {
+        "case_ids": [
+          "explicit-none-zero-lookup",
+          "none-cannot-bind-key",
+          "none-cannot-have-identity",
+          "none-cannot-resolve-credential",
+          "no-authorization",
+          "no-cookie",
+          "no-proxy-authorization",
+          "no-client-certificate",
+          "gateway-still-authenticated"
+        ],
         "classification": "synthetic-predicate-or-hybrid",
-        "runner": "administration",
+        "runner": "administration"
+      },
+      "/families/availability/cases": {
         "case_ids": [
           "enable-approved-current",
           "disable-commits-generation",
@@ -19,11 +31,11 @@
           "disable-with-blockers-still-narrows",
           "cross-environment-toggle",
           "unknown-recovery-cannot-enable"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "administration"
       },
       "/families/credential/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "administration",
         "case_ids": [
           "staged-verified-isolated",
           "old-generation-rejected",
@@ -39,11 +51,51 @@
           "generic-idempotency-secret-forbidden",
           "unrelated-promoted-secret",
           "wrong-promoted-generation"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "administration"
+      },
+      "/families/effect/cases": {
+        "case_ids": [
+          "guarded-mcp-unknown-write",
+          "no-rest-fallback",
+          "wrapper-inner-tool-substitution",
+          "shared-account-is-not-requester-entitlement",
+          "audience-denied",
+          "no-unconditional-page-update",
+          "no-stale-page-overwrite",
+          "no-retry-unknown-create",
+          "search-absence-is-not-proof"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "administration"
+      },
+      "/families/enrollment/cases": {
+        "case_ids": [
+          "new-connection-reserve-review-authenticate-activate",
+          "no-reservation-secret-access",
+          "no-reservation-network",
+          "review-cannot-rebind-connection",
+          "review-pins-identity-generation",
+          "superseded-review-fails",
+          "cannot-authenticate-before-enrollment",
+          "verified-connection-needs-matching-active-config"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "administration"
+      },
+      "/families/inventory/cases": {
+        "case_ids": [
+          "all-known-items-with-honest-gap",
+          "hidden-disabled-rows",
+          "unknown-inventory-hidden",
+          "no-discovery-scope-growth",
+          "unadmitted-tool-cannot-execute"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "administration"
       },
       "/families/oauth/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "administration",
         "case_ids": [
           "bound-oauth",
           "callback-session-mismatch",
@@ -63,11 +115,22 @@
           "metadata-redirect-not-approved",
           "unknown-code-exchange-no-retry",
           "unknown-code-exchange-replayed"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "administration"
+      },
+      "/families/recovery/cases": {
+        "case_ids": [
+          "latest-disable-survives-digest-upgrade",
+          "old-backup-not-authoritative",
+          "journal-gap-fails-closed",
+          "disable-lost",
+          "digest-cannot-be-availability-key"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "administration"
       },
       "/families/renewal/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "administration",
         "case_ids": [
           "quiescent-renewal",
           "lease-expiry-not-quiescence",
@@ -76,63 +139,11 @@
           "missing-refresh-grant",
           "disconnect-during-renewal",
           "reconnect-without-duplicate-exchange"
-        ]
-      },
-      "/families/anonymous/cases": {
+        ],
         "classification": "synthetic-predicate-or-hybrid",
-        "runner": "administration",
-        "case_ids": [
-          "explicit-none-zero-lookup",
-          "none-cannot-bind-key",
-          "none-cannot-have-identity",
-          "none-cannot-resolve-credential",
-          "no-authorization",
-          "no-cookie",
-          "no-proxy-authorization",
-          "no-client-certificate",
-          "gateway-still-authenticated"
-        ]
-      },
-      "/families/inventory/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "administration",
-        "case_ids": [
-          "all-known-items-with-honest-gap",
-          "hidden-disabled-rows",
-          "unknown-inventory-hidden",
-          "no-discovery-scope-growth",
-          "unadmitted-tool-cannot-execute"
-        ]
-      },
-      "/families/recovery/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "administration",
-        "case_ids": [
-          "latest-disable-survives-digest-upgrade",
-          "old-backup-not-authoritative",
-          "journal-gap-fails-closed",
-          "disable-lost",
-          "digest-cannot-be-availability-key"
-        ]
-      },
-      "/families/effect/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "administration",
-        "case_ids": [
-          "guarded-mcp-unknown-write",
-          "no-rest-fallback",
-          "wrapper-inner-tool-substitution",
-          "shared-account-is-not-requester-entitlement",
-          "audience-denied",
-          "no-unconditional-page-update",
-          "no-stale-page-overwrite",
-          "no-retry-unknown-create",
-          "search-absence-is-not-proof"
-        ]
+        "runner": "administration"
       },
       "/families/submission/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "administration",
         "case_ids": [
           "private-instruction-only",
           "traversal",
@@ -148,27 +159,115 @@
           "no-public-leak",
           "no-quarantine-execution",
           "no-unapproved-endpoint-secrets"
-        ]
-      },
-      "/families/enrollment/cases": {
+        ],
         "classification": "synthetic-predicate-or-hybrid",
-        "runner": "administration",
-        "case_ids": [
-          "new-connection-reserve-review-authenticate-activate",
-          "no-reservation-secret-access",
-          "no-reservation-network",
-          "review-cannot-rebind-connection",
-          "review-pins-identity-generation",
-          "superseded-review-fails",
-          "cannot-authenticate-before-enrollment",
-          "verified-connection-needs-matching-active-config"
-        ]
+        "runner": "administration"
       }
     },
     "docs/contracts/fixtures/agent-authoring.json": {
+      "/cases": {
+        "case_ids": [
+          "configuration-only-no-work",
+          "work_started",
+          "same_project",
+          "current_authority",
+          "effective.public_web",
+          "effective.external_effects",
+          "used_public_web",
+          "used_private_connections",
+          "used_code_destinations",
+          "effective_optional_roots",
+          "mandatory_present",
+          "dependency_closure_ready",
+          "auto_imported_task_file",
+          "current_draft_revision",
+          "copied_private_content",
+          "copied_credentials",
+          "root_reserved.calls",
+          "root_reserved.cost",
+          "uploads_ready",
+          "input_manifest_matches",
+          "tool-state",
+          "tool-same_project",
+          "tool-admitted_revision",
+          "tool-operations",
+          "tool-connection_authorized",
+          "model-qualified",
+          "model-current_grant",
+          "model-settings_supported",
+          "model-capability_digest_matches",
+          "model-propagated_stages",
+          "code-without-isolation",
+          "install-does-not-uninstall-on-attach-conflict",
+          "reject-shared-install-compensation",
+          "test-not-write-authority",
+          "test-explicit-write-authority",
+          "coding-needs-accepted-spec",
+          "resume-current-denial",
+          "resume-old-writer-active",
+          "web-only-is-not-private-network",
+          "web-does-not-authorize-code-egress",
+          "background-explicit-finite-grant",
+          "background-grant_current",
+          "background-grant_scoped",
+          "background-grant_finite",
+          "background-identity_current",
+          "bounded-helper-disjoint-budget",
+          "helper-over-budget",
+          "helper-recursion",
+          "helper-cycle",
+          "helper-privilege-expansion",
+          "upload_digest_matches",
+          "upload_size_matches",
+          "upload_unexpired",
+          "upload_same_workspace",
+          "intent_matches",
+          "start_revision_matches",
+          "permission-revoked-between-start-and-admit",
+          "second-key-cannot-admit-second-run",
+          "wrong-binding-id",
+          "new-workspace-needs-create",
+          "reuse-needs-no-create",
+          "reuse-needs-object-edit"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "agent-authoring"
+      },
+      "/component_cases": {
+        "case_ids": [
+          "connectionless-skill-narrowing",
+          "different-component-not-unioned",
+          "account-binding-not-inherited",
+          "duplicate-component-narrow-then-wide",
+          "duplicate-component-wide-then-narrow"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "agent-authoring"
+      },
+      "/helper_choice_cases": {
+        "case_ids": [
+          "saved-slot-prefills-reviewed-override",
+          "missing-slot-rejected",
+          "stale-helper-revision-rejected",
+          "null-slot-keeps-normal-precedence"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "agent-authoring"
+      },
+      "/receipt_cases": {
+        "case_ids": [
+          "create",
+          "create-retry",
+          "create-conflict",
+          "start",
+          "start-retry",
+          "other-project",
+          "other-principal"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "agent-authoring"
+      },
       "/schemas": {
-        "classification": "schema",
-        "runner": "schema",
         "case_ids": [
           "AgentProfileReference-valid",
           "AgentProfileReference-extra-authority-rejected",
@@ -306,92 +405,11 @@
           "AgentToolSetupRecord-unknown-field",
           "SpecificationAccept-missing-head",
           "CloudWorkspace-missing-head"
-        ]
-      },
-      "/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "agent-authoring",
-        "case_ids": [
-          "configuration-only-no-work",
-          "work_started",
-          "same_project",
-          "current_authority",
-          "effective.public_web",
-          "effective.external_effects",
-          "used_public_web",
-          "used_private_connections",
-          "used_code_destinations",
-          "effective_optional_roots",
-          "mandatory_present",
-          "dependency_closure_ready",
-          "auto_imported_task_file",
-          "current_draft_revision",
-          "copied_private_content",
-          "copied_credentials",
-          "root_reserved.calls",
-          "root_reserved.cost",
-          "uploads_ready",
-          "input_manifest_matches",
-          "tool-state",
-          "tool-same_project",
-          "tool-admitted_revision",
-          "tool-operations",
-          "tool-connection_authorized",
-          "model-qualified",
-          "model-current_grant",
-          "model-settings_supported",
-          "model-capability_digest_matches",
-          "model-propagated_stages",
-          "code-without-isolation",
-          "install-does-not-uninstall-on-attach-conflict",
-          "reject-shared-install-compensation",
-          "test-not-write-authority",
-          "test-explicit-write-authority",
-          "coding-needs-accepted-spec",
-          "resume-current-denial",
-          "resume-old-writer-active",
-          "web-only-is-not-private-network",
-          "web-does-not-authorize-code-egress",
-          "background-explicit-finite-grant",
-          "background-grant_current",
-          "background-grant_scoped",
-          "background-grant_finite",
-          "background-identity_current",
-          "bounded-helper-disjoint-budget",
-          "helper-over-budget",
-          "helper-recursion",
-          "helper-cycle",
-          "helper-privilege-expansion",
-          "upload_digest_matches",
-          "upload_size_matches",
-          "upload_unexpired",
-          "upload_same_workspace",
-          "intent_matches",
-          "start_revision_matches",
-          "permission-revoked-between-start-and-admit",
-          "second-key-cannot-admit-second-run",
-          "wrong-binding-id",
-          "new-workspace-needs-create",
-          "reuse-needs-no-create",
-          "reuse-needs-object-edit"
-        ]
-      },
-      "/receipt_cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "agent-authoring",
-        "case_ids": [
-          "create",
-          "create-retry",
-          "create-conflict",
-          "start",
-          "start-retry",
-          "other-project",
-          "other-principal"
-        ]
+        ],
+        "classification": "schema",
+        "runner": "schema"
       },
       "/settings_cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "agent-authoring",
         "case_ids": [
           "qualified-exact-choice",
           "unsupported-effort",
@@ -399,41 +417,20 @@
           "output-limit",
           "stale-capability",
           "unknown-support"
-        ]
-      },
-      "/component_cases": {
+        ],
         "classification": "synthetic-predicate-or-hybrid",
-        "runner": "agent-authoring",
-        "case_ids": [
-          "connectionless-skill-narrowing",
-          "different-component-not-unioned",
-          "account-binding-not-inherited",
-          "duplicate-component-narrow-then-wide",
-          "duplicate-component-wide-then-narrow"
-        ]
-      },
-      "/helper_choice_cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "agent-authoring",
-        "case_ids": [
-          "saved-slot-prefills-reviewed-override",
-          "missing-slot-rejected",
-          "stale-helper-revision-rejected",
-          "null-slot-keeps-normal-precedence"
-        ]
+        "runner": "agent-authoring"
       },
       "/specification_acceptance_cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "agent-authoring",
         "case_ids": [
           "two-candidates-same-head",
           "file-editor-cannot-accept",
           "candidate-must-be-ready"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "agent-authoring"
       },
       "/tool_setup_cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "agent-authoring",
         "case_ids": [
           "save-before-navigation",
           "other-principal",
@@ -445,11 +442,11 @@
           "save-installed-version",
           "foreign-installation",
           "changed-installed-version"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "agent-authoring"
       },
       "/tool_setup_receipt_cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "agent-authoring",
         "case_ids": [
           "lost-response-replay-before-cas",
           "foreign-principal",
@@ -461,11 +458,11 @@
           "permission-revoked",
           "installation-read-permission-before-replay",
           "installation-failure-retains-both-stores"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "agent-authoring"
       },
       "/workspace_binding_cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "agent-authoring",
         "case_ids": [
           "two-independently-narrowed-attachments",
           "attachment-tenant_id",
@@ -499,13 +496,13 @@
           "agent-inactive",
           "other-attachment-tool-not-inherited",
           "operation-not-unioned"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "agent-authoring"
       }
     },
     "docs/contracts/fixtures/alignment.json": {
       "/fixtures": {
-        "classification": "schema",
-        "runner": "schema",
         "case_ids": [
           "explicit-run-checkpoint",
           "ambiguous-workspace-checkpoint-rejected",
@@ -530,19 +527,19 @@
           "email-authorization-without-parent",
           "typed-notification-intent",
           "ordinary-helm-build-record"
-        ]
+        ],
+        "classification": "schema",
+        "runner": "schema"
       },
       "/http_fixtures": {
-        "classification": "http-schema",
-        "runner": "schema",
         "case_ids": [
           "AutomationOccurrenceCandidate-request",
           "EmailNotificationRequest-request"
-        ]
+        ],
+        "classification": "http-schema",
+        "runner": "schema"
       },
       "/semantic_test_plans": {
-        "classification": "runtime-plan-not-run",
-        "runner": "runtime-plan",
         "case_ids": [
           "ALIGN-checkpoint-two-runs",
           "ALIGN-clock-admission-ownership",
@@ -552,45 +549,13 @@
           "ALIGN-build-profile-registry",
           "ALIGN-scorer-snapshot-binding",
           "ALIGN-self-hosted-admission"
-        ]
+        ],
+        "classification": "runtime-plan-not-run",
+        "runner": "runtime-plan"
       }
     },
     "docs/contracts/fixtures/capabilities.json": {
-      "/registry/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "capabilities",
-        "case_ids": [
-          "closed-registry",
-          "duplicate-id",
-          "duplicate-native-name",
-          "dependency-cycle",
-          "missing-dependency",
-          "outside-release",
-          "artifact-digest-mismatch",
-          "path-escape",
-          "executable-reference",
-          "duplicate-file-path",
-          "missing-required-skill",
-          "unknown-optional-skill",
-          "mandatory-optional-overlap",
-          "dependency-cannot-grant-tool",
-          "unknown-profile",
-          "unknown-tool",
-          "duplicate-server-local-tool",
-          "unknown-tool-server",
-          "wildcard-tool",
-          "extra-read-exposure",
-          "missing-bound-tool",
-          "protocol-downgrade",
-          "wrong-auth-mode",
-          "effect-on-read-route",
-          "missing-reviewed-auth-profile",
-          "duplicate-auth-profile-id"
-        ]
-      },
       "/lifecycle/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "capabilities",
         "case_ids": [
           "exact-reviewed-activation",
           "gitlab-equivalent-binding",
@@ -657,64 +622,45 @@
           "project-review-cannot-authorize-foreign-project",
           "same-server-foreign-project-probe",
           "publication-foreign-project"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "capabilities"
+      },
+      "/registry/cases": {
+        "case_ids": [
+          "closed-registry",
+          "duplicate-id",
+          "duplicate-native-name",
+          "dependency-cycle",
+          "missing-dependency",
+          "outside-release",
+          "artifact-digest-mismatch",
+          "path-escape",
+          "executable-reference",
+          "duplicate-file-path",
+          "missing-required-skill",
+          "unknown-optional-skill",
+          "mandatory-optional-overlap",
+          "dependency-cannot-grant-tool",
+          "unknown-profile",
+          "unknown-tool",
+          "duplicate-server-local-tool",
+          "unknown-tool-server",
+          "wildcard-tool",
+          "extra-read-exposure",
+          "missing-bound-tool",
+          "protocol-downgrade",
+          "wrong-auth-mode",
+          "effect-on-read-route",
+          "missing-reviewed-auth-profile",
+          "duplicate-auth-profile-id"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "capabilities"
       }
     },
     "docs/contracts/fixtures/context.json": {
-      "/schema_fixtures": {
-        "classification": "schema",
-        "runner": "schema",
-        "case_ids": [
-          "proposal-valid",
-          "proposal-reject-effect_ids",
-          "proposal-reject-budget_ledger_id",
-          "proposal-reject-approval_state",
-          "proposal-reject-cancellation_generation",
-          "proposal-reject-input_manifest_id",
-          "proposal-reject-continuation_mode",
-          "proposal-reject-tenant_id",
-          "proposal-reject-task_id",
-          "proposal-reject-principal_id",
-          "proposal-reject-execution_epoch",
-          "claim-cannot-promote-self",
-          "context-empty-input",
-          "context-no-cross-task-selector",
-          "proposal-tool-input",
-          "receipt-admitted-not-verified",
-          "manifest-valid",
-          "incomplete-manifest-cannot-reuse",
-          "incomplete-manifest-quarantined",
-          "brief-valid",
-          "context-ready",
-          "overflow-blocked",
-          "overflow-must-not-deliver-brief",
-          "artifact-search",
-          "artifact-reject-path",
-          "artifact-reject-url",
-          "artifact-reject-tenant_id",
-          "artifact-limit",
-          "artifact-excerpt",
-          "artifact-no-path-as-anchor",
-          "artifact-response",
-          "artifact-token-cap",
-          "artifact-byte-cap",
-          "storage-failure-no-original",
-          "partial-must-declare-omissions",
-          "context-policy",
-          "denied-must-use-metadata-free-problem",
-          "ready-requires-projection-ids",
-          "blocked-receipt-no-usable-ids",
-          "retry-cannot-change-receipt-outcome",
-          "child-continuity-required",
-          "old-result-version-rejected",
-          "canonical-context-dependency",
-          "thin-context-reference-rejected",
-          "removed-hook-field-rejected"
-        ]
-      },
       "/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "context",
         "case_ids": [
           "valid-and-duplicate-lifecycle",
           "stale-accepted",
@@ -784,13 +730,64 @@
           "blocked_required_state-dispatch-rejected",
           "cross-project-context-binding",
           "cross-project-evidence-reference"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "context"
+      },
+      "/schema_fixtures": {
+        "case_ids": [
+          "proposal-valid",
+          "proposal-reject-effect_ids",
+          "proposal-reject-budget_ledger_id",
+          "proposal-reject-approval_state",
+          "proposal-reject-cancellation_generation",
+          "proposal-reject-input_manifest_id",
+          "proposal-reject-continuation_mode",
+          "proposal-reject-tenant_id",
+          "proposal-reject-task_id",
+          "proposal-reject-principal_id",
+          "proposal-reject-execution_epoch",
+          "claim-cannot-promote-self",
+          "context-empty-input",
+          "context-no-cross-task-selector",
+          "proposal-tool-input",
+          "receipt-admitted-not-verified",
+          "manifest-valid",
+          "incomplete-manifest-cannot-reuse",
+          "incomplete-manifest-quarantined",
+          "brief-valid",
+          "context-ready",
+          "overflow-blocked",
+          "overflow-must-not-deliver-brief",
+          "artifact-search",
+          "artifact-reject-path",
+          "artifact-reject-url",
+          "artifact-reject-tenant_id",
+          "artifact-limit",
+          "artifact-excerpt",
+          "artifact-no-path-as-anchor",
+          "artifact-response",
+          "artifact-token-cap",
+          "artifact-byte-cap",
+          "storage-failure-no-original",
+          "partial-must-declare-omissions",
+          "context-policy",
+          "denied-must-use-metadata-free-problem",
+          "ready-requires-projection-ids",
+          "blocked-receipt-no-usable-ids",
+          "retry-cannot-change-receipt-outcome",
+          "child-continuity-required",
+          "old-result-version-rejected",
+          "canonical-context-dependency",
+          "thin-context-reference-rejected",
+          "removed-hook-field-rejected"
+        ],
+        "classification": "schema",
+        "runner": "schema"
       }
     },
     "docs/contracts/fixtures/deployment.json": {
       "/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "deployment",
         "case_ids": [
           "external-whole-system",
           "self_hosted-whole-system",
@@ -864,22 +861,22 @@
           "operator-unknown-watch-ref",
           "operator-unknown-watch-without-rendered-objects",
           "reused-operator-unknown-watch-ref"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "deployment"
       },
       "/catalog_cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "deployment",
         "case_ids": [
           "sandbox-cannot-be-a-worker-release-member",
           "coordinator-cannot-use-agents-role",
           "knowledge-facade-owner-missing"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "deployment"
       }
     },
     "docs/contracts/fixtures/design-alignment.json": {
       "/fixtures": {
-        "classification": "schema",
-        "runner": "schema",
         "case_ids": [
           "AutomationSettings-bounded-window",
           "AutomationSettings-missing-starts_at",
@@ -921,11 +918,11 @@
           "calendar-invalid-0 9  * * 1",
           "workspace-canonical-deleting",
           "workspace-obsolete-deletion-state"
-        ]
+        ],
+        "classification": "schema",
+        "runner": "schema"
       },
       "/semantic_test_plans": {
-        "classification": "runtime-plan-not-run",
-        "runner": "runtime-plan",
         "case_ids": [
           "calendar-normalization",
           "window-edges",
@@ -938,13 +935,13 @@
           "eligible-parent-resolution",
           "adoption-command-separation",
           "core-volume-exclusion"
-        ]
+        ],
+        "classification": "runtime-plan-not-run",
+        "runner": "runtime-plan"
       }
     },
     "docs/contracts/fixtures/design-closure.json": {
       "/fixtures": {
-        "classification": "schema",
-        "runner": "schema",
         "case_ids": [
           "AutomationControl-shape-valid",
           "AutomationControl-extra-authority-rejected",
@@ -1095,11 +1092,18 @@
           "smtp-password-ingestion",
           "smtp-ingestion-requires-username",
           "smtp-task-free-action-view"
-        ]
+        ],
+        "classification": "schema",
+        "runner": "schema"
+      },
+      "/http_fixtures": {
+        "case_ids": [
+          "smtp-test-approval-task-free-response"
+        ],
+        "classification": "http-schema",
+        "runner": "schema"
       },
       "/semantic_test_plans": {
-        "classification": "runtime-plan-not-run",
-        "runner": "runtime-plan",
         "case_ids": [
           "allocation-shared-token-overrun",
           "allocation-late-retry",
@@ -1124,20 +1128,38 @@
           "profile-digest-revoked",
           "workload-adapter-mismatch",
           "smtp-secret-promotion-mismatch"
-        ]
-      },
-      "/http_fixtures": {
-        "classification": "http-schema",
-        "runner": "schema",
-        "case_ids": [
-          "smtp-test-approval-task-free-response"
-        ]
+        ],
+        "classification": "runtime-plan-not-run",
+        "runner": "runtime-plan"
       }
     },
     "docs/contracts/fixtures/distributed.json": {
+      "/deployment_policy_cases": {
+        "case_ids": [
+          "explicit-release-ceilings",
+          "lower-cap",
+          "raised-cap",
+          "project-over-tenant",
+          "tenant-over-global",
+          "zero-cap"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "distributed"
+      },
+      "/graph_cases": {
+        "case_ids": [
+          "within-bounds",
+          "tasks-overflow",
+          "groups-overflow",
+          "edges-overflow",
+          "depth-overflow",
+          "revisions-overflow",
+          "pending_runs-overflow"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "distributed"
+      },
       "/schemas": {
-        "classification": "schema",
-        "runner": "schema",
         "case_ids": [
           "standalone run has no fabricated case",
           "case pair required",
@@ -1186,11 +1208,11 @@
           "repository unsafe revision rejected",
           "repository object format mismatch",
           "repository checkout path disclosure rejected"
-        ]
+        ],
+        "classification": "schema",
+        "runner": "schema"
       },
       "/snapshots": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "distributed",
         "case_ids": [
           "baseline",
           "parent budget copied",
@@ -1222,38 +1244,13 @@
           "inspect cannot integrate changes",
           "moved repository source",
           "revoked repository source"
-        ]
-      },
-      "/graph_cases": {
+        ],
         "classification": "synthetic-predicate-or-hybrid",
-        "runner": "distributed",
-        "case_ids": [
-          "within-bounds",
-          "tasks-overflow",
-          "groups-overflow",
-          "edges-overflow",
-          "depth-overflow",
-          "revisions-overflow",
-          "pending_runs-overflow"
-        ]
-      },
-      "/deployment_policy_cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "distributed",
-        "case_ids": [
-          "explicit-release-ceilings",
-          "lower-cap",
-          "raised-cap",
-          "project-over-tenant",
-          "tenant-over-global",
-          "zero-cap"
-        ]
+        "runner": "distributed"
       }
     },
     "docs/contracts/fixtures/domain.json": {
       "/fixtures": {
-        "classification": "schema",
-        "runner": "schema",
         "case_ids": [
           "Error-valid",
           "Error-extra-field-invalid",
@@ -1916,11 +1913,11 @@
           "GlobalBudgetCapacityPolicy-missing-dimension-invalid",
           "GlobalBudgetCapacityPolicy-negative-limit-invalid",
           "GlobalBudgetCapacityPolicy-unknown-identity-invalid"
-        ]
+        ],
+        "classification": "schema",
+        "runner": "schema"
       },
       "/http_fixtures": {
-        "classification": "http-schema",
-        "runner": "schema",
         "case_ids": [
           "memory-deletion-has-independent-receipt",
           "memory-deletion-case-receipt-rejected",
@@ -2005,21 +2002,81 @@
           "get-sandbox-receipt-True",
           "get-sandbox-receipt-False",
           "get_task_permissions-approval-only-response"
-        ]
+        ],
+        "classification": "http-schema",
+        "runner": "schema"
       },
-      "/predicate_policy_fixtures": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "domain",
+      "/observability_catalog_fixtures": {
         "case_ids": [
-          "verified-cause",
-          "observed-unverified-is-not-cause",
-          "verified-but-quarantined",
-          "model-proposal-is-not-observation"
-        ]
+          "complete-catalog",
+          "missing-component",
+          "bad-panel-unit",
+          "wrong-profile",
+          "unknown-signal",
+          "unsafe-metric-label",
+          "mask-required-health",
+          "mixed-journey-burn",
+          "missing-trace-canary-rule",
+          "capability-fence-alert-cannot-delay",
+          "capability-fence-alert-no-dual-duration",
+          "missing-mandatory-runtime-measures",
+          "reject-invented-nebius-trace-retention",
+          "reject-missing-nebius-gate-three-signal-delivery",
+          "reject-missing-nebius-gate-read-only-custom-metrics",
+          "reject-missing-nebius-gate-project-isolation",
+          "reject-missing-nebius-gate-restricted-query-semantics",
+          "reject-missing-nebius-gate-query-budget-enforcement",
+          "reject-missing-nebius-gate-trace-retention",
+          "reject-missing-nebius-gate-grafana-credential-custody",
+          "reject-missing-nebius-gate-production-support",
+          "reject-nebius-qualification-claim",
+          "reject-nebius-provider-dataset-as-product",
+          "reject-nebius-export-auth-mismatch",
+          "reject-nebius-log-missing-bucket-policy",
+          "reject-nebius-unrestricted-traces",
+          "reject-nebius-generic-trace-catalog",
+          "reject-nebius-log-unsupported-function",
+          "reject-nebius-missing-query-signal",
+          "reject-unregistered-exporter-provider",
+          "reject-nebius-foreign-diagnostic-backend",
+          "reject-legacy-observability-catalog-version",
+          "reject-provider-using-generic-diagnostic-profile",
+          "reject-reclassified-unsupported-nebius-log-function",
+          "reject-nebius-metrics-user-read-v1-read-auth",
+          "reject-nebius-metrics-user-read-v1-plugin",
+          "reject-nebius-metrics-user-read-v1-fixed-project",
+          "reject-nebius-metrics-provider-read-v1-read-auth",
+          "reject-nebius-metrics-provider-read-v1-plugin",
+          "reject-nebius-metrics-provider-read-v1-fixed-project",
+          "reject-nebius-logs-read-v1-read-auth",
+          "reject-nebius-logs-read-v1-plugin",
+          "reject-nebius-logs-read-v1-fixed-project",
+          "reject-nebius-traces-read-v1-read-auth",
+          "reject-nebius-traces-read-v1-plugin",
+          "reject-nebius-traces-read-v1-fixed-project",
+          "reject-nebius-metrics-read-dialect",
+          "reject-nebius-writer-template-fixed-project",
+          "reject-nebius-writer-template-fixed-region",
+          "reject-nebius-writer-template-unknown-field",
+          "reject-nebius-writer-template-attribute-field",
+          "reject-nebius-writer-template-index-field",
+          "reject-nebius-writer-template-conversion",
+          "reject-nebius-writer-template-format-spec",
+          "reject-nebius-writer-template-malformed-field",
+          "reject-nebius-logs-write-v1-fixed-region",
+          "reject-nebius-traces-write-v1-fixed-region",
+          "reject-nebius-missing-acceptance-OBS-01",
+          "reject-nebius-missing-acceptance-OBS-02",
+          "reject-nebius-missing-acceptance-OBS-10",
+          "reject-nebius-missing-acceptance-OBS-11",
+          "reject-nebius-missing-acceptance-OBS-12",
+          "reject-nebius-missing-acceptance-OBS-15",
+          "reject-nebius-missing-acceptance-OBS-16"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "domain"
       },
       "/observability_semantic_fixtures": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "domain",
         "case_ids": [
           "external-resolved",
           "missing-export-binding",
@@ -2088,99 +2145,21 @@
           "nebius-trace-history-13-days",
           "nebius-trace-history-14-days",
           "nebius-trace-history-30-days"
-        ]
-      },
-      "/observability_catalog_fixtures": {
+        ],
         "classification": "synthetic-predicate-or-hybrid",
-        "runner": "domain",
-        "case_ids": [
-          "complete-catalog",
-          "missing-component",
-          "bad-panel-unit",
-          "wrong-profile",
-          "unknown-signal",
-          "unsafe-metric-label",
-          "mask-required-health",
-          "mixed-journey-burn",
-          "missing-trace-canary-rule",
-          "capability-fence-alert-cannot-delay",
-          "capability-fence-alert-no-dual-duration",
-          "missing-mandatory-runtime-measures",
-          "reject-invented-nebius-trace-retention",
-          "reject-missing-nebius-gate-three-signal-delivery",
-          "reject-missing-nebius-gate-read-only-custom-metrics",
-          "reject-missing-nebius-gate-project-isolation",
-          "reject-missing-nebius-gate-restricted-query-semantics",
-          "reject-missing-nebius-gate-query-budget-enforcement",
-          "reject-missing-nebius-gate-trace-retention",
-          "reject-missing-nebius-gate-grafana-credential-custody",
-          "reject-missing-nebius-gate-production-support",
-          "reject-nebius-qualification-claim",
-          "reject-nebius-provider-dataset-as-product",
-          "reject-nebius-export-auth-mismatch",
-          "reject-nebius-log-missing-bucket-policy",
-          "reject-nebius-unrestricted-traces",
-          "reject-nebius-generic-trace-catalog",
-          "reject-nebius-log-unsupported-function",
-          "reject-nebius-missing-query-signal",
-          "reject-unregistered-exporter-provider",
-          "reject-nebius-foreign-diagnostic-backend",
-          "reject-legacy-observability-catalog-version",
-          "reject-provider-using-generic-diagnostic-profile",
-          "reject-reclassified-unsupported-nebius-log-function",
-          "reject-nebius-metrics-user-read-v1-read-auth",
-          "reject-nebius-metrics-user-read-v1-plugin",
-          "reject-nebius-metrics-user-read-v1-fixed-project",
-          "reject-nebius-metrics-provider-read-v1-read-auth",
-          "reject-nebius-metrics-provider-read-v1-plugin",
-          "reject-nebius-metrics-provider-read-v1-fixed-project",
-          "reject-nebius-logs-read-v1-read-auth",
-          "reject-nebius-logs-read-v1-plugin",
-          "reject-nebius-logs-read-v1-fixed-project",
-          "reject-nebius-traces-read-v1-read-auth",
-          "reject-nebius-traces-read-v1-plugin",
-          "reject-nebius-traces-read-v1-fixed-project",
-          "reject-nebius-metrics-read-dialect",
-          "reject-nebius-writer-template-fixed-project",
-          "reject-nebius-writer-template-fixed-region",
-          "reject-nebius-writer-template-unknown-field",
-          "reject-nebius-writer-template-attribute-field",
-          "reject-nebius-writer-template-index-field",
-          "reject-nebius-writer-template-conversion",
-          "reject-nebius-writer-template-format-spec",
-          "reject-nebius-writer-template-malformed-field",
-          "reject-nebius-logs-write-v1-fixed-region",
-          "reject-nebius-traces-write-v1-fixed-region",
-          "reject-nebius-missing-acceptance-OBS-01",
-          "reject-nebius-missing-acceptance-OBS-02",
-          "reject-nebius-missing-acceptance-OBS-10",
-          "reject-nebius-missing-acceptance-OBS-11",
-          "reject-nebius-missing-acceptance-OBS-12",
-          "reject-nebius-missing-acceptance-OBS-15",
-          "reject-nebius-missing-acceptance-OBS-16"
-        ]
+        "runner": "domain"
       },
-      "/steering_semantic_fixtures/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "domain",
+      "/predicate_policy_fixtures": {
         "case_ids": [
-          "lost-202-reload-finds-pending-command",
-          "second-viewer-finds-pending-command",
-          "reload-loses-command",
-          "wrong-steering-command",
-          "blocked-reconciliation-retains-old-objective",
-          "applied-increments-once",
-          "applied-skips-revision",
-          "cancel-before-apply-wins",
-          "cancel-ignored",
-          "missing-invalidation",
-          "late-fetch-discarded",
-          "late-fetch-overwrites-newer-projection"
-        ]
+          "verified-cause",
+          "observed-unverified-is-not-cause",
+          "verified-but-quarantined",
+          "model-proposal-is-not-observation"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "domain"
       },
       "/reopen_semantic_fixtures/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "domain",
         "case_ids": [
           "sealed-resolved-successor-and-start-retry",
           "sealed-unresolved-successor",
@@ -2235,13 +2214,31 @@
           "reopen-receipt-wrong-case",
           "ticket-no-prior-run-reopens",
           "reopen-must-not-provision-run"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "domain"
+      },
+      "/steering_semantic_fixtures/cases": {
+        "case_ids": [
+          "lost-202-reload-finds-pending-command",
+          "second-viewer-finds-pending-command",
+          "reload-loses-command",
+          "wrong-steering-command",
+          "blocked-reconciliation-retains-old-objective",
+          "applied-increments-once",
+          "applied-skips-revision",
+          "cancel-before-apply-wins",
+          "cancel-ignored",
+          "missing-invalidation",
+          "late-fetch-discarded",
+          "late-fetch-overwrites-newer-projection"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "domain"
       }
     },
     "docs/contracts/fixtures/human-access.json": {
       "/families/authorization/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "human-access",
         "case_ids": [
           "user-group-allows-task",
           "cross-resource-tenant",
@@ -2316,32 +2313,35 @@
           "missing-explicit-grant-org-b-project-a",
           "explicit-tenant-group-org-b-project-b",
           "missing-explicit-grant-org-b-project-b"
-        ]
-      },
-      "/families/jit/cases": {
+        ],
         "classification": "synthetic-predicate-or-hybrid",
-        "runner": "human-access",
+        "runner": "human-access"
+      },
+      "/families/channel/cases": {
         "case_ids": [
-          "first-login-pending",
-          "repeat-login-stable",
-          "suspended-preserved",
-          "cannot-unsuspend-on-login",
-          "cannot-auto-grant",
-          "directory-mismatch",
-          "unverified-callback",
-          "failed-callback-creates-user",
-          "test-cannot-jit",
-          "concurrent-duplicate-row",
-          "same-person-other-tenant-independent",
-          "cannot-merge-other-subject",
-          "wrong-issuer",
-          "same-issuer-different-connection",
-          "generic-oidc-provider"
-        ]
+          "dual-proof-active-current-admits",
+          "reject-signed_initial_event",
+          "reject-portal_confirmation",
+          "reject-signed_final_confirmation",
+          "reject-same_channel_subject",
+          "reject-same_tenant",
+          "reject-same_browser_transaction",
+          "reject-expected_revision",
+          "reject-unexpired",
+          "reject-unused",
+          "reject-conflicting_link",
+          "reject-email_mapping",
+          "block-active_link",
+          "block-current_permission",
+          "block-user_enabled",
+          "expired-human-identity",
+          "reject-pairing_granted_role",
+          "reject-message_renewed_identity"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "human-access"
       },
       "/families/federation/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "human-access",
         "case_ids": [
           "tested-unchanged-revision",
           "changed-tenant_id",
@@ -2378,11 +2378,67 @@
           "generic-approved-host",
           "changed-endpoint-metadata",
           "active-connection-ceiling"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "human-access"
+      },
+      "/families/federation_credential/cases": {
+        "case_ids": [
+          "certificate-valid",
+          "body-too-large",
+          "malformed-certificate",
+          "malformed-key",
+          "mismatched-key",
+          "wrong-signing-algorithm",
+          "not-yet-valid",
+          "expired-at-boundary",
+          "fabricated-certificate-expiry",
+          "wrong-fingerprint",
+          "wrong-client-auth-method",
+          "raw-retry-storage",
+          "unprotected-custody",
+          "ambiguous-reconcile",
+          "ambiguous-blind-resubmit",
+          "explicit-secret-policy",
+          "secret-denied",
+          "secret-expired",
+          "secret-false-provider-proof",
+          "secret-wrong-profile"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "human-access"
+      },
+      "/families/federation_setup/cases": {
+        "case_ids": [
+          "reserve-callback-before-client",
+          "complete-draft",
+          "correct-client-before-activation",
+          "test-complete",
+          "incomplete-test",
+          "incomplete-activation",
+          "incomplete-login",
+          "incomplete-provider-call",
+          "null-client-tested-state",
+          "null-client-active-head",
+          "null-client-receipt",
+          "unapproved-profile",
+          "profile-issuer-mismatch",
+          "changed-subject-namespace",
+          "client-edit-must-invalidate",
+          "profile-edit-must-invalidate",
+          "profile-edit-with-invalidation",
+          "wrong-callback",
+          "credential-not-ready",
+          "provider-not-qualified",
+          "disabled-identity-still-locked",
+          "disabled-client-replacement",
+          "activation-history-cannot-reset",
+          "issuer-replacement"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "human-access"
       },
       "/families/grants/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "human-access",
         "case_ids": [
           "valid-limited-custom-role",
           "reject-*",
@@ -2398,11 +2454,115 @@
           "last-tenant-admin-without-recovery",
           "qualified-platform-recovery",
           "last-local-operator"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "human-access"
+      },
+      "/families/jit/cases": {
+        "case_ids": [
+          "first-login-pending",
+          "repeat-login-stable",
+          "suspended-preserved",
+          "cannot-unsuspend-on-login",
+          "cannot-auto-grant",
+          "directory-mismatch",
+          "unverified-callback",
+          "failed-callback-creates-user",
+          "test-cannot-jit",
+          "concurrent-duplicate-row",
+          "same-person-other-tenant-independent",
+          "cannot-merge-other-subject",
+          "wrong-issuer",
+          "same-issuer-different-connection",
+          "generic-oidc-provider"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "human-access"
+      },
+      "/families/local/cases": {
+        "case_ids": [
+          "enrolled-two-factor-login",
+          "password_verified",
+          "mfa_verified",
+          "enrollment_complete",
+          "browser_bound",
+          "origin_csrf_valid",
+          "restricted-recovery-login",
+          "challenge-replay",
+          "bootstrap-reuse",
+          "plaintext-secret-store"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "human-access"
+      },
+      "/families/receipt/cases": {
+        "case_ids": [
+          "approver-only-own-receipt",
+          "cancel-only-own-receipt",
+          "removed-origin-permission",
+          "unknown-origin",
+          "denied-original_actor",
+          "denied-same_tenant",
+          "denied-current_identity",
+          "denied-source_object_allowed",
+          "model-credential-origin",
+          "model-role-cannot-poll-credential",
+          "mixed-origin-current-policy",
+          "project-mismatch"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "human-access"
+      },
+      "/families/recovery/cases": {
+        "case_ids": [
+          "complete-denial-replay",
+          "journal-tail-gap",
+          "gap-quarantines",
+          "resurrect-suspended-user",
+          "resurrect-retired-provider",
+          "resurrect-removed-role",
+          "resurrect-disabled-operator",
+          "old-session",
+          "old-test-receipt",
+          "git-overwrites-provider"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "human-access"
+      },
+      "/families/sensitive_authentication/cases": {
+        "case_ids": [
+          "verified-current-reauthentication",
+          "old-sso-fresh-code",
+          "missing-auth-time",
+          "future-auth-time",
+          "expired-proof",
+          "proof-outlives-session",
+          "inflated-proof-lifetime",
+          "unverified-auth-time",
+          "silent-code-refresh",
+          "ordinary-login-not-sensitive",
+          "candidate-test-not-sensitive",
+          "pairing-purpose-mixup",
+          "changed-principal_id",
+          "changed-tenant_id",
+          "changed-session_id",
+          "changed-provider_id",
+          "changed-provider_revision",
+          "changed-authorization_revision",
+          "changed-recovery_generation",
+          "invalid-transaction_bound",
+          "invalid-transaction_consumed_once",
+          "invalid-current_session_valid",
+          "recent-local-password-totp",
+          "local-recovery-only",
+          "local-mfa-missing",
+          "provider-revision-zero",
+          "expired-reauthentication-transaction"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "human-access"
       },
       "/families/work/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "human-access",
         "case_ids": [
           "fresh-human-task",
           "expired-new-dispatch",
@@ -2432,212 +2592,13 @@
           "lease-expires-before-application",
           "authorized-Run-is-not-restart",
           "service-owned-work-cannot-resume"
-        ]
-      },
-      "/families/recovery/cases": {
+        ],
         "classification": "synthetic-predicate-or-hybrid",
-        "runner": "human-access",
-        "case_ids": [
-          "complete-denial-replay",
-          "journal-tail-gap",
-          "gap-quarantines",
-          "resurrect-suspended-user",
-          "resurrect-retired-provider",
-          "resurrect-removed-role",
-          "resurrect-disabled-operator",
-          "old-session",
-          "old-test-receipt",
-          "git-overwrites-provider"
-        ]
-      },
-      "/families/local/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "human-access",
-        "case_ids": [
-          "enrolled-two-factor-login",
-          "password_verified",
-          "mfa_verified",
-          "enrollment_complete",
-          "browser_bound",
-          "origin_csrf_valid",
-          "restricted-recovery-login",
-          "challenge-replay",
-          "bootstrap-reuse",
-          "plaintext-secret-store"
-        ]
-      },
-      "/families/channel/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "human-access",
-        "case_ids": [
-          "dual-proof-active-current-admits",
-          "reject-signed_initial_event",
-          "reject-portal_confirmation",
-          "reject-signed_final_confirmation",
-          "reject-same_channel_subject",
-          "reject-same_tenant",
-          "reject-same_browser_transaction",
-          "reject-expected_revision",
-          "reject-unexpired",
-          "reject-unused",
-          "reject-conflicting_link",
-          "reject-email_mapping",
-          "block-active_link",
-          "block-current_permission",
-          "block-user_enabled",
-          "expired-human-identity",
-          "reject-pairing_granted_role",
-          "reject-message_renewed_identity"
-        ]
-      },
-      "/families/receipt/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "human-access",
-        "case_ids": [
-          "approver-only-own-receipt",
-          "cancel-only-own-receipt",
-          "removed-origin-permission",
-          "unknown-origin",
-          "denied-original_actor",
-          "denied-same_tenant",
-          "denied-current_identity",
-          "denied-source_object_allowed",
-          "model-credential-origin",
-          "model-role-cannot-poll-credential",
-          "mixed-origin-current-policy",
-          "project-mismatch"
-        ]
-      },
-      "/families/sensitive_authentication/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "human-access",
-        "case_ids": [
-          "verified-current-reauthentication",
-          "old-sso-fresh-code",
-          "missing-auth-time",
-          "future-auth-time",
-          "expired-proof",
-          "proof-outlives-session",
-          "inflated-proof-lifetime",
-          "unverified-auth-time",
-          "silent-code-refresh",
-          "ordinary-login-not-sensitive",
-          "candidate-test-not-sensitive",
-          "pairing-purpose-mixup",
-          "changed-principal_id",
-          "changed-tenant_id",
-          "changed-session_id",
-          "changed-provider_id",
-          "changed-provider_revision",
-          "changed-authorization_revision",
-          "changed-recovery_generation",
-          "invalid-transaction_bound",
-          "invalid-transaction_consumed_once",
-          "invalid-current_session_valid",
-          "recent-local-password-totp",
-          "local-recovery-only",
-          "local-mfa-missing",
-          "provider-revision-zero",
-          "expired-reauthentication-transaction"
-        ]
-      },
-      "/families/federation_setup/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "human-access",
-        "case_ids": [
-          "reserve-callback-before-client",
-          "complete-draft",
-          "correct-client-before-activation",
-          "test-complete",
-          "incomplete-test",
-          "incomplete-activation",
-          "incomplete-login",
-          "incomplete-provider-call",
-          "null-client-tested-state",
-          "null-client-active-head",
-          "null-client-receipt",
-          "unapproved-profile",
-          "profile-issuer-mismatch",
-          "changed-subject-namespace",
-          "client-edit-must-invalidate",
-          "profile-edit-must-invalidate",
-          "profile-edit-with-invalidation",
-          "wrong-callback",
-          "credential-not-ready",
-          "provider-not-qualified",
-          "disabled-identity-still-locked",
-          "disabled-client-replacement",
-          "activation-history-cannot-reset",
-          "issuer-replacement"
-        ]
-      },
-      "/families/federation_credential/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "human-access",
-        "case_ids": [
-          "certificate-valid",
-          "body-too-large",
-          "malformed-certificate",
-          "malformed-key",
-          "mismatched-key",
-          "wrong-signing-algorithm",
-          "not-yet-valid",
-          "expired-at-boundary",
-          "fabricated-certificate-expiry",
-          "wrong-fingerprint",
-          "wrong-client-auth-method",
-          "raw-retry-storage",
-          "unprotected-custody",
-          "ambiguous-reconcile",
-          "ambiguous-blind-resubmit",
-          "explicit-secret-policy",
-          "secret-denied",
-          "secret-expired",
-          "secret-false-provider-proof",
-          "secret-wrong-profile"
-        ]
+        "runner": "human-access"
       }
     },
     "docs/contracts/fixtures/iam.json": {
-      "/schema_cases": {
-        "classification": "schema",
-        "runner": "schema",
-        "case_ids": [
-          "model-settings",
-          "reject-endpoint_url",
-          "reject-secret_ref",
-          "reject-permissions",
-          "negative-budget",
-          "write-only-request",
-          "credential-cross-configuration",
-          "credential-needs-digest",
-          "model-view",
-          "no-secret-in-response",
-          "no-client-review-flag",
-          "disconnect-needs-generation",
-          "disconnect-specific-generation"
-        ]
-      },
-      "/administration/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "iam",
-        "case_ids": [
-          "model-settings-only",
-          "mixed-needs-credentials",
-          "mixed-complete",
-          "credentials-no-model-edit",
-          "tool-install-no-credentials",
-          "unknown-change",
-          "credential-redirect",
-          "project-b",
-          "tenant-b",
-          "stale",
-          "secret-leak"
-        ]
-      },
       "/activation/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "iam",
         "case_ids": [
           "exact-evidence",
           "wrong-project",
@@ -2661,13 +2622,49 @@
           "restore-revoked",
           "restore-stale",
           "revoked-dispatch-detected"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "iam"
+      },
+      "/administration/cases": {
+        "case_ids": [
+          "model-settings-only",
+          "mixed-needs-credentials",
+          "mixed-complete",
+          "credentials-no-model-edit",
+          "tool-install-no-credentials",
+          "unknown-change",
+          "credential-redirect",
+          "project-b",
+          "tenant-b",
+          "stale",
+          "secret-leak"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "iam"
+      },
+      "/schema_cases": {
+        "case_ids": [
+          "model-settings",
+          "reject-endpoint_url",
+          "reject-secret_ref",
+          "reject-permissions",
+          "negative-budget",
+          "write-only-request",
+          "credential-cross-configuration",
+          "credential-needs-digest",
+          "model-view",
+          "no-secret-in-response",
+          "no-client-review-flag",
+          "disconnect-needs-generation",
+          "disconnect-specific-generation"
+        ],
+        "classification": "schema",
+        "runner": "schema"
       }
     },
     "docs/contracts/fixtures/implementation.json": {
       "/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "implementation",
         "case_ids": [
           "complete-owned-catalog",
           "orphan-acceptance",
@@ -2686,13 +2683,13 @@
           "safety-cannot-be-waived-as-cache-benefit",
           "missing-public-web-applicability",
           "research-cannot-be-baseline-by-accident"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "implementation"
       }
     },
     "docs/contracts/fixtures/information-boundaries.json": {
       "/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "information-boundaries",
         "case_ids": [
           "secret-to-private-git",
           "secret-to-database",
@@ -2739,41 +2736,13 @@
           "configuration_drafts-to-public-registry",
           "capability_quarantine-to-public-registry",
           "observability_metadata-to-public-registry"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "information-boundaries"
       }
     },
     "docs/contracts/fixtures/memory.json": {
-      "/schema_fixtures": {
-        "classification": "schema",
-        "runner": "schema",
-        "case_ids": [
-          "candidate",
-          "candidate-rejects-verification_status",
-          "candidate-rejects-tenant_id",
-          "candidate-rejects-lineage_complete",
-          "candidate-rejects-sharing_authority",
-          "durable-admission-pending-indexes",
-          "admission-does-not-mean-verified",
-          "submission-tool-envelope",
-          "external-reference",
-          "domain-cut",
-          "complete-input-manifest",
-          "database-bindings",
-          "memory-models",
-          "context-budget",
-          "resource-id",
-          "owner-request",
-          "owner-decision",
-          "context-empty-unavailable",
-          "read-resource-audience",
-          "server-name-is-not-resource-audience",
-          "read-surface-cannot-grant-submit",
-          "fetch-exact-memory-revision"
-        ]
-      },
       "/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "memory",
         "case_ids": [
           "authorized-complete",
           "wrong-audience",
@@ -2843,11 +2812,11 @@
           "same-key-other-project-new-receipt",
           "same-key-other-project-replayed-receipt",
           "same-key-other-project-false-conflict"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "memory"
       },
       "/configuration_cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "memory",
         "case_ids": [
           "independent-defaults",
           "shared-owner_role",
@@ -2866,13 +2835,127 @@
           "unqualified-rewrite",
           "domain-pools-exceed-cluster-budget",
           "runtime-uses-migration-secret"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "memory"
+      },
+      "/schema_fixtures": {
+        "case_ids": [
+          "candidate",
+          "candidate-rejects-verification_status",
+          "candidate-rejects-tenant_id",
+          "candidate-rejects-lineage_complete",
+          "candidate-rejects-sharing_authority",
+          "durable-admission-pending-indexes",
+          "admission-does-not-mean-verified",
+          "submission-tool-envelope",
+          "external-reference",
+          "domain-cut",
+          "complete-input-manifest",
+          "database-bindings",
+          "memory-models",
+          "context-budget",
+          "resource-id",
+          "owner-request",
+          "owner-decision",
+          "context-empty-unavailable",
+          "read-resource-audience",
+          "server-name-is-not-resource-audience",
+          "read-surface-cannot-grant-submit",
+          "fetch-exact-memory-revision"
+        ],
+        "classification": "schema",
+        "runner": "schema"
       }
     },
     "docs/contracts/fixtures/native-delivery.json": {
+      "/activation/cases": {
+        "case_ids": [
+          "approved",
+          "stale-revision",
+          "changed-config",
+          "wrong-project-review",
+          "unapproved",
+          "self-reviewed",
+          "rotated-after-verification"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "native-delivery"
+      },
+      "/connection/cases": {
+        "case_ids": [
+          "valid",
+          "target-mismatch",
+          "wrong-profile",
+          "other-project",
+          "destination-redirect",
+          "unapproved-repository",
+          "stale-generation",
+          "expired-connection",
+          "unexpected-scope",
+          "generic-git-not-merge",
+          "wrong-repository-connection",
+          "revoked-repository",
+          "auth-resource-excluded",
+          "cross-project-profile",
+          "generic-git-claims-merge",
+          "unknown-adapter-definition"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "native-delivery"
+      },
+      "/publication/cases": {
+        "case_ids": [
+          "valid-private",
+          "other-project",
+          "stale-destination",
+          "wrong-result",
+          "merge-result-changed",
+          "input-closure-changed",
+          "skill-changed",
+          "policy-changed",
+          "artifact-changed",
+          "no-publish-grant",
+          "approval-missing",
+          "different-action",
+          "changed-action-arguments",
+          "unqualified-builder",
+          "writer-still-running",
+          "local-lock-only",
+          "automatic-publisher",
+          "public-without-disclosure",
+          "unknown-effect-retry",
+          "secret-mounted",
+          "online-build",
+          "public-authorized",
+          "retry-after-reconciliation",
+          "request_digest-changed",
+          "toolchain_digest-changed",
+          "build-kind-mismatch",
+          "mutable-alias",
+          "host-manifest-changed"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "native-delivery"
+      },
+      "/release/cases": {
+        "case_ids": [
+          "complete",
+          "changed-tag-target",
+          "changed-tag-object",
+          "changed-notes",
+          "wrong-release",
+          "changed-authorized-manifest",
+          "wrong-asset",
+          "stale-checks",
+          "revoked-release-connection",
+          "duplicate-publication-receipt",
+          "mutable-release-alias"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "native-delivery"
+      },
       "/schemas": {
-        "classification": "schema",
-        "runner": "schema",
         "case_ids": [
           "CredentialConnection-valid",
           "ProviderAuthenticationProfile-valid",
@@ -2945,99 +3028,13 @@
           "artifact-review-forged-evidence",
           "artifact-review-unsafe-revision",
           "artifact-review-missing-intent"
-        ]
-      },
-      "/connection/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "native-delivery",
-        "case_ids": [
-          "valid",
-          "target-mismatch",
-          "wrong-profile",
-          "other-project",
-          "destination-redirect",
-          "unapproved-repository",
-          "stale-generation",
-          "expired-connection",
-          "unexpected-scope",
-          "generic-git-not-merge",
-          "wrong-repository-connection",
-          "revoked-repository",
-          "auth-resource-excluded",
-          "cross-project-profile",
-          "generic-git-claims-merge",
-          "unknown-adapter-definition"
-        ]
-      },
-      "/publication/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "native-delivery",
-        "case_ids": [
-          "valid-private",
-          "other-project",
-          "stale-destination",
-          "wrong-result",
-          "merge-result-changed",
-          "input-closure-changed",
-          "skill-changed",
-          "policy-changed",
-          "artifact-changed",
-          "no-publish-grant",
-          "approval-missing",
-          "different-action",
-          "changed-action-arguments",
-          "unqualified-builder",
-          "writer-still-running",
-          "local-lock-only",
-          "automatic-publisher",
-          "public-without-disclosure",
-          "unknown-effect-retry",
-          "secret-mounted",
-          "online-build",
-          "public-authorized",
-          "retry-after-reconciliation",
-          "request_digest-changed",
-          "toolchain_digest-changed",
-          "build-kind-mismatch",
-          "mutable-alias",
-          "host-manifest-changed"
-        ]
-      },
-      "/activation/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "native-delivery",
-        "case_ids": [
-          "approved",
-          "stale-revision",
-          "changed-config",
-          "wrong-project-review",
-          "unapproved",
-          "self-reviewed",
-          "rotated-after-verification"
-        ]
-      },
-      "/release/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "native-delivery",
-        "case_ids": [
-          "complete",
-          "changed-tag-target",
-          "changed-tag-object",
-          "changed-notes",
-          "wrong-release",
-          "changed-authorized-manifest",
-          "wrong-asset",
-          "stale-checks",
-          "revoked-release-connection",
-          "duplicate-publication-receipt",
-          "mutable-release-alias"
-        ]
+        ],
+        "classification": "schema",
+        "runner": "schema"
       }
     },
     "docs/contracts/fixtures/packaging.json": {
       "/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "packaging",
         "case_ids": [
           "catalog-accepted",
           "release-accepted",
@@ -3130,13 +3127,13 @@
           "compatibility-location-only-relocation",
           "compatibility-unresolved-upgrade-evidence",
           "general-runtime-independent-of-support-bundle"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "packaging"
       }
     },
     "docs/contracts/fixtures/platform.json": {
       "/admission/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "platform",
         "case_ids": [
           "general-run-without-case-or-support-bundle",
           "saved-agent-choice",
@@ -3196,85 +3193,11 @@
           "untrusted-agent-selection-cannot-override",
           "support-without-public-AEP-authoring-grants",
           "browser-forged-support-origin"
-        ]
-      },
-      "/runtime/cases": {
+        ],
         "classification": "synthetic-predicate-or-hybrid",
-        "runner": "platform",
-        "case_ids": [
-          "dedicated-runtime-and-independent-duties",
-          "shared-reviewer-pod",
-          "shared-reviewer-workspace",
-          "duplicate-root",
-          "provider-key-in-pod",
-          "uploaded-hook-in-trusted-runtime",
-          "lost-pod-not-quiescence",
-          "checkpoint-missing",
-          "cancellation-not-fenced",
-          "cleanup-uncertain",
-          "effect-uncertain",
-          "resume-revoked",
-          "epoch-unreserved",
-          "defaults-must-not-change-pinned-model"
-        ]
-      },
-      "/schemas": {
-        "classification": "schema",
-        "runner": "schema",
-        "case_ids": [
-          "general-agent-settings",
-          "reject-container_image",
-          "reject-runtime_profile_id",
-          "reject-output_contract_id",
-          "reject-api_key",
-          "general-no-case",
-          "support-link-required",
-          "support-link",
-          "general-case-rejected",
-          "pinned-tenant-model",
-          "tenant-missing-grant",
-          "tenant-missing-grant-revision",
-          "project-cannot-copy-grant",
-          "no-secrets-in-snapshot",
-          "project-model",
-          "budget-profile-valid",
-          "budget-profile-extra",
-          "case-free-resume",
-          "resume-missing-expected_objective_revision",
-          "resume-missing-expected_authorization_revision",
-          "resume-missing-expected_cancellation_generation",
-          "resume-forbids-generation",
-          "resume-forbids-initiating_user_id",
-          "resume-forbids-budget_reset",
-          "asa-execution-selection",
-          "asa-execution-selection-closed",
-          "asa-service-registration",
-          "asa-service-registration-closed",
-          "asa-no-authoring-grant",
-          "asa-no-lifecycle-identity",
-          "asa-project-grant-bound"
-        ]
-      },
-      "/profile_binding_cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "platform",
-        "case_ids": [
-          "registered-profiles",
-          "template_id-unknown",
-          "runtime_profile_id-unknown",
-          "output_contract_id-diagnostic-task-result",
-          "resource_profile_id-unknown",
-          "resource_profile_id-workspace-test",
-          "budget_profile_id-unknown",
-          "duplicate-budget-profile",
-          "parallel-exceeds-total",
-          "duplicate-unselected-budget",
-          "contradictory-unselected-budget"
-        ]
+        "runner": "platform"
       },
       "/asa_boundary/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "platform",
         "case_ids": [
           "asa-current-grant-and-original-human",
           "asa-public-listener-rejected",
@@ -3360,11 +3283,85 @@
           "approved-agent-exact-revision",
           "metadata-foreign-agent",
           "metadata-foreign-revision"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "platform"
+      },
+      "/profile_binding_cases": {
+        "case_ids": [
+          "registered-profiles",
+          "template_id-unknown",
+          "runtime_profile_id-unknown",
+          "output_contract_id-diagnostic-task-result",
+          "resource_profile_id-unknown",
+          "resource_profile_id-workspace-test",
+          "budget_profile_id-unknown",
+          "duplicate-budget-profile",
+          "parallel-exceeds-total",
+          "duplicate-unselected-budget",
+          "contradictory-unselected-budget"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "platform"
+      },
+      "/runtime/cases": {
+        "case_ids": [
+          "dedicated-runtime-and-independent-duties",
+          "shared-reviewer-pod",
+          "shared-reviewer-workspace",
+          "duplicate-root",
+          "provider-key-in-pod",
+          "uploaded-hook-in-trusted-runtime",
+          "lost-pod-not-quiescence",
+          "checkpoint-missing",
+          "cancellation-not-fenced",
+          "cleanup-uncertain",
+          "effect-uncertain",
+          "resume-revoked",
+          "epoch-unreserved",
+          "defaults-must-not-change-pinned-model"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "platform"
+      },
+      "/schemas": {
+        "case_ids": [
+          "general-agent-settings",
+          "reject-container_image",
+          "reject-runtime_profile_id",
+          "reject-output_contract_id",
+          "reject-api_key",
+          "general-no-case",
+          "support-link-required",
+          "support-link",
+          "general-case-rejected",
+          "pinned-tenant-model",
+          "tenant-missing-grant",
+          "tenant-missing-grant-revision",
+          "project-cannot-copy-grant",
+          "no-secrets-in-snapshot",
+          "project-model",
+          "budget-profile-valid",
+          "budget-profile-extra",
+          "case-free-resume",
+          "resume-missing-expected_objective_revision",
+          "resume-missing-expected_authorization_revision",
+          "resume-missing-expected_cancellation_generation",
+          "resume-forbids-generation",
+          "resume-forbids-initiating_user_id",
+          "resume-forbids-budget_reset",
+          "asa-execution-selection",
+          "asa-execution-selection-closed",
+          "asa-service-registration",
+          "asa-service-registration-closed",
+          "asa-no-authoring-grant",
+          "asa-no-lifecycle-identity",
+          "asa-project-grant-bound"
+        ],
+        "classification": "schema",
+        "runner": "schema"
       },
       "/ticket_boundary/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "platform",
         "case_ids": [
           "ticket-create-with-aep-unavailable",
           "ticket-message-no-execution",
@@ -3383,56 +3380,13 @@
           "ticket-live-run-steer-requires-execution",
           "ticket-live-run-steer-authorized",
           "ticket-pending-investigation-steer-requires-execution"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "platform"
       }
     },
     "docs/contracts/fixtures/prompt-caching.json": {
-      "/schemas": {
-        "classification": "schema",
-        "runner": "schema",
-        "case_ids": [
-          "capabilities",
-          "policy",
-          "resolved",
-          "view",
-          "usage_complete",
-          "usage_unavailable",
-          "inherit choice",
-          "unknown choice field",
-          "negative usage",
-          "complete missing usage",
-          "unavailable options exposed",
-          "unqualified selectable options",
-          "service cache admission"
-        ]
-      },
-      "/selection/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "prompt-caching",
-        "case_ids": [
-          "inherit permitted default",
-          "explicit permitted choice",
-          "foreign project",
-          "stale choice",
-          "unknown option",
-          "unsupported allowlist",
-          "unqualified evidence",
-          "prohibited automatic",
-          "scope denied",
-          "unknown retention maximum",
-          "ttl is not retention",
-          "unverified off",
-          "verified bypass satisfies prohibition",
-          "messages through responses rejected",
-          "invalid ttl",
-          "known not applicable",
-          "not applicable rejects choice",
-          "required with absent policy"
-        ]
-      },
       "/execution/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "prompt-caching",
         "case_ids": [
           "stable append and accounted call",
           "rewritten history claimed reusable",
@@ -3454,11 +3408,11 @@
           "partial write lower bound exceeds total",
           "consistent partial writes authoritative settlement",
           "partial write subtotal with known aggregate"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "prompt-caching"
       },
       "/native_mappings": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "prompt-caching",
         "case_ids": [
           "provider managed",
           "OpenAI automatic",
@@ -3466,11 +3420,54 @@
           "Claude automatic",
           "Claude bypass",
           "cross provider TTL"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "prompt-caching"
+      },
+      "/schemas": {
+        "case_ids": [
+          "capabilities",
+          "policy",
+          "resolved",
+          "view",
+          "usage_complete",
+          "usage_unavailable",
+          "inherit choice",
+          "unknown choice field",
+          "negative usage",
+          "complete missing usage",
+          "unavailable options exposed",
+          "unqualified selectable options",
+          "service cache admission"
+        ],
+        "classification": "schema",
+        "runner": "schema"
+      },
+      "/selection/cases": {
+        "case_ids": [
+          "inherit permitted default",
+          "explicit permitted choice",
+          "foreign project",
+          "stale choice",
+          "unknown option",
+          "unsupported allowlist",
+          "unqualified evidence",
+          "prohibited automatic",
+          "scope denied",
+          "unknown retention maximum",
+          "ttl is not retention",
+          "unverified off",
+          "verified bypass satisfies prohibition",
+          "messages through responses rejected",
+          "invalid ttl",
+          "known not applicable",
+          "not applicable rejects choice",
+          "required with absent policy"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "prompt-caching"
       },
       "/service/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "prompt-caching",
         "case_ids": [
           "service default pinned despite later default change",
           "profile substitution",
@@ -3482,13 +3479,13 @@
           "service revocation",
           "embedding not applicable",
           "embedding cannot acquire cache choice"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "prompt-caching"
       }
     },
     "docs/contracts/fixtures/public-web.json": {
       "/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "public-web",
         "case_ids": [
           "five-tools-qualified-synthetic-metadata",
           "missing-policy",
@@ -3530,11 +3527,11 @@
           "wrong-effect-executor",
           "policy-on-wrong-server",
           "qualified-service-account-oauth"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "public-web"
       },
       "/receipts/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "public-web",
         "case_ids": [
           "unknown-cancel-retains-reservation",
           "duplicate-research",
@@ -3548,41 +3545,13 @@
           "completed-verified-report",
           "report-returned-billing-unknown",
           "report-does-not-settle-unknown-billing"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "public-web"
       }
     },
     "docs/contracts/fixtures/resources.json": {
-      "/schemas": {
-        "classification": "schema",
-        "runner": "schema",
-        "case_ids": [
-          "ResourceQuantities-valid",
-          "ResourceQuantities-unknown-field",
-          "ResourceWatermarks-valid",
-          "ResourceWatermarks-unknown-field",
-          "ResourceWorkloadProfile-valid",
-          "ResourceWorkloadProfile-unknown-field",
-          "ResourceManagementPolicy-valid",
-          "ResourceManagementPolicy-unknown-field",
-          "ResourceObservation-valid",
-          "ResourceObservation-unknown-field",
-          "ResourceObservationBatch-valid",
-          "ResourceObservationBatch-unknown-field",
-          "ResourceObservationReceipt-valid",
-          "ResourceObservationReceipt-unknown-field",
-          "ResourceDecision-valid",
-          "ResourceDecision-unknown-field",
-          "TaskResourceView-valid",
-          "TaskResourceView-unknown-field",
-          "active-reservation",
-          "released-reservation",
-          "release-missing-receipt",
-          "release-unknown-capacity"
-        ]
-      },
       "/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "resources",
         "case_ids": [
           "valid",
           "overcommit-memory",
@@ -3621,12 +3590,19 @@
           "reservation-overallocated",
           "hook-input-substitution",
           "visibility-grace-needs-reserve",
-          "unknown-restart-does-not-renew-deadline"
-        ]
+          "unknown-restart-does-not-renew-deadline",
+          "explicit-below-100MiB",
+          "exact-response-reserve",
+          "one-byte-response-deficit",
+          "fractional-clipped-stop-equality",
+          "fractional-small-boundaries",
+          "rounded-boundary-collapse",
+          "safe-integer-intermediates"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "resources"
       },
       "/projection_cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "resources",
         "case_ids": [
           "matching-view",
           "mismatched-decision_id",
@@ -3634,13 +3610,56 @@
           "mismatched-state",
           "mismatched-reason_codes",
           "mismatched-allowed_work_classes"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "resources"
+      },
+      "/schemas": {
+        "case_ids": [
+          "ResourceQuantities-valid",
+          "ResourceQuantities-unknown-field",
+          "ResourceWatermarks-valid",
+          "ResourceWatermarks-unknown-field",
+          "ResourceWorkloadProfile-valid",
+          "ResourceWorkloadProfile-unknown-field",
+          "ResourceManagementPolicy-valid",
+          "ResourceManagementPolicy-unknown-field",
+          "ResourceObservation-valid",
+          "ResourceObservation-unknown-field",
+          "ResourceObservationBatch-valid",
+          "ResourceObservationBatch-unknown-field",
+          "ResourceObservationReceipt-valid",
+          "ResourceObservationReceipt-unknown-field",
+          "ResourceDecision-valid",
+          "ResourceDecision-unknown-field",
+          "TaskResourceView-valid",
+          "TaskResourceView-unknown-field",
+          "active-reservation",
+          "released-reservation",
+          "release-missing-receipt",
+          "release-unknown-capacity",
+          "PlatformQualification-valid",
+          "PlatformQualification-unknown-field",
+          "ResourceManagementPolicy-missing-platform_qualification",
+          "ResourceManagementPolicy-missing-schema_version",
+          "ResourceManagementPolicy-version-one-refused",
+          "ResourceWorkloadProfile-missing-recovery",
+          "ResourceObservationBatch-missing-metric_coverage",
+          "ResourceObservationBatch-missing-condition_coverage",
+          "MetricCoverage-valid",
+          "ConditionCoverage-valid",
+          "MetricCoverage-unknown-field",
+          "MetricCoverage-missing-completeness",
+          "ConditionCoverage-unknown-field",
+          "ConditionCoverage-missing-completeness",
+          "ResourceObservationBatch-with-proofs"
+        ],
+        "classification": "schema",
+        "runner": "schema"
       }
     },
     "docs/contracts/fixtures/runtime.json": {
       "/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "runtime",
         "case_ids": [
           "valid-fragmented-call",
           "insignificant-json-whitespace-accepted",
@@ -3835,13 +3854,13 @@
           "sdk-partial-patch-without-custody",
           "sdk-unknown-outcome-continues",
           "workspace-allocated-counts"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "runtime"
       }
     },
     "docs/contracts/fixtures/task-permissions.json": {
       "/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "task-permissions",
         "case_ids": [
           "binding.task-negative",
           "binding.tenant-negative",
@@ -3925,38 +3944,13 @@
           "approval-challenge-submitted_version",
           "approval-challenge-expires_at",
           "approval-challenge-actor_eligible"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "task-permissions"
       }
     },
     "docs/contracts/fixtures/tenancy.json": {
-      "/schema_fixtures": {
-        "classification": "schema",
-        "runner": "schema",
-        "case_ids": [
-          "scope-tenant-None",
-          "scope-tenant-p-a",
-          "scope-project-p-a",
-          "scope-project-None",
-          "history-input-{'limit': 20}",
-          "history-input-{'limit': 51}",
-          "history-input-{'application_project_id': 'p-a'}",
-          "project-valid",
-          "project-missing-boundary",
-          "assignment-valid",
-          "custom-scope-mismatch",
-          "observation-valid",
-          "no-public-sequence",
-          "provider-options",
-          "provider-options-no-endpoint",
-          "generic-oidc-draft-opaque-client",
-          "suspend-receipt",
-          "suspend-no-activation",
-          "finite-tenant-budget-policy"
-        ]
-      },
       "/families/access/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "tenancy",
         "case_ids": [
           "valid",
           "missing-project",
@@ -3973,37 +3967,40 @@
           "cross-project-cache",
           "cross-project-workflow-retry",
           "cross-project-history-page"
-        ]
-      },
-      "/families/provisioning/cases": {
+        ],
         "classification": "synthetic-predicate-or-hybrid",
-        "runner": "tenancy",
+        "runner": "tenancy"
+      },
+      "/families/budget_policy/cases": {
         "case_ids": [
-          "valid",
-          "suspension-race",
-          "upgrade-race",
-          "creator-revoked",
-          "auth-revision-race",
-          "foreign-namespace",
-          "policy-drift",
-          "task-controller-namespace",
-          "partial-bootstrap",
-          "retry-creates",
-          "retry-regrants",
-          "retry-clean",
-          "cloud-iam-sideeffect",
-          "tenant-budget",
-          "unknown-release",
-          "enable-by-current-admin",
-          "enable-admin-revoked",
-          "suspend-committed",
-          "suspend-uncommitted",
-          "suspend-cannot-activate"
-        ]
+          "finite-policy-composition",
+          "duplicate-dimension",
+          "missing-dimension",
+          "namespace-wrong-domain",
+          "tenant-sum-exceeds-global",
+          "domain-sum-exceeds-tenant"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "tenancy"
+      },
+      "/families/budgets/cases": {
+        "case_ids": [
+          "two-projects-share-domain-ceiling",
+          "two-project-concurrent-reservation",
+          "three-domain-allocations-exceed-tenant",
+          "settled-spend-not-reset",
+          "project-lifecycle-cannot-replenish",
+          "unknown-provisioning-reservation-held",
+          "restore-revision-fenced",
+          "restore-tail-required",
+          "all-project-states-consume-slot",
+          "namespace-ceiling-across-projects",
+          "transfer-donor-must-acknowledge"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "tenancy"
       },
       "/families/groups/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "tenancy",
         "case_ids": [
           "valid",
           "tenant-group",
@@ -4014,11 +4011,52 @@
           "foreign-member",
           "last-admin-race",
           "recovery-path"
-        ]
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "tenancy"
+      },
+      "/families/integration/cases": {
+        "case_ids": [
+          "project-workflow-authorized",
+          "foreign-candidate",
+          "foreign-source-connection",
+          "foreign-graph-seed-acl-insufficient",
+          "tenant-admin-without-project",
+          "tenant-only-source-key",
+          "cross-project-deletion",
+          "foreign-member",
+          "member-provider-disclosure"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "tenancy"
+      },
+      "/families/observations/cases": {
+        "case_ids": [
+          "valid",
+          "expired",
+          "revoked",
+          "recursive-history",
+          "private-outcome",
+          "revoked-evidence",
+          "new-row-after-snapshot",
+          "stable-next-page",
+          "limit",
+          "partial-unreported",
+          "partial-reported",
+          "raw-continuation",
+          "hidden-count",
+          "missing-private-receipt",
+          "unready-artifact",
+          "split-publication",
+          "token-overflow",
+          "byte-overflow",
+          "valid-bounded-short-page",
+          "skipped-authorized-row"
+        ],
+        "classification": "synthetic-predicate-or-hybrid",
+        "runner": "tenancy"
       },
       "/families/oidc/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "tenancy",
         "case_ids": [
           "valid",
           "swap-tenant",
@@ -4061,52 +4099,37 @@
           "endpoint-path",
           "endpoint-port",
           "endpoint-query"
-        ]
-      },
-      "/families/observations/cases": {
+        ],
         "classification": "synthetic-predicate-or-hybrid",
-        "runner": "tenancy",
+        "runner": "tenancy"
+      },
+      "/families/provisioning/cases": {
         "case_ids": [
           "valid",
-          "expired",
-          "revoked",
-          "recursive-history",
-          "private-outcome",
-          "revoked-evidence",
-          "new-row-after-snapshot",
-          "stable-next-page",
-          "limit",
-          "partial-unreported",
-          "partial-reported",
-          "raw-continuation",
-          "hidden-count",
-          "missing-private-receipt",
-          "unready-artifact",
-          "split-publication",
-          "token-overflow",
-          "byte-overflow",
-          "valid-bounded-short-page",
-          "skipped-authorized-row"
-        ]
-      },
-      "/families/integration/cases": {
+          "suspension-race",
+          "upgrade-race",
+          "creator-revoked",
+          "auth-revision-race",
+          "foreign-namespace",
+          "policy-drift",
+          "task-controller-namespace",
+          "partial-bootstrap",
+          "retry-creates",
+          "retry-regrants",
+          "retry-clean",
+          "cloud-iam-sideeffect",
+          "tenant-budget",
+          "unknown-release",
+          "enable-by-current-admin",
+          "enable-admin-revoked",
+          "suspend-committed",
+          "suspend-uncommitted",
+          "suspend-cannot-activate"
+        ],
         "classification": "synthetic-predicate-or-hybrid",
-        "runner": "tenancy",
-        "case_ids": [
-          "project-workflow-authorized",
-          "foreign-candidate",
-          "foreign-source-connection",
-          "foreign-graph-seed-acl-insufficient",
-          "tenant-admin-without-project",
-          "tenant-only-source-key",
-          "cross-project-deletion",
-          "foreign-member",
-          "member-provider-disclosure"
-        ]
+        "runner": "tenancy"
       },
       "/families/slack_selection/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "tenancy",
         "case_ids": [
           "selected-message-admission",
           "swapped-tenant",
@@ -4125,42 +4148,38 @@
           "committed-retry",
           "duplicate-case",
           "different-selection-replay"
-        ]
-      },
-      "/families/budgets/cases": {
+        ],
         "classification": "synthetic-predicate-or-hybrid",
-        "runner": "tenancy",
-        "case_ids": [
-          "two-projects-share-domain-ceiling",
-          "two-project-concurrent-reservation",
-          "three-domain-allocations-exceed-tenant",
-          "settled-spend-not-reset",
-          "project-lifecycle-cannot-replenish",
-          "unknown-provisioning-reservation-held",
-          "restore-revision-fenced",
-          "restore-tail-required",
-          "all-project-states-consume-slot",
-          "namespace-ceiling-across-projects",
-          "transfer-donor-must-acknowledge"
-        ]
+        "runner": "tenancy"
       },
-      "/families/budget_policy/cases": {
-        "classification": "synthetic-predicate-or-hybrid",
-        "runner": "tenancy",
+      "/schema_fixtures": {
         "case_ids": [
-          "finite-policy-composition",
-          "duplicate-dimension",
-          "missing-dimension",
-          "namespace-wrong-domain",
-          "tenant-sum-exceeds-global",
-          "domain-sum-exceeds-tenant"
-        ]
+          "scope-tenant-None",
+          "scope-tenant-p-a",
+          "scope-project-p-a",
+          "scope-project-None",
+          "history-input-{'limit': 20}",
+          "history-input-{'limit': 51}",
+          "history-input-{'application_project_id': 'p-a'}",
+          "project-valid",
+          "project-missing-boundary",
+          "assignment-valid",
+          "custom-scope-mismatch",
+          "observation-valid",
+          "no-public-sequence",
+          "provider-options",
+          "provider-options-no-endpoint",
+          "generic-oidc-draft-opaque-client",
+          "suspend-receipt",
+          "suspend-no-activation",
+          "finite-tenant-budget-policy"
+        ],
+        "classification": "schema",
+        "runner": "schema"
       }
     },
     "docs/contracts/fixtures/web-ui.json": {
       "/schemas": {
-        "classification": "schema",
-        "runner": "schema",
         "case_ids": [
           "case-free Run snapshot",
           "Run cursor required",
@@ -4183,13 +4202,24 @@
           "Run exposes resumable block revision",
           "authorization wait cannot omit block state",
           "authorization wait cannot claim authorization"
-        ]
+        ],
+        "classification": "schema",
+        "runner": "schema"
       }
     },
     "docs/contracts/fixtures/workload-identity.json": {
-      "/shape_cases": {
+      "/semantic_cases": {
+        "case_ids": [
+          "valid-binding",
+          "subject-mismatch",
+          "issuer-mismatch",
+          "wrong-namespace",
+          "broad-resource"
+        ],
         "classification": "synthetic-predicate-or-hybrid",
-        "runner": "workload-identity",
+        "runner": "workload-identity"
+      },
+      "/shape_cases": {
         "case_ids": [
           "valid-mk8s",
           "reject-runner",
@@ -4201,21 +4231,218 @@
           "reject-mode-confusion",
           "valid-native-vm",
           "reject-empty-permits"
-        ]
-      },
-      "/semantic_cases": {
+        ],
         "classification": "synthetic-predicate-or-hybrid",
-        "runner": "workload-identity",
-        "case_ids": [
-          "valid-binding",
-          "subject-mismatch",
-          "issuer-mismatch",
-          "wrong-namespace",
-          "broad-resource"
-        ]
+        "runner": "workload-identity"
       }
     },
     "docs/contracts/fixtures/workspace-specification-readiness.json": {}
+  },
+  "fixture_roots": {
+    "docs/contracts/fixtures/administration.json": [
+      "evidence_boundary",
+      "families",
+      "schema_version"
+    ],
+    "docs/contracts/fixtures/agent-authoring.json": [
+      "base",
+      "cases",
+      "component_cases",
+      "helper_choice_cases",
+      "note",
+      "receipt_cases",
+      "schemas",
+      "settings_cases",
+      "specification_acceptance_cases",
+      "tool_setup_cases",
+      "tool_setup_receipt_cases",
+      "workspace_binding_cases"
+    ],
+    "docs/contracts/fixtures/alignment.json": [
+      "evidence_boundary",
+      "fixtures",
+      "http_fixtures",
+      "schema_version",
+      "semantic_test_plans"
+    ],
+    "docs/contracts/fixtures/capabilities.json": [
+      "evidence_boundary",
+      "lifecycle",
+      "registry",
+      "schema_version"
+    ],
+    "docs/contracts/fixtures/context.json": [
+      "base",
+      "cases",
+      "evidence_boundary",
+      "schema_fixtures",
+      "schema_version"
+    ],
+    "docs/contracts/fixtures/deployment.json": [
+      "cases",
+      "catalog_cases",
+      "evidence_boundary",
+      "schema_version"
+    ],
+    "docs/contracts/fixtures/design-alignment.json": [
+      "evidence_boundary",
+      "fixtures",
+      "schema_version",
+      "semantic_test_plans"
+    ],
+    "docs/contracts/fixtures/design-closure.json": [
+      "evidence_boundary",
+      "fixtures",
+      "http_fixtures",
+      "schema_version",
+      "semantic_test_plans"
+    ],
+    "docs/contracts/fixtures/distributed.json": [
+      "base_snapshot",
+      "deployment_policy",
+      "deployment_policy_cases",
+      "evidence_boundary",
+      "graph_cases",
+      "schema_version",
+      "schemas",
+      "snapshots"
+    ],
+    "docs/contracts/fixtures/domain.json": [
+      "fixtures",
+      "http_fixtures",
+      "note",
+      "observability_catalog_fixtures",
+      "observability_semantic_fixtures",
+      "predicate_policy_fixtures",
+      "reopen_semantic_fixtures",
+      "steering_semantic_fixtures"
+    ],
+    "docs/contracts/fixtures/human-access.json": [
+      "evidence_boundary",
+      "families",
+      "schema_version"
+    ],
+    "docs/contracts/fixtures/iam.json": [
+      "activation",
+      "administration",
+      "evidence_boundary",
+      "schema_cases",
+      "schema_version"
+    ],
+    "docs/contracts/fixtures/implementation.json": [
+      "cases",
+      "evidence_boundary",
+      "schema_version"
+    ],
+    "docs/contracts/fixtures/information-boundaries.json": [
+      "cases"
+    ],
+    "docs/contracts/fixtures/memory.json": [
+      "base",
+      "cases",
+      "configuration_cases",
+      "evidence_boundary",
+      "schema_fixtures",
+      "schema_version"
+    ],
+    "docs/contracts/fixtures/native-delivery.json": [
+      "activation",
+      "connection",
+      "evidence",
+      "publication",
+      "release",
+      "schemas"
+    ],
+    "docs/contracts/fixtures/packaging.json": [
+      "base",
+      "cases",
+      "evidence_boundary",
+      "release_catalog_workload_ids",
+      "schema_version"
+    ],
+    "docs/contracts/fixtures/platform.json": [
+      "admission",
+      "asa_boundary",
+      "budget_profile",
+      "evidence_boundary",
+      "profile_binding_base",
+      "profile_binding_cases",
+      "runtime",
+      "schema_version",
+      "schemas",
+      "ticket_boundary"
+    ],
+    "docs/contracts/fixtures/prompt-caching.json": [
+      "capabilities",
+      "evidence",
+      "execution",
+      "native_mappings",
+      "policy",
+      "resolved",
+      "schemas",
+      "selection",
+      "service",
+      "usage_complete",
+      "usage_unavailable",
+      "view"
+    ],
+    "docs/contracts/fixtures/public-web.json": [
+      "base",
+      "cases",
+      "evidence_boundary",
+      "receipts",
+      "schema_version"
+    ],
+    "docs/contracts/fixtures/resources.json": [
+      "base",
+      "cases",
+      "decision",
+      "evidence_boundary",
+      "observation",
+      "policy",
+      "projection_cases",
+      "schema_version",
+      "schemas",
+      "view"
+    ],
+    "docs/contracts/fixtures/runtime.json": [
+      "base",
+      "cases",
+      "evidence_boundary",
+      "request_profile",
+      "schema_version"
+    ],
+    "docs/contracts/fixtures/task-permissions.json": [
+      "base",
+      "cases",
+      "note"
+    ],
+    "docs/contracts/fixtures/tenancy.json": [
+      "evidence_boundary",
+      "families",
+      "schema_fixtures",
+      "schema_version"
+    ],
+    "docs/contracts/fixtures/web-ui.json": [
+      "evidence_boundary",
+      "schema_version",
+      "schemas"
+    ],
+    "docs/contracts/fixtures/workload-identity.json": [
+      "binding",
+      "connection",
+      "note",
+      "semantic_cases",
+      "service",
+      "shape_cases"
+    ],
+    "docs/contracts/fixtures/workspace-specification-readiness.json": [
+      "acceptance_ids",
+      "description",
+      "design",
+      "requirements",
+      "semantic_review"
+    ]
   },
   "quality_files": {
     "docs/contracts/support-agent-skills/evals/troubleshooting-scenarios.json": [
@@ -4464,210 +4691,5 @@
       "6"
     ]
   },
-  "fixture_roots": {
-    "docs/contracts/fixtures/administration.json": [
-      "evidence_boundary",
-      "families",
-      "schema_version"
-    ],
-    "docs/contracts/fixtures/agent-authoring.json": [
-      "base",
-      "cases",
-      "component_cases",
-      "helper_choice_cases",
-      "note",
-      "receipt_cases",
-      "schemas",
-      "settings_cases",
-      "specification_acceptance_cases",
-      "tool_setup_cases",
-      "tool_setup_receipt_cases",
-      "workspace_binding_cases"
-    ],
-    "docs/contracts/fixtures/alignment.json": [
-      "evidence_boundary",
-      "fixtures",
-      "http_fixtures",
-      "schema_version",
-      "semantic_test_plans"
-    ],
-    "docs/contracts/fixtures/capabilities.json": [
-      "evidence_boundary",
-      "lifecycle",
-      "registry",
-      "schema_version"
-    ],
-    "docs/contracts/fixtures/context.json": [
-      "base",
-      "cases",
-      "evidence_boundary",
-      "schema_fixtures",
-      "schema_version"
-    ],
-    "docs/contracts/fixtures/deployment.json": [
-      "cases",
-      "catalog_cases",
-      "evidence_boundary",
-      "schema_version"
-    ],
-    "docs/contracts/fixtures/design-alignment.json": [
-      "evidence_boundary",
-      "fixtures",
-      "schema_version",
-      "semantic_test_plans"
-    ],
-    "docs/contracts/fixtures/design-closure.json": [
-      "evidence_boundary",
-      "fixtures",
-      "http_fixtures",
-      "schema_version",
-      "semantic_test_plans"
-    ],
-    "docs/contracts/fixtures/distributed.json": [
-      "base_snapshot",
-      "deployment_policy",
-      "deployment_policy_cases",
-      "evidence_boundary",
-      "graph_cases",
-      "schema_version",
-      "schemas",
-      "snapshots"
-    ],
-    "docs/contracts/fixtures/domain.json": [
-      "fixtures",
-      "http_fixtures",
-      "note",
-      "observability_catalog_fixtures",
-      "observability_semantic_fixtures",
-      "predicate_policy_fixtures",
-      "reopen_semantic_fixtures",
-      "steering_semantic_fixtures"
-    ],
-    "docs/contracts/fixtures/human-access.json": [
-      "evidence_boundary",
-      "families",
-      "schema_version"
-    ],
-    "docs/contracts/fixtures/iam.json": [
-      "activation",
-      "administration",
-      "evidence_boundary",
-      "schema_cases",
-      "schema_version"
-    ],
-    "docs/contracts/fixtures/implementation.json": [
-      "cases",
-      "evidence_boundary",
-      "schema_version"
-    ],
-    "docs/contracts/fixtures/information-boundaries.json": [
-      "cases"
-    ],
-    "docs/contracts/fixtures/memory.json": [
-      "base",
-      "cases",
-      "configuration_cases",
-      "evidence_boundary",
-      "schema_fixtures",
-      "schema_version"
-    ],
-    "docs/contracts/fixtures/native-delivery.json": [
-      "activation",
-      "connection",
-      "evidence",
-      "publication",
-      "release",
-      "schemas"
-    ],
-    "docs/contracts/fixtures/packaging.json": [
-      "base",
-      "cases",
-      "evidence_boundary",
-      "release_catalog_workload_ids",
-      "schema_version"
-    ],
-    "docs/contracts/fixtures/platform.json": [
-      "admission",
-      "asa_boundary",
-      "budget_profile",
-      "evidence_boundary",
-      "profile_binding_base",
-      "profile_binding_cases",
-      "runtime",
-      "schema_version",
-      "schemas",
-      "ticket_boundary"
-    ],
-    "docs/contracts/fixtures/prompt-caching.json": [
-      "capabilities",
-      "evidence",
-      "execution",
-      "native_mappings",
-      "policy",
-      "resolved",
-      "schemas",
-      "selection",
-      "service",
-      "usage_complete",
-      "usage_unavailable",
-      "view"
-    ],
-    "docs/contracts/fixtures/public-web.json": [
-      "base",
-      "cases",
-      "evidence_boundary",
-      "receipts",
-      "schema_version"
-    ],
-    "docs/contracts/fixtures/resources.json": [
-      "base",
-      "cases",
-      "decision",
-      "evidence_boundary",
-      "observation",
-      "policy",
-      "projection_cases",
-      "schema_version",
-      "schemas",
-      "view"
-    ],
-    "docs/contracts/fixtures/runtime.json": [
-      "base",
-      "cases",
-      "evidence_boundary",
-      "request_profile",
-      "schema_version"
-    ],
-    "docs/contracts/fixtures/task-permissions.json": [
-      "base",
-      "cases",
-      "note"
-    ],
-    "docs/contracts/fixtures/tenancy.json": [
-      "evidence_boundary",
-      "families",
-      "schema_fixtures",
-      "schema_version"
-    ],
-    "docs/contracts/fixtures/web-ui.json": [
-      "evidence_boundary",
-      "schema_version",
-      "schemas"
-    ],
-    "docs/contracts/fixtures/workload-identity.json": [
-      "binding",
-      "connection",
-      "note",
-      "semantic_cases",
-      "service",
-      "shape_cases"
-    ],
-    "docs/contracts/fixtures/workspace-specification-readiness.json": [
-      "acceptance_ids",
-      "description",
-      "design",
-      "requirements",
-      "semantic_review"
-    ]
-  }
+  "schema_version": 1
 }

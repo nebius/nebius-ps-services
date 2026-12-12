@@ -2591,9 +2591,9 @@
             "global_budget_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
           },
           "resource_management": {
-            "schema_version": 1,
+            "schema_version": 2,
             "policy_id": "resource-test-v1",
-            "platform_profile_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "platform_profile_digest": "327458f263be1e82932f3731b79d3a68ffce216b887195e45d9b7fded6262de7",
             "workload_profiles": [
               {
                 "profile_id": "runtime-test",
@@ -2637,7 +2637,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "workspace-test",
@@ -2681,7 +2752,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "control-test",
@@ -2725,7 +2867,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "hook-test",
@@ -2769,7 +2982,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "build-test",
@@ -2813,7 +3097,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "ingestion-test",
@@ -2857,7 +3212,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               }
             ],
             "local_sample_ms": 1000,
@@ -2873,7 +3299,126 @@
             "node_shedding_available_bytes": 6442450944,
             "node_draining_available_bytes": 4294967296,
             "memory_request_equals_limit": true,
-            "unknown_reservations_held": true
+            "unknown_reservations_held": true,
+            "platform_qualification": {
+              "version": 1,
+              "platform_tuple": {
+                "kernel_release": "synthetic-unqualified-kernel-v1",
+                "runtime_release": "synthetic-unqualified-runtime-v1",
+                "orchestrator_release": "synthetic-unqualified-orchestrator-v1",
+                "node_image_sha256": "fc90b1bac79a6f59f2c99c79a77aed061503bed1b5979e3722f31ac084a9a682",
+                "observer_image_sha256": "1a11da68d88dccb622896a19250745141f30871051fbaf71675497ecc7535ee8"
+              },
+              "metric_slots": [
+                {
+                  "slot_id": "synthetic-container-memory",
+                  "scope": "container",
+                  "metric": "memory_bytes",
+                  "unit": "bytes",
+                  "coverage_role": "bound_container",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-ancestor-memory",
+                  "scope": "ancestor",
+                  "metric": "memory_bytes",
+                  "unit": "bytes",
+                  "coverage_role": "all_effective_ancestors",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-node-memory",
+                  "scope": "node",
+                  "metric": "memory_bytes",
+                  "unit": "bytes",
+                  "coverage_role": "bound_node",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-volume-storage",
+                  "scope": "volume",
+                  "metric": "storage_bytes",
+                  "unit": "bytes",
+                  "coverage_role": "all_bound_volumes",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-volume-inodes",
+                  "scope": "volume",
+                  "metric": "storage_inodes",
+                  "unit": "count",
+                  "coverage_role": "all_bound_volumes",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-container-pids",
+                  "scope": "container",
+                  "metric": "pids",
+                  "unit": "count",
+                  "coverage_role": "bound_container",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-container-cpu",
+                  "scope": "container",
+                  "metric": "cpu_throttled_basis_points",
+                  "unit": "basis_points",
+                  "coverage_role": "bound_container",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-container-latency",
+                  "scope": "container",
+                  "metric": "control_latency_ms",
+                  "unit": "milliseconds",
+                  "coverage_role": "bound_container",
+                  "bound_method_id": "synthetic-complete-extrema"
+                }
+              ],
+              "pressure_conditions": [
+                {
+                  "condition_id": "synthetic-node-pressure",
+                  "scope": "node",
+                  "coverage_role": "bound_node",
+                  "semantics_sha256": "4246c19d2c3942dddcf77a0a10c1569f3e120c54a06ecc9600d1dcd877ccb953",
+                  "bound_method_id": "synthetic-condition-history"
+                }
+              ],
+              "bound_methods": [
+                {
+                  "method_id": "synthetic-complete-extrema",
+                  "kind": "complete_extrema",
+                  "maximum_change_per_second": null,
+                  "maximum_burst": null,
+                  "measurement_error": 0,
+                  "maximum_clock_error_ms": 1000,
+                  "maximum_transport_lag_ms": 1000,
+                  "evidence_ids": [
+                    "synthetic-resource-proof"
+                  ]
+                },
+                {
+                  "method_id": "synthetic-condition-history",
+                  "kind": "complete_condition_history",
+                  "maximum_change_per_second": null,
+                  "maximum_burst": null,
+                  "measurement_error": 0,
+                  "maximum_clock_error_ms": 1000,
+                  "maximum_transport_lag_ms": 1000,
+                  "evidence_ids": [
+                    "synthetic-resource-proof"
+                  ]
+                }
+              ],
+              "evidence_refs": [
+                {
+                  "evidence_id": "synthetic-resource-proof",
+                  "artifact_id": "synthetic-resource-qualification",
+                  "sha256": "eae61d5132d489ed7b6e8b3b694707deba089eed2dc6121eb1b5969a362d1948",
+                  "bytes": 99
+                }
+              ]
+            }
           },
           "agent_budget_profiles": [
             {
@@ -3774,9 +4319,9 @@
             "global_budget_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
           },
           "resource_management": {
-            "schema_version": 1,
+            "schema_version": 2,
             "policy_id": "resource-test-v1",
-            "platform_profile_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "platform_profile_digest": "327458f263be1e82932f3731b79d3a68ffce216b887195e45d9b7fded6262de7",
             "workload_profiles": [
               {
                 "profile_id": "runtime-test",
@@ -3820,7 +4365,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "workspace-test",
@@ -3864,7 +4480,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "control-test",
@@ -3908,7 +4595,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "hook-test",
@@ -3952,7 +4710,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "build-test",
@@ -3996,7 +4825,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "ingestion-test",
@@ -4040,7 +4940,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               }
             ],
             "local_sample_ms": 1000,
@@ -4056,7 +5027,126 @@
             "node_shedding_available_bytes": 6442450944,
             "node_draining_available_bytes": 4294967296,
             "memory_request_equals_limit": true,
-            "unknown_reservations_held": true
+            "unknown_reservations_held": true,
+            "platform_qualification": {
+              "version": 1,
+              "platform_tuple": {
+                "kernel_release": "synthetic-unqualified-kernel-v1",
+                "runtime_release": "synthetic-unqualified-runtime-v1",
+                "orchestrator_release": "synthetic-unqualified-orchestrator-v1",
+                "node_image_sha256": "fc90b1bac79a6f59f2c99c79a77aed061503bed1b5979e3722f31ac084a9a682",
+                "observer_image_sha256": "1a11da68d88dccb622896a19250745141f30871051fbaf71675497ecc7535ee8"
+              },
+              "metric_slots": [
+                {
+                  "slot_id": "synthetic-container-memory",
+                  "scope": "container",
+                  "metric": "memory_bytes",
+                  "unit": "bytes",
+                  "coverage_role": "bound_container",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-ancestor-memory",
+                  "scope": "ancestor",
+                  "metric": "memory_bytes",
+                  "unit": "bytes",
+                  "coverage_role": "all_effective_ancestors",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-node-memory",
+                  "scope": "node",
+                  "metric": "memory_bytes",
+                  "unit": "bytes",
+                  "coverage_role": "bound_node",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-volume-storage",
+                  "scope": "volume",
+                  "metric": "storage_bytes",
+                  "unit": "bytes",
+                  "coverage_role": "all_bound_volumes",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-volume-inodes",
+                  "scope": "volume",
+                  "metric": "storage_inodes",
+                  "unit": "count",
+                  "coverage_role": "all_bound_volumes",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-container-pids",
+                  "scope": "container",
+                  "metric": "pids",
+                  "unit": "count",
+                  "coverage_role": "bound_container",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-container-cpu",
+                  "scope": "container",
+                  "metric": "cpu_throttled_basis_points",
+                  "unit": "basis_points",
+                  "coverage_role": "bound_container",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-container-latency",
+                  "scope": "container",
+                  "metric": "control_latency_ms",
+                  "unit": "milliseconds",
+                  "coverage_role": "bound_container",
+                  "bound_method_id": "synthetic-complete-extrema"
+                }
+              ],
+              "pressure_conditions": [
+                {
+                  "condition_id": "synthetic-node-pressure",
+                  "scope": "node",
+                  "coverage_role": "bound_node",
+                  "semantics_sha256": "4246c19d2c3942dddcf77a0a10c1569f3e120c54a06ecc9600d1dcd877ccb953",
+                  "bound_method_id": "synthetic-condition-history"
+                }
+              ],
+              "bound_methods": [
+                {
+                  "method_id": "synthetic-complete-extrema",
+                  "kind": "complete_extrema",
+                  "maximum_change_per_second": null,
+                  "maximum_burst": null,
+                  "measurement_error": 0,
+                  "maximum_clock_error_ms": 1000,
+                  "maximum_transport_lag_ms": 1000,
+                  "evidence_ids": [
+                    "synthetic-resource-proof"
+                  ]
+                },
+                {
+                  "method_id": "synthetic-condition-history",
+                  "kind": "complete_condition_history",
+                  "maximum_change_per_second": null,
+                  "maximum_burst": null,
+                  "measurement_error": 0,
+                  "maximum_clock_error_ms": 1000,
+                  "maximum_transport_lag_ms": 1000,
+                  "evidence_ids": [
+                    "synthetic-resource-proof"
+                  ]
+                }
+              ],
+              "evidence_refs": [
+                {
+                  "evidence_id": "synthetic-resource-proof",
+                  "artifact_id": "synthetic-resource-qualification",
+                  "sha256": "eae61d5132d489ed7b6e8b3b694707deba089eed2dc6121eb1b5969a362d1948",
+                  "bytes": 99
+                }
+              ]
+            }
           },
           "agent_budget_profiles": [
             {
@@ -15920,9 +17010,9 @@
             "global_budget_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
           },
           "resource_management": {
-            "schema_version": 1,
+            "schema_version": 2,
             "policy_id": "resource-test-v1",
-            "platform_profile_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "platform_profile_digest": "327458f263be1e82932f3731b79d3a68ffce216b887195e45d9b7fded6262de7",
             "workload_profiles": [
               {
                 "profile_id": "runtime-test",
@@ -15966,7 +17056,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "workspace-test",
@@ -16010,7 +17171,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "control-test",
@@ -16054,7 +17286,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "hook-test",
@@ -16098,7 +17401,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "build-test",
@@ -16142,7 +17516,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "ingestion-test",
@@ -16186,7 +17631,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               }
             ],
             "local_sample_ms": 1000,
@@ -16202,7 +17718,126 @@
             "node_shedding_available_bytes": 6442450944,
             "node_draining_available_bytes": 4294967296,
             "memory_request_equals_limit": true,
-            "unknown_reservations_held": true
+            "unknown_reservations_held": true,
+            "platform_qualification": {
+              "version": 1,
+              "platform_tuple": {
+                "kernel_release": "synthetic-unqualified-kernel-v1",
+                "runtime_release": "synthetic-unqualified-runtime-v1",
+                "orchestrator_release": "synthetic-unqualified-orchestrator-v1",
+                "node_image_sha256": "fc90b1bac79a6f59f2c99c79a77aed061503bed1b5979e3722f31ac084a9a682",
+                "observer_image_sha256": "1a11da68d88dccb622896a19250745141f30871051fbaf71675497ecc7535ee8"
+              },
+              "metric_slots": [
+                {
+                  "slot_id": "synthetic-container-memory",
+                  "scope": "container",
+                  "metric": "memory_bytes",
+                  "unit": "bytes",
+                  "coverage_role": "bound_container",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-ancestor-memory",
+                  "scope": "ancestor",
+                  "metric": "memory_bytes",
+                  "unit": "bytes",
+                  "coverage_role": "all_effective_ancestors",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-node-memory",
+                  "scope": "node",
+                  "metric": "memory_bytes",
+                  "unit": "bytes",
+                  "coverage_role": "bound_node",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-volume-storage",
+                  "scope": "volume",
+                  "metric": "storage_bytes",
+                  "unit": "bytes",
+                  "coverage_role": "all_bound_volumes",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-volume-inodes",
+                  "scope": "volume",
+                  "metric": "storage_inodes",
+                  "unit": "count",
+                  "coverage_role": "all_bound_volumes",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-container-pids",
+                  "scope": "container",
+                  "metric": "pids",
+                  "unit": "count",
+                  "coverage_role": "bound_container",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-container-cpu",
+                  "scope": "container",
+                  "metric": "cpu_throttled_basis_points",
+                  "unit": "basis_points",
+                  "coverage_role": "bound_container",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-container-latency",
+                  "scope": "container",
+                  "metric": "control_latency_ms",
+                  "unit": "milliseconds",
+                  "coverage_role": "bound_container",
+                  "bound_method_id": "synthetic-complete-extrema"
+                }
+              ],
+              "pressure_conditions": [
+                {
+                  "condition_id": "synthetic-node-pressure",
+                  "scope": "node",
+                  "coverage_role": "bound_node",
+                  "semantics_sha256": "4246c19d2c3942dddcf77a0a10c1569f3e120c54a06ecc9600d1dcd877ccb953",
+                  "bound_method_id": "synthetic-condition-history"
+                }
+              ],
+              "bound_methods": [
+                {
+                  "method_id": "synthetic-complete-extrema",
+                  "kind": "complete_extrema",
+                  "maximum_change_per_second": null,
+                  "maximum_burst": null,
+                  "measurement_error": 0,
+                  "maximum_clock_error_ms": 1000,
+                  "maximum_transport_lag_ms": 1000,
+                  "evidence_ids": [
+                    "synthetic-resource-proof"
+                  ]
+                },
+                {
+                  "method_id": "synthetic-condition-history",
+                  "kind": "complete_condition_history",
+                  "maximum_change_per_second": null,
+                  "maximum_burst": null,
+                  "measurement_error": 0,
+                  "maximum_clock_error_ms": 1000,
+                  "maximum_transport_lag_ms": 1000,
+                  "evidence_ids": [
+                    "synthetic-resource-proof"
+                  ]
+                }
+              ],
+              "evidence_refs": [
+                {
+                  "evidence_id": "synthetic-resource-proof",
+                  "artifact_id": "synthetic-resource-qualification",
+                  "sha256": "eae61d5132d489ed7b6e8b3b694707deba089eed2dc6121eb1b5969a362d1948",
+                  "bytes": 99
+                }
+              ]
+            }
           },
           "agent_budget_profiles": [
             {
@@ -23372,9 +25007,9 @@
             "global_budget_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
           },
           "resource_management": {
-            "schema_version": 1,
+            "schema_version": 2,
             "policy_id": "resource-test-v1",
-            "platform_profile_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "platform_profile_digest": "327458f263be1e82932f3731b79d3a68ffce216b887195e45d9b7fded6262de7",
             "workload_profiles": [
               {
                 "profile_id": "runtime-test",
@@ -23418,7 +25053,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "workspace-test",
@@ -23462,7 +25168,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "control-test",
@@ -23506,7 +25283,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "hook-test",
@@ -23550,7 +25398,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "build-test",
@@ -23594,7 +25513,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "ingestion-test",
@@ -23638,7 +25628,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               }
             ],
             "local_sample_ms": 1000,
@@ -23654,7 +25715,126 @@
             "node_shedding_available_bytes": 6442450944,
             "node_draining_available_bytes": 4294967296,
             "memory_request_equals_limit": true,
-            "unknown_reservations_held": true
+            "unknown_reservations_held": true,
+            "platform_qualification": {
+              "version": 1,
+              "platform_tuple": {
+                "kernel_release": "synthetic-unqualified-kernel-v1",
+                "runtime_release": "synthetic-unqualified-runtime-v1",
+                "orchestrator_release": "synthetic-unqualified-orchestrator-v1",
+                "node_image_sha256": "fc90b1bac79a6f59f2c99c79a77aed061503bed1b5979e3722f31ac084a9a682",
+                "observer_image_sha256": "1a11da68d88dccb622896a19250745141f30871051fbaf71675497ecc7535ee8"
+              },
+              "metric_slots": [
+                {
+                  "slot_id": "synthetic-container-memory",
+                  "scope": "container",
+                  "metric": "memory_bytes",
+                  "unit": "bytes",
+                  "coverage_role": "bound_container",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-ancestor-memory",
+                  "scope": "ancestor",
+                  "metric": "memory_bytes",
+                  "unit": "bytes",
+                  "coverage_role": "all_effective_ancestors",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-node-memory",
+                  "scope": "node",
+                  "metric": "memory_bytes",
+                  "unit": "bytes",
+                  "coverage_role": "bound_node",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-volume-storage",
+                  "scope": "volume",
+                  "metric": "storage_bytes",
+                  "unit": "bytes",
+                  "coverage_role": "all_bound_volumes",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-volume-inodes",
+                  "scope": "volume",
+                  "metric": "storage_inodes",
+                  "unit": "count",
+                  "coverage_role": "all_bound_volumes",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-container-pids",
+                  "scope": "container",
+                  "metric": "pids",
+                  "unit": "count",
+                  "coverage_role": "bound_container",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-container-cpu",
+                  "scope": "container",
+                  "metric": "cpu_throttled_basis_points",
+                  "unit": "basis_points",
+                  "coverage_role": "bound_container",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-container-latency",
+                  "scope": "container",
+                  "metric": "control_latency_ms",
+                  "unit": "milliseconds",
+                  "coverage_role": "bound_container",
+                  "bound_method_id": "synthetic-complete-extrema"
+                }
+              ],
+              "pressure_conditions": [
+                {
+                  "condition_id": "synthetic-node-pressure",
+                  "scope": "node",
+                  "coverage_role": "bound_node",
+                  "semantics_sha256": "4246c19d2c3942dddcf77a0a10c1569f3e120c54a06ecc9600d1dcd877ccb953",
+                  "bound_method_id": "synthetic-condition-history"
+                }
+              ],
+              "bound_methods": [
+                {
+                  "method_id": "synthetic-complete-extrema",
+                  "kind": "complete_extrema",
+                  "maximum_change_per_second": null,
+                  "maximum_burst": null,
+                  "measurement_error": 0,
+                  "maximum_clock_error_ms": 1000,
+                  "maximum_transport_lag_ms": 1000,
+                  "evidence_ids": [
+                    "synthetic-resource-proof"
+                  ]
+                },
+                {
+                  "method_id": "synthetic-condition-history",
+                  "kind": "complete_condition_history",
+                  "maximum_change_per_second": null,
+                  "maximum_burst": null,
+                  "measurement_error": 0,
+                  "maximum_clock_error_ms": 1000,
+                  "maximum_transport_lag_ms": 1000,
+                  "evidence_ids": [
+                    "synthetic-resource-proof"
+                  ]
+                }
+              ],
+              "evidence_refs": [
+                {
+                  "evidence_id": "synthetic-resource-proof",
+                  "artifact_id": "synthetic-resource-qualification",
+                  "sha256": "eae61d5132d489ed7b6e8b3b694707deba089eed2dc6121eb1b5969a362d1948",
+                  "bytes": 99
+                }
+              ]
+            }
           },
           "agent_budget_profiles": [
             {
@@ -24644,9 +26824,9 @@
             "global_budget_policy_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
           },
           "resource_management": {
-            "schema_version": 1,
+            "schema_version": 2,
             "policy_id": "resource-test-v1",
-            "platform_profile_digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "platform_profile_digest": "327458f263be1e82932f3731b79d3a68ffce216b887195e45d9b7fded6262de7",
             "workload_profiles": [
               {
                 "profile_id": "runtime-test",
@@ -24690,7 +26870,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "workspace-test",
@@ -24734,7 +26985,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "control-test",
@@ -24778,7 +27100,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "hook-test",
@@ -24822,7 +27215,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "build-test",
@@ -24866,7 +27330,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               },
               {
                 "profile_id": "ingestion-test",
@@ -24910,7 +27445,78 @@
                 "max_stream_bytes": 1048576,
                 "cpu_throttled_shedding_basis_points": 2000,
                 "control_latency_draining_ms": 500,
-                "pressure_window_ms": 5000
+                "pressure_window_ms": 5000,
+                "recovery": {
+                  "metric_rules": [
+                    {
+                      "rule_id": "synthetic-container-memory-recovery",
+                      "signal_slot": "synthetic-container-memory",
+                      "scope": "container",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-ancestor-memory-recovery",
+                      "signal_slot": "synthetic-ancestor-memory",
+                      "scope": "ancestor",
+                      "metric": "memory_bytes",
+                      "predicate": "memory_recovery",
+                      "threshold": null
+                    },
+                    {
+                      "rule_id": "synthetic-node-memory-recovery",
+                      "signal_slot": "synthetic-node-memory",
+                      "scope": "node",
+                      "metric": "memory_bytes",
+                      "predicate": "available_above",
+                      "threshold": 9663676416
+                    },
+                    {
+                      "rule_id": "synthetic-volume-storage-recovery",
+                      "signal_slot": "synthetic-volume-storage",
+                      "scope": "volume",
+                      "metric": "storage_bytes",
+                      "predicate": "available_above",
+                      "threshold": 268435456
+                    },
+                    {
+                      "rule_id": "synthetic-volume-inodes-recovery",
+                      "signal_slot": "synthetic-volume-inodes",
+                      "scope": "volume",
+                      "metric": "storage_inodes",
+                      "predicate": "available_above",
+                      "threshold": 2048
+                    },
+                    {
+                      "rule_id": "synthetic-container-pids-recovery",
+                      "signal_slot": "synthetic-container-pids",
+                      "scope": "container",
+                      "metric": "pids",
+                      "predicate": "available_above",
+                      "threshold": 32
+                    },
+                    {
+                      "rule_id": "synthetic-container-cpu-recovery",
+                      "signal_slot": "synthetic-container-cpu",
+                      "scope": "container",
+                      "metric": "cpu_throttled_basis_points",
+                      "predicate": "usage_below",
+                      "threshold": 1000
+                    },
+                    {
+                      "rule_id": "synthetic-container-latency-recovery",
+                      "signal_slot": "synthetic-container-latency",
+                      "scope": "container",
+                      "metric": "control_latency_ms",
+                      "predicate": "usage_below",
+                      "threshold": 250
+                    }
+                  ],
+                  "required_pressure_conditions": [
+                    "synthetic-node-pressure"
+                  ]
+                }
               }
             ],
             "local_sample_ms": 1000,
@@ -24926,7 +27532,126 @@
             "node_shedding_available_bytes": 6442450944,
             "node_draining_available_bytes": 4294967296,
             "memory_request_equals_limit": true,
-            "unknown_reservations_held": true
+            "unknown_reservations_held": true,
+            "platform_qualification": {
+              "version": 1,
+              "platform_tuple": {
+                "kernel_release": "synthetic-unqualified-kernel-v1",
+                "runtime_release": "synthetic-unqualified-runtime-v1",
+                "orchestrator_release": "synthetic-unqualified-orchestrator-v1",
+                "node_image_sha256": "fc90b1bac79a6f59f2c99c79a77aed061503bed1b5979e3722f31ac084a9a682",
+                "observer_image_sha256": "1a11da68d88dccb622896a19250745141f30871051fbaf71675497ecc7535ee8"
+              },
+              "metric_slots": [
+                {
+                  "slot_id": "synthetic-container-memory",
+                  "scope": "container",
+                  "metric": "memory_bytes",
+                  "unit": "bytes",
+                  "coverage_role": "bound_container",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-ancestor-memory",
+                  "scope": "ancestor",
+                  "metric": "memory_bytes",
+                  "unit": "bytes",
+                  "coverage_role": "all_effective_ancestors",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-node-memory",
+                  "scope": "node",
+                  "metric": "memory_bytes",
+                  "unit": "bytes",
+                  "coverage_role": "bound_node",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-volume-storage",
+                  "scope": "volume",
+                  "metric": "storage_bytes",
+                  "unit": "bytes",
+                  "coverage_role": "all_bound_volumes",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-volume-inodes",
+                  "scope": "volume",
+                  "metric": "storage_inodes",
+                  "unit": "count",
+                  "coverage_role": "all_bound_volumes",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-container-pids",
+                  "scope": "container",
+                  "metric": "pids",
+                  "unit": "count",
+                  "coverage_role": "bound_container",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-container-cpu",
+                  "scope": "container",
+                  "metric": "cpu_throttled_basis_points",
+                  "unit": "basis_points",
+                  "coverage_role": "bound_container",
+                  "bound_method_id": "synthetic-complete-extrema"
+                },
+                {
+                  "slot_id": "synthetic-container-latency",
+                  "scope": "container",
+                  "metric": "control_latency_ms",
+                  "unit": "milliseconds",
+                  "coverage_role": "bound_container",
+                  "bound_method_id": "synthetic-complete-extrema"
+                }
+              ],
+              "pressure_conditions": [
+                {
+                  "condition_id": "synthetic-node-pressure",
+                  "scope": "node",
+                  "coverage_role": "bound_node",
+                  "semantics_sha256": "4246c19d2c3942dddcf77a0a10c1569f3e120c54a06ecc9600d1dcd877ccb953",
+                  "bound_method_id": "synthetic-condition-history"
+                }
+              ],
+              "bound_methods": [
+                {
+                  "method_id": "synthetic-complete-extrema",
+                  "kind": "complete_extrema",
+                  "maximum_change_per_second": null,
+                  "maximum_burst": null,
+                  "measurement_error": 0,
+                  "maximum_clock_error_ms": 1000,
+                  "maximum_transport_lag_ms": 1000,
+                  "evidence_ids": [
+                    "synthetic-resource-proof"
+                  ]
+                },
+                {
+                  "method_id": "synthetic-condition-history",
+                  "kind": "complete_condition_history",
+                  "maximum_change_per_second": null,
+                  "maximum_burst": null,
+                  "measurement_error": 0,
+                  "maximum_clock_error_ms": 1000,
+                  "maximum_transport_lag_ms": 1000,
+                  "evidence_ids": [
+                    "synthetic-resource-proof"
+                  ]
+                }
+              ],
+              "evidence_refs": [
+                {
+                  "evidence_id": "synthetic-resource-proof",
+                  "artifact_id": "synthetic-resource-qualification",
+                  "sha256": "eae61d5132d489ed7b6e8b3b694707deba089eed2dc6121eb1b5969a362d1948",
+                  "bytes": 99
+                }
+              ]
+            }
           },
           "agent_budget_profiles": [
             {
