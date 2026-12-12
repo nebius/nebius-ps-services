@@ -38,12 +38,12 @@ def validate_projection(value, database_origin):
         text(origin[key])
     require(origin["database_origin_sha256"] == digest(canonical_json(database_origin)))
     require(origin["operation_id"] != database_origin["operation_id"])
-    require(type(origin["target_version"]) is int and origin["target_version"] == 61)
+    require(type(origin["target_version"]) is int and origin["target_version"] == 62)
     require(
-        type(origin["postconditions_version"]) is int and origin["postconditions_version"] == 11
+        type(origin["postconditions_version"]) is int and origin["postconditions_version"] == 12
     )
     units = value["units"]
-    require(type(units) is list and len(units) == 61)
+    require(type(units) is list and len(units) == 62)
     for version, unit in enumerate(units, 1):
         shape(unit, {"version", "checksum"})
         require(type(unit["version"]) is int and unit["version"] == version)

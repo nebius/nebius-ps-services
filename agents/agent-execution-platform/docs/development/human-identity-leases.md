@@ -440,7 +440,7 @@ All arguments are non-null. Fixed private errors: `invalid_argument`, `unavailab
 
 1. Validate arguments and nonempty current tenant/principal GUC; acquire tenant FOR SHARE, sample clock_timestamp after the wait.
 2. Read original for discovery, strictly validate full custody/wire; missing/cross-tenant gives missing_original; malformed gives invalid_original.
-3. Lock referenced provider FOR SHARE then principal FOR SHARE, then floor FOR SHARE; re-read same immutable original, sample DB clock after waits, validate all rows.
+3. Lock referenced provider FOR SHARE then principal FOR SHARE. Read the floor with ordinary SELECT under the already-held tenant shared guard; re-read the same immutable original, sample DB clock after waits, validate all rows.
 4. Apply fixed complete diagnostic order defined below; no session/idle lock, expiry refresh, latest-login substitution, grants query or task mutation.
 5. Return only fresh stored facts. SQL driver/cancellation errors propagate as fixed unavailable and the caller must roll back; never catch a failed SQL transaction and manufacture a sampled result.
 
@@ -737,8 +737,17 @@ taking a new earlier external lock after budget/floor acquisition. No external
 work occurs under these locks.
 
 For a snapshot, acquire tenant FOR SHARE, pre-read the immutable original only
-to discover identity, lock provider FOR SHARE then principal FOR SHARE then floor
-FOR SHARE, re-read the same original and sample clock_timestamp() after all waits.
+to discover identity, lock provider FOR SHARE then principal FOR SHARE, and read
+the floor with ordinary SELECT. Re-read the same original and sample
+clock_timestamp() after all waits. The tenant shared guard excludes the sole
+runtime floor-advancement function, which obtains that tenant FOR UPDATE before
+changing the floor. First issuance creates its floor and original atomically;
+later issuance does not alter an existing floor. Runtime keeps SELECT-only floor
+privileges, and no new definer function or grant is added. PostgreSQL requires
+UPDATE privilege for a row-locking SELECT, so the snapshot must not take a direct
+floor row lock. See the [PostgreSQL SELECT contract](https://www.postgresql.org/docs/18/sql-select.html).
+Native acceptance must prove snapshots with the genuine narrow runtime role,
+unchanged floor ACLs, and both snapshot-versus-revoke lock-winner orders.
 The reader does not lock or inspect the browser's idle/activity state or use
 source_session.revoked as a work-lease revocation. Browser capture separately
 uses unchanged current_project_authority both before and after its original read.
@@ -805,14 +814,13 @@ separate selected joint lock order; none is installed here.
 
 ## Migration, verification and remaining gates
 
-The accepted combined predecessor has application target 61 and installation
-postconditions 11. Allocate forward migration **62**, entrypoint
+The integrated current application target is **62**, entrypoint
 `ai_support.db.human_leases_migration:migrate_human_leases`, with the sole migration
-source `ai_support/db/human_leases_migration.py`; allocate installation
-postconditions **12** for its complete catalog closure. These numbers select the
-next implementation contract; the executable inventory remains at 61/11 until
-the complete implementation is integrated and verified. No other contribution may
-consume 62. Preserve all earlier migration source and M61's exact policy checks.
+source `ai_support/db/human_leases_migration.py` and installation postconditions
+**12**. The ordinary registry, source inventory, complete catalog verifier and
+fixtures advance together from the accepted 61/11 predecessor. No other
+contribution may consume 62. All earlier migration sources and M61's exact policy
+checks remain preserved.
 
 One isolated implementation lane owns the four private SQL operations, the
 numbered migration module, narrow actual callback/revocation wiring and their
@@ -899,10 +907,17 @@ Required verification, when admitted:
    Preserve the existing 51-case OIDC-01 inventory and its historical evidence;
    no inherited case success is credited to this contribution.
 
-The pure record tests above are the only new executed checks for this selected
-contract. No original SQL/OIDC or production runtime trial has been executed for
-this contribution. Existing FEAT-014 local session/revocation/idle evidence
-remains unchanged.
+Human identity lease SQL/auth and revoke-all integration now uses ordinary
+application migration 62 and installation postconditions 12. Local ordinary-wheel
+qualification passed 153 distinct cases across 154 executions: pristine/catalog
+checks, combined migrations, signed-fixture HTTPS identity flows and retained
+capacity enforcement. Independent cleanup verified all 136 fixture owners absent.
+Snapshot floor reads preserve SELECT-only runtime privileges under the existing
+tenant guard. This evidence qualifies the frozen local implementation and catalog
+path; it does not establish production/cloud readiness, external issuer authority,
+complete denial/recovery custody, Run resume, Resource C5 or allocation authority.
+Existing false qualification properties and earlier evidence remain unchanged.
+Existing FEAT-014 local session/revocation/idle evidence remains unchanged.
 Independent tenant denial sequencing/custody and complete-tail recovery quarantine,
 tenant/user suspension lifecycle and actual authenticated work consumer/explicit
 resume remain unimplemented prerequisites. Existing platform-local journals stay

@@ -58,6 +58,9 @@ defines twelve private records, five original-byte envelopes, seven transaction
 APIs and ten tables with owner-only scope, common locks and finite closure
 reserves. Store APIs require explicit original schema bytes; isolated store/schema
 source preparation precedes the separate numbered-migration/native acceptance.
+Recovery custody fixes exact reservation snapshot bytes and six-role original
+joins, including complete Run cancellation evidence and the original clock pin;
+it supplies no external current-authority or runtime qualification.
 The implemented pure record/request codecs preserve all 34 original
 dataclass value types and unchanged public receipt bytes through ByteRecord.
 Their focused run passes 243 tests: 228 codec cases plus 15 existing strict-JSON
@@ -83,16 +86,18 @@ defines original publication from verified OIDC login and immutable current SQL
 revocation facts. Its pure record module now implements six private factories,
 five inert immutable native records and unchanged public canonical lease bytes.
 The focused local run passed 300 tests (285 new plus 15 unchanged strict-JSON
-controls), with no material issue in independent static review. The original
-SQL/auth/revocation owner remains later integration work. Its next contract
-selects migration 62/postconditions 12 after the accepted M61 predecessor;
-source preparation and shared registry integration have separate owners.
-The contract preserves browser/Case checks, separates ordinary logout from a
-finite work identity lease and binds explicit revoke-all to original denial
-evidence. Bounded retention can refuse new login establishment at capacity.
-Original SQL/auth implementation and its acceptance, plus installed qualification,
-remain pending; pure records grant no current identity, work, dispatch, resume
-or recovery authority.
+controls), with no material issue in independent static review. Human identity lease SQL/auth and revoke-all integration now uses ordinary
+application migration 62 and installation postconditions 12. Local ordinary-wheel
+qualification passed 153 distinct cases across 154 executions: pristine/catalog
+checks, combined migrations, signed-fixture HTTPS identity flows and retained
+capacity enforcement. Independent cleanup verified all 136 fixture owners absent.
+Snapshot floor reads preserve SELECT-only runtime privileges under the existing
+tenant guard. This evidence qualifies the frozen local implementation and catalog
+path; it does not establish production/cloud readiness, external issuer authority,
+complete denial/recovery custody, Run resume, Resource C5 or allocation authority.
+Existing false qualification properties and earlier evidence remain unchanged.
+Pure records still grant no current identity, work, dispatch, resume or recovery
+authority. Bounded retention can refuse new login establishment at capacity.
 
 The [design and delivery map](docs/development/delivery-map.md) preserves all 190
 original slice IDs, current design obligations and the component delivery index.
@@ -116,7 +121,9 @@ Migration 61/postconditions 11 is implemented and reviewed. Its affected schema
 selection passes 809 offline tests; separate native trials pass three migration,
 124 schema and seven original-custody cases. Genuine remote-owner fences and
 positive allocation remain open.
-The guide also specifies later byte, row and canonical-output closure.
+The guide also specifies later byte, row and canonical-output closure and a
+bounded current-key transport prerequisite with cancellation. A strict peer
+NoSuchKey response does not establish authoritative absence or allocation rights.
 
 The private [current native review compiler](docs/development/current-native-review.md)
 combines that retained desired configuration with exact project draft revisions.
@@ -473,6 +480,11 @@ including after certificate installation. A fixture-assisted native AMD64
 Kubernetes trial additionally verifies the installed pending worker, restricted
 Pod execution, exact package inventory and normal termination. It does not qualify
 combined chart delivery, issuer enrollment, queue/build admission or Case application.
+
+The selected [original registration contract](docs/contracts/behavior/asa-aep-api-boundary.md#original-case-worker-registration)
+adds bounded enrollment/evidence custody in the shared identity registry. Inert
+records and schema preparation precede registrar composition, a root-allocated
+migration and native qualification; enrollment grants no Case application.
 
 The local worker credential command is integrated with 62 focused passing tests.
 The initial agent-validation backend is integrated with 196 component passes,
@@ -1458,3 +1470,9 @@ Q-PROMPT-CACHE and I-21 evidence.
 ## License
 
 [Apache License 2.0](LICENSE).
+
+The next preparation contracts cover [inert gateway process records](docs/development/model-gateway.md#inert-process-profile-and-declared-closure)
+and [Markdown source/ACL/capture records](docs/contracts/behavior/knowledge-retrieval-and-memory.md#inert-markdown-source-acl-and-capture-records).
+They validate declarations and bytes; process qualification, current Knowledge
+authorization and serving remain separate runtime work. Case registration
+records separate retained-record parsing from protected original-input checks.

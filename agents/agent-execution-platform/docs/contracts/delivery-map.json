@@ -18268,7 +18268,7 @@
         "source": "docs/design.md"
       },
       "FEAT-003": {
-        "definition_sha256": "065a774b6760c17ec0fcb293259dcbbe8450c5eca91ab3794c388d86d5a3ae71",
+        "definition_sha256": "4e61e8667ece67ae3c5fcca4ffbc61527c981b9c23131df89908c3bd0d525433",
         "first_packages": [],
         "locator": "#feat-003-agent-feature-and-context-engineering-roadmap",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18276,7 +18276,7 @@
         "source": "docs/design.md"
       },
       "FEAT-004": {
-        "definition_sha256": "14f351b4d68cb92152d4a9a474317668509d83b2f4d688cfd8c201640661d3a8",
+        "definition_sha256": "9ecd699d28d18af7269d666e10f4df2496d91bf41af2162bef92d52bb5785dcc",
         "first_packages": [],
         "locator": "#feat-004-agent-resource-management-and-self-monitoring",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18348,7 +18348,7 @@
         "source": "docs/design.md"
       },
       "FEAT-013": {
-        "definition_sha256": "cca2fd64ebb71bea4e07c35d67545306be2e3adf63c9c24aef46c612489985b9",
+        "definition_sha256": "831591e991356b111786e9379cfcb2ea501a9dbad620b3e25165685241f2fafd",
         "first_packages": [],
         "locator": "#feat-013-hosted-extensions",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18356,7 +18356,7 @@
         "source": "docs/design.md"
       },
       "FEAT-014": {
-        "definition_sha256": "eb45f4441dbefda06f4912011f75bd4433d14da9b1d7cbe1e610d68214f7469b",
+        "definition_sha256": "058df78797c745099ad9a3e0dd72b86f59e7599956b31268df00328c8085d383",
         "first_packages": [],
         "locator": "#feat-014-human-access-and-federation",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18372,7 +18372,7 @@
         "source": "docs/design.md"
       },
       "FEAT-016": {
-        "definition_sha256": "79687cb098cf4457afea138498606cb60e49a7f8ebebbdd957e875f706c00696",
+        "definition_sha256": "94ca1e9f544869e1f839c2f09f7ff12b17d5f859eed96a87b564575a6a1f346d",
         "first_packages": [],
         "locator": "#feat-016-information-boundaries-and-handling",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18388,7 +18388,7 @@
         "source": "docs/design.md"
       },
       "FEAT-018": {
-        "definition_sha256": "6f710af49f9340a615e49f41edc7e4a5784247eca54ab22df9486cadac1bae63",
+        "definition_sha256": "79c14cfa780eccc2a1567e4fdeabe5a967f470e51fb826bdb01dc852dd3ff1d7",
         "first_packages": [],
         "locator": "#feat-018-integrations-and-credentials",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18396,7 +18396,7 @@
         "source": "docs/design.md"
       },
       "FEAT-019": {
-        "definition_sha256": "35c7cd2dd5446596bc6d0276fb4d74dba84a272945d5c9ac2b043ac8dd26e856",
+        "definition_sha256": "3be9c927980913c458da85b830b9cc6566a0b212d85d58c9444535ab2de2fbc8",
         "first_packages": [],
         "locator": "#feat-019-knowledge-retrieval-and-memory",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18404,7 +18404,7 @@
         "source": "docs/design.md"
       },
       "FEAT-020": {
-        "definition_sha256": "b00f6ecbb3c6e65316561c77aba18ec3e64e56deb8f04e6e7955d6be7fc8b35e",
+        "definition_sha256": "ca2fba9e82d1c8ea13f4006fb024fd3ee23c7275791700c57469f1c2e5e47543",
         "first_packages": [],
         "locator": "#feat-020-model-provider-administration",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18444,7 +18444,7 @@
         "source": "docs/design.md"
       },
       "FEAT-025": {
-        "definition_sha256": "964df7083873d8d439521683f82eb5782179260ab8af8ceb17e4f34e92aace7f",
+        "definition_sha256": "5bd5f013a026e16d08351247c9fb91e8d980c118cbb1e1e6e684a45b53cc22a2",
         "first_packages": [],
         "locator": "#feat-025-operations-ha-and-recovery",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18452,7 +18452,7 @@
         "source": "docs/design.md"
       },
       "FEAT-026": {
-        "definition_sha256": "8278cca482d47a8ce2c552cd2878593ccfa1d65caab3a6daa0542f5979fe2cf6",
+        "definition_sha256": "34099f0937ab461b2373e63319c8e8eacbefb3278261d40c88aa1a2ebe541543",
         "first_packages": [],
         "locator": "#feat-026-packaging-configuration-and-deployment",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18508,7 +18508,7 @@
         "source": "docs/design.md"
       },
       "FEAT-033": {
-        "definition_sha256": "3ecff769d6cb8f58d0db9a6505b1f22859818112998bf5eeec75724ffad492ec",
+        "definition_sha256": "086b2db16736ae2db7ea6372e3fb499222ab3e2525acfa231080e43323e676ab",
         "first_packages": [],
         "locator": "#feat-033-task-permissions-and-sandboxing",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18516,7 +18516,7 @@
         "source": "docs/design.md"
       },
       "FEAT-034": {
-        "definition_sha256": "643bdc7103012209e04eb0b0191d099b96f04d173c816a645b02189038a3ca16",
+        "definition_sha256": "1a9d53f7b3c3b58b9b03f67f6c749dc2074c555a6a03b16ae3f63d7ea09491a2",
         "first_packages": [],
         "locator": "#feat-034-tenants-projects-and-execution-isolation",
         "original_definition_relation": "no-retained-direct-definition",
@@ -99362,10 +99362,10 @@
       ],
       "role": "behavior-contract",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "5f486566e6235386de41371abd1cf2ad4399021a2817bfcfc990a75cc7985424",
+      "sha256": "ea567f896238ebc0acbf8ea13313de4492a32c5035894ccae585b74ed7bbe234",
       "slices": [],
-      "unit_count": 445,
-      "unit_manifest_sha256": "484773cd757a0a3606da0fca8e8df11e83840228950b6e76fd02a7941091cfd8"
+      "unit_count": 453,
+      "unit_manifest_sha256": "536bdee4cc92779d73f73b7c38cc787a8e3825d1b6a1fe2e65e65b195e0fd71e"
     },
     "docs/contracts/behavior/asa-aep-api-boundary.md": {
       "authority": "current",
@@ -99401,7 +99401,7 @@
       ],
       "role": "behavior-contract",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "ba831974fc585bae115a93349ccaff4d1ba538f62b4113be17e4b250b971042d",
+      "sha256": "0f4b41bbb1511f28f444a15b82d9849baab6c157725fd830bf4af8424750bd0f",
       "slices": [
         "SLICE-028",
         "SLICE-029",
@@ -99409,8 +99409,8 @@
         "SLICE-102",
         "SLICE-185"
       ],
-      "unit_count": 196,
-      "unit_manifest_sha256": "5932920179fa808b5270eb68e46f5093682b703913a2875f532c10d091d2b897"
+      "unit_count": 226,
+      "unit_manifest_sha256": "b1f2e56bf95ed25ef5def74c4d633127abb95bbcafe8c5b300b72c1e4b7e12c9"
     },
     "docs/contracts/behavior/builtin-specialist-agents.md": {
       "authority": "current",
@@ -99954,10 +99954,10 @@
       ],
       "role": "behavior-contract",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "ed572cdc71af2869f8b6fbc835045917d550046a7455b53dd94aa93489091dcb",
+      "sha256": "e7a50f4c24cf9e0ee24e0ba10ad9ef7e6edb7a80e713212d1b82b2ae4f26f907",
       "slices": [],
-      "unit_count": 181,
-      "unit_manifest_sha256": "e714fd626a244cd331431ba1f5f6727f74c57e9e51190db896828c701e11dcd1"
+      "unit_count": 200,
+      "unit_manifest_sha256": "a18be5cef02e439fd3793f718924379eaf7f73869a30a788c27955931c3ba05e"
     },
     "docs/contracts/behavior/local-operator-journal.md": {
       "authority": "current",
@@ -118537,7 +118537,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "05f566819b9b833f373ecc5e1d122d7ceb78f057fcfa60f270549c6b3c351718",
+      "sha256": "7264c8958c159cfe793b23f897a8a039bf8d56cc7809b75991564600e24a7a90",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118549,8 +118549,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3479,
-      "unit_manifest_sha256": "84e8749a301762c6148475bcf88c7479953c2f1ab36514cd996279d3f65a7e73"
+      "unit_count": 3492,
+      "unit_manifest_sha256": "e6b3bb3b672508a47044d90a9866bb4e32f05901ae854f0bc138b8b40792f8c0"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -118911,10 +118911,10 @@
       ],
       "role": "source-contract-and-implementation-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "0949f6c6e74cb8d15e4f62e3cd0f3d3c13a2029d8194a08b00ee2d559c84e5bd",
+      "sha256": "48a14d2cd2631ae8e68166618e67f1e7e0c3bfbb2b7c530427ed1f8ca16d296c",
       "slices": [],
-      "unit_count": 238,
-      "unit_manifest_sha256": "87668b75518289afa340650305b57ff58d2ec4fb230ae01492fd308fce13f18f"
+      "unit_count": 247,
+      "unit_manifest_sha256": "73423bd874452ccfe7e0b92692bfce2b0bf93c759e0523347f5f52948548221e"
     },
     "docs/development/budget-conservation.md": {
       "authority": "mixed",
@@ -120541,10 +120541,10 @@
       ],
       "role": "source-preparation-contract",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "c3fbacdcc5614f4f4fb4365420c2f754b023ff42d37657e00a2d36fc6c02b68e",
+      "sha256": "ac5a5c63211e7bae103b8aaa6703829f8c1e593cebb04bd3b975dfa87cd50272",
       "slices": [],
       "unit_count": 182,
-      "unit_manifest_sha256": "ad741ffc275d07bf20c76b18694df77a10a130a0d10cd7df56e24194513a0a60"
+      "unit_manifest_sha256": "cc07b047889f5eeba9d908dd0f736077934023f11d7b715b132ace9631feb0f7"
     },
     "docs/development/human-permission-catalog.md": {
       "authority": "mixed",
@@ -121088,10 +121088,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "d50dbf101385dea98778dbff36b5d081d97d2ec3f65cf5dabefc3b71ede3e441",
+      "sha256": "15d4b6ad17b2a74ca7f3073cb72069c54e4d665e7bd895cc8677b44bb764803a",
       "slices": [],
       "unit_count": 24,
-      "unit_manifest_sha256": "1cb8347ee2c6a0e1732adff612f5708ce5e9081d339040ac2ce467ca2b72ef40"
+      "unit_manifest_sha256": "850602e0e4c768fd9a8809d7fd3234dce958cad1fb82eba5052dbb24244f57b8"
     },
     "docs/development/installation-sealed-source.md": {
       "authority": "mixed",
@@ -121566,10 +121566,10 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "1443155a837ff520df054ad86f6d8a2611dd122b4ddcbab62d3fd3da13b8d9f6",
+      "sha256": "05cacbebbc963019d4508843049c506b4384ed6d9ac731a127f02e3925db4825",
       "slices": [],
-      "unit_count": 20,
-      "unit_manifest_sha256": "197a112f205fc3138ba767e4636f71d299e74c22b8dc748ce97451ec293f4819"
+      "unit_count": 39,
+      "unit_manifest_sha256": "4095d1bd0442a92e8ec13ca924cc490dc637804159190302e98256b4706ae8ca"
     },
     "docs/development/model-qualification-relay.md": {
       "authority": "mixed",
@@ -123945,7 +123945,7 @@
       "requirements": 46
     },
     "documents": 655,
-    "frozen_structural_units": 747035,
+    "frozen_structural_units": 747133,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -123986,7 +123986,7 @@
       "system-architecture": 1
     },
     "unit_routed_documents": 190,
-    "unit_routed_structural_units": 127228,
+    "unit_routed_structural_units": 127237,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -361519,6 +361519,27 @@
             "W-01",
             "W-02"
           ],
+          "rationale": "Selected bounded current-key transport contract; no implementation, service qualification, authoritative absence or allocation permission inferred.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#bounded-current-key-transport-prerequisite/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
           "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
           "requirements": [
             "REQ-017",
@@ -362115,7 +362136,7 @@
           "selector": "#separate-canonical-accounting-observation-closure/"
         }
       ],
-      "source_sha256": "0949f6c6e74cb8d15e4f62e3cd0f3d3c13a2029d8194a08b00ee2d559c84e5bd"
+      "source_sha256": "48a14d2cd2631ae8e68166618e67f1e7e0c3bfbb2b7c530427ed1f8ca16d296c"
     },
     "docs/development/budget-conservation.md": {
       "routes": [

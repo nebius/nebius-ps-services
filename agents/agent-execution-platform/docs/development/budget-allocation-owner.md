@@ -515,6 +515,77 @@ outer framing; and a complete supported transition chain whose independently
 measured canonical result never exceeds its retained admission bound. Historical
 replay at exhaustion remains inert and terminal cleanup consumes prior reserve.
 
+## Bounded current-key transport prerequisite
+
+The selected private transport preparation adds
+`JournalStorage.current_key(object_key, expires, *, cancel_event)` using the
+existing retained `ObjectStoreBinding`, credentials, exact anonymous CA descriptor
+and owned SDK child. It requires an exact `threading.Event`; no caller-provided
+transport, authority boolean or `StorageObservation` supplies a positive result.
+Existing exact-version `get`, conditional `put` and their result types keep their
+current behavior. This operation observes a configured authenticated TLS peer;
+it grants no allocation, namespace-birth, uniqueness, retention or create authority.
+
+Return an exact frozen, slotted, private-repr `CurrentKeyObservation` with six
+fields: `state`, `reason`, `local_quiescent`, `raw`, `version_id`, `etag`.
+`state` is exactly `object_response`, `no_such_key_response` or `unknown`.
+`reason` is the closed static set `object`, `no_such_key`, `unknown`, `cancelled`,
+`deadline`, `cleanup`. Positive states require their matching first two reasons
+and `local_quiescent=true`. `unknown` uses one of the last four reasons.
+`local_quiescent` is an exact bool; only `object_response` contains non-null
+exact bytes, version and ETag. Every other state has all three fields null.
+Never return provider messages, credential values or exception text.
+
+One operation performs at most two actual SDK sends under the same original
+60-second deadline: `get_bucket_versioning` must return HTTP 200 and
+`Status == "Enabled"`, then `get_object` reads the current key without a
+`VersionId`. Use the existing bounded key grammar. No retry, redirect, list,
+delete, unversioned write or second current-key read is allowed.
+
+`object_response` requires HTTP 200, an exact integer content length from one
+through 16,384, identity or absent content encoding, exactly that bounded body,
+a non-null bounded version and bounded opaque ETag. Close the response body on
+all paths. `no_such_key_response` requires an actual SDK `ClientError` with
+HTTP 404, exact `NoSuchKey`, successful same-operation versioning observation,
+matching optional `Error.Key`, and no delete-marker or version indication.
+Reject conflicting or malformed headers. Generic 404, 403, missing bucket,
+suspended versioning, redirect, TLS failure, malformed response and uncertain
+transport become `unknown`. The second state is a peer response, never an
+authoritative assertion of absence or never-used history.
+
+Preserve the shared 64-KiB child-control, 32-KiB child-output and 64-KiB metadata
+bounds. Original object body bytes are retained as `raw`; SDK response mappings
+are parsed protocol observations, not retained raw HTTP or leaf-certificate
+originals. This unit does not add either evidence producer.
+
+The shared `SDKChildOwner.run` gains a narrow optional internal cancellation
+Event, supplied by this operation. Check cancellation before launch, poll
+communication at bounded intervals, reap only the owned child on cancellation
+or deadline, and recheck cancellation before any positive return. Preserve the
+existing separate five-second cleanup bound. Unconfirmed cleanup returns
+`unknown` with `reason=cleanup`, retains `local_quiescent=false` and keeps the
+existing unreaped-child admission block. Cancellation and deadline with confirmed
+cleanup use their corresponding reasons. Do not alter unrelated child protocols.
+
+Source ownership is `local_operators/journal_storage.py`, the narrow shared
+`s3_io.py` cancellation path, focused unit/integration current-key tests and
+existing SDK-child controls in `tests/unit/test_local_journal.py`. A narrowly
+declared `tests/fixtures/installation_witness.py` fault control may support the
+actual protocol tests. Root owns canonical publication and integration. No
+migration number, catalog, public command, policy enablement or new scheduler
+is part of this preparation.
+
+Use real MinIO through the existing `WitnessPeer` and an independent store
+observer: establish a versioned empty key, observe `no_such_key_response`, perform
+the existing product conditional put, observe exact current bytes and compare
+an independent exact-version read. Verify observation calls create no versions.
+Challenge wrong credentials, wrong CA/hostname, missing bucket, suspended
+versioning, current delete marker, lost reply, deadline and cancellation; verify
+exact owned-child cleanup. Protocol doubles cover malformed-parser boundaries
+only. Record original failures and source versus actual service evidence separately.
+Provider qualification, namespace birth, continuous deletion exclusion, positive
+allocation and runtime completeness remain their separate unfinished owners.
+
 ## Later positive composition and unfinished scope
 
 A later protected allocation store may provide original-owner register, publish

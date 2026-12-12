@@ -40,7 +40,7 @@ def test_rejects_ambiguous_or_unsupported_inventory(fault):
     elif fault == "domain":
         value["domain"] = "knowledge_db"
     elif fault == "target":
-        value["target_version"] = 62
+        value["target_version"] = 63
     elif fault == "bool":
         unit["version"] = True
     elif fault == "missing":
@@ -65,12 +65,9 @@ def test_rejects_ambiguous_or_unsupported_inventory(fault):
 
 def test_immutable_description_and_no_sql_import():
     inventory = application_inventory()
-    assert tuple(u.version for u in inventory) == tuple(range(1, 62))
+    assert tuple(u.version for u in inventory) == tuple(range(1, 63))
     assert inventory[0].entrypoint == "ai_support.db.foundation_migration:migrate_foundation"
-    assert (
-        inventory[-1].entrypoint
-        == "ai_support.db.allocation_inventory_migration:migrate_allocation_inventory"
-    )
+    assert inventory[-1].entrypoint == "ai_support.db.human_leases_migration:migrate_human_leases"
     with pytest.raises(FrozenInstanceError):
         inventory[0].version = 4
 
@@ -403,3 +400,325 @@ def test_current_schema_rejects_obsolete_or_ambiguous_provenance_before_sql(faul
         verify_schema(
             NoSQL(), {"owner_role": "fixture_owner", "runtime_role": "fixture_runtime"}, projection
         )
+
+
+def test_m62_appends_exact_human_owner_and_preserves_all_previous_units():
+    import hashlib
+
+    value = document()
+    predecessor = json.dumps(value["units"][:61], sort_keys=True, separators=(",", ":")).encode()
+    assert (
+        hashlib.sha256(predecessor).hexdigest()
+        == "4ee9a7eee43bf2828e5a199e513d1be0d1c3dfc4e7246bd1a0e9cd003e980070"
+    )
+    assert value["units"][61] == {
+        "version": 62,
+        "entrypoint": "ai_support.db.human_leases_migration:migrate_human_leases",
+        "source_paths": ["ai_support/db/human_leases_migration.py"],
+    }
+    for target in (60, 61):
+        with pytest.raises(ValueError):
+            parse_inventory(
+                json.dumps(
+                    {**value, "target_version": target, "units": value["units"][:target]}
+                ).encode()
+            )
+
+
+def test_current_projection_rejects_historical_targets_and_postconditions():
+    from ai_support.contracts import canonical_json
+    from ai_support.deployment_control.installation_schema_authority import (
+        ORIGIN_FIELDS,
+        validate_projection,
+    )
+    from ai_support.local_operators.journal import digest
+
+    origin = {key: "a" * 64 for key in ORIGIN_FIELDS if key.endswith("_sha256")}
+    origin.update(
+        format="aep.installation-schema-origin.v1",
+        operation_id="schema-operation",
+        migration_artifact_id="schema:application-migrations",
+        wheel_artifact_id="wheel:aep-python",
+        database_origin_sha256=digest(canonical_json({"operation_id": "database-operation"})),
+        target_version=62,
+        postconditions_version=12,
+    )
+    projection = {
+        "origin": origin,
+        "units": [{"version": i, "checksum": "b" * 64} for i in range(1, 63)],
+    }
+    assert validate_projection(projection, {"operation_id": "database-operation"}) == projection
+    for key, value in (
+        ("target_version", 61),
+        ("target_version", True),
+        ("postconditions_version", 11),
+        ("postconditions_version", True),
+    ):
+        with pytest.raises(ValueError):
+            validate_projection(
+                {**projection, "origin": {**origin, key: value}},
+                {"operation_id": "database-operation"},
+            )
+    with pytest.raises(ValueError):
+        validate_projection(
+            {**projection, "units": projection["units"][:-1]},
+            {"operation_id": "database-operation"},
+        )
+
+
+class HumanCatalogConnection:
+    """Scripted catalog mutations; native deparser/enforcement proof is separate."""
+
+    def __init__(self, mutate=None):
+        self.calls = []
+        self.mutate = mutate
+
+    def execute(self, query, parameters=None):
+        from ai_support.db import human_leases_migration as source
+        from ai_support.db import installation_schema as catalog
+
+        self.calls.append((query, parameters))
+        relation = parameters[0] if parameters else None
+        table = relation.removeprefix("aep.") if relation else None
+        expected = catalog._human_constraint_definitions()
+        if query.startswith("SELECT count(*) FROM pg_index"):
+            unique = sum(
+                clause.startswith(("PRIMARY KEY", "UNIQUE"))
+                for _, clause in source.TABLE_CONSTRAINTS[table]
+            )
+            answer = (unique + (table == "human_identity_leases"),)
+        elif query.startswith("SELECT count(*)"):
+            answer = (0,)
+        elif query.startswith("SELECT conname,pg_get_constraintdef"):
+            answer = [
+                (name, definition, True, True, False, False)
+                for name, definition in sorted(expected[table].items())
+            ]
+        elif query.startswith("SELECT c.conname,i.indisunique"):
+            answer = [
+                (name, True, True, True, True, True, True, True, False)
+                for name, clause in sorted(expected[table].items())
+                if clause.startswith(("PRIMARY KEY", "UNIQUE"))
+            ]
+        elif query.startswith("SELECT t.tgrelid=c.conrelid"):
+            answer = [
+                (
+                    child,
+                    True,
+                    "pg_catalog",
+                    function,
+                    mask,
+                    True,
+                    True,
+                    False,
+                    False,
+                    True,
+                    0,
+                    "",
+                    True,
+                )
+                for child, function, mask in (
+                    (True, "RI_FKey_check_ins", 5),
+                    (True, "RI_FKey_check_upd", 17),
+                    (False, "RI_FKey_noaction_del", 9),
+                    (False, "RI_FKey_noaction_upd", 17),
+                )
+            ]
+        elif query.startswith("SELECT t.tgname,t.tgfoid"):
+            answer = sorted(
+                (name, True, "aep", "", False, False, None, None)
+                for target, name, *_ in source.TRIGGERS
+                if target == table
+            )
+        elif query.startswith("SELECT p.proretset"):
+            answer = (False, "u", 0, None, "f", "fixture_owner")
+        elif query.startswith("SELECT pg_get_userbyid(a.grantee)"):
+            answer = (
+                [("fixture_runtime", "EXECUTE", False)]
+                if table == "advance_human_lease_floor(text,text)"
+                else []
+            )
+        else:
+            assert query.startswith("SELECT pg_get_indexdef")
+            definitions = {
+                "human_lease_user_originals": "CREATE INDEX human_lease_user_originals ON aep.human_identity_leases USING btree (tenant_id, user_id, lease_id)",
+                "human_lease_revoke_source": "CREATE INDEX human_lease_revoke_source ON aep.tenant_access_denials USING btree (tenant_id, user_id, (((record ->> 'principal_authorization_revision'::text))::bigint) DESC, event_id) WHERE ((group_id IS NULL) AND (user_id IS NOT NULL) AND ((record ->> 'operation'::text) = 'revoke_access_user_sessions'::text))",
+            }
+            keys = 3 if table == "human_lease_user_originals" else 4
+            answer = (
+                definitions[table],
+                False,
+                True,
+                True,
+                True,
+                True,
+                "fixture_owner",
+                "p",
+                "i",
+                None,
+                keys,
+                keys,
+            )
+        self.answer = self.mutate(query, parameters, answer) if self.mutate else answer
+        return self
+
+    def fetchone(self):
+        return self.answer
+
+    def fetchall(self):
+        return self.answer
+
+
+def test_human_catalog_calls_frozen_leaf_and_checks_complete_export_closure(monkeypatch):
+    from ai_support.db import human_leases_migration as source
+    from ai_support.db import installation_schema as catalog
+
+    connection = HumanCatalogConnection()
+    leaves = []
+    monkeypatch.setattr(source, "verify_schema", lambda *args: leaves.append(args))
+    catalog._human_leases(connection, "fixture_owner", "fixture_runtime")
+    assert leaves == [(connection, "fixture_runtime")]
+    assert set(source.TABLES) <= set(catalog.RLS_TABLES)
+    assert (
+        len(source.TABLES) == 5
+        and len(source.TRIGGERS) == 9
+        and len(source.function_bodies("fixture_runtime")) == 7
+    )
+    for table, clauses in source.TABLE_CONSTRAINTS.items():
+        assert set(catalog._human_constraint_definitions()[table]) == {name for name, _ in clauses}
+    assert all(query.startswith("SELECT ") for query, _ in connection.calls)
+    assert not any("row_security" in query or "NO FORCE" in query for query, _ in connection.calls)
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "constraint_body",
+        "fk_parent",
+        "not_valid",
+        "not_enforced",
+        "deferrable",
+        "default",
+        "column_grant",
+        "index_ready",
+        "index_definition",
+        "index_predicate",
+        "extra_index",
+        "fk_disabled",
+        "fk_function",
+        "trigger_namespace",
+        "trigger_columns",
+        "function_parallel",
+        "function_defaults",
+        "function_public_default",
+        "rule",
+    ],
+)
+def test_shared_human_catalog_rejects_semantic_and_enforcement_drift(monkeypatch, fault):
+    from ai_support.db import human_leases_migration as source
+    from ai_support.db import installation_schema as catalog
+
+    changed = []
+
+    def mutate(query, parameters, answer):
+        if changed:
+            return answer
+        if query.startswith("SELECT conname,pg_get_constraintdef") and fault in {
+            "constraint_body",
+            "fk_parent",
+            "not_valid",
+            "not_enforced",
+            "deferrable",
+        }:
+            rows = list(answer)
+            index = next(
+                i
+                for i, row in enumerate(rows)
+                if row[1].startswith("FOREIGN KEY" if fault == "fk_parent" else "CHECK")
+            )
+            row = list(rows[index])
+            position = {
+                "constraint_body": 1,
+                "fk_parent": 1,
+                "not_valid": 2,
+                "not_enforced": 3,
+                "deferrable": 4,
+            }[fault]
+            row[position] = (
+                row[1].replace("aep.tenants", "aep.principals")
+                if fault == "fk_parent"
+                else "CHECK (true)"
+                if fault == "constraint_body"
+                else fault == "deferrable"
+            )
+            rows[index] = tuple(row)
+            answer = rows
+        elif (
+            query.startswith("SELECT count(*) FROM pg_attribute WHERE")
+            and fault == "default"
+            or query.startswith("SELECT count(*) FROM pg_attribute col")
+            and fault == "column_grant"
+        ):
+            answer = (1,)
+        elif query.startswith("SELECT count(*) FROM pg_index") and fault == "extra_index":
+            answer = (answer[0] + 1,)
+        elif query.startswith("SELECT c.conname,i.indisunique") and fault == "index_ready":
+            row = list(answer[0])
+            row[3] = False
+            answer = [tuple(row), *answer[1:]]
+        elif query.startswith("SELECT t.tgrelid=c.conrelid") and fault in {
+            "fk_disabled",
+            "fk_function",
+        }:
+            row = list(answer[0])
+            row[6 if fault == "fk_disabled" else 3] = (
+                False if fault == "fk_disabled" else "RI_FKey_cascade_del"
+            )
+            answer = [tuple(row), *answer[1:]]
+        elif query.startswith("SELECT t.tgname,t.tgfoid") and fault in {
+            "trigger_namespace",
+            "trigger_columns",
+        }:
+            row = list(answer[0])
+            row[2 if fault == "trigger_namespace" else 3] = (
+                "public" if fault == "trigger_namespace" else "1"
+            )
+            answer = [tuple(row), *answer[1:]]
+        elif query.startswith("SELECT p.proretset") and fault in {
+            "function_parallel",
+            "function_defaults",
+        }:
+            row = list(answer)
+            row[1 if fault == "function_parallel" else 2] = (
+                "s" if fault == "function_parallel" else 1
+            )
+            answer = tuple(row)
+        elif (
+            query.startswith("SELECT pg_get_userbyid(a.grantee)")
+            and fault == "function_public_default"
+        ):
+            assert "coalesce(p.proacl,acldefault" in query
+            answer = [("PUBLIC", "EXECUTE", False)]
+        elif query.startswith("SELECT count(*) FROM pg_rewrite") and fault == "rule":
+            answer = (1,)
+        elif (
+            query.startswith("SELECT pg_get_indexdef")
+            and fault in {"index_definition", "index_predicate"}
+            and parameters[0].endswith("human_lease_revoke_source")
+        ):
+            row = list(answer)
+            row[0] = (
+                row[0].replace(" DESC", "")
+                if fault == "index_definition"
+                else row[0].replace("revoke_access_user_sessions", "other_operation")
+            )
+            answer = tuple(row)
+        else:
+            return answer
+        changed.append(fault)
+        return answer
+
+    monkeypatch.setattr(source, "verify_schema", lambda *args: None)
+    with pytest.raises(ValueError, match="^installation_schema_unresolved$"):
+        catalog._human_leases(HumanCatalogConnection(mutate), "fixture_owner", "fixture_runtime")
+    assert changed == [fault]

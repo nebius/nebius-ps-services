@@ -38,6 +38,7 @@ Normative behavioral contract. Field definitions are owned by [domain schemas](.
 - [Source and memory project closure](#source-and-memory-project-closure)
 - [Workspace specification and continuity amendment](#workspace-specification-and-continuity-amendment)
 - [Current contract completion](#current-contract-completion)
+- [Inert Markdown source, ACL and capture records](#inert-markdown-source-acl-and-capture-records)
 
 ## Separate knowledge and memory ownership
 
@@ -511,3 +512,114 @@ Memory admission identity is `(tenant_id, application_project_id, producer_id, o
 ## Current contract completion
 
 The [2026-11-25 completed contract](contract-consistency.md) defines the selected interfaces, authority, failure behavior and exact qualification cases for this owner. The active machine contracts and this linked behavior apply to implementation; historical research records retain their original evidence dates. Runtime qualification remains not-run.
+
+## Inert Markdown source, ACL and capture records
+
+The first Markdown component validates bounded inert source snapshots, object
+ACL declarations and original capture bytes. It authenticates no producer,
+resolves no current entitlement, advances no publication/denial boundary and
+grants no serving authority. Current authorization, acquisition, aggregate quotas
+and recovery-safe deletion remain separate runtime owners.
+
+Implement `knowledge/records.py`, focused unit tests, three new definitions in
+the canonical domain schema and their generated mirror. No permissions, routes,
+migrations, issuers, gateway success, enrollment, serving heads or journals.
+
+All three records are closed immutable native types with `schema_version=1` and
+fixed `kind`. IDs are opaque 1–512 character strings without NUL; hashes are
+lowercase SHA-256; integers reject booleans and exceed neither 9,007,199,254,740,991
+nor their field bounds. Times are UTC with six fractional digits. IDs are never
+interpreted as paths or URLs. Use the existing strict byte grammar
+`{encoding:"base64",sha256,data}` with canonical base64 and recomputed digest.
+
+`KnowledgeSourceRecord`, kind `markdown-source`, has exactly:
+
+```text
+schema_version, kind, tenant_id, application_project_id, corpus_id
+owner_principal_id, adapter_profile_id = markdown-approved-import-v1
+source_profile_bytes, source_profile_reference
+connection_bytes, connection_reference
+integration_identity_bytes, integration_identity_reference
+```
+
+Each embedded byte record is at most 64 KiB and contains a canonical existing
+`SourceProfile`, `CredentialConnection` or `IntegrationIdentity`. References use
+unchanged `ExternalEvidenceReference`: application domain, matching scope and
+object ID, and content digest of the exact embedded bytes. Reference revision
+IDs remain opaque owner revisions. Connection/identity ownership is `project`;
+tenant/project scope agrees. Source provider is `markdown`, `include_children`
+is false, and duplicate-free `allowed_corpora` has 1–16 entries containing the
+selected corpus. Source connection ID matches; connection has a non-null matching
+identity ID and the same environment. Acquisition identity binding ID remains
+distinct from integration identity ID; corpus owner is not identity `owner_ref`.
+Valid reserved/unverified/active snapshots remain inert declarations.
+
+`KnowledgeAclRecord`, kind `markdown-object-acl`, has exactly:
+
+```text
+schema_version, kind, tenant_id, application_project_id
+source_record_sha256, corpus_id, object_id, owner_principal_id
+acl_revision, allow_principal_ids, checked_at, owner_reaffirmed_at, expires_at
+scope_denial_epoch, object_denial_epoch, recovery_generation
+```
+
+ACL revision and recovery generation are positive; denial epochs are nonnegative. Reader IDs are a sorted
+unique tuple of 0–64 principals, with no groups, wildcards, inherited rights or
+implicit owner read. Require reaffirmation ≤ check < expiry, expiry ≤
+reaffirmation + 24 hours and expiry ≤ check + source `max_acl_age_seconds`.
+These validate declared intervals only, not current time, membership or floors.
+
+`KnowledgeCaptureRecord`, kind `markdown-capture`, has exactly:
+
+```text
+schema_version, kind, tenant_id, application_project_id
+source_record_sha256, corpus_id, object_id, revision, capture_generation
+acl_record_sha256, object_type = markdown_document
+parent_object_id = null, canonical_url = null
+source_created_at, source_modified_at, captured_at, metadata_bytes, payload_bytes
+```
+
+Revision and capture generation are positive and distinct. Source creation and
+modification are nullable; when both exist creation ≤ modification. Capture time
+does not prove remote ordering. Payload is 1–1,048,576 original strict UTF-8
+bytes with no NUL; preserve BOM, line endings and Unicode. Do not render, parse
+front matter, follow links or normalize. Metadata is canonical JSON of at most
+16 KiB containing exactly `title` (1–512 characters) and
+`media_type="text/markdown; charset=utf-8"`.
+
+The stable object key is tenant/project/connection/object; corpus membership is
+immutable for this slice. Revision identity adds its positive revision. Equal
+bytes at different revisions remain distinct. Capture records raw intake, not
+parser/redaction success or search readiness.
+
+Each record hash covers its complete canonical JSON, with no self-hash. Source
+→ ACL → capture hashes form an acyclic chain; byte digests cover exact decoded
+bytes. APIs require the explicit existing `ContractRegistry` for every boundary:
+
+```text
+decode_knowledge_record(kind, raw, *, registry)
+encode_knowledge_record(record, *, registry) -> bytes
+validate_markdown_record_set(source, acl, capture, *, registry) -> None
+```
+
+Encoding constructed records must validate embedded schemas just as decoding
+does; no hidden I/O or unchecked constructed-record path. The relational
+validator checks every scope/corpus/object/owner/hash/reference and expiry join.
+No record kind can return a current-authority object. Reject subclasses, unknown
+fields, duplicate keys, malformed/noncanonical bytes and unsupported kinds with
+fixed `ValueError("knowledge_record_input")` and no values in diagnostics.
+Bound each encoded record to 2 MiB, actual JSON depth to 32 and nodes to 100,000;
+preflight size and expansion before decoding/schema work.
+
+Future owners enforce 16 corpora, 256 objects, eight retained revisions/object,
+64 MiB/project and 30-day content retention. Charge exact persisted bytes,
+including metadata/base64 overhead. The pure codec does not enforce aggregate
+quotas, retention, unique revisions, monotonic fences or replay. SourceProfile
+has no invented revision/generation/owner/ACL fields; do not repurpose
+MemoryAccessBinding, invent a Markdown ServiceTarget kind or mTLS auth enum.
+
+Tests include cross-project/hash/reference/corpus/connection substitution,
+swapped source/ACL, duplicate readers, invalid intervals, malformed UTF-8,
+BOM/newline preservation, byte limits/base64, integer booleans/overflow,
+metadata changes with unchanged payload, active flags remaining inert and
+refusal of publication/current-authority kinds.

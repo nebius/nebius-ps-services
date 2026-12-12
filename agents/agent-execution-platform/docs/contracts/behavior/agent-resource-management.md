@@ -2745,6 +2745,80 @@ C3 candidates and their replay partitions. A current batch receipt cannot supply
 an older observation's first receive clock. The packaged schema is separately
 pinned code input, not a repeated external evidence blob in each operation.
 
+**Recovery owner-custody projection.** Before historical recovery lookup,
+validate the following exact bounded correspondence. It records originals from
+the outer owner; it cannot authenticate caller-supplied authority or create a
+current Run/cancellation producer.
+
+`reservation_snapshot_sha256` is SHA256 of original canonical JSON for exactly
+these fields: `kind` = `resource-reservation-snapshot-v1`, `version` = 1,
+`binding_sha256` and `resource_generation` from `StoreScope`,
+`reservation_snapshot_complete` from `RecoveryEvidence`, and
+`reservation_records`, an array of the existing strict `ByteRecord` projections
+of every original reservation in its existing tuple order. Preserve exact bytes
+and order; do not sort, normalize, omit inactive rows or hash IDs alone. Retain
+these canonical snapshot bytes as an `application/json` `EvidenceBlob` whose
+hash equals the fence digest. C4 still validates every original reservation,
+duplicates, complete binding/generation and reservation-set correspondence.
+
+`RecoveryEvidence.owner_receipt_id` names a retained `application/json` manifest
+whose original byte hash equals `owner_receipt_sha256`. Its closed top-level
+fields are exactly `format`, `scope`, `authority`, `containment`,
+`owner_clock_pin` and `originals`. Fix `format` to
+`aep.resource-recovery-owner-snapshot.v1`; the next four values are the complete
+accepted projections of `StoreScope`, `RecoveryAuthority`,
+`RecoveryContainment` and `OwnerClockPin`. `originals` is a closed object with
+exactly six keys: `decision`, `authority`, `containment`, `reservations`,
+`cancellation` and `clock`. Each value has exactly `evidence_id` and `sha256`,
+using the existing ID128 and SHA256 constraints. Each reference resolves to a
+complete retained original with that exact hash. The manifest has no own-hash
+field and does not embed the containing `RecoveryEvidence`; no recursive digest
+construction is permitted.
+
+`owner_evidence_ids` is the sorted unique exact set of the manifest ID and its
+six referenced IDs. Shared IDs require identical hashes and all role-specific
+checks. Reject missing/extra IDs, changed originals or inconsistent projections.
+The manifest and every original remain within existing per-component, request,
+closure and evidence-count bounds; this adds no separate unbounded allowance.
+
+| Role or comparison | Required exact correspondence |
+| --- | --- |
+| Decision | Original bytes equal `RecoveryEvidence.decision_json`; validated `ResourceDecision.revision` equals `decision_revision`. |
+| Authority | Manifest projection equals supplied `RecoveryAuthority`; reference ID/hash equal its receipt ID/hash; authorization revision, lease epoch and lease ID equal the current fences. |
+| Containment | Manifest projection equals supplied `RecoveryContainment`; reference ID/hash equal its receipt ID/hash and the current containment digest. |
+| Reservations | Original bytes equal the reconstructed snapshot above and its hash equals `reservation_snapshot_sha256`. |
+| Cancellation | Original is a complete canonical schema-valid `Run`; `cancellation_generation` equals `cancellation_revision`, including a genuine observed zero. |
+| Clock | Manifest pin equals the supplied current pin; reference ID/hash equal its observation ID/evidence hash. Pin UTC, monotonic milliseconds and clock ID equal the corresponding `RecoveryNow` values exactly. |
+
+The Run original must match the Binding's `tenant_id`,
+`application_project_id`, `run_id`, `case_id` and `objective_revision` exactly;
+Run `case_generation` must equal Binding `generation`. Require the
+original complete Run even for generation zero. An Event, Case cancellation
+receipt, decision revision, lease epoch or default zero is not a substitute.
+The clock has no separate inferred age rule. Authority, containment and clock
+receipt bytes retain their existing owning producer's format; do not define them
+as a projection containing their own receipt hash. C5 checks retained bytes,
+hashes and the manifest's exact typed correspondence, not those producers'
+authentication or current external state.
+
+The original outer Run/recovery owner obtains and rechecks these originals under
+authorization, Case, Run/lease and M47 locks, constructs the snapshot/manifest
+and invokes C5. The actual locked Run/cancellation producer remains an explicit
+integration dependency. Source-preparation tests may declare synthetic originals
+but obtain no current-authority, dispatch, runtime or release credit. C5 retains
+its current checked SQL owner/scope/fence/registration checks before replay,
+full actual C1/C4 recomputation and atomic history/receipt/outbox publication.
+Implement these custody checks in the owned store participant without changing
+C4 fingerprints, reducers or the existing 34 record value shapes.
+
+Test independent snapshot byte/hash calculation, reordered or changed originals,
+completeness changes, missing/extra/duplicate references, wrong hashes, Run scope
+or generation mismatch, Case-receipt substitution, guessed-zero cancellation,
+clock mismatch and recursive/self-hash attempts. Native SQL acceptance must
+independently observe exact retained bytes and no partial publication on any
+rejection. Real cancellation qualification additionally observes the original
+Run owner change and recheck its generation.
+
 #### Original replay and reducer recomputation
 
 For new ingestion, acquire budget/root/source locks, check active registration

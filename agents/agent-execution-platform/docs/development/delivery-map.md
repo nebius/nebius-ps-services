@@ -7,13 +7,13 @@ The [recovered projection](../planning/recovered-program.json) retains original 
 
 ## Coverage and proof boundaries
 
-- Documents: **655**, with **747,035** frozen structural units.
+- Documents: **655**, with **747,133** frozen structural units.
 - Derived documents bound by the enclosing validation result: **3**.
 - Original slices: **190**; recovered definitions: **180**; unavailable definitions: **10**.
 - Component evidence: **84** native contributions plus **1** separately unallocated delivered commit.
 - New full-slice acceptance credit from this map: **0**. Current product acceptance is **not reverified**.
 - Open accounting and qualification gaps: **109**; see their owners and actions below.
-- Reviewed structural routing: **190** documents / **127,228** units; **11** explicitly unresolved routes.
+- Reviewed structural routing: **190** documents / **127,237** units; **11** explicitly unresolved routes.
 
 The inherited 12/190 checkpoint is historical and not freshly reverified. The recovered migration has ten whole-slice records; later SLICE-006/021 context must not be fabricated from task admissions.
 
@@ -445,8 +445,8 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/behavior/administration-and-connections.md](../contracts/behavior/administration-and-connections.md) | current | mapped-at-document-scope | 75 |
 | [contracts/behavior/agent-execution-and-skills.md](../contracts/behavior/agent-execution-and-skills.md) | current | mapped-at-document-scope | 173 |
 | [contracts/behavior/agent-feature-roadmap.md](../contracts/behavior/agent-feature-roadmap.md) | current | mapped-at-document-scope | 53 |
-| [contracts/behavior/agent-resource-management.md](../contracts/behavior/agent-resource-management.md) | current | mapped-at-document-scope | 445 |
-| [contracts/behavior/asa-aep-api-boundary.md](../contracts/behavior/asa-aep-api-boundary.md) | current | mapped-at-document-scope | 196 |
+| [contracts/behavior/agent-resource-management.md](../contracts/behavior/agent-resource-management.md) | current | mapped-at-document-scope | 453 |
+| [contracts/behavior/asa-aep-api-boundary.md](../contracts/behavior/asa-aep-api-boundary.md) | current | mapped-at-document-scope | 226 |
 | [contracts/behavior/builtin-specialist-agents.md](../contracts/behavior/builtin-specialist-agents.md) | current | mapped-at-document-scope | 64 |
 | [contracts/behavior/cache-and-redis.md](../contracts/behavior/cache-and-redis.md) | current | mapped-at-document-scope | 97 |
 | [contracts/behavior/capability-registration-and-configuration.md](../contracts/behavior/capability-registration-and-configuration.md) | current | mapped-at-document-scope | 72 |
@@ -462,7 +462,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/behavior/information-boundaries.md](../contracts/behavior/information-boundaries.md) | current | mapped-at-document-scope | 47 |
 | [contracts/behavior/installation-and-upgrades.md](../contracts/behavior/installation-and-upgrades.md) | current | mapped-at-document-scope | 89 |
 | [contracts/behavior/integrations-and-credentials.md](../contracts/behavior/integrations-and-credentials.md) | current | mapped-at-document-scope | 115 |
-| [contracts/behavior/knowledge-retrieval-and-memory.md](../contracts/behavior/knowledge-retrieval-and-memory.md) | current | mapped-at-document-scope | 181 |
+| [contracts/behavior/knowledge-retrieval-and-memory.md](../contracts/behavior/knowledge-retrieval-and-memory.md) | current | mapped-at-document-scope | 200 |
 | [contracts/behavior/local-operator-journal.md](../contracts/behavior/local-operator-journal.md) | current | mapped-at-document-scope | 85 |
 | [contracts/behavior/model-and-evaluation-profiles.md](../contracts/behavior/model-and-evaluation-profiles.md) | current | mapped-at-document-scope | 22 |
 | [contracts/behavior/model-provider-administration.md](../contracts/behavior/model-provider-administration.md) | current | mapped-at-document-scope | 104 |
@@ -908,7 +908,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/task-permissions.json](../contracts/task-permissions.json) | current | mapped-at-unit-scope | 56 |
 | [contracts/tenancy.json](../contracts/tenancy.json) | current | mapped-at-unit-scope | 97 |
 | [contracts/ui/README.md](../contracts/ui/README.md) | historical | historical | 61 |
-| [design.md](../design.md) | mixed | mapped-at-document-scope | 3479 |
+| [design.md](../design.md) | mixed | mapped-at-document-scope | 3492 |
 | [development/admission-predicates.md](../development/admission-predicates.md) | mixed | mapped-at-document-scope | 40 |
 | [development/agent-authoring-options.md](../development/agent-authoring-options.md) | mixed | mapped-at-unit-scope | 22 |
 | [development/agent-configuration.md](../development/agent-configuration.md) | mixed | mapped-at-document-scope | 17 |
@@ -920,7 +920,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/artifact-destination-drafts.md](../development/artifact-destination-drafts.md) | mixed | mapped-at-unit-scope | 18 |
 | [development/authoring-contracts.md](../development/authoring-contracts.md) | mixed | mapped-at-document-scope | 7 |
 | [development/browser-session-idle.md](../development/browser-session-idle.md) | mixed | mapped-at-document-scope | 11 |
-| [development/budget-allocation-owner.md](../development/budget-allocation-owner.md) | current | mapped-at-unit-scope | 238 |
+| [development/budget-allocation-owner.md](../development/budget-allocation-owner.md) | current | mapped-at-unit-scope | 247 |
 | [development/budget-conservation.md](../development/budget-conservation.md) | mixed | mapped-at-unit-scope | 13 |
 | [development/case-application.md](../development/case-application.md) | mixed | mapped-at-document-scope | 26 |
 | [development/case-audiences.md](../development/case-audiences.md) | mixed | mapped-at-unit-scope | 14 |
@@ -1019,7 +1019,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/model-connection-drafts.md](../development/model-connection-drafts.md) | mixed | mapped-at-document-scope | 24 |
 | [development/model-credential-staging.md](../development/model-credential-staging.md) | mixed | mapped-at-document-scope | 21 |
 | [development/model-credential-ui.md](../development/model-credential-ui.md) | mixed | mapped-at-document-scope | 15 |
-| [development/model-gateway.md](../development/model-gateway.md) | mixed | mapped-at-document-scope | 20 |
+| [development/model-gateway.md](../development/model-gateway.md) | mixed | mapped-at-document-scope | 39 |
 | [development/model-qualification-relay.md](../development/model-qualification-relay.md) | mixed | mapped-at-document-scope | 7 |
 | [development/model-qualification.md](../development/model-qualification.md) | mixed | mapped-at-unit-scope | 22 |
 | [development/namespace-quotas.md](../development/namespace-quotas.md) | mixed | mapped-at-unit-scope | 11 |

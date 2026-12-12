@@ -20,10 +20,10 @@ def synthetic_projection(origin):
             "wheel_sha256": "4" * 64,
             "package_files_sha256": "5" * 64,
             "runtime_lock_sha256": "6" * 64,
-            "target_version": 61,
-            "postconditions_version": 11,
+            "target_version": 62,
+            "postconditions_version": 12,
         },
-        "units": [{"version": i, "checksum": digest(str(i).encode())} for i in range(1, 62)],
+        "units": [{"version": i, "checksum": digest(str(i).encode())} for i in range(1, 63)],
     }
 
 
@@ -33,8 +33,8 @@ def synthetic_capture(release_sha256):
         "wheel": {"artifact_id": "wheel:aep-python", "sha256": "4" * 64},
         "files": [],
         "runtime_lock_sha256": "6" * 64,
-        "target_version": 61,
-        "postconditions_version": 11,
+        "target_version": 62,
+        "postconditions_version": 12,
         "units": projection["units"],
     }
     return SimpleNamespace(

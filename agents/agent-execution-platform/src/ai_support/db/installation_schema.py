@@ -1,8 +1,10 @@
-"""Fresh-only authenticated application schema and fixed version-eleven predicates.
+"""Fresh-only authenticated application schema and fixed version-twelve predicates.
 
 The private lifecycle owns dispatch. These transaction-local functions never
 adopt, repair, upgrade or authorize an existing schema.
 """
+
+import re
 
 from psycopg import sql
 from psycopg.pq import TransactionStatus
@@ -11,6 +13,7 @@ from psycopg.types.json import Jsonb
 from ai_support.artifact_destinations.schema import (
     verify_schema as verify_artifact_destination_schema,
 )
+from ai_support.db import human_leases_migration as human_leases
 from ai_support.db.allocation_inventory_migration import (
     verify_policies as verify_allocation_policies,
 )
@@ -25,7 +28,7 @@ from ai_support.repositories.schema import verify_schema as verify_repository_sc
 CHECKSUMS = "application_migration_checksums"
 PROVENANCE = "application_schema_origin"
 
-# Fixed postconditions v11: M1-M61 source-owned RLS relations, including the
+# Fixed postconditions v12: M1-M62 source-owned RLS relations, including the
 # M7 replacement and the task-permission helper callers. Non-application
 # domain_records and deployment-authority tables are deliberately excluded.
 RLS_TABLES = (
@@ -88,6 +91,11 @@ RLS_TABLES = (
     "federation_tests",
     "group_memberships",
     "groups",
+    "human_identity_leases",
+    "human_lease_audit",
+    "human_lease_budgets",
+    "human_lease_outbox",
+    "human_lease_revocation_floors",
     "idempotency_requests",
     "identity_providers",
     "integration_identities",
@@ -439,20 +447,282 @@ def _project_evidence(connection, owner, runtime):
     )
 
 
+def _human_constraint_definitions():
+    """Fixed PostgreSQL catalog spellings of the source-owned M62 predicates.
+
+    These are expectations, never definitions learned from the inspected schema.
+    Non-CHECK clauses retain their source names, column order and parent targets.
+    """
+
+    def conjunction(*parts):
+        return "(" + " AND ".join(parts) + ")"
+
+    def bounded(name, low, high):
+        return (f"({name} >= {low})", f"({name} <= {high})")
+
+    def truth(expression):
+        return f"CHECK (({expression} IS TRUE))"
+
+    maximum = "'9007199254740991'::bigint"
+    expressions = {
+        "human_lease_budget_shape": conjunction(
+            conjunction(*bounded("char_length(tenant_id)", 1, 512)),
+            conjunction(*bounded("original_count", 0, 4096)),
+            conjunction(*bounded("charged_bytes", 0, 67108864)),
+            "(((original_count = 0) AND (charged_bytes = 0)) OR ((original_count > 0) AND (charged_bytes > 0)))",
+        ),
+        "human_lease_floor_shape": conjunction(
+            conjunction(*bounded("char_length(tenant_id)", 1, 512)),
+            conjunction(*bounded("char_length(user_id)", 1, 512)),
+            conjunction(*bounded("minimum_authorization_revision", 0, maximum)),
+            conjunction(*bounded("tenant_authorization_revision", 0, maximum)),
+            "(((minimum_authorization_revision = 0) AND (source_event_id IS NULL) AND (tenant_authorization_revision = 0)) OR ((minimum_authorization_revision > 0) AND ((char_length(source_event_id) >= 1) AND (char_length(source_event_id) <= 512)) AND (tenant_authorization_revision > 0)))",
+        ),
+        "human_lease_time_shape": conjunction(
+            "(validated_at < expires_at)",
+            "(expires_at <= original_id_token_expires_at)",
+            "((expires_at - validated_at) <= '01:00:00'::interval)",
+            "(date_trunc('second'::text, original_id_token_expires_at) = original_id_token_expires_at)",
+        ),
+        "human_lease_wire_digest": "(wire_sha256 = encode(sha256(wire_bytes), 'hex'::text))",
+        "human_lease_wire_shape": "((convert_from(wire_bytes, 'UTF8'::name))::jsonb = jsonb_build_object('tenant_id', tenant_id, 'user_id', user_id, 'lease_id', lease_id, 'identity_provider_id', identity_provider_id, 'provider_revision', provider_revision, 'authorization_revision', authorization_revision, 'recovery_generation', recovery_generation, 'validated_at', to_char((validated_at AT TIME ZONE 'UTC'::text), 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"'::text), 'expires_at', to_char((expires_at AT TIME ZONE 'UTC'::text), 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"'::text)))",
+    }
+    for name in ("tenant_id", "user_id", "identity_provider_id", "recovery_generation"):
+        expressions[f"human_lease_{name}_check"] = conjunction(
+            *bounded(f"char_length({name})", 1, 512)
+        )
+    for name, width in (
+        ("lease_id", 32),
+        ("source_session_hash", 64),
+        ("source_transaction_hash", 64),
+        ("principal_binding_sha256", 64),
+        ("wire_sha256", 64),
+    ):
+        expressions[f"human_lease_{name}_check"] = f"({name} ~ '^[0-9a-f]{{{width}}}$'::text)"
+    expressions["human_lease_source_purpose_check"] = (
+        "(source_purpose = ANY (ARRAY['login'::text, 'sensitive_reauthentication'::text]))"
+    )
+    for name in ("provider_revision", "authorization_revision"):
+        expressions[f"human_lease_{name}_check"] = conjunction(*bounded(name, 0, maximum))
+    for name in ("validated_at", "expires_at", "original_id_token_expires_at"):
+        expressions[f"human_lease_{name}_check"] = conjunction(
+            f"isfinite({name})",
+            f"({name} >= '0001-01-01 00:00:00+00'::timestamp with time zone)",
+            f"({name} < '10000-01-01 00:00:00+00'::timestamp with time zone)",
+        )
+    expressions["human_lease_wire_bytes_check"] = conjunction(
+        *bounded("octet_length(wire_bytes)", 1, 32768)
+    )
+    for table in ("human_lease_audit", "human_lease_outbox"):
+        expressions[table + "_shape"] = conjunction(
+            conjunction(*bounded("char_length(tenant_id)", 1, 512)),
+            "(lease_id ~ '^[0-9a-f]{32}$'::text)",
+            "(jsonb_typeof(record) = 'object'::text)",
+        )
+    checks = {
+        name
+        for definitions in human_leases.TABLE_CONSTRAINTS.values()
+        for name, definition in definitions
+        if definition.startswith("CHECK ")
+    }
+    _require(checks == set(expressions))
+    return {
+        table: {
+            name: truth(expressions[name])
+            if name in expressions
+            else re.sub(r",\s*", ", ", definition)
+            for name, definition in definitions
+        }
+        for table, definitions in human_leases.TABLE_CONSTRAINTS.items()
+    }
+
+
+def _human_leases(connection, owner, runtime):
+    """Complete M62 catalog checks; relational observations stay tenant-visible."""
+    human_leases.verify_schema(connection, runtime)
+    definitions = _human_constraint_definitions()
+    for table in human_leases.TABLES:
+        relation = "aep." + table
+        _require(
+            connection.execute(
+                "SELECT count(*) FROM pg_attribute WHERE attrelid=to_regclass(%s) AND attnum>0 "
+                "AND NOT attisdropped AND (atthasdef OR attidentity<>'' OR attgenerated<>'' OR attinhcount<>0)",
+                (relation,),
+            ).fetchone()
+            == (0,)
+        )
+        _require(
+            connection.execute(
+                "SELECT count(*) FROM pg_attribute col JOIN pg_class c ON c.oid=col.attrelid, "
+                "LATERAL aclexplode(col.attacl) a WHERE c.oid=to_regclass(%s) AND a.grantee<>c.relowner",
+                (relation,),
+            ).fetchone()
+            == (0,)
+        )
+        _require(
+            connection.execute(
+                "SELECT count(*) FROM pg_constraint WHERE conrelid=to_regclass(%s) AND contype='n' "
+                "AND (NOT convalidated OR NOT conenforced OR condeferrable OR condeferred)",
+                (relation,),
+            ).fetchone()
+            == (0,)
+        )
+        _require(
+            connection.execute(
+                "SELECT conname,pg_get_constraintdef(oid,false),convalidated,conenforced,condeferrable,condeferred "
+                "FROM pg_constraint WHERE conrelid=to_regclass(%s) AND contype<>'n' ORDER BY conname",
+                (relation,),
+            ).fetchall()
+            == [
+                (name, definition, True, True, False, False)
+                for name, definition in sorted(definitions[table].items())
+            ]
+        )
+        unique = sorted(
+            name
+            for name, definition in definitions[table].items()
+            if definition.startswith(("PRIMARY KEY", "UNIQUE"))
+        )
+        _require(
+            connection.execute(
+                "SELECT c.conname,i.indisunique,i.indisvalid,i.indisready,i.indislive,i.indimmediate,"
+                "i.indpred IS NULL,i.indexprs IS NULL,i.indnullsnotdistinct FROM pg_constraint c "
+                "JOIN pg_index i ON i.indexrelid=c.conindid WHERE c.conrelid=to_regclass(%s) "
+                "AND c.contype IN ('p','u') ORDER BY c.conname",
+                (relation,),
+            ).fetchall()
+            == [(name, True, True, True, True, True, True, True, False) for name in unique]
+        )
+        _require(
+            connection.execute(
+                "SELECT count(*) FROM pg_index WHERE indrelid=to_regclass(%s)", (relation,)
+            ).fetchone()
+            == (len(unique) + (table == "human_identity_leases"),)
+        )
+        for name, definition in definitions[table].items():
+            if not definition.startswith("FOREIGN KEY"):
+                continue
+            _require(
+                connection.execute(
+                    "SELECT t.tgrelid=c.conrelid,t.tgconstrrelid=CASE WHEN t.tgrelid=c.conrelid THEN c.confrelid ELSE c.conrelid END,"
+                    "n.nspname,p.proname,t.tgtype,t.tgisinternal,t.tgenabled IN ('O','A'),t.tgdeferrable,t.tginitdeferred,"
+                    "t.tgqual IS NULL,t.tgnargs,t.tgattr::text,t.tgrelid IN (c.conrelid,c.confrelid) "
+                    "FROM pg_constraint c JOIN pg_trigger t ON t.tgconstraint=c.oid JOIN pg_proc p ON p.oid=t.tgfoid "
+                    "JOIN pg_namespace n ON n.oid=p.pronamespace WHERE c.conrelid=to_regclass(%s) AND c.conname=%s ORDER BY p.proname",
+                    (relation, name),
+                ).fetchall()
+                == [
+                    (
+                        child,
+                        True,
+                        "pg_catalog",
+                        function,
+                        mask,
+                        True,
+                        True,
+                        False,
+                        False,
+                        True,
+                        0,
+                        "",
+                        True,
+                    )
+                    for child, function, mask in (
+                        (True, "RI_FKey_check_ins", 5),
+                        (True, "RI_FKey_check_upd", 17),
+                        (False, "RI_FKey_noaction_del", 9),
+                        (False, "RI_FKey_noaction_upd", 17),
+                    )
+                ]
+            )
+        _require(
+            connection.execute(
+                "SELECT t.tgname,t.tgfoid=to_regprocedure('aep.'||p.proname||'()'),n.nspname,t.tgattr::text,"
+                "t.tgdeferrable,t.tginitdeferred,t.tgoldtable,t.tgnewtable FROM pg_trigger t "
+                "JOIN pg_proc p ON p.oid=t.tgfoid JOIN pg_namespace n ON n.oid=p.pronamespace "
+                "WHERE t.tgrelid=to_regclass(%s) AND NOT t.tgisinternal ORDER BY t.tgname",
+                (relation,),
+            ).fetchall()
+            == sorted(
+                (name, True, "aep", "", False, False, None, None)
+                for target, name, *_ in human_leases.TRIGGERS
+                if target == table
+            )
+        )
+        _require(
+            connection.execute(
+                "SELECT count(*) FROM pg_rewrite WHERE ev_class=to_regclass(%s)", (relation,)
+            ).fetchone()
+            == (0,)
+        )
+    for signature in human_leases.function_bodies(runtime):
+        _require(
+            connection.execute(
+                "SELECT p.proretset,p.proparallel,p.pronargdefaults,p.proargnames,p.prokind,"
+                "pg_get_userbyid(p.proowner) FROM pg_proc p WHERE p.oid=to_regprocedure(%s)",
+                ("aep." + signature,),
+            ).fetchone()
+            == (False, "u", 0, None, "f", owner)
+        )
+        _require(
+            connection.execute(
+                "SELECT pg_get_userbyid(a.grantee),a.privilege_type,a.is_grantable FROM pg_proc p, "
+                "LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a "
+                "WHERE p.oid=to_regprocedure(%s) AND a.grantee<>p.proowner ORDER BY 1,2",
+                ("aep." + signature,),
+            ).fetchall()
+            == (
+                [(runtime, "EXECUTE", False)]
+                if signature == "advance_human_lease_floor(text,text)"
+                else []
+            )
+        )
+    expected_indexes = {
+        "human_lease_user_originals": "CREATE INDEX human_lease_user_originals ON aep.human_identity_leases USING btree (tenant_id, user_id, lease_id)",
+        "human_lease_revoke_source": "CREATE INDEX human_lease_revoke_source ON aep.tenant_access_denials USING btree (tenant_id, user_id, (((record ->> 'principal_authorization_revision'::text))::bigint) DESC, event_id) WHERE ((group_id IS NULL) AND (user_id IS NOT NULL) AND ((record ->> 'operation'::text) = 'revoke_access_user_sessions'::text))",
+    }
+    _require(set(expected_indexes) == set(human_leases.INDEX_DEFINITIONS))
+    for name, definition in expected_indexes.items():
+        _require(
+            connection.execute(
+                "SELECT pg_get_indexdef(i.indexrelid,0,false),i.indisunique,i.indisvalid,i.indisready,"
+                "i.indislive,i.indimmediate,pg_get_userbyid(c.relowner),c.relpersistence,c.relkind,"
+                "c.reloptions,i.indnkeyatts,i.indnatts FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid "
+                "WHERE i.indexrelid=to_regclass(%s)",
+                ("aep." + name,),
+            ).fetchone()
+            == (
+                definition,
+                False,
+                True,
+                True,
+                True,
+                True,
+                owner,
+                "p",
+                "i",
+                None,
+                3 if name == "human_lease_user_originals" else 4,
+                3 if name == "human_lease_user_originals" else 4,
+            )
+        )
+
+
 def verify_schema(connection, binding, projection):
     """Exact records plus targeted catalogs; caller holds foundation lock."""
     owner, runtime = binding["owner_role"], binding["runtime_role"]
     origin = projection["origin"]
-    _require(type(origin["target_version"]) is int and origin["target_version"] == 61)
+    _require(type(origin["target_version"]) is int and origin["target_version"] == 62)
     _require(
-        type(origin["postconditions_version"]) is int and origin["postconditions_version"] == 11
+        type(origin["postconditions_version"]) is int and origin["postconditions_version"] == 12
     )
     _require(
         type(projection["units"]) is list
-        and len(projection["units"]) == 61
+        and len(projection["units"]) == 62
         and all(type(unit["version"]) is int for unit in projection["units"])
-        and [unit["version"] for unit in projection["units"]] == list(range(1, 62))
+        and [unit["version"] for unit in projection["units"]] == list(range(1, 63))
     )
+    _human_leases(connection, owner, runtime)
     _project_evidence(connection, owner, runtime)
     verify_budget_schema(
         connection, owner, runtime, allocation_migration_role=binding["migration_role"]
@@ -669,7 +939,7 @@ def verify_schema(connection, binding, projection):
             "WHERE conrelid='aep.application_migration_checksums'::regclass "
             "AND conname='application_migration_checksums_version_check'"
         ).fetchall()
-        == [("CHECK (((version >= 1) AND (version <= 61)))", True, True)]
+        == [("CHECK (((version >= 1) AND (version <= 62)))", True, True)]
     )
     _require(
         _columns(connection, PROVENANCE)
@@ -766,7 +1036,7 @@ def create_schema(connection, binding, projection):
     migrate_application(connection, ledger, binding["runtime_role"])
     connection.execute(
         "CREATE TABLE aep.application_migration_checksums ("
-        "version integer PRIMARY KEY CHECK(version BETWEEN 1 AND 61), "
+        "version integer PRIMARY KEY CHECK(version BETWEEN 1 AND 62), "
         "checksum text NOT NULL CHECK(checksum ~ '^[a-f0-9]{64}$'))"
     )
     connection.execute(
@@ -797,7 +1067,7 @@ def create_schema(connection, binding, projection):
                 "EXECUTE FUNCTION aep.immutable_schema_origin()"
             ).format(sql.Identifier("aep", name))
         )
-    # Fresh-only postconditions v11; historical migration source stays immutable.
+    # Fresh-only postconditions v12; historical migration source stays immutable.
     create_seal(connection, binding["runtime_role"])
     for table, columns in (
         (ledger, ("version",)),

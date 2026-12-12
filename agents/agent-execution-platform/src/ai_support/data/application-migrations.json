@@ -1,7 +1,7 @@
 {
   "format": "aep.application-migration-inventory.v1",
   "domain": "application_db",
-  "target_version": 61,
+  "target_version": 62,
   "units": [
     {
       "version": 1,
@@ -430,6 +430,13 @@
       "entrypoint": "ai_support.db.allocation_inventory_migration:migrate_allocation_inventory",
       "source_paths": [
         "ai_support/db/allocation_inventory_migration.py"
+      ]
+    },
+    {
+      "version": 62,
+      "entrypoint": "ai_support.db.human_leases_migration:migrate_human_leases",
+      "source_paths": [
+        "ai_support/db/human_leases_migration.py"
       ]
     }
   ]

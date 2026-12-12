@@ -860,7 +860,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-003 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-004 reqs=REQ-004 status=ready delivery=unassessed priority=P0 version=21 -->
+<!-- FEATURE: FEAT-004 reqs=REQ-004 status=ready delivery=unassessed priority=P0 version=22 -->
 ### FEAT-004: Agent resource management and self-monitoring
 
 #### Requirements Covered
@@ -1521,6 +1521,15 @@ REQ-004, RM-01–RM-12, W-04 and full-feature delivery remain unaccepted;
 FEAT-004 stays ready with delivery unassessed.
 
 #### Selected durable resource custody contract — C5
+
+Freeze the recovery reservation snapshot's exact ordered ByteRecord projection
+and a closed six-role owner-original manifest. Join cancellation only to a
+complete canonical Run original and its cancellation_generation; require exact
+owner-clock/RecoveryNow correspondence. The store checks original bytes/hashes
+and typed joins before historical replay, preserving actual C1/C4 evaluation.
+This defines custody serialization without creating a Run/cancellation issuer
+or authenticating arbitrary supplied authority. The actual locked outer owner
+remains an integration and runtime qualification dependency.
 
 Every store participant now takes required original `schema_bytes`, including
 fence acquisition, revocation and snapshot reads. Select isolated store/schema/
@@ -5513,8 +5522,23 @@ full-slice progress remains 12/190.
 <!-- /FEATURE: FEAT-013 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-014 reqs=REQ-014 status=ready delivery=unassessed priority=P0 version=20 -->
+<!-- FEATURE: FEAT-014 reqs=REQ-014 status=ready delivery=unassessed priority=P0 version=22 -->
 ### FEAT-014: Human access and federation
+
+#### Human snapshot floor lock correction
+
+Independent source review found that the selected direct floor FOR SHARE query
+requires UPDATE privilege while the migration deliberately grants runtime only
+SELECT on floor rows. Preserve those narrow grants. Read the floor with ordinary
+SELECT while holding the existing tenant FOR SHARE guard; the sole runtime
+advancement function obtains that tenant FOR UPDATE before changing a floor.
+Atomic first issuance supplies the floor with the original, and later issuance
+does not change an existing floor. Keep provider/principal shared locks, original
+reread and post-wait database clock sampling. No new function, grant, current
+authority or migration version is introduced. The development guide owns the
+exact query order. Verify the real runtime role and both reader/revoke lock
+orders through the combined ordinary M62 native path; source correction alone
+does not qualify SQL/auth or full feature delivery.
 
 #### Requirements Covered
 
@@ -5918,17 +5942,19 @@ consume issuance quota. There is no automatic eviction, quota increase or expiry
 extension. These finite preparation limits constrain login availability and
 are not production sizing qualification.
 
-Allocate migration 62 and installation postconditions 12 after the accepted M61
-composition, using the exact entrypoint and source closure in the identity guide.
-Prepare the SQL/auth unit in an isolated lane; root owns shared registry/catalog
-integration. This allocation does not change the executable inventory or qualify
-the unimplemented owner. Original SQL/auth implementation, combined numbered
-migration/installation closure, source acceptance and installed tests remain pending. The pure record
-implementation and local evidence below do not supply those owners. Independent
-tenant denial sequencing, complete-tail recovery/quarantine and the actual
-authenticated work consumer remain separate missing owners. Preserve all earlier
-FEAT-014 implementation evidence; no installed or runtime credit is added by the
-pure record contribution. FEAT-014 remains ready with full delivery unassessed.
+Human identity lease SQL/auth and revoke-all integration now uses ordinary
+application migration 62 and installation postconditions 12. Local ordinary-wheel
+qualification passed 153 distinct cases across 154 executions: pristine/catalog
+checks, combined migrations, signed-fixture HTTPS identity flows and retained
+capacity enforcement. Independent cleanup verified all 136 fixture owners absent.
+Snapshot floor reads preserve SELECT-only runtime privileges under the existing
+tenant guard. This evidence qualifies the frozen local implementation and catalog
+path; it does not establish production/cloud readiness, external issuer authority,
+complete denial/recovery custody, Run resume, Resource C5 or allocation authority.
+Existing false qualification properties and earlier evidence remain unchanged.
+Independent tenant denial sequencing, complete-tail recovery/quarantine and the
+actual authenticated work consumer remain separate missing owners. FEAT-014
+remains ready with full delivery unassessed.
 
 M62 complete-history preflight reuses the existing M37 transaction-only pattern:
 exclusive locks and checked original owner, temporarily NO FORCE for complete
@@ -8209,7 +8235,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=65 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=66 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -11256,6 +11282,16 @@ remote-owner stub, spending permission or positive activation is introduced.
 Earlier connection/import evidence retains its scope. FEAT-034 owns complete
 inventory/admission closure and unfinished allocation obligations.
 
+#### Current Human migration and installation closure
+
+The current ordinary application migration inventory is 62 with installation
+postconditions 12, including Human identity lease SQL/auth and its complete
+source-owned schema closure. Local ordinary-wheel pristine/catalog and combined
+migration qualification passed; the exact scope and remaining authority gates
+are recorded in the [Human identity lease guide](development/human-identity-leases.md#migration-verification-and-remaining-gates).
+Earlier installation milestones retain their historical evidence; they are not
+the current complete inventory. Full feature delivery remains unassessed.
+
 <!-- /FEATURE: FEAT-017 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
@@ -11350,7 +11386,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-018 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-019 reqs=REQ-019 status=ready delivery=not-started priority=P0 version=2 -->
+<!-- FEATURE: FEAT-019 reqs=REQ-019 status=ready delivery=not-started priority=P0 version=3 -->
 ### FEAT-019: Knowledge retrieval and memory
 
 #### Requirements Covered
@@ -11444,10 +11480,20 @@ CLOSURE-01–CLOSURE-04 in addition to the inherited acceptance, with exact firs
 owners in [implementation.json](contracts/implementation.json). Design readiness
 does not satisfy runtime qualification.
 
+#### First inert Markdown records
+
+Select the [source/ACL/capture preparation contract](contracts/behavior/knowledge-retrieval-and-memory.md#inert-markdown-source-acl-and-capture-records).
+Three closed records retain canonical existing source/connection/identity
+snapshots, explicit ACL declarations and exact original Markdown bytes. Explicit
+registry validation applies to decoding, encoding and relational joins. This
+grants no current entitlement, serving, enrollment or publication authority.
+Prepare the source module, focused tests and canonical schema definitions with
+their generated mirror; later acquisition, SQL owners and runtime gates remain.
+
 <!-- /FEATURE: FEAT-019 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=unassessed priority=P0 version=26 -->
+<!-- FEATURE: FEAT-020 reqs=REQ-020 status=ready delivery=unassessed priority=P0 version=27 -->
 ### FEAT-020: Model provider administration
 
 #### Requirements Covered
@@ -12103,6 +12149,17 @@ source-process trials and failed unit oracles remain separate evidence. These
 results establish local installed catalog execution, not Dev installation,
 credential qualification, inference access or full feature delivery.
 
+#### First inert process profile and closure records
+
+Select the [bounded profile and code/binding preparation](development/model-gateway.md#inert-process-profile-and-declared-closure).
+Expected provenance and declared observations remain distinct. Exact CPython
+code-object canonicalization and graph comparison provide no process custody,
+artifact authentication, compatibility or authority. Unresolved runtime slots
+prevent complete equality; authority and qualification flags remain false.
+Prepare four source/test files while preserving runtime positive refusal.
+Future authenticated no-site bootstrap and Linux/amd64 process/container/direct
+manifest qualification remain separately owned gates.
+
 <!-- /FEATURE: FEAT-020 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
@@ -12605,7 +12662,7 @@ adapter.
 <!-- /FEATURE: FEAT-025 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=116 -->
+<!-- FEATURE: FEAT-026 reqs=REQ-026 status=ready delivery=unassessed priority=P0 version=118 -->
 ### FEAT-026: Packaging configuration and deployment
 
 #### Requirements Covered
@@ -14065,6 +14122,22 @@ retains uncertainty; no socket closure or installed certificate grants authority
 Implement and qualify local command and controlled transport first. Actual Pod
 custody, worker chart/image, issuer integration, registry composition, queue
 qualification and Case application remain separate delivery obligations.
+
+#### Original Case-worker registry composition
+
+Select the [original worker registration contract](contracts/behavior/asa-aep-api-boundary.md#original-case-worker-registration):
+one immutable binding in the existing fingerprint registry, complete original
+enrollment and bounded evidence custody, actual protected ceremony outside SQL,
+then bounded atomic registration/binding/receipt under the existing command and
+deployment guards. Current enrollment is read from the actual TLS peer and checked
+runtime transaction; it grants no Case application or queue qualification.
+First prepare strict inert records, the existing enrollment normalization and
+exported schema definitions. Structural parsing uses retained records; a separate
+registrar association validator requires actual protected installer-input bytes.
+No reader reconstructs originals from their digest or observations. Root allocates the later forward migration and
+integrates registrar/catalog changes serially. The old proposed migration number
+was never allocated; Human leases retain their registered M62. Source and native
+acceptance remain unfinished.
 
 #### Initial pending Case-worker deployment target — 2026-12-04
 
@@ -17814,7 +17887,7 @@ The deadline uses [Python asyncio.timeout](https://docs.python.org/3.12/library/
 <!-- /FEATURE: FEAT-033 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-034 reqs=REQ-034 status=ready delivery=unassessed priority=P0 version=15 -->
+<!-- FEATURE: FEAT-034 reqs=REQ-034 status=ready delivery=unassessed priority=P0 version=16 -->
 ### FEAT-034: Tenants, projects and execution isolation
 
 #### Requirements Covered
@@ -18264,6 +18337,17 @@ native trials totaling 134 distinct cases, including seven original-custody
 observations. Cross-domain admission and runtime remain unproven. FEAT-017 records
 the catalog contribution and retained trial limits. FEAT-034 remains ready/unassessed;
 earlier evidence and full TEN-08/delivery obligations retain their scope.
+
+#### Selected bounded current-key transport
+
+Publish the current-key transport prerequisite in the allocation-owner guide:
+one exact private observation over two bounded authenticated SDK sends, with
+explicit cancellation and owned-child cleanup. Distinguish an object response,
+a strict NoSuchKey peer response and uncertainty; no observation establishes
+authoritative absence, provider qualification or allocation permission.
+The shared SDK child receives only the selected cancellation extension.
+Real MinIO/WitnessPeer and independent version observation are required for
+transport acceptance. No current-policy or completeness flag is enabled.
 
 <!-- /FEATURE: FEAT-034 -->
 

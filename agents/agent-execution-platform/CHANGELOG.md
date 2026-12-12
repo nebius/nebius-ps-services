@@ -2,6 +2,33 @@
 
 ## [Unreleased]
 
+- Integrate Human identity lease SQL/auth and revoke-all with ordinary M62 and
+  installation postconditions 12. Pass 153 distinct local installed cases across
+  154 executions and independently verify 136 fixture owners cleaned. Preserve
+  separate production, original issuer, denial/recovery and Run authority gates.
+
+- Select bounded inert gateway process/code/binding records and Markdown
+  source/ACL/capture records before runtime ownership and qualification.
+- Separate Case registration structural parsing from registrar-only validation
+  against actual protected original installer inputs.
+
+- Select original Case-worker registration custody and prepare strict inert
+  records plus schema definitions. Preserve the shared fingerprint registry;
+  registrar composition and numbered/native integration remain separate.
+
+- Select bounded current-key journal observation with explicit cancellation and
+  owned-child cleanup. Require real object-store verification and distinguish
+  peer NoSuchKey from authoritative absence; allocation remains unavailable.
+
+- Correct Human identity snapshot floor locking: read under the existing tenant
+  shared guard while preserving SELECT-only floor privileges. Revoke-all retains
+  its exclusive tenant guard; local signed-fixture SQL and both lock orders pass
+  the composed ordinary-installed qualification.
+
+- Define C5 recovery owner-custody snapshot bytes, closed original-evidence
+  mapping, complete Run cancellation correspondence and exact clock joins.
+  Preserve source-preparation versus actual locked-owner/runtime qualification.
+
 - Require explicit schema bytes for C5 fence acquisition, revocation and snapshot
   APIs, matching the accepted codecs. Permit isolated store/schema/test source
   preparation; keep numeric migration, ordinary database acceptance and runtime
@@ -12,9 +39,9 @@
 - Allocate HumanIdentityLease migration 62 and installation postconditions 12
   against the accepted M61 predecessor. Freeze the four private SQL operation
   names and existing original-owner contracts; permit isolated implementation
-  alongside root-owned shared registry preparation. Combined ordinary migration,
-  signed OIDC/revocation and catalog acceptance remain required. The executable
-  inventory is unchanged until complete integration; no SQL/runtime claim follows.
+  alongside root-owned shared registry preparation. The composed ordinary
+  migration, signed-fixture OIDC/revocation and catalog checks now pass; external
+  issuer and production qualification remain separate.
 
 - Implement the private original-owned allocation-purpose and application-only
   inventory across 23 fixed tables. Pass 501 focused unit tests and independent

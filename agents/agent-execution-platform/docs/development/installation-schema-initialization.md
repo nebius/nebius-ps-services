@@ -50,10 +50,10 @@ partial, different or restored state remains unresolved for separately selected
 recovery. A local success receipt is never accepted as authority.
 
 The create transaction checks the migration role and database owner, takes the
-foundation migration advisory lock, requires schema absence, and runs all 59
+foundation migration advisory lock, requires schema absence, and runs all 62
 canonical application migrations. It writes the exact version/checksum pairs
 and singleton provenance in the same transaction. Fresh schema postconditions
-version 9 grant the runtime role SELECT only on ledger `version`, checksum
+version 12 grant the runtime role SELECT only on ledger `version`, checksum
 `version`/`checksum`, schema-origin `singleton`/`origin`, and platform
 `original_installation` and `mutation_seal`. Existing authentication column grants
 remain unchanged. The nullable seal and exact source-mutation guards enforce the

@@ -104,8 +104,8 @@ def test_exact_complete_package_join_and_deterministic_sidecar():
         "sha256": hashlib.sha256(raw).hexdigest(),
     }
     assert [row["path"] for row in manifest["files"]] == sorted(package_files())
-    assert len(manifest["units"]) == 61
-    assert manifest["postconditions_version"] == 11
+    assert len(manifest["units"]) == 62
+    assert manifest["postconditions_version"] == 12
     assert (
         dict(validate_migration_artifact(first, raw, "wheel:aep-python").files) == package_files()
     )
@@ -228,3 +228,18 @@ def test_missing_closure_and_unsupported_metadata(fault):
         raw = wheel(contents, extra=[(info, b"unrecorded")])
     with pytest.raises(ValueError):
         produce_migration_artifact(raw, "wheel:aep-python")
+
+
+def test_human_m62_checksum_binds_exact_single_source_without_rewriting_predecessors():
+    contents = package_files()
+    first = strict_json(produce_migration_artifact(wheel(contents), "wheel:aep-python"))
+    path = "ai_support/db/human_leases_migration.py"
+    assert first["target_version"] == 62 and first["postconditions_version"] == 12
+    assert first["units"][-1]["source_paths"] == [path]
+    changed = {**contents, path: contents[path] + b"\n# changed source witness\n"}
+    second = strict_json(produce_migration_artifact(wheel(changed), "wheel:aep-python"))
+    assert first["units"][:-1] == second["units"][:-1]
+    assert first["units"][-1]["checksum"] != second["units"][-1]["checksum"]
+    del contents[path]
+    with pytest.raises(ValueError, match="^migration_wheel_closure$"):
+        produce_migration_artifact(wheel(contents), "wheel:aep-python")
