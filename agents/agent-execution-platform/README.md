@@ -121,9 +121,13 @@ Migration 61/postconditions 11 is implemented and reviewed. Its affected schema
 selection passes 809 offline tests; separate native trials pass three migration,
 124 schema and seven original-custody cases. Genuine remote-owner fences and
 positive allocation remain open.
-The guide also specifies later byte, row and canonical-output closure and a
-bounded current-key transport prerequisite with cancellation. A strict peer
-NoSuchKey response does not establish authoritative absence or allocation rights.
+The bounded current-key transport now passes 11 distinct ordinary-installed
+MinIO/WitnessPeer cases and 336 offline controls, with independent version/readback
+and cleanup verification. Exact CA bytes load before SDK connections while normal
+certificate and hostname checks remain enforced. A strict peer NoSuchKey response
+does not establish authoritative absence or allocation rights. Provider and full
+recovery qualification remain separate; the guide also retains later byte, row
+and canonical-output closure.
 
 The private [current native review compiler](docs/development/current-native-review.md)
 combines that retained desired configuration with exact project draft revisions.

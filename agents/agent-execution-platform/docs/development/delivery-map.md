@@ -7,13 +7,13 @@ The [recovered projection](../planning/recovered-program.json) retains original 
 
 ## Coverage and proof boundaries
 
-- Documents: **655**, with **747,133** frozen structural units.
+- Documents: **655**, with **747,140** frozen structural units.
 - Derived documents bound by the enclosing validation result: **3**.
 - Original slices: **190**; recovered definitions: **180**; unavailable definitions: **10**.
 - Component evidence: **84** native contributions plus **1** separately unallocated delivered commit.
 - New full-slice acceptance credit from this map: **0**. Current product acceptance is **not reverified**.
 - Open accounting and qualification gaps: **109**; see their owners and actions below.
-- Reviewed structural routing: **190** documents / **127,237** units; **11** explicitly unresolved routes.
+- Reviewed structural routing: **190** documents / **127,240** units; **11** explicitly unresolved routes.
 
 The inherited 12/190 checkpoint is historical and not freshly reverified. The recovered migration has ten whole-slice records; later SLICE-006/021 context must not be fabricated from task admissions.
 
@@ -908,7 +908,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/task-permissions.json](../contracts/task-permissions.json) | current | mapped-at-unit-scope | 56 |
 | [contracts/tenancy.json](../contracts/tenancy.json) | current | mapped-at-unit-scope | 97 |
 | [contracts/ui/README.md](../contracts/ui/README.md) | historical | historical | 61 |
-| [design.md](../design.md) | mixed | mapped-at-document-scope | 3492 |
+| [design.md](../design.md) | mixed | mapped-at-document-scope | 3496 |
 | [development/admission-predicates.md](../development/admission-predicates.md) | mixed | mapped-at-document-scope | 40 |
 | [development/agent-authoring-options.md](../development/agent-authoring-options.md) | mixed | mapped-at-unit-scope | 22 |
 | [development/agent-configuration.md](../development/agent-configuration.md) | mixed | mapped-at-document-scope | 17 |
@@ -920,7 +920,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/artifact-destination-drafts.md](../development/artifact-destination-drafts.md) | mixed | mapped-at-unit-scope | 18 |
 | [development/authoring-contracts.md](../development/authoring-contracts.md) | mixed | mapped-at-document-scope | 7 |
 | [development/browser-session-idle.md](../development/browser-session-idle.md) | mixed | mapped-at-document-scope | 11 |
-| [development/budget-allocation-owner.md](../development/budget-allocation-owner.md) | current | mapped-at-unit-scope | 247 |
+| [development/budget-allocation-owner.md](../development/budget-allocation-owner.md) | current | mapped-at-unit-scope | 250 |
 | [development/budget-conservation.md](../development/budget-conservation.md) | mixed | mapped-at-unit-scope | 13 |
 | [development/case-application.md](../development/case-application.md) | mixed | mapped-at-document-scope | 26 |
 | [development/case-audiences.md](../development/case-audiences.md) | mixed | mapped-at-unit-scope | 14 |

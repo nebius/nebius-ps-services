@@ -17887,7 +17887,7 @@ The deadline uses [Python asyncio.timeout](https://docs.python.org/3.12/library/
 <!-- /FEATURE: FEAT-033 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-034 reqs=REQ-034 status=ready delivery=unassessed priority=P0 version=16 -->
+<!-- FEATURE: FEAT-034 reqs=REQ-034 status=ready delivery=unassessed priority=P0 version=17 -->
 ### FEAT-034: Tenants, projects and execution isolation
 
 #### Requirements Covered
@@ -18348,6 +18348,29 @@ authoritative absence, provider qualification or allocation permission.
 The shared SDK child receives only the selected cancellation extension.
 Real MinIO/WitnessPeer and independent version observation are required for
 transport acceptance. No current-policy or completeness flag is enabled.
+
+#### Current-key transport delivery evidence
+
+The bounded current-key transport is implemented and qualified locally through
+ordinary app/deployment wheels in a new locked environment. The genuine installed
+positive gate and all 11 distinct MinIO/WitnessPeer cases pass, together with
+336 offline controls. The positive case observes an empty versioned key, performs
+the product conditional put and checks current bytes/version/ETag against an
+independent exact-version read and unchanged observation history. Fault cases
+cover authentication, CA/hostname, missing bucket, suspended versioning, a current
+delete marker, lost reply, deadline and cancellation. Independent cleanup confirms
+the two fixture owners, 16 SDK children and 12 proxy lifecycles are absent.
+
+Verified CA bytes populate the pinned SDK's empty SSL context before any pool or
+send. Descriptor reads do not advance the shared offset; certificate and hostname
+verification remain required. Alternative CA paths, default roots and hostname
+overrides refuse. Earlier failed installed and intervened diagnostic trials remain
+preserved separately. This qualifies the local installed transport only; provider
+qualification, authoritative absence, allocation permission, complete recovery
+and runtime feature enablement remain unproven.
+
+Full FEAT-034 delivery remains unassessed; this bounded prerequisite does not
+close its separate current-authority and provider obligations.
 
 <!-- /FEATURE: FEAT-034 -->
 

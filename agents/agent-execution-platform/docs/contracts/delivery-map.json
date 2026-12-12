@@ -18508,7 +18508,7 @@
         "source": "docs/design.md"
       },
       "FEAT-033": {
-        "definition_sha256": "086b2db16736ae2db7ea6372e3fb499222ab3e2525acfa231080e43323e676ab",
+        "definition_sha256": "af690752d20054700f5443e0f54aa76eb507334aaf0d6596f130a57a45714c0f",
         "first_packages": [],
         "locator": "#feat-033-task-permissions-and-sandboxing",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18516,7 +18516,7 @@
         "source": "docs/design.md"
       },
       "FEAT-034": {
-        "definition_sha256": "1a9d53f7b3c3b58b9b03f67f6c749dc2074c555a6a03b16ae3f63d7ea09491a2",
+        "definition_sha256": "fb1b7844d95e5b15c745618e37cc0c8c1d8680faf26b9685a3363d3b74bd7219",
         "first_packages": [],
         "locator": "#feat-034-tenants-projects-and-execution-isolation",
         "original_definition_relation": "no-retained-direct-definition",
@@ -118537,7 +118537,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "7264c8958c159cfe793b23f897a8a039bf8d56cc7809b75991564600e24a7a90",
+      "sha256": "986e4a71e5f2515645eb2a084038f022376df8fe7578769719d0ed3e3c1ef0df",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118549,8 +118549,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3492,
-      "unit_manifest_sha256": "e6b3bb3b672508a47044d90a9866bb4e32f05901ae854f0bc138b8b40792f8c0"
+      "unit_count": 3496,
+      "unit_manifest_sha256": "119825b1b3cd6989dbd11114da858939fd482ddac6312dc15f69b2efe6e6eee3"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -118911,10 +118911,10 @@
       ],
       "role": "source-contract-and-implementation-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "48a14d2cd2631ae8e68166618e67f1e7e0c3bfbb2b7c530427ed1f8ca16d296c",
+      "sha256": "cdd7a5f6fbe637baa7fc6b92199626d07a95096f5820ce86267e76a64e19298a",
       "slices": [],
-      "unit_count": 247,
-      "unit_manifest_sha256": "73423bd874452ccfe7e0b92692bfce2b0bf93c759e0523347f5f52948548221e"
+      "unit_count": 250,
+      "unit_manifest_sha256": "b14760623487e0577155fc04abe7ff2df99e862041e778199ec6ce9e608ca1b4"
     },
     "docs/development/budget-conservation.md": {
       "authority": "mixed",
@@ -123945,7 +123945,7 @@
       "requirements": 46
     },
     "documents": 655,
-    "frozen_structural_units": 747133,
+    "frozen_structural_units": 747140,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -123986,7 +123986,7 @@
       "system-architecture": 1
     },
     "unit_routed_documents": 190,
-    "unit_routed_structural_units": 127237,
+    "unit_routed_structural_units": 127240,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -362002,6 +362002,27 @@
             "W-01",
             "W-02"
           ],
+          "rationale": "Scoped ordinary-installed local transport verification and independent cleanup; prior failed and diagnostic evidence preserved, with provider and current authority obligations still open.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#local-installed-transport-evidence/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
           "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
           "requirements": [
             "REQ-017",
@@ -362136,7 +362157,7 @@
           "selector": "#separate-canonical-accounting-observation-closure/"
         }
       ],
-      "source_sha256": "48a14d2cd2631ae8e68166618e67f1e7e0c3bfbb2b7c530427ed1f8ca16d296c"
+      "source_sha256": "cdd7a5f6fbe637baa7fc6b92199626d07a95096f5820ce86267e76a64e19298a"
     },
     "docs/development/budget-conservation.md": {
       "routes": [

@@ -16,9 +16,12 @@
   records plus schema definitions. Preserve the shared fingerprint registry;
   registrar composition and numbered/native integration remain separate.
 
-- Select bounded current-key journal observation with explicit cancellation and
-  owned-child cleanup. Require real object-store verification and distinguish
-  peer NoSuchKey from authoritative absence; allocation remains unavailable.
+- Implement bounded current-key journal observation, cancellation and owned-child
+  cleanup. Load exact CA bytes without consuming the shared descriptor offset;
+  preserve certificate and hostname checks. Pass 11 ordinary-installed local
+  MinIO/WitnessPeer cases and 336 offline controls, with independent readback and
+  cleanup. Preserve earlier failed/diagnostic evidence; allocation and provider
+  qualification remain unavailable.
 
 - Correct Human identity snapshot floor locking: read under the existing tenant
   shared guard while preserving SELECT-only floor privileges. Revoke-all retains

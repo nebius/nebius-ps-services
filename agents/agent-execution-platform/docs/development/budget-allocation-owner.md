@@ -517,7 +517,7 @@ replay at exhaustion remains inert and terminal cleanup consumes prior reserve.
 
 ## Bounded current-key transport prerequisite
 
-The selected private transport preparation adds
+The implemented private transport provides
 `JournalStorage.current_key(object_key, expires, *, cancel_event)` using the
 existing retained `ObjectStoreBinding`, credentials, exact anonymous CA descriptor
 and owned SDK child. It requires an exact `threading.Event`; no caller-provided
@@ -585,6 +585,26 @@ exact owned-child cleanup. Protocol doubles cover malformed-parser boundaries
 only. Record original failures and source versus actual service evidence separately.
 Provider qualification, namespace birth, continuous deletion exclusion, positive
 allocation and runtime completeness remain their separate unfinished owners.
+
+### Local installed transport evidence
+
+The bounded current-key transport is implemented and qualified locally through
+ordinary app/deployment wheels in a new locked environment. The genuine installed
+positive gate and all 11 distinct MinIO/WitnessPeer cases pass, together with
+336 offline controls. The positive case observes an empty versioned key, performs
+the product conditional put and checks current bytes/version/ETag against an
+independent exact-version read and unchanged observation history. Fault cases
+cover authentication, CA/hostname, missing bucket, suspended versioning, a current
+delete marker, lost reply, deadline and cancellation. Independent cleanup confirms
+the two fixture owners, 16 SDK children and 12 proxy lifecycles are absent.
+
+Verified CA bytes populate the pinned SDK's empty SSL context before any pool or
+send. Descriptor reads do not advance the shared offset; certificate and hostname
+verification remain required. Alternative CA paths, default roots and hostname
+overrides refuse. Earlier failed installed and intervened diagnostic trials remain
+preserved separately. This qualifies the local installed transport only; provider
+qualification, authoritative absence, allocation permission, complete recovery
+and runtime feature enablement remain unproven.
 
 ## Later positive composition and unfinished scope
 
