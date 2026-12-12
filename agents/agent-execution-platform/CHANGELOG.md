@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Add private current artifact-destination review correspondence with exact signed
+  declaration/native joins, bounded original-database reads and current lifecycle
+  fences. Preserve management/public-read separation and return unqualified
+  metadata without provider access or publication effects.
+
 - Compare a current repository binding and its transport and optional provider
   roles with one signed imported review on the original database. Bind exact
   repository and native revisions, acquire resource locks in stable order, and

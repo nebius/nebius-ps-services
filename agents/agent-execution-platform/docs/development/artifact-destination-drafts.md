@@ -80,6 +80,13 @@ Revision advancement or connection disconnection does not rewrite an earlier
 review. That review proves historical approval, not current applicability or
 publication authority. No separate compiler or approval service is introduced.
 
+The separate private [current correspondence observer](artifact-destination-review-correspondence.md)
+joins an exact current destination revision and enabled native profile/reservation
+to that protected review and current import on the original database. It uses
+current management admission; public list/get still independently require
+`project.artifacts.read`. Its bounded unqualified result changes no draft, evidence
+or provider state and does not replace publication qualification.
+
 ## Verification boundary
 
 Tests exercise all four artifact kinds, closed commands, current permissions,

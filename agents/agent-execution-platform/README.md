@@ -606,6 +606,12 @@ adds explicit OCI, Helm and release-asset destination intent with immutable
 connection-derived environment and three null evidence references. Its exact
 five-field configuration joins the same historical review workflow. Application
 M59 and fresh-schema postconditions 9 protect storage; publishing remains unavailable.
+The private [current artifact review observer](docs/development/artifact-destination-review-correspondence.md)
+joins an exact destination revision, enabled native profile and reserved connection
+to current imported configuration and protected signed review on the original
+database. It preserves separate management and public-read permissions and returns
+bounded, unqualified metadata. Integrated source/installed verification is pending;
+the observation grants no provider or publication authority.
 The [native draft disablement owner](docs/development/native-profile-disablement.md)
 adds reviewed disablement of a saved never-active draft, a durable SQL fence,
 bound operation status and exact retry. It preserves configuration and connection

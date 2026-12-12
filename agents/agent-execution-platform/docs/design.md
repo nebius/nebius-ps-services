@@ -3065,7 +3065,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-011 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=31 -->
+<!-- FEATURE: FEAT-012 reqs=REQ-012 status=ready delivery=unassessed priority=P0 version=32 -->
 ### FEAT-012: Git repositories, builds, and artifact publication
 
 #### Requirements Covered
@@ -4294,6 +4294,148 @@ status. This establishes only local repository-review correspondence; hosted
 provider access, enrollment, credential custody, ownership verification, lifecycle
 authority, future currentness, public API/UI, runtime execution, full GRA-01 and
 original-slice acceptance remain open.
+
+#### Current artifact-destination review correspondence prerequisite
+
+Add one private original-owned observation joining an inert artifact destination,
+its current enabled native-profile revision and reserved connection to the same
+current desired import and protected signed project review. This is an additive
+prerequisite, not artifact qualification, publication or complete feature delivery.
+Existing public draft routes and historical review retain their behavior.
+
+The fixed owner method is `observe_current_artifact_destination_review`, accepting
+the genuine Domain/Request, tenant and application-project IDs, destination ID,
+complete `raw_artifact_destination_create`, integration-profile ID,
+`raw_native_profile_create` and `raw_connection_enrollment`. Derive the sole
+connection ID from the destination Create. No caller database connection,
+admission callback, detached result or environment override is accepted.
+
+Reuse bounded current management admission with content visibility, no activity
+refresh, and both `project.integrations.manage` and `project.credentials.manage`.
+This exact-input private observer does not additionally require
+`project.artifacts.read`; public destination list/get independently retain that
+read permission. Management does not imply public-read or publication authority.
+Recheck session, principal, scope and grants after waits and at the existing
+transaction/custody boundaries. A reader-only role cannot invoke this observer.
+
+Preserve the five closed Create fields: `connection_id`,
+`repository_resource_id`, `artifact_kind`, `visibility`, `conflict_control`.
+The four-kind mapping is `oci_image` and `oci_chart` to `oci_registry`,
+`helm_chart` to `helm_repository`, and `release_asset` to `provider_api`.
+Validate complete canonical bytes, schema, scalar bounds and this mapping before
+database locks. No defaults, coercion, new client fields or schema mirror changes
+are introduced. The provider repository/namespace ID remains distinct from the
+native destination-binding and configuration-repository identities; do not join
+a RepositoryBinding or require arbitrary definition IDs to equal resource IDs.
+
+The pure `_artifact_destination_review_commands` parser takes the three raw
+commands plus keyword schema and returns exactly the parsed artifact configuration
+and enrollment command. It reuses the accepted native command parser without I/O.
+The pure `_compare_current_artifact_destination_review` takes destination ID,
+exact `_ArtifactDestinationRevision`, raw artifact Create, a closed connection
+bundle and the existing original/import/review inputs. The bundle has exactly:
+
+```text
+raw_enrollment; raw_native_profile_create; integration_profile_id; connection_id;
+current_native_revision; raw_reservation_request; reservation_request_sha256;
+raw_reservation_record; identity_pins; raw_identity_record.
+```
+
+These are the ten native-input arguments to the existing
+`_compare_current_native_profile_review`, not its complete signature. Supply the
+same ten common inputs separately: raw_revision, raw_payload, raw_manifest,
+raw_registry, release_manifest_digest, retained, scope, head_revision,
+import_receipt_sha256 and schema. Call that pure comparator exactly once; reject
+extra/missing bundle keys and an already detached native observation. Reuse the
+accepted native/connection owners directly without a repository-observer helper
+dependency or a shared-framework refactor.
+
+Require exactly one matching signed artifact-destination declaration in the
+selected tenant/project/environment. Validate the strict stored projection and
+shared revision declaration against identity, positive safe revision, digest,
+all five configuration fields, stored environment, draft state and three null
+evidence references. Refuse duplicate/missing/substituted declarations, forged
+revision types, noncanonical or oversized inputs and invalid native joins.
+Preserve unrelated signed declarations and resource-kind identity separation.
+
+Use one original-owned transaction at inherited Read Committed isolation; refuse
+other isolation rather than silently changing it. Lock desired head for update,
+then destination head, native-profile head and reservation for share in that
+order. Recheck exact desired generation, imported originals and recovery lineage.
+Read immutable destination/native revisions under their held heads with SQL byte
+bounds before transfer. Add a local bounded reservation projection in the new
+artifact adapter, preserving the accepted seven-column scoped lock contract;
+the shared native reservation reader remains unchanged. Reject bound failures
+and any reservation configuration revision other than one. Retain all original
+ownership and authority checks after each read/wait.
+
+After relevant waits, use separate fresh statements for native disablement and
+connection disconnection. Read captured identity and protected review on the same
+original transaction. PostgreSQL 18 documents the necessary
+[row-lock conflicts](https://www.postgresql.org/docs/18/explicit-locking.html) and
+[fresh Read Committed statement snapshots](https://www.postgresql.org/docs/18/transaction-iso.html);
+these facts do not replace runtime race tests. Recheck after tenant-context exit,
+before outer commit and after successful outer exit. Require equivalent fresh
+bounded activity-free admission and final original-custody checks before return.
+Retain the existing joined worker, cancellation and cleanup owner; no observation
+remains continuously current after its locks release.
+
+Return `_CurrentArtifactDestinationReviewObservation`, frozen, slotted, redacted,
+nonserializable, bounded to 32 KiB canonical metadata and exposing a fresh document
+copy. Construction and replacement validate the complete nested shape and require
+literal `qualified_for_runtime=false`. Its closed top-level fields are:
+
+```text
+version=1; kind=current_artifact_destination_review_correspondence;
+scope; destination_id; destination_revision; destination_configuration_digest;
+artifact_kind; desired_generation; head_revision; import_receipt_sha256;
+configuration_digest; repository_binding_id; commit_sha; release_manifest_digest;
+review_evidence_id; evidence_artifact_id; review_metadata_sha256;
+connection; qualified_for_runtime=false.
+```
+
+Scope contains exactly tenant_id, application_project_id, deployment_id and
+environment_id. Connection contains exactly connection_id, generation,
+authorization_generation, integration_profile_id, native_profile_revision,
+native_configuration_digest, target, authentication_profile_id,
+destination_binding_id, reviewed_connection_id and reserved_identity_binding.
+Target contains exactly kind and definition_id. The reserved identity binding is
+null for the allowed anonymous case or exactly identity_id, generation and
+intent_digest; the reviewed connection ID is null or the exact selected ID.
+Enforce existing bounded identifier, digest and commit schemas and positive safe
+integers without bool/float coercion. Return no raw Create, repository-resource
+name, endpoint, credential, visibility/conflict-control content, provider response
+or signed payload. The artifact kind is inert correspondence metadata.
+
+Pure correspondence/shape failures use the fixed
+`ArtifactDestinationReviewBindingError("artifact_destination_review_binding")`,
+mapped by the existing owner to `ConfigurationDatabaseError` without raw values.
+Missing scoped records use existing 404 behavior after current admission;
+disablement/disconnection use 409 and missing management grants use 403. Preserve
+Domain scope hiding, PublicationError, cancellation, original-custody and cleanup
+failure boundaries rather than adding retry wrappers or new public HTTP errors.
+Change no persistent row, reservation, activity timestamp, audit/outbox or evidence.
+
+Prepare the pure contract, original-owner adapter and fixture/scenario source in
+three isolated lanes on identical accepted native inputs and this frozen contract.
+In-flight qualification inputs remain untouched. Later integration, acceptance,
+commit and promotion remain serial through their existing owners; reconcile all
+prepared changes with the then-current accepted base and preserve intervening
+design and proof evidence. Preparation is not integrated or runtime acceptance.
+
+Verify all four kinds, exact fields/declarations and nested result bounds;
+management-only observation versus public-read denial, reader-only and missing
+management denials; ordered locks, bounded SQL, current-authority loss after waits;
+both winner orders for destination/native changes, disablement/disconnection and
+desired advancement; original expiry and joined cancellation; unchanged complete
+durable/effect state and independent cleanup. Genuine original trials product-create
+drafts and reservations, compile, retain signed review, import and observe on the
+same database. Declare controlled role/signing/provider faults as fixtures and
+retain failed trials. Match collection-derived source/ordinary-installed cases,
+input and dependency pins, package bytes and independently observed cleanup.
+No tests of this new prerequisite are claimed here. No public route, migration,
+provider call, enrollment, source fetch, build, upload, qualification, activation
+or publication is added; full GRA-01/SLICE016 and REQ-012 remain open.
 
 <!-- /FEATURE: FEAT-012 -->
 

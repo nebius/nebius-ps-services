@@ -18252,7 +18252,7 @@
         "source": "docs/design.md"
       },
       "FEAT-011": {
-        "definition_sha256": "0d935307b0917cb33ee1d015e0ab501b9eca008047a46855e9f9abeaf446e44f",
+        "definition_sha256": "32e32ec98a60ee7b30520232e311f8058b5cbacdd9b3e8a436d52f4d6dd7ff77",
         "first_packages": [],
         "locator": "#feat-011-corporate-sso-administrator-guide",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18260,7 +18260,7 @@
         "source": "docs/design.md"
       },
       "FEAT-012": {
-        "definition_sha256": "4ab5e13e579edb10b4030f1228902bbc2927cf7722de3a71132fbeb6eff6d4a5",
+        "definition_sha256": "f67e7d0895b4daf6bae95d67d126bb912377f2539b253ca262223d4f1325e179",
         "first_packages": [],
         "locator": "#feat-012-git-repositories-builds-and-artifact-publication",
         "original_definition_relation": "no-retained-direct-definition",
@@ -118229,7 +118229,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "7e86f6b2e8188a0f6f4faf32553eae5c42c35c0eb4495ae823f015dabcad3800",
+      "sha256": "325b385b0ce098f19d27eb1a9fcbace3b0009f2ccc27b9db8d501e6f52042ecf",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118241,8 +118241,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3389,
-      "unit_manifest_sha256": "920bcd61d6b79ed75e2b3665a2e510b6c392c0e0c4b09892422dfd3c86762ca4"
+      "unit_count": 3406,
+      "unit_manifest_sha256": "1b712755e6a8192aac83aa30ea9a48a6992c919100d4d279c0fd358188009a73"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -118532,12 +118532,38 @@
       ],
       "role": "implementation-operations-evidence",
       "semantic_status": "mapped-at-unit-scope",
-      "sha256": "19be6a4372caadf6d927ae58a3a67cb52fd063863a420fee9b0b125be773149e",
+      "sha256": "a56e82ab68fed830ecbfe524f29211e9e74e4e680a214311601dc7d028729d5b",
       "slices": [
         "SLICE-016"
       ],
-      "unit_count": 18,
-      "unit_manifest_sha256": "71326c2b628927dc654496ad2232c9d054e2a1fc59a672ca4813857eb3b96029"
+      "unit_count": 19,
+      "unit_manifest_sha256": "cd2b48b32def5f6a88f03895a1ee9063ed058069a5263470535e19157d839eb7"
+    },
+    "docs/development/artifact-destination-review-correspondence.md": {
+      "authority": "mixed",
+      "binding": "frozen",
+      "criteria": [],
+      "features": [
+        "FEAT-012"
+      ],
+      "gaps": [
+        "unit-22c211ff3a5024b5"
+      ],
+      "packages": [
+        "W-01"
+      ],
+      "rationale": "Private current artifact correspondence and its required source/ordinary-installed qualification; integrated source is prepared, runtime qualification, provider authority, publication and full GRA-01/original-slice acceptance remain open.",
+      "requirements": [
+        "REQ-012"
+      ],
+      "role": "implementation-operations-evidence",
+      "semantic_status": "mapped-at-document-scope",
+      "sha256": "6f50104b236bf278176ae89be7a87da0e39f378ffdf8918c8fc985689529ff20",
+      "slices": [
+        "SLICE-016"
+      ],
+      "unit_count": 25,
+      "unit_manifest_sha256": "3a904295437f8d1ba23139b297454540ec7a95b20752e91599b9a9957433dec5"
     },
     "docs/development/authoring-contracts.md": {
       "authority": "mixed",
@@ -123536,8 +123562,8 @@
       "readiness": 23,
       "requirements": 46
     },
-    "documents": 651,
-    "frozen_structural_units": 738188,
+    "documents": 652,
+    "frozen_structural_units": 738231,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -123560,7 +123586,7 @@
       "historical-planning-projection": 1,
       "historical-preview-validation": 2,
       "historical-provenance-index": 1,
-      "implementation-operations-evidence": 157,
+      "implementation-operations-evidence": 158,
       "machine-contract": 22,
       "mixed-provider-profile": 1,
       "navigation": 2,
@@ -123576,7 +123602,7 @@
       "system-architecture": 1
     },
     "unit_routed_documents": 189,
-    "unit_routed_structural_units": 119690,
+    "unit_routed_structural_units": 119691,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -360135,6 +360161,26 @@
           "selector": "#historical-review/block-3"
         },
         {
+          "checks": [
+            "W-01-C-GRA"
+          ],
+          "criteria": [
+            "GRA-01"
+          ],
+          "disposition": "implementation-evidence",
+          "features": [
+            "FEAT-012"
+          ],
+          "gap": "unit-22c211ff3a5024b5",
+          "gates": [],
+          "packages": [],
+          "rationale": "Private current artifact correspondence joins original custody, current authority and exact signed declarations; integrated preparation is not source/ordinary-installed qualification, provider authority or full GRA-01/original-slice acceptance.",
+          "requirements": [
+            "REQ-012"
+          ],
+          "selector": "#historical-review/block-4"
+        },
+        {
           "checks": [],
           "criteria": [],
           "disposition": "navigation",
@@ -360191,7 +360237,7 @@
           "selector": "#verification-boundary/block-3"
         }
       ],
-      "source_sha256": "19be6a4372caadf6d927ae58a3a67cb52fd063863a420fee9b0b125be773149e"
+      "source_sha256": "a56e82ab68fed830ecbfe524f29211e9e74e4e680a214311601dc7d028729d5b"
     },
     "docs/development/budget-conservation.md": {
       "routes": [
