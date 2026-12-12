@@ -2,6 +2,42 @@
 
 ## [Unreleased]
 
+- Implement the HumanIdentityLease pure record module and six private factories
+  before numbered SQL integration. Preserve original canonical bytes, five inert
+  immutable native records and fixed-false snapshot qualification. Validate exact
+  native UTC forms, bounded original/custody bytes and the supplied snapshot
+  matrix; every factory input/content failure uses `invalid_argument`.
+  The local source run passes 300 tests (285 new plus 15 unchanged strict-JSON
+  controls), and independent static review finds no material issue. Byte/node
+  ceiling equality controls remain helper-only evidence. Registry integrity stays
+  with its existing owner; SQL/auth/revoke-all, current diagnostics, installed
+  qualification and runtime authority remain later original-owner work.
+
+- Select the bounded HumanIdentityLease original and SQL revocation owner:
+  verified OIDC callback publication, exact immutable records, database-derived
+  audit/outbox charges and a revoke-all floor bound to the original denial.
+  Preserve browser/Case behavior and explicit work reauthorization. Document
+  finite login availability limits and missing independent denial/recovery
+  authority. This is source preparation; implementation, migration allocation
+  and source/installed qualification remain pending.
+
+- Implement ten private Run owner records and two pure codecs with closed
+  original-byte envelopes, exact producer mappings, distinct hash domains and
+  retained-copy custody accounting. Reuse the accepted Human lease validator;
+  preserve four-control APIs and refusal of three producer/replay selectors.
+  Pass 377 new codec controls plus 1,910 existing selected tests, with independent
+  zero-finding review. Repair oversized decoder-selector hashing after a failing
+  negative control. Preserve all earlier evidence and distinguish helper-only
+  ceiling tests from the complete valid 1 MiB composite boundary. Actual HTTP
+  binding, SQL, installed-package and runtime qualification remain pending.
+
+- Implement four immutable private Run control records and two bounded canonical
+  byte codecs, with exact native types, intrinsic fence/resume matrices and
+  defensive encoder validation. Pass 1,610 new controls plus 15 unchanged
+  strict-JSON tests, lint/format/AST checks and independent source/test review.
+  Preserve initial warning/formatting evidence. These local pure checks supply
+  no SQL, installed-package, original admission or runtime qualification.
+
 - Compare a current repository binding and its transport and optional provider
   roles with one signed imported review on the original database. Bind exact
   repository and native revisions, acquire resource locks in stable order, and

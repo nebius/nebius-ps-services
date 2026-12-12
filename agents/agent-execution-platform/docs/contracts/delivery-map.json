@@ -18236,7 +18236,7 @@
         "source": "docs/design.md"
       },
       "FEAT-009": {
-        "definition_sha256": "1afc83afc5415df3be11e6b0de34b98dbd52476c627f054019e552125ca3c03d",
+        "definition_sha256": "5ae8af50f03df294c30f765320b9a257f326e35321e3e29836b3dcfcd1bc7b67",
         "first_packages": [],
         "locator": "#feat-009-cloud-workspaces-sustained-work-and-automations",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18244,7 +18244,7 @@
         "source": "docs/design.md"
       },
       "FEAT-010": {
-        "definition_sha256": "939dcd5ab1a8a649d388c6b77f37b12ecc38f9510310b299f00824fe5a9614b0",
+        "definition_sha256": "88f7ef0d67db0c7d3da885f6c18e5d5452933e6a388ec9f784cc9154c1af4594",
         "first_packages": [],
         "locator": "#feat-010-distributed-agent-runs",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18268,7 +18268,7 @@
         "source": "docs/design.md"
       },
       "FEAT-013": {
-        "definition_sha256": "05f0e80a18e8c1bbd17519667fc33f2147b49b1de4b4461839e515feb9055936",
+        "definition_sha256": "080a1be185c71a5aca6e7bb7ba27f8a0b8cb904545682e0704d7104d900d6b0d",
         "first_packages": [],
         "locator": "#feat-013-hosted-extensions",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18276,7 +18276,7 @@
         "source": "docs/design.md"
       },
       "FEAT-014": {
-        "definition_sha256": "d85b421ea007249e05374901699bfe9918cc2b1c6d7b829c8ad12454ae037f51",
+        "definition_sha256": "1bef81320d2f41e611d902e54a0f7ced9813792bf492b17d4fdf71609b06bef7",
         "first_packages": [],
         "locator": "#feat-014-human-access-and-federation",
         "original_definition_relation": "no-retained-direct-definition",
@@ -118229,7 +118229,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "7e86f6b2e8188a0f6f4faf32553eae5c42c35c0eb4495ae823f015dabcad3800",
+      "sha256": "c57adbf5b2f0d3f0f37a7f191a0f03ea20839c42fc343a2100b5d48bdbbd345a",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118241,8 +118241,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3389,
-      "unit_manifest_sha256": "920bcd61d6b79ed75e2b3665a2e510b6c392c0e0c4b09892422dfd3c86762ca4"
+      "unit_count": 3418,
+      "unit_manifest_sha256": "09ff4ba2f6591c582472cf2b3c71085ba0cb1976e027fd891ae5c23899afba1d"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -120188,6 +120188,31 @@
       "unit_count": 9,
       "unit_manifest_sha256": "f2822b74210a5331346a611f8a867a78ca362c9a86cf2d6c85ef83e5b756e936"
     },
+    "docs/development/human-identity-leases.md": {
+      "authority": "current",
+      "binding": "frozen",
+      "criteria": [],
+      "features": [
+        "FEAT-014"
+      ],
+      "gaps": [
+        "semantic-clause-review",
+        "runtime-requalification"
+      ],
+      "packages": [
+        "W-01"
+      ],
+      "rationale": "Selected HumanIdentityLease original and revocation owner contract, with six pure factories implemented and 300 local source tests plus independent static review. Original SQL/auth publication, migration, denial and current work consumers, installed/runtime qualification and whole-feature acceptance remain open.",
+      "requirements": [
+        "REQ-014"
+      ],
+      "role": "source-preparation-contract",
+      "semantic_status": "mapped-at-document-scope",
+      "sha256": "faa7fd4e19412a32fb4194ef70d2999fbe3e52f7b75060108c90f334de13c15d",
+      "slices": [],
+      "unit_count": 178,
+      "unit_manifest_sha256": "40f61974234b34c2d89a55b0fd9a2f029f26f5244a10219e6e98292bbb46a0f8"
+    },
     "docs/development/human-permission-catalog.md": {
       "authority": "mixed",
       "binding": "frozen",
@@ -122084,6 +122109,56 @@
       "unit_count": 19,
       "unit_manifest_sha256": "48e3e6cb2eb42b03ee30ba00950f2226be65418c37a99cdf89fdf8173eb3da3a"
     },
+    "docs/development/run-control-records.md": {
+      "authority": "current",
+      "binding": "frozen",
+      "criteria": [],
+      "features": [
+        "FEAT-010"
+      ],
+      "gaps": [
+        "semantic-clause-review",
+        "runtime-requalification"
+      ],
+      "packages": [
+        "W-04"
+      ],
+      "rationale": "Four private Run control records and two pure codecs implemented, with 1625 local source tests and independent static review. Original authority, SQL, installed-package, runtime qualification and whole-feature acceptance remain open.",
+      "requirements": [
+        "REQ-010"
+      ],
+      "role": "source-preparation-contract",
+      "semantic_status": "mapped-at-document-scope",
+      "sha256": "35323eb66149fdb71575813a19b2345c6f4d55c67ba9185699a98ce741a5316a",
+      "slices": [],
+      "unit_count": 57,
+      "unit_manifest_sha256": "243686f51c5f0d53a5b73fa8fbf00a9c9c2fea0420be42a7bccf0c73b84e0077"
+    },
+    "docs/development/run-owner-records.md": {
+      "authority": "current",
+      "binding": "frozen",
+      "criteria": [],
+      "features": [
+        "FEAT-010"
+      ],
+      "gaps": [
+        "semantic-clause-review",
+        "runtime-requalification"
+      ],
+      "packages": [
+        "W-04"
+      ],
+      "rationale": "Implemented and independently reviewed ten additional pure Run owner record codecs, preserving exact producer/byte/digest/charge contracts and three refused formats. Accepted Human parser dependency is reused. The combined source selection passes 377 codec controls plus 1910 existing tests; original authority, HTTP binding, SQL and installed/runtime qualification remain open.",
+      "requirements": [
+        "REQ-010"
+      ],
+      "role": "source-contract-and-implementation-evidence",
+      "semantic_status": "mapped-at-document-scope",
+      "sha256": "ea7a64edfcd1d018d28a103ca04b50affb81f87bbd1c75609ccd6025b035c30b",
+      "slices": [],
+      "unit_count": 146,
+      "unit_manifest_sha256": "fda88e38b9e7861e970b1f2449725e8f6f32d3b64d543e80edba289fc695a91d"
+    },
     "docs/development/runtime-content-templates.md": {
       "authority": "mixed",
       "binding": "frozen",
@@ -123536,8 +123611,8 @@
       "readiness": 23,
       "requirements": 46
     },
-    "documents": 651,
-    "frozen_structural_units": 738188,
+    "documents": 654,
+    "frozen_structural_units": 738598,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -123569,6 +123644,8 @@
       "schema-contract": 10,
       "skill-editor-metadata": 17,
       "skill-evaluation-specification": 34,
+      "source-contract-and-implementation-evidence": 1,
+      "source-preparation-contract": 2,
       "support-bundle-contract": 1,
       "support-instructions": 26,
       "support-role-catalog": 1,
