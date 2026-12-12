@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Allocate HumanIdentityLease migration 62 and installation postconditions 12
+  against the accepted M61 predecessor. Freeze the four private SQL operation
+  names and existing original-owner contracts; permit isolated implementation
+  alongside root-owned shared registry preparation. Combined ordinary migration,
+  signed OIDC/revocation and catalog acceptance remain required. The executable
+  inventory is unchanged until complete integration; no SQL/runtime claim follows.
+
 - Implement the private original-owned allocation-purpose and application-only
   inventory across 23 fixed tables. Pass 501 focused unit tests and independent
   review after repairing unassigned pool capacity, purpose-file replacement and

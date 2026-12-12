@@ -18348,7 +18348,7 @@
         "source": "docs/design.md"
       },
       "FEAT-013": {
-        "definition_sha256": "080a1be185c71a5aca6e7bb7ba27f8a0b8cb904545682e0704d7104d900d6b0d",
+        "definition_sha256": "c990c5696526c3d29292e787646aee15268f54014d5e7b05d8e416557511e9ea",
         "first_packages": [],
         "locator": "#feat-013-hosted-extensions",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18356,7 +18356,7 @@
         "source": "docs/design.md"
       },
       "FEAT-014": {
-        "definition_sha256": "1bef81320d2f41e611d902e54a0f7ced9813792bf492b17d4fdf71609b06bef7",
+        "definition_sha256": "5881d59a8badee866d8a2bb413fe0ba97a016e8567be88f3116d15ed93e9f816",
         "first_packages": [],
         "locator": "#feat-014-human-access-and-federation",
         "original_definition_relation": "no-retained-direct-definition",
@@ -118537,7 +118537,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "e46ace91937b5ae46038c1116e5d74bec3664389e5ae3f116ff29674612df39a",
+      "sha256": "e4df1a548bacc10f76dd003dc9623e9538471c5d216f1d790b2defb4afc34e76",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118550,7 +118550,7 @@
         "SLICE-179"
       ],
       "unit_count": 3477,
-      "unit_manifest_sha256": "f8efd175b094faef6044faf0150f44d39d1f009b2b4a9b0a90cf460391524473"
+      "unit_manifest_sha256": "6d18ce094af15502551f9bfb708b1ec5cf255a8598bc92d4184825afc9935136"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -120541,10 +120541,10 @@
       ],
       "role": "source-preparation-contract",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "faa7fd4e19412a32fb4194ef70d2999fbe3e52f7b75060108c90f334de13c15d",
+      "sha256": "d01adc3af0ed9e3d26440b3e1d3f77e1e973ddaeb9b088add4fe98a78515324c",
       "slices": [],
-      "unit_count": 178,
-      "unit_manifest_sha256": "40f61974234b34c2d89a55b0fd9a2f029f26f5244a10219e6e98292bbb46a0f8"
+      "unit_count": 181,
+      "unit_manifest_sha256": "7401fac017ce0601bbcfcf7c82fbbef4e55a80b8b485456a6c54807a11a60b0b"
     },
     "docs/development/human-permission-catalog.md": {
       "authority": "mixed",
@@ -123945,7 +123945,7 @@
       "requirements": 46
     },
     "documents": 655,
-    "frozen_structural_units": 747027,
+    "frozen_structural_units": 747030,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,

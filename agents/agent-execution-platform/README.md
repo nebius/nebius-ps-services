@@ -82,7 +82,9 @@ revocation facts. Its pure record module now implements six private factories,
 five inert immutable native records and unchanged public canonical lease bytes.
 The focused local run passed 300 tests (285 new plus 15 unchanged strict-JSON
 controls), with no material issue in independent static review. The original
-SQL/auth/revocation owner remains later integration work.
+SQL/auth/revocation owner remains later integration work. Its next contract
+selects migration 62/postconditions 12 after the accepted M61 predecessor;
+source preparation and shared registry integration have separate owners.
 The contract preserves browser/Case checks, separates ordinary logout from a
 finite work identity lease and binds explicit revoke-all to original denial
 evidence. Bounded retention can refuse new login establishment at capacity.

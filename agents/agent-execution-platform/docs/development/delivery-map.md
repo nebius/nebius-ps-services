@@ -7,7 +7,7 @@ The [recovered projection](../planning/recovered-program.json) retains original 
 
 ## Coverage and proof boundaries
 
-- Documents: **655**, with **747,027** frozen structural units.
+- Documents: **655**, with **747,030** frozen structural units.
 - Derived documents bound by the enclosing validation result: **3**.
 - Original slices: **190**; recovered definitions: **180**; unavailable definitions: **10**.
 - Component evidence: **84** native contributions plus **1** separately unallocated delivered commit.
@@ -983,7 +983,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/foundation-chart.md](../development/foundation-chart.md) | mixed | mapped-at-unit-scope | 12 |
 | [development/foundation.md](../development/foundation.md) | mixed | mapped-at-unit-scope | 34 |
 | [development/global-budget-content.md](../development/global-budget-content.md) | mixed | mapped-at-unit-scope | 9 |
-| [development/human-identity-leases.md](../development/human-identity-leases.md) | current | mapped-at-document-scope | 178 |
+| [development/human-identity-leases.md](../development/human-identity-leases.md) | current | mapped-at-document-scope | 181 |
 | [development/human-permission-catalog.md](../development/human-permission-catalog.md) | mixed | mapped-at-unit-scope | 13 |
 | [development/information-boundary-checker.md](../development/information-boundary-checker.md) | mixed | mapped-at-document-scope | 57 |
 | [development/installation-database-initialization.md](../development/installation-database-initialization.md) | mixed | mapped-at-unit-scope | 32 |

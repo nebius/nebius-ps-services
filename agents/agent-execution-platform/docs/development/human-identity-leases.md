@@ -805,10 +805,33 @@ separate selected joint lock order; none is installed here.
 
 ## Migration, verification and remaining gates
 
-Root allocates the exact next application migration and installation postcondition
-version after current integration. No number is allocated here. Preserve the
-current dispatcher/inventory and installation provenance path; register the exact
-new table/function/trigger/index/ACL closure together. Expected predicates come
+The accepted combined predecessor has application target 61 and installation
+postconditions 11. Allocate forward migration **62**, entrypoint
+`ai_support.db.human_leases_migration:migrate_human_leases`, with the sole migration
+source `ai_support/db/human_leases_migration.py`; allocate installation
+postconditions **12** for its complete catalog closure. These numbers select the
+next implementation contract; the executable inventory remains at 61/11 until
+the complete implementation is integrated and verified. No other contribution may
+consume 62. Preserve all earlier migration source and M61's exact policy checks.
+
+One isolated implementation lane owns the four private SQL operations, the
+numbered migration module, narrow actual callback/revocation wiring and their
+tests. Root owns the shared inventory, installation-schema verifier, migration
+artifact/source closure, origin validation and affected shared fixtures. Source
+preparation can proceed against this exact accepted predecessor and published
+contract while that shared integration is prepared. Native acceptance uses the
+complete combined ordinary migration path after serial integration; direct
+invocation of an unregistered migration is not evidence for that path. No
+sentinel, alternate dispatcher, permissive stub or readiness flag is introduced.
+
+The private Python operation names are `publish_created_oidc_session`,
+`read_browser_original`, `read_identity_snapshot` and `advance_user_lease_floor`,
+with the exact argument and result contracts above. The migration has signature
+`migrate_human_leases(connection, ledger: str, runtime: str) -> None` and uses the
+existing checked migration transaction without opening or committing one.
+
+Preserve the current dispatcher/inventory and installation provenance path;
+register the exact new table/function/trigger/index/ACL closure together. Expected predicates come
 from source, never a live database query. Verify predecessor tables/owners/forced
 RLS, closed M37 denial/audit/outbox history and event uniqueness before adding the
 partial index or installing new writes. Ambiguous/malformed history fails upgrade;
@@ -824,8 +847,9 @@ The later coherent SQL/auth unit owns human_leases.py,
 db/human_leases_migration.py, the narrow callback and revoke_sessions calls,
 and original database/OIDC tests. It imports the canonical record module rather
 than copying it. The journal API and domain.py are unchanged. Root retains exact
-current source, numbered registry/catalog/installation closure and serial
-publication/integration before that SQL work. This amendment creates no
+current source and the numbered registry/catalog/installation closure. Root
+publishes the contract before source preparation and completes serial integration
+before original-path acceptance. This amendment creates no
 alternate registry, sentinel migration or relaxed original-owner prerequisite.
 
 Required verification, when admitted:

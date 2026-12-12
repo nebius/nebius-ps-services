@@ -5506,7 +5506,7 @@ full-slice progress remains 12/190.
 <!-- /FEATURE: FEAT-013 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-014 reqs=REQ-014 status=ready delivery=unassessed priority=P0 version=18 -->
+<!-- FEATURE: FEAT-014 reqs=REQ-014 status=ready delivery=unassessed priority=P0 version=19 -->
 ### FEAT-014: Human access and federation
 
 #### Requirements Covered
@@ -5911,8 +5911,12 @@ consume issuance quota. There is no automatic eviction, quota increase or expiry
 extension. These finite preparation limits constrain login availability and
 are not production sizing qualification.
 
-Original SQL/auth implementation, exact numbered migration/installation closure,
-canonical-source acceptance and installed tests remain pending. The pure record
+Allocate migration 62 and installation postconditions 12 after the accepted M61
+composition, using the exact entrypoint and source closure in the identity guide.
+Prepare the SQL/auth unit in an isolated lane; root owns shared registry/catalog
+integration. This allocation does not change the executable inventory or qualify
+the unimplemented owner. Original SQL/auth implementation, combined numbered
+migration/installation closure, source acceptance and installed tests remain pending. The pure record
 implementation and local evidence below do not supply those owners. Independent
 tenant denial sequencing, complete-tail recovery/quarantine and the actual
 authenticated work consumer remain separate missing owners. Preserve all earlier
@@ -5955,7 +5959,8 @@ fixture is credited as SQL, OIDC issuance or current-authority proof.
 
 The four SQL APIs, actual OIDC callback/revoke-all wiring, numbered
 migration/registry/catalog closure and original database validation remain
-later serial work. Preserve existing public schemas, current browser/Case
+unfinished. Isolated source preparation may overlap root-owned shared integration;
+acceptance of the combined ordinary migration path remains serial. Preserve existing public schemas, current browser/Case
 semantics and all independent denial/recovery/Run gates. This pure source evidence
 does not complete those gates or qualify installed behavior or runtime authority;
 FEAT-014 remains ready with full delivery unassessed.
