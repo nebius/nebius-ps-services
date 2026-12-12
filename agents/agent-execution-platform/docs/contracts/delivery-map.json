@@ -18268,7 +18268,7 @@
         "source": "docs/design.md"
       },
       "FEAT-003": {
-        "definition_sha256": "9bdf2467121a7f32cd8bfd6564723efbacb54173ebc59b17a53db52f067cd52e",
+        "definition_sha256": "065a774b6760c17ec0fcb293259dcbbe8450c5eca91ab3794c388d86d5a3ae71",
         "first_packages": [],
         "locator": "#feat-003-agent-feature-and-context-engineering-roadmap",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18276,7 +18276,7 @@
         "source": "docs/design.md"
       },
       "FEAT-004": {
-        "definition_sha256": "48903c3ae80bec87eef41a00ea359eff1085356107c62ea124d7da5b6e048640",
+        "definition_sha256": "14f351b4d68cb92152d4a9a474317668509d83b2f4d688cfd8c201640661d3a8",
         "first_packages": [],
         "locator": "#feat-004-agent-resource-management-and-self-monitoring",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18348,7 +18348,7 @@
         "source": "docs/design.md"
       },
       "FEAT-013": {
-        "definition_sha256": "c990c5696526c3d29292e787646aee15268f54014d5e7b05d8e416557511e9ea",
+        "definition_sha256": "cca2fd64ebb71bea4e07c35d67545306be2e3adf63c9c24aef46c612489985b9",
         "first_packages": [],
         "locator": "#feat-013-hosted-extensions",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18356,7 +18356,7 @@
         "source": "docs/design.md"
       },
       "FEAT-014": {
-        "definition_sha256": "5881d59a8badee866d8a2bb413fe0ba97a016e8567be88f3116d15ed93e9f816",
+        "definition_sha256": "eb45f4441dbefda06f4912011f75bd4433d14da9b1d7cbe1e610d68214f7469b",
         "first_packages": [],
         "locator": "#feat-014-human-access-and-federation",
         "original_definition_relation": "no-retained-direct-definition",
@@ -99362,10 +99362,10 @@
       ],
       "role": "behavior-contract",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "65836f67d9d60a1c6e802fdffa36f23430c4ff06630b8756c2a12c9deb98b6e3",
+      "sha256": "5f486566e6235386de41371abd1cf2ad4399021a2817bfcfc990a75cc7985424",
       "slices": [],
-      "unit_count": 443,
-      "unit_manifest_sha256": "eaaa18e9e40b7d84836459fd1538c9c459ca5acdb76ef84cdc7e1261bb35ec16"
+      "unit_count": 445,
+      "unit_manifest_sha256": "484773cd757a0a3606da0fca8e8df11e83840228950b6e76fd02a7941091cfd8"
     },
     "docs/contracts/behavior/asa-aep-api-boundary.md": {
       "authority": "current",
@@ -118537,7 +118537,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "e4df1a548bacc10f76dd003dc9623e9538471c5d216f1d790b2defb4afc34e76",
+      "sha256": "05f566819b9b833f373ecc5e1d122d7ceb78f057fcfa60f270549c6b3c351718",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118549,8 +118549,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3477,
-      "unit_manifest_sha256": "6d18ce094af15502551f9bfb708b1ec5cf255a8598bc92d4184825afc9935136"
+      "unit_count": 3479,
+      "unit_manifest_sha256": "84e8749a301762c6148475bcf88c7479953c2f1ab36514cd996279d3f65a7e73"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -120541,10 +120541,10 @@
       ],
       "role": "source-preparation-contract",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "d01adc3af0ed9e3d26440b3e1d3f77e1e973ddaeb9b088add4fe98a78515324c",
+      "sha256": "c3fbacdcc5614f4f4fb4365420c2f754b023ff42d37657e00a2d36fc6c02b68e",
       "slices": [],
-      "unit_count": 181,
-      "unit_manifest_sha256": "7401fac017ce0601bbcfcf7c82fbbef4e55a80b8b485456a6c54807a11a60b0b"
+      "unit_count": 182,
+      "unit_manifest_sha256": "ad741ffc275d07bf20c76b18694df77a10a130a0d10cd7df56e24194513a0a60"
     },
     "docs/development/human-permission-catalog.md": {
       "authority": "mixed",
@@ -123945,7 +123945,7 @@
       "requirements": 46
     },
     "documents": 655,
-    "frozen_structural_units": 747030,
+    "frozen_structural_units": 747035,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,

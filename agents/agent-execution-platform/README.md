@@ -56,7 +56,9 @@ physical qualification and original deadline translation remain separate owners.
 The selected [durable resource custody contract](docs/contracts/behavior/agent-resource-management.md#c-20-retained-state-cas-and-stop-deadlines)
 defines twelve private records, five original-byte envelopes, seven transaction
 APIs and ten tables with owner-only scope, common locks and finite closure
-reserves. The implemented pure record/request codecs preserve all 34 original
+reserves. Store APIs require explicit original schema bytes; isolated store/schema
+source preparation precedes the separate numbered-migration/native acceptance.
+The implemented pure record/request codecs preserve all 34 original
 dataclass value types and unchanged public receipt bytes through ByteRecord.
 Their focused run passes 243 tests: 228 codec cases plus 15 existing strict-JSON
 cases, including real original-owner pure interoperability. ContractRegistry

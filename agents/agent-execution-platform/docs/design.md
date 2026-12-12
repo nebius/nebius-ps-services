@@ -860,7 +860,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-003 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-004 reqs=REQ-004 status=ready delivery=unassessed priority=P0 version=20 -->
+<!-- FEATURE: FEAT-004 reqs=REQ-004 status=ready delivery=unassessed priority=P0 version=21 -->
 ### FEAT-004: Agent resource management and self-monitoring
 
 #### Requirements Covered
@@ -1521,6 +1521,13 @@ REQ-004, RM-01–RM-12, W-04 and full-feature delivery remain unaccepted;
 FEAT-004 stays ready with delivery unassessed.
 
 #### Selected durable resource custody contract — C5
+
+Every store participant now takes required original `schema_bytes`, including
+fence acquisition, revocation and snapshot reads. Select isolated store/schema/
+test source preparation on the published interfaces while root owns the numbered
+migration and shared catalog path. M62 is allocated to HumanIdentityLease; C5's
+number waits for its actual integrated predecessor. Preparation cannot supply
+ordinary-path SQL acceptance or current authority.
 
 The [C-20 retained-state contract](contracts/behavior/agent-resource-management.md#c-20-retained-state-cas-and-stop-deadlines)
 now selects complete owner-only storage preparation: twelve exact private records,
@@ -5506,7 +5513,7 @@ full-slice progress remains 12/190.
 <!-- /FEATURE: FEAT-013 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-014 reqs=REQ-014 status=ready delivery=unassessed priority=P0 version=19 -->
+<!-- FEATURE: FEAT-014 reqs=REQ-014 status=ready delivery=unassessed priority=P0 version=20 -->
 ### FEAT-014: Human access and federation
 
 #### Requirements Covered
@@ -5922,6 +5929,12 @@ tenant denial sequencing, complete-tail recovery/quarantine and the actual
 authenticated work consumer remain separate missing owners. Preserve all earlier
 FEAT-014 implementation evidence; no installed or runtime credit is added by the
 pure record contribution. FEAT-014 remains ready with full delivery unassessed.
+
+M62 complete-history preflight reuses the existing M37 transaction-only pattern:
+exclusive locks and checked original owner, temporarily NO FORCE for complete
+history reads, restored FORCE and revalidation before publication. Preserve every
+historical row/policy/ACL; failures require rollback. No runtime bypass is added.
+The guide requires hidden-tenant corruption and rollback/isolation controls.
 
 #### Pure record module sequencing — 2026-12-12
 

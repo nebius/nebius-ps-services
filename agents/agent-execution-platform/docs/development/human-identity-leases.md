@@ -838,6 +838,21 @@ partial index or installing new writes. Ambiguous/malformed history fails upgrad
 do not rewrite it. No public schema, protocol evidence, data-model ownership or
 generated delivery map is changed by this selected preparation document.
 
+For complete M37 history preflight, reuse its existing checked migration-only
+pattern: take ACCESS EXCLUSIVE locks on tenant_access_audit,
+tenant_access_outbox and tenant_access_denials in the existing fixed order;
+verify exact owner, ENABLE RLS and FORCE RLS before temporarily applying NO FORCE
+inside this same transaction. Read the complete history, without modifying any
+historical row, policy or ACL. Restore FORCE on all three tables and reverify it
+before returning or publishing M62. Propagate failure for caller rollback;
+never catch an error and commit a partially relaxed state. Test malformed hidden
+tenant history and rollback after the temporary transition, including unchanged
+final FORCE/ACL and original bytes. This grants no runtime bypass or new role.
+PostgreSQL's [owner RLS rules](https://www.postgresql.org/docs/18/ddl-rowsecurity.html)
+and [exclusive lock rules](https://www.postgresql.org/docs/18/explicit-locking.html)
+explain this transactional observation boundary; native rollback/isolation proof
+remains required.
+
 The selected pure record unit owns human_lease_records.py and
 tests/unit/test_human_identity_lease_records.py under the boundary above.
 Canonical publication, exact original source/schema freeze and normal

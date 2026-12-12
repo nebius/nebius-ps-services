@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Require explicit schema bytes for C5 fence acquisition, revocation and snapshot
+  APIs, matching the accepted codecs. Permit isolated store/schema/test source
+  preparation; keep numeric migration, ordinary database acceptance and runtime
+  authority separate. HumanIdentityLease owns M62; no C5 number is allocated.
+  Clarify M62's existing M37-style, exclusively locked transactional history
+  preflight and mandatory FORCE restoration/rollback without runtime bypass.
+
 - Allocate HumanIdentityLease migration 62 and installation postconditions 12
   against the accepted M61 predecessor. Freeze the four private SQL operation
   names and existing original-owner contracts; permit isolated implementation

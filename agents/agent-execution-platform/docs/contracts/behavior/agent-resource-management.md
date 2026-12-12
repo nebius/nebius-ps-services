@@ -2323,13 +2323,13 @@ runtime-guard assignments also refuse. Existing source limits are unchanged.
 
 #### Exact transaction participant API
 
-These are the selected private signatures. Ingestion and recovery require the
+These are the selected private signatures. Every store participant requires the
 explicit accepted `schema_bytes` and the same original cancellation `Event` used
 by the actual pure owners. There is one canonical path, with no legacy signature
 or compatibility wrapper.
 
 ```text
-acquire_controller_fence(connection, *, request_bytes: bytes, expected_fence: ControllerFence | None, cancel_event: Event) -> ControllerFence
+acquire_controller_fence(connection, *, request_bytes: bytes, expected_fence: ControllerFence | None, schema_bytes: bytes, cancel_event: Event) -> ControllerFence
 ```
 
 ```text
@@ -2337,11 +2337,11 @@ record_registration(connection, *, request_bytes: bytes, expected_registration_r
 ```
 
 ```text
-revoke_registration(connection, *, request_bytes: bytes, expected_registration_revision: int, expected_status_revision: int, controller_fence: ControllerFence, cancel_event: Event) -> RegistrationStatusReceipt
+revoke_registration(connection, *, request_bytes: bytes, expected_registration_revision: int, expected_status_revision: int, controller_fence: ControllerFence, schema_bytes: bytes, cancel_event: Event) -> RegistrationStatusReceipt
 ```
 
 ```text
-read_store_snapshot(connection, *, scope: StoreScope, registration_revision: int, batch_ids: tuple[str, ...], controller_fence: ControllerFence, cancel_event: Event) -> StoreSnapshot
+read_store_snapshot(connection, *, scope: StoreScope, registration_revision: int, batch_ids: tuple[str, ...], controller_fence: ControllerFence, schema_bytes: bytes, cancel_event: Event) -> StoreSnapshot
 ```
 
 ```text
@@ -2396,8 +2396,9 @@ checked owner and packaged inventory. It creates empty tables, forces RLS and
 revokes PUBLIC access without granting runtime access or committing. The
 migration owner allocates the exact next version only after current predecessor
 integration; no assumed number, sentinel version, feature flag or alternate
-registry is selected here. Migration allocation remains a SQL coding gate; the selected
-pure record codec step precedes numbering after root review and publication.
+registry is selected here. Migration allocation remains the numbered-migration
+coding gate. Isolated store/schema/test source preparation follows the published
+interfaces and explicit sequencing below.
 
 #### Closed C5 records
 
@@ -3050,10 +3051,22 @@ zero remaining findings in independent re-review. Store
 implementation, original PostgreSQL validation and runtime qualification
 remain pending. Exact C4 source/type acceptance is complete within its local
 pure boundary. The codec step precedes SQL numbering. Current predecessor
-reconciliation and serial application migration
-allocation/registry integration remain required before SQL coding. Preserve
-the existing registry/dispatcher source closure and tests; no guessed migration
-number or separate registry is permitted.
+reconciliation and serial application migration allocation/registry integration
+remain required before ordinary-path acceptance.
+
+The accepted current predecessor includes M61, the Resource C1/C3/C4 owners and
+all four C5 codecs. HumanIdentityLease owns the next allocation, M62; C5 does not
+consume it. With the required schema dependency published, one isolated lane may
+prepare resource_control_store.py, resource_control_schema.py and focused store
+tests against these exact interfaces. This preparation owns neither the numeric
+migration module nor shared registry/catalog files. It creates no tables, runs no
+native database workflow and supplies no storage or runtime acceptance.
+
+Root assigns the C5 forward migration only after the actual M62 predecessor is
+integrated, then integrates its numbered migration and the complete ordinary
+catalog/installation path serially. Original PostgreSQL acceptance waits for that
+combined path. No guessed number, sentinel, alternate registry, stub migration,
+implicit schema loader or compatibility signature is permitted.
 
 Initially one independently identified receive clock is supported per full
 Binding/resource generation. Preserve original UTC and monotonic pins and the

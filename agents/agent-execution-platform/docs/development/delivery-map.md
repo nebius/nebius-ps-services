@@ -7,7 +7,7 @@ The [recovered projection](../planning/recovered-program.json) retains original 
 
 ## Coverage and proof boundaries
 
-- Documents: **655**, with **747,030** frozen structural units.
+- Documents: **655**, with **747,035** frozen structural units.
 - Derived documents bound by the enclosing validation result: **3**.
 - Original slices: **190**; recovered definitions: **180**; unavailable definitions: **10**.
 - Component evidence: **84** native contributions plus **1** separately unallocated delivered commit.
@@ -445,7 +445,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/behavior/administration-and-connections.md](../contracts/behavior/administration-and-connections.md) | current | mapped-at-document-scope | 75 |
 | [contracts/behavior/agent-execution-and-skills.md](../contracts/behavior/agent-execution-and-skills.md) | current | mapped-at-document-scope | 173 |
 | [contracts/behavior/agent-feature-roadmap.md](../contracts/behavior/agent-feature-roadmap.md) | current | mapped-at-document-scope | 53 |
-| [contracts/behavior/agent-resource-management.md](../contracts/behavior/agent-resource-management.md) | current | mapped-at-document-scope | 443 |
+| [contracts/behavior/agent-resource-management.md](../contracts/behavior/agent-resource-management.md) | current | mapped-at-document-scope | 445 |
 | [contracts/behavior/asa-aep-api-boundary.md](../contracts/behavior/asa-aep-api-boundary.md) | current | mapped-at-document-scope | 196 |
 | [contracts/behavior/builtin-specialist-agents.md](../contracts/behavior/builtin-specialist-agents.md) | current | mapped-at-document-scope | 64 |
 | [contracts/behavior/cache-and-redis.md](../contracts/behavior/cache-and-redis.md) | current | mapped-at-document-scope | 97 |
@@ -908,7 +908,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/task-permissions.json](../contracts/task-permissions.json) | current | mapped-at-unit-scope | 56 |
 | [contracts/tenancy.json](../contracts/tenancy.json) | current | mapped-at-unit-scope | 97 |
 | [contracts/ui/README.md](../contracts/ui/README.md) | historical | historical | 61 |
-| [design.md](../design.md) | mixed | mapped-at-document-scope | 3477 |
+| [design.md](../design.md) | mixed | mapped-at-document-scope | 3479 |
 | [development/admission-predicates.md](../development/admission-predicates.md) | mixed | mapped-at-document-scope | 40 |
 | [development/agent-authoring-options.md](../development/agent-authoring-options.md) | mixed | mapped-at-unit-scope | 22 |
 | [development/agent-configuration.md](../development/agent-configuration.md) | mixed | mapped-at-document-scope | 17 |
@@ -983,7 +983,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/foundation-chart.md](../development/foundation-chart.md) | mixed | mapped-at-unit-scope | 12 |
 | [development/foundation.md](../development/foundation.md) | mixed | mapped-at-unit-scope | 34 |
 | [development/global-budget-content.md](../development/global-budget-content.md) | mixed | mapped-at-unit-scope | 9 |
-| [development/human-identity-leases.md](../development/human-identity-leases.md) | current | mapped-at-document-scope | 181 |
+| [development/human-identity-leases.md](../development/human-identity-leases.md) | current | mapped-at-document-scope | 182 |
 | [development/human-permission-catalog.md](../development/human-permission-catalog.md) | mixed | mapped-at-unit-scope | 13 |
 | [development/information-boundary-checker.md](../development/information-boundary-checker.md) | mixed | mapped-at-document-scope | 57 |
 | [development/installation-database-initialization.md](../development/installation-database-initialization.md) | mixed | mapped-at-unit-scope | 32 |
