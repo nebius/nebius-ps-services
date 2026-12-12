@@ -1908,11 +1908,16 @@ def test_compiled_fields_must_match_their_supplied_originals(level, scenario, sc
     refuse_request(replace_payload(value, compiler_policy=policy), schema_bytes, "identity")
 
 
-@pytest.mark.parametrize("bad_schema", (b"", b"{}", b"x" * 1327879))
+@pytest.mark.parametrize(
+    "bad_schema", (b"", b"{}", None), ids=("empty", "wrong-size", "same-size-wrong-digest")
+)
 @pytest.mark.parametrize(
     "api", ("record-encode", "record-decode", "request-encode", "request-decode")
 )
-def test_all_entrypoints_require_exact_original_schema(api, bad_schema, scenario):
+def test_all_entrypoints_require_exact_original_schema(api, bad_schema, scenario, schema_bytes):
+    if bad_schema is None:
+        bad_schema = b"[" + schema_bytes[1:]
+        assert len(bad_schema) == len(schema_bytes) and bad_schema != schema_bytes
     scope = scenario["records"]["StoreScope"]
     value = scenario["requests"]["fence"]
     kwargs = {"schema_bytes": bad_schema, "cancel_event": Event()}

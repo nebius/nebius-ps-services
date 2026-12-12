@@ -53161,6 +53161,478 @@
       ],
       "additionalProperties": false,
       "description": "Complete qualified condition history joins the original observation and condition. Clear requires complete coverage and unchanged nonnull ordered counters without reset/wrap/gaps; unchanged counters alone do not prove absence of a persistent condition."
+    },
+    "KnowledgeSourceRecord": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "type": "integer",
+          "const": 1
+        },
+        "kind": {
+          "const": "markdown-source"
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "corpus_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "owner_principal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "adapter_profile_id": {
+          "const": "markdown-approved-import-v1"
+        },
+        "source_profile_bytes": {
+          "type": "object",
+          "properties": {
+            "encoding": {
+              "const": "base64"
+            },
+            "sha256": {
+              "type": "string",
+              "minLength": 64,
+              "maxLength": 64,
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "data": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 87384,
+              "contentEncoding": "base64"
+            }
+          },
+          "required": [
+            "encoding",
+            "sha256",
+            "data"
+          ],
+          "additionalProperties": false
+        },
+        "source_profile_reference": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ExternalEvidenceReference"
+            },
+            {
+              "properties": {
+                "domain": {
+                  "const": "application"
+                }
+              }
+            }
+          ]
+        },
+        "connection_bytes": {
+          "type": "object",
+          "properties": {
+            "encoding": {
+              "const": "base64"
+            },
+            "sha256": {
+              "type": "string",
+              "minLength": 64,
+              "maxLength": 64,
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "data": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 87384,
+              "contentEncoding": "base64"
+            }
+          },
+          "required": [
+            "encoding",
+            "sha256",
+            "data"
+          ],
+          "additionalProperties": false
+        },
+        "connection_reference": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ExternalEvidenceReference"
+            },
+            {
+              "properties": {
+                "domain": {
+                  "const": "application"
+                }
+              }
+            }
+          ]
+        },
+        "integration_identity_bytes": {
+          "type": "object",
+          "properties": {
+            "encoding": {
+              "const": "base64"
+            },
+            "sha256": {
+              "type": "string",
+              "minLength": 64,
+              "maxLength": 64,
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "data": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 87384,
+              "contentEncoding": "base64"
+            }
+          },
+          "required": [
+            "encoding",
+            "sha256",
+            "data"
+          ],
+          "additionalProperties": false
+        },
+        "integration_identity_reference": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ExternalEvidenceReference"
+            },
+            {
+              "properties": {
+                "domain": {
+                  "const": "application"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "tenant_id",
+        "application_project_id",
+        "corpus_id",
+        "owner_principal_id",
+        "adapter_profile_id",
+        "source_profile_bytes",
+        "source_profile_reference",
+        "connection_bytes",
+        "connection_reference",
+        "integration_identity_bytes",
+        "integration_identity_reference"
+      ],
+      "additionalProperties": false,
+      "description": "Inert canonical declaration only. The Knowledge codec also checks exact bytes, digests and static associations; this record grants no current authority or serving permission."
+    },
+    "KnowledgeAclRecord": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "type": "integer",
+          "const": 1
+        },
+        "kind": {
+          "const": "markdown-object-acl"
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "source_record_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "corpus_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "object_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "owner_principal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "acl_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "allow_principal_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^[^\\u0000]+$"
+          },
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "checked_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}Z$",
+          "minLength": 27,
+          "maxLength": 27
+        },
+        "owner_reaffirmed_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}Z$",
+          "minLength": 27,
+          "maxLength": 27
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}Z$",
+          "minLength": 27,
+          "maxLength": 27
+        },
+        "scope_denial_epoch": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "object_denial_epoch": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "recovery_generation": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "tenant_id",
+        "application_project_id",
+        "source_record_sha256",
+        "corpus_id",
+        "object_id",
+        "owner_principal_id",
+        "acl_revision",
+        "allow_principal_ids",
+        "checked_at",
+        "owner_reaffirmed_at",
+        "expires_at",
+        "scope_denial_epoch",
+        "object_denial_epoch",
+        "recovery_generation"
+      ],
+      "additionalProperties": false,
+      "description": "Inert canonical declaration only. The Knowledge codec also checks exact bytes, digests and static associations; this record grants no current authority or serving permission."
+    },
+    "KnowledgeCaptureRecord": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "type": "integer",
+          "const": 1
+        },
+        "kind": {
+          "const": "markdown-capture"
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "source_record_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "corpus_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "object_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^\\u0000]+$"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "capture_generation": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "acl_record_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "object_type": {
+          "const": "markdown_document"
+        },
+        "parent_object_id": {
+          "type": "null"
+        },
+        "canonical_url": {
+          "type": "null"
+        },
+        "source_created_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}Z$",
+              "minLength": 27,
+              "maxLength": 27
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_modified_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}Z$",
+              "minLength": 27,
+              "maxLength": 27
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "captured_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{6}Z$",
+          "minLength": 27,
+          "maxLength": 27
+        },
+        "metadata_bytes": {
+          "type": "object",
+          "properties": {
+            "encoding": {
+              "const": "base64"
+            },
+            "sha256": {
+              "type": "string",
+              "minLength": 64,
+              "maxLength": 64,
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "data": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 21848,
+              "contentEncoding": "base64"
+            }
+          },
+          "required": [
+            "encoding",
+            "sha256",
+            "data"
+          ],
+          "additionalProperties": false
+        },
+        "payload_bytes": {
+          "type": "object",
+          "properties": {
+            "encoding": {
+              "const": "base64"
+            },
+            "sha256": {
+              "type": "string",
+              "minLength": 64,
+              "maxLength": 64,
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "data": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 1398104,
+              "contentEncoding": "base64"
+            }
+          },
+          "required": [
+            "encoding",
+            "sha256",
+            "data"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "tenant_id",
+        "application_project_id",
+        "source_record_sha256",
+        "corpus_id",
+        "object_id",
+        "revision",
+        "capture_generation",
+        "acl_record_sha256",
+        "object_type",
+        "parent_object_id",
+        "canonical_url",
+        "source_created_at",
+        "source_modified_at",
+        "captured_at",
+        "metadata_bytes",
+        "payload_bytes"
+      ],
+      "additionalProperties": false,
+      "description": "Inert canonical declaration only. The Knowledge codec also checks exact bytes, digests and static associations; this record grants no current authority or serving permission."
     }
   }
 }

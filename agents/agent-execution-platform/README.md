@@ -1475,8 +1475,12 @@ Q-PROMPT-CACHE and I-21 evidence.
 
 [Apache License 2.0](LICENSE).
 
-The next preparation contracts cover [inert gateway process records](docs/development/model-gateway.md#inert-process-profile-and-declared-closure)
-and [Markdown source/ACL/capture records](docs/contracts/behavior/knowledge-retrieval-and-memory.md#inert-markdown-source-acl-and-capture-records).
-They validate declarations and bytes; process qualification, current Knowledge
-authorization and serving remain separate runtime work. Case registration
-records separate retained-record parsing from protected original-input checks.
+The [Markdown source/ACL/capture codecs](docs/contracts/behavior/knowledge-retrieval-and-memory.md#inert-markdown-source-acl-and-capture-records)
+now validate inert declarations and exact original bytes. The composed Knowledge
+and Resource checks pass 1,069 tests; all four Resource consumers enforce the one
+current schema digest. Current source custody, authorization, enrollment and
+serving remain separate unfinished work.
+
+The next preparation contract covers [inert gateway process records](docs/development/model-gateway.md#inert-process-profile-and-declared-closure);
+process qualification remains separate. Case registration records separate
+retained-record parsing from protected original-input checks.

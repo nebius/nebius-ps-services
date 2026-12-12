@@ -7,8 +7,13 @@
   154 executions and independently verify 136 fixture owners cleaned. Preserve
   separate production, original issuer, denial/recovery and Run authority gates.
 
-- Select bounded inert gateway process/code/binding records and Markdown
-  source/ACL/capture records before runtime ownership and qualification.
+- Implement bounded inert Markdown source/ACL/capture codecs and three canonical
+  schema definitions with both package mirrors. Align the single exact schema
+  pin in all four Resource consumers; pass 1,069 composed focused tests and retain
+  same-length digest-rejection coverage. Current source custody, authorization,
+  enrollment, serving and runtime qualification remain unfinished.
+- Select bounded inert gateway process/code/binding records before runtime
+  ownership and qualification.
 - Separate Case registration structural parsing from registrar-only validation
   against actual protected original installer inputs.
 

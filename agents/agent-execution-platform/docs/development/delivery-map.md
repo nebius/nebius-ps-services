@@ -7,7 +7,7 @@ The [recovered projection](../planning/recovered-program.json) retains original 
 
 ## Coverage and proof boundaries
 
-- Documents: **655**, with **747,140** frozen structural units.
+- Documents: **655**, with **747,409** frozen structural units.
 - Derived documents bound by the enclosing validation result: **3**.
 - Original slices: **190**; recovered definitions: **180**; unavailable definitions: **10**.
 - Component evidence: **84** native contributions plus **1** separately unallocated delivered commit.
@@ -29,7 +29,7 @@ Historical material, research, fixtures and component evidence remain distinct f
 | --- | ---: |
 | acceptance | 605 |
 | checks | 134 |
-| definitions | 621 |
+| definitions | 624 |
 | features | 46 |
 | fixture_cases | 3572 |
 | gates | 42 |
@@ -337,6 +337,7 @@ These additions and refinements retain existing package and acceptance ownership
 | native-resource-review-declarations | W-01-C-GRA, W-01-C2 | 1 / 0 / 15 | Exact immutable native-profile, repository and artifact destination review declarations share the signed configuration carrier; closed kind-specific schema fixtures test their distinct configuration shapes. |
 | private-global-budget-content | W-01-C1 | 1 / 0 / 4 | Required canonical private global ceilings authenticate through the signed deployment configuration, join tenant deployment/window and bind original input and replay identity. |
 | resource-v2-policy-and-continuous-coverage |  | 10 / 0 / 22 | Explicit v2 policy, qualified interval and condition coverage, and recovery rules bind these current resource definitions and synthetic fixture cases to the resource-management contract. |
+| knowledge-inert-markdown-records | W-03-C1, W-03-C3 | 3 / 0 / 0 | Bounded inert Markdown source, ACL and exact capture-byte records prepare source acquisition and project-local lineage without changing their existing owners. |
 
 ## Component evidence index
 
@@ -462,7 +463,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/behavior/information-boundaries.md](../contracts/behavior/information-boundaries.md) | current | mapped-at-document-scope | 47 |
 | [contracts/behavior/installation-and-upgrades.md](../contracts/behavior/installation-and-upgrades.md) | current | mapped-at-document-scope | 89 |
 | [contracts/behavior/integrations-and-credentials.md](../contracts/behavior/integrations-and-credentials.md) | current | mapped-at-document-scope | 115 |
-| [contracts/behavior/knowledge-retrieval-and-memory.md](../contracts/behavior/knowledge-retrieval-and-memory.md) | current | mapped-at-document-scope | 200 |
+| [contracts/behavior/knowledge-retrieval-and-memory.md](../contracts/behavior/knowledge-retrieval-and-memory.md) | current | mapped-at-document-scope | 202 |
 | [contracts/behavior/local-operator-journal.md](../contracts/behavior/local-operator-journal.md) | current | mapped-at-document-scope | 85 |
 | [contracts/behavior/model-and-evaluation-profiles.md](../contracts/behavior/model-and-evaluation-profiles.md) | current | mapped-at-document-scope | 22 |
 | [contracts/behavior/model-provider-administration.md](../contracts/behavior/model-provider-administration.md) | current | mapped-at-document-scope | 104 |
@@ -816,7 +817,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/schemas/delivery-map.schema.json](../contracts/schemas/delivery-map.schema.json) | derived | derived | 660 |
 | [contracts/schemas/deployment-plan.schema.json](../contracts/schemas/deployment-plan.schema.json) | current | mapped-at-unit-scope | 437 |
 | [contracts/schemas/deployment.schema.json](../contracts/schemas/deployment.schema.json) | current | mapped-at-unit-scope | 148 |
-| [contracts/schemas/domain.schema.json](../contracts/schemas/domain.schema.json) | current | mapped-at-document-scope | 25514 |
+| [contracts/schemas/domain.schema.json](../contracts/schemas/domain.schema.json) | current | mapped-at-document-scope | 25780 |
 | [contracts/schemas/information-boundaries.schema.json](../contracts/schemas/information-boundaries.schema.json) | current | mapped-at-unit-scope | 135 |
 | [contracts/schemas/model-catalog-approvals.schema.json](../contracts/schemas/model-catalog-approvals.schema.json) | current | mapped-at-document-scope | 64 |
 | [contracts/schemas/model-credential-approvals.schema.json](../contracts/schemas/model-credential-approvals.schema.json) | current | mapped-at-document-scope | 57 |
@@ -908,7 +909,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/task-permissions.json](../contracts/task-permissions.json) | current | mapped-at-unit-scope | 56 |
 | [contracts/tenancy.json](../contracts/tenancy.json) | current | mapped-at-unit-scope | 97 |
 | [contracts/ui/README.md](../contracts/ui/README.md) | historical | historical | 61 |
-| [design.md](../design.md) | mixed | mapped-at-document-scope | 3496 |
+| [design.md](../design.md) | mixed | mapped-at-document-scope | 3497 |
 | [development/admission-predicates.md](../development/admission-predicates.md) | mixed | mapped-at-document-scope | 40 |
 | [development/agent-authoring-options.md](../development/agent-authoring-options.md) | mixed | mapped-at-unit-scope | 22 |
 | [development/agent-configuration.md](../development/agent-configuration.md) | mixed | mapped-at-document-scope | 17 |

@@ -98,7 +98,7 @@
     },
     {
       "active": "contracts/delivery-map.json",
-      "active_sha256": "7818f4bad7deb77ec2ff97d72848004458dc8d1fa72604ddcc071e59e38ff839",
+      "active_sha256": "117d6238c417ef6ed3d731bdcf2e6f83cc6285334179b932c0d822bed3ab1722",
       "origin": "Current delivery accounting and validation; historical planning and runtime acceptance remain distinct."
     },
     {
@@ -110,7 +110,7 @@
   "archive_revision": "3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2",
   "base_edition": "1.41",
   "canonical_pair": {
-    "docs/design.md": "986e4a71e5f2515645eb2a084038f022376df8fe7578769719d0ed3e3c1ef0df",
+    "docs/design.md": "e8789d22948678860ef2daa159c5c982cc030b69805056818eb1d6854f33755b",
     "docs/requirements.md": "8bc8c8360f26ce3a4769931cdb67560b61f8478561f4c99a97ff9e015850601e"
   },
   "files": [
@@ -506,7 +506,7 @@
     },
     {
       "active": "contracts/behavior/knowledge-retrieval-and-memory.md",
-      "active_sha256": "e7a50f4c24cf9e0ee24e0ba10ad9ef7e6edb7a80e713212d1b82b2ae4f26f907",
+      "active_sha256": "5de2b706b1c59e7f77ddf04d1da543bcd6ede24be5c9da0755cd6cad277b1665",
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/behavior/knowledge-retrieval-and-memory.md",
       "source_sha256": "502160309fe2f3f0d2bbab03cf60a8a6483c906fea411759dfb379970f8f84d6"
     },
@@ -716,7 +716,7 @@
     },
     {
       "active": "contracts/schemas/domain.schema.json",
-      "active_sha256": "d7cab37278e3eb29d0d5f6d0ca341c741c367336f4f6610f652b94181ce52473",
+      "active_sha256": "5f3475e5099f4c79ec6c0d467ddcc16abb400f8485a5c27d6dfae5085f091d68",
       "source": "contracts/design-extractions/3edec6ee2039b7406bf862ce42e277fc913374774000b85df6d3f33e0678aee2/source/contracts/schemas/domain.schema.json",
       "source_sha256": "6f191d54137dbf830847f32504e93b8f5f7899993c35f270c4508cb1d1e15c81"
     },

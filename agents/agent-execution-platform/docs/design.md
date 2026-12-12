@@ -11386,7 +11386,7 @@ separately in the report.
 <!-- /FEATURE: FEAT-018 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-019 reqs=REQ-019 status=ready delivery=not-started priority=P0 version=3 -->
+<!-- FEATURE: FEAT-019 reqs=REQ-019 status=ready delivery=unassessed priority=P0 version=4 -->
 ### FEAT-019: Knowledge retrieval and memory
 
 #### Requirements Covered
@@ -11465,13 +11465,15 @@ the claimed boundary.
 
 #### Implementation Evidence
 
-Application implementation has not started. This phase changes design documents,
-contracts and synthetic fixtures only.
+The first bounded inert Markdown record component is implemented. Its source,
+schema and composed-input checks are recorded below; full FEAT-019 delivery
+remains unassessed.
 
 #### Verification Evidence
 
-No application or live qualification executed. Extraction validation is recorded
-separately in the report.
+Local pure-data tests cover the bounded first component below. Full retrieval,
+current authorization and live provider/runtime qualification remain unfinished;
+the earlier extraction report remains separate historical evidence.
 
 #### Design closure — 2026-11-25
 
@@ -11487,8 +11489,22 @@ Three closed records retain canonical existing source/connection/identity
 snapshots, explicit ACL declarations and exact original Markdown bytes. Explicit
 registry validation applies to decoding, encoding and relational joins. This
 grants no current entitlement, serving, enrollment or publication authority.
-Prepare the source module, focused tests and canonical schema definitions with
-their generated mirror; later acquisition, SQL owners and runtime gates remain.
+The three inert Markdown source, ACL and capture codecs are implemented with
+explicit registry checks for encoding, decoding and relational joins. Exact
+Markdown bytes, canonical embedded snapshots, references and closed record types
+are retained within the declared bounds. The composed canonical schema and both
+current package mirrors add only these three definitions; all 621 preceding
+definitions and outer metadata remain unchanged. All four Resource consumers
+use the one current schema size and digest, without an old-schema fallback.
+
+The combined Knowledge/Resource codec, policy, observation, coverage and recovery
+suite passes 1,069 focused tests. Independent checks verify all composed source
+pins and refusal of the retained former schema at each Resource schema guard.
+The four control-record entry points also reject a same-length digest change;
+their negative fixture derives its size from the current schema. Earlier failed
+composition checks remain retained. This is local inert-data validation only:
+current source custody, authorization, enrollment, serving, ingestion ownership,
+SQL integration and provider/runtime qualification remain separate unfinished work.
 
 <!-- /FEATURE: FEAT-019 -->
 

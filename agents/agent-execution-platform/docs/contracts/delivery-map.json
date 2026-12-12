@@ -14847,6 +14847,30 @@
         ],
         "source": "docs/contracts/schemas/domain.schema.json"
       },
+      "KnowledgeAclRecord": {
+        "definition_sha256": "22bb83b8238f8aaa5d46c7f7a94d36ebe283101a639b6d085543b617f1ea37ae",
+        "first_packages": [],
+        "locator": "/$defs/KnowledgeAclRecord",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/schemas/domain.schema.json"
+      },
+      "KnowledgeCaptureRecord": {
+        "definition_sha256": "3eb43ab055ce53807716be0f69aed3cf903ace4db6c77ef54d1ecd0a91779183",
+        "first_packages": [],
+        "locator": "/$defs/KnowledgeCaptureRecord",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/schemas/domain.schema.json"
+      },
+      "KnowledgeSourceRecord": {
+        "definition_sha256": "91ed26fcfc5575d716bedb2106af1fff2b5417db22de90320b1a032233a499d8",
+        "first_packages": [],
+        "locator": "/$defs/KnowledgeSourceRecord",
+        "original_definition_relation": "no-retained-direct-definition",
+        "original_primary_slices": [],
+        "source": "docs/contracts/schemas/domain.schema.json"
+      },
       "LocalAuthView": {
         "definition_sha256": "197074b5784d2e7ee7f24bc33fa38e6051012039badbe403a907c7ff19df6ee4",
         "first_packages": [],
@@ -18388,7 +18412,7 @@
         "source": "docs/design.md"
       },
       "FEAT-018": {
-        "definition_sha256": "79c14cfa780eccc2a1567e4fdeabe5a967f470e51fb826bdb01dc852dd3ff1d7",
+        "definition_sha256": "a8f0b1d5ba2af023431718c79e5683ae52e3564d6313b828a69923f479343d02",
         "first_packages": [],
         "locator": "#feat-018-integrations-and-credentials",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18396,7 +18420,7 @@
         "source": "docs/design.md"
       },
       "FEAT-019": {
-        "definition_sha256": "3be9c927980913c458da85b830b9cc6566a0b212d85d58c9444535ab2de2fbc8",
+        "definition_sha256": "06cd0b1385d71ba6bf3194a539b9a8fd5bb3f7b231668a1c9b367d9ff14f6001",
         "first_packages": [],
         "locator": "#feat-019-knowledge-retrieval-and-memory",
         "original_definition_relation": "no-retained-direct-definition",
@@ -54848,6 +54872,35 @@
       "remaining_obligation": "These current shape and pure arithmetic/coverage specifications establish no authenticated producer, durable controller, platform qualification, runtime recovery or historical slice acceptance.",
       "requirements": [
         "REQ-004"
+      ]
+    },
+    {
+      "acceptance": [
+        "TEN-05"
+      ],
+      "basis": "reviewed-current-relation",
+      "checks": [
+        "W-03-C1",
+        "W-03-C3"
+      ],
+      "definitions": [
+        "KnowledgeAclRecord",
+        "KnowledgeCaptureRecord",
+        "KnowledgeSourceRecord"
+      ],
+      "features": [
+        "FEAT-019"
+      ],
+      "fixture_cases": [],
+      "gates": [
+        "Q-KNOWLEDGE"
+      ],
+      "id": "knowledge-inert-markdown-records",
+      "operations": [],
+      "rationale": "Bounded inert Markdown source, ACL and exact capture-byte records prepare source acquisition and project-local lineage without changing their existing owners.",
+      "remaining_obligation": "Source/connection/identity custody, current authorization, acquisition, retrieval, publication and runtime qualification remain required. Codec/schema tests do not satisfy TEN-05, W-03 completion, Q-KNOWLEDGE or original slice acceptance.",
+      "requirements": [
+        "REQ-019"
       ]
     }
   ],
@@ -99954,10 +100007,10 @@
       ],
       "role": "behavior-contract",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "e7a50f4c24cf9e0ee24e0ba10ad9ef7e6edb7a80e713212d1b82b2ae4f26f907",
+      "sha256": "5de2b706b1c59e7f77ddf04d1da543bcd6ede24be5c9da0755cd6cad277b1665",
       "slices": [],
-      "unit_count": 200,
-      "unit_manifest_sha256": "a18be5cef02e439fd3793f718924379eaf7f73869a30a788c27955931c3ba05e"
+      "unit_count": 202,
+      "unit_manifest_sha256": "afdc6104f099a387ac0ff880e4e2f7aa4518c5d95abd9bb8578daf395c769f40"
     },
     "docs/contracts/behavior/local-operator-journal.md": {
       "authority": "current",
@@ -115468,7 +115521,7 @@
       ],
       "role": "schema-contract",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "d7cab37278e3eb29d0d5f6d0ca341c741c367336f4f6610f652b94181ce52473",
+      "sha256": "5f3475e5099f4c79ec6c0d467ddcc16abb400f8485a5c27d6dfae5085f091d68",
       "slices": [
         "SLICE-136",
         "SLICE-138",
@@ -115494,8 +115547,8 @@
         "SLICE-166",
         "SLICE-167"
       ],
-      "unit_count": 25514,
-      "unit_manifest_sha256": "be01cd5aa9eaa0b74f15a00aec06f5424a2bf0ad146662293caa926726c803ad"
+      "unit_count": 25780,
+      "unit_manifest_sha256": "714975d6f06079b0b53831cd98589422615cefa73fefca94e81bf30802868def"
     },
     "docs/contracts/schemas/information-boundaries.schema.json": {
       "authority": "current",
@@ -118537,7 +118590,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "986e4a71e5f2515645eb2a084038f022376df8fe7578769719d0ed3e3c1ef0df",
+      "sha256": "e8789d22948678860ef2daa159c5c982cc030b69805056818eb1d6854f33755b",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118549,8 +118602,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3496,
-      "unit_manifest_sha256": "119825b1b3cd6989dbd11114da858939fd482ddac6312dc15f69b2efe6e6eee3"
+      "unit_count": 3497,
+      "unit_manifest_sha256": "a447940be68f8be6f815999c22f6a42eec6dda3a6db8c7d6d02b3290f76ca0b9"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -123934,7 +123987,7 @@
     "current_catalogs": {
       "acceptance": 605,
       "checks": 134,
-      "definitions": 621,
+      "definitions": 624,
       "features": 46,
       "fixture_cases": 3572,
       "gates": 42,
@@ -123945,7 +123998,7 @@
       "requirements": 46
     },
     "documents": 655,
-    "frozen_structural_units": 747140,
+    "frozen_structural_units": 747409,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,

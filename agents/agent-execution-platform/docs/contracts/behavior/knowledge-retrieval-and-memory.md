@@ -521,9 +521,26 @@ resolves no current entitlement, advances no publication/denial boundary and
 grants no serving authority. Current authorization, acquisition, aggregate quotas
 and recovery-safe deletion remain separate runtime owners.
 
-Implement `knowledge/records.py`, focused unit tests, three new definitions in
-the canonical domain schema and their generated mirror. No permissions, routes,
-migrations, issuers, gateway success, enrollment, serving heads or journals.
+`knowledge/records.py`, focused unit tests and three new canonical domain-schema
+definitions with both current package mirrors implement this component. It adds
+no permissions, routes, migrations, issuers, enrollment, serving heads or journals.
+
+The three inert Markdown source, ACL and capture codecs are implemented with
+explicit registry checks for encoding, decoding and relational joins. Exact
+Markdown bytes, canonical embedded snapshots, references and closed record types
+are retained within the declared bounds. The composed canonical schema and both
+current package mirrors add only these three definitions; all 621 preceding
+definitions and outer metadata remain unchanged. All four Resource consumers
+use the one current schema size and digest, without an old-schema fallback.
+
+The combined Knowledge/Resource codec, policy, observation, coverage and recovery
+suite passes 1,069 focused tests. Independent checks verify all composed source
+pins and refusal of the retained former schema at each Resource schema guard.
+The four control-record entry points also reject a same-length digest change;
+their negative fixture derives its size from the current schema. Earlier failed
+composition checks remain retained. This is local inert-data validation only:
+current source custody, authorization, enrollment, serving, ingestion ownership,
+SQL integration and provider/runtime qualification remain separate unfinished work.
 
 All three records are closed immutable native types with `schema_version=1` and
 fixed `kind`. IDs are opaque 1–512 character strings without NUL; hashes are

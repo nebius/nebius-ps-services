@@ -139,8 +139,8 @@ class RecoveryCandidate:
 
 _MAX = 2**53 - 1
 _ENVELOPE = 1024 * 1024
-_SCHEMA_SIZE = 1_327_879
-_SCHEMA_SHA = "d7cab37278e3eb29d0d5f6d0ca341c741c367336f4f6610f652b94181ce52473"
+_SCHEMA_SIZE = 1_340_704
+_SCHEMA_SHA = "5f3475e5099f4c79ec6c0d467ddcc16abb400f8485a5c27d6dfae5085f091d68"
 _DIGEST = re.compile(r"[a-f0-9]{64}")
 _UNITS = {
     "memory_bytes": "bytes",
