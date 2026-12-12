@@ -6,6 +6,7 @@ from tests.integration.backend import test_credential_connections as connections
 from tests.integration.backend import test_installation_schema as installation
 from tests.integration.migration_support import migration_module
 
+from ai_support.db import application_migrations
 from ai_support.db.migrate import migrate
 from ai_support.db.migration_inventory import application_inventory
 from ai_support.native_profiles.change_migration import HEAD, HISTORY, migrate_configuration_changes
@@ -18,10 +19,14 @@ schema = installation.schema
 
 @pytest.fixture
 def database(monkeypatch):
-    for unit in application_inventory():
-        if unit.version >= 60:
-            name = unit.entrypoint.split(":")[1]
-            monkeypatch.setattr(migration_module(name), name, lambda *_: None)
+    # This is the explicit historical M60 cohort, not current M61 admission.
+    cohort = tuple(unit for unit in application_inventory() if unit.version <= 60)
+    monkeypatch.setattr(application_migrations, "application_inventory", lambda: cohort)
+    monkeypatch.setattr(
+        migration_module("migrate_configuration_changes"),
+        "migrate_configuration_changes",
+        lambda *_: None,
+    )
     with connections.ObservedDatabase() as result:
         yield result
 

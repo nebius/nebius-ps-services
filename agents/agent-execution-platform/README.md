@@ -31,6 +31,17 @@ seal while retaining custody through connection cleanup. Import authenticates th
 signed candidate and acquired coordinator, then atomically stores inert desired
 state. Current allocation, spending and activation remain unavailable.
 
+The [allocation-owner prerequisite](docs/development/budget-allocation-owner.md)
+implements a fixed original-custodian purpose and bounded application-only
+inventory across 23 existing tables. Its 501 focused unit tests pass, with
+independent zero-finding review after three reproduced defects were repaired.
+Current-policy refusal and incomplete/unqualified result flags remain intact.
+Migration 61/postconditions 11 is implemented and reviewed. Its affected schema
+selection passes 809 offline tests; separate native trials pass three migration,
+124 schema and seven original-custody cases. Genuine remote-owner fences and
+positive allocation remain open.
+The guide also specifies later byte, row and canonical-output closure.
+
 The private [current native review compiler](docs/development/current-native-review.md)
 combines that retained desired configuration with exact project draft revisions.
 It authenticates the project session on the original database connection, locks

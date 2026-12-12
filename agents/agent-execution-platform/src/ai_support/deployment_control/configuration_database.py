@@ -70,6 +70,7 @@ class _ConfigurationDatabase:
         self._active, self._busy = True, False
         self._workers = set()
         self._connection = self._opened_connection = None
+        self._allocation_inventory_connection = None
         self._directory_identity = self._ca_identity = None
         self._ca_complete = False
         self._ca_removed = self._directory_removed = False
@@ -226,6 +227,64 @@ class _ConfigurationDatabase:
                 payload = validate_payload(strict_json(self._lineage.payload_raw))
                 deployment = payload["origin"]["identity"]["deployment_id"]
                 result = _capture(connection, deployment, self._local)
+            return result
+
+        async def operation():
+            await self._refresh()
+            result = await asyncio.to_thread(capture)
+            self._local()
+            return result
+
+        return await self._invoke(operation)
+
+    @contextmanager
+    def _allocation_inventory_transaction(self):
+        from .budget_allocation_inventory import _lock_sources
+
+        self._local()
+        require(self._allocation_inventory_connection is None)
+        connection = self._opened_connection
+        payload = validate_payload(strict_json(self._lineage.payload_raw))
+        identity = payload["origin"]["identity"]
+        key = identity["deployment_id"], identity["environment_id"]
+        started = monotonic()
+        with connection.transaction():
+            _bounds(connection)
+            _owner(connection, payload["binding"])
+            self._local()
+            lock_schema(connection)
+            verify_schema(connection, payload["binding"], payload["schema"])
+            self._local()
+            connection.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s,0))",
+                ("aep.budget.allocation:" + identity["deployment_id"],),
+            )
+            _lock_sources(connection, self._local)
+            self._local()
+            lock_platform(connection, key)
+            with connection.cursor(row_factory=dict_row) as cursor:
+                require(_pair(cursor, payload) == "present")
+                _require_unsealed(cursor, key)
+            self._local()
+            self._allocation_inventory_connection = connection
+            try:
+                yield connection
+                self._local()
+                require(monotonic() - started < 10)
+            finally:
+                self._allocation_inventory_connection = None
+        self._local()
+
+    async def observe_budget_allocation_inventory(self):
+        """Observe application originals; never enroll or enable current policy."""
+        from .budget_allocation_authority import _load
+        from .budget_allocation_inventory import _capture
+
+        def capture():
+            authority = _load(self)
+            with self._allocation_inventory_transaction() as connection:
+                result = _capture(connection, original=self, authority=authority, check=self._local)
+            authority.recheck()
             return result
 
         async def operation():

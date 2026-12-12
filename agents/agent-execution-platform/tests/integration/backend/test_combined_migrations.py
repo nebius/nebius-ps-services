@@ -153,6 +153,7 @@ def test_combined_migrations_preserve_identity_and_proposal_across_role_epochs(
     )
     epochs = refreshed_authority(protocol)
     ledger_before = ledgers(protocol.database)
+    assert [row[0] for row in ledger_before["application"]] == list(range(1, 62))
     assert [v for v, _ in ledger_before["application"] if v in (17, 18, 19)] == [17, 18, 19]
     assert all(
         not {17, 18, 19}.intersection(v for v, _ in ledger_before[domain])

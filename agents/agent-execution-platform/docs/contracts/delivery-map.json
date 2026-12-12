@@ -18292,7 +18292,7 @@
         "source": "docs/design.md"
       },
       "FEAT-016": {
-        "definition_sha256": "24622674ccc8244e5b95ba3f1f91efb7678b78a233a70f174d0745aa4e49d341",
+        "definition_sha256": "79687cb098cf4457afea138498606cb60e49a7f8ebebbdd957e875f706c00696",
         "first_packages": [],
         "locator": "#feat-016-information-boundaries-and-handling",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18428,7 +18428,7 @@
         "source": "docs/design.md"
       },
       "FEAT-033": {
-        "definition_sha256": "6fc4d05c859041eb7f98f92d2cda565379b263a20a2c7e1a632422be0b1af1fc",
+        "definition_sha256": "3ecff769d6cb8f58d0db9a6505b1f22859818112998bf5eeec75724ffad492ec",
         "first_packages": [],
         "locator": "#feat-033-task-permissions-and-sandboxing",
         "original_definition_relation": "no-retained-direct-definition",
@@ -18436,7 +18436,7 @@
         "source": "docs/design.md"
       },
       "FEAT-034": {
-        "definition_sha256": "7bbd7f0ef5cdc393c046c88907ee6bd38142f605b9675f576e1408588f21a36a",
+        "definition_sha256": "643bdc7103012209e04eb0b0191d099b96f04d173c816a645b02189038a3ca16",
         "first_packages": [],
         "locator": "#feat-034-tenants-projects-and-execution-isolation",
         "original_definition_relation": "no-retained-direct-definition",
@@ -118229,7 +118229,7 @@
       ],
       "role": "canonical-design",
       "semantic_status": "mapped-at-document-scope",
-      "sha256": "7e86f6b2e8188a0f6f4faf32553eae5c42c35c0eb4495ae823f015dabcad3800",
+      "sha256": "72502a471c0c3a10e6950abc3d07053156a4ee2c220a0d532ad7714fbd2d1cbb",
       "slices": [
         "SLICE-007",
         "SLICE-047",
@@ -118241,8 +118241,8 @@
         "SLICE-178",
         "SLICE-179"
       ],
-      "unit_count": 3389,
-      "unit_manifest_sha256": "920bcd61d6b79ed75e2b3665a2e510b6c392c0e0c4b09892422dfd3c86762ca4"
+      "unit_count": 3405,
+      "unit_manifest_sha256": "f8b8d09164959df24475ff5756ab2de0ef90e3dc9d0d74b0f38b300aa24bb435"
     },
     "docs/development/admission-predicates.md": {
       "authority": "mixed",
@@ -118582,6 +118582,31 @@
       "slices": [],
       "unit_count": 11,
       "unit_manifest_sha256": "a020f0eb8b7ae99a2f768bdbfb4c30848278728871697f309f2142893fb32634"
+    },
+    "docs/development/budget-allocation-owner.md": {
+      "authority": "current",
+      "binding": "frozen",
+      "criteria": [],
+      "features": [
+        "FEAT-017",
+        "FEAT-034"
+      ],
+      "gaps": [],
+      "packages": [
+        "W-01",
+        "W-02"
+      ],
+      "rationale": "Implemented and reviewed original purpose/application-only inventory with501unit controls and M61/postconditions11 schema with809affected offline checks. Separate native trials pass134distinct migration/schema/original-custody cases. Cross-domain authority and runtime remain unproven.",
+      "requirements": [
+        "REQ-017",
+        "REQ-034"
+      ],
+      "role": "source-contract-and-implementation-evidence",
+      "semantic_status": "mapped-at-unit-scope",
+      "sha256": "0949f6c6e74cb8d15e4f62e3cd0f3d3c13a2029d8194a08b00ee2d559c84e5bd",
+      "slices": [],
+      "unit_count": 238,
+      "unit_manifest_sha256": "87668b75518289afa340650305b57ff58d2ec4fb230ae01492fd308fce13f18f"
     },
     "docs/development/budget-conservation.md": {
       "authority": "mixed",
@@ -123536,8 +123561,8 @@
       "readiness": 23,
       "requirements": 46
     },
-    "documents": 651,
-    "frozen_structural_units": 738188,
+    "documents": 652,
+    "frozen_structural_units": 738442,
     "inventory_status": "complete",
     "missing_slice_definitions": 10,
     "new_full_slice_credit": 0,
@@ -123569,14 +123594,15 @@
       "schema-contract": 10,
       "skill-editor-metadata": 17,
       "skill-evaluation-specification": 34,
+      "source-contract-and-implementation-evidence": 1,
       "support-bundle-contract": 1,
       "support-instructions": 26,
       "support-role-catalog": 1,
       "synthetic-contract-fixtures": 27,
       "system-architecture": 1
     },
-    "unit_routed_documents": 189,
-    "unit_routed_structural_units": 119690,
+    "unit_routed_documents": 190,
+    "unit_routed_structural_units": 119928,
     "unresolved_unit_routes": 11
   },
   "supersessions": [
@@ -360192,6 +360218,1124 @@
         }
       ],
       "source_sha256": "19be6a4372caadf6d927ae58a3a67cb52fd063863a420fee9b0b125be773149e"
+    },
+    "docs/development/budget-allocation-owner.md": {
+      "routes": [
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepbudgetallocations/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepbudgetenvelopes/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepbudgetintents/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepbudgetoperations/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepbudgetprojects/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepbudgetrequests/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepconfigurationpendingpublications/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepconfigurationpublicationactivations/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepconfigurationpublicationheads/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepconfigurationpublicationimports/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepconfigurationverificationbudgets/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepconfigurationverificationcompletions/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepconfigurationverificationgrants/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepconfigurationverificationplans/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepresourcejournal/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepresourceoutbox/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepresourcepools/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepresourceprojectallocations/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepresourcereleaseevidence/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepresourcereservations/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepresourcetenantallocations/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aepresourcevectors/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#aeptenantbudgetpolicies/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#allocationpurpose-exactly-16-fields/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#budgetallocationinventory-exactly-20-fields/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#bytea-content-limits/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#closed-immediate-records/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#configurationdatabase-original-registerpublishrevoke-and-application-inventory/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#configurationmodelcontrolstoreplan-and-configurationmodelcontrolexecute-outer-sql-transaction/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#configurationpublicationactivatepublication/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#configurationpublicationassertpendingpublicationcurrent/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#configurationpublicationlookupimportcommitimport/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#configurationpublicationpreparependingpublication/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#configurationverificationclaimverificationsend/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#configurationverificationcompletemodelverification/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#configurationverificationdispatchdeadline/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#configurationverificationissueverification/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#configurationverificationmarkverificationunknown/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#configurationverificationreserveverification/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#configurationverificationrevokeverification/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "qualification-specification",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Required controls,501preparation and809affected schema offline checks, plus134distinct native cases using ordinary installed wheel; retained failed preflight and limited cleanup observations. Cross-domain and runtime qualification remain open.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#diagnostics-and-verification-plan/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#fixed-catalog-appendix/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#fixed-owner-catalog-and-visibility/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "future-work",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Explicit later owner and writer integration obligations; no positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#future-caller-and-writer-closure/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#immediate-ownership-and-interfaces/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "future-work",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Explicit later owner and writer integration obligations; no positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#later-positive-composition-and-unfinished-scope/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#lossless-fingerprint-and-cost-protocol/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#modelgatewayloadshandleload/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "future-work",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Explicit later owner and writer integration obligations; no positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#original-mutation-sealrecovery-owner/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#original-owned-budget-allocation-preparation/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "navigation",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Exact original source-owner references for the selected contract.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#original-source-boundaries/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#post-effect-raw-byte-and-row-closure/"
+        },
+        {
+          "checks": [],
+          "criteria": [],
+          "disposition": "current-contract",
+          "features": [
+            "FEAT-017",
+            "FEAT-034"
+          ],
+          "gap": null,
+          "gates": [],
+          "packages": [
+            "W-01",
+            "W-02"
+          ],
+          "rationale": "Current bounded preparation and implemented catalog contract; source and native evidence retain their separate proof boundaries, without positive allocation or runtime acceptance.",
+          "requirements": [
+            "REQ-017",
+            "REQ-034"
+          ],
+          "selector": "#separate-canonical-accounting-observation-closure/"
+        }
+      ],
+      "source_sha256": "0949f6c6e74cb8d15e4f62e3cd0f3d3c13a2029d8194a08b00ee2d559c84e5bd"
     },
     "docs/development/budget-conservation.md": {
       "routes": [

@@ -129,7 +129,14 @@ def test_pristine_catalog_matches_fixed_source(database):
     for domain in DOMAINS:
         binding = database.bindings[domain.removesuffix("_db")]
         with database.connect(domain) as connection:
-            verify_schema(connection, binding["owner_role"], binding["runtime_role"])
+            verify_schema(
+                connection,
+                binding["owner_role"],
+                binding["runtime_role"],
+                allocation_migration_role=(
+                    binding["migration_role"] if domain == "application_db" else None
+                ),
+            )
 
 
 def test_direct_sql_deadline_24_refuses_without_effects(capacity):

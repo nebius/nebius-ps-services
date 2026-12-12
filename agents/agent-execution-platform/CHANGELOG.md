@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+- Implement the private original-owned allocation-purpose and application-only
+  inventory across 23 fixed tables. Pass 501 focused unit tests and independent
+  review after repairing unassigned pool capacity, purpose-file replacement and
+  retained environment joins. Preserve current-policy refusal and false runtime
+  flags. Implement forward migration 61/postconditions 11 for the 15 exact original
+  SELECT policies, with 809 affected offline tests and 134 distinct passing native
+  cases across migration, schema and original-custody trials. Retain the failed
+  import preflight and its ordinary-wheel environment repair separately.
+  Cross-domain authority, later admission closure and positive allocation/runtime
+  qualification remain unfinished.
+
 - Compare a current repository binding and its transport and optional provider
   roles with one signed imported review on the original database. Bind exact
   repository and native revisions, acquire resource locks in stable order, and

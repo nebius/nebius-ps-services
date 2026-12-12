@@ -7,13 +7,13 @@ The [recovered projection](../planning/recovered-program.json) retains original 
 
 ## Coverage and proof boundaries
 
-- Documents: **651**, with **738,188** frozen structural units.
+- Documents: **652**, with **738,442** frozen structural units.
 - Derived documents bound by the enclosing validation result: **3**.
 - Original slices: **190**; recovered definitions: **180**; unavailable definitions: **10**.
 - Component evidence: **84** native contributions plus **1** separately unallocated delivered commit.
 - New full-slice acceptance credit from this map: **0**. Current product acceptance is **not reverified**.
 - Open accounting and qualification gaps: **109**; see their owners and actions below.
-- Reviewed structural routing: **189** documents / **119,690** units; **11** explicitly unresolved routes.
+- Reviewed structural routing: **190** documents / **119,928** units; **11** explicitly unresolved routes.
 
 The inherited 12/190 checkpoint is historical and not freshly reverified. The recovered migration has ten whole-slice records; later SLICE-006/021 context must not be fabricated from task admissions.
 
@@ -280,7 +280,7 @@ or establish per-clause completion-check equivalence.
 | [REQ-014](../requirements.md#req-014-human-access-and-federation) / FEAT-014 | 61 | W-01 | Q-HUMAN-ACCESS | 13 |
 | [REQ-015](../requirements.md#req-015-identity-and-access-management) / FEAT-015 | 64 | W-01 | Q-HUMAN-ACCESS, Q-PROJECT-ISOLATION | 24 |
 | [REQ-016](../requirements.md#req-016-information-boundaries-and-handling) / FEAT-016 | 44 | W-01 | Q-RELEASE | 7 |
-| [REQ-017](../requirements.md#req-017-whole-system-installation-and-upgrade-contract) / FEAT-017 | 60 | W-01 | Q-RELEASE | 7 |
+| [REQ-017](../requirements.md#req-017-whole-system-installation-and-upgrade-contract) / FEAT-017 | 61 | W-01 | Q-RELEASE | 7 |
 | [REQ-018](../requirements.md#req-018-integrations-and-credentials) / FEAT-018 | 35 | W-04 | Q-INTEGRATION | 1 |
 | [REQ-019](../requirements.md#req-019-knowledge-retrieval-and-memory) / FEAT-019 | 31 | W-03 | Q-KNOWLEDGE, Q-MEMORY | 4 |
 | [REQ-020](../requirements.md#req-020-model-provider-administration) / FEAT-020 | 57 | W-01 | Q-ADMIN-CONNECTIONS, Q-AEP-PLATFORM | 10 |
@@ -297,7 +297,7 @@ or establish per-clause completion-check equivalence.
 | [REQ-031](../requirements.md#req-031-openai-agents-sdk-integration) / FEAT-031 | 24 | W-04 | Q-AGENT-RUNTIME, Q-CONTEXT | 6 |
 | [REQ-032](../requirements.md#req-032-security-and-governance) / FEAT-032 | 42 | W-06 | Q-TASK-ACCESS, Q-PROJECT-ISOLATION | 17 |
 | [REQ-033](../requirements.md#req-033-task-permissions-and-sandboxing) / FEAT-033 | 50 | W-06 | Q-TASK-ACCESS | 4 |
-| [REQ-034](../requirements.md#req-034-tenants-projects-and-execution-isolation) / FEAT-034 | 45 | W-01 | Q-PROJECT-ISOLATION | 13 |
+| [REQ-034](../requirements.md#req-034-tenants-projects-and-execution-isolation) / FEAT-034 | 46 | W-01 | Q-PROJECT-ISOLATION | 13 |
 | [REQ-035](../requirements.md#req-035-troubleshooting-method-routing-and-specialist-roles) / FEAT-035 | 56 | W-04 | Q-QUALITY | 1 |
 | [REQ-036](../requirements.md#req-036-web-ui-and-agent-workspace) / FEAT-036 | 59 | W-06 | Q-API, Q-HUMAN-ACCESS, Q-WEB-UI | 20 |
 | [REQ-037](../requirements.md#req-037-workflows-and-effects) / FEAT-037 | 41 | W-02 | Q-WORKFLOW, Q-TEMPORAL-AUTH | 6 |
@@ -907,7 +907,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [contracts/task-permissions.json](../contracts/task-permissions.json) | current | mapped-at-unit-scope | 56 |
 | [contracts/tenancy.json](../contracts/tenancy.json) | current | mapped-at-unit-scope | 97 |
 | [contracts/ui/README.md](../contracts/ui/README.md) | historical | historical | 61 |
-| [design.md](../design.md) | mixed | mapped-at-document-scope | 3389 |
+| [design.md](../design.md) | mixed | mapped-at-document-scope | 3405 |
 | [development/admission-predicates.md](../development/admission-predicates.md) | mixed | mapped-at-document-scope | 40 |
 | [development/agent-authoring-options.md](../development/agent-authoring-options.md) | mixed | mapped-at-unit-scope | 22 |
 | [development/agent-configuration.md](../development/agent-configuration.md) | mixed | mapped-at-document-scope | 17 |
@@ -919,6 +919,7 @@ accounted for, including historical extractions. A review-needed route remains a
 | [development/artifact-destination-drafts.md](../development/artifact-destination-drafts.md) | mixed | mapped-at-unit-scope | 18 |
 | [development/authoring-contracts.md](../development/authoring-contracts.md) | mixed | mapped-at-document-scope | 7 |
 | [development/browser-session-idle.md](../development/browser-session-idle.md) | mixed | mapped-at-document-scope | 11 |
+| [development/budget-allocation-owner.md](../development/budget-allocation-owner.md) | current | mapped-at-unit-scope | 238 |
 | [development/budget-conservation.md](../development/budget-conservation.md) | mixed | mapped-at-unit-scope | 13 |
 | [development/case-application.md](../development/case-application.md) | mixed | mapped-at-document-scope | 26 |
 | [development/case-audiences.md](../development/case-audiences.md) | mixed | mapped-at-unit-scope | 14 |

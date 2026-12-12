@@ -1,4 +1,4 @@
-"""Fresh-only authenticated application schema and fixed version-ten predicates.
+"""Fresh-only authenticated application schema and fixed version-eleven predicates.
 
 The private lifecycle owns dispatch. These transaction-local functions never
 adopt, repair, upgrade or authorize an existing schema.
@@ -11,6 +11,9 @@ from psycopg.types.json import Jsonb
 from ai_support.artifact_destinations.schema import (
     verify_schema as verify_artifact_destination_schema,
 )
+from ai_support.db.allocation_inventory_migration import (
+    verify_policies as verify_allocation_policies,
+)
 from ai_support.db.application_migrations import migrate_application
 from ai_support.db.mutation_seal import create_seal, verify_seal
 from ai_support.domain_budgets.schema import verify_schema as verify_budget_schema
@@ -22,7 +25,7 @@ from ai_support.repositories.schema import verify_schema as verify_repository_sc
 CHECKSUMS = "application_migration_checksums"
 PROVENANCE = "application_schema_origin"
 
-# Fixed postconditions v10: M1-M60 source-owned RLS relations, including the
+# Fixed postconditions v11: M1-M61 source-owned RLS relations, including the
 # M7 replacement and the task-permission helper callers. Non-application
 # domain_records and deployment-authority tables are deliberately excluded.
 RLS_TABLES = (
@@ -439,8 +442,22 @@ def _project_evidence(connection, owner, runtime):
 def verify_schema(connection, binding, projection):
     """Exact records plus targeted catalogs; caller holds foundation lock."""
     owner, runtime = binding["owner_role"], binding["runtime_role"]
+    origin = projection["origin"]
+    _require(type(origin["target_version"]) is int and origin["target_version"] == 61)
+    _require(
+        type(origin["postconditions_version"]) is int and origin["postconditions_version"] == 11
+    )
+    _require(
+        type(projection["units"]) is list
+        and len(projection["units"]) == 61
+        and all(type(unit["version"]) is int for unit in projection["units"])
+        and [unit["version"] for unit in projection["units"]] == list(range(1, 62))
+    )
     _project_evidence(connection, owner, runtime)
-    verify_budget_schema(connection, owner, runtime)
+    verify_budget_schema(
+        connection, owner, runtime, allocation_migration_role=binding["migration_role"]
+    )
+    verify_allocation_policies(connection, owner, binding["migration_role"])
     verify_repository_schema(connection, owner, runtime)
     verify_artifact_destination_schema(connection, owner, runtime)
     verify_configuration_change_schema(connection, owner, runtime)
@@ -647,6 +664,14 @@ def verify_schema(connection, binding, projection):
         ]
     )
     _require(
+        connection.execute(
+            "SELECT pg_get_constraintdef(oid,false),convalidated,conenforced FROM pg_constraint "
+            "WHERE conrelid='aep.application_migration_checksums'::regclass "
+            "AND conname='application_migration_checksums_version_check'"
+        ).fetchall()
+        == [("CHECK (((version >= 1) AND (version <= 61)))", True, True)]
+    )
+    _require(
         _columns(connection, PROVENANCE)
         == [
             ("singleton", "bool", True),
@@ -741,7 +766,7 @@ def create_schema(connection, binding, projection):
     migrate_application(connection, ledger, binding["runtime_role"])
     connection.execute(
         "CREATE TABLE aep.application_migration_checksums ("
-        "version integer PRIMARY KEY CHECK(version BETWEEN 1 AND 60), "
+        "version integer PRIMARY KEY CHECK(version BETWEEN 1 AND 61), "
         "checksum text NOT NULL CHECK(checksum ~ '^[a-f0-9]{64}$'))"
     )
     connection.execute(
@@ -772,7 +797,7 @@ def create_schema(connection, binding, projection):
                 "EXECUTE FUNCTION aep.immutable_schema_origin()"
             ).format(sql.Identifier("aep", name))
         )
-    # Fresh-only postconditions v10; historical migration source stays immutable.
+    # Fresh-only postconditions v11; historical migration source stays immutable.
     create_seal(connection, binding["runtime_role"])
     for table, columns in (
         (ledger, ("version",)),

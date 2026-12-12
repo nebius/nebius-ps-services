@@ -324,7 +324,7 @@ def test_schema_catalog_drift_blocks_anchor(schema, tmp_path, fault):
             )
         elif fault == "extra_ledger":
             ledger = sql.Identifier(*payload["binding"]["migration_ledger"].split("."))
-            connection.execute(sql.SQL("INSERT INTO {} (version) VALUES (61)").format(ledger))
+            connection.execute(sql.SQL("INSERT INTO {} (version) VALUES (62)").format(ledger))
         elif fault in {"missing_checksum", "checksum_mismatch"}:
             connection.execute(
                 "ALTER TABLE aep.application_migration_checksums DISABLE TRIGGER immutable_schema_origin"
@@ -607,4 +607,21 @@ def test_domain_budget_schema_drift_blocks_anchor(schema, tmp_path, fault):
             connection.execute(
                 "ALTER TABLE aep.budget_envelopes ALTER COLUMN tokens_held SET DEFAULT 1"
             )
+    assert observe_anchor(schema, tmp_path) == "unresolved"
+
+
+@pytest.mark.parametrize("bound", (60, 62))
+def test_current_checksum_range_must_be_exactly_one_through_61(schema, tmp_path, bound):
+    database, _payload = schema
+    with database.connect() as connection:
+        connection.execute(
+            "ALTER TABLE aep.application_migration_checksums DROP CONSTRAINT application_migration_checksums_version_check"
+        )
+        # NOT VALID permits the deliberately incompatible bound60 fixture; both
+        # the exact bound and its validated/enforced state remain required.
+        connection.execute(
+            sql.SQL(
+                "ALTER TABLE aep.application_migration_checksums ADD CONSTRAINT application_migration_checksums_version_check CHECK(version BETWEEN 1 AND {}) NOT VALID"
+            ).format(sql.Literal(bound))
+        )
     assert observe_anchor(schema, tmp_path) == "unresolved"

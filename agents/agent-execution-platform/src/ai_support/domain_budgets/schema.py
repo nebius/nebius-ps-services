@@ -1,5 +1,6 @@
 """Fixed domain-budget catalogs; only application has authenticated provenance."""
 
+from ai_support.db.allocation_inventory_migration import _role, expected_policies
 from ai_support.domain_budgets.migration import COLUMNS, CONSTRAINTS
 from ai_support.domain_budgets.transitions import FUNCTIONS, PRIMITIVES
 
@@ -9,8 +10,16 @@ def _require(value):
         raise ValueError("domain_budget_schema_unresolved")
 
 
-def verify_schema(connection, owner, runtime):
+def verify_schema(connection, owner, runtime, *, allocation_migration_role):
     """Inspect exact source-owned definitions, never learn them from live state."""
+    owner_oid = None
+    if allocation_migration_role is not None:
+        _role(allocation_migration_role)
+        _role(owner)
+        _require(allocation_migration_role not in (owner, runtime))
+        row = connection.execute("SELECT oid FROM pg_roles WHERE rolname=%s", (owner,)).fetchone()
+        _require(type(row) is tuple and len(row) == 1 and type(row[0]) is int and row[0] > 0)
+        owner_oid = row[0]
     for table, columns in COLUMNS.items():
         relation = "aep." + table
         _require(
@@ -41,20 +50,15 @@ def verify_schema(connection, owner, runtime):
                 for name, kind, nullable, default in columns
             ]
         )
-        predicate = "(tenant_id = NULLIF(current_setting('aep.tenant_id'::text, true), ''::text))"
-        if table != "budget_allocations":
-            predicate = (
-                "("
-                + predicate
-                + " AND (application_project_id = NULLIF(current_setting('aep.project_id'::text, true), ''::text)))"
-            )
         _require(
             connection.execute(
                 "SELECT polname,polcmd,polpermissive,polroles,pg_get_expr(polqual,polrelid,false),pg_get_expr(polwithcheck,polrelid,false) "
                 "FROM pg_policy WHERE polrelid=to_regclass(%s) ORDER BY polname",
                 (relation,),
             ).fetchall()
-            == [("scoped", "*", True, [0], predicate, predicate)]
+            == expected_policies(
+                table, owner_oid, allocation_migration_role=allocation_migration_role
+            )
         )
         _require(
             connection.execute(

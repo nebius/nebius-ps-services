@@ -7628,7 +7628,7 @@ Design readiness does not satisfy runtime qualification.
 <!-- /FEATURE: FEAT-016 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=62 -->
+<!-- FEATURE: FEAT-017 reqs=REQ-017 status=ready delivery=unassessed priority=P0 version=65 -->
 ### FEAT-017: Whole-system installation and upgrade contract
 
 #### Requirements Covered
@@ -10601,6 +10601,79 @@ apply SQL or tombstones, prove source uniqueness/completeness, establish atomic
 replay progress, exclude old writers or open a successor generation. No live
 provider or recovery qualification is claimed. FEAT-017 remains ready/unassessed;
 S024 and the accepted full 190-slice objective remain incomplete.
+
+#### Selected allocation-purpose and application-inventory prerequisite
+
+Add one private `observe_budget_allocation_inventory()` operation to the
+existing original configuration database owner, following the
+[allocation-owner contract](development/budget-allocation-owner.md).
+The fixed original-custodian purpose binds installation/database/schema
+lineage, private global policy, review sources and an absolute interval.
+Credentials, table ownership and empty state confer no allocation permission.
+
+Keep the exact original connection, refresh, Event, finite deadline and joined
+cleanup. The internal loader/capture accepts no caller SQL, alternate target,
+callback, authority flag or supplied snapshot. Select the bounded fixed catalog
+and narrow existing-owner SELECT policy with FORCE RLS retained; actual serial
+migration, exact schema/catalog changes and original fixture qualification are
+separate prerequisites. An inventory result is application-only and always
+incomplete/unqualified. Current-policy refusal remains unconditional.
+
+The preparation source and selected catalog composition are implemented and
+independently reviewed. The preparation selection passes 501 unit tests (405 new
+controls and 96 existing owner/accounting controls); the affected schema selection
+separately passes 809 offline tests. Reproduced defects in unassigned pool capacity,
+purpose-file inode replacement and the retained import's environment join were
+repaired. Both final source reviews found no remaining material issue.
+
+On the same frozen candidate, three direct migration tests, 124 affected native
+schema tests and seven original-custody inventory tests pass in separate trials
+(134 distinct cases). The latter trials use the ordinary installed wheel and real
+original-owned PostgreSQL, signing, HTTPS, Git and object-storage fixtures.
+The initial matrix stopped at its import preflight: one failed case and 123 unrun
+cases remain retained. An isolated child ignores its parent's PYTHONPATH; installing
+the ordinary wheel in a private equivalent environment repaired that environment
+boundary without a product-source change. The three migration fixtures have
+independent resource-absence checks. The seven original trials completed normal
+fixture cleanup and joined their jobs, but no independent full resource audit was
+enabled. These results do not qualify cross-domain custody, current allocation
+or executing-runtime behavior; the inventory flags remain false.
+
+Select forward application migration 61 and fresh-installation postconditions
+11 for the exact 15 existing FORCE-RLS inventory relations. Preserve every
+historical migration body and existing policy/ACL; add only the fixed permissive
+SELECT policy for the checked owner role, with SESSION_USER equal to its checked
+migration login and no WITH CHECK. The migration obtains those two identities
+from the already admitted original connection, validates their exact role grammar,
+and changes no tenant/project scope relation or protected configuration relation.
+It must require the complete predecessor through 60 and retain normal atomic
+rollback and replay behavior.
+
+The current application schema verifier must compare the complete old-plus-new
+policy sets, including names, commands, roles, permissiveness, USING and WITH
+CHECK, and retain all ownership, ACL and FORCE-RLS checks. Domain-budget
+verification takes a required explicit allocation_migration_role argument:
+the checked migration role for current application verification, and None for
+the unchanged knowledge/memory domains or explicitly frozen predecessor test
+cohorts. No default argument or legacy production path is added. Current original
+application admission always supplies the authenticated migration role and
+requires target 61/postconditions 11. Historical fixture verification is not
+current installation acceptance.
+
+Update the packaged migration inventory, strict inventory parser, migration
+artifact producer, schema provenance projection and checksum bounds together.
+Fresh installation accepts only the new exact target; no automatic authority
+replacement, schema upgrade or existing-original repair follows. Native SQL
+checks must prove all 15 policy definitions, unchanged runtime visibility,
+cross-tenant original visibility, rollback/replay, drift refusal and the seven
+original-custody cases. The implemented catalog and retained native trials satisfy
+this bounded prerequisite; they do not enable positive allocation or upgrade an
+existing original installation.
+
+The full feature remains ready with delivery unassessed. No allocation head,
+remote-owner stub, spending permission or positive activation is introduced.
+Earlier connection/import evidence retains its scope. FEAT-034 owns complete
+inventory/admission closure and unfinished allocation obligations.
 
 <!-- /FEATURE: FEAT-017 -->
 
@@ -17160,7 +17233,7 @@ The deadline uses [Python asyncio.timeout](https://docs.python.org/3.12/library/
 <!-- /FEATURE: FEAT-033 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-034 reqs=REQ-034 status=ready delivery=unassessed priority=P0 version=12 -->
+<!-- FEATURE: FEAT-034 reqs=REQ-034 status=ready delivery=unassessed priority=P0 version=15 -->
 ### FEAT-034: Tenants, projects and execution isolation
 
 #### Requirements Covered
@@ -17555,6 +17628,61 @@ and upper allocation conservation regressions are included. The schema verifier'
 relation ordering was corrected and fresh installation rerun. Synthetic enrollment
 proves reservation mechanics only; authentic allocation, complete accounting,
 admission, dispatch, settlement, TEN-08 and whole-slice acceptance remain open.
+
+#### Selected original-owned application allocation inventory
+
+The six-path private loader/inventory/facade and focused test unit is implemented in
+the [allocation-owner guide](development/budget-allocation-owner.md), using
+FEAT-017 original custody. Preserve existing pure projection, historical
+accounting, domain reservation and physical reservation APIs and their evidence.
+The immediate result is exactly the closed 20-field BudgetAllocationInventory;
+the fixed protected AllocationPurpose has exactly 16 fields. Their grammars,
+source joins, catalog descriptors, fingerprints and finite limits are normative
+in the guide. No signed public schema changes.
+
+Capture all 23 existing application tables under the fixed original owner and
+narrow SELECT policy, preserving FORCE RLS and existing roles. Application
+coverage remains incomplete: missing genuine knowledge/memory custody and
+exclusive allocation-fence/tail producers cannot be supplied by snapshots,
+digests, caller flags or empty tables. Keep current allocation, issuance,
+dispatch and activation unavailable, including the existing unconditional
+configuration_current_policy_unavailable guard.
+
+Bind exact typed cell content without lossy JSONB decoding. SQL NULL is
+is_null=true/value=null; non-SQL-null JSONB null is is_null=false with a closed
+length/digest object over the exact four UTF-8 bytes null. Hashes never reduce
+capture cost. Preserve source_bytes as the original per-joined-occurrence
+_SOURCE_BYTES sum and inventory_bytes as full actual typed-cell content. Row
+counts contain exactly the 23 existing tables; future allocation stores are
+separate. All flags remain false even for an otherwise empty observation.
+
+Later positive admission uses complete virtual post-effect state, including
+the proposed issued grant. Reserve future raw source/inventory growth, one
+completion row for each unfinished grant and completed-unrevoked revocation
+growth. Independently bound the entire original canonical accounting observation
+to 1 MiB, with full outer/ledger framing, immutable text/escaping and maximum
+future revision/state/timestamp/completion/usage widths. Raw-byte or hash-size
+bounds cannot substitute for this serialized-output bound. The immediate
+20-field result does not gain another counter.
+
+The later registration/publication/revocation store, atomic original debit/grant
+association, complete outer-prologue caller/metadata lock closure and authentic
+remote owner/fence composition remain separate blocked work. Exact historical
+replay appends nothing; linked nonzero maxima remain charged in every state.
+Preserve legitimate future nonzero adoption, tenant/global successors,
+cross-domain transfers, window/recovery continuity and runtime activation as
+unfinished product obligations.
+
+Tests must distinguish original source, SQL and custody proof; cover exact
+schemas, catalog/privilege drift, lossless typed preimages, capture limits,
+post-issuance byte/row closure and canonical-output expansion, including a
+completed-unrevoked grant at the 1 MiB boundary. The immediate preparation
+passes 501 focused unit controls and independent review. The implemented
+M61/postconditions-11 catalog passes 809 affected offline checks and separate
+native trials totaling 134 distinct cases, including seven original-custody
+observations. Cross-domain admission and runtime remain unproven. FEAT-017 records
+the catalog contribution and retained trial limits. FEAT-034 remains ready/unassessed;
+earlier evidence and full TEN-08/delivery obligations retain their scope.
 
 <!-- /FEATURE: FEAT-034 -->
 

@@ -7,6 +7,8 @@ from psycopg import sql
 from tests.integration.backend.test_agent_drafts import fixture
 from tests.integration.migration_support import migration_module
 
+from ai_support.db import application_migrations
+from ai_support.db.migration_inventory import application_inventory
 from ai_support.resource_reservations.migration import TABLES, migrate_resource_reservations
 
 pytestmark = pytest.mark.local_network
@@ -15,25 +17,12 @@ pytestmark = pytest.mark.local_network
 @pytest.mark.parametrize("fault", [False, True])
 def test_m47_atomic_empty_migration_and_retry(monkeypatch, record_testsuite_property, fault):
     owner = importlib.import_module("ai_support.db.migrate")
-    monkeypatch.setattr(
-        migration_module("migrate_retained_workspace_lifecycle"),
-        "migrate_retained_workspace_lifecycle",
-        lambda *_: None,
+    # Explicit target-table cohort: M1..M47 plus independent session activity M49.
+    # It is not a historical complete release or current M61 schema acceptance.
+    cohort = tuple(
+        unit for unit in application_inventory() if unit.version <= 47 or unit.version == 49
     )
-    monkeypatch.setattr(
-        migration_module("migrate_agent_tool_setup"), "migrate_agent_tool_setup", lambda *_: None
-    )
-    monkeypatch.setattr(
-        migration_module("migrate_task_graphs"), "migrate_task_graphs", lambda *_: None
-    )
-    monkeypatch.setattr(
-        migration_module("migrate_model_catalog_checks"),
-        "migrate_model_catalog_checks",
-        lambda *_: None,
-    )
-    monkeypatch.setattr(
-        migration_module("migrate_original_database"), "migrate_original_database", lambda *_: None
-    )
+    monkeypatch.setattr(application_migrations, "application_inventory", lambda: cohort)
     # Current HTTPS setup keeps independent session-activity migration 49.
     # This trial qualifies the target-table predecessor, not an old release.
     monkeypatch.setattr(

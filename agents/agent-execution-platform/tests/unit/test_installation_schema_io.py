@@ -143,3 +143,20 @@ def test_schema_pending_cleanup_excludes_another_attempt(component, monkeypatch)
     assert not run(component).local_quiescent and len(component.launches) == 1
     monkeypatch.setattr(component.child, "_reap", reap)
     assert component.child.close() and not any(component.child.directory.iterdir())
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    (
+        ("target_version", 60),
+        ("target_version", 62),
+        ("target_version", True),
+        ("postconditions_version", 10),
+        ("postconditions_version", 12),
+        ("postconditions_version", True),
+    ),
+)
+def test_only_current_61_11_provenance_can_dispatch(component, field, value):
+    component.payload["schema"]["origin"][field] = value
+    assert run(component).state == "unresolved" and component.launches == []
+    assert component.child.close() and not any(component.child.directory.iterdir())
