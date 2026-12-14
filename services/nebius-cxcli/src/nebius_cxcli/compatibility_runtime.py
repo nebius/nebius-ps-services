@@ -93,6 +93,15 @@ def selected_inventory(config: Any, *, matrix: Mapping | None = None) -> list[di
             }
             if component == "soperator":
                 subject["release"] = version
+                from .flux_render import _registered_source_release_is_handoff
+
+                # An onboarded cluster still on its registered release gets only the
+                # cluster handoff rendered. That release graph is not a cxcli artifact,
+                # so no adapter evidence exists for it and none is required.
+                if _registered_source_release_is_handoff(
+                    payload, target_ref=target, release=version
+                ):
+                    subject["enabled"] = False
             if component == "mk8s":
                 subject["gpu_enabled"] = any(
                     chart.get("enabled") is True

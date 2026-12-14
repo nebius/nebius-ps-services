@@ -170,3 +170,32 @@ Additional sources:
 - [Claude frontmatter outside Claude Code](https://code.claude.com/docs/en/skills#using-skill-frontmatter-outside-claude-code)
 - [skills CLI and supported agents](https://github.com/vercel-labs/skills)
 - [skills CLI copy exclusions](https://github.com/vercel-labs/skills/blob/main/src/installer.ts)
+
+## Invocation Policy Selection
+
+When creating or hardening OpenAI metadata, derive
+`policy.allow_implicit_invocation` from the skill requirements and `SKILL.md`
+contract:
+
+- Use `true` for ordinary reusable skills that Codex may safely select when the
+  prompt matches their `description`.
+- Use `false` when the skill must be explicitly invoked by the user or
+  coordinator, such as Git commit/push/PR/merge flows, release/publish flows,
+  ordinary auth or local setup, high-risk security mutation, container attachment,
+  external MCP installation, or workflow test harnesses.
+- A narrowly scoped setup skill may use `true` only when implicit selection is
+  read-only diagnosis/planning and a machine-checkable `## Invocation Policy`
+  requires a displayed plan plus explicit current-turn confirmation before
+  every IAM, credential, profile, hook, or equivalent mutation.
+- If a skill's front matter, Non-Goals, Guardrails, or workflow says it should
+  run only after an explicit request, encode that requirement in
+  `agents/openai.yaml` instead of relying on prose alone.
+
+For a Codex target, use `assets/openai-agent-metadata.yaml.template` when
+OpenAI metadata is required. Do not add it solely to make a portable or Claude
+target pass. Follow `references/agent-portability.md` for Claude policy;
+coordinator-only routing is distinct from public explicit-only invocation.
+
+For stateful workflow skills, use the template in
+`assets/stateful-workflow-skill-template.md`. This profile is opt-in and should
+not be forced onto simple instruction-only skills.

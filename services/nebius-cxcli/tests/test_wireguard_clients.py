@@ -351,13 +351,14 @@ def test_wireguard_secret_write_keeps_previous_file_on_replace_failure(
         raise RuntimeError("replace failed")
 
     monkeypatch.setattr(wireguard_module.os, "replace", _fail_replace)
+    wireguard_module.protect_client_output(output_path, repair=True)
 
     with pytest.raises(RuntimeError, match="replace failed"):
         wireguard_module._atomic_write_secret_text(output_path, "new\n", overwrite=True)
 
     assert output_path.read_text(encoding="utf-8") == "old\n"
     assert oct(output_path.stat().st_mode & 0o777) == "0o600"
-    assert not list(tmp_path.glob(".wg-client.conf.*.tmp"))
+    assert not list(tmp_path.glob(".wg-client.conf.*.tmp.conf"))
 
 
 def test_generate_wireguard_client_config_rejects_wg_quick_invalid_name(
@@ -819,7 +820,8 @@ def test_exact_instance_id_takes_precedence_over_shared_component_type():
 
 
 @pytest.mark.parametrize(
-    "failure", ["timeout", "remote", "malformed", "wrong-name", "bad-subnets", "write", "race"]
+    "failure",
+    ["timeout", "remote", "malformed", "wrong-name", "bad-subnets", "write", "race", "ignore-race"],
 )
 def test_client_generation_failure_preserves_requested_identity(
     tmp_path, trusted_gateway_hosts, monkeypatch, failure
@@ -848,6 +850,8 @@ def test_client_generation_failure_preserves_requested_identity(
             raise subprocess.CalledProcessError(1, cmd, stderr="PRIVATE KEY sensitive")
         if failure == "race":
             (output / "test-device.conf").write_text("existing")
+        if failure == "ignore-race":
+            (output / ".gitignore").write_text("node_modules/\n")
         payload = {
             "name": "different" if failure == "wrong-name" else "test-device",
             "config": "PRIVATE KEY sensitive",
@@ -900,3 +904,75 @@ def test_existing_client_output_fails_before_ssh(tmp_path, trusted_gateway_hosts
     )
     with pytest.raises(RuntimeError, match="Refusing to overwrite"):
         generate_wireguard_client_config(request, run_command=lambda *a, **k: pytest.fail("SSH"))
+
+
+@pytest.mark.parametrize("already_ignored", [False, True])
+@pytest.mark.parametrize("relative_output", [False, True])
+def test_client_output_is_ignored_before_enrollment(
+    tmp_path, trusted_gateway_hosts, already_ignored, relative_output, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    output = tmp_path / "clients"
+    output.mkdir()
+    original = "node_modules/\n" + ("clients/\n" if already_ignored else "")
+    (tmp_path / ".gitignore").write_text(original)
+    local_ignore = output / ".gitignore"
+    if not already_ignored:
+        local_ignore.write_text("*.log\n!test-device.conf\n")
+    request = WireGuardClientGenerationRequest(
+        component=WireGuardComponent("wireguard-gw", "vpn", {}),
+        public_ip="203.0.113.10",
+        ssh_user="ubuntu",
+        ssh_private_key=Path("/runtime/login"),
+        ssh_known_hosts_file=trusted_gateway_hosts,
+        client_name="test-device",
+        local_subnets=(),
+        dns=(),
+        persistent_keepalive=None,
+        output_dir=Path("clients") if relative_output else output,
+    )
+
+    def enroll(cmd, **kwargs):
+        assert (
+            subprocess.run(
+                ["git", "-C", str(tmp_path), "check-ignore", "-q", "clients/test-device.conf"]
+            ).returncode
+            == 0
+        )
+        return subprocess.CompletedProcess(
+            cmd, 0, stdout=json.dumps({"name": "test-device", "config": "private test fixture"})
+        )
+
+    result = generate_wireguard_client_config(request, run_command=enroll)
+    assert result.output_path.stat().st_mode & 0o777 == 0o600
+    assert (tmp_path / ".gitignore").read_text() == original
+    if already_ignored:
+        assert not local_ignore.exists()
+    else:
+        assert local_ignore.read_text().startswith("*.log\n!test-device.conf\n")
+        assert "/test-device.conf\n" in local_ignore.read_text()
+
+
+def test_tracked_client_output_refused_even_with_force(tmp_path, trusted_gateway_hosts):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    output = tmp_path / "test-device.conf"
+    output.write_text("public fixture")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "test-device.conf"], check=True)
+    (tmp_path / ".gitignore").write_text("*.conf\n")
+    request = WireGuardClientGenerationRequest(
+        component=WireGuardComponent("wireguard-gw", "vpn", {}),
+        public_ip="203.0.113.10",
+        ssh_user="ubuntu",
+        ssh_private_key=Path("/runtime/login"),
+        ssh_known_hosts_file=trusted_gateway_hosts,
+        client_name="test-device",
+        local_subnets=(),
+        dns=(),
+        persistent_keepalive=None,
+        output_dir=tmp_path,
+        force=True,
+    )
+    with pytest.raises(RuntimeError, match="tracked"):
+        generate_wireguard_client_config(request, run_command=lambda *a, **k: pytest.fail("SSH"))
+    assert output.read_text() == "public fixture"

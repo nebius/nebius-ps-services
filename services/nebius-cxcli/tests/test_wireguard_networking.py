@@ -124,8 +124,13 @@ def test_reconciliation_preserves_keys_peers_and_resumes_same_revision(guest, mo
     assert (guest.STATE_DIR / "network-rollback.json").exists()
     with pytest.raises(SystemExit):
         guest.assert_no_pending_network()
-    with pytest.raises(SystemExit):
+    # A different intent supersedes the pending one instead of being refused, so a
+    # defective revision cannot block its own correction. (The fixture still
+    # interrupts the write, so this attempt fails later, not at the intent check.)
+    with pytest.raises(OSError):
         guest.reconcile_network({**request, "wireguard_mtu": 1280})
+    pending = json.loads((guest.STATE_DIR / "network-rollback.json").read_text())
+    assert pending["desired"]["wireguard_mtu"] == 1280
     monkeypatch.setattr(guest, "atomic", real_atomic)
     guest.reconcile_network(request)
     first = server.read_text()
@@ -432,6 +437,33 @@ def test_macos_identifies_unique_tunnel_without_root_mapping(monkeypatch):
         verification.active_interface(client)
 
 
+def test_macos_picks_the_tunnel_that_carries_the_client_routes(monkeypatch):
+    import ipaddress
+
+    monkeypatch.setattr(verification.platform, "system", lambda: "Darwin")
+    interfaces = (
+        "utun5: flags=8051<UP> mtu 1370\n\tinet 10.8.0.2 netmask 0xffffffff\n"
+        "utun6: flags=8051<UP> mtu 1380\n\tinet 10.8.0.2 netmask 0xffffffff\n"
+    )
+    routed = {"10.0.0.15": "utun6", "10.9.0.0": "utun6"}
+
+    def _run(args):
+        if args[0] == "ifconfig":
+            return interfaces
+        return f"   route to: {args[-1]}\n  interface: {routed[args[-1]]}\n"
+
+    monkeypatch.setattr(verification, "_run", _run)
+    client = {
+        "path": Path("wg-client.conf"),
+        "address": "10.8.0.2",
+        "routes": [ipaddress.ip_network("10.0.0.15/32"), ipaddress.ip_network("10.9.0.0/24")],
+    }
+    assert verification.active_interface(client) == ("utun6", 1380)
+    routed["10.9.0.0"] = "utun5"
+    with pytest.raises(verification.VerificationPending):
+        verification.active_interface(client)
+
+
 @pytest.mark.parametrize("dry_run,lost_ack", [(False, False), (False, True), (True, False)])
 def test_fresh_bootstrap_freezes_once_and_preview_never_writes(dry_run, lost_ack):
     from nebius_cxcli.object_storage_errors import ObjectStorageError
@@ -487,3 +519,78 @@ def test_fresh_bootstrap_freezes_once_and_preview_never_writes(dry_run, lost_ack
         assert owner.env["TF_VAR_vpn_bootstrap_user_data"] == body
         bootstrap.prepare_bootstraps(owner)
         assert len(writes) == 1
+
+
+def _plan_change(module, kind, actions, *, labels=None):
+    values = {"labels": labels or {}}
+    return {
+        "module_address": module,
+        "type": kind,
+        "change": {"actions": actions, "before": values, "after": values},
+    }
+
+
+def _gateway_instance(module, actions=("no-op",)):
+    return _plan_change(
+        module + ".module.vm",
+        "nebius_compute_v1_instance",
+        list(actions),
+        labels={"component": "wireguard-gw"},
+    )
+
+
+@pytest.mark.parametrize(
+    ("changes", "gateways", "expected"),
+    [
+        (
+            [
+                _gateway_instance("module.wg"),
+                _plan_change("module.wg", "nebius_vpc_v1_allocation", ["no-op"]),
+                _plan_change("module.mk8s", "nebius_mk8s_v1_node_group", ["create"]),
+            ],
+            1,
+            True,
+        ),
+        # The public address lives in the gateway's top-level module, not next
+        # to the instance.
+        (
+            [
+                _gateway_instance("module.wg"),
+                _plan_change("module.wg", "nebius_vpc_v1_allocation", ["delete"]),
+            ],
+            1,
+            False,
+        ),
+        (
+            [
+                _gateway_instance("module.wg"),
+                _plan_change("module.wg.module.vm", "nebius_compute_v1_disk", ["update"]),
+            ],
+            1,
+            False,
+        ),
+        ([_gateway_instance("module.wg", ("delete", "create"))], 1, False),
+        # Two gateways are configured but the plan identifies only one.
+        ([_gateway_instance("module.wg")], 2, False),
+        ([_gateway_instance("module.wg"), _gateway_instance("module.wg2")], 2, True),
+        # A plan that shows no gateway at all proves nothing.
+        ([_plan_change("module.mk8s", "nebius_mk8s_v1_node_group", ["create"])], 1, False),
+        (None, 1, False),
+    ],
+)
+def test_saved_plan_next_to_a_gateway_is_allowed_only_when_the_gateway_is_untouched(
+    changes, gateways, expected
+):
+    from types import SimpleNamespace
+
+    from nebius_cxcli.wireguard_commands import saved_plan_keeps_gateways
+
+    cli = SimpleNamespace(terraform_show_json=lambda *_a, **_k: {"resource_changes": changes})
+    paths = SimpleNamespace(infra_dir=Path("infra"))
+
+    assert (
+        saved_plan_keeps_gateways(
+            cli, paths, {}, Path("p.tfplan"), initialize=False, gateway_count=gateways
+        )
+        is expected
+    )

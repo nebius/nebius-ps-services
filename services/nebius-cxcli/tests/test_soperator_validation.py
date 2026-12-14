@@ -2111,7 +2111,8 @@ def test_soperator_cluster_validation_runs_slurm_gpu_and_nccl_benchmark(
     assert any("salloc --job-name=cxcli-soperator-nccl" in script for script in smoke_scripts)
     assert any("requested_max_nodes=4" in script for script in smoke_scripts)
     assert any("--time=00:20:00 --immediate=60" in script for script in smoke_scripts)
-    assert nccl_timeouts == [1200]
+    # The local wait leaves three minutes for allocation probes before the Slurm limit.
+    assert nccl_timeouts == [1380]
     assert any(
         '--nodes="$target_nodes" --ntasks="$target_nodes" --ntasks-per-node=1' in script
         for script in smoke_scripts

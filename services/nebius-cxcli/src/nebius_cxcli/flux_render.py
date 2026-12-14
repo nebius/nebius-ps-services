@@ -173,8 +173,19 @@ def _git_repository_doc(name: str, url: str, ref: str) -> dict[str, Any]:
     }
 
 
+def _dump_yaml(document: object) -> str:
+    """Serialize a rendered document with sorted keys.
+
+    Render input reaches this module in authored order from ``config.yaml`` and
+    in sorted order from a stored manifest; sorting here makes both produce the
+    same bytes, and so the same generation identity.
+    """
+
+    return str(yaml.safe_dump(document, sort_keys=True))
+
+
 def _multi_doc_yaml(docs: list[dict[str, Any]]) -> str:
-    return "\n---\n".join(yaml.safe_dump(doc, sort_keys=False).strip() for doc in docs) + "\n"
+    return "\n---\n".join(_dump_yaml(doc).strip() for doc in docs) + "\n"
 
 
 def _api_group(api_version: object) -> str:
@@ -1513,7 +1524,7 @@ class _FluxRenderState:
         absolute_file = self.paths.flux_dir / namespace_file
         _write_text(
             absolute_file,
-            yaml.safe_dump(_namespace_doc(normalized, labels=labels), sort_keys=False),
+            _dump_yaml(_namespace_doc(normalized, labels=labels)),
         )
         self.files.append(absolute_file)
         self.resources.append(f"./{namespace_file.as_posix()}")
@@ -1521,7 +1532,7 @@ class _FluxRenderState:
 
     def write_doc(self, relative_file: Path, doc: dict[str, Any]) -> None:
         absolute_file = self.paths.flux_dir / relative_file
-        _write_text(absolute_file, yaml.safe_dump(doc, sort_keys=False))
+        _write_text(absolute_file, _dump_yaml(doc))
         self.files.append(absolute_file)
         self.resources.append(f"./{relative_file.as_posix()}")
 
@@ -1552,12 +1563,7 @@ def _finalize_flux_render_state(state: _FluxRenderState) -> None:
     repos_path = state.paths.flux_dir / "helm-repositories.yaml"
     if state.repositories:
         _ensure_parent(repos_path)
-        repo_yaml = (
-            "\n---\n".join(
-                yaml.safe_dump(doc, sort_keys=False).strip() for doc in state.repositories
-            )
-            + "\n"
-        )
+        repo_yaml = "\n---\n".join(_dump_yaml(doc).strip() for doc in state.repositories) + "\n"
         repos_path.write_text(repo_yaml, encoding="utf-8")
         state.files.append(repos_path)
         state.resources.insert(0, "./helm-repositories.yaml")
@@ -1570,7 +1576,7 @@ def _finalize_flux_render_state(state: _FluxRenderState) -> None:
         "resources": state.resources,
     }
     kustomization_path = state.paths.flux_dir / "kustomization.yaml"
-    _write_text(kustomization_path, yaml.safe_dump(kustomization_doc, sort_keys=False))
+    _write_text(kustomization_path, _dump_yaml(kustomization_doc))
     state.files.append(kustomization_path)
 
 
@@ -1669,7 +1675,7 @@ def _render_flux_app_helm_releases(
                 _configmap_doc(
                     name=SOPERATOR_VALUES_CONFIGMAP,
                     namespace=SOPERATOR_VALUES_NAMESPACE,
-                    data={"values.yaml": yaml.safe_dump(upstream_values, sort_keys=False)},
+                    data={"values.yaml": _dump_yaml(upstream_values)},
                     labels={SOPERATOR_LIFECYCLE_LABEL: SOPERATOR_LIFECYCLE_RECREATABLE},
                 ),
             )
@@ -2339,6 +2345,8 @@ def render_flux(
             if not split_target:
                 _render_observability_trace_service(state, config, target_ref)
             _finalize_flux_render_state(state)
+            if not split_target:
+                _mark_release_owner(state.files, _target_owner(config, target_ref))
             written.extend(state.files)
         return written
 
@@ -2352,6 +2360,36 @@ def render_flux(
     )
     _finalize_flux_render_state(state)
     return state.files
+
+
+def _target_owner(config: Any, target_ref: str) -> str:
+    return hashlib.sha256(
+        json.dumps(
+            [to_plain_data(config).get("client_info", {}), target_ref], sort_keys=True
+        ).encode()
+    ).hexdigest()
+
+
+def _mark_release_owner(files: list[Path], owner: str) -> None:
+    """Mark every chart release of an unsplit target bundle as owned by its target.
+
+    Deploy does not uninstall a release that the config no longer lists; it finds
+    such a release on the cluster by this mark and refuses to continue.
+    """
+    for file in files:
+        if file.suffix != ".yaml" or file.name == "kustomization.yaml":
+            continue
+        docs = list(yaml.safe_load_all(file.read_text()))
+        releases = [
+            doc for doc in docs if isinstance(doc, dict) and doc.get("kind") == "HelmRelease"
+        ]
+        if not releases:
+            continue
+        for doc in releases:
+            doc.setdefault("metadata", {}).setdefault("annotations", {})[
+                "cxcli.nebius.com/app-owner"
+            ] = owner
+        file.write_text(_multi_doc_yaml(docs))
 
 
 __all__ = ["render_flux"]

@@ -4,10 +4,170 @@ All notable changes to the reusable Agent Skills are tracked here.
 
 ## [Unreleased]
 
+- Include the private heartbeat reference in the ordinary Implement verifier's
+  declared source closure so isolated checks inspect all required documents.
+
+- Align commit contract checks with project-scoped Implement isolation and make
+  hook classifier fixtures independent of CI interpreter ownership and modes.
+  Keep unsafe interpreter rejection covered without weakening runtime guards.
+
+- Run the native hook consent, RPC and socket regression suites in skills CI.
+
+- Fix selected hook approval remaining stale in running Codex sessions: use the
+  native daemon's local control connection and request configuration reload on
+  every explicit trust opt-in, including unchanged packages. Keep native hashes,
+  version checks and policy controls; distinguish saved approval, requested reload
+  and observed execution. Fail closed when the current task's daemon is unavailable.
+
+- Add explicit `install-plugins --trust-and-enable-hooks` for selected installed
+  hooks on install/update, including unchanged packages. Codex uses native hook
+  identities, hashes and version-checked configuration writes; preserve unrelated
+  hooks, managed policy and global disabling. Keep successful installation when
+  activation is incomplete, return nonzero, bind continuation to reviewed contents,
+  and report Claude effective-policy verification as unavailable.
+
+- Reuse Implement start/continue authority and standing approval to review,
+  trust and enable the required heartbeat through supported native controls,
+  without repeated operator confirmations or routine status-check handoffs.
+  Preserve exact-definition review and host safeguards; unavailable controls
+  leave ordinary dispatch reviews available and do not prove activation.
+
+- Describe conservative inline Git denials as ambiguous references, including
+  Python metadata-field literals, without asserting an actual Git invocation.
+  Preserve the original tokenizer and execution guards; document direct literal
+  inspection for unsupported projections and cover implicit Python method calls.
+
+- Distinguish unsupported Implement transaction and heartbeat command syntax from
+  non-primary identity in checkpoint-related hook denials, preserving the
+  existing grammar and guards.
+
+- Default bare `install-plugins` skill/helper invocation to local installation
+  from the caller's Git repository. Preserve explicit actions, remote selection,
+  side-effect-free help and explicit force prerequisites.
+- Prevent missing-host plugin preparation from omitting Codex overlay components
+  or changing the effective skill selection through Claude's default discovery.
+  Require an explicit host mapping when existing behavior cannot be preserved.
+- Repository-wide skill alignment prepares Codex/Claude plugin metadata with
+  repeatable, preimage-checked writes and preserves existing package boundaries.
+  Nonstandard layouts receive relocation proposals before restructuring.
+- Synthetic LinkedIn-layout and packaging regression coverage, including
+  discovery aliases, concurrent changes, rollback and unchanged repeat runs.
+
+- Local plugin installation distinguishes validated repository discovery aliases
+  from required resources and verifies source integrity separately from native
+  payload parity. Migration fingerprints remain strict.
+- Installation guidance separates globally installed skill invocation from
+  catalog-specific source bootstrap commands and explicit force shutdown.
+
+- Add explicit `install-plugins --local --agent codex --force` for external-terminal
+  shutdown plus installation. Preflight ownership and recovery before stopping
+  the native daemon; signal only captured current-user Codex hosts and proven
+  child jobs with identity rechecks and bounded TERM/KILL waits. Preserve normal
+  quiescence, report partial shutdown and refuse self-termination or respawn
+  chasing. Document the exact source command and cover shutdown with fixtures.
+
+- Fix false migration blockers when an auxiliary executable lives below a path
+  containing spaces, such as `Codex Framework`. Inspect executable names and
+  copied-runtime arguments separately, retaining real host blockers and failing
+  closed on unusable observations. Document managed daemon shutdown/restart.
+
+- Document exact native bootstrap commands for local and published remote
+  sources, both hosts, copied-installation migration, and skills-only npx usage.
+  Preserve the caller repository when invoking an installed `install-plugins`
+  helper. Add bounded PID/reason diagnostics and a safely quoted checkout
+  continuation to quiescence refusals, preserving selected homes and migration
+  checks. Cover self-snapshot execution and both host handoffs in regressions.
+
+- Fix six `install-plugins` review findings: detect copied/native conflicts on
+  unchanged remote installs; prevent rollback from overwriting concurrent files;
+  honor Codex's Claude-format fallback and portable manifest precedence; inspect
+  host-specific component defaults and merged declarations; and isolate malformed
+  local-source failures within remote batches. Add focused regression coverage.
+
+- Preserve Codex hook enablement/trust metadata during plugin migration;
+  `[hooks.state]` no longer falsely triggers the inline-registration refusal.
+- Scope native plugin inventory to the selected marketplace, avoiding unrelated
+  Codex global-catalog fetches during local installation, updates, removal and
+  recovery. Run local migration preflight first for actionable refusal messages.
+
+- Validate Codex local plugin updates before replacing a working installation,
+  and verify source stability and installed payload parity. Align the Codex
+  configuration checker with both authenticated versioned and `local` cache
+  layouts; ambiguous roots require review.
+
+- Make the Nebius Platform Services native plugin the canonical distribution
+  route for all 61 skills and reviewed hooks. Add `install-plugins` with local
+  all-plugin installation, explicit remote selection, update/check/remove,
+  recoverable ownership-aware copy migration, and separate trust/auth/reload
+  reporting. Retire the Bash copy installer without a compatibility wrapper.
+- Package the pending Codex Implement heartbeat with native async/streaming and
+  lifecycle timeouts. Bind protected workflow owners to authenticated native
+  plugin installations; preserve private state and unrelated registrations.
+  Update setup checks, repair fixtures, documentation and CI for native packages.
+
+- Limit ordinary Implement isolation to its selected project, frozen from the
+  explicit target folder or invocation directory. Make authorized changes to
+  sibling projects, skills and shared files directly in the current human
+  checkout. Preserve concurrent edits, branch and staging; reconcile older
+  outside-project worktree deltas promptly and exclude them from later slice
+  commits and final delivery. Keep existing authority and explicit limits.
+
+- Strengthen `diskspace-freeup` with typed credential/XDG and agent-container
+  protections, protected-alias refusal, protection-bound snapshots and a read-only
+  native cache-path preflight. Preserve automatic exact completed-artifact cleanup
+  without routine questions. Add selective pip guidance, explicit broad-purge and
+  browser/system boundaries, and disposable safety/evaluation coverage. Clarify
+  authoring versus cleanup invocation and cover review-only and tool-free help.
+
 - Disk cleanup reports show complete folder paths beside sizes and dispositions,
   define home-relative notation, identify grouped measurement scopes, and keep
   native managed-object IDs separate from host storage. Add synthetic report
   evaluations and correct the existing evaluation fixture reference.
+
+- Distinguish exact primary-owned source cleanup from heartbeat execution while
+  preserving installed-runtime, state, worker and downstream path restrictions.
+  Keep the commit-owner task active through promotion and retirement so cleanup
+  repairs can use a distinct contained allowance; close the parent last.
+
+- Add a Codex native dispatch heartbeat for explicit Implement start/continue:
+  ten minutes by default, with an optional natural-language integer interval of
+  1–60 minutes. Prompt only the lead at active safe boundaries; require current
+  epoch/generation/token checks and an actual dispatch review before acknowledgment.
+  Disarm on pause, cancellation, checkpoint, completion and native interruption;
+  preserve ownership through compaction. Keep the seven-field half-hour/milestone
+  reports, public commands and existing authority unchanged. No idle wakeup or
+  Claude heartbeat support; native delivery qualification remains separate.
+  Include the canonical context-state helper in shared runtime installation and
+  reject conflicting copies before effects, keeping clean scoped installs complete
+  without registering unrelated context hooks.
+  Permit bounded literal source inspection without treating it as heartbeat
+  execution; preserve worker, wrapper and reviewer-path restrictions.
+
+- Accept empty byte literals as inert data in supported quoted Python heredocs
+  after AST/token validation. Keep nonempty, combined and dynamic literals
+  unsupported and preserve secret, command, native-owner and write-scope checks.
+
+- Prefix Implement progress reports with the current laptop/workstation date,
+  local time, time zone and UTC offset. Measure at reporting time, label unavailable
+  clock data honestly and never substitute a remote clock as the laptop clock.
+  Preserve the seven concise fields, half-hour and milestone cadence, and tool-free help.
+
+- Add finite continuation allocations beneath active Implement tasks. Bind
+  genuine current intent, exact parent ownership, contained scope and distinct
+  accepted plans without reopening closed grants or reusing consumed slices.
+  Preserve ordinary commit hooks, one-commit consumption and interrupted-effect
+  reconciliation across new receipts and sessions; keep this a private owner
+  operation. Never reconstruct a missing owner after allocation publication.
+
+- Reuse standing user permission for same-repository skill fixes and behavior
+  changes, including scoped local acceptance commits and reinstallation, without
+  repeated approval requests. Keep repository edits isolated, finite commit
+  ownership intact, and explicit limits and external actions separately scoped.
+
+- Distinguish literal checkpoint prose from Implement transaction execution in
+  both shared hook guards. Bind the narrow quoted-heredoc exception to the
+  existing session-derived task-state file, retain secret and destination
+  checks, and preserve indirect-call and native transaction restrictions.
 
 - Add explicit-only `diskspace-freeup` for macOS and Linux: ranked disk review,
   scoped cleanup of proven disposable storage, current-project/MCP protection,
@@ -30,12 +190,15 @@ All notable changes to the reusable Agent Skills are tracked here.
   handoffs, observed host/session IDs, explicit quiescence and evidence recovery.
   Keep help/status read-only and preserve uncommitted isolated work and budgets.
 
-- Include current executing-worker counts and the configured soft limit in
-  Implement progress/status reports. Count reviewers and job supervisors once,
-  exclude the lead and idle handles, and label missing or stale observations.
+- Use seven concise Implement progress fields for accepted slices and change
+  since the last report, active implementers, current and parked issues, current
+  and next tasks, and human help. Report about every 30 minutes and at meaningful
+  milestones, on request and at handoff. Count the implementing lead and delegated
+  implementers; exclude read-only helpers and omit routine evidence inventories.
+  Preserve the separate dispatch ceiling and label missing or stale observations.
   Reuse native status reads; add no reporting service, timer or launch gate.
   Keep starts and resumes, including existing reviewers, with the lead so a
-  worker cannot independently wake another participant outside the shared count.
+  worker cannot independently wake another participant outside the dispatch count.
 
 - Clarify Implement's ready-task dispatch: recheck the existing queue at
   coordination points and before waits, refill useful independent work up to

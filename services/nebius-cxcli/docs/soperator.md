@@ -35,6 +35,20 @@ freezes the tag, commit, tree, source archive, selected charts/images, and
 interfaces. There is no local product chart, private fork, or offline release
 substitute. Source discovery and installation policy remain separate.
 
+Both the 4.x and the 5.x release lines are supported. cxcli follows the contract
+of the selected release: from 5.0 the NodeSets are bound to their cluster, GPU
+workers use the native Docker setting, checks and the scripts ConfigMap carry
+the cluster name, and the security profiles operator, its AppArmor profile and
+the reservation-check CronJob are not installed. Soperator 5 places its
+control-plane pods by the node label `slurm.nebius.ai/nodeset`; new node groups
+get it in their template. The Soperator 5 NCCL profile collector is not
+installed, because it reads the jail from a host path and cxcli mounts the jail
+into pods only. The DCGM exporter memory limit defaults to 512Mi on Soperator 5;
+set `observability.dcgmExporter.values.resources` to change it. Enroot needs
+user namespaces for unprivileged users; on Soperator 5 the
+`nebius-cxcli-soperator-enroot-profile` DaemonSet loads the AppArmor profile
+that allows them for `/usr/bin/enroot-nsenter` only.
+
 Standard mode performs the applicable upstream checks. Explicit
 `--fast-deploy` selects the fast-dev-test profile with reduced GPU diagnostic
 coverage; it is not production qualification. The interactive wizard always asks
@@ -137,7 +151,8 @@ Optional observability verification uses fresh bounded reads:
 nebius-cxcli soperator status "$CONFIG" --target TARGET_ID --verify-observability
 ```
 
-It requires live mode. Metrics/logs verification is separate from upgrade
+It requires live mode and reads with the identity cxcli is already running as;
+it never opens a browser login. Metrics/logs verification is separate from upgrade
 completion and scheduling restoration. Status identifies the deployment
 recovery entry point, but cannot reconstruct all original options. A dedicated
 node-group migration has separate evidence and is not shown as a Soperator
@@ -160,6 +175,21 @@ the highest reachable supported Kubernetes endpoint; the campaign freezes each
 required intermediate hop. Same-release does not necessarily mean no changes:
 changed desired settings, protected paths, check policy, or infrastructure can
 require reconciliation or fresh acceptance.
+
+An upgrade from 4.x to 5.x replaces the check inventory, removes the security
+profiles operator release together with the adapter's AppArmor profile, and
+labels the nodes that already run with `slurm.nebius.ai/nodeset` in place. The
+node-group templates of an existing cluster are left unchanged, because a
+template change makes Managed Kubernetes replace every node of the group. The
+fast Dev/Test profile switches to the reviewed check list of the target release.
+Soperator 5 requires Kubernetes 1.35 or later.
+
+The same upgrade replaces the jail root filesystem: Soperator 5 ships CUDA 13
+only and cannot converge a 4.x jail. The spare rootfs slot is populated with
+the target jail image before the release is applied, and the release starts on
+it. Folders on persistent mounts (`/home` and the configured data paths) are
+separate volumes and are kept. Anything else installed in the jail root
+filesystem is not carried over and must be reinstalled.
 
 Managed clusters use Terraform for infrastructure stages. Onboarded campaigns
 use their admitted provider-API authority. The official frozen release supplies
@@ -191,8 +221,11 @@ policies require matching job IDs and reject incompatible combinations.
 `--job-refresh-interval` to `30s`. Zero wait timeout means no wait deadline.
 The campaign restores exact partition state and only its owned holds,
 reservations, and drains after final readiness. Failure can leave maintenance
-in place for recovery. Resume through `deploy` with the job options the upgrade
-used (`--job-wait-timeout 0s` unless another value was chosen); a rerun with
+in place for recovery. Rerun the same `soperator upgrade` command to resume: it
+finds the unfinished upgrade, restores its rendered bundle when a later render
+replaced it, and continues with the options the upgrade started with. `deploy`
+on that bundle also resumes, with the job options the upgrade used
+(`--job-wait-timeout 0s` unless another value was chosen); a rerun with
 different options is refused and names the original ones.
 
 Node rollout uses `--node-group-strategy`; per-group software selectors include

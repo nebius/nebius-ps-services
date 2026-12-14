@@ -375,7 +375,10 @@ def reconcile_network(request: dict) -> dict:
         if rollback.exists():
             pending = json.loads(rollback.read_text())
             if pending["desired"] != request:
-                fail("A different networking revision is pending; resume it before changing intent")
+                # A newer revision supersedes the pending one. The snapshot taken before
+                # the first attempt stays the recovery evidence.
+                pending["desired"] = request
+                atomic(rollback, json.dumps(pending))
         else:
             atomic(
                 rollback,

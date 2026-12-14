@@ -179,3 +179,9 @@ __all__ = [
     "SoperatorReleaseIdentityLedger",
     "default_soperator_release_identity_root",
 ]
+
+
+def soperator_release_major(release: object) -> int:
+    """Return the major version of a release such as 5.0.0; 0 when unreadable."""
+    head = str(release or "").strip().lstrip("v").split(".", 1)[0]
+    return int(head) if head.isdigit() else 0

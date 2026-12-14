@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- A new network reconcile request replaces an unfinished earlier request, and
+  the installer overwrites a marker left by a different intent, so a changed
+  MTU can be applied without manual cleanup on the guest.
+
 - Persist an empty peer registry during WireGuard initialization so fresh gateways
   without bootstrap clients pass network reconciliation. Keep missing-registry
   checks strict for existing gateways.

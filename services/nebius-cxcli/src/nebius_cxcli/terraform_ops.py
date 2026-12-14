@@ -571,14 +571,31 @@ def terraform_init(
     # The mirror only changes where Git reads module files from, so it stays
     # out of the environment that identifies this initialization.
     with git_module_mirror_env(infra_dir, extra_env=extra_env) as mirror_env:
-        try:
-            run(cmd, cwd=infra_dir, timeout=300, extra_env={**(extra_env or {}), **mirror_env})
-        except RuntimeError as exc:
-            if not mirror_env or "module" not in str(exc).lower():
-                raise
-            # A module may itself name a ref the mirror does not hold; let
-            # Terraform download from the real repository before failing.
-            run(cmd, cwd=infra_dir, timeout=300, extra_env=extra_env)
+        for attempt in range(1, _PLAN_NETWORK_ATTEMPTS + 1):
+            try:
+                try:
+                    run(
+                        cmd,
+                        cwd=infra_dir,
+                        timeout=300,
+                        extra_env={**(extra_env or {}), **mirror_env},
+                    )
+                except RuntimeError as exc:
+                    if not mirror_env or "module" not in str(exc).lower():
+                        raise
+                    # A module may itself name a ref the mirror does not hold; let
+                    # Terraform download from the real repository before failing.
+                    run(cmd, cwd=infra_dir, timeout=300, extra_env=extra_env)
+                break
+            except RuntimeError as exc:
+                # init changes no infrastructure, so a registry outage is safe to retry.
+                if attempt == _PLAN_NETWORK_ATTEMPTS or not _is_transient_init_failure(str(exc)):
+                    raise
+                sys.stderr.write(
+                    "Terraform init hit a temporary registry or network error; retrying "
+                    f"({attempt + 1}/{_PLAN_NETWORK_ATTEMPTS}).\n"
+                )
+                time.sleep(_PLAN_NETWORK_RETRY_SECONDS * attempt)
     identity = initialized_identity(infra_dir)
     if (
         prepared is not None
@@ -590,6 +607,46 @@ def terraform_init(
             infra_dir, terraform_bin, extra_env, backend=backend, initialization=True
         )
         prepared.initialized[root] = {key: identity}
+
+
+_PLAN_NETWORK_ATTEMPTS = 3
+_PLAN_NETWORK_RETRY_SECONDS = 10
+# gRPC reports "Unavailable ... connection error" only when no connection to the
+# server could be established, so no request was delivered.
+_TRANSIENT_NETWORK_FAILURE = re.compile(
+    r"code = Unavailable desc = connection error"
+    r"|dial tcp[^\n]*(?:no such host|operation timed out|i/o timeout|connection refused|"
+    r"connection reset by peer|network is unreachable)"
+    r"|lookup \S+(?: on \S+)?: no such host"
+    r"|TLS handshake timeout",
+)
+
+
+def _is_transient_network_failure(text: str) -> bool:
+    """Recognize a failure to reach the API at all, never an answer from it."""
+    flattened = " ".join(
+        part for line in text.splitlines() if (part := line.lstrip("\u2502 ").strip())
+    )
+    return bool(_TRANSIENT_NETWORK_FAILURE.search(flattened))
+
+
+_TRANSIENT_REGISTRY_FAILURE = re.compile(
+    r"(?:could not query provider registry|Failed to query available provider packages|"
+    r"failed to retrieve authentication checksums|Failed to install provider)"
+    r".*(?:(?<![\d.])50[0234] (?:Bad Gateway|Internal Server Error|Service Unavailable|"
+    r"Gateway Time-?out)|please try again later|Client\.Timeout exceeded|"
+    r"context deadline exceeded|connection reset|unexpected EOF)",
+)
+
+
+def _is_transient_init_failure(text: str) -> bool:
+    """Recognize a provider registry or network outage during ``terraform init``."""
+    flattened = " ".join(
+        part for line in text.splitlines() if (part := line.lstrip("\u2502 ").strip())
+    )
+    return _is_transient_network_failure(text) or bool(
+        _TRANSIENT_REGISTRY_FAILURE.search(flattened)
+    )
 
 
 def terraform_plan(
@@ -636,15 +693,28 @@ def terraform_plan(
             create=True,
         )
         cmd.append(f"-out={resolved_plan}")
-    if quiet:
-        _run_capture(cmd, cwd=infra_dir, timeout=1800, extra_env=extra_env)
-    else:
-        _run(
-            cmd,
-            cwd=infra_dir,
-            timeout=1800,
-            extra_env=extra_env,
-        )
+    # Planning only reads, so a network blip on this machine is retried instead
+    # of failing a long deployment.
+    for attempt in range(1, _PLAN_NETWORK_ATTEMPTS + 1):
+        try:
+            if quiet:
+                _run_capture(cmd, cwd=infra_dir, timeout=1800, extra_env=extra_env)
+            else:
+                _run(
+                    cmd,
+                    cwd=infra_dir,
+                    timeout=1800,
+                    extra_env=extra_env,
+                )
+            break
+        except RuntimeError as exc:
+            if attempt == _PLAN_NETWORK_ATTEMPTS or not _is_transient_network_failure(str(exc)):
+                raise
+            sys.stderr.write(
+                "Terraform plan hit a temporary network error; retrying "
+                f"({attempt + 1}/{_PLAN_NETWORK_ATTEMPTS}).\n"
+            )
+            time.sleep(_PLAN_NETWORK_RETRY_SECONDS * attempt)
     if plan_file is not None:
         verified_plan, verified_identity = _saved_plan_identity(
             infra_dir,

@@ -6,6 +6,13 @@ project folder.
 
 ## [Unreleased]
 
+- Recognize bounded literal system grep searches of Implement command names as
+  source inspection, preserving transaction identity, scope and safety guards.
+
+- Let the primary Implement owner explicitly add omitted in-scope files before
+  commit preparation, retaining the original registration and exact interruption
+  recovery. Preserve task authority, prepared claims and unrelated Git state.
+
 - Give document CI dependency installation and validation separate mandatory
   five-minute steps, preserving all rendering checks and failure propagation.
 

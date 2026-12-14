@@ -92,7 +92,7 @@ It never authorizes credential generation or rotation, IAM, identity changes,
 or hook installation.
 Install or refresh that hook from the skills repo root with:
 
-  ./install-skills.sh --install-hooks agent-nebius-auth-setup/assets/hooks --register-hooks
+  python3 -B install-plugins/scripts/install_plugins.py --local
 EOF
 }
 
@@ -1574,7 +1574,7 @@ parse_args() {
         shift 2
         ;;
       --install-hook)
-        die "--install-hook is no longer supported. Install or refresh the runtime hook from the skills repo root with: ./install-skills.sh --install-hooks agent-nebius-auth-setup/assets/hooks --register-hooks"
+        die "--install-hook is no longer supported. Install or refresh the runtime hook from the skills repo root with: python3 -B install-plugins/scripts/install_plugins.py --local"
         ;;
       --dry-run)
         DRY_RUN="true"

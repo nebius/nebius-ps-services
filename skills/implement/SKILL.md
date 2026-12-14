@@ -1,6 +1,6 @@
 ---
 name: implement
-description: "Use only when explicitly invoked to implement an accepted request or plan in isolated Git worktrees with focused checks, review and alignment. Manually checkpoint/resume that work across sessions. Keep the human checkout available. Optional authorized workers; no SDLC runtime or remote publication."
+description: "Use only when explicitly invoked to implement an accepted request or plan with its selected project isolated in Git worktrees and authorized outside-project edits in the human checkout. Focused checks, review, alignment and manual checkpoint/resume. Optional authorized workers; no SDLC runtime or remote publication."
 disable-model-invocation: true
 ---
 
@@ -22,7 +22,7 @@ authorization.
 
 ## Purpose
 
-Implement accepted work in isolation and preserve a verifiable handoff across sessions.
+Implement accepted work with project-scoped isolation and a verifiable handoff across sessions.
 
 ## When To Use
 
@@ -49,10 +49,16 @@ works directly. Missing required access blocks only the affected work.
 
 Explicit invocation is required; keep `allow_implicit_invocation: false`.
 One lead agent owns the accepted request, implementation decisions, verification
-and completion. Implement performs all repository writes in owned isolated Git
-worktrees, including lead edits, documentation, generated files and skill repairs.
+and completion. Freeze the selected project from the explicit target folder,
+otherwise the invocation working directory, using its canonical repository-relative
+scope. Writes inside it use owned isolated Git worktrees; authorized writes outside
+it go directly to the corresponding paths in the current human checkout. This
+includes source, documentation, generated files and skill repairs. Changing cwd,
+entering a sibling project or invoking a repair skill does not retarget the task.
+A repository-root target isolates the whole repository. Honor an explicit user
+instruction for wider isolation; this routing rule expands no task authority.
 The human checkout remains available for independent edits and commits.
-Maintain one clean owned baseline worktree for the task. Each slice uses an
+Maintain one clean owned baseline worktree for the selected project. Each slice uses an
 ephemeral integration candidate and any authorized worker worktrees. Accept,
 commit, promote and retire that slice before opening the next slice. Local
 slice commits and exact task-owned cleanup are part of this procedure; a
@@ -87,8 +93,9 @@ $implement --help
   changing state.
 - `pause` stops new launches and safely checkpoints owned work. `cancel` stops
   exact owned work through its normal controls and preserves candidates/evidence.
-- The optional folder defaults to the current project. No private run ID or
-  user-authored configuration is required.
+- The optional folder selects the project; a new task defaults to its invocation
+  working directory. Continuation preserves the recorded project boundary.
+  No private run ID or user-authored configuration is required.
 - These actions are instructions for the current agent, not commands for an
   engine or background service. There are no runner or workspace aliases.
 
@@ -114,14 +121,31 @@ the task; all ephemeral lanes are empty at each completed slice boundary.
 
 ## Writes
 
-Write repository changes only in owned isolated worktrees. Explicit checkpoint
-exports use private Implement handoff storage outside Git; ordinary rolling state
-uses the injected current-session file. Never write another session's task state.
+Route each authorized write by the frozen selected-project boundary: inside to
+an owned candidate/worker worktree, outside directly to the human checkout.
+Resolve canonical containment and preserve human content, branch and index;
+outside edits do not stage, commit, move HEAD or wait for selected-project closure.
+Explicit checkpoint exports use private Implement handoff storage outside Git;
+ordinary rolling state uses the injected current-session file. Never write
+another session's task state.
 
 ## Process
 
 Follow the implementation procedure; checkpoint/continue also load their focused
 handoff reference. The lead reconciles ownership before dispatch or transfer.
+On Codex, explicit start/continue arms the native dispatch heartbeat: ten minutes
+by default, or an explicitly requested integer interval of 1–60 minutes in normal
+language. Read [dispatch heartbeat](references/dispatch-heartbeat.md) for the
+private start, review acknowledgment and stop procedure. Explicit start/continue
+and standing root-user approval cover reviewing the exact required Implement
+heartbeat definitions and trusting/enabling them through supported native
+controls. Carry out covered actions without repeated operator confirmation or
+default operator status-check requests. If those controls are unavailable,
+report the capability boundary and continue ordinary dispatch reviews; preserve
+native hash review, trust requirements and evidence of actual delivery.
+This adds no public action or flag. Delivery waits for a safe boundary during
+active work; it never wakes an idle conversation. Claude heartbeat activation is
+unsupported.
 
 ## Idempotency
 
@@ -166,16 +190,18 @@ for a partial objective.
 
 ## Output Contract
 
-Use the timestamped progress rules below; checkpoint also returns the handoff path,
+Use the concise progress rules below; checkpoint also returns the handoff path,
 observed session identity when available, exit readiness and resume instruction.
 
 ## Delivery
 
-Before any repository write, create or verify an owned lead worktree using
+Before selected-project writes, create or verify an owned lead worktree using
 native Git. Record its exact starting inputs and use a separate worktree for
-each writing worker. Follow the procedure for scoped dirty-input capture,
-worker integration and frozen validation. A dirty human checkout is allowed;
-never require it to stay unchanged during implementation or long checks.
+each selected-project writing worker. Authorized outside-project workers may
+edit exact disjoint paths in the human checkout; serialize overlaps. Follow the
+procedure for scoped input capture, integration and validation of the actual
+destination bytes. A dirty human checkout is allowed; never require it to stay
+unchanged during implementation or long checks.
 
 Use existing project tools, make focused changes, run appropriate checks,
 review the diff and align affected documentation and interfaces. Continue until
@@ -185,10 +211,20 @@ no registered engine, database or background scheduler is required.
 
 For encountered skill, hook or helper defects or missing required steps, use
 `troubleshoot` for causal diagnosis and global-context-management's existing
-source-first repair procedure. Repair only in owned worktrees, use `align-skill`
-for skill changes, validate, install through the scoped installer and verify the
+source-first repair procedure. Route canonical source repairs by the frozen
+project boundary, use `align-skill` for skill changes, validate, install from the
+reviewed source through the scoped installer and verify the
 corrected path before resuming. Preserve legitimate guards, evidence and budgets;
 reuse existing authority and coordinate consumers of shared installed code.
+
+Reuse standing user authorization for fixes and behavior changes to Implement
+and other skills owned by the same repository, including scoped reinstallation
+and any separately covered local commits. Outside-project source edits proceed
+directly in the human checkout without waiting for a selected-project commit
+allowance. Do not ask again for a skill change or commit already covered by
+that authorization. Follow the procedure's
+[skill maintenance rules](references/implementation-loop.md#standing-skill-maintenance-authority)
+to bind exact scope through the existing commit owner and preserve explicit limits.
 
 Native workers are optional. Reuse existing delegation authority; do not ask
 again when it covers the assignment. Use a default soft ceiling of eight
@@ -200,7 +236,8 @@ promptly fill available capacity with useful independent tasks. Do not wait for
 an entire batch or let a blocked queue entry delay unrelated ready work. Serialize
 only actual dependencies, conflicting writes/resources and lead integration.
 Follow the procedure's [dispatch loop](references/implementation-loop.md#dispatch-ready-work).
-Reuse quiescent workers; add no scheduler, polling loop or unnecessary tasks.
+Reuse quiescent workers. The heartbeat prompts a review, never a worker launch;
+add no separate scheduler, busy polling or unnecessary tasks.
 Skills supply on-demand guidance.
 
 ## Boundaries
@@ -216,19 +253,25 @@ Skills supply on-demand guidance.
 - Native Git worktree creation for isolation is part of Implement. Manual
   `$worktree` actions remain explicit-only; do not invoke their separate managed
   add/integrate/remove API or archived execution machinery implicitly.
-- Integrate worker changes only into the owned integration candidate. Writing to the
-  human checkout occurs only at authorized final delivery. Reuse recorded
-  delivery authority, reconcile the task delta against current destination
-  content, preserve concurrent work and staging, and verify the result. Follow
-  the procedure's delivery checks. Local commits use the existing commit owner
-  with finite task/slice allowances and exact scope, never a fabricated root grant.
+- Integrate selected-project worker changes only into the owned integration
+  candidate. Deliver its task delta at authorized final delivery, preserving
+  concurrent destination content and staging. Authorized outside-project edits
+  are already in the human checkout; reconcile older owned outside-project
+  worktree changes there promptly against their actual task inputs, then exclude
+  them from selected-project commits and later delivery. Local commits use the
+  existing commit owner with finite allowances and exact scope, never a fabricated
+  root grant. Outside edits grant no automatic staging, commit or HEAD movement.
 - Local acceptance and history-preserving integration do not authorize push,
   PRs, remote merge, release, deployment or cloud changes.
 - Required development checks remain mandatory. Optional unrequested UAT is
   not an added gate; requested live or release proof remains separate.
-- Progress hooks are report-only and may show bounded status at actual session events.
-  They do not reconnect work, launch workers, schedule timers or promise idle wakeups or
-  operating-system popups. Existing authentication and security guards remain enforced.
+- Progress hooks are report-only. The separate Codex heartbeat asks the lead to
+  review dispatch; only the lead may launch work after current ownership and
+  resource checks. Recheck active epoch, generation and pending token before
+  acting; acknowledge only after the actual review. Pause, cancel, checkpoint
+  and completion disarm it. Native lifecycle invalidation preserves user stops;
+  compaction does not rearm it. No idle wakeups or operating-system popups are
+  promised. Existing authentication and security guards remain enforced.
 
 ## Validation and Output
 
@@ -237,18 +280,21 @@ checks and outcomes, and any remaining work or limitation. Distinguish worker
 activity from queued work and local verification from installed/native proof.
 A worker report alone is not acceptance; inspect its actual changes and results.
 
-Give brief progress at start/resume, every complete lead-accepted slice, other
-meaningful acceptance, blocker or scope changes, on request, at handoff and about
-every 30 minutes of active work since the last full report. Prefix each report,
-including brief updates and completion, with freshly read host-local clock time
-and time zone, for example `Time: 4:22 AM PST (UTC−08:00)`. Label unavailable
-clock data honestly; do not delay work. Help retains its no-tools exception.
-Normally use **Done, Workers, Active, Blockers, Next**; include the current
-executing-worker count and soft ceiling, following the progress rules below.
-A tiny task needs only a sentence. Reuse the current checkpoint and existing
-evidence, count only complete lead-accepted units at the named proof boundary,
-and label unknown or stale counts. Use normal execution opportunities, not an
-exact timer; shorter host-required updates are separate from this report. Follow the
+Report about every 30 minutes of active work and at meaningful milestones,
+including a complete lead-accepted slice or substantial verified chunk. Also
+report on request and at handoff; promptly surface help needed to unblock work.
+Prefix each report with **Report time:** and a fresh reading of the user's
+laptop/workstation date, local time, time zone and UTC offset. If that clock is
+unavailable, say so; never label a remote execution clock as the laptop clock.
+Then use exactly seven short fields: **Done**, **Number of active workers**,
+**Issues at the moment that is being resolved**, **Issues have been parked for
+your review later**, **Current Task**, **Next Task**, **Any help from you needed**.
+Done gives cumulative accepted slices and progress since the last report,
+distinguishing partial implementation from full acceptance. Count agents actually
+implementing, including the lead when implementing; exclude read-only helpers.
+Keep routine reports concise, with no extra tables, proof inventories or soft-limit
+figures unless requested. Do not repeat them after minor checks or
+worker messages. Required host updates remain separate. Follow the
 [progress rules](references/implementation-loop.md#lightweight-progress).
 Reporting adds no runtime or execution gate; `status` remains read-only.
 

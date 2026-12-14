@@ -41,7 +41,12 @@ def bound_install_infrastructure_identity(
         if pending is not None:
             return pending
     if len(matches) != 1:
-        raise RuntimeError("Install resume requires one exact bound reconcile receipt")
+        raise RuntimeError(
+            "Install resume requires one exact bound reconcile receipt: the unfinished "
+            "installation on this cluster was started from other inputs. Restore the "
+            "configuration it was started with and rerun deploy, or destroy the cluster "
+            "target and deploy the changed configuration"
+        )
     receipt = matches[0]
     try:
         spec = SoperatorOperationSpec(**receipt["operation"]["spec"])

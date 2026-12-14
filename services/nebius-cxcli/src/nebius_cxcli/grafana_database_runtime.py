@@ -355,7 +355,9 @@ def _inventory(config: Any, target_ref: str, env: Mapping[str, str] | None) -> l
         ]
         if spec.token_secret_name:
             specs.append(
-                RuntimeSecret(spec.namespace, spec.token_secret_name, (spec.token_key,), persisted)
+                # The read token can always be issued again, so its absence never
+                # blocks a deploy the way a lost database credential does.
+                RuntimeSecret(spec.namespace, spec.token_secret_name, (spec.token_key,), False)
             )
     return specs
 

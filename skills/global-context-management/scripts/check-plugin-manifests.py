@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-import re
 
 
 
@@ -114,45 +113,35 @@ def _load_skill_support(group, anchor_file, declared_path, *, source_only=False)
 # END shared runtime bootstrap
 _load_skill_support('projector', __file__, 'global-context-management/scripts/check-plugin-manifests.py', source_only=True)
 
-from hook_runtime import HOOKS, OWNERS, payload_files  # noqa: E402 — verified bootstrap precedes runtime imports
+from hook_runtime import generated_hooks, payload_files  # noqa: E402 — verified bootstrap precedes runtime imports
 
 
-def check(root: Path, catalogs: bool = False) -> None:
+def check(root: Path, catalogs: bool = False, *, write: bool = False) -> None:
     expected = ["./" + path.name for path in sorted(root.iterdir())
                 if path.is_dir() and not path.name.startswith(".") and (path / "SKILL.md").is_file()]
-    files = payload_files(root)
-    for agent, variable in (("codex", "PLUGIN_ROOT"), ("claude", "CLAUDE_PLUGIN_ROOT")):
-        value = json.loads((root / f".{agent}-plugin/plugin.json").read_text())
-        if value.get("name") != "skills" or value.get("version") != "0.1.0":
+    payload_files(root)
+    for agent in ("codex", "claude"):
+        path = root / f".{agent}-plugin/plugin.json"
+        value = json.loads(path.read_text())
+        expected_hooks = generated_hooks(root, agent)
+        expected_config = expected_hooks if agent == "claude" else {"hooks": expected_hooks}
+        if write:
+            value["skills"] = expected
+            value["hooks"] = expected_config
+            value["version"] = "0.2.0"
+            value["description"] = "Nebius Platform Services engineering skills, hooks and plugin lifecycle."
+            if agent == "codex":
+                value.setdefault("interface", {})["displayName"] = "Nebius Platform Services"
+            path.write_text(json.dumps(value, indent=2) + "\n")
+        if value.get("name") != "skills" or not value.get("version"):
             raise ValueError("native plugin identity/version mismatch")
         if value.get("skills") != expected:
             raise ValueError("native manifest must enumerate exactly the immediate skill catalog")
         for relative in value["skills"]:
             if not (root / relative).resolve().is_relative_to(root):
                 raise ValueError("skill path escapes the package")
-        expected_hooks: dict[str, list[dict]] = {}
-        for owner in OWNERS:
-            source = json.loads((root / owner / "assets/hooks.json.template").read_text())
-            for event, entries in source["hooks"].items():
-                for entry in entries:
-                    for handler in entry["hooks"]:
-                        names = re.findall(r"([A-Za-z0-9_-]+\.py)", handler["command"])
-                        if len(names) != 1 or names[0] not in HOOKS or names[0] not in files:
-                            raise ValueError("unreviewed or missing hook entrypoint")
-                        handler["command"] = (
-                            f'python3 "${{{variable}}}/global-context-management/scripts/hook_runtime.py" '
-                            f'--agent {agent} --hook {names[0]} --plugin-root "${{{variable}}}"'
-                        )
-                        if agent == "claude":
-                            handler.pop("statusMessage", None)
-                            handler.pop("additionalContextLimit", None)
-                    if entry not in expected_hooks.setdefault(event, []):
-                        expected_hooks[event].append(entry)
-        expected_config = expected_hooks if agent == "claude" else {"hooks": expected_hooks}
         if value.get("hooks") != expected_config:
             raise ValueError("native hooks differ from owner manifests")
-        if len(expected_hooks.get("Stop", [])) != 1:
-            raise ValueError("exactly one Stop arbiter must be registered")
     if catalogs:
         for path, source in ((root.parent / ".agents/plugins/marketplace.json",
                               {"source": "local", "path": "./skills"}),
@@ -169,9 +158,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path, nargs="?", default=Path(__file__).resolve().parents[2])
     parser.add_argument("--catalogs", action="store_true")
+    parser.add_argument("--write", action="store_true", help="Regenerate owned native skill/hook declarations")
     args = parser.parse_args()
     try:
-        check(args.root.resolve(strict=True), args.catalogs)
+        check(args.root.resolve(strict=True), args.catalogs, write=args.write)
     except (OSError, ValueError, KeyError, TypeError):
         print("FAIL: invalid native plugin/catalog or hook payload wiring")
         return 1

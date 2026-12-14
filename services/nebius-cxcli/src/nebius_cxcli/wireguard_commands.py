@@ -13,7 +13,7 @@ from typing import Any
 import yaml
 
 from .cluster_config import validate_source_contract
-from .component_instances import component_instance_id
+from .component_instances import component_instance_id, component_type_id
 from .paths import resolve_project_paths
 from .wireguard_access import (
     decode_connection,
@@ -63,13 +63,61 @@ def state_wireguard_instances(
     for resource in cli._terraform_state_resources(state):
         values = resource.get("values") or {}
         if resource.get("type") == "nebius_compute_v1_instance" and (
-            values.get("labels", {}).get("component") == "wireguard-gw"
+            (values.get("labels") or {}).get("component") == "wireguard-gw"
             or "/etc/nebius-wireguard/access.json" in str(values.get("cloud_init_user_data", ""))
         ):
             if not values.get("id"):
                 raise RuntimeError("WireGuard Terraform instance identity is incomplete")
             result.add(values["id"])
     return result
+
+
+def saved_plan_keeps_gateways(
+    cli: Any,
+    paths: Any,
+    runtime: dict[str, str],
+    plan_file: Any,
+    *,
+    initialize: bool,
+    gateway_count: int,
+) -> bool:
+    """Return true only when a saved plan provably changes no WireGuard gateway.
+
+    Node-group migration and node-template upgrade apply a saved plan outside
+    deploy. That is safe next to a gateway exactly when every resource of every
+    gateway's top-level module is a no-op in the plan that will be applied, and
+    the plan shows as many gateways as the configuration declares.
+    """
+    plan = cli.terraform_show_json(
+        paths.infra_dir, extra_env=runtime, initialize=initialize, plan_file=plan_file, quiet=True
+    )
+    changes = plan.get("resource_changes")
+    if not isinstance(changes, list):
+        return False
+    gateway_modules: set[str] = set()
+    for item in changes:
+        change = item.get("change") or {}
+        for values in (change.get("before") or {}, change.get("after") or {}):
+            if item.get("type") == "nebius_compute_v1_instance" and (
+                (values.get("labels") or {}).get("component") == "wireguard-gw"
+                or "/etc/nebius-wireguard/access.json"
+                in str(values.get("cloud_init_user_data", ""))
+            ):
+                # The instance sits in a nested module; the gateway's public
+                # address and other resources sit in its top-level module.
+                address = str(item.get("module_address") or "")
+                gateway_modules.add(".".join(address.split(".")[:2]) if address else "")
+    if "" in gateway_modules or gateway_count < 1 or len(gateway_modules) != gateway_count:
+        return False
+    return all(
+        (item.get("change") or {}).get("actions") == ["no-op"]
+        for item in changes
+        if any(
+            str(item.get("module_address") or "") == module
+            or str(item.get("module_address") or "").startswith(module + ".")
+            for module in gateway_modules
+        )
+    )
 
 
 def guard_direct_apply(
@@ -434,6 +482,8 @@ def retire_for_destroy(config: Any, paths: Any, runtime: dict[str, str]):
                 )
             source = yaml.safe_load(source_before)
             for row in source["infra"]["components"]:
+                if component_type_id(row) != "wireguard-gw":
+                    continue
                 retained_journal = journals.get(component_instance_id(row))
                 if retained_journal is None:
                     continue

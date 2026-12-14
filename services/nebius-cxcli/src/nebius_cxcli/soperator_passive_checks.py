@@ -64,6 +64,7 @@ def _canonical_container_status(status: Mapping[str, Any]) -> dict[str, Any]:
 class PassiveDiagnostics:
     def __init__(self, checks: SoperatorChecksExecution) -> None:
         self.checks = checks
+        self._pending_reason = ""
 
     @property
     def state(self) -> dict[str, Any]:
@@ -72,6 +73,7 @@ class PassiveDiagnostics:
     def _expected(self, *, paused: bool) -> dict[str, Any]:
         policy = self.checks.policy.passive
         entries = copy.deepcopy(policy["entries"])
+        rendered = policy.get("opaque") or {}
         if paused:
             overrides = passive_phase_overrides(
                 policy,
@@ -95,7 +97,16 @@ class PassiveDiagnostics:
                 )
             ],
             "hashes": {
-                name: hashlib.sha256(text.rstrip("\n").encode()).hexdigest()
+                # A script the chart renders as a template is mounted rendered.
+                name: hashlib.sha256(
+                    (
+                        rendered[name]
+                        if "{{" in text and isinstance(rendered.get(name), str)
+                        else text
+                    )
+                    .rstrip("\n")
+                    .encode()
+                ).hexdigest()
                 for name, text in policy["scripts"].items()
                 if not (
                     paused
@@ -287,7 +298,7 @@ class PassiveDiagnostics:
         digest = checks_digest(expected)
         old = self.state.get("acceptance", {})
         results = {}
-        waiting = False
+        waiting: list[str] = []
         periodic = policy.get("scheduler", {}).get("HealthCheckInterval", "0") != "0"
         # Bound transport to 16 workers; persist successful workers individually
         # so interruption never requires blindly repeating the whole cluster.
@@ -315,7 +326,22 @@ class PassiveDiagnostics:
                 worker, detail, prior = pending[future]
                 result = future.result()
                 if result["hashes"] != expected["hashes"] or result["config"] != expected["config"]:
-                    raise RuntimeError("effective passive policy has not converged")
+                    raise RuntimeError(
+                        "effective passive policy has not converged on "
+                        + worker
+                        + " ("
+                        + (
+                            ", ".join(
+                                sorted(
+                                    name
+                                    for name in expected["hashes"].keys() | result["hashes"].keys()
+                                    if expected["hashes"].get(name) != result["hashes"].get(name)
+                                )
+                            )
+                            or "check configuration"
+                        )
+                        + " differs)"
+                    )
                 if paused and (result["running"] or not result.get("suppressed")):
                     raise RuntimeError("existing passive execution has not quiesced")
                 baseline = detail.get("baseline")
@@ -332,10 +358,10 @@ class PassiveDiagnostics:
                     old.get("workers", {}).pop(worker, None)
                     self.checks._save()
                     self._worker_receipt(worker, digest, invalidate=True)
-                    waiting = True
+                    waiting.append(worker + ": replaced or restarted since its baseline")
                     continue
                 if result.get("pending"):
-                    waiting = True
+                    waiting.append(worker + ": no finished native run since its baseline")
                     continue
                 if fresh and prior is not None:
                     if result["identity"] == prior["identity"] and result["boot"] == prior["boot"]:
@@ -350,7 +376,7 @@ class PassiveDiagnostics:
                             worker, detail, "observe" if fallback or not periodic else "accept"
                         )
                         if result.get("pending"):
-                            waiting = True
+                            waiting.append(worker + ": no finished native run since its baseline")
                             continue
                 result = self._compact(result)
                 if fresh:
@@ -359,7 +385,9 @@ class PassiveDiagnostics:
                 if fresh and result != prior:
                     self._worker_receipt(worker, digest, result)
         if waiting:
-            raise PassivePending("waiting for fresh native periodic passive evidence")
+            raise PassivePending(
+                "waiting for fresh native periodic passive evidence; " + "; ".join(sorted(waiting))
+            )
         self.state.update(
             status="enabled-fallback"
             if fallback
@@ -397,7 +425,7 @@ class PassiveDiagnostics:
             if self.checks.policy.passive.get("supported")
             else self._fallback_expected()
         )
-        waiting = False
+        waiting: list[str] = []
         with ThreadPoolExecutor(max_workers=min(16, len(missing))) as pool:
             pending = {
                 pool.submit(self._observe, worker, expected, "baseline"): worker
@@ -410,19 +438,44 @@ class PassiveDiagnostics:
                     or result["config"] != expected["config"]
                     or result["running"]
                 ):
-                    waiting = True
+                    waiting.append(
+                        pending[future]
+                        + ": "
+                        + (
+                            "scripts differ ("
+                            + ", ".join(
+                                sorted(
+                                    name
+                                    for name in expected["hashes"].keys() | result["hashes"].keys()
+                                    if expected["hashes"].get(name) != result["hashes"].get(name)
+                                )
+                            )
+                            + ")"
+                            if result["hashes"] != expected["hashes"]
+                            else "check configuration differs"
+                            if result["config"] != expected["config"]
+                            else "a native check is still running"
+                        )
+                    )
                     continue
                 baseline[pending[future]] = self._compact(result)
         self.state["baseline"] = baseline
         self.checks._save()
         if waiting:
-            raise PassivePending("waiting for restored passive policy and native runner quiescence")
+            raise PassivePending(
+                "waiting for restored passive policy and native runner quiescence; "
+                + "; ".join(sorted(waiting))
+            )
 
     def accept_ready(self) -> bool:
         try:
             self.begin_acceptance()
             self.verify(paused=False, fresh=True)
-        except PassivePending:
+        except PassivePending as pending:
+            # Say what is being waited for once, so a wait that cannot end is visible.
+            if str(pending) != self._pending_reason:
+                self._pending_reason = str(pending)
+                self.checks.emit("Passive checks: " + self._pending_reason)
             return False
         return True
 
@@ -478,11 +531,11 @@ class PassiveDiagnostics:
         self.checks._save()
 
     def verify_acceptance(self, *, sealed: bool) -> None:
-        from .soperator_deployment_profile import _coverage
+        from .soperator_deployment_profile import is_fast_coverage
 
         coverage = self.checks.policy.diagnostics
         if coverage and (
-            coverage != _coverage()
+            not is_fast_coverage(coverage)
             or self.checks.policy.passive.get("supported") is not True
             or self.checks.policy.passive.get("diagnostics") != []
         ):

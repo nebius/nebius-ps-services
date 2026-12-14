@@ -317,6 +317,11 @@ def _capture_slurm_runtime(
             if key == "slurm_config"
             else result.stdout
         )
+        if key == "home_mount" and not protected_stdout.strip():
+            # The probe is forced to exit 0; no output proves nothing about /home.
+            captured[key] = {"available": False, "error": "home mount probe returned no output"}
+            captured["available"] = False
+            continue
         captured[key] = {
             "available": True,
             "stdout_sha256": _sha256_text(protected_stdout),

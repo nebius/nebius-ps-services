@@ -845,7 +845,9 @@ def _module_variables_from_tf_files(path: Path) -> tuple[ModuleVariable, ...]:
                 nullable_token = str(nullable_match.group(2)).strip().lower().rstrip(",")
                 if nullable_token in {"true", "false"}:
                     nullable_value = nullable_token == "true"
-            required = (not has_default) and (nullable_value is not True)
+            # Terraform requires a value for every variable without a default;
+            # ``nullable`` only says whether that value may be null.
+            required = not has_default
             type_hint = _normalize_type_hint(_extract_hcl_attribute_expression(block, "type"))
             description_match = description_pattern.search(block)
             description = _normalize_description(

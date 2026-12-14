@@ -766,7 +766,10 @@ class FastSlurmReadiness:
                     self.sleep(min(2, max(0, entry["deadline"] - self.clock())))
             except (KeyboardInterrupt, Exception) as exc:
                 try:
-                    self._cancel(entry)
+                    # A proven terminal job has nothing to cancel; marking it would
+                    # discard valid evidence on the next run.
+                    if "proof" not in entry:
+                        self._cancel(entry)
                 except (KeyboardInterrupt, Exception):
                     # The durable intent drives the next recovery; do not mask
                     # the original failure or bypass lost operation authority.

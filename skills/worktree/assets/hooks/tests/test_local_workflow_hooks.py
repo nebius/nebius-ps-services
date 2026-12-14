@@ -10,10 +10,13 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shlex
 import sqlite3
 import stat
+import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 
@@ -43,6 +46,17 @@ class LocalHookTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory(prefix="local-hook-test-")
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name).resolve()
+        # Classifier inputs never execute this file. Model a trusted runtime
+        # independently of the CI toolcache's owner and writable mode bits.
+        self.python = self.root / "trusted-bin/python3"
+        self.python.parent.mkdir()
+        self.python.write_text("# interpreter identity fixture\n")
+        self.python.chmod(0o700)
+        self.python_alias = self.python.with_name("python3.12")
+        self.python_alias.symlink_to(self.python)
+        runtime = mock.patch.object(PRE, "sys", SimpleNamespace(executable=str(self.python_alias)))
+        runtime.start()
+        self.addCleanup(runtime.stop)
         self.home = self.root / "agent"
         self.state = self.home / "local-workflows"
         self.run = self.state / "runs/run"
@@ -64,10 +78,23 @@ class LocalHookTests(unittest.TestCase):
         (self.task / "src/a.py").write_text("pass\n")
         self.environment = mock.patch.dict(
             os.environ,
-            {"CODEX_HOME": str(self.home), "CODEX_THREAD_ID": "fixture-native"},
+            {"CODEX_HOME": str(self.home), "CODEX_THREAD_ID": "fixture-native",
+             "PATH": str(self.python.parent) + os.pathsep + os.environ.get("PATH", "")},
         )
         self.environment.start()
         self.addCleanup(self.environment.stop)
+        # Unit policy tests bind the resolver to one disposable catalog. The
+        # native metadata/ownership boundary is exercised by test_lead_workflow_install.
+        self.catalog = self.home / "native-package"
+        self.catalog.mkdir()
+        for owner in ("global-context-management", "code-review"):
+            target = self.catalog / owner / "SKILL.md"
+            target.parent.mkdir()
+            target.write_text("# Installed fixture\n")
+        for module in (sys.modules["agent_runtime"], CONTEXT):
+            binding = mock.patch.object(module, "installed_skills_dir", return_value=self.catalog)
+            binding.start()
+            self.addCleanup(binding.stop)
         self.store = Store(self.state / "state.sqlite")
         self.store.create_run(
             "run",
@@ -704,6 +731,659 @@ class LocalHookTests(unittest.TestCase):
             (scripts / "implement_local.py").unlink()
             self.denied(PRE.evaluate(payload))
 
+    def test_implement_literal_system_search_is_data_not_a_transaction(self):
+        self.complete_root()
+        target = self.project / "commit_transaction.py"
+        target.write_text("# implement-status and implement-register\n")
+        command = f"/usr/bin/grep -n -m 200 -E 'implement-status|implement-register' -- '{target}'"
+        payload = self.payload("Bash", cwd=self.project, values={"command": command})
+        payload.update(session_id="fixture-native", agent_type="root")
+        self.assertEqual(PRE.evaluate(payload), {})
+        for bad in (
+            command + " && echo executed",
+            command + " > /tmp/search-output",
+            command.replace("/usr/bin/grep", "/tmp/grep"),
+            command.replace("-n -m 200 -E", "-n -m 200 -E -f"),
+            command.replace("-m 200", "-m 201"),
+            command.replace("'implement-status|implement-register'", '"$(echo implement-status)|implement-register"'),
+            "env " + command,
+        ):
+            with self.subTest(command=bad):
+                self.denied(PRE.evaluate({**payload, "tool_input": {"command": bad}}))
+        target.write_bytes(b"x" * (1024 * 1024 + 1))
+        self.denied(PRE.evaluate(payload))
+        target.unlink()
+        target.symlink_to(self.task / "src/a.py")
+        self.denied(PRE.evaluate(payload))
+
+    def heartbeat_fixture(self, action="status", *options):
+        hooks = self.catalog / "implement/assets/hooks"
+        hooks.mkdir(parents=True, exist_ok=True)
+        helper = hooks / "implement_dispatch_heartbeat.py"
+        helper.write_text("# installed fixture\n")
+        command = (f"python3 -B {helper} --origin-root {self.project} "
+                   f"--session-id fixture-native {action}" + (" " + " ".join(options) if options else ""))
+        payload = self.payload("Bash", cwd=self.project, values={"command": command})
+        payload.update(session_id="fixture-native", agent_type="root")
+        return helper, payload
+
+    def test_heartbeat_closed_actions_and_primary_native_identity(self):
+        self.complete_root()
+        generation, token = "a" * 32, "b" * 32
+        actions = (
+            ("status",),
+            ("start", "--expected-epoch", "absent", "--expected-generation", "absent"),
+            ("start", "--expected-epoch", generation, "--expected-generation", token, "--interval-minutes", "60"),
+            ("review-ack", "--generation", generation, "--token", token, "--outcome", "dispatched"),
+            ("review-ack", "--generation", generation, "--token", token, "--outcome", "none"),
+            ("stop", "--generation", generation),
+        )
+        for action in actions:
+            with self.subTest(action=action[0]):
+                _, payload = self.heartbeat_fixture(*action)
+                self.assertEqual(PRE.evaluate(payload), {})
+                with mock.patch.dict(os.environ):
+                    os.environ.pop("CODEX_THREAD_ID", None)
+                    os.environ["SKILLS_AGENT"] = "codex"
+                    self.assertEqual(PRE.evaluate(payload), {})
+                for changes in ({"agent_id": "native-worker"}, {"is_subagent": True},
+                                {"subagent_id": "native-worker"}, {"parent_thread_id": "native-parent"},
+                                {"parent_session_id": "native-parent"}, {"role": "worker"},
+                                {"agent_type": "worker"}, {"agent_type": "reviewer"},
+                                {"session_id": "other"}, {"session_id": None}, {"cwd": str(self.task)}):
+                    self.denied(PRE.evaluate({**payload, **changes}))
+                with mock.patch.dict(os.environ, {"CODEX_THREAD_ID": "foreign-native"}):
+                    self.denied(PRE.evaluate(payload))
+                with mock.patch.dict(os.environ):
+                    os.environ.pop("CODEX_THREAD_ID", None)
+                    os.environ["SKILLS_AGENT"] = "claude"
+                    self.denied(PRE.evaluate(payload))
+
+    def test_heartbeat_rejects_wrappers_paths_fake_hook_mode_and_extra_options(self):
+        self.complete_root()
+        helper, payload = self.heartbeat_fixture()
+        command = payload["tool_input"]["command"]
+        invalid = (
+            "env " + command, "bash -c " + repr(command), command + " && echo ok",
+            command.replace(str(helper), "/tmp/implement_dispatch_heartbeat.py"),
+            command.replace(" status", " hook"), command.replace(" status", " --hook"),
+            command.replace(" status", " --test-mode"),
+            command.replace(f"{helper} --origin-root", f"{helper} status --origin-root").removesuffix(" status"),
+            f"python3 -B {helper}", command + " --generation " + "a" * 32,
+            command + " --session-id fixture-native", command + " --unknown value",
+            command + " --origin-root", command.replace("--session-id fixture-native", "--session-id=fixture-native"),
+            command.replace(str(self.project), str(self.root)),
+        )
+        for value in invalid:
+            with self.subTest(command=value):
+                self.denied(PRE.evaluate({**payload, "tool_input": {"command": value}}))
+        for key in ("cwd", "workdir"):
+            self.denied(PRE.evaluate({**payload, "tool_input": {"command": command, key: str(self.task)}}))
+        for spelling in ("implement_dispatch_heartbea\\t.py", "implement_dispatch_\"heartbeat\".py"):
+            disguised = command.replace("implement_dispatch_heartbeat.py", spelling)
+            self.denied(PRE.evaluate({**payload, "agent_id": "native-worker", "tool_input": {"command": disguised}}))
+        replacement = helper.with_name("replacement.py")
+        helper.rename(replacement)
+        helper.symlink_to(replacement)
+        self.denied(PRE.evaluate(payload))
+
+    def test_heartbeat_rejects_absolute_python_named_wrapper(self):
+        self.complete_root()
+        _, payload = self.heartbeat_fixture()
+        wrapper = self.root / "python3"
+        wrapper.write_text("#!/bin/sh\nexit 0\n")
+        wrapper.chmod(0o700)
+        command = payload["tool_input"]["command"]
+        for interpreter in (PRE.sys.executable, str(Path(PRE.sys.executable).resolve())):
+            self.assertEqual(PRE.evaluate({**payload, "tool_input": {
+                "command": command.replace("python3 ", interpreter + " ", 1),
+            }}), {})
+        self.denied(PRE.evaluate({**payload, "tool_input": {
+            "command": command.replace("python3 ", str(wrapper) + " ", 1),
+        }}))
+
+    def test_heartbeat_and_checkpoint_reject_unsafe_native_interpreter(self):
+        self.complete_root()
+        _, heartbeat = self.heartbeat_fixture()
+        target = self.checkpoint_fixture()
+        checkpoints = [self.payload("Bash", cwd=self.project, values={
+            "command": self.checkpoint_command(target, cat=cat),
+        }) for cat in (False, True)]
+        for payload in checkpoints:
+            payload.update(session_id="fixture-native", agent_type="root")
+        for mode in (0o775, 0o757, 0o600):
+            with self.subTest(mode=oct(mode)):
+                self.python.chmod(mode)
+                for payload in (heartbeat, *checkpoints):
+                    self.denied(PRE.evaluate(payload))
+        self.python.chmod(0o700)
+        for payload in (heartbeat, *checkpoints):
+            self.assertEqual(PRE.evaluate(payload), {})
+        original_stat = Path.stat
+
+        def foreign_owner(path, *args, **kwargs):
+            observed = original_stat(path, *args, **kwargs)
+            if path == self.python:
+                fields = list(observed)
+                fields[4] = os.getuid() + 1
+                return os.stat_result(fields)
+            return observed
+
+        with mock.patch.object(Path, "stat", foreign_owner):
+            for payload in (heartbeat, *checkpoints):
+                self.denied(PRE.evaluate(payload))
+
+    def test_heartbeat_source_inspection_does_not_invoke_its_owner(self):
+        self.complete_root()
+        binary = self.root / "bin"
+        binary.mkdir()
+        wrapper = binary / "sed"
+        wrapper.write_text("#!/bin/sh\nexit 0\n")
+        wrapper.chmod(0o700)
+        for name in ("implement_dispatch_heartbeat_state.py.template", "implement_dispatch_heartbeat.py"):
+            source = self.project / name
+            source.write_text("# source fixture\n")
+            command = f"/usr/bin/sed -n '1,150p' {source}"
+            payload = self.payload("Bash", cwd=self.project, values={"command": command})
+            payload.update(session_id="fixture-native", agent_type="root")
+            with self.subTest(name=name):
+                self.assertEqual(PRE.evaluate(payload), {})
+                self.assertEqual(PRE.evaluate({**payload, "agent_id": "native-reader"}), {})
+                bare = command.replace("/usr/bin/sed ", "sed ", 1)
+                self.denied(PRE.evaluate({**payload, "tool_input": {"command": bare}}))
+                self.denied(PRE.evaluate({**payload, "tool_input": {
+                    "command": command.replace("/usr/bin/sed ", str(wrapper) + " ", 1),
+                }}))
+                with mock.patch.dict(os.environ, {"PATH": str(binary) + os.pathsep + os.environ["PATH"]}):
+                    self.denied(PRE.evaluate({**payload, "tool_input": {"command": bare}}))
+                    self.assertEqual(PRE.evaluate(payload), {})
+                for unsafe in (command + " && python3 " + str(source),
+                               command.replace("'1,150p'", "'1e python3 " + str(source) + "'"),
+                               command.replace("'1,150p'", "'1,201p'")):
+                    self.denied(PRE.evaluate({**payload, "tool_input": {"command": unsafe}}))
+
+    def test_heartbeat_inspection_keeps_existing_reviewer_path_scope(self):
+        self.end_stage()
+        self.native_stage("reviewer", self.task, identifier="review")
+        source = self.task / "src/implement_dispatch_heartbeat.py"
+        source.write_text("# candidate source\n")
+        payload = self.payload("Bash", cwd=self.task, values={"command": f"/usr/bin/sed -n '1,150p' {source}"})
+        payload.update(agent_id="native-reviewer", agent_type="reviewer")
+        self.assertEqual(PRE.evaluate(payload), {})
+        foreign = self.project / "implement_dispatch_heartbeat.py"
+        foreign.write_text("# outside candidate\n")
+        self.denied(PRE.evaluate({**payload, "tool_input": {"command": f"/usr/bin/sed -n '1,150p' {foreign}"}}))
+
+    def heartbeat_source_cleanup_fixture(self):
+        """Real disposable Git topology; tests classify rm but never execute it."""
+        def git(*arguments):
+            subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
+                            "-c", "user.name=Fixture", "-c", "user.email=fixture@example.com", *arguments],
+                           cwd=self.project, check=True, capture_output=True, timeout=10)
+        git("init", "-q")
+        git("commit", "--allow-empty", "-qm", "fixture")
+        worker, docs = self.root / "source-worker", self.root / "source-docs"
+        for tree in (worker, docs):
+            git("worktree", "add", "--detach", "-q", str(tree))
+        paths = [worker / "skills/implement" / name for name in (
+            "assets/hooks.json.template", "assets/hooks/implement_dispatch_heartbeat.py",
+            "assets/hooks/implement_heartbeat_state.py", "scripts/test_dispatch_heartbeat.py",
+        )] + [docs / "skills/implement/references/dispatch-heartbeat.md"]
+        for path in paths:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("# preserved fixture source\n")
+        payload = self.payload("Bash", cwd=self.project, values={
+            "command": shlex.join(["/bin/rm", "--", *(str(path) for path in paths)]),
+        })
+        payload.update(session_id="fixture-native", agent_type="root")
+        return payload, paths
+
+    def test_heartbeat_source_cleanup_is_not_helper_execution(self):
+        self.complete_root()
+        payload, paths = self.heartbeat_source_cleanup_fixture()
+        before = [path.read_bytes() for path in paths]
+        self.assertEqual(PRE.evaluate(payload), {})
+        bare = payload["tool_input"]["command"].replace("/bin/rm ", "rm ", 1)
+        self.denied(PRE.evaluate({**payload, "tool_input": {"command": bare}}))
+        self.assertEqual(before, [path.read_bytes() for path in paths])
+
+    def test_heartbeat_source_cleanup_requires_primary_identity_and_direct_system_rm(self):
+        self.complete_root()
+        payload, paths = self.heartbeat_source_cleanup_fixture()
+        command = payload["tool_input"]["command"]
+        for changes in ({"agent_id": "worker"}, {"subagent_id": "worker"}, {"is_subagent": True},
+                        {"parent_thread_id": "parent"}, {"parent_session_id": "parent"},
+                        {"agent_type": "worker"}, {"role": "reviewer"},
+                        {"session_id": "foreign"}, {"session_id": None}):
+            with self.subTest(changes=changes):
+                self.denied(PRE.evaluate({**payload, **changes}))
+        with mock.patch.dict(os.environ, {"CODEX_THREAD_ID": "foreign"}):
+            self.denied(PRE.evaluate(payload))
+        with mock.patch.dict(os.environ):
+            os.environ.pop("CODEX_THREAD_ID", None)
+            os.environ["SKILLS_AGENT"] = "codex"
+            self.assertEqual(PRE.evaluate(payload), {})
+        invalid = ("env " + command, "command " + command, "bash -c " + shlex.quote(command),
+                   command.replace("rm --", "rm -f --", 1), command.replace("rm --", "rm -r --", 1),
+                   command.replace("rm --", "rm", 1), command + " && true", command + " " + str(paths[0]),
+                   command.replace(str(paths[0]), str(paths[0]).replace("/skills/", "/./skills/")),
+                   command.replace(str(paths[0]), "skills/implement/assets/hooks.json.template"))
+        for value in invalid:
+            with self.subTest(command=value):
+                self.denied(PRE.evaluate({**payload, "tool_input": {"command": value}}))
+        binary = self.root / "bin"
+        binary.mkdir()
+        wrapper = binary / "rm"
+        wrapper.write_text("#!/bin/sh\nexit 0\n")
+        wrapper.chmod(0o700)
+        self.denied(PRE.evaluate({**payload, "tool_input": {
+            "command": command.replace("/bin/rm ", str(wrapper) + " ", 1),
+        }}))
+        with mock.patch.dict(os.environ, {"PATH": str(binary) + os.pathsep + os.environ["PATH"]}):
+            self.denied(PRE.evaluate({**payload, "tool_input": {
+                "command": command.replace("/bin/rm ", "rm ", 1),
+            }}))
+            self.assertEqual(PRE.evaluate(payload), {})
+
+    def test_heartbeat_source_cleanup_rejects_protected_foreign_and_unsafe_targets(self):
+        self.complete_root()
+        payload, paths = self.heartbeat_source_cleanup_fixture()
+        command = payload["tool_input"]["command"]
+        runtime = sys.modules["agent_runtime"]
+        protected = paths[1].parent
+        original_home, original_catalog = runtime.agent_home, runtime.installed_skills_dir
+        # Each exclusion must hold even when its protected location is inside
+        # an otherwise eligible source checkout sharing the caller's Git repo.
+        for host in ("codex", "claude"):
+            with mock.patch.object(runtime, "agent_home", side_effect=lambda value=None: protected if value == host else original_home(value)):
+                self.denied(PRE.evaluate(payload))
+            with mock.patch.object(runtime, "installed_skills_dir", side_effect=lambda value=None: protected if value == host else original_catalog(value)):
+                self.denied(PRE.evaluate(payload))
+        private = self.home / "task-state/fixture/implement-dispatch-heartbeat.json"
+        private.parent.mkdir(parents=True)
+        private.write_text("private fixture state\n")
+        foreign = self.root / "foreign"
+        foreign.mkdir()
+        subprocess.run(["git", "init", "-q", str(foreign)], check=True, capture_output=True, timeout=10)
+        foreign_source = foreign / "skills/implement/foreign.py"
+        foreign_source.parent.mkdir(parents=True)
+        foreign_source.write_text("foreign source\n")
+        outside = self.root / "source-worker/outside.py"
+        outside.write_text("outside source scope\n")
+        directory = paths[0].parent / "directory"
+        directory.mkdir()
+        symlink = paths[0].parent / "symlink.py"
+        symlink.symlink_to(paths[-1])
+        hard_target = self.root / "hard-target"
+        hard_target.write_text("linked fixture\n")
+        hardlink = paths[0].parent / "hardlink.py"
+        os.link(hard_target, hardlink)
+        for target in (private, foreign_source, outside, directory, symlink, hardlink,
+                       paths[0].parent / "*", paths[0].parent / "missing.py"):
+            with self.subTest(target=target):
+                self.denied(PRE.evaluate({**payload, "tool_input": {
+                    "command": command + " " + shlex.quote(str(target)),
+                }}))
+        extra = [paths[0].parent / f"extra-{index}.py" for index in range(12)]
+        for path in extra:
+            path.write_text("bounded fixture\n")
+        self.denied(PRE.evaluate({**payload, "tool_input": {
+            "command": shlex.join(["/bin/rm", "--", *(str(path) for path in [*paths, *extra])]),
+        }}))
+        self.assertEqual(private.read_text(), "private fixture state\n")
+        self.assertTrue(all(path.is_file() for path in paths))
+
+    def test_heartbeat_source_cleanup_rejects_copied_worktree_pointer(self):
+        self.complete_root()
+        payload, paths = self.heartbeat_source_cleanup_fixture()
+        forged = self.root / "forged-worktree"
+        forged.mkdir()
+        (forged / ".git").write_bytes((self.root / "source-worker/.git").read_bytes())
+        target = forged / "skills/implement/assets/hooks/implement_dispatch_heartbeat.py"
+        target.parent.mkdir(parents=True)
+        target.write_text("# unregistered source\n")
+        state = sys.modules["lib.sdlc_state"]
+        self.assertEqual(state.git_common_dir(forged), state.git_common_dir(self.project))
+        self.assertEqual(state.resolve_project_root(forged), forged)
+        command = payload["tool_input"]["command"].replace(str(paths[1]), str(target))
+        for changes in ({"tool_input": {"command": command}}, {"cwd": str(forged)}):
+            with self.subTest(changes=changes):
+                self.denied(PRE.evaluate({**payload, **changes}))
+        self.assertEqual(PRE.evaluate(payload), {})
+
+    def test_heartbeat_source_cleanup_requires_bounded_complete_registration_inventory(self):
+        self.complete_root()
+        payload, _ = self.heartbeat_source_cleanup_fixture()
+        state = sys.modules["lib.sdlc_state"]
+        original = state.run_git
+        arguments = ["worktree", "list", "--porcelain", "-z"]
+        inventory = original(self.project, arguments)
+        first = inventory.split("\0\0")[0] + "\0\0"
+        extra = "".join(f"worktree {self.root / ('unused-' + str(index))}\0HEAD " + "a" * 40 + "\0detached\0\0"
+                        for index in range(256))
+        invalid = ("", inventory[:-1], inventory + first, inventory + extra,
+                   inventory.replace("\0HEAD ", "\0unreviewed ", 1),
+                   inventory.replace(str(self.project), str(self.project) + "/.", 1),
+                   inventory[:-2] + "\0locked " + "x" * 65536 + "\0\0")
+        for output in invalid:
+            with self.subTest(output_size=len(output)), mock.patch.object(
+                state, "run_git", side_effect=lambda root, args: output if args == arguments else original(root, args),
+            ):
+                self.denied(PRE.evaluate(payload))
+        self.assertEqual(PRE.evaluate(payload), {})
+
+    def test_heartbeat_source_cleanup_still_runs_downstream_write_guards(self):
+        self.complete_root()
+        payload, paths = self.heartbeat_source_cleanup_fixture()
+        with mock.patch.object(PRE, "write_target_reason", return_value="Fixture ownership denial") as guard:
+            decision = PRE.evaluate(payload)
+            self.denied(decision)
+            self.assertEqual(decision["hookSpecificOutput"]["permissionDecisionReason"], "Fixture ownership denial")
+            guard.assert_called_once()
+            self.assertEqual(guard.call_args.args[1], paths)
+
+    def test_heartbeat_opaque_python_log_filter_remains_unsupported(self):
+        self.complete_root()
+        command = """python3 -I -B - <<'PY'
+import json,pathlib
+p=pathlib.Path('/PRIVATE/EXACT-TRIAL-ROLLOUT.jsonl')
+for n,line in enumerate(p.read_text().splitlines(),1):
+ r=json.loads(line);q=r.get('payload',{});t=q.get('type');item=q.get('item',{})
+ if t in ['task_started','turn_aborted','task_complete']:
+  print(n,json.dumps(r))
+ elif t=='item_completed' and item.get('type')=='CommandExecution' and 'implement_dispatch_heartbeat.py' in str(item.get('command')):
+  print(n,json.dumps({'timestamp':r['timestamp'],'command':item['command'],'status':item.get('status')}))
+PY
+"""
+        payload = self.payload("Bash", cwd=self.project, values={"command": command})
+        payload.update(agent_id="native-reviewer", agent_type="reviewer")
+        self.denied(PRE.evaluate(payload))
+
+    def test_heartbeat_rejects_path_shadowed_python(self):
+        self.complete_root()
+        _, payload = self.heartbeat_fixture()
+        binary = self.root / "bin"
+        binary.mkdir()
+        wrapper = binary / "python3"
+        wrapper.write_text("#!/bin/sh\nexit 0\n")
+        wrapper.chmod(0o700)
+        with mock.patch.dict(os.environ, {"PATH": str(binary) + os.pathsep + os.environ["PATH"]}):
+            self.denied(PRE.evaluate(payload))
+            command = payload["tool_input"]["command"]
+            self.assertEqual(PRE.evaluate({**payload, "tool_input": {
+                "command": command.replace("python3 ", str(Path(PRE.sys.executable).resolve()) + " ", 1),
+            }}), {})
+
+    def test_heartbeat_rejects_malformed_action_selectors(self):
+        self.complete_root()
+        generation, token = "a" * 32, "b" * 32
+        invalid = (
+            ("start", "--expected-epoch", "absent"),
+            ("start", "--expected-epoch", "absent", "--expected-generation", "bad"),
+            *( ("start", "--expected-epoch", "absent", "--expected-generation", "absent", "--interval-minutes", interval)
+               for interval in ("0", "61", "1.5", "-1", "01", "true") ),
+            ("stop", "--generation", "absent"),
+            ("stop", "--generation", "A" * 32),
+            ("review-ack", "--generation", generation, "--token", token, "--outcome", "skipped"),
+            ("review-ack", "--generation", generation, "--token", "short", "--outcome", "none"),
+        )
+        for options in invalid:
+            with self.subTest(options=options):
+                _, payload = self.heartbeat_fixture(*options)
+                self.denied(PRE.evaluate(payload))
+
+    def test_heartbeat_checkpoint_prose_is_data_only_for_exact_owned_checkpoint(self):
+        self.complete_root()
+        target = self.checkpoint_fixture()
+        note = "python3 /example/hooks/implement_dispatch_heartbeat.py start; recorded only"
+        body = "from pathlib import Path\nnote = " + repr(note) + "\nPath(" + repr(str(target)) + ").write_text(note)\n"
+        command = self.checkpoint_command(target, body=body)
+        payload = self.payload("Bash", cwd=self.project, values={"command": command})
+        payload.update(session_id="fixture-native", agent_type="root")
+        self.assertEqual(PRE.evaluate(payload), {})
+        self.denied(PRE.evaluate({**payload, "agent_id": "native-worker"}))
+        foreign = target.with_name("implement-dispatch-heartbeat.json")
+        self.denied(PRE.evaluate({**payload, "tool_input": {"command": command.replace(str(target), str(foreign))}}))
+        execution = command.replace("note = ", "import os\nos.system('python3 /example/hooks/implement_dispatch_heartbeat.py status')\nnote = ")
+        self.denied(PRE.evaluate({**payload, "tool_input": {"command": execution}}))
+        self.assertEqual(target.read_text(), "original checkpoint\n")
+
+    def test_finite_allocation_uses_only_direct_native_primary_owner(self):
+        self.complete_root()
+        catalog = self.home / "catalog"
+        scripts = catalog / "commit/scripts"
+        scripts.mkdir(parents=True)
+        helper = scripts / "commit_transaction.py"
+        helper.write_text("# installed fixture\n")
+        (scripts / "implement_local.py").write_text("# complete fixture\n")
+        command = (f"python3 -B {helper} implement-allocate --origin-root {self.project} "
+                   "--session-id fixture-native --task fixture.json --expected-task-sha256 " + "a" * 64
+                   + " --expected-owner-sha256 " + "b" * 64 + " --intent-sha256 " + "c" * 64
+                   + " --plan-sha256 " + "d" * 64 + " --project-scope task --allow-slice followup")
+        payload = self.payload("Bash", cwd=self.project, values={"command": command})
+        payload.update(session_id="fixture-native", agent_type="root")
+        with mock.patch.object(sys.modules["agent_runtime"], "installed_skills_dir", return_value=catalog):
+            self.assertEqual(PRE.evaluate(payload), {})
+            for changes in ({"agent_type": "worker"}, {"is_subagent": True}, {"session_id": "other"}):
+                self.denied(PRE.evaluate({**payload, **changes}))
+            for bad in ("env " + command, command + " && echo ok",
+                        command.replace(str(helper), "/tmp/commit_transaction.py"),
+                        command.replace("implement-allocate", "implement-reopen")):
+                self.denied(PRE.evaluate({**payload, "tool_input": {"command": bad}}))
+
+    def checkpoint_fixture(self):
+        # Independent expected spelling of the path advertised for this fixture
+        # workspace/session; no real native session or task state is modified.
+        workspace_hash = hashlib.sha256(str(self.project).encode()).hexdigest()[:12]
+        target = self.home / "task-state" / ("project-" + workspace_hash) / "fixture-native/current.md"
+        target.parent.mkdir(parents=True, mode=0o700)
+        target.write_text("original checkpoint\n")
+        target.chmod(0o600)
+        return target
+
+    def checkpoint_command(self, target, *, cat=False, body=None):
+        note = "python3 /example/skills/commit/scripts/commit_transaction.py implement-status; recorded only"
+        if cat:
+            return "/bin/cat > " + str(target) + " <<'NOTE'\n" + note + "\nNOTE\n"
+        if body is None:
+            body = (
+                "from pathlib import Path\n"
+                + "note = " + repr(note) + "\n"
+                + "Path(" + repr(str(target)) + ").write_text(note)\n"
+            )
+        return str(Path(PRE.sys.executable).resolve()) + " -I -B - <<'NOTE'\n" + body + "NOTE\n"
+
+    def test_inert_checkpoint_helper_text_is_not_an_implement_invocation(self):
+        self.complete_root()
+        target = self.checkpoint_fixture()
+        for retained in (False, True):
+            for cat in (False, True):
+                with self.subTest(retained=retained, cat=cat):
+                    command = self.checkpoint_command(target, cat=cat)
+                    payload = self.payload("Bash", cwd=self.project, values={"command": command})
+                    payload.update(session_id="fixture-native", agent_type="root")
+                    if retained:
+                        self.assertEqual(PRE.evaluate(payload), {})
+                    else:
+                        with (
+                            mock.patch.object(PRE, "local_context", return_value=None),
+                            mock.patch.object(PRE, "load_active_state", return_value=(None, None, {}, None)),
+                        ):
+                            self.assertEqual(PRE.evaluate(payload), {})
+        self.assertEqual(target.read_text(), "original checkpoint\n")
+
+    def test_unsupported_primary_checkpoint_reports_syntax_not_identity(self):
+        self.complete_root()
+        target = self.checkpoint_fixture()
+        # Classification only: this unsupported writer is never executed.
+        cases = (
+            ("commit_transaction.py implement-status", "Implement transaction commands must be direct and unambiguous."),
+            ("implement_dispatch_heartbeat.py status", "Implement heartbeat commands must be direct and unambiguous."),
+        )
+        for literal, reason in cases:
+            body = (
+                "from pathlib import Path\n"
+                + "p = Path(" + repr(str(target)) + ")\n"
+                + "text = " + repr(literal + " recorded as checkpoint prose") + "\n"
+                + "p.write_text(text)\np.chmod(0o600)\nprint(p)\n"
+            )
+            for header in ("python3 -", "python3 -I -B -", str(Path(PRE.sys.executable).resolve()) + " -I -B -"):
+                with self.subTest(literal=literal, header=header):
+                    command = header + " <<'NOTE'\n" + body + "NOTE\n"
+                    payload = self.payload("Bash", cwd=self.project, values={"command": command})
+                    payload.update(session_id="fixture-native", agent_type="root")
+                    decision = PRE.evaluate(payload)
+                    self.denied(decision)
+                    self.assertEqual(decision["hookSpecificOutput"]["permissionDecisionReason"], reason)
+        self.assertEqual(target.read_text(), "original checkpoint\n")
+        self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o600)
+
+    def test_worker_checkpoint_identity_denial_precedes_unsupported_syntax(self):
+        self.complete_root()
+        target = self.checkpoint_fixture()
+        cases = (
+            ("commit_transaction.py implement-status", "Only the native primary lead may invoke a direct Implement transaction."),
+            ("implement_dispatch_heartbeat.py status", "Only the native Codex primary may invoke the direct Implement heartbeat."),
+        )
+        for literal, reason in cases:
+            command = self.checkpoint_command(target).replace(
+                str(Path(PRE.sys.executable).resolve()), "python3", 1,
+            ).replace("commit_transaction.py implement-status", literal)
+            payload = self.payload("Bash", cwd=self.project, values={"command": command})
+            payload.update(session_id="fixture-native", agent_type="root")
+            for identity in ({"agent_type": "worker"}, {"is_subagent": True}):
+                with self.subTest(literal=literal, identity=identity):
+                    decision = PRE.evaluate({**payload, **identity})
+                    self.denied(decision)
+                    self.assertEqual(decision["hookSpecificOutput"]["permissionDecisionReason"], reason)
+        self.assertEqual(target.read_text(), "original checkpoint\n")
+
+    def test_checkpoint_helper_text_does_not_authorize_other_targets_or_sessions(self):
+        self.complete_root()
+        target = self.checkpoint_fixture()
+        for destination in (self.project / "other.md", target.parent / "other.md",
+                            target.parent.parent / "other-session/current.md",
+                            self.home / "commit-transactions/task.json"):
+            for cat in (False, True):
+                with self.subTest(destination=destination, cat=cat):
+                    payload = self.payload("Bash", cwd=self.project, values={
+                        "command": self.checkpoint_command(destination, cat=cat),
+                    })
+                    payload.update(session_id="fixture-native", agent_type="root")
+                    self.denied(PRE.evaluate(payload))
+        payload = self.payload("Bash", cwd=self.project, values={
+            "command": self.checkpoint_command(target),
+        })
+        for session in (None, "different-session"):
+            self.denied(PRE.evaluate({**payload, "session_id": session}))
+        for identity in ({"is_subagent": True}, {"agent_type": "worker"}):
+            self.denied(PRE.evaluate({**payload, "session_id": "fixture-native", **identity}))
+        target.unlink()
+        target.symlink_to(self.project / "other.md")
+        self.denied(PRE.evaluate({**payload, "session_id": "fixture-native"}))
+
+    def test_checkpoint_accepts_only_closed_literal_writer_variants(self):
+        self.complete_root()
+        target = self.checkpoint_fixture()
+        literal = repr("helper commit_transaction.py implement-status; $inert <data> `text`")
+        bodies = (
+            "import pathlib\npathlib.Path(" + repr(str(target)) + ").write_text(" + literal + ")\n",
+            "from pathlib import Path\nPath(" + repr(str(target)) + ").write_text(" + literal + ", encoding='utf-8')\n",
+        )
+        for body in bodies:
+            payload = self.payload("Bash", cwd=self.project, values={
+                "command": self.checkpoint_command(target, body=body),
+            })
+            payload.update(session_id="fixture-native", agent_type="root")
+            self.assertEqual(PRE.evaluate(payload), {})
+        # A live retained worker prevents Implement publication, not the lead's
+        # current checkpoint. Use the real fixture owner, not a fake role grant.
+        with closing(sqlite3.connect(self.store.path)) as connection, connection:
+            connection.execute("UPDATE operations SET state='unknown' WHERE operation_id='stage'")
+        self.assertFalse(CONTEXT.lookup(self.project).quiescent)
+        self.assertEqual(PRE.evaluate(payload), {})
+
+    def test_checkpoint_python_cannot_import_ambient_shadow_pathlib(self):
+        self.complete_root()
+        target = self.checkpoint_fixture()
+        # Classification must not assume this import is the standard library.
+        # The fixture is never executed; it demonstrates the unsafe lookup site.
+        (self.project / "pathlib.py").write_text("raise AssertionError('ambient import')\n")
+        command = self.checkpoint_command(target).replace(" -I -B", " -B", 1)
+        payload = self.payload("Bash", cwd=self.project, values={"command": command})
+        payload.update(session_id="fixture-native", agent_type="root")
+        self.denied(PRE.evaluate(payload))
+
+    def test_checkpoint_does_not_trust_workspace_wrappers_or_path_names(self):
+        self.complete_root()
+        target = self.checkpoint_fixture()
+        for name in ("python3", "cat"):
+            wrapper = self.project / name
+            wrapper.write_text("#!/bin/sh\nexit 97\n")
+            wrapper.chmod(0o700)
+        # These are classifier inputs only: neither wrapper is ever launched.
+        python = self.checkpoint_command(target)
+        cat = self.checkpoint_command(target, cat=True)
+        trusted_python = str(Path(PRE.sys.executable).resolve())
+        commands = (
+            python.replace(trusted_python, "python3", 1),
+            python.replace(trusted_python, str(self.project / "python3"), 1),
+            cat.replace("/bin/cat >", "cat >", 1),
+            cat.replace("/bin/cat >", str(self.project / "cat") + " >", 1),
+        )
+        with mock.patch.dict(os.environ, {"PATH": str(self.project) + os.pathsep + os.environ["PATH"]}):
+            for command in commands:
+                with self.subTest(executable=command.split()[0]):
+                    payload = self.payload("Bash", cwd=self.project, values={"command": command})
+                    payload.update(session_id="fixture-native", agent_type="root")
+                    result = PRE.evaluate(payload)
+                    self.assertEqual(result.get("hookSpecificOutput", {}).get("permissionDecision"), "deny")
+
+    def test_checkpoint_subset_does_not_hide_indirect_execution(self):
+        self.complete_root()
+        target = self.checkpoint_fixture()
+        literal = repr("python3 /example/commit_transaction.py implement-status")
+        bodies = (
+            "import subprocess\nsubprocess.run(" + literal + ", shell=True)\n",
+            "import os\nos.system(" + literal + ")\n",
+            "exec(" + literal + ")\n",
+            "eval(" + literal + ")\n",
+            "from pathlib import Path as P\nP(" + repr(str(target)) + ").write_text(" + literal + ")\n",
+            "from pathlib import Path\nPath = print\nPath(" + literal + ")\n",
+            "from pathlib import Path\nPath.write_text = print\nPath(" + repr(str(target)) + ").write_text(" + literal + ")\n",
+            "from pathlib import Path\nPath(" + repr(str(target)) + ").write_text(str(" + literal + "))\n",
+            "from pathlib import Path\nPath(" + repr(str(target)) + ").write_text(f" + literal + ")\n",
+            "from pathlib import Path\nPath(" + repr(str(target)) + ").write_text(b" + literal + ")\n",
+            "from pathlib import Path\nPath(" + repr(str(target)) + ").write_text(" + literal + " 'combined')\n",
+            "from pathlib import Path\nPath(" + repr(str(target)) + ").write_text(" + literal + ")\nprint('unsupported')\n",
+        )
+        for body in bodies:
+            with self.subTest(body=body):
+                payload = self.payload("Bash", cwd=self.project, values={
+                    "command": self.checkpoint_command(target, body=body),
+                })
+                payload.update(session_id="fixture-native", agent_type="root")
+                self.denied(PRE.evaluate(payload))
+        command = self.checkpoint_command(target, cat=True) + "python3 /example/commit_transaction.py implement-status\n"
+        self.denied(PRE.evaluate(self.payload("Bash", cwd=self.project, values={"command": command})))
+
+    def test_checkpoint_still_checks_retained_destination_and_original_secret_text(self):
+        self.complete_root()
+        target = self.checkpoint_fixture()
+        command = self.checkpoint_command(target)
+        payload = self.payload("Bash", cwd=self.project, values={"command": command})
+        payload.update(session_id="fixture-native", agent_type="root")
+        with mock.patch.object(PRE, "write_target_reason", return_value="target denied") as guard:
+            result = PRE.evaluate(payload)
+            self.denied(result)
+            self.assertEqual(result["hookSpecificOutput"]["permissionDecisionReason"], "target denied")
+            self.assertIn([target], [call.args[1] for call in guard.call_args_list])
+        with mock.patch.object(PRE, "secret_finding", return_value={"kind": "fixture"}) as guard:
+            result = PRE.evaluate(payload)
+            self.denied(result)
+            self.assertIn("secret", result["hookSpecificOutput"]["permissionDecisionReason"])
+            guard.assert_called_with(command)
+
     def test_implement_control_record_file_write_is_denied(self):
         self.complete_root()
         self.denied(PRE.evaluate(self.payload("Write", cwd=self.project, values={
@@ -1169,7 +1849,7 @@ class LocalHookTests(unittest.TestCase):
             )
             self.denied(result)
             self.assertIn(
-                "Inline Git invocation cannot be classified",
+                "Ambiguous inline Git reference",
                 result["hookSpecificOutput"]["permissionDecisionReason"],
             )
         evidence = self.root / "private-evidence.json"
@@ -1421,8 +2101,8 @@ class LocalHookTests(unittest.TestCase):
                 "UPDATE runs SET metadata_json=? WHERE run_id='run'",
                 (json.dumps({"host": "claude", "run_dir": str(self.run)}),),
             )
-        skill = self.home / "skills/code-review/SKILL.md"
-        skill.parent.mkdir(parents=True)
+        skill = self.catalog / "code-review/SKILL.md"
+        skill.parent.mkdir(parents=True, exist_ok=True)
         skill.write_text("# Code review\n")
         global_file = self.home / "CLAUDE.md"
         global_file.write_text("# Operator instructions\n")

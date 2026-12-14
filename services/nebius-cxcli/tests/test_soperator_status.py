@@ -150,7 +150,6 @@ def test_observability_verification_records_missing_identity_without_running_com
             extra_env={},
             cluster_id="",
         ),
-        interactive=False,
         command_runner=lambda *_args, **_kwargs: pytest.fail("must not run kubectl"),
     )
 

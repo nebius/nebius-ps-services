@@ -1707,7 +1707,35 @@ def node_group_node_template_rollout_complete(
         version=version,
         os=os,
         drivers_preset=drivers_preset,
-    ) and node_group_rollout_complete(node_group, version=version)
+    ) and (
+        node_group_rollout_complete(node_group, version=version)
+        or _zero_capacity_node_group_settled(node_group, version=version)
+    )
+
+
+def _zero_capacity_node_group_settled(node_group: Any, *, version: str) -> bool:
+    """Return whether a group with no nodes has nothing left to roll out.
+
+    A group scaled to zero never reports ready nodes, so the node-count test cannot
+    pass for it. Its template is complete once the provider reports the target
+    version with no nodes, nothing outdated and no reconciliation in progress.
+    """
+    spec = getattr(node_group, "spec", None)
+    status = getattr(node_group, "status", None)
+    if status is None or not _version_prefix_matches(
+        _text(getattr(spec, "version", None)), version
+    ):
+        return False
+    status_version = _text(getattr(status, "version", None))
+    if status_version and not _version_prefix_matches(status_version, version):
+        return False
+    counts = [
+        getattr(status, name, None)
+        for name in ("target_node_count", "ready_node_count", "node_count", "outdated_node_count")
+    ]
+    return all(
+        isinstance(value, int) and not isinstance(value, bool) and value == 0 for value in counts
+    ) and not bool(getattr(status, "reconciling", False))
 
 
 def node_group_node_template_desired_state_matches(
@@ -2650,7 +2678,9 @@ def wait_for_node_template_rollout(
 ) -> None:
     """Wait for one Terraform-requested combined node-template rollout to finish."""
 
-    executor.wait_node_group_node_template(
+    # The adaptive wait also completes for a group whose target size is zero, where the
+    # plain wait would poll until its timeout.
+    executor.wait_node_group_node_template_adaptive(
         cluster_id=plan.cluster_id,
         node_group_id=planned_group.id,
         version=plan.target_version,

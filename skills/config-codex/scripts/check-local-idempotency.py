@@ -1029,10 +1029,17 @@ def check_template_asset(
 
 
 def check_runtime_files(codex_home: Path, failures: list[str]) -> None:
+    config = load_toml(codex_home / "config.toml", "config.toml", failures)
+    plugin = config.get("plugins", {}).get("skills@nebius-ps-services", {}).get("enabled") is True
     for relative, template_relative in TEMPLATE_ASSETS.items():
+        if plugin and relative.startswith("hooks/"):
+            continue
         check_template_asset(relative, template_relative, codex_home, failures)
 
-    check_hooks_json(codex_home, failures)
+    if plugin:
+        check_plugin_hooks(codex_home, failures)
+    else:
+        check_hooks_json(codex_home, failures)
 
     task_state = codex_home / "task-state"
     if not task_state.is_dir():
@@ -1076,6 +1083,34 @@ def check_runtime_files(codex_home: Path, failures: list[str]) -> None:
                     "read-only subagent delegation",
                     failures,
                 )
+
+
+def check_plugin_hooks(codex_home: Path, failures: list[str]) -> None:
+    """Inspect installed bytes as data; never import installed executable code."""
+    try:
+        modules = _load_skill_support("projector", __file__, "config-codex/scripts/check-local-idempotency.py", source_only=True)
+        source = skill_root().parent
+        manifest = load_json(source / ".codex-plugin/plugin.json", "plugin manifest", failures)
+        cache = codex_home / "plugins/cache/nebius-ps-services/skills"
+        candidates = {cache / manifest["version"], cache / "local"}
+        roots = [candidate for candidate in candidates if candidate.exists() or candidate.is_symlink()]
+        if len(roots) != 1:
+            raise ValueError("native plugin cache root is missing or ambiguous")
+        root = roots[0]
+        modules["agent_runtime"].validate_plugin_root(root, "codex", home=codex_home)
+        runtime = modules["hook_runtime"]
+        runtime.registered_plugin_owners(root, "codex")
+        if runtime.payload_files(root) != runtime.payload_files(source):
+            raise ValueError("installed hook payload differs from reviewed source")
+        settings = load_json(codex_home / "hooks.json", "hooks.json", failures) if (codex_home / "hooks.json").exists() else {}
+        for entries in settings.get("hooks", {}).values():
+            for entry in entries:
+                for handler in entry.get("hooks", []):
+                    if any(name in handler.get("command", "") for name in runtime.HOOKS):
+                        raise ValueError("native plugin conflicts with copied hook registrations")
+        ok("native plugin hook ownership and source parity; runtime activation unverified")
+    except (ImportError, OSError, ValueError, KeyError, TypeError):
+        fail("native plugin hook ownership or source parity needs review", failures)
 
 
 def check_hooks_json(codex_home: Path, failures: list[str]) -> None:

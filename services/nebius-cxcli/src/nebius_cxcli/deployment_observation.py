@@ -445,6 +445,42 @@ def _canonical_workload_fields(fields: Mapping[str, Any], kind: str) -> dict[str
     return result
 
 
+def _handed_to_helm_release(prior: Mapping[str, Any], live: Mapping[str, Any]) -> bool:
+    """Whether a resource cxcli used to apply itself now belongs to a Flux Helm release.
+
+    Soperator 5 ships the dashboards cxcli applied for 4.x in a chart of its own,
+    whose release adopts the existing ConfigMaps. Such a resource is not left
+    behind: it stays live under its new owner.
+    """
+
+    def owner(document: Mapping[str, Any]) -> tuple[object, ...] | None:
+        metadata = document.get("metadata")
+        if not isinstance(metadata, Mapping):
+            return None
+        annotations = metadata.get("annotations")
+        labels = metadata.get("labels")
+        if not isinstance(annotations, Mapping) or not isinstance(labels, Mapping):
+            return None
+        proof = (
+            annotations.get("meta.helm.sh/release-name"),
+            annotations.get("meta.helm.sh/release-namespace"),
+            labels.get("helm.toolkit.fluxcd.io/name"),
+            labels.get("helm.toolkit.fluxcd.io/namespace"),
+        )
+        if not all(proof) or labels.get("app.kubernetes.io/managed-by") != "Helm":
+            return None
+        return proof
+
+    live_metadata = live.get("metadata")
+    return (
+        prior.get("kind") != "HelmRelease"
+        and owner(live) is not None
+        and owner(prior) is None
+        and isinstance(live_metadata, Mapping)
+        and not live_metadata.get("deletionTimestamp")
+    )
+
+
 def verify_desired_target(
     cli: Any,
     *,
@@ -604,6 +640,8 @@ def verify_desired_target(
             timeout_seconds=60,
             check=True,
         )
-        if response.stdout.strip():
+        if response.stdout.strip() and not _handed_to_helm_release(
+            document, json.loads(response.stdout)
+        ):
             raise DesiredStateNotConverged(f"Removed owned resource remains live: {key}")
     return {"desiredBundle": digest(desired), "resources": evidence, "ready": True}

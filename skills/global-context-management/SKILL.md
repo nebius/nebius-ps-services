@@ -167,10 +167,10 @@ revision, effects and remaining budget, then recheck current permissions.
    or the installer is defective, repair that same canonical owner first; do not
    create a second repair procedure or alternate installation path.
 3. Inspect installation effects, including bundled hooks and shared runtime
-   helpers. Use the repository's existing script for the selected skill or owning
-   hook bundle. Refresh registration only when required by the repair. Do not
-   overwrite unmanaged destinations, patch only installed copies or refresh the
-   entire catalog merely to install one fix. Native global instructions are a
+   helpers. Use `install-plugins` for the affected native package. The plugin is the
+   installation unit; preserve unrelated plugins and let the native manager own
+   caches and registrations. Do not overwrite unmanaged destinations or patch
+   only installed copies. Native global instructions are a
    separate patch owned by config-codex or config-claude, not the installer.
 4. Verify source/installed parity and re-read changed skill instructions.
    Complete required native reload and hook trust before claiming activation.

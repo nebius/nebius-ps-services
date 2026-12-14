@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urljoin
-from urllib.request import Request, urlopen
+from urllib.request import ProxyHandler, Request, build_opener
 
 from .component_sources import (
     ComponentDefault,
@@ -20,6 +20,7 @@ from .component_sources import (
     load_component_sources,
 )
 from .deploy_targets import app_chart_target_ref
+from .grafana_api import NoRedirects
 from .grafana_runtime import (
     GRAFANA_TARGET_CLUSTER_ID_ENV,
     _active_grafana_rows,
@@ -30,6 +31,10 @@ from .grafana_runtime import (
     grafana_release_specs,
 )
 from .runtime_config import to_plain_data
+
+# These requests carry the Grafana admin credential over the local port-forward.
+# Never hand it to an environment proxy or follow a redirect with it.
+_LOOPBACK_OPENER = build_opener(NoRedirects(), ProxyHandler({}))
 
 
 @dataclass(frozen=True)
@@ -377,7 +382,7 @@ def _grafana_get_json(
         method="GET",
     )
     try:
-        with urlopen(request, timeout=20) as response:
+        with _LOOPBACK_OPENER.open(request, timeout=20) as response:
             body = response.read().decode("utf-8")
     except HTTPError as exc:
         raise RuntimeError(f"Grafana API returned HTTP {exc.code}") from exc
@@ -943,6 +948,28 @@ def _grafana_chart_contracts() -> tuple[_GrafanaDashboardContract, ...]:
     return ()
 
 
+def contracts_for_target(
+    contracts: tuple[_GrafanaDashboardContract, ...], payload: Any, target_ref: str
+) -> tuple[_GrafanaDashboardContract, ...]:
+    """Keep the catalog dashboards whose datasource this target actually has.
+
+    The catalog lists every bundled dashboard. A target that stores a signal only
+    locally has no Nebius read datasource for it, so the Nebius dashboards of that
+    signal are not installed there and must not be reported as failures.
+    """
+    from .observability_routing import target_settings
+
+    routing = target_settings(payload, target_ref)
+    if not routing:
+        return contracts
+
+    def stored_remotely(signal: str) -> bool:
+        route = routing.get(signal)
+        return not isinstance(route, Mapping) or route.get("storage") != "local"
+
+    return tuple(item for item in contracts if stored_remotely(item.signal))
+
+
 def _target_refs(payload_or_config: Any, explicit_target_ref: str) -> tuple[str, ...]:
     if explicit_target_ref:
         return (explicit_target_ref.strip().lower(),)
@@ -1008,7 +1035,9 @@ def validate_grafana_dashboard_fits(
 
     if progress_callback is not None:
         progress_callback("init", 0, total_checks)
+    catalog_contracts = contracts
     for spec in release_specs:
+        contracts = contracts_for_target(catalog_contracts, payload, spec.target_ref)
         with ExitStack() as endpoint_stack:
             spec_extra_env = _extra_env_for_target(spec.target_ref)
             target_cluster_id = str(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import http.client
 import json
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
@@ -175,7 +176,9 @@ def operation(config_path: Path, component: str | None, *, mutate: bool = False)
 def auth_configure(
     config_path: Config,
     component: Component = None,
-    mode: Annotated[str, typer.Option(help="oauth or auth-key enrollment.")] = "oauth",
+    mode: Annotated[
+        str | None, typer.Option(help="oauth or auth-key enrollment; unchanged when omitted.")
+    ] = None,
     client_id: Annotated[
         str | None, typer.Option(help="OAuth client identifier, not its secret.")
     ] = None,
@@ -226,7 +229,9 @@ def auth_configure(
     import copy
 
     auth = copy.deepcopy(target["tailscale"].get("auth", {}))
-    auth["mode"] = mode
+    if mode is not None:
+        auth["mode"] = mode
+    auth.setdefault("mode", "oauth")
     if secretstash_secret_id is not None:
         auth["secretstash"] = {
             "project_id": secretstash_project_id or row["inputs"]["parent_id"],
@@ -253,6 +258,11 @@ def auth_configure(
         auth["client_id"] = client_id
     if client_secret_ref is not None:
         auth["client_secret_ref"] = client_secret_ref
+    if client_id is not None or client_secret_ref is not None:
+        if secretstash_secret_id is not None:
+            raise ValueError("Select SecretStash or an OAuth environment/file reference, not both")
+        # A reference replaces SecretStash custody; the two cannot be combined.
+        auth.pop("secretstash", None)
     if member_key_ref is not None:
         pairs = [value.split("=", 1) for value in member_key_ref]
         if any(len(p) != 2 for p in pairs) or len({p[0] for p in pairs}) != len(pairs):
@@ -518,13 +528,19 @@ def verify_command(
             record["members"][member]["phase"] = "READY"
         target = owner.executor.report_paths.reports_dir / "tailscale-client-verification.json"
         protected_json(target, {"status": "PENDING", "reason": "Current verification in progress"})
-        result = verify(
-            row["tailscale"],
-            record["members"],
-            base=owner.executor.report_paths.project_dir,
-            guests=guests,
-            failover=failover,
-        )
+        try:
+            result = verify(
+                row["tailscale"],
+                record["members"],
+                base=owner.executor.report_paths.project_dir,
+                guests=guests,
+                failover=failover,
+            )
+        except http.client.HTTPException as exc:
+            # A malformed HTTP reply is retryable like a timeout, not a traceback.
+            raise RuntimeError(
+                f"Client verification did not complete ({type(exc).__name__}); retry verification"
+            ) from exc
         protected_json(target, result)
         emit(result, json_output)
 

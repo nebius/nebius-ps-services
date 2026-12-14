@@ -7,7 +7,7 @@
     {
       "name": "skills",
       "source": "./skills",
-      "description": "Reusable engineering skills and workflow hooks."
+      "description": "Nebius Platform Services engineering skills, hooks and plugin lifecycle."
     }
   ]
 }

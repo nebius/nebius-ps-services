@@ -225,6 +225,10 @@ def resolved_component_row(
             None,
         )
     matched_rows = [row for row in rows if component_type_id(row) == component_id]
+    enabled_rows = [row for row in matched_rows if bool(row.get("enabled", False))]
+    if len(matched_rows) > 1 and len(enabled_rows) == 1:
+        # Disabled rows are not candidates for a binding.
+        return entry, enabled_rows[0]
     if len(matched_rows) > 1:
         raise ValueError(
             f"Component '{component_id}' has multiple enabled instances. "

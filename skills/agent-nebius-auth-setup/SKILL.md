@@ -208,12 +208,10 @@ valid exact-bound lease.
 
 ## Runtime Hook Boundary
 
-Hook installation remains separate and explicit:
+The native plugin installs this hook as part of the complete package:
 
 ```bash
-./install-skills.sh \
-  --install-hooks agent-nebius-auth-setup/assets/hooks \
-  --register-hooks
+python3 -B install-plugins/scripts/install_plugins.py --local
 ```
 
 Runtime Nebius commands with an explicit task project opt in with exactly one
