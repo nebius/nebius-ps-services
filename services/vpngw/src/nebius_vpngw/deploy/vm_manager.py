@@ -6090,16 +6090,24 @@ class VMManager:
             self._complete_vm_ha_effect(delete_compute_effect)
             completed.add(delete_compute_effect)
 
-        self._require_retained_allocation(
-            cloud,
-            primary_id,
-            require_detached=True,
-        )
-        self._require_retained_allocation(
-            cloud,
-            public_id,
-            require_detached=True,
-        )
+        # A completed provider create may already own both addresses before
+        # local acknowledgement. Resolve that exact operation before checking
+        # the single NIC bound by the two retained eth0 receipts above.
+        accepted_effect = transaction.accepted_cloud_operation_effect
+        resumed_owner = None
+        if accepted_effect == create_compute_effect:
+            self._begin_vm_ha_effect(create_compute_effect)
+            accepted_id = self._vm_ha_accepted_resource_ids.get(create_compute_effect)
+            if not accepted_id or accepted_id == retired_compute_id:
+                raise RuntimeError("VM-HA accepted passive Compute identity is invalid")
+            resumed_owner = AllocationOwner(accepted_id, "eth0")
+        for allocation_id in (primary_id, public_id):
+            self._require_retained_allocation(
+                cloud,
+                allocation_id,
+                require_detached=resumed_owner is None,
+                expected_owner=resumed_owner,
+            )
 
         boot_disk_name = f"{passive_name}-boot"
         delete_disk_effect = vm_ha_passive_replacement_effect(
@@ -6141,7 +6149,16 @@ class VMManager:
         )
         replacement_disk = self._get_ha_disk_by_name(client, boot_disk_name)
         replacement_disk_id = self._resource_id(replacement_disk)
-        if replacement_disk is None:
+        if create_disk_effect in completed:
+            if not replacement_disk_id or (
+                self._vm_ha_resource_binding(f"disk:{passive_name}") != replacement_disk_id
+            ):
+                raise RuntimeError("VM-HA replacement passive boot disk identity drifted")
+        elif accepted_effect != create_disk_effect:
+            if replacement_disk is not None:
+                raise RuntimeError("VM-HA replacement passive boot disk name is occupied")
+            if not operation_id:
+                raise RuntimeError("VM-HA replacement passive disk lacks operation identity")
             image_id = self._resolve_boot_image_id(client, spec, provisioning)
             if not image_id:
                 raise RuntimeError("VM-HA passive replacement could not resolve the boot image")
@@ -6164,6 +6181,8 @@ class VMManager:
         ):
             raise RuntimeError("VM-HA replacement passive boot disk identity is invalid")
         if create_disk_effect not in completed:
+            if self._vm_ha_accepted_resource_ids.get(create_disk_effect) != replacement_disk_id:
+                raise RuntimeError("VM-HA accepted passive disk identity is invalid")
             self._complete_vm_ha_effect(
                 create_disk_effect,
                 resource_updates={
@@ -6174,15 +6193,17 @@ class VMManager:
                     ): replacement_disk_id
                 },
             )
-            completed.add(create_disk_effect)
-        elif self._vm_ha_resource_binding(f"disk:{passive_name}") != replacement_disk_id:
-            raise RuntimeError("VM-HA replacement passive boot disk identity drifted")
 
-        operation_id = self._begin_vm_ha_effect(create_compute_effect)
+        if resumed_owner is None:
+            operation_id = self._begin_vm_ha_effect(create_compute_effect)
         replacement_compute = self._get_vm_by_name_for_vm_ha_preflight(client, passive_name)
         vm_ips: dict[str, str] = {}
         self._private_alloc_ids[passive_name] = [primary_id]
-        if replacement_compute is None:
+        if resumed_owner is None:
+            if replacement_compute is not None:
+                raise RuntimeError("VM-HA replacement passive Compute name is occupied")
+            if not operation_id:
+                raise RuntimeError("VM-HA replacement passive Compute lacks operation identity")
             created = self._create_instance_with_fallback(
                 client,
                 passive_name,
@@ -6197,7 +6218,11 @@ class VMManager:
                 raise RuntimeError("VM-HA replacement passive Compute was not created")
             replacement_compute = self._get_ha_instance_by_name(client, passive_name)
         replacement_compute_id = self._resource_id(replacement_compute)
-        if not replacement_compute_id or replacement_compute_id == retired_compute_id:
+        if (
+            not replacement_compute_id
+            or replacement_compute_id == retired_compute_id
+            or self._vm_ha_accepted_resource_ids.get(create_compute_effect) != replacement_compute_id
+        ):
             raise RuntimeError("VM-HA replacement passive Compute identity is invalid")
         from .security_groups import verify_desired
 

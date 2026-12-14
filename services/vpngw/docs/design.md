@@ -2027,7 +2027,7 @@ No independent verification evidence was recorded before migration.
 <!-- /FEATURE: TI-DES-005 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: TI-DES-006 reqs=TI-REQ-001,TI-REQ-002,TI-REQ-003,TI-REQ-004,TI-REQ-005,TI-REQ-006 status=ready delivery=implemented priority=P1 version=4 -->
+<!-- FEATURE: TI-DES-006 reqs=TI-REQ-001,TI-REQ-002,TI-REQ-003,TI-REQ-004,TI-REQ-005,TI-REQ-006 status=ready delivery=implemented priority=P1 version=5 -->
 ### TI-DES-006: Passive-first apply and operator integration
 
 #### Requirements Covered
@@ -2074,7 +2074,11 @@ qualify live promotion or rearm.
 
 On retry, only the current unfinished replacement cycle can reuse its recorded
 approval and retired VM and disk IDs. The manager still checks current cloud
-state before proceeding. At terminal activation the original provisioning or
+state before proceeding. The manager compares each created disk or VM with
+the exact resource ID returned by its accepted operation. A missing completed
+disk stops replay. Once Compute creation is accepted, both retained addresses
+must match the accepted VM and its single eth0 interface before completion.
+At terminal activation the original provisioning or
 migration command verifies the passive's consecutive timeout, approval, deletion
 and creation receipts against the original and final VM and disk identities.
 This check grants no authority to replan. A changed SSH identity at bootstrap

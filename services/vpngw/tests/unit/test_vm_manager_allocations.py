@@ -2864,6 +2864,143 @@ def test_shared_allocation_effect_allows_new_unattached_owner_shape(tmp_path) ->
     )
 
 
+@pytest.mark.parametrize(
+    "case",
+    [
+        "foreign-disk",
+        "missing-disk",
+        "unowned-disk",
+        "accepted-compute",
+        "foreign-compute",
+        "accepted-disk",
+        "fresh",
+        "unowned-vm",
+    ],
+)
+def test_failed_passive_retry_uses_only_exact_creation_receipts(monkeypatch, case):
+    from test_vm_ha_lifecycle import _replacement_observation, _replacement_state
+
+    manager = VMManager(project_id="project-1", region="eu-north1")
+    state = _replacement_state().authorize_failed_passive_replacement(
+        passive_instance_name="gateway-1",
+        approval_digest="d" * 64,
+        retired_compute_id="vm-1",
+        retired_disk_id="disk-1",
+        current_observation=_replacement_observation(),
+    )
+    journal = VMHALifecycleJournal(Mock(), state)
+    manager._vm_ha_journal = journal
+    prefix = "replace-failed-gateway-1-"
+    disk_effect = prefix + "create-boot-disk"
+    compute_effect = prefix + "create-compute"
+    journal.begin(prefix + "delete-compute")
+    journal.complete(
+        prefix + "delete-compute",
+        resource_updates={
+            "primary-allocation:gateway-1:eth0": "private-1",
+            "public-allocation:gateway-1:eth0": "public-1",
+        },
+    )
+    journal.begin(prefix + "delete-boot-disk")
+    journal.complete(prefix + "delete-boot-disk")
+    journal.begin(disk_effect)
+    if case in {"foreign-disk", "accepted-disk"}:
+        journal.record_cloud_operation(disk_effect, "disk-operation")
+    elif case not in {"unowned-disk", "fresh"}:
+        journal.complete(disk_effect, resource_updates={"replacement-disk:gateway-1": "disk-new"})
+    if case.endswith("compute"):
+        journal.begin(compute_effect)
+        journal.record_cloud_operation(compute_effect, "compute-operation")
+    compute = SimpleNamespace(id="foreign" if case == "foreign-compute" else "vm-new")
+    disk = SimpleNamespace(id="foreign" if case == "foreign-disk" else "disk-new")
+    manager._get_ha_disk_by_name = Mock(return_value=None if case == "missing-disk" else disk)
+    manager._build_sdk_client = Mock(return_value=object())
+    manager._stable_vm_ha_effect_observation = Mock(return_value={})
+    manager._verify_vm_ha_transaction_preconditions = Mock()
+    members = {"gateway-0": object()}
+    if case.endswith("compute") or case == "unowned-vm":
+        members["gateway-1"] = compute
+    manager._discover_vm_ha_members = Mock(return_value=members)
+    manager._prepare_gateway_ssh_enrollment_cloud_inits = Mock(return_value={"gateway-1": "init"})
+    manager._build_vm_provisioning_config = Mock(
+        return_value=VMProvisioningConfig(
+            subnet_id="subnet-1",
+            num_nics=1,
+            platform="cpu-d3",
+            preset=None,
+            boot_image="ubuntu",
+            disk_gb=20,
+            disk_type="NETWORK_SSD",
+            disk_block_bytes=4096,
+            cloud_init="init",
+        )
+    )
+    manager._optional_cloud = Mock(return_value=object())
+    manager._require_retained_allocation = Mock()
+    manager._get_vm_by_name_for_vm_ha_preflight = Mock(return_value=members.get("gateway-1"))
+    manager._vm_public_ip_from_object = Mock(return_value="203.0.113.11")
+    manager._wait_for_vm_ha_member_ssh = Mock()
+    manager._submit_boot_disk_create = Mock(side_effect=AssertionError("duplicate disk create"))
+    manager._resolve_boot_image_id = Mock(return_value="image")
+    manager._build_boot_disk_create_request = Mock()
+    manager._create_instance_with_fallback = Mock(side_effect=AssertionError("duplicate VM create"))
+    manager._complete_vm_ha_effect = Mock()
+    monkeypatch.setattr("nebius_vpngw.deploy.security_groups.verify_desired", Mock())
+
+    def resume(effect):
+        if journal.state.transaction.accepted_cloud_operation_effect == effect:
+            manager._vm_ha_accepted_resource_ids[effect] = (
+                "disk-new" if effect == disk_effect else "vm-new"
+            )
+        return "original-operation"
+
+    manager._begin_vm_ha_effect = Mock(side_effect=resume)
+    if case in {"fresh", "accepted-disk"}:
+
+        def submit_disk(*args):
+            assert args[-1] == "original-operation"
+            manager._vm_ha_accepted_resource_ids[disk_effect] = disk.id
+            return disk.id
+
+        def submit_vm(*args, **kwargs):
+            assert kwargs["operation_id"] == "original-operation"
+            manager._vm_ha_accepted_resource_ids[compute_effect] = compute.id
+            return True
+
+        if case == "fresh":
+            manager._get_ha_disk_by_name.side_effect = [None, disk]
+            manager._submit_boot_disk_create.side_effect = submit_disk
+        manager._create_instance_with_fallback.side_effect = submit_vm
+        manager._get_ha_instance_by_name = Mock(return_value=compute)
+        manager.replace_failed_vm_ha_passive(_ha_spec(), [], approval_digest="d" * 64)
+        assert manager._submit_boot_disk_create.call_count == int(case == "fresh")
+        manager._create_instance_with_fallback.assert_called_once()
+        assert manager._complete_vm_ha_effect.call_args_list == [
+            call(disk_effect, resource_updates={"replacement-disk:gateway-1": "disk-new"}),
+            call(compute_effect, resource_updates={"replacement-compute:gateway-1": "vm-new"}),
+        ]
+        return
+    if case == "accepted-compute":
+        manager.replace_failed_vm_ha_passive(_ha_spec(), [], approval_digest="d" * 64)
+        manager._begin_vm_ha_effect.assert_called_once_with(compute_effect)
+        for allocation in ("private-1", "public-1"):
+            manager._require_retained_allocation.assert_any_call(
+                manager._optional_cloud.return_value,
+                allocation,
+                require_detached=False,
+                expected_owner=AllocationOwner("vm-new", "eth0"),
+            )
+        manager._complete_vm_ha_effect.assert_called_once_with(
+            compute_effect, resource_updates={"replacement-compute:gateway-1": "vm-new"}
+        )
+    else:
+        with pytest.raises(RuntimeError, match="identity|occupied"):
+            manager.replace_failed_vm_ha_passive(_ha_spec(), [], approval_digest="d" * 64)
+        manager._complete_vm_ha_effect.assert_not_called()
+    manager._submit_boot_disk_create.assert_not_called()
+    manager._create_instance_with_fallback.assert_not_called()
+
+
 def test_failed_passive_replacement_effects_are_scoped_to_one_compute() -> None:
     vm_mgr = VMManager(project_id="project-1", region="eu-north1")
     vm_mgr._vm_ha_effect_spec = _ha_spec()
