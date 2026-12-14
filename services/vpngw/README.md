@@ -5551,6 +5551,11 @@ and disk, primary/public allocations, shared owner and routes. It is not a gener
 replacement flag for an established HA member and must not be combined with
 `--recreate-gw` or another migration/recovery approval.
 
+After an interruption, preview again. Use only the digest for the current
+unfinished replacement. Once provisioning reaches `ACTIVE`, the original
+apply command checks each approved change of passive VM and boot disk before
+it records completion. A running replacement alone does not prove completion.
+
 ### Resume a staged VM replacement
 
 For `--recreate-gw` preparation, impact and approval, follow
@@ -5566,6 +5571,10 @@ nebius-vpngw apply -c gateway.config.yaml \
 `PATH` is the existing recovery bundle, not a digest. Do not combine this resume
 with a fresh recreation or migration/recovery approval. Retain the transaction's
 resources and guards until the owning workflow completes.
+
+If HA `destroy` reports `destroy-replacement-pending`, finish the staged
+replacement with the command above before retrying destruction. Keep the
+original recovery bundle and the lifecycle journal intact.
 
 ### Boot-disk rescue
 

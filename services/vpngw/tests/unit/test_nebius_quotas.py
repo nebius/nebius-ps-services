@@ -139,6 +139,8 @@ def test_the_read_asks_for_the_tenant_and_the_project_allowance_by_name_and_regi
         {"name": "vpc.subnet.count"},
         {"region": "eu-north1"},
         {"parent": "tenant-b"},
+        {"parent": ""},
+        {"id": ""},
     ],
 )
 def test_an_allowance_with_another_identity_is_not_trusted(fake, mistake):
@@ -149,6 +151,8 @@ def test_an_allowance_with_another_identity_is_not_trusted(fake, mistake):
         usage=1,
         region=mistake.get("region", REGION),
     )
+    if "id" in mistake:
+        wrong.metadata.id = mistake["id"]
     fake.table[(TENANT, TABLES)] = wrong
 
     with pytest.raises(NebiusIdentityError):

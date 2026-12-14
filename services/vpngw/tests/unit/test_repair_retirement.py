@@ -46,6 +46,21 @@ def test_retirement_accepts_opaque_invalid_transaction_shape(owner, transaction)
     assert lifecycle.read_bytes() == original
 
 
+def test_retirement_does_not_interpret_customer_labels_as_receipts():
+    update = {
+        "status": "settled",
+        "request_type": "UpdateInstanceRequest",
+        "request_metadata": {"metadata": {"labels": {"status": "accepted"}}},
+    }
+    assert (
+        list(repair_retirement.accepted({"transaction": {"operations": {"label": update}}})) == []
+    )
+    receipt = {"status": "accepted", "request_type": "StartInstanceRequest"}
+    assert list(repair_retirement.accepted({"operations": {"request_metadata": receipt}})) == [
+        receipt
+    ]
+
+
 def test_invalid_transaction_shape_does_not_hide_nested_accepted_effect(owner):
     value, lifecycle, saves = owner
     original = json.dumps(

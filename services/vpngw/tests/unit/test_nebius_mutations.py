@@ -28,7 +28,12 @@ from nebius_vpngw.nebius.mutations import (
     message_bytes,
     mutation_for_class,
 )
-from nebius_vpngw.nebius.operations import OperationOutcome, OperationStatusError, operation_outcome
+from nebius_vpngw.nebius.operations import (
+    OperationOutcome,
+    OperationStatusError,
+    operation_outcome,
+    wait_for_terminal_outcome,
+)
 
 
 @pytest.mark.parametrize("request_name", sorted(MUTATIONS))
@@ -104,6 +109,8 @@ def test_accepted_operation_does_not_turn_unreadable_success_into_an_outcome(val
     accepted = mutation.accept_on(service, mutation.new_request(id="vm-a"))
     with pytest.raises(OperationStatusError, match="success status"):
         operation_outcome(accepted)
+    with pytest.raises(RuntimeError, match="status is unavailable"):
+        wait_for_terminal_outcome(accepted, wait=lambda _: None, context="Test operation")
 
 
 @pytest.mark.parametrize("value", [None, "", "op\nother", 7, ActionOperationId("local-action")])

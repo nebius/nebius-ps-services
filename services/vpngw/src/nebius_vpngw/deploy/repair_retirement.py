@@ -24,7 +24,11 @@ def accepted(value: Any):
     if isinstance(value, dict):
         if value.get("status") == "accepted":
             yield value
-        for child in value.values():
+        for key, child in value.items():
+            # A serialized provider request may contain arbitrary customer labels.
+            # Only the surrounding journal can carry operation receipts.
+            if key == "request_metadata" and isinstance(value.get("request_type"), str):
+                continue
             yield from accepted(child)
     elif isinstance(value, list):
         for child in value:

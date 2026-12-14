@@ -44,6 +44,7 @@ from nebius_vpngw.deploy.vm_manager import (
     validate_vm_ha_shared_allocation,
 )
 from nebius_vpngw.nebius.client import NebiusClient
+from nebius_vpngw.nebius.identities import OperationIdentityError
 from nebius_vpngw.nebius.services import CloudServices
 from nebius_vpngw.schema import VMHARole, VMHARouteTarget
 from nebius_vpngw.vm_ha_credentials import (
@@ -1619,6 +1620,29 @@ def test_resolve_prepared_public_allocation_rejects_named_allocation_with_differ
             desired_ip=desired_ip,
             allocations_by_ip={},
         )
+
+
+@pytest.mark.parametrize("path", ["prepare", "strict", "public", "private"])
+def test_allocation_wait_identity_change_cannot_reconcile_by_name(path) -> None:
+    manager = VMManager(project_id="project-1", region="eu-north1")
+    operation = SimpleNamespace(id="op-original")
+    operation.sync_wait = lambda: setattr(operation, "id", "op-foreign")
+    cloud = Mock()
+    cloud.operations.submit.return_value = operation
+    existing = _public_allocation("203.0.113.20")
+    with patch.object(manager, "_get_allocation_by_name") as lookup:
+        lookup.side_effect = [existing] if path in {"prepare", "strict"} else [None, existing]
+        with pytest.raises(OperationIdentityError, match="identity changed"):
+            if path in {"prepare", "strict"}:
+                manager._create_prepared_public_allocation(
+                    cloud, "subnet-1", "gateway-ip", None, {}, strict=path == "strict"
+                )
+            elif path == "public":
+                manager._ensure_public_allocation(cloud, "gw", "eth0", "subnet-1", None, None)
+            else:
+                manager._ensure_private_allocation(cloud, "gw", "eth0", "subnet-1")
+        assert lookup.call_count == (0 if path in {"prepare", "strict"} else 1)
+        cloud.operations.submit.assert_called_once()
 
 
 def test_prepare_public_allocations_selects_only_passive_and_reuses_on_retry() -> None:
@@ -4349,8 +4373,22 @@ def test_transient_reread_rechecks_exact_identity_before_admitting_ssh(revision)
         if revision == "7":
             check()
         else:
-            with pytest.raises(RuntimeError, match="evidence changed"):
-                check()
+            from nebius_vpngw.deploy.apply_diagnostics import SSHBootstrapConflict
+            from nebius_vpngw.deploy.recovery import Invocation, advice
+
+            policy = SimpleNamespace(assert_current=Mock())
+            manager.set_ssh_policy(policy)
+            policy.assert_current.side_effect = check
+            with (
+                patch("time.sleep"),
+                patch("subprocess.run") as ssh,
+                pytest.raises(SSHBootstrapConflict, match="evidence changed") as raised,
+            ):
+                manager.check_vm_health("gateway-0", "203.0.113.10")
+            ssh.assert_not_called()
+            report = advice(Invocation("apply", structured=True), raised.value)
+            assert report.reason_code == "ssh-bootstrap-conflict"
+            assert "gateway-0" not in str(raised.value)
     assert service.get.call_count == 2
 
 

@@ -140,6 +140,7 @@ from .deploy.vm_ha_lifecycle import (
     vm_ha_activation_effect_is_host_only,
     vm_ha_destroyed_retained_public_bindings,
     vm_ha_effective_resource_bindings,
+    vm_ha_failed_passive_bootstrap_effect,
     vm_ha_has_unsettled_replacement,
     vm_ha_missing_standby_disk_name,
     vm_ha_missing_standby_disk_name_binding_key,
@@ -1689,15 +1690,6 @@ def _validate_vm_ha_lifecycle_credential_transition(
         raise ValueError("VM-HA lifecycle runtime credential identity changed")
 
 
-def _vm_ha_failed_passive_bootstrap_effect(
-    passive_instance_name: str,
-    replacement_cycle: int,
-) -> str:
-    """Return the durable proof marker required before replacing one passive."""
-
-    return f"verify-{replacement_cycle}-bootstrap-timeout-{passive_instance_name}"
-
-
 def _vm_ha_failed_passive_replacement_plan(
     plan: ResolvedDeploymentPlan,
     lifecycle_state: VMHALifecycleState,
@@ -1743,7 +1735,7 @@ def _vm_ha_failed_passive_replacement_plan(
             raise ValueError("VM-HA passive replacement approval history is incomplete")
         return passive_name, persisted
     replacement_cycle = 1 if latest_cycle is None else latest_cycle + 1
-    failure_effect = _vm_ha_failed_passive_bootstrap_effect(
+    failure_effect = vm_ha_failed_passive_bootstrap_effect(
         passive_name,
         replacement_cycle,
     )
@@ -8264,20 +8256,8 @@ def _apply_impl(
                         "No exact failed PROVISIONING passive is eligible for replacement"
                     )
                 if replace_failed_vm_ha_passive != vm_ha_passive_replacement[1]:
-                    assert lifecycle_state is not None and lifecycle_state.transaction is not None
-                    passive_name = vm_ha_passive_replacement[0]
-                    recorded_cycle = vm_ha_passive_replacement_cycle_for_approval(
-                        dict(lifecycle_state.transaction.resource_bindings),
-                        passive_name,
-                        replace_failed_vm_ha_passive,
-                    )
-                    if recorded_cycle is None:
-                        raise RuntimeError(
-                            "VM-HA failed-passive replacement approval digest is stale or incorrect"
-                        )
-                    vm_ha_passive_replacement = (
-                        passive_name,
-                        replace_failed_vm_ha_passive,
+                    raise RuntimeError(
+                        "VM-HA failed-passive replacement approval digest is stale or incorrect"
                     )
             if lifecycle_state is None or lifecycle_state.status in {
                 VMHALifecycleStatus.REMOVED,
@@ -10911,7 +10891,11 @@ def _apply_impl(
             and replace_missing_vm_ha_standby is None
         ):
             replace_missing_vm_ha_standby = apply_report.engine_digest
-        elif apply_report.kind == "migration" and approve_vm_ha_migration is None:
+        elif (
+            apply_report.kind == "migration"
+            and approve_vm_ha_migration is None
+            and replace_failed_vm_ha_passive is None
+        ):
             approve_vm_ha_migration = apply_report.engine_digest
 
     approval_flags = tuple(
@@ -11571,15 +11555,8 @@ def _apply_impl(
                 print("[red]Failed-passive replacement became unsafe.[/red]")
                 raise typer.Exit(code=1) from error
             if fresh_replacement[1] != replace_failed_vm_ha_passive:
-                assert lifecycle_state.transaction is not None
-                recorded_cycle = vm_ha_passive_replacement_cycle_for_approval(
-                    dict(lifecycle_state.transaction.resource_bindings),
-                    fresh_replacement[0],
-                    replace_failed_vm_ha_passive,
-                )
-                if recorded_cycle is None:
-                    print("[red]Failed-passive replacement approval became stale.[/red]")
-                    raise typer.Exit(code=1)
+                print("[red]Failed-passive replacement approval became stale.[/red]")
+                raise typer.Exit(code=1)
         if corrective_recovery is not None:
             assert lifecycle_state is not None and ssh_policy is not None
             if not callable(observer):
@@ -12401,7 +12378,7 @@ def _apply_impl(
                                 dict(transaction.resource_bindings),
                                 passive_name,
                             )
-                            failure_effect = _vm_ha_failed_passive_bootstrap_effect(
+                            failure_effect = vm_ha_failed_passive_bootstrap_effect(
                                 passive_name,
                                 (cycles[-1] + 1) if cycles else 1,
                             )
@@ -20024,12 +20001,19 @@ def destroy(
         )
     except Exception as error:
         print("[red]Destroy failed safely.[/red]")
-        print(f"[yellow]Reason: {_safe_destroy_reason(error)}[/yellow]")
-        print(
-            "[yellow]Next: rerun this exact destroy command to resume its durable "
-            "checkpoint. If the same reason repeats, inspect the matching cloud "
-            "operation and lifecycle checkpoint.[/yellow]"
-        )
+        reason = _safe_destroy_reason(error)
+        print(f"[yellow]Reason: {reason}[/yellow]")
+        if reason == "destroy-replacement-pending":
+            print(
+                "[yellow]Next: stop the previous writer and complete apply --resume-replacement "
+                "with the original recovery bundle before retrying destroy.[/yellow]"
+            )
+        else:
+            print(
+                "[yellow]Next: rerun this exact destroy command to resume its durable "
+                "checkpoint. If the same reason repeats, inspect the matching cloud "
+                "operation and lifecycle checkpoint.[/yellow]"
+            )
         raise typer.Exit(code=1) from error
 
     print()

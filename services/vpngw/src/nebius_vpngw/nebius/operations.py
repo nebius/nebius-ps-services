@@ -200,13 +200,15 @@ def _done(operation: Any, *, required: bool = False) -> bool | None:
     return done() if callable(done) else None
 
 
-def _success(operation: Any, *, required: bool = False) -> bool | None:
-    """Read the terminal result when supported. SDK failures reach the caller."""
-    operation = _response(operation)
-    if required:
-        return bool(operation.successful())
-    successful = getattr(operation, "successful", None)
-    return bool(successful()) if callable(successful) else None
+def _success(operation: Any) -> bool:
+    """Only a boolean terminal status can authorize a success or failure."""
+    successful = getattr(_response(operation), "successful", None)
+    succeeded = successful() if callable(successful) else None
+    if succeeded is None:
+        raise OperationStatusError("Cloud operation exposed no terminal success status")
+    if type(succeeded) is not bool:
+        raise OperationStatusError("Cloud operation success status is invalid")
+    return succeeded
 
 
 def _status(operation: Any, *, required: bool = False) -> Any:
@@ -240,16 +242,16 @@ def wait_for_terminal_outcome(
     except OperationIdentityError:
         raise
     except Exception as error:
-        if not _done(operation):
+        if _done(operation) is not True:
             raise RuntimeError(f"{context} remains ambiguous") from error
-    if not _done(operation):
+    if _done(operation) is not True:
         raise RuntimeError(f"{context} is not terminal")
     try:
         succeeded = _success(operation)
+    except OperationIdentityError:
+        raise
     except Exception as error:
         raise RuntimeError(f"{context} status is unavailable") from error
-    if succeeded is None:
-        raise RuntimeError(f"{context} is not terminal")
     if succeeded:
         return OperationOutcome.SUCCEEDED
     return OperationOutcome.FAILED
@@ -312,16 +314,11 @@ def _inspect_outcome(
     if not completed:
         return OperationOutcome.PENDING
     try:
-        successful = getattr(_response(operation), "successful", None)
-        succeeded = successful() if callable(successful) else None
-    except OperationIdentityError:
+        succeeded = _success(operation)
+    except (OperationIdentityError, OperationStatusError):
         raise
     except Exception as error:
         raise OperationStatusError("Cloud operation success status is unavailable") from error
-    if succeeded is None:
-        raise OperationStatusError("Cloud operation exposed no terminal success status")
-    if type(succeeded) is not bool:
-        raise OperationStatusError("Cloud operation success status is invalid")
     if succeeded:
         return OperationOutcome.SUCCEEDED
     return OperationOutcome.FAILED

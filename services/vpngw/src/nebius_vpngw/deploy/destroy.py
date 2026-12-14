@@ -62,6 +62,7 @@ _DESTROY_REASON_CODES = frozenset(
         "destroy-disk-delete-failed",
         "destroy-operation-failed",
         "destroy-predecessor-resume-failed",
+        "destroy-replacement-pending",
         "destroy-route-delete-failed",
         "destroy-terminal-verification-failed",
     }
@@ -2443,6 +2444,13 @@ def execute_destroy(
                 or configured_members != recorded_members
             ):
                 raise RuntimeError("VM-HA destroy configuration conflicts with lifecycle identity")
+            from .vm_ha_prepared_replacement import pending
+
+            if pending(lifecycle_state):
+                raise DestroyFailure(
+                    "destroy-replacement-pending",
+                    "Resume the pending prepared replacement before destruction",
+                )
         backend = NebiusDestroyBackend(
             vm_manager,
             spec,

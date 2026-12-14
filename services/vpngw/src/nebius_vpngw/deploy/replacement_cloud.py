@@ -786,7 +786,7 @@ class Cloud:
         from .security_groups import NICSecurityGroups, verify_candidate
 
         verify_candidate(
-            self.sdk,
+            self.services,
             candidate,
             tuple(
                 NICSecurityGroups(

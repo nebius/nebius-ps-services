@@ -2027,7 +2027,7 @@ No independent verification evidence was recorded before migration.
 <!-- /FEATURE: TI-DES-005 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: TI-DES-006 reqs=TI-REQ-001,TI-REQ-002,TI-REQ-003,TI-REQ-004,TI-REQ-005,TI-REQ-006 status=ready delivery=implemented priority=P1 version=3 -->
+<!-- FEATURE: TI-DES-006 reqs=TI-REQ-001,TI-REQ-002,TI-REQ-003,TI-REQ-004,TI-REQ-005,TI-REQ-006 status=ready delivery=implemented priority=P1 version=4 -->
 ### TI-DES-006: Passive-first apply and operator integration
 
 #### Requirements Covered
@@ -2071,6 +2071,14 @@ observation on refusal, and retry after independently simulated controller rearm
 qualify live promotion or rearm.
 
 **Migration checkpoint refinement:** A `PROVISIONING` checkpoint is not passive-failure evidence. Only a cycle-specific completed bootstrap-timeout effect, written after final health reads prove the active ready and only the passive unready, unlocks the replacement preview. The route backend may also defer HA label synchronization only for the exact approval-bound ordinary predecessor whose current next hop is the recorded ordinary allocation. Planning durably adopts that predecessor, and reconciliation rereads the resulting ledger before its mutation closure so the first clean controller cycle has the same authority that produced the plan. After the verified reconciliation plan creates the shared-allocation successor, the runtime synchronizes the full authority labels before committing route state. Any other next-hop or identity mismatch remains blocking.
+
+On retry, only the current unfinished replacement cycle can reuse its recorded
+approval and retired VM and disk IDs. The manager still checks current cloud
+state before proceeding. At terminal activation the original provisioning or
+migration command verifies the passive's consecutive timeout, approval, deletion
+and creation receipts against the original and final VM and disk identities.
+This check grants no authority to replan. A changed SSH identity at bootstrap
+reports `ssh-bootstrap-conflict` without including provider details.
 
 **Operator SDK authentication:** `cli.py` preserves an explicit `NEBIUS_IAM_TOKEN` as the selected static credential and otherwise leaves the token unset. IAM preflight and `VMManager` share one internal SDK factory for change analysis, provisioning, and strict postcondition observations: it passes an explicit token through `SDK(credentials=...)`, or passes an SDK-native bearer that obtains a short-lived token from the supported current-profile `nebius iam get-access-token` command, and identifies every channel with the stable `nebius-vpngw` user-agent prefix. An explicit endpoint is passed directly as the SDK domain. A selected profile is loaded only when its endpoint context is needed, so an explicit token with neither profile nor endpoint does not depend on a local CLI configuration file. Tokenless default-profile operation retains CLI endpoint discovery. The bearer runs without browser login, removes `NEBIUS_IAM_TOKEN` from the child environment, bounds acquisition, shares its cached token through a thread-safe event-loop-neutral refresh boundary, and allows one forced token refresh after a request-level `UNAUTHENTICATED`. No acquired token is exported or logged. `VMManager` reuses one SDK instance, and member discovery treats only typed `NOT_FOUND` as absence. `VMManager` is also the deterministic lifecycle owner for that cached SDK. The nine production command owners enter every manager through a command-local context stack; apply keeps its separate discovery and mutation managers nested so discovery remains available through the final deferred SSH-trust assertion. Exit marks a manager closed before calling `sync_close()` at most once. Closing without an SDK is inert, use after close is rejected, and a cleanup failure emits one fixed sanitized warning without changing a successful command result or masking a body exception.
 
@@ -8556,7 +8564,7 @@ Automated enrollment against live customer VMs was not run.
 
 <!-- /FEATURE: FEAT-029 -->
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-030 reqs=REQ-031 status=ready delivery=implemented priority=P0 version=2 -->
+<!-- FEATURE: FEAT-030 reqs=REQ-031 status=ready delivery=implemented priority=P0 version=3 -->
 ### FEAT-030: Prepared and verified gateway replacement
 
 #### Requirements Covered
@@ -8594,6 +8602,10 @@ provisioning, delete-first replacement and outstanding owner-review behavior.
 - One logical-to-physical member binding drives apply/status/routes/recovery/destroy.
   A private project/gateway journal and registry retain exact operation receipts,
   candidates and checkpoints. Cloud transaction markers expose pending replacement.
+- Verify the candidate's effective security groups with the same typed VPC
+  service used during preparation. While a staged HA replacement is pending,
+  destroy reports `destroy-replacement-pending` before cloud work and directs
+  the operator to complete the original replacement.
 - apply --resume-replacement PATH accepts a matching recovery bundle after the
   former writer is quiescent. Any authorized operator may perform routine work;
   interruption recovery may require the bundle. No additional cloud state storage.
@@ -15376,7 +15388,7 @@ customer deployment and release publication remain outside this focused scope.
 
 <!-- /FEATURE: FEAT-049 -->
 
-<!-- FEATURE: FEAT-050 reqs=REQ-048,REQ-049 status=ready delivery=implemented priority=P1 version=5 -->
+<!-- FEATURE: FEAT-050 reqs=REQ-048,REQ-049 status=ready delivery=implemented priority=P1 version=6 -->
 ### FEAT-050: Cross-project workload subnets on one Nebius VPC read layer
 
 #### Requirements Covered
@@ -15462,6 +15474,12 @@ write submission. `NebiusClient` owns one SDK lifetime; operator, route-read and
 gateway factories select its authentication. Typed service groups bind request
 construction and dispatch. Per-call read policies remain uncached. Features keep
 their plans, approvals, journals, fencing and postcondition checks.
+
+Quota lookups validate the resource ID, parent, name and region. Allocation
+recovery never reconciles a changed operation ID by looking up a matching
+name. Terminal outcome checks require boolean completion and success values.
+When retiring repair journals, provider request metadata is payload. Labels
+inside it cannot authorize a provider operation lookup.
 
 Features verify the approved request digest. Mutation descriptors bind the request
 type to its originating service and preserve the recorded idempotency key on dispatch.

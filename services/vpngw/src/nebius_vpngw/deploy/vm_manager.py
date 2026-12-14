@@ -75,6 +75,7 @@ from ..vm_ha_credentials import (
     credential_bindings_from_runtime,
     installed_vm_ha_credential_path,
 )
+from .apply_diagnostics import SSHBootstrapConflict
 from .ordinary_ssh_enrollment import (
     OrdinarySSHEnrollmentTarget,
     enroll_ordinary_ssh_host_key,
@@ -3691,7 +3692,7 @@ class VMManager:
                     )
                 current = self._get_vm_by_id_for_vm_ha_preflight(client, expected[0])
                 if self._vm_ha_ssh_member_signature(current) != expected:
-                    raise RuntimeError(f"VM-HA SSH recovery evidence changed for {expected_name}")
+                    raise SSHBootstrapConflict("VM-HA SSH recovery evidence changed")
                 if expected_ordinary_migration:
                     self._validate_ordinary_to_vm_ha_ssh_member_binding(
                         name=expected_name,
@@ -3711,7 +3712,7 @@ class VMManager:
                         require_lifecycle_identity=require_lifecycle_identity,
                     )
                 if current_provenance is not expected_provenance:
-                    raise RuntimeError(f"VM-HA SSH recovery evidence changed for {expected_name}")
+                    raise SSHBootstrapConflict("VM-HA SSH recovery evidence changed")
                 if assertion_lifecycle_snapshot is not None and (
                     require_lifecycle_identity
                     or expected_ordinary_migration
@@ -4851,6 +4852,8 @@ class VMManager:
                     alloc_name,
                 )
             )
+        except OperationIdentityError:
+            raise
         except Exception as e:
             print(f"[VMManager] allocation create via client failed: {e}")
             if operation_id:
@@ -4995,6 +4998,8 @@ class VMManager:
                     require_resolved_ip=False,
                 )
             return alloc_name, created_alloc
+        except OperationIdentityError:
+            raise
         except Exception as e:
             if self._vm_ha_journal is not None:
                 if (
@@ -5049,6 +5054,8 @@ class VMManager:
                     alloc_name,
                 )
             )
+        except OperationIdentityError:
+            raise
         except Exception as e:
             print(f"[VMManager] private allocation create via client failed: {e}")
             if operation_id:
@@ -5211,6 +5218,8 @@ class VMManager:
                 subnet_id,
                 operation_id,
             )
+        except OperationIdentityError:
+            raise
         except Exception as e:
             print(f"[VMManager] private allocation create failed: {e}")
             if self._vm_ha_journal is not None:
@@ -6677,6 +6686,8 @@ class VMManager:
                 self._sync_preparation_operation(operation, action="Public allocation creation")
             else:
                 self._sync_operation(operation)
+        except OperationIdentityError:
+            raise
         except Exception as e:
             error_text = str(e).lower()
             reconciled = self._get_allocation_by_name(

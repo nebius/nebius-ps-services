@@ -11,6 +11,15 @@ All notable changes to this project are tracked here. This changelog follows
 
 ## [Unreleased]
 
+- Verify staged replacement security groups through the typed VPC service.
+  Reject mismatched allocation operations, malformed operation results and
+  incomplete quota identities. Keep provider request labels separate from
+  accepted-operation receipts during repair.
+- Resume an interrupted failed-passive replacement with its current approval.
+  Verify the full replacement history before completing the original HA apply.
+  Report SSH bootstrap identity changes and direct operators to resume pending
+  staged replacements before destroying HA gateways.
+
 - Complete peer-rotation continuation without changing the verified-release
   receipts recorded during preparation. Freshly activate both members and use
   the current command's verified progress to resume interrupted activation.

@@ -126,6 +126,11 @@ def vm_ha_passive_replacement_binding_key(
     return f"{prefixes[kind]}:{instance_name}"
 
 
+def vm_ha_failed_passive_bootstrap_effect(instance_name: str, cycle: int) -> str:
+    """The timeout receipt required before replacing a provisioning passive."""
+    return f"verify-{cycle}-bootstrap-timeout-{instance_name}"
+
+
 def vm_ha_passive_replacement_effect(
     instance_name: str,
     cycle: int,
@@ -1437,8 +1442,6 @@ class VMHALifecycleState:
         )
         if passive is None or passive.role != "passive":
             raise ValueError("VM-HA passive replacement target is not the configured passive")
-        if transaction.pending_effect is not None:
-            raise ValueError("VM-HA passive replacement cannot supersede a pending effect")
         forbidden = (
             "stage-",
             "install-apply-lock-",
@@ -1473,12 +1476,11 @@ class VMHALifecycleState:
             raise ValueError("VM-HA passive replacement target was not created by this transaction")
 
         bindings = dict(transaction.resource_bindings)
-        effective_bindings = vm_ha_effective_resource_bindings(bindings)
-        if (
-            effective_bindings.get(f"compute:{passive_instance_name}") != retired_compute_id
-            or effective_bindings.get(f"disk:{passive_instance_name}") != retired_disk_id
-        ):
-            raise ValueError("VM-HA passive replacement target identity changed")
+        effect = vm_ha_passive_replacement_effect(
+            passive_instance_name,
+            replacement_cycle,
+            "intent",
+        )
         approval_key = vm_ha_passive_replacement_binding_key(
             "approval", passive_instance_name, replacement_cycle
         )
@@ -1497,8 +1499,40 @@ class VMHALifecycleState:
         if any(value is not None for value in present.values()):
             if present != existing:
                 raise ValueError("VM-HA passive replacement approval identity changed")
+            # Intent retires the original bindings from the effective view. Only
+            # acknowledge a replay of this unfinished cycle, without advancing
+            # the journal or bypassing the manager's cloud observation guard.
+            cycles = vm_ha_passive_replacement_cycles(bindings, passive_instance_name)
+            allowed = {
+                vm_ha_passive_replacement_effect(passive_instance_name, replacement_cycle, action)
+                for action in (
+                    "delete-compute",
+                    "delete-boot-disk",
+                    "create-boot-disk",
+                    "create-compute",
+                )
+            }
+            if (
+                not cycles
+                or cycles[-1] != replacement_cycle
+                or effect not in transaction.completed_effects
+                or vm_ha_passive_replacement_effect(
+                    passive_instance_name, replacement_cycle, "create-compute"
+                )
+                in transaction.completed_effects
+                or transaction.pending_effect not in {None, *allowed}
+            ):
+                raise ValueError("VM-HA passive replacement is not the current unfinished cycle")
             return self
 
+        if transaction.pending_effect is not None:
+            raise ValueError("VM-HA passive replacement cannot supersede a pending effect")
+        effective_bindings = vm_ha_effective_resource_bindings(bindings)
+        if (
+            effective_bindings.get(f"compute:{passive_instance_name}") != retired_compute_id
+            or effective_bindings.get(f"disk:{passive_instance_name}") != retired_disk_id
+        ):
+            raise ValueError("VM-HA passive replacement target identity changed")
         raw_observation = current_observation
         if not isinstance(raw_observation, Mapping):
             raise ValueError("VM-HA passive replacement observation is malformed")
@@ -1529,11 +1563,6 @@ class VMHALifecycleState:
                 "VM-HA passive replacement observed unrelated cloud drift at: "
                 + ", ".join(sorted(unexpected))
             )
-        effect = vm_ha_passive_replacement_effect(
-            passive_instance_name,
-            replacement_cycle,
-            "intent",
-        )
         return replace(
             self,
             transaction=transaction.advance(

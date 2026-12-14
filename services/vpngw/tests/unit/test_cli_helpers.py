@@ -11974,10 +11974,14 @@ def test_destroy_yes_executes_verified_coordinator_without_prompt(
     execute.assert_called_once()
 
 
+@pytest.mark.parametrize("pending", [False, True])
 def test_destroy_sanitizes_unexpected_provider_failure(
     tmp_path: Path,
     sample_config: dict,
+    pending: bool,
 ) -> None:
+    from nebius_vpngw.deploy.destroy import DestroyFailure
+
     config_path = tmp_path / "destroy-failure.config.yaml"
     config_path.write_text(yaml.safe_dump(sample_config, sort_keys=False), encoding="utf-8")
 
@@ -11989,7 +11993,11 @@ def test_destroy_sanitizes_unexpected_provider_failure(
         ),
         patch(
             "nebius_vpngw.cli.execute_destroy",
-            side_effect=Exception("provider detail must not escape"),
+            side_effect=(
+                DestroyFailure("destroy-replacement-pending", "provider detail must not escape")
+                if pending
+                else Exception("provider detail must not escape")
+            ),
         ),
     ):
         result = CliRunner().invoke(
@@ -12004,8 +12012,13 @@ def test_destroy_sanitizes_unexpected_provider_failure(
 
     assert result.exit_code == 1
     assert "Destroy failed safely" in result.output
-    assert "Reason: destroy-operation-failed" in result.output
-    assert "rerun this exact destroy command" in result.output
+    if pending:
+        assert "Reason: destroy-replacement-pending" in result.output
+        assert "--resume-replacement" in result.output
+        assert "rerun this exact destroy command" not in result.output
+    else:
+        assert "Reason: destroy-operation-failed" in result.output
+        assert "rerun this exact destroy command" in result.output
     assert "provider detail must not escape" not in result.output
     assert "Traceback" not in result.output
 

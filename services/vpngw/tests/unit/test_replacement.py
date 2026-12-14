@@ -367,12 +367,13 @@ def test_cloud_receipt_survives_timeout_and_settles_without_resubmission(tmp_pat
     assert [event[0] for event in events] == ["submit", "lookup"]
 
 
-def test_candidate_preserves_implicit_default_without_pinning_it(tmp_path, monkeypatch):
+@pytest.mark.parametrize("drift", [False, True])
+def test_candidate_preserves_implicit_default_without_pinning_it(tmp_path, monkeypatch, drift):
+    from contextlib import nullcontext
     from types import SimpleNamespace
 
-    from nebius.api.nebius.compute import v1 as compute
+    from nebius.api.nebius.vpc import v1 as vpc
 
-    from nebius_vpngw.deploy import security_groups
     from nebius_vpngw.deploy.replacement_cloud import Cloud
 
     desired = plan()
@@ -386,14 +387,28 @@ def test_candidate_preserves_implicit_default_without_pinning_it(tmp_path, monke
         }
     ]
     requests = []
-    checked = []
-    monkeypatch.setattr(
-        compute, "InstanceServiceClient", lambda _: SimpleNamespace(create=object())
+    subnet = SimpleNamespace(
+        metadata=SimpleNamespace(id="subnet-captured"),
+        spec=SimpleNamespace(network_id="network-captured"),
     )
+    default = SimpleNamespace(
+        metadata=SimpleNamespace(id="sg-new-default" if drift else "sg-original-default"),
+        spec=SimpleNamespace(network_id="network-captured"),
+        status=SimpleNamespace(default=True, state="READY"),
+    )
+    groups_api = SimpleNamespace(
+        get=lambda request, **kwargs: SimpleNamespace(wait=lambda: default),
+        list_by_network=lambda request, **kwargs: SimpleNamespace(
+            wait=lambda: SimpleNamespace(items=[default], next_page_token="")
+        ),
+    )
+    monkeypatch.setattr(vpc, "SecurityGroupServiceClient", lambda sdk: groups_api)
     monkeypatch.setattr(
-        security_groups,
-        "verify_candidate",
-        lambda _sdk, _instance, expected: checked.append(expected),
+        vpc,
+        "SubnetServiceClient",
+        lambda sdk: SimpleNamespace(
+            get=lambda request, **kwargs: SimpleNamespace(wait=lambda: subnet)
+        ),
     )
     with workflow.Journal(
         desired.project_id, desired.gateway_name, root=tmp_path / "state"
@@ -412,23 +427,26 @@ def test_candidate_preserves_implicit_default_without_pinning_it(tmp_path, monke
             lambda _: SimpleNamespace(
                 metadata=SimpleNamespace(labels=cloud.labels("gateway-test-0", "candidate")),
                 spec=SimpleNamespace(
-                    boot_disk=SimpleNamespace(existing_disk=SimpleNamespace(id="disk-candidate"))
+                    boot_disk=SimpleNamespace(existing_disk=SimpleNamespace(id="disk-candidate")),
+                    network_interfaces=requests[-1].spec.network_interfaces,
                 ),
             ),
         )
-        cloud.create_candidate(
-            name="gateway-next",
-            logical="gateway-test-0",
-            disk_id="disk-candidate",
-            public_allocation="allocation-temp",
-            desired={"platform": "cpu-d3", "preset": "4vcpu-16gb"},
-            security_groups=groups,
-            cloud_init="#cloud-config\n",
-        )
+        with (
+            pytest.raises(RuntimeError, match="Security Groups differ") if drift else nullcontext()
+        ):
+            identifier = cloud.create_candidate(
+                name="gateway-next",
+                logical="gateway-test-0",
+                disk_id="disk-candidate",
+                public_allocation="allocation-temp",
+                desired={"platform": "cpu-d3", "preset": "4vcpu-16gb"},
+                security_groups=groups,
+                cloud_init="#cloud-config\n",
+            )
+            assert identifier == "compute-candidate"
     assert len(requests) == 1
     nic = requests[0].spec.network_interfaces[0]
     assert nic.subnet_id == "subnet-captured"
     assert [group.id for group in nic.security_groups] == []
     assert nic.public_ip_address.allocation_id == "allocation-temp"
-    assert checked[0][0].create_ids == ()
-    assert checked[0][0].effective_ids == ("sg-original-default",)

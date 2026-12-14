@@ -214,3 +214,46 @@ def test_pending_staged_replacement_cannot_be_superseded_by_an_unrelated_apply()
     )
     with pytest.raises(ValueError, match="Resume"):
         prepared.validate_successor(state, foreign)
+
+
+def test_destroy_directs_operator_to_resume_before_any_cloud_work(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from nebius_vpngw.deploy import destroy
+
+    previous = active_state()
+    config = tmp_path / "gateway.yaml"
+    store = VMHALifecycleStore(config)
+    store.write_verified(previous)
+    state = prepared.start(
+        previous, plan(previous), current_members=previous.members, desired_digest="9" * 64
+    )
+    store.write_verified(state, predecessor_sha256=previous.record_sha256)
+    spec = SimpleNamespace(
+        name=state.gateway_name,
+        vm_ha=SimpleNamespace(
+            cluster_id=state.cluster_id,
+            members=[
+                SimpleNamespace(
+                    node_id=m.node_id,
+                    instance_index=m.instance_index,
+                    role=SimpleNamespace(value=m.role),
+                )
+                for m in state.members
+            ],
+        ),
+    )
+    monkeypatch.setattr(
+        destroy, "NebiusDestroyBackend", lambda *a, **kw: pytest.fail("unexpected cloud work")
+    )
+    before = store.path.read_bytes()
+    with pytest.raises(destroy.DestroyFailure) as caught:
+        destroy.execute_destroy(
+            config_path=config,
+            config_digest="e" * 64,
+            spec=spec,
+            project_id=state.project_id,
+            vm_manager=None,
+        )
+    assert caught.value.reason_code == "destroy-replacement-pending"
+    assert store.path.read_bytes() == before
