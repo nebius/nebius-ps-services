@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS codex
+FROM node:26-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS codex
 ARG CODEX_VERSION
 ARG CODEX_INTEGRITY
 RUN test -n "$CODEX_VERSION" && test -n "$CODEX_INTEGRITY" \
