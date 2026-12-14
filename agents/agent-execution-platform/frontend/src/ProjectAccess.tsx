@@ -1,3 +1,4 @@
+import { AccessCatalogPage } from "./AccessCatalogPage";
 import { GroupMembersView } from "./GroupMembersView";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useOutletContext, useParams } from "react-router";
@@ -53,13 +54,19 @@ const emptyPages = (): Pages => ({
   roles: null,
   "role-assignments": null,
 });
-const catalogLabel = {
-  groups: "groups",
-  roles: "roles",
-  "role-assignments": "assignments",
-};
 // Each catalog remains forward-pageable; this is a name cache, not a reachability limit.
 const NAME_CACHE_LIMIT = 200;
+
+function RoleIdentity({ role }: { role: AccessRole }) {
+  return (
+    <>
+      <p>Role type: {role.kind === "builtin" ? "Built-in" : "Tenant custom"}</p>
+      <p>Role identifier: {role.role_id}</p>
+      <p>Role scope: Project</p>
+      <p>Displayed role revision: {role.revision}</p>
+    </>
+  );
+}
 
 export function ProjectAccess() {
   const context = useOutletContext<WorkspaceContext>();
@@ -512,33 +519,8 @@ function AccessPanel({
       );
     }
   }
-  function paging(catalog: Catalog) {
-    const page = pages[catalog];
-    return (
-      <div>
-        <p>
-          {page
-            ? "Showing " +
-              page.items.length +
-              " items on this page. " +
-              (page.next_cursor
-                ? "More items are available."
-                : "End of this catalog page sequence.")
-            : "Catalog not loaded."}{" "}
-          These lists describe project-owned access only.
-        </p>
-        <button
-          type="button"
-          disabled={busy || unavailable || !page?.next_cursor}
-          onClick={() => void next(catalog)}
-        >
-          Next {catalogLabel[catalog]}
-        </button>
-      </div>
-    );
-  }
   return (
-    <section className="panel" aria-label="Groups and roles">
+    <section className="panel project-access" aria-label="Groups and roles">
       <h2>Groups and roles</h2>
       <p>
         Project-owned groups. This view does not describe inherited or effective
@@ -550,8 +532,8 @@ function AccessPanel({
       </p>
       <p>
         Names may repeat. Open details beside a discovered name to distinguish
-        groups. Only recent discovered names are retained; load the relevant
-        catalog page if an assignment name is unavailable.
+        groups and roles. Only recent discovered names are retained; load the
+        relevant catalog page if an assignment name is unavailable.
       </p>
       <p>
         Select a discovered group to view its members. After a change, select a
@@ -599,8 +581,14 @@ function AccessPanel({
               Create group
             </button>
           </form>
-          <section aria-label="Project-owned groups">
-            <h3>Project-owned groups</h3>
+          <AccessCatalogPage
+            label="Project-owned groups"
+            nextLabel="groups"
+            page={pages["groups"]}
+            busy={busy}
+            unavailable={unavailable}
+            onNext={() => void next("groups")}
+          >
             <ul>
               {(pages.groups?.items as AccessGroup[] | undefined)?.map(
                 (item) => (
@@ -621,8 +609,7 @@ function AccessPanel({
                 ),
               )}
             </ul>
-            {paging("groups")}
-          </section>
+          </AccessCatalogPage>
           {group && (
             <section aria-label="Selected group">
               <h3>Selected group: {group.name}</h3>
@@ -687,8 +674,17 @@ function AccessPanel({
               }}
             />
           )}
-          <section aria-label="Built-in project roles">
-            <h3>Built-in project roles</h3>
+          <AccessCatalogPage
+            label="Project roles"
+            nextLabel="roles"
+            page={pages["roles"]}
+            busy={busy}
+            unavailable={unavailable}
+            onNext={() => void next("roles")}
+          >
+            <p>
+              Tenant custom role definitions are managed in tenant Settings.
+            </p>
             <ul>
               {(pages.roles?.items as AccessRole[] | undefined)?.map((item) => (
                 <li key={item.role_id}>
@@ -702,17 +698,28 @@ function AccessPanel({
                   >
                     {item.name}
                   </button>
+                  <details>
+                    <summary>
+                      {item.kind === "builtin" ? "Built-in" : "Tenant custom"}{" "}
+                      role details for {item.name}
+                    </summary>
+                    <RoleIdentity role={item} />
+                  </details>
                   <p>Permissions: {item.permissions.join(", ") || "None"}</p>
                 </li>
               ))}
             </ul>
-            {paging("roles")}
-          </section>
+          </AccessCatalogPage>
           {group && role && (
             <section aria-label="Grant review">
               <h3>
                 Grant {role.name} to {group.name}
               </h3>
+              <RoleIdentity role={role} />
+              <p>
+                Assignments follow the current role definition; the displayed
+                revision is not pinned.
+              </p>
               <p>Permissions: {role.permissions.join(", ") || "None"}</p>
               <button
                 type="button"
@@ -723,8 +730,14 @@ function AccessPanel({
               </button>
             </section>
           )}
-          <section aria-label="Project role assignments">
-            <h3>Project role assignments</h3>
+          <AccessCatalogPage
+            label="Project role assignments"
+            nextLabel="assignments"
+            page={pages["role-assignments"]}
+            busy={busy}
+            unavailable={unavailable}
+            onNext={() => void next("role-assignments")}
+          >
             <ul>
               {(
                 pages["role-assignments"]?.items as
@@ -747,6 +760,8 @@ function AccessPanel({
                           </summary>
                           <p>Group identifier: {namedGroup.group_id}</p>
                           <p>Assignment identifier: {item.assignment_id}</p>
+                          <p>Assignment revision: {item.revision}</p>
+                          <RoleIdentity role={namedRole} />
                         </details>
                         <button
                           type="button"
@@ -768,13 +783,17 @@ function AccessPanel({
                 );
               })}
             </ul>
-            {paging("role-assignments")}
-          </section>
+          </AccessCatalogPage>
           {revocation && (
             <section aria-label="Revocation review">
               <h3>
                 Revoke {revocation.role.name} from {revocation.group.name}
               </h3>
+              <RoleIdentity role={revocation.role} />
+              <p>
+                Assignment identifier: {revocation.assignment.assignment_id}
+              </p>
+              <p>Assignment revision: {revocation.assignment.revision}</p>
               <p>
                 Permissions: {revocation.role.permissions.join(", ") || "None"}
               </p>

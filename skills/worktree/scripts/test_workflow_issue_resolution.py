@@ -181,13 +181,36 @@ class IssueResolutionTests(unittest.TestCase):
             issues.read_handoff(run)
 
     def test_pr_section_replay_and_removal_preserve_human_bytes(self):
-        body = "Human title\n\nRefs example/one#7\n"
+        body = "Human title  \r\n\nRefs example/one#7\n"
         block = f"{issues.START}\nCloses example/one#1\n{issues.END}"
-        written = issues.replace_block(body, block)
+        written = issues.replace_block(body, block) + "\r\nAuthor footer"
         self.assertEqual(issues.replace_block(written, block), written)
-        self.assertEqual(issues.replace_block(written, ""), body + "\n\n")
+        with self.assertRaises(WorkflowError):
+            issues.replace_block(written, "")
+        self.assertEqual(issues.replace_block(written, "", previous_block=block),
+                         body + "\n\n\r\nAuthor footer")
+        replacement = block.replace("one#1", "two#1")
+        self.assertEqual(issues.replace_block(written, replacement, previous_block=block),
+                         written.replace(block, replacement))
+        for addition in ("Author note", "Closes example/two#1", " "):
+            edited = written.replace(issues.END, addition + "\n" + issues.END)
+            for proposed in ("", replacement):
+                with self.subTest(addition=addition, proposed=proposed), self.assertRaises(WorkflowError):
+                    issues.replace_block(edited, proposed, previous_block=block)
+        with self.assertRaises(WorkflowError):
+            issues.replace_block(body, block, previous_block=block)
+        with self.assertRaises(WorkflowError):
+            issues.replace_block(written, block, previous_block=replacement)
         with self.assertRaises(WorkflowError):
             issues.replace_block(written + written, block)
+        desc = "<!-- skills:create-pr:start -->\nGenerated text\n<!-- skills:create-pr:end -->"
+        self.assertEqual(issues.replace_block(desc + written, "", previous_block=block),
+                         desc + body + "\n\n\r\nAuthor footer")
+        nested = desc.replace("Generated text", written)
+        with self.assertRaises(WorkflowError):
+            issues.replace_block(nested, "", previous_block=block)
+        with self.assertRaises(WorkflowError):
+            issues.replace_block("<!-- skills:create-pr:start -->", block)
 
     def test_untracked_plan_is_normalized_request_not_copied_source(self):
         path = self.project / self.context()["plan_path"]
@@ -206,7 +229,8 @@ class IssueResolutionTests(unittest.TestCase):
         obs = self.root / "observations.json"
         write(obs, observed)
         body = self.root / "body.md"
-        body.write_text("Human body")
+        original = "Human body  \r\n\r\nRésumé\n"
+        body.write_bytes(original.encode("utf-8"))
         args = [sys.executable, "-B", str(Path(issues.__file__)), "--run-dir", str(run),
                 "--checkout", str(self.project), "--head", receipt["delivered_head"],
                 "--host", "github.com", "--base", "main", "--default-branch", "main",
@@ -214,7 +238,29 @@ class IssueResolutionTests(unittest.TestCase):
         result = subprocess.run(args, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["closure"], "configured-unverified")
-        self.assertEqual(body.read_text(), "Human body")
+        self.assertEqual(json.loads(result.stdout)["body"].split(issues.START)[0], original + "\n\n")
+        self.assertEqual(body.read_bytes(), original.encode("utf-8"))
+        published = json.loads(result.stdout)["body"]
+        previous = self.root / "verified-block.md"
+        previous.write_bytes(published[published.index(issues.START):].encode())
+        body.write_bytes(published.encode())
+        alias = self.root / "alias.md"
+        alias.hardlink_to(body)
+        self.assertEqual(subprocess.run([*args, "--previous-block-file", str(alias)],
+                                        capture_output=True).returncode, 2)
+        observed["issues"][0]["state"] = "closed"
+        write(obs, observed)
+        self.assertEqual(subprocess.run(args, capture_output=True).returncode, 2)
+        refresh = [*args, "--previous-block-file", str(previous)]
+        result = subprocess.run(refresh, capture_output=True, check=True)
+        self.assertEqual(json.loads(result.stdout)["body"], published.replace("Closes example/one#1\n", ""))
+        edited = published.replace(issues.END, "Author note\n" + issues.END)
+        body.write_bytes(edited.encode())
+        result = subprocess.run(refresh, capture_output=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(json.loads(result.stdout), {"status": "blocked", "code": "ISSUE_RESOLUTION_INVALID"})
+        self.assertEqual(body.read_bytes(), edited.encode())
+        body.write_bytes(original.encode())
         dirty = self.project / "uncommitted.txt"
         dirty.write_text("unverified change")
         self.assertEqual(subprocess.run(args, capture_output=True).returncode, 2)

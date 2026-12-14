@@ -14,8 +14,9 @@ dependencies = [
     "botocore==1.44.18",
     "cryptography>=46,<51",
     "fastapi>=0.115,<1",
+    "h11>=0.16,<0.17",
     "httpx>=0.28,<0.29",
-    "jsonschema>=4.25,<5",
+    "jsonschema[format-nongpl]>=4.25,<5",
     "psycopg[binary,pool]>=3.2,<4",
     "pyjwt[crypto]>=2.10,<3",
     "pyyaml==6.0.4",
@@ -37,6 +38,7 @@ agent-runtime = [
 
 [dependency-groups]
 dev = [
+  "aep-deployment",
   "pytest>=9.1.1,<10",
   "pytest-cov>=7.1,<8",
   "pytest-socket>=0.8.1,<0.9",
@@ -50,6 +52,9 @@ dev = [
   "types-PyYAML>=6.0,<7",
 ]
 
+[tool.uv.sources]
+aep-deployment = { path = "deployment", editable = false }
+
 
 [tool.setuptools]
 package-dir = {"" = "src"}
@@ -62,8 +67,16 @@ where = ["src"]
 include = ["ai_support", "ai_support.*"]
 
 [tool.setuptools.package-data]
-# For the systemd profile only:
-ai_support = ["data/*.json", "data/schemas/*.json"]
+ai_support = [
+  "data/application-migrations.json",
+  "data/human-access.json",
+  "data/agent-templates.json",
+  "data/capabilities.json",
+  "data/support-agent-skills/catalog.json",
+  "data/support-agent-skills/skills/*/SKILL.md",
+  "data/support-agent-skills/skills/*/references/*.md",
+  "data/schemas/*.json",
+]
 
 [tool.setuptools_scm]
 version_scheme = "python-simplified-semver"

@@ -20,9 +20,93 @@ from tests.integration.backend.test_local_operators import database as database
 from tests.integration.backend.test_local_operators import world as world
 
 from ai_support.contracts import canonical_json
+from ai_support.local_operators.common import ArgonNotStarted
 from ai_support.local_operators.inputs import LocalOperatorError
 
 pytestmark = pytest.mark.local_network
+
+
+@pytest.mark.parametrize("change", ["expired", "advanced", "account-revised"])
+def test_definite_unstarted_factor_settles_after_challenge_becomes_stale(
+    world, monkeypatch, change
+):
+    world.enrolled()
+    browser = secrets.token_urlsafe(32)
+    challenge = world.run(world.auth.challenge(browser))
+
+    async def refuse(*_args):
+        with world.sql() as connection:
+            if change == "account-revised":
+                connection.execute(
+                    "UPDATE aep.local_operators SET revision=revision+1 WHERE deployment_id=%s AND environment_id=%s",
+                    world.scope.key(),
+                )
+            else:
+                assignment = (
+                    "created_at=transaction_timestamp()-interval '301 seconds',expires_at=transaction_timestamp()-interval '1 second'"
+                    if change == "expired"
+                    else "stage='mfa',password_at=clock_timestamp()"
+                )
+                connection.execute(
+                    "UPDATE aep.local_challenges SET "
+                    + assignment
+                    + " WHERE deployment_id=%s AND environment_id=%s AND challenge_id=%s",
+                    (*world.scope.key(), challenge["challenge_id"]),
+                )
+        raise ArgonNotStarted("Declared executor refusal")
+
+    monkeypatch.setattr(world.auth.argon, "run", refuse)
+    with pytest.raises(ArgonNotStarted):
+        password(world, challenge, browser)
+    assert world.rows(
+        "SELECT status FROM aep.local_attempts WHERE deployment_id=%s AND environment_id=%s AND transaction_id=%s",
+        (challenge["challenge_id"],),
+    ) == [("failed",)]
+
+
+@pytest.mark.parametrize("mismatch", ["challenge", "account", "kind"])
+def test_reserved_attempt_cannot_complete_a_different_authentication(world, mismatch):
+    world.enrolled()
+    browser = secrets.token_urlsafe(32)
+    challenge = world.run(world.auth.challenge(browser))
+    data = dict(
+        challenge_id=challenge["challenge_id"], browser_hmac=world.auth._hash("browser", browser)
+    )
+    begin = world.run(
+        world.auth.call(
+            "password_begin",
+            **data,
+            username="operator",
+            account_hmac=world.auth._hash("account", "operator"),
+            ip_hmac=world.auth._hash("ip", "192.0.2.22"),
+        )
+    )
+    # Deliberate isolated-fixture corruption of the reserved attempt, never
+    # producer setup or original-admission evidence.
+    column = {"challenge": "transaction_id", "account": "account_key", "kind": "kind"}[mismatch]
+    with world.sql() as connection:
+        connection.execute(
+            sql.SQL(
+                "UPDATE aep.local_attempts SET {}=%s WHERE deployment_id=%s AND environment_id=%s AND attempt_id=%s"
+            ).format(sql.Identifier(column)),
+            (
+                "recovery" if mismatch == "kind" else "different-binding",
+                *world.scope.key(),
+                begin["attempt_id"],
+            ),
+        )
+    with pytest.raises(LocalOperatorError):
+        world.run(
+            world.auth.call("password_finish", **data, attempt_id=begin["attempt_id"], matches=True)
+        )
+    assert world.rows(
+        "SELECT stage FROM aep.local_challenges WHERE deployment_id=%s AND environment_id=%s AND challenge_id=%s",
+        (challenge["challenge_id"],),
+    ) == [("password",)]
+    assert world.rows(
+        "SELECT status FROM aep.local_attempts WHERE deployment_id=%s AND environment_id=%s AND attempt_id=%s",
+        (begin["attempt_id"],),
+    ) == [("pending",)]
 
 
 def password(world, challenge, browser, username="operator"):
@@ -76,7 +160,7 @@ def test_runtime_has_no_installer_or_history_escalation(world, statement):
 
 def test_unbound_challenge_binds_unknown_once_and_cannot_adopt_later_account(world):
     browser = secrets.token_urlsafe(32)
-    challenge = world.auth.challenge(browser)
+    challenge = world.run(world.auth.challenge(browser))
     assert world.rows(
         "SELECT stage,account_key,operator_id FROM aep.local_challenges WHERE deployment_id=%s AND environment_id=%s"
     ) == [("unbound", None, None)]
@@ -101,7 +185,7 @@ def test_unbound_challenge_binds_unknown_once_and_cannot_adopt_later_account(wor
 def test_known_null_enrollment_observation_cannot_be_rebound_after_confirmation(world):
     receipt, output, _ = world.prepare()
     browser = secrets.token_urlsafe(32)
-    challenge = world.auth.challenge(browser)
+    challenge = world.run(world.auth.challenge(browser))
     with pytest.raises(LocalOperatorError):
         password(world, challenge, browser)
     row = world.rows(
@@ -117,7 +201,7 @@ def test_known_null_enrollment_observation_cannot_be_rebound_after_confirmation(
 
 def test_different_usernames_race_for_exactly_one_binding(world):
     browser = secrets.token_urlsafe(32)
-    challenge = world.auth.challenge(browser)
+    challenge = world.run(world.auth.challenge(browser))
     barrier = threading.Barrier(2)
 
     def attempt(name):
@@ -158,7 +242,7 @@ def test_capacity_refusal_commits_original_binding_without_factor(world, monkeyp
 
     monkeypatch.setattr(world.auth.argon, "run", forbidden)
     browser = secrets.token_urlsafe(32)
-    challenge = world.auth.challenge(browser)
+    challenge = world.run(world.auth.challenge(browser))
     with pytest.raises(LocalOperatorError):
         password(world, challenge, browser)
     assert world.rows(
@@ -172,7 +256,7 @@ def test_capacity_refusal_commits_original_binding_without_factor(world, monkeyp
 def test_lost_password_acknowledgment_does_not_repeat_transition(world):
     world.enrolled()
     browser = secrets.token_urlsafe(32)
-    challenge = world.auth.challenge(browser)
+    challenge = world.run(world.auth.challenge(browser))
     password(world, challenge, browser)  # The caller discards the acknowledged body.
     before = world.count("local_attempts"), world.count("local_audit")
     with pytest.raises(LocalOperatorError):
@@ -188,7 +272,9 @@ def test_sensitive_wrong_name_is_bound_without_factor_and_cannot_be_corrected(
     if wrong == "other-known":
         world.enrolled(username=wrong)
     browser = secrets.token_urlsafe(32)
-    challenge = world.auth.challenge(browser, purpose="sensitive", prior_session=material.reveal())
+    challenge = world.run(
+        world.auth.challenge(browser, purpose="sensitive", prior_session=material.reveal())
+    )
 
     async def forbidden(*_args):
         pytest.fail("Mismatched sensitive account started factor work")
@@ -211,7 +297,7 @@ def test_sensitive_wrong_name_is_bound_without_factor_and_cannot_be_corrected(
 
 def test_restricted_challenge_attempt_and_bucket_transitions(world):
     browser = secrets.token_urlsafe(32)
-    challenge = world.auth.challenge(browser)
+    challenge = world.run(world.auth.challenge(browser))
     with pytest.raises(LocalOperatorError):
         password(world, challenge, browser, "unknown")
     commands = [
@@ -439,7 +525,7 @@ def test_database_record_size_failure_rolls_back_epoch_and_journal(world):
 @pytest.mark.parametrize("mutation", ["terminal", "future"])
 def test_runtime_cannot_insert_terminal_or_future_challenge(world, mutation):
     browser = secrets.token_urlsafe(32)
-    world.auth.challenge(browser)
+    world.run(world.auth.challenge(browser))
     row = world.rows(
         "SELECT to_jsonb(c) FROM aep.local_challenges c WHERE deployment_id=%s AND environment_id=%s"
     )[0][0]

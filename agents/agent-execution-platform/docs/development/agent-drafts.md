@@ -10,6 +10,12 @@ their other settings. Profile selection alone remains read-only. Configuration c
 draft blockers. Activation admission rejects unavailable authority; successful
 activation remains pending.
 
+Both editors show the current step in an ordered indicator and a heading with
+its position. Forward and back transitions focus that heading; Tab continues
+into the step controls. Entered values remain available when going back. Initial
+mount, same-step updates and rejected validation do not take focus. This behavior
+does not save, validate, activate or start an agent by itself.
+
 ## Routes and authority
 
 All routes use `/v1/tenants/{tenant_id}/projects/{application_project_id}`:
@@ -78,8 +84,10 @@ earlier request. Access changes discard stale responses and protected editor dat
 The existing activation operation checks current content access and
 `project.agents.manage`, the exact integer revision and candidate digest, and the
 canonical transport retry key. It uses the existing scoped receipt lock and
-locks the current saved head. Current authority is checked again after each
-lock wait and after the bounded configuration check.
+locks the current saved head. It then reads the matching immutable revision in
+a separate statement, including a successor committed while the command waited.
+Current authority is checked again after each lock wait and after the bounded
+configuration check.
 
 The initial implementation returns `409` when current activation authority is
 unavailable. It does not save new diagnostics, create an activation receipt,
@@ -101,6 +109,13 @@ active predecessor are declared setup for refusal and preservation, not
 successful activation proof. They compare existing application-table state and
 custody observations across each rejection window. Native execution is a
 separate gate; these criteria do not qualify future execution owners.
+
+Expiry-wait fixtures shorten the absolute session lease and idle deadline together
+before the request. The idle deadline stays within that lease so admission can
+reach the held lock. The tests observe the wait, let the original short lease
+expire, then require `401` and unchanged command/draft state. Activation trials
+also retain complete application-table and custody comparisons, accounting only
+for the two declared fixture deadline updates before the request.
 
 Successful eligible activation, durable successful activation replay and the
 complete Create agent composition remain separate work. This endpoint creates
@@ -208,6 +223,15 @@ with exact checked identities; only the original `AgentDefinition` projection is
 returned publicly. Retrying after a successor revision or a changed startup
 candidate returns the original projection without reevaluation or head mutation.
 Authority and expiry are rechecked after lock waits and before commit.
+
+Validation acquires the head lock before reading the joined immutable revision.
+This keeps a concurrent revision commit visible after the wait: an old expected
+revision conflicts with `409`, while a matching successor can be checked.
+Controlled database regressions use the product revision writer, observe its
+lock blocking the waiting command, and inspect the actual revision consumed by
+validation and activation. Fixture commit scheduling and an inert authority
+callback limit these regressions to the function owner; HTTP authorization and
+successful activation need their separate evidence.
 
 One optional protected startup candidate is authenticated through both original
 configuration/release signature chains. It must exactly match the supplied

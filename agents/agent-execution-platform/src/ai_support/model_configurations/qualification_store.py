@@ -83,13 +83,15 @@ def capture_candidate(service, identity: str, value: dict) -> dict:
     environment, settings = row
     connection = service.connection(settings, environment)
     head = service.db.execute(
-        "SELECT revision,environment_id,credential_generation FROM aep.project_model_configurations "
+        "SELECT revision,environment_id,credential_generation,state FROM aep.project_model_configurations "
         "WHERE tenant_id=%s AND application_project_id=%s AND configuration_id=%s FOR UPDATE",
         (service.tenant, service.project, identity),
     ).fetchone()
     if head is None:
         fail(404)
     if head[0] != value["expected_revision"] or head[1] != environment:
+        fail(409)
+    if head[3] in ("disabled", "revoked"):
         fail(409)
     original = service.db.execute(
         "SELECT settings,candidate_digest,source_pins,requires_credentials_manage,connection_id,connection_revision "
@@ -172,12 +174,35 @@ class ModelOperations:
         service = self.service
         service.require("project.models.manage")
         row = service.db.execute(
-            "SELECT principal_id FROM aep.project_model_operations WHERE tenant_id=%s "
+            "SELECT principal_id,kind FROM aep.project_model_operations WHERE tenant_id=%s "
             "AND application_project_id=%s AND operation_id=%s",
             (service.tenant, service.project, record["operation_id"]),
         ).fetchone()
         if row is None or row[0] != service.session["principal_id"]:
             fail(404)
+        if row[1] == "disable":
+            from ai_support.model_configurations.disablement import current_disablement_authority
+
+            current = current_disablement_authority(
+                service, session_digest(self.request.cookies.get(COOKIE, ""))
+            )
+            if (
+                "project.models.manage" not in current.project_permissions
+                or current.current_session.principal_id != row[0]
+            ):
+                fail(403)
+            original = service.db.execute(
+                "SELECT candidate_digest FROM aep.project_model_revisions WHERE tenant_id=%s "
+                "AND application_project_id=%s AND configuration_id=%s AND revision=%s",
+                (service.tenant, service.project, record["configuration_id"], record["revision"]),
+            ).fetchone()
+            if (
+                original is None
+                or original[0] != record["candidate_digest"]
+                or record["kind"] != "disable"
+            ):
+                raise ValueError("Model disablement receipt differs")
+            return
         service.authorize_result(record)
 
     def get(self, identity):
@@ -198,6 +223,10 @@ class ModelOperations:
         """The availability branch admits work only; it never grants a send or Q."""
         service = self.service
         service.require("project.models.manage")
+        if kind == "disable":
+            from ai_support.model_configurations.disablement import disable_configuration
+
+            return disable_configuration(service, self.request, identity, command)
         if kind not in ("validate", "probe"):
             raise ValueError("Unknown model operation")
         available = False

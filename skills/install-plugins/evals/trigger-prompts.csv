@@ -16,3 +16,7 @@ trust-help,true,"Show install-plugins --help including --trust-and-enable-hooks,
 trust-design,false,"Design a possible hook trust opt-in flag without installing or enabling anything."
 trust-refresh,true,"Run install-plugins --local --trust-and-enable-hooks again so my running Codex session reloads the selected approval even if the installed package is unchanged."
 trust-diagnosis,false,"Explain why Codex still reports plugin contents changed after approval; diagnose only and do not install or enable anything."
+independent-trial,true,"Install this local plugin while an unrelated trial uses verified unchanged source helpers and a private environment; check actual replacement and reload dependencies first."
+consumer-explanation,false,"Explain what it means for a test to have a pinned dependency; do not install or change anything."
+package-report,true,Install the selected plugin and clearly report package delivery separately from unverified runtime activation.
+application-state-upgrade,false,The MCP database needs migration; run the application-owned upgrade command without installing plugins.

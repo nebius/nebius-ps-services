@@ -56,9 +56,7 @@ def policy_digest(root, policy=None):
     return digest({"policy": policy, "validation": validation})
 
 
-def validate_review_ci(
-    candidate, producer, review, ci, *, paths, expected_ci, operation_id, stages
-):
+def validate_review_stages(review, paths, stages):
     if not paths or any(
         fnmatch.fnmatchcase(p, pattern) for p in paths for pattern in CONTROL_PATHS
     ):
@@ -84,6 +82,12 @@ def validate_review_ci(
         <= {check["id"] for check in stages["alignment"]["checks"]}
     ):
         raise Blocked("STAGE_EVIDENCE_INCOMPLETE")
+
+
+def validate_review_ci(
+    candidate, producer, review, ci, *, paths, expected_ci, operation_id, stages
+):
+    validate_review_stages(review, paths, stages)
     if (
         not expected_ci
         or len(ci) != len(expected_ci)

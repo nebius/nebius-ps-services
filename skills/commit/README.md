@@ -74,10 +74,20 @@ installed transaction owner binds a genuine root receipt, finite accepted slice
 IDs, exact native worktree/HEAD and file manifests. Scoped acceptance preserves
 unrelated files and index entries, supports exact-parent candidate merges and
 reconciles interrupted attempts. It adds no public command or execution engine.
+For mixed incoming history, the owner computes the three-way result privately
+and applies only reviewed project paths, preserving the destination's outside
+files and both exact parents. A durable application fence prevents an interrupted
+merge initialization from being accepted as the completed result. Unsupported
+structural conflicts and concurrent changes remain explicit refusals.
 The primary lead can allocate a distinct finite follow-up beneath an active
 accepted task, using the same genuine current receipt and contained project
 scope. Immutable child allocations preserve earlier grants and consumed slices;
 they do not reopen closed tasks or authorize unrelated work.
+For a frozen history merge followed by a necessary repair, the existing owner
+can complete the preparatory merge and then register a distinct repair on the
+same worktree's new HEAD after releasing the old reservation. Implement keeps
+the logical product slice open until final validation, acceptance and cleanup;
+the intermediate local commit grants no product acceptance or delivery.
 
 Before a slice is prepared, the primary owner can explicitly add a necessary
 in-scope file to its exact manifest using a compare-and-set registration digest.
@@ -94,6 +104,11 @@ commits and safe failed-hook retries. The PR skill owns pushes and checks;
 ordinary direct commit and commit-push tasks allow one actual commit plus safe
 no-commit retries. See
 [PR continuation](../create-pr/references/commit-continuation.md).
+
+A stale ordinary registration may preserve its exact contribution with a
+normal-hook preparatory commit, followed by a distinct current-base integration
+allocation. Keep the old registration immutable and qualify the combined result
+before product acceptance. See the [stale-contribution procedure](../implement/references/worktree-cleanup.md#stale-registered-contribution-followed-by-current-base-integration).
 
 ## What It Does
 
@@ -208,6 +223,9 @@ Final status report
   acknowledgement of a reviewed hook-modified direct child.
 - `scripts/implement_local.py`: Finite native Implement slice registrations,
   exact scoped commits/merges, preservation checks and resumable ownership.
+- `scripts/implement_merge.py`: Private scoped merge implementation, loaded
+  relative to its owning file so read-only consumers can load the transaction
+  by absolute path without relying on ambient module search paths.
 
 See [private task lifecycle](references/task-lifecycle.md) for the shared protocol.
 

@@ -100,6 +100,31 @@ Validation performs schema, release signature/artifact, dependency, policy, enti
 Draft candidates and their operation/review metadata use the `configuration_drafts`
 classification in [the inventory](../information-boundaries.json). They remain
 unactivated PostgreSQL records; only reviewed private Git advances desired state.
+
+The private current-base native-only compilation prerequisite accepts the complete
+ConfigurationChangeCreate but treats its non-native arrays as immutable global
+context: exact ordered payload integration profiles, complete authenticated
+RegistryBundle roles, and payload services filtered by CapabilityServiceBinding's
+existing kind enum. Duplicate identities, changed context and unrepresentable
+empty-role bases refuse. Excluded services stay untouched. Exact equality grants
+no project ownership, disclosure permission or role qualification and does not
+implement the general editable-section projection. Bind every request pin to the
+locked original-owned desired import and compute both digests from exact canonical
+intent/rendered bytes. This operation remains private, unsigned and nonpersistent;
+its detached observation cannot authorize subsequent storage or publication.
+
+The separate private original-owned draft commands reuse those checks inside the
+committing current-authority transaction. Protected immutable history retains
+complete intent/payload bytes and exact provenance; shared retry receipts and
+audit/outbox records contain only safe metadata. Replay checks current authority
+and the exact actor, scoped request and retry-key binding before returning the
+historical result, even after later desired imports. New revisions use exact CAS.
+Precommit failures roll back all effects; postcommit response loss resolves through
+the retained receipt. Current-authorized historical reads do not require the old
+base to remain current. This private path implements no public draft route, general
+editing, review transition or activation. See the
+[private draft guide](../../development/configuration-change-drafts.md).
+
 Submit-review publishes a validated nonsecret declarative projection to a private
 operation branch under `desired_settings`, without copying draft envelopes or
 runtime receipts. That proposal cannot activate authority before review, protected

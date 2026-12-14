@@ -306,9 +306,10 @@ it("keeps read and manage permissions independent, with unavailable capabilities
   expect(
     screen.queryByRole("button", { name: "New model configuration" }),
   ).toBeNull();
+  expect(screen.queryByRole("button", { name: /activate|probe/i })).toBeNull();
   expect(
-    screen.queryByRole("button", { name: /activate|validate|probe/i }),
-  ).toBeNull();
+    screen.getByRole("button", { name: "Validate saved model configuration" }),
+  ).toBeDisabled();
   expect(app.writes).toEqual([]);
 });
 it("allows explicit create with manage permission and no read or credential permission", async () => {
@@ -479,6 +480,7 @@ it("retains the exact retry and treats its old receipt separately from the newer
   expect(app.writes[1]!.body).toEqual(app.writes[0]!.body);
   expect(app.writes[1]!.key).toBe(app.writes[0]!.key);
   expect(app.writes[1]!.path).toBe(app.writes[0]!.path);
+  expect(app.client.hasUnconfirmedCreate("model-configuration")).toBe(false);
   expect(screen.getByLabelText("Requested output token limit")).toHaveValue(
     "75",
   );

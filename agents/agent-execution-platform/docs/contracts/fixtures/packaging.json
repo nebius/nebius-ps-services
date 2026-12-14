@@ -1,23 +1,23 @@
 {
   "schema_version": 1,
-  "evidence_boundary": "Synthetic metadata only. Neither signatures nor anonymous access are exercised. Full real release inventory is unimplemented.",
+  "evidence_boundary": "Synthetic metadata only. Current combined-chart catalog with two explicit chart versions exercises inventory and compatibility predicates; signatures and observations are not qualification evidence.",
   "base": {
     "manifest": {
       "schema_version": 2,
       "release_id": "synthetic-1.0.0",
       "artifacts": [
         {
-          "name": "aep-foundation",
+          "name": "aep",
           "version": "1.0.0",
           "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
           "kind": "chart",
           "source_commit": "0123456789abcdef0123456789abcdef01234567",
           "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
-          "artifact_id": "chart:aep-foundation",
-          "catalog_id": "chart:aep-foundation",
+          "artifact_id": "chart:aep",
+          "catalog_id": "chart:aep",
           "origin": "first_party",
           "transport": "oci",
-          "repository": "registry.example.invalid/product/charts/aep-foundation",
+          "repository": "registry.example.invalid/product/charts/aep",
           "digest_kind": "oci_manifest",
           "platforms": [],
           "dependencies": [],
@@ -130,17 +130,17 @@
           ]
         },
         {
-          "name": "aep-core",
-          "version": "1.0.0",
+          "name": "aep",
+          "version": "1.0.1",
           "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
           "kind": "chart",
           "source_commit": "0123456789abcdef0123456789abcdef01234567",
           "license_manifest_digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
-          "artifact_id": "chart:aep-core",
-          "catalog_id": "chart:aep-core",
+          "artifact_id": "chart:aep-next",
+          "catalog_id": "chart:aep",
           "origin": "first_party",
           "transport": "oci",
-          "repository": "registry.example.invalid/product/charts/aep-core",
+          "repository": "registry.example.invalid/product/charts/aep",
           "digest_kind": "oci_manifest",
           "platforms": [],
           "dependencies": [],
@@ -196,7 +196,7 @@
       "sbom_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
       "minimum_supported_data_version": 1,
       "maximum_supported_data_version": 1,
-      "packaging_catalog_digest": "6166cd90a63e8510a7fc140151bacd4264667675f5ee6a8cfe1c68f838103863",
+      "packaging_catalog_digest": "c2731ad41a0f3f3b2a241466a02cc1ccb41d723d749fed677d4ecb6962e5b170",
       "selected_workload_ids": [
         "foundation",
         "frontend"
@@ -204,13 +204,13 @@
       "platforms": [
         "linux/amd64"
       ],
-      "deployment_catalog_digest": "70a4a3094af89b62fa3d112c472475e14dd1313b71c4779602c084c162ee4283",
+      "deployment_catalog_digest": "9e61a62049ad15238d365267ff684089bc78d5167b316b4b09b530ec54a8ed16",
       "upgrade_edges": [],
       "compatibility_record": {
         "record_id": "synthetic-qualified-record",
         "url": "https://evidence.example.invalid/1.0.0/compatibility.json",
-        "digest": "bc556f921f28ace71c7349d630631bf1dc9546c1a675cb91907218e3e3ee8d48",
-        "subject_digest": "6762c735c9a7dce3876322326d35ed94720e7d937aaa3f9cb09c080371b00d64"
+        "digest": "f3e74b61cfc723761af7febd0941fb6ea79d63bd06f6c94c76f8a98455e39f79",
+        "subject_digest": "588bbca79e452c29219c6c5d4154d44dbf7e9100c31249ee995d3bbbbc65a7c5"
       }
     },
     "publication": {
@@ -284,7 +284,7 @@
       "manifest_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
       "artifacts": [
         {
-          "artifact_id": "chart:aep-foundation",
+          "artifact_id": "chart:aep",
           "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
           "anonymous_download": true,
           "evidence_verified": true
@@ -296,7 +296,7 @@
           "evidence_verified": true
         },
         {
-          "artifact_id": "chart:aep-core",
+          "artifact_id": "chart:aep-next",
           "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
           "anonymous_download": true,
           "evidence_verified": true
@@ -316,8 +316,8 @@
       "scope": "public_artifact_compatibility",
       "subject": {
         "configuration_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "packaging_catalog_digest": "6166cd90a63e8510a7fc140151bacd4264667675f5ee6a8cfe1c68f838103863",
-        "deployment_catalog_digest": "70a4a3094af89b62fa3d112c472475e14dd1313b71c4779602c084c162ee4283",
+        "packaging_catalog_digest": "c2731ad41a0f3f3b2a241466a02cc1ccb41d723d749fed677d4ecb6962e5b170",
+        "deployment_catalog_digest": "9e61a62049ad15238d365267ff684089bc78d5167b316b4b09b530ec54a8ed16",
         "minimum_supported_data_version": 1,
         "maximum_supported_data_version": 1,
         "platforms": [
@@ -330,14 +330,14 @@
         ],
         "artifacts": [
           {
-            "name": "aep-core",
+            "name": "aep",
             "version": "1.0.0",
-            "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
+            "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
             "kind": "chart",
             "source_commit": "0123456789abcdef0123456789abcdef01234567",
-            "license_manifest_digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
-            "artifact_id": "chart:aep-core",
-            "catalog_id": "chart:aep-core",
+            "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
+            "artifact_id": "chart:aep",
+            "catalog_id": "chart:aep",
             "origin": "first_party",
             "transport": "oci",
             "digest_kind": "oci_manifest",
@@ -346,14 +346,14 @@
             "archive_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
           },
           {
-            "name": "aep-foundation",
-            "version": "1.0.0",
-            "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
+            "name": "aep",
+            "version": "1.0.1",
+            "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
             "kind": "chart",
             "source_commit": "0123456789abcdef0123456789abcdef01234567",
-            "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
-            "artifact_id": "chart:aep-foundation",
-            "catalog_id": "chart:aep-foundation",
+            "license_manifest_digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
+            "artifact_id": "chart:aep-next",
+            "catalog_id": "chart:aep",
             "origin": "first_party",
             "transport": "oci",
             "digest_kind": "oci_manifest",
@@ -1120,7 +1120,7 @@
             1,
             "scope"
           ],
-          "value": "static-service-namespaces-quotas-default-deny"
+          "value": "installation-namespaces-bootstrap-coordination-recovery"
         }
       ],
       "expected_shape_valid": true,
@@ -1268,17 +1268,17 @@
             3
           ],
           "value": {
-            "name": "aep-foundation",
+            "name": "aep",
             "version": "1.0.0",
             "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
             "kind": "chart",
             "source_commit": "0123456789abcdef0123456789abcdef01234567",
             "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
-            "artifact_id": "chart:aep-foundation",
-            "catalog_id": "chart:aep-foundation",
+            "artifact_id": "chart:aep",
+            "catalog_id": "chart:aep",
             "origin": "first_party",
             "transport": "oci",
-            "repository": "registry.example.invalid/product/charts/aep-foundation",
+            "repository": "registry.example.invalid/product/charts/aep",
             "digest_kind": "oci_manifest",
             "platforms": [],
             "dependencies": [],
@@ -1347,17 +1347,17 @@
             3
           ],
           "value": {
-            "name": "aep-foundation",
+            "name": "aep",
             "version": "1.0.0",
             "digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
             "kind": "chart",
             "source_commit": "0123456789abcdef0123456789abcdef01234567",
             "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
             "artifact_id": "chart:conflicting",
-            "catalog_id": "chart:aep-foundation",
+            "catalog_id": "chart:aep",
             "origin": "first_party",
             "transport": "oci",
-            "repository": "registry.example.invalid/product/charts/aep-foundation",
+            "repository": "registry.example.invalid/product/charts/aep",
             "digest_kind": "oci_manifest",
             "platforms": [],
             "dependencies": [],
@@ -1524,7 +1524,7 @@
             "dependencies"
           ],
           "value": [
-            "chart:aep-core"
+            "chart:aep-next"
           ]
         },
         {
@@ -1536,7 +1536,7 @@
             "dependencies"
           ],
           "value": [
-            "chart:aep-foundation"
+            "chart:aep"
           ]
         }
       ],
@@ -2378,14 +2378,14 @@
           ],
           "value": [
             {
-              "name": "aep-foundation",
+              "name": "aep",
               "version": "1.0.0",
               "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
               "kind": "chart",
               "source_commit": "0123456789abcdef0123456789abcdef01234567",
               "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
-              "artifact_id": "chart:aep-foundation",
-              "catalog_id": "chart:aep-foundation",
+              "artifact_id": "chart:aep",
+              "catalog_id": "chart:aep",
               "origin": "first_party",
               "transport": "oci",
               "digest_kind": "oci_manifest",
@@ -3790,8 +3790,8 @@
             "scope": "public_artifact_compatibility",
             "subject": {
               "configuration_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "packaging_catalog_digest": "6166cd90a63e8510a7fc140151bacd4264667675f5ee6a8cfe1c68f838103863",
-              "deployment_catalog_digest": "70a4a3094af89b62fa3d112c472475e14dd1313b71c4779602c084c162ee4283",
+              "packaging_catalog_digest": "c2731ad41a0f3f3b2a241466a02cc1ccb41d723d749fed677d4ecb6962e5b170",
+              "deployment_catalog_digest": "9e61a62049ad15238d365267ff684089bc78d5167b316b4b09b530ec54a8ed16",
               "minimum_supported_data_version": 1,
               "maximum_supported_data_version": 1,
               "platforms": [
@@ -3804,14 +3804,14 @@
               ],
               "artifacts": [
                 {
-                  "name": "aep-core",
+                  "name": "aep",
                   "version": "1.0.0",
-                  "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
+                  "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
                   "kind": "chart",
                   "source_commit": "0123456789abcdef0123456789abcdef01234567",
-                  "license_manifest_digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
-                  "artifact_id": "chart:aep-core",
-                  "catalog_id": "chart:aep-core",
+                  "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
+                  "artifact_id": "chart:aep",
+                  "catalog_id": "chart:aep",
                   "origin": "first_party",
                   "transport": "oci",
                   "digest_kind": "oci_manifest",
@@ -3820,14 +3820,14 @@
                   "archive_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                 },
                 {
-                  "name": "aep-foundation",
-                  "version": "1.0.0",
-                  "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
+                  "name": "aep",
+                  "version": "1.0.1",
+                  "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
                   "kind": "chart",
                   "source_commit": "0123456789abcdef0123456789abcdef01234567",
-                  "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
-                  "artifact_id": "chart:aep-foundation",
-                  "catalog_id": "chart:aep-foundation",
+                  "license_manifest_digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
+                  "artifact_id": "chart:aep-next",
+                  "catalog_id": "chart:aep",
                   "origin": "first_party",
                   "transport": "oci",
                   "digest_kind": "oci_manifest",
@@ -3882,7 +3882,7 @@
                     "kind": "qualification",
                     "url": "https://evidence.example.invalid/1.0.0/serializer.json",
                     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                    "subject_digest": "6762c735c9a7dce3876322326d35ed94720e7d937aaa3f9cb09c080371b00d64",
+                    "subject_digest": "588bbca79e452c29219c6c5d4154d44dbf7e9100c31249ee995d3bbbbc65a7c5",
                     "issuer": "release"
                   }
                 ]
@@ -4544,7 +4544,7 @@
             "compatibility_record",
             "digest"
           ],
-          "value": "d094470a40775bd74886a0c4c978da9d2701fdef81d288c9b3e1d574a79e79ba"
+          "value": "ecc66067bb8bfbee799598cf389c7ec3d458be5433e39ad0899141fb299fdbe6"
         }
       ],
       "expected_shape_valid": true,
@@ -4565,8 +4565,8 @@
             "scope": "public_artifact_compatibility",
             "subject": {
               "configuration_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "packaging_catalog_digest": "6166cd90a63e8510a7fc140151bacd4264667675f5ee6a8cfe1c68f838103863",
-              "deployment_catalog_digest": "70a4a3094af89b62fa3d112c472475e14dd1313b71c4779602c084c162ee4283",
+              "packaging_catalog_digest": "c2731ad41a0f3f3b2a241466a02cc1ccb41d723d749fed677d4ecb6962e5b170",
+              "deployment_catalog_digest": "9e61a62049ad15238d365267ff684089bc78d5167b316b4b09b530ec54a8ed16",
               "minimum_supported_data_version": 1,
               "maximum_supported_data_version": 1,
               "platforms": [
@@ -4579,14 +4579,14 @@
               ],
               "artifacts": [
                 {
-                  "name": "aep-core",
+                  "name": "aep",
                   "version": "1.0.0",
-                  "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
+                  "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
                   "kind": "chart",
                   "source_commit": "0123456789abcdef0123456789abcdef01234567",
-                  "license_manifest_digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
-                  "artifact_id": "chart:aep-core",
-                  "catalog_id": "chart:aep-core",
+                  "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
+                  "artifact_id": "chart:aep",
+                  "catalog_id": "chart:aep",
                   "origin": "first_party",
                   "transport": "oci",
                   "digest_kind": "oci_manifest",
@@ -4595,14 +4595,14 @@
                   "archive_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                 },
                 {
-                  "name": "aep-foundation",
-                  "version": "1.0.0",
-                  "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
+                  "name": "aep",
+                  "version": "1.0.1",
+                  "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
                   "kind": "chart",
                   "source_commit": "0123456789abcdef0123456789abcdef01234567",
-                  "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
-                  "artifact_id": "chart:aep-foundation",
-                  "catalog_id": "chart:aep-foundation",
+                  "license_manifest_digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
+                  "artifact_id": "chart:aep-next",
+                  "catalog_id": "chart:aep",
                   "origin": "first_party",
                   "transport": "oci",
                   "digest_kind": "oci_manifest",
@@ -5310,7 +5310,7 @@
             "compatibility_record",
             "digest"
           ],
-          "value": "83986739f502b406e29cb48325acab69316c3f8a21104292ac72985723b09b61"
+          "value": "6fbc471a87bb2fb5a48b4ea9cf4803653780f94d126a915378d383a54bc9ab83"
         },
         {
           "op": "replace",
@@ -5319,7 +5319,7 @@
             "compatibility_record",
             "digest"
           ],
-          "value": "83986739f502b406e29cb48325acab69316c3f8a21104292ac72985723b09b61"
+          "value": "6fbc471a87bb2fb5a48b4ea9cf4803653780f94d126a915378d383a54bc9ab83"
         }
       ],
       "expected_shape_valid": true,
@@ -5342,8 +5342,8 @@
             "scope": "public_artifact_compatibility",
             "subject": {
               "configuration_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "packaging_catalog_digest": "6166cd90a63e8510a7fc140151bacd4264667675f5ee6a8cfe1c68f838103863",
-              "deployment_catalog_digest": "70a4a3094af89b62fa3d112c472475e14dd1313b71c4779602c084c162ee4283",
+              "packaging_catalog_digest": "c2731ad41a0f3f3b2a241466a02cc1ccb41d723d749fed677d4ecb6962e5b170",
+              "deployment_catalog_digest": "9e61a62049ad15238d365267ff684089bc78d5167b316b4b09b530ec54a8ed16",
               "minimum_supported_data_version": 1,
               "maximum_supported_data_version": 1,
               "platforms": [
@@ -5356,14 +5356,14 @@
               ],
               "artifacts": [
                 {
-                  "name": "aep-core",
+                  "name": "aep",
                   "version": "1.0.0",
-                  "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
+                  "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
                   "kind": "chart",
                   "source_commit": "0123456789abcdef0123456789abcdef01234567",
-                  "license_manifest_digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
-                  "artifact_id": "chart:aep-core",
-                  "catalog_id": "chart:aep-core",
+                  "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
+                  "artifact_id": "chart:aep",
+                  "catalog_id": "chart:aep",
                   "origin": "first_party",
                   "transport": "oci",
                   "digest_kind": "oci_manifest",
@@ -5372,14 +5372,14 @@
                   "archive_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                 },
                 {
-                  "name": "aep-foundation",
-                  "version": "1.0.0",
-                  "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
+                  "name": "aep",
+                  "version": "1.0.1",
+                  "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
                   "kind": "chart",
                   "source_commit": "0123456789abcdef0123456789abcdef01234567",
-                  "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
-                  "artifact_id": "chart:aep-foundation",
-                  "catalog_id": "chart:aep-foundation",
+                  "license_manifest_digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
+                  "artifact_id": "chart:aep-next",
+                  "catalog_id": "chart:aep",
                   "origin": "first_party",
                   "transport": "oci",
                   "digest_kind": "oci_manifest",
@@ -5421,7 +5421,7 @@
                     "kind": "qualification",
                     "url": "https://evidence.example.invalid/1.0.0/serializer.json",
                     "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                    "subject_digest": "6762c735c9a7dce3876322326d35ed94720e7d937aaa3f9cb09c080371b00d64",
+                    "subject_digest": "588bbca79e452c29219c6c5d4154d44dbf7e9100c31249ee995d3bbbbc65a7c5",
                     "issuer": "release"
                   }
                 ]
@@ -6083,7 +6083,7 @@
             "compatibility_record",
             "digest"
           ],
-          "value": "f378c4e20ad314a40cf4f57082795eeb4fd66a5730ec86742f8a79965ad20760"
+          "value": "5cc5cdf6c9d7c7057468395e239f36b05cdd7202ad93ab3cf63638446014bb22"
         }
       ],
       "expected_shape_valid": true,
@@ -6106,8 +6106,8 @@
             "scope": "private_target_qualification",
             "subject": {
               "configuration_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "packaging_catalog_digest": "6166cd90a63e8510a7fc140151bacd4264667675f5ee6a8cfe1c68f838103863",
-              "deployment_catalog_digest": "70a4a3094af89b62fa3d112c472475e14dd1313b71c4779602c084c162ee4283",
+              "packaging_catalog_digest": "c2731ad41a0f3f3b2a241466a02cc1ccb41d723d749fed677d4ecb6962e5b170",
+              "deployment_catalog_digest": "9e61a62049ad15238d365267ff684089bc78d5167b316b4b09b530ec54a8ed16",
               "minimum_supported_data_version": 1,
               "maximum_supported_data_version": 1,
               "platforms": [
@@ -6120,14 +6120,14 @@
               ],
               "artifacts": [
                 {
-                  "name": "aep-core",
+                  "name": "aep",
                   "version": "1.0.0",
-                  "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
+                  "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
                   "kind": "chart",
                   "source_commit": "0123456789abcdef0123456789abcdef01234567",
-                  "license_manifest_digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
-                  "artifact_id": "chart:aep-core",
-                  "catalog_id": "chart:aep-core",
+                  "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
+                  "artifact_id": "chart:aep",
+                  "catalog_id": "chart:aep",
                   "origin": "first_party",
                   "transport": "oci",
                   "digest_kind": "oci_manifest",
@@ -6136,14 +6136,14 @@
                   "archive_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                 },
                 {
-                  "name": "aep-foundation",
-                  "version": "1.0.0",
-                  "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
+                  "name": "aep",
+                  "version": "1.0.1",
+                  "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
                   "kind": "chart",
                   "source_commit": "0123456789abcdef0123456789abcdef01234567",
-                  "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
-                  "artifact_id": "chart:aep-foundation",
-                  "catalog_id": "chart:aep-foundation",
+                  "license_manifest_digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
+                  "artifact_id": "chart:aep-next",
+                  "catalog_id": "chart:aep",
                   "origin": "first_party",
                   "transport": "oci",
                   "digest_kind": "oci_manifest",
@@ -6848,8 +6848,8 @@
             "scope": "public_artifact_compatibility",
             "subject": {
               "configuration_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "packaging_catalog_digest": "6166cd90a63e8510a7fc140151bacd4264667675f5ee6a8cfe1c68f838103863",
-              "deployment_catalog_digest": "70a4a3094af89b62fa3d112c472475e14dd1313b71c4779602c084c162ee4283",
+              "packaging_catalog_digest": "c2731ad41a0f3f3b2a241466a02cc1ccb41d723d749fed677d4ecb6962e5b170",
+              "deployment_catalog_digest": "9e61a62049ad15238d365267ff684089bc78d5167b316b4b09b530ec54a8ed16",
               "minimum_supported_data_version": 1,
               "maximum_supported_data_version": 1,
               "platforms": [
@@ -6862,14 +6862,14 @@
               ],
               "artifacts": [
                 {
-                  "name": "aep-core",
+                  "name": "aep",
                   "version": "1.0.0",
-                  "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
+                  "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
                   "kind": "chart",
                   "source_commit": "0123456789abcdef0123456789abcdef01234567",
-                  "license_manifest_digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
-                  "artifact_id": "chart:aep-core",
-                  "catalog_id": "chart:aep-core",
+                  "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
+                  "artifact_id": "chart:aep",
+                  "catalog_id": "chart:aep",
                   "origin": "first_party",
                   "transport": "oci",
                   "digest_kind": "oci_manifest",
@@ -6878,14 +6878,14 @@
                   "archive_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                 },
                 {
-                  "name": "aep-foundation",
-                  "version": "1.0.0",
-                  "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
+                  "name": "aep",
+                  "version": "1.0.1",
+                  "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
                   "kind": "chart",
                   "source_commit": "0123456789abcdef0123456789abcdef01234567",
-                  "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
-                  "artifact_id": "chart:aep-foundation",
-                  "catalog_id": "chart:aep-foundation",
+                  "license_manifest_digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
+                  "artifact_id": "chart:aep-next",
+                  "catalog_id": "chart:aep",
                   "origin": "first_party",
                   "transport": "oci",
                   "digest_kind": "oci_manifest",
@@ -7591,8 +7591,8 @@
             "scope": "public_artifact_compatibility",
             "subject": {
               "configuration_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "packaging_catalog_digest": "6166cd90a63e8510a7fc140151bacd4264667675f5ee6a8cfe1c68f838103863",
-              "deployment_catalog_digest": "70a4a3094af89b62fa3d112c472475e14dd1313b71c4779602c084c162ee4283",
+              "packaging_catalog_digest": "c2731ad41a0f3f3b2a241466a02cc1ccb41d723d749fed677d4ecb6962e5b170",
+              "deployment_catalog_digest": "9e61a62049ad15238d365267ff684089bc78d5167b316b4b09b530ec54a8ed16",
               "minimum_supported_data_version": 1,
               "maximum_supported_data_version": 1,
               "platforms": [
@@ -7605,14 +7605,14 @@
               ],
               "artifacts": [
                 {
-                  "name": "aep-core",
+                  "name": "aep",
                   "version": "1.0.0",
-                  "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
+                  "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
                   "kind": "chart",
                   "source_commit": "0123456789abcdef0123456789abcdef01234567",
-                  "license_manifest_digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
-                  "artifact_id": "chart:aep-core",
-                  "catalog_id": "chart:aep-core",
+                  "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
+                  "artifact_id": "chart:aep",
+                  "catalog_id": "chart:aep",
                   "origin": "first_party",
                   "transport": "oci",
                   "digest_kind": "oci_manifest",
@@ -7621,14 +7621,14 @@
                   "archive_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                 },
                 {
-                  "name": "aep-foundation",
-                  "version": "1.0.0",
-                  "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
+                  "name": "aep",
+                  "version": "1.0.1",
+                  "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
                   "kind": "chart",
                   "source_commit": "0123456789abcdef0123456789abcdef01234567",
-                  "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
-                  "artifact_id": "chart:aep-foundation",
-                  "catalog_id": "chart:aep-foundation",
+                  "license_manifest_digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
+                  "artifact_id": "chart:aep-next",
+                  "catalog_id": "chart:aep",
                   "origin": "first_party",
                   "transport": "oci",
                   "digest_kind": "oci_manifest",
@@ -8332,17 +8332,17 @@
             "release_id": "synthetic-1.0.0",
             "artifacts": [
               {
-                "name": "aep-foundation",
+                "name": "aep",
                 "version": "1.0.0",
                 "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
                 "kind": "chart",
                 "source_commit": "0123456789abcdef0123456789abcdef01234567",
                 "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
-                "artifact_id": "chart:aep-foundation",
-                "catalog_id": "chart:aep-foundation",
+                "artifact_id": "chart:aep",
+                "catalog_id": "chart:aep",
                 "origin": "first_party",
                 "transport": "oci",
-                "repository": "registry.example.invalid/product/charts/aep-foundation",
+                "repository": "registry.example.invalid/product/charts/aep",
                 "digest_kind": "oci_manifest",
                 "platforms": [],
                 "dependencies": [],
@@ -8387,6 +8387,67 @@
                     "url": "https://evidence.example.invalid/1.0.0/aep-foundation/qualification.json",
                     "digest": "015d1e3f6dfe859b2cdc4978351b74d64c5fdc8f242c83fb49c600e32490367c",
                     "subject_digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
+                    "issuer": "release"
+                  }
+                ],
+                "archive_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              },
+              {
+                "name": "aep",
+                "version": "1.0.1",
+                "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
+                "kind": "chart",
+                "source_commit": "0123456789abcdef0123456789abcdef01234567",
+                "license_manifest_digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
+                "artifact_id": "chart:aep-next",
+                "catalog_id": "chart:aep",
+                "origin": "first_party",
+                "transport": "oci",
+                "repository": "registry.example.invalid/product/charts/aep",
+                "digest_kind": "oci_manifest",
+                "platforms": [],
+                "dependencies": [],
+                "evidence": [
+                  {
+                    "kind": "signature",
+                    "url": "https://evidence.example.invalid/1.0.0/aep-core/signature.json",
+                    "digest": "0c71f1da60f4666b2cc0455ecaa167d103c7216a1441b272342c8844be7f20b4",
+                    "subject_digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
+                    "issuer": "release"
+                  },
+                  {
+                    "kind": "sbom",
+                    "url": "https://evidence.example.invalid/1.0.0/aep-core/sbom.json",
+                    "digest": "60bfdba19d23b28fa78463188e6a795464ec6e8fe08772713e1e931c59c38e7c",
+                    "subject_digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
+                    "issuer": "release"
+                  },
+                  {
+                    "kind": "provenance",
+                    "url": "https://evidence.example.invalid/1.0.0/aep-core/provenance.json",
+                    "digest": "79ca817421bf7010a4273a833541cdd10fa1551b4a8dd996312c1244abbe3f7b",
+                    "subject_digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
+                    "issuer": "release"
+                  },
+                  {
+                    "kind": "license",
+                    "url": "https://evidence.example.invalid/1.0.0/aep-core/license.json",
+                    "digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
+                    "subject_digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
+                    "issuer": "release"
+                  },
+                  {
+                    "kind": "vulnerability",
+                    "url": "https://evidence.example.invalid/1.0.0/aep-core/vulnerability.json",
+                    "digest": "3b620ce4e036e9185a8b88333e1e9bf6105adfb11b80f7b0f7ddc74399a91495",
+                    "subject_digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
+                    "issuer": "release"
+                  },
+                  {
+                    "kind": "qualification",
+                    "url": "https://evidence.example.invalid/1.0.0/aep-core/qualification.json",
+                    "digest": "f1f31fb0b5c8a2c52c684a303a7860da12c6628c79412ea82c43ec75edccb30b",
+                    "subject_digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
                     "issuer": "release"
                   }
                 ],
@@ -8453,67 +8514,6 @@
                     "issuer": "release"
                   }
                 ]
-              },
-              {
-                "name": "aep-core",
-                "version": "1.0.0",
-                "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
-                "kind": "chart",
-                "source_commit": "0123456789abcdef0123456789abcdef01234567",
-                "license_manifest_digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
-                "artifact_id": "chart:aep-core",
-                "catalog_id": "chart:aep-core",
-                "origin": "first_party",
-                "transport": "oci",
-                "repository": "registry.example.invalid/product/charts/aep-core",
-                "digest_kind": "oci_manifest",
-                "platforms": [],
-                "dependencies": [],
-                "evidence": [
-                  {
-                    "kind": "signature",
-                    "url": "https://evidence.example.invalid/1.0.0/aep-core/signature.json",
-                    "digest": "0c71f1da60f4666b2cc0455ecaa167d103c7216a1441b272342c8844be7f20b4",
-                    "subject_digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
-                    "issuer": "release"
-                  },
-                  {
-                    "kind": "sbom",
-                    "url": "https://evidence.example.invalid/1.0.0/aep-core/sbom.json",
-                    "digest": "60bfdba19d23b28fa78463188e6a795464ec6e8fe08772713e1e931c59c38e7c",
-                    "subject_digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
-                    "issuer": "release"
-                  },
-                  {
-                    "kind": "provenance",
-                    "url": "https://evidence.example.invalid/1.0.0/aep-core/provenance.json",
-                    "digest": "79ca817421bf7010a4273a833541cdd10fa1551b4a8dd996312c1244abbe3f7b",
-                    "subject_digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
-                    "issuer": "release"
-                  },
-                  {
-                    "kind": "license",
-                    "url": "https://evidence.example.invalid/1.0.0/aep-core/license.json",
-                    "digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
-                    "subject_digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
-                    "issuer": "release"
-                  },
-                  {
-                    "kind": "vulnerability",
-                    "url": "https://evidence.example.invalid/1.0.0/aep-core/vulnerability.json",
-                    "digest": "3b620ce4e036e9185a8b88333e1e9bf6105adfb11b80f7b0f7ddc74399a91495",
-                    "subject_digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
-                    "issuer": "release"
-                  },
-                  {
-                    "kind": "qualification",
-                    "url": "https://evidence.example.invalid/1.0.0/aep-core/qualification.json",
-                    "digest": "f1f31fb0b5c8a2c52c684a303a7860da12c6628c79412ea82c43ec75edccb30b",
-                    "subject_digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
-                    "issuer": "release"
-                  }
-                ],
-                "archive_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
               }
             ],
             "configuration_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -8692,7 +8692,7 @@
             "record_id": "synthetic-qualified-record",
             "url": "https://evidence.example.invalid/1.0.0/compatibility.json",
             "digest": "63f7006fb63ee908388daff2fcb7f8537676cfd589aa89ad42d4a6ff185c7e82",
-            "subject_digest": "ba42acee9cf46c459de8ab99de8dd459a46500442057f4b26e51058933953b08"
+            "subject_digest": "2ebb1f5c0fb2262bbc70420e000faa1b8a4a4fa0d593fb7b247bc8afa1d23dbb"
           }
         },
         {
@@ -8706,8 +8706,8 @@
             "scope": "public_artifact_compatibility",
             "subject": {
               "configuration_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "packaging_catalog_digest": "6166cd90a63e8510a7fc140151bacd4264667675f5ee6a8cfe1c68f838103863",
-              "deployment_catalog_digest": "70a4a3094af89b62fa3d112c472475e14dd1313b71c4779602c084c162ee4283",
+              "packaging_catalog_digest": "c2731ad41a0f3f3b2a241466a02cc1ccb41d723d749fed677d4ecb6962e5b170",
+              "deployment_catalog_digest": "9e61a62049ad15238d365267ff684089bc78d5167b316b4b09b530ec54a8ed16",
               "minimum_supported_data_version": 1,
               "maximum_supported_data_version": 1,
               "platforms": [
@@ -8735,14 +8735,14 @@
               ],
               "artifacts": [
                 {
-                  "name": "aep-core",
+                  "name": "aep",
                   "version": "1.0.0",
-                  "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
+                  "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
                   "kind": "chart",
                   "source_commit": "0123456789abcdef0123456789abcdef01234567",
-                  "license_manifest_digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
-                  "artifact_id": "chart:aep-core",
-                  "catalog_id": "chart:aep-core",
+                  "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
+                  "artifact_id": "chart:aep",
+                  "catalog_id": "chart:aep",
                   "origin": "first_party",
                   "transport": "oci",
                   "digest_kind": "oci_manifest",
@@ -8751,14 +8751,14 @@
                   "archive_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                 },
                 {
-                  "name": "aep-foundation",
-                  "version": "1.0.0",
-                  "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
+                  "name": "aep",
+                  "version": "1.0.1",
+                  "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
                   "kind": "chart",
                   "source_commit": "0123456789abcdef0123456789abcdef01234567",
-                  "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
-                  "artifact_id": "chart:aep-foundation",
-                  "catalog_id": "chart:aep-foundation",
+                  "license_manifest_digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
+                  "artifact_id": "chart:aep-next",
+                  "catalog_id": "chart:aep",
                   "origin": "first_party",
                   "transport": "oci",
                   "digest_kind": "oci_manifest",
@@ -8914,7 +8914,7 @@
                     "kind": "qualification",
                     "url": "https://releases.example.invalid/evidence/synthetic-upgrade",
                     "digest": "7777777777777777777777777777777777777777777777777777777777777777",
-                    "subject_digest": "ba42acee9cf46c459de8ab99de8dd459a46500442057f4b26e51058933953b08",
+                    "subject_digest": "2ebb1f5c0fb2262bbc70420e000faa1b8a4a4fa0d593fb7b247bc8afa1d23dbb",
                     "issuer": "release"
                   }
                 ]
@@ -9466,7 +9466,7 @@
             "compatibility_record",
             "digest"
           ],
-          "value": "23515187a8bf92d0c46d97e169c2c2598c611c34e3cb7ce9f956ade7354576dc"
+          "value": "75196f32dbcf06c3c141312995c80ad7ea7ca34f71dffa9607cfc07779e4ab2c"
         }
       ],
       "expected_shape_valid": true,
@@ -9528,7 +9528,7 @@
             "record_id": "synthetic-qualified-record",
             "url": "https://evidence.example.invalid/1.0.0/compatibility.json",
             "digest": "63f7006fb63ee908388daff2fcb7f8537676cfd589aa89ad42d4a6ff185c7e82",
-            "subject_digest": "ba42acee9cf46c459de8ab99de8dd459a46500442057f4b26e51058933953b08"
+            "subject_digest": "2ebb1f5c0fb2262bbc70420e000faa1b8a4a4fa0d593fb7b247bc8afa1d23dbb"
           }
         },
         {
@@ -9542,8 +9542,8 @@
             "scope": "public_artifact_compatibility",
             "subject": {
               "configuration_schema_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "packaging_catalog_digest": "6166cd90a63e8510a7fc140151bacd4264667675f5ee6a8cfe1c68f838103863",
-              "deployment_catalog_digest": "70a4a3094af89b62fa3d112c472475e14dd1313b71c4779602c084c162ee4283",
+              "packaging_catalog_digest": "c2731ad41a0f3f3b2a241466a02cc1ccb41d723d749fed677d4ecb6962e5b170",
+              "deployment_catalog_digest": "9e61a62049ad15238d365267ff684089bc78d5167b316b4b09b530ec54a8ed16",
               "minimum_supported_data_version": 1,
               "maximum_supported_data_version": 1,
               "platforms": [
@@ -9571,14 +9571,14 @@
               ],
               "artifacts": [
                 {
-                  "name": "aep-core",
+                  "name": "aep",
                   "version": "1.0.0",
-                  "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
+                  "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
                   "kind": "chart",
                   "source_commit": "0123456789abcdef0123456789abcdef01234567",
-                  "license_manifest_digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
-                  "artifact_id": "chart:aep-core",
-                  "catalog_id": "chart:aep-core",
+                  "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
+                  "artifact_id": "chart:aep",
+                  "catalog_id": "chart:aep",
                   "origin": "first_party",
                   "transport": "oci",
                   "digest_kind": "oci_manifest",
@@ -9587,14 +9587,14 @@
                   "archive_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                 },
                 {
-                  "name": "aep-foundation",
-                  "version": "1.0.0",
-                  "digest": "0b0b64c9d3b27146b98cca968aa5e27e025b528cadcd8cc13e55ea9dde89ee98",
+                  "name": "aep",
+                  "version": "1.0.1",
+                  "digest": "7b88820b09893420b9d0b819973547726ae2bc406c065adeca24d7e92a8ae944",
                   "kind": "chart",
                   "source_commit": "0123456789abcdef0123456789abcdef01234567",
-                  "license_manifest_digest": "de34d7c2c6755757ac79d04b1b7aad4b52553cd18c22e7644513cc23f8191b92",
-                  "artifact_id": "chart:aep-foundation",
-                  "catalog_id": "chart:aep-foundation",
+                  "license_manifest_digest": "e123cac6cb4e7fa3203e2b9d4ecea88eff60902261bfc44292b87098897c86ad",
+                  "artifact_id": "chart:aep-next",
+                  "catalog_id": "chart:aep",
                   "origin": "first_party",
                   "transport": "oci",
                   "digest_kind": "oci_manifest",
@@ -9750,7 +9750,7 @@
                     "kind": "qualification",
                     "url": "https://releases.example.invalid/evidence/synthetic-upgrade",
                     "digest": "7777777777777777777777777777777777777777777777777777777777777777",
-                    "subject_digest": "ba42acee9cf46c459de8ab99de8dd459a46500442057f4b26e51058933953b08",
+                    "subject_digest": "2ebb1f5c0fb2262bbc70420e000faa1b8a4a4fa0d593fb7b247bc8afa1d23dbb",
                     "issuer": "release"
                   }
                 ]
@@ -10312,7 +10312,7 @@
             "compatibility_record",
             "digest"
           ],
-          "value": "23515187a8bf92d0c46d97e169c2c2598c611c34e3cb7ce9f956ade7354576dc"
+          "value": "75196f32dbcf06c3c141312995c80ad7ea7ca34f71dffa9607cfc07779e4ab2c"
         }
       ],
       "expected_shape_valid": true,

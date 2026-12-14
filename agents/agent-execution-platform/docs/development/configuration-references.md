@@ -1,5 +1,9 @@
 # Release-bound configuration reference declarations
 
+The composed [agent-catalog source verifier](configuration-agent-catalog-sources.md)
+adds exact installed catalog content joins while retaining this component's original
+inputs and proof boundaries. It grants no compiled-catalog or activation authority.
+
 `configuration_artifacts.verify_configuration_references` consumes the original
 configuration/release signature inputs accepted by `verify_and_assemble_configuration`,
 plus immutable `raw_registry` and `raw_permission_catalog` bytes and the required
@@ -8,7 +12,7 @@ assembly owner, then the private pure `configuration_references` checker. Regist
 validation and assembly use one captured canonical schema. Callers cannot supply a
 schema override, preconstructed verified record or verification flag.
 
-The registry must be canonical `RegistryBundle` version 2 JSON, at most 1 MiB.
+The registry must be canonical `RegistryBundle` version 3 JSON, at most 1 MiB.
 Duplicate members, noncanonical encodings and invalid schema records reject with
 content-free errors. Exactly one manifest artifact must have catalog family
 `policy:aep-policy` and a digest matching the complete registry bytes. That carrier
@@ -87,15 +91,47 @@ binding and service IDs across the complete inventories, matching environments,
 exact service selectors and no mixed workload-identity/SecretRef selection. The
 existing closed schema rejects malformed records before semantic checking.
 
-Every nonempty workload-identity inventory rejects as unresolved adapter authority,
-including an unused schema-valid declaration. The current contracts supply no
-authenticated adapter catalog, configuration carrier/schema closure, evidence
-resolver or consumer-purpose authority mapping. Plausible names, issuer URIs,
-profile digests and evidence IDs cannot substitute for those owners. Empty inventory
-without selectors records exclusion only. The guard returns no authority object,
-reads no credentials or adapter payloads and performs no provider or token operation.
-Positive workload-identity qualification, WI-01/WI-05 and SLICE013 remain open;
-provider-specific WI-08 evidence applies only to a selected Nebius profile.
+RegistryBundle v3 requires explicit `workload_identity_adapters` and
+`workload_identity_consumers` arrays. Each adapter profile has a canonical digest
+over its complete row excluding `digest`, exact revision, schema artifact/digest,
+consumer, destination kind, purpose, evidence IDs and release status. Only
+`qualified` release statements support bindings; disabled/revoked/unknown profiles
+reject. All binding declarations close, including those unused by a service.
+
+The consumer catalog independently maps each unique service route tuple
+(`kind`, `scope_profile_id`, `capability_profile_id`) to a consumer and purpose.
+The route is resolved before comparing the selected identity binding. A site
+`nebius-iam-v1` route requires `read`; it cannot select a provisioning identity
+merely because the identity's own fields agree. These signed route declarations
+do not authenticate an executing workload or application-project entitlement.
+
+The facade requires `workload_identity_artifact_bytes_by_id`, a concrete dictionary
+of immutable bytes. Supply exactly the selected configuration, schema and evidence
+artifact IDs, or an empty dictionary when there are no bindings. Limits are 120
+artifacts, 1 MiB per artifact, 16 MiB total, JSON depth 32 and 100,000 parsed nodes.
+Configuration/evidence use the first-party HTTPS/blob `policy:aep-policy` family;
+schemas use first-party HTTPS/blob `schema:aep-schema`. Actual canonical bytes and
+signed manifest digests must agree. Registry self-reference and cross-role reuse
+reject. The model content collection retains its separate limits.
+
+Configuration schemas use a finite Draft 2020-12 subset: explicit types, closed
+objects, bounded arrays/strings, scalar enum/const and numeric bounds. References,
+regexes, formats, combinators and unknown keywords reject. Maximum schema depth
+is 16; objects have at most 100 properties, arrays at most 1,000 elements, strings
+at most 4,096 characters, and enums at most 64 scalar values. Enum/const strings
+are at most 512 characters. Schema and configuration evaluation share a 2,000,000
+work-unit budget across every binding, with cancellation checks. Payload values
+are never logged or exposed in representations.
+
+Evidence IDs resolve exact closed `WorkloadIdentityAdapterQualification` payloads
+with matching profile ID/revision/digest, schema digest, consumer, destination and
+purpose, plus `scope=adapter_contract` and `result=passed`. These authenticate the
+release publisher's statements; they do not independently prove test execution,
+current environment qualification, current generations/denials or provider access.
+The frozen `workload_identity` result records digests and consuming edges with
+`qualified_for_runtime=false`. Empty inventory records exclusion only. There is
+no credential read, provider/token operation, grant, import or activation.
+WI-01 runtime qualification, WI-05 containment and complete SLICE013 remain open.
 
 The result contains the assembly and immutable, sorted reference observations
 under scope `model-wire-mcp-artifact-access-and-workload-identity-declaration-guard`, with
@@ -104,6 +140,99 @@ It does not retrieve artifacts, qualify runtime
 or provider behavior, establish complete configuration closure, compare current
 bindings, traverse publisher/installer credentials, or authorize import/activation.
 It cannot satisfy `dependency_closure_verified` in the import predicate.
+
+## Model service references
+
+After all existing reference checks, every configured model's exact `binding_id`
+must resolve in the same authenticated profile's service inventory. This includes
+models without agent roles. Shared services are valid, and an empty model
+inventory produces no model-service observations. IDs are compared exactly,
+without aliases, case folding or whitespace normalization.
+
+`ConfigurationReferences.model_service_references` is a required immutable tuple
+of sorted `(model_profile_id, binding_id)` pairs. Existing complete-inventory
+duplicate-service rejection retains its original owner and priority, as do wire,
+artifact, integration, workload-identity, artifact-access and project-model
+reference failures. A missing model service uses the content-free
+`configuration_references_model_binding` reason. Original signature validation
+and schema/input bounds remain unchanged; there is no extra resource or schema
+read, public input, credential lookup or network operation.
+
+This is reference integrity only. It does not infer a mapping from model protocol
+or purpose to service kind, qualify an endpoint or credential, or confer current access or
+runtime authority. The existing qualification flag remains false. Positive tests
+explicitly declare their synthetic service; schema-only examples and historical
+signed fixtures retain their original scope.
+
+The selected nine-module regression corpus passed the same 1,255 ordered cases in
+source and ordinary noneditable application-wheel environments, with 3,765 passed
+setup/call/teardown outcomes in each, no skips or expected failures, and checked
+origins for all 46 loaded package modules. Input bytes and the 95 installed
+distribution records stayed stable. The wheel was rebuilt from its sdist; all 395
+shipped package files matched the reviewed inputs except the exact generated
+version commit-attribution field. Both original native signatures, correctly
+re-signed invalid references and downstream composition were exercised. This
+establishes component behavior, not full configuration or runtime qualification.
+
+## Selected MCP schema content
+
+`verify_configuration_mcp_schemas` requires every original reference-verifier
+argument plus `raw_mcp_schema_bytes_by_artifact_id`. It captures that concrete
+dictionary of immutable bytes before calling the original verifier exactly once.
+Both original signatures and all existing reference and content checks must pass
+before the new schema stage. The result retains the actual predecessor under
+`references` and frozen content observations under `mcp_schemas`, with runtime
+qualification fixed false.
+
+The dictionary must contain exactly the artifact IDs selected by MCP servers'
+`configuration_schema` and tools' `input_schema` and `output_schema` edges. Each
+declaration must name a schema blob and match its signed lowercase SHA256. The
+same ID is hashed and parsed once while every consuming edge remains visible;
+identical bytes under distinct IDs count separately. Integration membership stays
+separate from deduplicated server/tool edges, including integrations sharing the
+same server and tools. Metadata and executable declarations require no payload
+here. If either also names a schema artifact, only that artifact's schema use is
+checked. No MCP selection, including REST/SMTP-only selection, requires an empty
+map and preserves the predecessor's explicitly unchecked native integration IDs.
+
+The shared private schema-content checker enforces at most 200 artifacts, 1 MiB
+per artifact, 16 MiB total, strict JSON depth 32 and 100,000 parsed nodes across
+distinct artifact IDs. IDs are exact nonempty UTF-8 strings of at most 512
+characters without NUL. It checks canonical JSON and the same closed offline
+Draft 2020-12 profile described below for model schemas: object roots, nested
+boolean schemas and local schema-node references, with all unused definitions
+inspected and no external references, IDs, anchors or cycles. The added stage
+does no retrieval or instance validation. Cancellation remains observable before
+capture, between verification stages, during content checking and before result
+publication; diagnostics contain no supplied content.
+
+Private graph validation preserves the original inventory limits: 30 integration
+profiles, 100 selected tools per profile, 500 unique tools, 30 servers, 3,090
+membership triples, 1,560 artifact declarations and 1,030 schema-consuming edges.
+It rejects duplicate edges, missing selected owners or fields, foreign owners and
+inconsistent declarations. Original schema and reference checks remain
+authoritative for transport, deployment, authentication and tool selection;
+for example, a selected MCP integration must still declare at least one tool.
+The retained tuples do not expose every deployment property. This stage does not
+derive an aggregate `tool_schema_digest`, qualify metadata or executables, check
+configuration instances or responses, or establish current endpoint, credential,
+effect or runtime authority.
+
+Focused verification uses dedicated synthetic schema artifacts, leaving the
+assembly's canonical schema artifact intact. Native cases compile source and
+independently sign both original inputs. They cover hosted and managed servers,
+anonymous authentication, shared artifacts and integrations, native-only and
+empty selection, signed invalid content, unsigned substitutions, prior failures,
+signature rejection, snapshot isolation, no added I/O and cancellation. These
+component checks do not qualify a live MCP server or the whole configuration.
+
+The same seven complete modules passed 674 ordered cases and 2,022
+setup/call/teardown outcomes in both source and ordinary noneditable application
+wheel environments, with no skips or expected failures. All 33 loaded package
+module origins were checked; input bytes and 95 installed distribution records
+stayed stable. The wheel rebuilt from its sdist contained 397 package files
+matching the reviewed source except the exact generated version commit-attribution
+field. The corpus includes the shared support-tool validator's regression cases.
 
 ## Installed human permission vocabulary
 

@@ -84,6 +84,14 @@ single-plugin update refuses when that scope cannot be maintained. Claude
 removal uses `--keep-data`; removal preserves the marketplace and shared runtime
 state. Checks inspect configuration and installed files, not model quality.
 
+Completion writes machine-readable JSON to stdout and operator summaries to
+stderr. Package installation/update success explicitly leaves runtime activation
+unverified. Unchanged packages and inspection are described separately; failures,
+removal and incomplete hook setup never imply runtime success. Restart/reload and
+affected-component verification remain separate next steps. Application code
+owns all database and migration semantics. The installer coordinates the
+approved [application state protocol](#application-state-protocol).
+
 Selected lifecycle operations use marketplace-scoped native inventory. Codex
 0.174.0 otherwise fetches the global catalog even for `plugin list --json`;
 local installation must not depend on that unrelated service. An unqualified
@@ -107,6 +115,39 @@ reports describe declarations, not authentication or execution evidence.
 Remote idempotency still checks for conflicting copied installations before
 reporting an unchanged package. Invalid local-source declarations receive a
 per-plugin failure without discarding independent remote batch results.
+
+## Active-consumer assessment
+
+Active work alone is not a reason to defer an authorized installation. Before
+claiming a conflict, inspect the selected operation's effects: package/cache
+replacement, copied-runtime migration, configuration writes and requested native
+reload. Identify relevant consumers from actual launch commands, import paths,
+checkpoints and frozen input manifests. Resolve source checkouts, installed caches,
+immutable bundles and private environments separately; do not infer dependencies
+from a shared repository name or from the word "installed" in a test label.
+
+Compare those effects with what each consumer reads now or may reopen/import in
+later steps. Check pinned originals and account for hook/configuration reloads
+that could change criterion-relevant behavior. Already imported Python code, byte
+parity or absence of one cache-path match alone is insufficient evidence that all
+effects are independent. Inspect only the relevant consumer and mutation scope;
+do not create a new global process inventory or require all work to stop.
+
+When actual effects are disjoint, run the supported installer while independent
+work continues, then recheck the affected pins. For example, a qualification using
+unchanged source helpers and a separate private environment need not wait for a
+plugin-cache refresh when neither its later reads nor its declared behavior is
+affected. This does not authorize changing its source, environment or criteria.
+When an overlap exists, coordinate that consumer through its owner's safe boundary.
+If coverage is unknown, inspect the missing dependency before deciding; report
+unknown evidence explicitly rather than asserting a proven conflict or safety.
+
+Any deferral identifies the exact consumer, affected path or behavior (or missing
+evidence), installation versus activation stage, owner and next safe action.
+Preserve the native operation lock, ownership checks and conservative copied-runtime
+migration gate. A real `QUIESCENCE_REQUIRED` refusal follows the existing external
+continuation procedure; this assessment never bypasses it or adds `--force`.
+Keep installation/parity, trust/reload and observed activation separate.
 
 Official references, checked 2026-12-07:
 
@@ -135,3 +176,35 @@ Dependency inspection checks declared resource paths and literal references in
 selected hook/MCP configurations, including shell-word quote concatenation. It
 never executes commands or claims to infer dependencies computed by arbitrary
 plugin code. Runtime verification remains a separate host-session check.
+
+## Application state protocol
+
+A package can declare `{"schema":1,"server":"sample"}` in `plugin-state.json`.
+No executable or flags are accepted. Approval, declaration and reply JSON
+must have unique field names. The selected Codex home must have the
+[matching private approval](../README.md#local-application-state) and exact
+project trust for this local checkout. Only default/local installs and updates
+from registered local sources qualify. Skip remote packages, other hosts,
+checks and removal. Never create an approval or change project trust from
+package data. Source collisions retain the usual native refusal.
+
+Run the approved package's fixed `scripts/plugin_state.py` with isolated
+Python and phase `preflight` before replacement. Verify source and installed
+payloads and recheck authorization. Run `apply` from the installed package,
+including on unchanged installs, with the validated preflight JSON as its
+second argument. It must recheck both versions before writes. Each process
+has 120 seconds and one JSON reply of at most 1024 bytes. Child errors and
+raw output are private. A timeout requires application-side reconciliation.
+
+- Success exits zero with only `status`, `previous` and `expected`. The two
+  versions are positive integers below 2³¹. Absent state uses null for
+  `previous`. Absent and equal versions return `absent` and `current`
+  respectively without initialization. Older versions report `required`
+  then `upgraded` only after supported backup, migration and verification.
+- Failure exits nonzero. Recognized status values are `busy`, `pending`,
+  `unsafe`, `newer` and `unverified`. Unknown replies fail closed.
+  Preflight failure prevents replacement. Failure after delivery retains
+  the package and returns nonzero. Resume only after checking application
+  state and any recovery backup. A later unchanged install reruns the check.
+  Defer host reload guidance until every participating application has a
+  compatible state, including when another package succeeded.

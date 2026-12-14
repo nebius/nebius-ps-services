@@ -51,9 +51,10 @@ fence state, and cannot prevent current invalidation or recovery.
 
 The initial applied projection preserves the admitted Case fields except its
 version and update timestamp. It remains received with no Run or investigation.
-The saved cursor remains opaque historical data; the existing public reader
-continues to generate its own authorized cursor from the initial projection.
-Connecting a future reader to application projections is separate work.
+The saved cursor remains opaque historical data. The separately implemented
+[detail reader](case-projection-reads.md) now selects the latest committed
+projection and generates its own authorized cursor. That reader creates no
+application tuple or worker authority.
 
 ## Ordered conversation storage
 

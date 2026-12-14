@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Public Implement instruction checks, independent of SDLC and managed-worktree engines."""
 
+from fractions import Fraction
 import importlib.util
 import json
+from os.path import normpath
 from pathlib import Path
 import re
 import tempfile
@@ -17,6 +19,101 @@ contract = _verifier.contract
 
 
 class ImplementContractTests(unittest.TestCase):
+    def test_test_first_loop_precedes_integration(self):
+        skill = (ROOT / "SKILL.md").read_text()
+        self.assertIn("implementation-loop.md#testing-each-behavior", skill)
+        procedure = (ROOT / "references/implementation-loop.md").read_text()
+        start = procedure.index("## Testing each behavior")
+        end = procedure.index("## Integrate into the lead and validate")
+        loop = " ".join(procedure[start:end].split())
+        phases = ("**Impact.**", "**Red.**", "**Green.**", "**Refactor.**")
+        positions = [loop.index(phase) for phase in phases]
+        self.assertEqual(positions, sorted(positions))
+        for rule in (
+            "affected consumers",
+            "expected failure",
+            "already passing",
+            "independent alternative",
+            "same test",
+            "retain the regression",
+            "characterization",
+            "observable",
+            "critical workflows",
+            "L1", "L2", "L3", "L4",
+            "on demand",
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule.lower(), loop.lower())
+
+    def test_coverage_targets_distinguish_changed_and_existing_code(self):
+        loop = (ROOT / "references/implementation-loop.md").read_text()
+        table = loop.partition("### Coverage decisions")[2].split("\n## ", 1)[0]
+        targets = re.findall(r"^\| ([^|]+) \| (\d+)% \| (\w+) \|$", table, re.M)
+        self.assertCountEqual(targets, [
+            ("Changed executable code", "90", "Direct"),
+            ("Changed critical code", "95", "Direct"),
+            ("Overall executable code", "80", "Baseline"),
+            ("Critical component", "95", "Baseline"),
+            ("Branches", "80", "Baseline"),
+        ])
+        for rule in ("unrounded", "stricter", "unknown", "mandatory", "zero denominator"):
+            self.assertIn(rule, table.lower())
+
+        # Check the worked examples against the published floors without rounding.
+        cases = (ROOT / "evals/workflow-cases.md").read_text()
+        examples = cases.partition("## Coverage examples")[2].split("\n## ", 1)[0]
+        gates = {name: (Fraction(int(pct), 100), rule) for name, pct, rule in targets}
+        outcomes = set()
+        rows = [line for line in examples.splitlines() if line.startswith("|")]
+        for row in rows[2:]:  # Skip the Markdown header and alignment row.
+            scope, base, required, measured, verdict = map(str.strip, row.strip("|").split("|"))
+            with self.subTest(row=row):
+                target, rule = gates[scope]
+                floor = min(target, Fraction(base)) if rule == "Baseline" else target
+                passed = Fraction(measured) >= max(floor, Fraction(required))
+                self.assertEqual(verdict, "Pass" if passed else "Hold")
+                outcomes.add((scope, passed))
+        self.assertEqual(outcomes, {(name, ok) for name in gates for ok in (True, False)})
+
+    def test_proof_survives_dispatch_integration_and_resume(self):
+        for filename, rules in (
+            ("ready-queue", ("verification_ref", "expected red", "failed worker attempt")),
+            ("worktree-cleanup", ("combined candidate", "coverage decisions", "worker passes")),
+            ("checkpoint-handoff", ("test identity", "first unverified", "red evidence", "green retest")),
+        ):
+            text = (ROOT / "references" / f"{filename}.md").read_text()
+            for rule in rules:
+                with self.subTest(filename=filename, rule=rule):
+                    self.assertIn(rule, " ".join(text.lower().split()))
+
+    def test_stale_registered_history_route_keeps_acceptance_and_owner_guards(self):
+        cleanup = (ROOT / "references/worktree-cleanup.md").read_text()
+        heading = "## Stale registered contribution followed by current-base integration"
+        self.assertIn(heading, cleanup)
+        procedure = " ".join(cleanup.split(heading, 1)[1].split("\n## ", 1)[0].split())
+        for boundary in (
+            "ordinary registration has no merge parent",
+            "accepted contribution worth preserving",
+            "entire original unselected source/index remainder",
+            "one-parent preparatory history commit",
+            "product acceptance remains pending",
+            "Do not accept, promote, deliver or retire",
+            "ordinary hooks",
+            "distinct finite allocation",
+            "clean candidate from the current accepted base",
+            "exact preparatory commit as its merge parent",
+            "both actual parents",
+            "current prerequisites",
+            "HEAD-sensitive generated outputs",
+            "old terminal records stay immutable",
+            "explicit no-commit and frozen-baseline restrictions",
+        ):
+            with self.subTest(boundary=boundary):
+                self.assertIn(boundary, procedure)
+        anchor = "worktree-cleanup.md#stale-registered-contribution-followed-by-current-base-integration"
+        self.assertIn(anchor, (ROOT / "references/implementation-loop.md").read_text())
+        self.assertIn("## Frozen history merge followed by a necessary repair", cleanup)
+
     def test_public_interface_and_explicit_policy(self):
         self.assertEqual(contract(ROOT)[0], "PASS")
 
@@ -47,11 +144,15 @@ class ImplementContractTests(unittest.TestCase):
         self.assertIn("never invent a default retry budget", loop)
 
     def test_workers_and_existing_authority_remain_bounded(self):
-        skill = (ROOT / "SKILL.md").read_text()
+        skill = " ".join((ROOT / "SKILL.md").read_text().split())
         for phrase in (
             "Native workers are optional",
-            "soft ceiling of eight",
-            "stricter host, scope and resource limits",
+            "up to four planning and sixteen implementation reservations (coding and review)",
+            "plus one lead: twenty managed workers and twenty-one managed total",
+            "Fresh complete rosters",
+            "resource checks may impose stricter limits",
+            "not intercept native calls outside this workflow",
+            "workers do not delegate",
             "explicit limits",
             "Native Git worktree creation for isolation is part of Implement",
             "code-review",
@@ -59,6 +160,84 @@ class ImplementContractTests(unittest.TestCase):
         ):
             self.assertIn(phrase, skill)
         self.assertIn("Do not reset, stash, switch or absorb unrelated work", skill)
+
+    def test_invocation_metadata_uses_current_pool_and_readiness_contract(self):
+        metadata = (ROOT / "agents/openai.yaml").read_text()
+        for boundary in (
+            "ten genuinely ready queued coding tasks, including prepared serial work",
+            "four planning and sixteen implementation reservations",
+            "coding and review share the implementation pool",
+            "one lead gives twenty-one configured total",
+            "lower observed native ceiling",
+            "explicit spawn or quiescent-handle reuse target",
+            "active and charged pool counts",
+        ):
+            with self.subTest(boundary=boundary):
+                self.assertIn(boundary, metadata)
+        self.assertNotIn("eight managed reservations", metadata)
+        self.assertNotIn("ready compatible coding tasks", metadata)
+
+    def test_queue_readiness_and_pipeline_do_not_change_acceptance_or_authority(self):
+        loop = " ".join((ROOT / "references/implementation-loop.md").read_text().split())
+        for boundary in (
+            "ready-queue.md",
+            "ten **ready queued coding tasks**, including prepared serial work",
+            "Planned dependency-waiting tasks are not ready",
+            "Planning, review, running, reserved, proposed and stale tasks do not fill the target",
+            "Do not stop at reporting a deficit",
+            "create filler or trivial splits, or weaken prerequisites to reach ten",
+            "Scan the remaining accepted backlog beyond the current slice",
+            "atomically claim the task's pool slot, native target and conflicts",
+            "do not prove quiescence or authorize automatic replay",
+            "separate worktrees do not satisfy an unfinished interface",
+            "reconcile affected stale inputs and rerun required checks",
+            "queue state holds new managed launches",
+            "preserve ongoing safe work and do not use a fallback store",
+        ):
+            with self.subTest(boundary=boundary):
+                self.assertIn(boundary, loop)
+        self.assertNotIn("within the current slice without waiting", loop)
+        self.assertIn("no new procedure artifact as an admission requirement", loop)
+        self.assertIn("Help/status remain read-only", loop)
+
+    def test_pool_and_native_capacity_contract_preserves_history_and_single_batch(self):
+        reference = " ".join((ROOT / "references/ready-queue.md").read_text().split())
+        for boundary in (
+            "observe-native-capacity",
+            "stored task, attempt or roster shapes",
+            "including the lead and all occupants in the observed ceiling scope",
+            "Refresh capacity after each new roster",
+            "exact recorded historical receipt before validating today's payload shape",
+            "every new claim requires `worker_id`",
+            "Never reset the queue or discard history for this update",
+            "dispatchable_all_ids",
+            "dispatchable_targets",
+            "pools.planning",
+            "pools.implementation",
+        ):
+            with self.subTest(boundary=boundary):
+                self.assertIn(boundary, reference)
+        loop = " ".join((ROOT / "references/implementation-loop.md").read_text().split())
+        self.assertIn("cannot spend the same last slot twice", loop)
+        self.assertIn("Idle handles still use native slots", loop)
+
+    def test_report_distinguishes_prepared_work_from_launch_capacity(self):
+        loop = " ".join((ROOT / "references/implementation-loop.md").read_text().split())
+        for boundary in (
+            "exactly these eight fields",
+            "Num of tasks ready to dispatch in the queue",
+            "Current issues",
+            "Parked issues",
+            "unknown/10",
+            "[parallel]",
+            "[serial]",
+            "Dependency-waiting tasks stay planned",
+            "Never pad the buffer or count planning as coding-ready",
+        ):
+            with self.subTest(boundary=boundary):
+                self.assertIn(boundary, loop)
+        self.assertNotIn("Issues at the moment that is being resolved", loop)
+        self.assertNotIn("Issues have been parked for your review later", loop)
 
     def test_instruction_contract_freezes_project_before_routing_writes(self):
         skill = " ".join((ROOT / "SKILL.md").read_text().split())
@@ -107,7 +286,7 @@ class ImplementContractTests(unittest.TestCase):
         self.assertIn("without starting work", content)
         self.assertIn("exact owned work", content)
         self.assertIn("Progress hooks are report-only", content)
-        self.assertIn("separate Codex heartbeat", content)
+        self.assertIn("combined Codex heartbeat", content)
         self.assertIn("authentication and security guards remain enforced", content)
 
     def test_heartbeat_is_private_and_preserves_lifecycle_boundaries(self):
@@ -123,12 +302,14 @@ class ImplementContractTests(unittest.TestCase):
             self.assertIn(action, content)
         for boundary in (
             "No public command or flag is added",
-            "only after that review and its dispatch decision",
+            "only after that review, its dispatch decision and progress report",
             "Compaction leaves the existing generation and timer owner unchanged",
             "Explicit start/continue is required after startup/resume",
             "an idle conversation is not woken",
             "unregistered and unsupported",
-            "A heartbeat review does not by itself require a full report",
+            "One current pending token requests one combined review and report",
+            "The default interval is thirty minutes",
+            "no competing procedural reporting clock",
         ):
             self.assertIn(boundary, content)
 
@@ -160,20 +341,69 @@ class ImplementContractTests(unittest.TestCase):
         self.assertIn("invent", combined)
         self.assertIn("status", combined)
 
-    def test_local_markdown_links_resolve(self):
-        for relative in (
-            "SKILL.md",
-            "README.md",
-            "references/implementation-loop.md",
-            "references/checkpoint-handoff.md",
-            "references/dispatch-heartbeat.md",
+    def test_continue_requires_explicit_takeover_for_foreign_sessions(self):
+        skill = (ROOT / "SKILL.md").read_text()
+        handoff = (ROOT / "references/checkpoint-handoff.md").read_text()
+        self.assertIn("$implement --continue --takeover [project-folder]", skill)
+        same, takeover = handoff.split("## Explicit takeover into this session", 1)
+        self.assertIn("Never\nlist, inspect or contact other native sessions", same)
+        self.assertIn("No session ID is", skill)
+        for boundary in ("owner digest", "exact handoff digest", "Competing receivers",
+                         "never retry with a refreshed digest", "only the receiver"):
+            self.assertIn(boundary, takeover)
+        cases = json.loads((ROOT / "evals/evals.json").read_text())["evals"]
+        self.assertTrue(any("--continue --takeover" in c["prompt"] and
+                            "owner" in c["prompt"] for c in cases))
+
+    def test_read_only_takeover_preserves_effect_boundaries(self):
+        handoff = " ".join(
+            (ROOT / "references/checkpoint-handoff.md").read_text().split()
+        )
+        for boundary in (
+            "Release communication and session modes",
+            "source's nonmutating coordination release",
+            "receiver's canonical ownership transfer",
+            "when its actual instructions permit inspection and communication",
+            "handoff alone is not a new release",
+            "heartbeat is inactive",
+            "A real prohibition on release communication also remains binding",
+            "A restricted receiver must not perform canonical transfer",
+            "Never change another session's mode",
         ):
-            path = ROOT / relative
-            for target in re.findall(r"\[[^\]]+\]\(([^)]+)\)", path.read_text()):
-                if "://" not in target and not target.startswith("#"):
-                    self.assertTrue(
-                        (path.parent / target.split("#", 1)[0]).is_file(), target
-                    )
+            self.assertIn(boundary, handoff)
+        cases = json.loads((ROOT / "evals/evals.json").read_text())["evals"]
+        outcomes = {case["expected_output"] for case in cases}
+        self.assertTrue({
+            "coordinate-without-source-mutations",
+            "hold-required-source-effects",
+            "respect-communication-restriction",
+            "respect-receiver-mode",
+        }.issubset(outcomes))
+
+    def test_local_markdown_links_resolve(self):
+        # Only read declared inputs. Link text cannot select another file to read.
+        documents = {
+            ROOT.parent / name: (ROOT.parent / name).read_text()
+            for name in _verifier._sibling("implement_catalog").SOURCE_FILES
+            if name.startswith("implement/") and name.endswith(".md")
+        }
+        for path, text in documents.items():
+            for target in re.findall(r"\[[^\]]+\]\(([^)]+)\)", text):
+                if "://" in target:
+                    continue
+                # The repository suite checks both directions of the Commit link.
+                if (path.name == "worktree-cleanup.md"
+                        and target == "../../commit/references/implement-local.md"):
+                    continue
+                filename, _, anchor = target.partition("#")
+                destination = Path(normpath(path.parent / filename)) if filename else path
+                with self.subTest(document=path.name, target=target):
+                    self.assertIn(destination, documents.keys())
+                    if anchor:
+                        headings = re.findall(r"^#{1,6} +(.+)$", documents[destination], re.M)
+                        self.assertIn(
+                            anchor, {h.strip().lower().replace(" ", "-") for h in headings}
+                        )
 
 
 if __name__ == "__main__":

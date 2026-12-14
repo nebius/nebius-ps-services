@@ -136,6 +136,7 @@ def submit(context, case_id, *, key="message-retry-key-1234", body=None, token=N
     request = Request(
         {
             "type": "http",
+            "method": "POST",
             "headers": [
                 (b"cookie", (COOKIE + "=" + token).encode()),
                 (b"idempotency-key", key.encode()),
@@ -170,6 +171,7 @@ def test_message_is_received_fifo_without_business_effects(message_context):
         k: copy.deepcopy(db.tables[k])
         for k in ("cases", "case_messages", "case_intakes", "case_fences")
     }
+    query_start = len(db.queries)
     result = submit(context, initial["case_id"])
     command_id = result[1]["command_id"]
     command, payload = db.commands[command_id], db.inputs[command_id]
@@ -184,9 +186,10 @@ def test_message_is_received_fifo_without_business_effects(message_context):
     assert db.tables["workflow_bindings"][initial["workflow_binding_id"]]["next_sequence"] == 3
     assert unchanged == {k: db.tables[k] for k in unchanged}
     assert db.tables["command_receipts"][initial["command_id"]]["status"] == "received"
-    locks = [q for q, _ in db.queries if "FOR UPDATE" in q and "aep." in q]
-    assert locks[0].startswith("SELECT record FROM aep.case_fences")
-    assert locks[1].startswith("SELECT record FROM aep.workflow_bindings")
+    locks = [q for q, _ in db.queries[query_start:] if "FOR UPDATE" in q and "aep." in q]
+    assert locks[0].startswith("SELECT idle_expires_at FROM aep.session_activity")
+    assert locks[1].startswith("SELECT record FROM aep.case_fences")
+    assert locks[2].startswith("SELECT record FROM aep.workflow_bindings")
 
 
 def test_exact_authorized_retry_precedes_new_fences_and_keeps_original_session(message_context):

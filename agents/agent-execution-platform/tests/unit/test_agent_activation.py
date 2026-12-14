@@ -50,12 +50,11 @@ def activation():
         def execute(self, sql, values):
             state.queries.append((sql, values))
             if sql.startswith("SELECT h.agent_definition_id"):
-                assert state.command == "disable" or sql.endswith("FOR UPDATE OF h")
                 assert values == ("tenant", "project", "agent")
                 found = copy.deepcopy(state.row)
-            elif state.command == "disable" and sql.startswith("SELECT revision FROM"):
+            elif sql.startswith("SELECT revision FROM aep.agent_definition_heads"):
                 assert sql.endswith("FOR UPDATE")
-                found = (state.row[3],)
+                found = None if state.row is None else (state.row[3],)
             elif state.command == "disable" and sql.startswith("UPDATE aep.agent_definition_heads"):
                 state.row[4:7] = [None, "disabled", ["agent_disabled"]]
                 found = None

@@ -262,3 +262,7 @@ Each canonical requirements or design document may contain at most 2 MiB.
 The owner rejects larger files before parsing and preserves its ownership, mode,
 no-symlink and concurrent-change checks. This bound accommodates large managed
 designs without allowing unbounded document reads.
+
+SessionStart observation uses the same 2 MiB per-document bound as the canonical
+reader. Missing documents are pending; oversized, unsafe, undecodable and I/O
+failures have distinct bounded diagnostics and remain advisory.

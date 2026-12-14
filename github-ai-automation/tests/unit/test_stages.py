@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
-from tests.support import REQUEST_ID, MemoryStore, admitted
+from tests.support import REQUEST_ID, MemoryStore, admitted, engineering
 
 from github_ai_automation import controller, stages
 from github_ai_automation.contracts import (
@@ -66,8 +66,16 @@ def harness(tmp_path, monkeypatch):
 
     class API:
         repository = "owner/repo"
+
         def candidate(self, number):
-            return candidate, {"state": "open", "draft": False, "mergeable": True}
+            return candidate, {
+                "state": "open",
+                "draft": False,
+                "mergeable": True,
+                "user": {"id": 1},
+                "base": {"ref": "main"},
+                "head": {"ref": "patch", "repo": {"id": 1}},
+            }
 
         def paths(self, _):
             return ["product.py"]
@@ -76,12 +84,17 @@ def harness(tmp_path, monkeypatch):
             return {
                 "repository": {
                     "pullRequest": {
-                        "closingIssuesReferences": {"nodes": [], "pageInfo": {"hasNextPage": False}}
+                        "reviewDecision": choices.get("review_decision"),
+                        "reviewThreads": {"nodes": [], "pageInfo": {"hasNextPage": False}},
+                        "closingIssuesReferences": {
+                            "nodes": [],
+                            "pageInfo": {"hasNextPage": False},
+                        },
                     }
                 }
             }
 
-        def pages(self, path):
+        def pages(self, path, **kwargs):
             return (
                 [{"filename": "product.py", "status": "modified"}]
                 if path.endswith("/files")
@@ -112,8 +125,9 @@ def harness(tmp_path, monkeypatch):
             )
         if kind is Review:
             return Review(
-                verdict="pass",
-                findings=[],
+                assessment=engineering(),
+                verdict="changes_requested" if choices.get("findings") else "pass",
+                findings=choices.get("findings", []),
                 reviewed_paths=["product.py"],
                 summary="Reviewed",
                 compatibility="compatible",
@@ -215,6 +229,32 @@ def test_uncertain_contribution_never_reaches_repairs_ci_or_live(harness):
     choices["decision"] = "uncertain"
     assert run()["code"] == "CONTRIBUTION_UNCONFIRMED"
     assert [c[0] for c in calls] == ["Usefulness"]
+
+
+@pytest.mark.parametrize("correction", [True, False])
+def test_objection_stops_repair_without_hiding_independent_correction(harness, correction):
+    run, calls, choices, store, candidate = harness
+    choices["review_decision"] = "CHANGES_REQUESTED"
+    if correction:
+        choices["findings"] = [
+            {
+                "path": "product.py",
+                "line": 1,
+                "severity": "high",
+                "description": "The output exceeds its supported range",
+                "evidence": "The public maximum is one and the code returns two",
+                "recommendation": "Keep the output within range",
+                "impact": "Consumers reject the response",
+                "rationale": "Preserve the documented contract",
+                "validation": "Exercise the upper boundary",
+            }
+        ]
+    result = run()
+    assert result["code"] == (
+        "REVIEW_CORRECTION_REQUIRED" if correction else "HUMAN_REVIEW_OUTSTANDING"
+    )
+    assert [name for name, _ in calls] == ["Usefulness", "Review"]
+    assert store.read(candidate.key + "/operation")[0]["attempts"] == 0
 
 
 def test_ci_callback_reuses_analysis_and_proposes_live_to_separate_owner(harness):

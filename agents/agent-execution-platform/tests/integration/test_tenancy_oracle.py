@@ -207,18 +207,36 @@ def test_tenancy_two_by_two_sql_read_write_denials(database, pooled, records):
                 positive = (own[0], own[1], "positive-" + own[2])
                 insert_model_revision(connection, positive)
                 insert_model_head(connection, positive)
-                assert (
+                # Disabling requires its product-owned fence even in own scope.
+                with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
                     connection.execute(
                         "UPDATE aep.model_connections SET state='disabled' WHERE connection_id=%s",
                         (positive[2],),
+                    )
+                assert (
+                    connection.execute(
+                        "UPDATE aep.model_connections SET blocking_codes=%s WHERE connection_id=%s",
+                        (Jsonb(["provider_not_qualified"]), positive[2]),
                     ).rowcount
                     == 1
                 )
+                assert connection.execute(
+                    "SELECT state,blocking_codes FROM aep.model_connections WHERE connection_id=%s",
+                    (positive[2],),
+                ).fetchall() == [("draft", ["provider_not_qualified"])]
                 with pytest.raises(psycopg.errors.InsufficientPrivilege), connection.transaction():
                     connection.execute(
                         "DELETE FROM aep.model_connections WHERE connection_id=%s", (positive[2],)
                     )
                 raise RollbackControl()
+            for table in ("model_connections", "model_connection_revisions"):
+                assert (
+                    connection.execute(
+                        f"SELECT connection_id FROM aep.{table} WHERE connection_id=%s",
+                        (positive[2],),
+                    ).fetchall()
+                    == []
+                )
     assert snapshot(database, records) == before
 
 

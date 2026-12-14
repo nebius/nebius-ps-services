@@ -2,10 +2,11 @@
 
 Cleanup is part of accepted Implement work, not an age-based disk sweep.
 The lead owns decisions and native Git operations. Use the existing private
-checkpoint for identities, receipts and pending operations; add no scheduler,
-database, daemon or second task ledger.
+checkpoint for cleanup identities, receipts and pending operations. The protected
+[queue](ready-queue.md) owns dispatch attempts, not cleanup or commit authority;
+add no scheduler service, daemon or duplicate acceptance ledger.
 
-## Two baselines and the slice barrier
+## Two baselines and serial acceptance
 
 The human checkout receives authorized outside-project edits immediately and the
 selected project's isolated delta at authorized final delivery. It may contain
@@ -18,12 +19,17 @@ For each selected-project slice:
 1. Record its predecessor baseline commit and exact current acceptance criteria.
    Create an ephemeral integration candidate from that commit. Authorized
    selected-project workers use separate ephemeral worktrees with frozen assignment inputs.
-2. Run independent tasks in parallel within this slice. Reconcile worker deltas
-   serially into the candidate against their assignment preimages. Do not replay
-   seeded dirt or treat the newest file as the automatically correct version.
+2. Run independent preparation in isolated lanes, including another accepted
+   slice when inputs and shared interfaces are frozen. Reconcile this slice's
+   worker deltas serially against their assignment preimages and the current
+   accepted base. A promotion makes affected older bases stale; reconcile and
+   revalidate before acceptance. Do not replay seeded dirt or choose by recency.
 3. Resolve overlaps, review and align the combined candidate. Bind the required
    checks to its exact tree. Changes after validation require affected checks
    again; individual worker passes do not validate the combined result.
+   Verify required behaviors, regressions and [coverage decisions](implementation-loop.md#coverage-decisions)
+   on the combined candidate before committing. Preserve outstanding qualification
+   work at its declared boundary.
 4. Use the installed commit owner's native Implement transaction for one
    normal-hook local acceptance commit, with the exact selected-project scope and
    predecessor. Exclude outside-project changes; their direct human-checkout
@@ -37,8 +43,9 @@ For each selected-project slice:
    divergence; reconcile in a new candidate. Verify baseline commit/tree and
    cleanliness after promotion. A commit on another branch is not promotion.
 6. Quiesce and retire the slice's candidate and worker lanes using the checks
-   below. Persist the receipts and verify no ephemeral lane/ref remains.
-   Only now mark the slice closed and start the next slice from this baseline.
+   below. Persist receipts and verify none of this slice's ephemeral lanes/refs
+   remain before marking it closed. Preserve unrelated isolated preparation and
+   its exact ownership; the next integration still uses the current baseline.
 
 Keep the commit-owner task active through promotion and retirement. Verify that
 the terminal commit released its reservation before removing the candidate; an
@@ -53,9 +60,108 @@ under its existing authority, without widening the application commit allowance.
 The state summary distinguishes candidate, validated, committed, promoted,
 cleanup-pending and closed. These are facts in the existing checkpoint, not
 an execution engine. Resume reconciles the first incomplete transition. A
-committed/promoted slice with unfinished cleanup must finish cleanup before
-next-slice dispatch. Missing proof holds closure instead of manufacturing a
-successful empty-worktree count. Independent lightweight diagnosis may continue.
+committed/promoted slice with unfinished cleanup remains cleanup-pending.
+Missing proof holds its closure and affected resource claims instead of
+manufacturing an empty-worktree count. Unrelated accepted preparation may
+continue only when its ownership, inputs and resource admission remain valid.
+
+## Stale registered contribution followed by current-base integration
+
+Use this narrow route when an immutable ordinary registration has no merge parent
+and its predecessor is stale, but it contains an accepted contribution worth
+preserving. Establish an authorized finite current-base follow-up and its required
+final qualification before proceeding. Ordinary uncommitted worker deltas still
+use direct integration; this is not a general reason to commit partial work.
+Keep the logical slice open and preserve explicit no-commit and frozen-baseline
+restrictions throughout.
+
+1. Quiesce affected writers. Review the original registration, predecessor,
+   exact paths, source/index intent and the entire original unselected
+   source/index remainder. Retain original failed evidence and all remaining
+   product acceptance requirements. Do not amend the predecessor or add a merge
+   parent, import current prerequisites into the old registration, widen its
+   grant or hand-edit owner records. Unknown remainder drift or missing authority
+   holds the route.
+2. Through the installed commit owner's normal prepare/review/execute path,
+   preserve only the exact registered contribution with ordinary hooks. Verify
+   the one-parent preparatory history commit, exact tree/index, unchanged
+   remainder and terminal reservation release. Record **history preserved;
+   product acceptance remains pending**. Do not accept, promote, deliver or retire
+   this logical slice. A hook failure remains a hold; never bypass it or relabel
+   checks on a later candidate as proof of this intermediate tree.
+3. After terminal release, use genuine current intent and a distinct finite
+   allocation under the still-active parent for the accepted integration plan.
+   Create a clean candidate from the current accepted base and register the
+   exact preparatory commit as its merge parent, with the integration's exact
+   project paths. The old terminal records stay immutable; their replay must
+   neither duplicate a commit nor release a newer reservation. Missing owner
+   capability or follow-up authority remains a blocker.
+4. Use the existing scoped `implement-merge` owner to reconcile history in the
+   new candidate. Preserve both actual parents, current prerequisites and
+   destination-HEAD content outside the accepted project. Resolve supported
+   conflicts there; unsupported conflicts and changed inputs hold acceptance.
+   Validate the combined current result against every original product
+   requirement. Inspect normal-hook effects and HEAD-sensitive generated outputs;
+   rebuild and rerun affected checks when their actual inputs changed. History
+   preservation does not waive generated-output, live or release qualification.
+5. Only the fully qualified combined candidate receives the normal acceptance
+   commit, promotion, authorized delivery and affected-resource retirement.
+   Verify quiescence and completed child operations before closure; keep the
+   parent active while accepted work remains. Resume by reconciling observed
+   owner records and effects, without changing a consumed allowance.
+
+This procedure adds no owner command, schema or guard exception. It differs from
+the frozen-merge route below: the old contribution starts without a merge parent,
+and the subsequent integration starts in a distinct current-base candidate.
+
+## Frozen history merge followed by a necessary repair
+
+A logical product slice can contain a recorded history merge whose exact file
+manifest froze before a necessary acceptance repair was discovered. A finite
+commit-owner unit is not itself a completed product slice. Keep this logical
+slice open and its baseline unchanged while completing the following existing
+owner sequence; do not use it for routine partial-feature commits.
+
+1. Quiesce affected writers and retain the complete final candidate, each
+   task-owned repair's exact bytes/mode and proven original preimage, and the
+   existing validation bindings. Preserve failed evidence and budgets. Restore
+   only those exact task-owned preimages outside the frozen manifest. Require
+   equality of the **entire** recorded unselected source/index remainder;
+   matching only the newly repaired paths is insufficient. Unknown drift holds
+   this operation. Never reset, edit owner records or enlarge the frozen grant.
+2. Review the recorded history result, exact scope and preservation proof, then
+   use its normal prepare/review/execute path with ordinary hooks. Verify exact
+   parents, tree, index, unchanged remainder and terminal reservation release.
+   Record this as a **preparatory history commit**, with its limited evidence;
+   product checks on the retained final candidate do not validate this
+   intermediate tree. Do not mark acceptance, promote, deliver or retire lanes.
+   This preparatory commit grants no new launch authority; unrelated preparation
+   remains subject to the queue's accepted-input policy. Failed owner checks or
+   hooks remain holds.
+3. From the still-active parent, allocate a distinct finite repair with genuine
+   current intent and a new plan inside the existing accepted scope. After the
+   old reservation is released, register the same candidate at its new HEAD with
+   exactly the remaining repair paths and no inherited merge parent. Use the
+   new child; retain the old terminal records unchanged. An unavailable owner
+   operation or missing authority is a blocker, not permission to forge a grant.
+4. Reapply the retained repairs and compare the complete final candidate with
+   its qualified snapshot. Inspect normal-hook effects, generated files and
+   HEAD-sensitive version/build metadata. Reuse earlier checks only when their
+   actual inputs and proof boundary still match; rebuild and rerun affected
+   checks after relevant drift. Review the combined result and make its one
+   final normal-hook acceptance commit through the new owner unit.
+5. Complete normal promotion, authorized delivery and retirement for this
+   logical slice before closing its completed children. Preserve independent
+   preparation under the queue policy. Keep the parent active for remaining
+   accepted work; close it last only when its
+   whole task is complete. Explicit frozen-baseline or delivery restrictions
+   still apply.
+
+Resume from observed owner records, refs, files and the existing checkpoint.
+Reconcile an interrupted effect before repeating it. This procedure adds no
+runtime state, exception to owner guards or new public command. The commit
+owner's terminal `COMMITTED` state proves its local operation; the lead still
+owes product acceptance and delivery evidence.
 
 ## Eligibility before removing a tree
 

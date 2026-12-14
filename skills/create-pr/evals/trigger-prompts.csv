@@ -24,3 +24,7 @@ create-pr-no-uat-request,true,Use $create-pr for the reviewed ordinary feature b
 create-pr-optional-uat,true,Create the reviewed PR; no optional cloud UAT campaign was requested.
 create-pr-delivery-handoff-true,true,Create a PR from the owner-released final delivery branch after its local run completed.
 create-pr-delivery-handoff-false,false,Prepare an automatic final delivery destination without opening or pushing a PR.
+explicit-description,true,$create-pr Open the PR and explain the problem from the linked issue and the changes in each project.
+explicit-description-repair,true,"$create-pr Reuse the existing PR, preserve my notes and refresh the generated test results after fixing CI."
+description-only,false,"Write a possible PR description in chat for this diff. Do not create, edit or push anything."
+skill-template-review,false,Review the create-pr skill template and suggest improvements without opening a pull request.

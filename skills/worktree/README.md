@@ -108,6 +108,12 @@ such as `read_bytes() == b''`. The original command still receives secret,
 native-owner and mutation checks. Nonempty byte literals, adjacent combined
 literals and dynamic strings remain unsupported.
 
+Validated Python string tokens retain their literal origin during shell-effect
+classification. A Markdown test such as `line.startswith('>')` does not create a
+shell write target, and literal separators do not split shell commands. Real
+redirections after the heredoc retain destination checks; executable arguments,
+inline writers, secrets and native authority checks remain guarded.
+
 Inline Git screening is conservative: a quoted Python data-field literal such
 as `record['git']` or a membership filter can remain ambiguous and be refused.
 The diagnostic describes an ambiguous reference, not proof that Git was invoked.
@@ -117,7 +123,23 @@ inspection or the reviewed helper's literal CLI for these projections. Do not
 hide a reference, wrap the rejected operation or infer execution authority from
 a string's apparent data role.
 
+For executable discovery, run `/usr/bin/which git` directly, then a separate
+literal `git --exec-path` query and capture each tool result. The latter prints
+the configured helper directory and exits, as documented by
+[Git](https://git-scm.com/docs/git). Path assignments, appended subcommands and
+composed mutation commands do not qualify as this read-only query. An inline
+Python `shutil.which('git')` lookup remains ambiguous to the conservative guard;
+its diagnostic names that limitation rather than asserting a Git mutation.
+
 Hook classifier tests use disposable interpreter identity fixtures so CI toolcache
 ownership and permissions cannot determine positive cases. Dedicated negative
 cases retain rejection of writable or non-executable interpreters and shadowed
 commands; production hook policy is unchanged.
+
+### Credential parser source literals
+
+Native Python Add-file patches can contain delimiter-only PEM literals and
+chained cleanup targets ending in literal None. Exact AST spans prevent a harmless
+parser token or assignment target from being treated as credential material.
+Key-bearing or ambiguous strings, partial patches and other tool origins retain
+secret screening; adjacent matches are checked independently.

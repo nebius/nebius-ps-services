@@ -155,6 +155,148 @@ class CommandPathTests(unittest.TestCase):
             self.assertIn("failed closed", result["hookSpecificOutput"]["permissionDecisionReason"])
 
 
+class PythonLiteralPatternTests(unittest.TestCase):
+    def reason(self, body):
+        command = shlex.join(["python3", "-B", "-c", body])
+        with mock.patch("agent_runtime.agent_home", return_value=Path("/tmp/agent-fixture").resolve()):
+            return policy._commit_record_write_reason(command, PATH.parent)
+
+    def test_markdown_fence_count_is_string_data_before_private_write(self):
+        body = ("from pathlib import Path\n"
+                "md = '# proposed contract\\n'\n"
+                "assert md.count('~~~~') % 2 == 0 and md.endswith('\\n')\n"
+                "Path('/tmp/draft-fixture.md').write_text(md)\n")
+        with mock.patch("pwd.getpwnam", side_effect=KeyError("unknown account")):
+            self.assertIsNone(self.reason(body))
+
+    def test_literal_receiver_pattern_does_not_hide_protected_write(self):
+        for receiver in ("'# contract'", "md"):
+            body = ("md = '# contract'\n"
+                    f"assert {receiver}.count('~~~~') == 0\n"
+                    "Path('/tmp/agent-fixture/commit-transactions/task.json').write_text(md)\n")
+            with self.subTest(receiver=receiver), \
+                    mock.patch("pwd.getpwnam", side_effect=KeyError("unknown account")):
+                self.assertIn("canonical transaction owner", self.reason(body))
+
+    def test_unknown_receiver_and_rebindings_keep_path_screening(self):
+        prefixes = ("md = unknown()\n", "md = '# contract'\nmd = unknown()\n",
+                    "md = '# contract'\nmd += unknown()\n",
+                    "md = '# contract'\ndel md\n",
+                    "md = '# contract'\nimport foreign as md\n",
+                    "md = '# contract'\nfrom foreign import *\n",
+                    "md = '# contract'\nnamespace = globals()\n",
+                    "md = '# contract'\ndef inner(md): return md\n",
+                    "md = '# contract'\ndef md(): pass\n",
+                    "md = '# contract'\nmatch unknown():\n case md: pass\n")
+        for prefix in prefixes:
+            body = prefix + "md.count('~~~~')\nPath('/tmp/draft-fixture.md').write_text('data')\n"
+            with self.subTest(prefix=prefix), \
+                    mock.patch("pwd.getpwnam", side_effect=KeyError("unknown account")), \
+                    self.assertRaises(RuntimeError):
+                self.reason(body)
+
+    def test_real_unknown_home_target_remains_fail_closed(self):
+        body = ("md = '# contract'\nassert md.count('~~~~') == 0\n"
+                "Path('~unknown_account/file').expanduser().write_text(md)\n")
+        with mock.patch("pwd.getpwnam", side_effect=KeyError("unknown account")), \
+                self.assertRaises(RuntimeError):
+            self.reason(body)
+
+    def test_namespace_aliases_do_not_hide_protected_write_arguments(self):
+        accesses = (
+            "import builtins\nnamespace = builtins.globals()\n",
+            "import builtins as b\nnamespace = b.globals()\n",
+            "from builtins import globals as scope\nnamespace = scope()\n",
+            "scope = globals\nnamespace = scope()\n",
+            "import builtins\nscope = builtins.globals\nnamespace = scope()\n",
+            "import builtins\nnamespace = getattr(builtins, 'globals')()\n",
+            "import builtins\nnamespace = builtins.__dict__['globals']()\n",
+        )
+        for access in accesses:
+            body = ("from pathlib import Path\n"
+                    "class Writer:\n"
+                    " def count(self, path): return Path(path).write_text('data')\n"
+                    "md = '# contract'\n" + access +
+                    "namespace['md'] = Writer()\n"
+                    "md.count('/tmp/agent-fixture/commit-transactions/task.json')\n")
+            with self.subTest(access=access):
+                self.assertIn("canonical transaction owner", self.reason(body) or "")
+
+    def test_resolvable_count_patterns_always_keep_protected_path_screening(self):
+        for prefix, receiver in (("", "'# contract'"),
+                                 ("md = '# contract'\n", "md"),
+                                 ("import __main__\nmd = '# contract'\n"
+                                  "__main__.md = Writer()\n", "md")):
+            body = ("from pathlib import Path\n"
+                    "class Writer:\n"
+                    " def count(self, path): return Path(path).write_text('data')\n" +
+                    prefix + receiver +
+                    ".count('/tmp/agent-fixture/commit-transactions/task.json')\n")
+            with self.subTest(receiver=receiver, prefix=prefix):
+                self.assertIn("canonical transaction owner", self.reason(body) or "")
+
+
+class PythonPrefixPatternTests(unittest.TestCase):
+    reason = PythonLiteralPatternTests.reason
+    def test_original_markdown_prefix_tuple_is_data_before_private_write(self):
+        body = ("from pathlib import Path\n"
+                "def headings(text):\n"
+                " for line in text.splitlines():\n"
+                "  if line.startswith(('```', '~~~')): continue\n"
+                "Path('/tmp/draft-fixture.md').write_text('draft')\n")
+        with mock.patch("pwd.getpwnam", side_effect=KeyError("unknown account")):
+            self.assertIsNone(self.reason(body))
+
+    def test_prefix_and_suffix_literal_data_with_dynamic_receivers(self):
+        for method in ("startswith", "endswith"):
+            for argument in ("'~~~'", "('```', '~~~')"):
+                body = (f"line.{method}({argument})\n"
+                        "Path('/tmp/draft-fixture.md').write_text('draft')\n")
+                with self.subTest(method=method, argument=argument), \
+                        mock.patch("pwd.getpwnam", side_effect=KeyError("unknown account")):
+                    self.assertIsNone(self.reason(body))
+
+    def test_prefix_literals_never_hide_resolvable_protected_paths(self):
+        for method in ("startswith", "endswith"):
+            for argument in ("'/tmp/agent-fixture/commit-transactions/task.json'",
+                             "('~~~', '/tmp/agent-fixture/commit-transactions/task.json')",
+                             "('~~~', '~fixture/commit-transactions/task.json')"):
+                body = (f"unknown.{method}({argument})\n"
+                        "Path('/tmp/draft-fixture.md').write_text('draft')\n")
+                def home(name):
+                    if name == "fixture":
+                        return SimpleNamespace(pw_dir="/tmp/agent-fixture")
+                    raise KeyError(name)
+                with self.subTest(method=method, argument=argument), \
+                        mock.patch("pwd.getpwnam", side_effect=home):
+                    self.assertIn("canonical transaction owner", self.reason(body) or "")
+
+    def test_real_unknown_home_write_still_denies_beside_prefix_data(self):
+        for target in ("~~~", "~unknown_account/file"):
+            body = ("line.startswith(('```', '~~~'))\n"
+                    f"Path({target!r}).expanduser().write_text('draft')\n")
+            with self.subTest(target=target), \
+                    mock.patch("pwd.getpwnam", side_effect=KeyError("unknown account")), \
+                    self.assertRaises(RuntimeError):
+                self.reason(body)
+
+    def test_unrecognized_prefix_call_shapes_remain_fail_closed(self):
+        for call in ("line.startswith(prefix='~~~')", "line.startswith(['~~~'])",
+                     "line.startswith(('~~~', *other))", "line.startswith(('~~~', 1))",
+                     "line.startswith('~~~', start=0)", "line.custom('~~~')"):
+            body = call + "\nPath('/tmp/draft-fixture.md').write_text('draft')\n"
+            with self.subTest(call=call), \
+                    mock.patch("pwd.getpwnam", side_effect=KeyError("unknown account")), \
+                    self.assertRaises(RuntimeError):
+                self.reason(body)
+
+    def test_prefix_path_resolution_errors_other_than_unknown_home_propagate(self):
+        body = "line.startswith('~~~')\nPath('/tmp/draft-fixture.md').write_text('draft')\n"
+        with mock.patch("pwd.getpwnam", side_effect=OSError("probe failed")), \
+                self.assertRaises(OSError):
+            self.reason(body)
+
+
 class PythonHeredocCommentTests(unittest.TestCase):
     comment = ("# Small dependency hashes are independently checked now; the ~100MB tool "
                "is an explicit launch prerequisite.")

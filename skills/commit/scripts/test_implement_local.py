@@ -62,7 +62,7 @@ class ImplementLocalTests(unittest.TestCase):
 
     def call(self, action, **options):
         argv = ["implement-" + action, "--origin-root", str(self.root), "--session-id", self.session]
-        if action != "begin":
+        if action not in {"begin", "discover"}:
             argv.extend(["--task", self.task])
         for name, value in options.items():
             flag = "--" + name.replace("_", "-")
@@ -80,6 +80,79 @@ class ImplementLocalTests(unittest.TestCase):
                            allow_slice=["slice-one", "slice-two"])
         self.task = result["task"]
         return result
+
+    def test_discovery_absent_store_has_no_creation_effect(self):
+        private = tx._transaction_root(tx._common_dir(self.root)) / "implement"
+        self.assertFalse(private.exists())
+        self.assertEqual(self.call("discover", project_scope="task")["status"], "none")
+        self.assertFalse(private.exists())
+
+    def test_discovery_uses_current_owner_and_preserves_records(self):
+        self.begin()
+        task = Path(self.task)
+        owner = task.with_suffix(".owner.json")
+        before = {p: p.read_bytes() for p in (task, owner)}
+        observed = self.call("discover", project_scope="task")
+        self.assertEqual(observed["status"], "found")
+        self.assertEqual(observed["tasks"][0]["owner_session_sha256"], tx._digest_text(self.session))
+        self.session = "receiving-session"
+        self.assertEqual(self.call("discover", project_scope="task")["tasks"], [])
+        foreign = self.call("discover", project_scope="task", include_foreign=True)
+        self.assertEqual(foreign["tasks"], observed["tasks"])
+        self.assertEqual({p: p.read_bytes() for p in before}, before)
+        self.receipt = self.issue_receipt(self.session)
+        self.call("resume", intent_sha256=self.receipt,
+                  expected_owner_sha256=foreign["tasks"][0]["owner_sha256"], quiescence_verified=True)
+        current = self.call("discover", project_scope="task")
+        self.assertEqual(current["status"], "found")
+        self.assertEqual(current["tasks"][0]["task"], str(task))
+        self.assertEqual(self.call("status")["owner_session_sha256"], tx._digest_text(self.session))
+        self.session = "fixture-root"
+        self.assertEqual(self.call("discover", project_scope="task")["status"], "none")
+
+    def test_discovery_does_not_infer_project_from_prefix_or_root(self):
+        self.begin()
+        self.assertEqual(self.call("discover", project_scope="task-neighbor")["status"], "none")
+        for scope in ("task/nested", "."):
+            result = self.call("discover", project_scope=scope)
+            self.assertEqual(result["status"], "ambiguous")
+            self.assertEqual(result["tasks"][0]["scope_match"], "requires_checkpoint")
+        for scope in ("../task", "/task", "task/*"):
+            with self.assertRaises(tx.TransactionError):
+                self.call("discover", project_scope=scope)
+
+    def test_discovery_distinguishes_multiple_tasks_from_child_allocations(self):
+        self.begin()
+        self.allocate()
+        self.assertEqual(len(self.call("discover", project_scope="task")["tasks"]), 1)
+        self.receipt = self.issue_receipt(self.session, turn="different-task")
+        self.begin()
+        observed = self.call("discover", project_scope="task")
+        self.assertEqual(observed["status"], "ambiguous")
+        self.assertEqual(len(observed["tasks"]), 2)
+
+    def test_discovery_omits_closed_tasks_and_rejects_unsafe_or_unbounded_inputs(self):
+        self.begin()
+        self.call("close")
+        self.assertEqual(self.call("discover", project_scope="task")["status"], "none")
+        with mock.patch.object(tx._implement, "MAX_DISCOVERY_ENTRIES", 0):
+            with self.assertRaisesRegex(tx.TransactionError, "finite record bound"):
+                self.call("discover", project_scope="task")
+        owner = Path(self.task).with_suffix(".owner.json")
+        real = self.base / "saved-owner.json"
+        owner.rename(real)
+        owner.symlink_to(real)
+        with self.assertRaises(tx.TransactionError):
+            self.call("discover", project_scope="task", include_foreign=True)
+
+    def test_discovery_rejects_redirected_session_directory(self):
+        self.begin()
+        directory = Path(self.task).parent
+        real = self.base / "saved-session"
+        directory.rename(real)
+        directory.symlink_to(real, target_is_directory=True)
+        with self.assertRaises((tx.TransactionError, ValueError)):
+            self.call("discover", project_scope="task", include_foreign=True)
 
     def register(self, root=None, paths=None, slice_id="slice-one", human=False, merge_parent=None,
                  expected_registration_sha256=None):
@@ -970,7 +1043,10 @@ class ImplementLocalTests(unittest.TestCase):
         parent = git(incoming, "rev-parse", "HEAD")
         self.register(root=candidate, merge_parent=parent)
         self.call("merge", slice_id="slice-one")
-        with self.assertRaisesRegex(tx.TransactionError, "outside the exact reviewed scope"):
+        self.assertEqual((candidate / "other/code.txt").read_text(), "original\n")
+        (candidate / "other/code.txt").write_text("must not be included\n")
+        git(candidate, "add", "-A")
+        with self.assertRaisesRegex(tx.TransactionError, "remainder changed"):
             self.call("prepare", slice_id="slice-one")
         self.assertEqual((self.root / "other/code.txt").read_text(), "original\n")
 

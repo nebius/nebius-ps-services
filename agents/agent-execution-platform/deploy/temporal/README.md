@@ -15,6 +15,8 @@ make check-temporal
 `GO` may name an explicit executable path. `TEMPORAL_JOBS` defaults to `2`;
 ordinary `GOCACHE`, `GOMODCACHE` and `GOPATH` configure external caches.
 Preparation may download modules and verifies them against committed checksums.
+It includes the dependency-test packages needed by `go mod tidy -diff`, which
+also rejects required manifest changes without rewriting `go.mod` or `go.sum`.
 Checks require the exact local compiler and disable workspace overrides and
 module/toolchain downloads; a missing dependency cache fails. The targets are
 included in the application's existing `sync`, `check` and `check-offline` paths.

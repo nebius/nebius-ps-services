@@ -120,8 +120,16 @@ UID and any pre-existing protected state must be reconciled rather than treated
 as fresh merely because a bootstrap Job was newly delivered. This avoids requiring
 a Job to create its own hosting prerequisites or cxcli to establish authority.
 
-The existing product deployment lifecycle owns the required once-only installation
-producer; this is a missing implementation boundary, not a new service. Before
+The private [target observer](../../development/installation-target.md) checks
+the independently selected API origin, CA and original Namespace UIDs through
+authenticated reads. Use the original `kube-system` UID as the installation-domain
+identity and retain the control Namespace UID separately. Restored or cloned state
+can preserve these values; matching them is neither physical uniqueness nor
+old-writer exclusion. Missing or changed originals are unresolved continuity, not
+a fresh installation. Observation creates no bootstrap resources or authority.
+
+The existing product deployment lifecycle owns the once-only installation
+producer through private reservation, journal and database entries. Before
 protected initialization/migration/activation effects, reserve the unique
 installation and operation intent in protected customer
 Git through an exact-head update. Bind approved target, source/release identity,
@@ -129,6 +137,32 @@ configuration digest, owner and independent recovery references. Concurrent or
 ambiguous reservations cannot both proceed. Retain the existing platform anchor,
 deployment coordination and journal owners rather than adding a parallel runtime
 authority registry.
+
+Original approval belongs to the existing out-of-cluster installation/recovery
+custodian acting as an explicitly entrusted platform role. Before product
+issuance, that role provisions and independently retains the original protected
+installation-environment authority artifact. It fixes the complete cluster-domain,
+release namespace and release name tuple, API/CA and original Namespace UIDs,
+exact candidate and trust/review selections, stable installation/operation IDs,
+repository/ref/inventory location and dispatch-witness destination. The product
+cannot create, replace or rotate that trust root. A second host must retrieve
+the same retained original; absence or conflict is unresolved continuity.
+
+The private [original-state issuer](../../development/installation-issuer.md)
+joins this approval to actual signed content, remote review, target observations
+and the concrete witness binding before creating the existing reservation state.
+Inventory paths must be separate from applied configuration paths. Candidate
+changes or new credentials cannot relocate the uniqueness domain. Conditional
+external custody and the existing dispatch CAS govern competing issuers and
+ambiguous outcomes; a matching local file is never a reusable send permit.
+File ownership protects custody, not the principal's authority. Deliberate
+out-of-band replacement of the original trust root is outside product authority
+and guarantees; its administrative protection and independent retention require
+separate qualification.
+Use a dedicated original inventory ref distinct from the reviewed source ref,
+starting at the actual reviewed merge. The custodian pins the concrete Git
+destination association. Inventory publication must not move the source branch
+whose unchanged reviewed head is required for revalidation.
 
 After effects, independently read actual resource UIDs, release identities,
 original journal pin and genesis object version, and operation outcomes. Publish
@@ -146,6 +180,15 @@ external denial journal, secret/key custody or independent recovery qualificatio
 Do not assume Object Lock/WORM or native cross-region replication exists on the
 selected storage provider.
 
+The private [reservation consumer](../../development/installation-intent.md)
+requires a conditional dispatch witness at the independently fixed recovery
+location. Only a fresh successful prepared-to-dispatched write may grant its
+single reservation push. Restoring local custody or reading a prior successful
+record cannot grant another send. This prerequisite does not supply original
+installation approval, cluster identity, journal genesis or recovery opening;
+the deployment owner must still establish those boundaries and qualify the
+actual store's atomic conditions and independent retention.
+
 The [local journal contract](local-operator-journal.md) still requires genuine
 original lineage, exact InstallationLocator/pin/genesis and independent recovery
 qualification before first public opening. A matching generation, empty database,
@@ -154,6 +197,72 @@ Restored opening additionally requires complete original-source denial recovery,
 old-writer exclusion and a qualified successor-generation handoff. Missing records
 never mean fresh installation. Validate recovery without the original cluster or
 corporate identity provider; do not erase current denials to make a restore pass.
+
+The private [journal initializer](../../development/installation-journal-initialization.md)
+owns first provisioning of that pin and genesis under the same original
+custodian. Its separate fixed journal authority binds the original installation,
+JournalIdentity, stable initialization/operation IDs and exact profile/binding.
+Only a fresh successful conditional transition at the independently fixed witness
+location permits each single create. Reservation observation alone grants neither
+create; local state restoration and historical witness reads cannot re-grant it.
+
+Retain the actual pin UID and exact genesis object version in the independent
+operation record. Lost acknowledgements without established original identities
+remain unresolved. Matching names or bodies cannot prove continuity. Fresh target
+checks bracket pin creation and precede locator publication; these detect namespace
+replacement but cannot atomically fence a name-addressed Kubernetes create.
+The completed record plus fresh original resource readbacks can reconstruct the
+fixed local locator without recreating either resource. This producer does not
+change the attachment consumer, grant recovery authority or open admission.
+
+The private [database initializer](../../development/installation-database-initialization.md)
+extends that actual reservation and journal chain with separately authorized
+[fresh application schema creation](../../development/installation-schema-initialization.md),
+then atomic creation of the original platform anchor and its exact journal
+attachment. Database authority binds the approved logical database and captured
+TLS target; schema authority separately binds the authenticated release, ordinary
+wheel and migration sidecar. The product requires an absent application schema,
+runs all 53 canonical migrations, and writes exact checksums and provenance in
+one transaction. Schema and anchor each have their own retained dispatch witness;
+only an acknowledged conditional transition permits that operation's one create.
+
+Schema completion requires independent readback. Every anchor SQL transaction
+rechecks schema rows and catalog predicates under the foundation lock before
+taking the platform lock. After dispatch, matching replay reads without
+resetting progressed counters or resending creation, including after known
+rollback. Missing, partial or unproven state remains unresolved. Fresh producer
+trials leave schema and anchor creation to the product; SQL component fixtures
+establish synthetic prerequisites explicitly. Synthetic progressed head setup
+tests preservation, not authentication or enrollment. Source, ordinary installed
+package, live deployment and complete installation are separate proof boundaries.
+This step grants no enrollment, recovery authority, configuration activation or
+admission opening. Live deployment and combined acceptance remain pending.
+
+The private [original installation observer](../../development/installation-observation.md)
+reauthenticates those originals and reads existing completed reservation, journal,
+schema and database evidence. It requires the existing protected reservation and
+local locator; it cannot initialize, reconstruct, transition or repair them.
+The fixed SQL observation checks schema provenance before the original platform
+anchor and attachment under their ordered locks. Later counters and audit heads
+are preserved. Original pin UID and exact genesis version remain required.
+Its result is diagnostic metadata, never enrollment or recovery authority.
+Cancellation and cleanup uncertainty withhold success; custody is rechecked after
+owned cleanup. Local Git/workspace writes and SQL locks make this unsuitable as a
+non-intervening observer of concurrent contention, despite its read-only SQL mode.
+
+The private [local binding-key borrower](../../development/installation-local-key.md)
+authenticates original release/configuration and profile identity, observes the
+existing reservation, and reads the exact independently retained immutable Secret
+UID under the original target identities. The required
+`human_access.local_binding_key_ref` is independent of the bootstrap reference.
+The custodian supplies exactly 32 random bytes in one selected Secret field.
+The bounded redacted handle preserves the existing deployment/environment HMAC
+domain; it neither creates state nor grants enrollment or authentication admission.
+Refresh disables use until its complete target/Secret checks succeed, and never
+extends the original caller deadline. Cleanup owns only this invocation's actual
+HTTP/target clients, not a separately acquired witness. Key retention and original
+identity must survive bootstrap removal. Mandatory consumer wiring, recovery
+succession and live custodian/cluster qualification remain unfinished.
 
 ## Upgrades, retention and uninstall
 

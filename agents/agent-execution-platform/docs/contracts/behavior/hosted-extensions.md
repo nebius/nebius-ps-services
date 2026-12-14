@@ -71,12 +71,25 @@ destination policy on every DNS resolution, redirect and connection, including p
    expected_revision. Losing permission during installation prevents activation. A signing
    receipt attests identity and validation provenance, not trusted-platform status.
 
-States distinguish uploaded, validating, building, testing, ready_to_activate,
+States distinguish uploaded, validating, validated, building, testing, ready_to_activate,
 validation_failed, configuration_required, policy_denied, deployment_failed,
 installed_unavailable, ready, disabled and revoked. Retries use the original idempotency
 identity and reconcile jobs; browser closure never cancels server-side installation.
 Failed or incomplete candidates can be disabled/removed with an expected-revision lifecycle command; no successful package build or digest is required for cleanup. Upgrades append a candidate revision while preserving the previous active installation until activation succeeds. Removing retains a tombstone and applicable reservations until cleanup is proven. No component is silently dropped. Human approval of consequential actions remains in
 the existing action flow and is unrelated to permission to install.
+
+The current [upload installation](../../development/extension-installation.md)
+implements the uploaded instruction-only subset. `validated` means bounded
+structural inspection of the exact retained ZIP and external manifest. It has a
+canonical package digest, null bundle digest, no runtime evidence and no active
+head. A separate `/test` operation qualifies the exact retained ZIP as this
+profile's no-transform content bundle. It appends `ready_to_activate`, binds the
+raw carrier digest and one immutable scoped evidence record, and records only
+the instruction checks performed. MCP discovery, script execution and hook events
+are not applicable. Qualification creates no additional object or quota charge.
+The original validated/testing receipts remain historical; evidence does not
+assert current retention after removal. This subset does not satisfy executable
+build/test, activation or effective-publication criteria.
 
 ## Effective bundles and updates
 

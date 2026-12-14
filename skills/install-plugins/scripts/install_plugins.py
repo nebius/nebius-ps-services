@@ -20,6 +20,7 @@ from plugin_native import (InstallError, Native, catalog, fingerprint, git_root,
                            remote_source, selector, safe_directory)
 from plugin_migration import Migration, atomic, recover_pending
 from plugin_shutdown import force_shutdown
+from plugin_state import MESSAGES, prepare
 from plugin_payload import installed_snapshot, snapshot, skill_directories, verify_installed, verify_source
 
 
@@ -27,7 +28,7 @@ def parser():
     result = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
                                      epilog="With no action selected, install from the caller's current Git repository (--local).")
     actions = result.add_mutually_exclusive_group()
-    actions.add_argument("--local", nargs="?", const=".", metavar="REPOSITORY", help="Install all installable entries at user scope (default action; source: caller's Git root)")
+    actions.add_argument("--local", nargs="?", const=".", metavar="REPOSITORY", help="Install user plugins and reconcile approved local Codex application state (default: caller's Git root)")
     actions.add_argument("--remote", metavar="SOURCE", help="Add a Git marketplace; requires --plugin or --all")
     actions.add_argument("--update", metavar="PLUGIN@MARKETPLACE", help="Update one installed plugin within native scope limits")
     actions.add_argument("--check", nargs="?", const="", metavar="PLUGIN@MARKETPLACE", help="Inspect installed components without mutation")
@@ -401,13 +402,16 @@ def run(args, native=None):
             if len(sources) != 1:
                 raise InstallError("UNKNOWN_SOURCE", "Installed marketplace source is ambiguous")
             package = local_update_package(native, sources[0], args.update)
-            expected = None
+            expected = plan = None
             if package:
-                component_report(native, args.update, package)
+                source_report = component_report(native, args.update, package)
                 expected = snapshot(package, agent, local=True)
             if agent == "codex":
                 if any(r["id"] != args.update and selector(r["id"])[1] == market for r in before):
                     raise InstallError("UPDATE_SCOPE", "Codex marketplace refresh may update other plugins; use an explicitly scoped marketplace operation")
+                if package:
+                    source = Path(sources[0]["marketplaceSource"]["source"])
+                    plan = prepare(native, source, expected, source_report)
                 source_type = sources[0].get("marketplaceSource", {}).get("sourceType")
                 if source_type == "git":
                     native.call("marketplace", "upgrade", market)
@@ -438,6 +442,8 @@ def run(args, native=None):
             if not package:
                 installed_digest = fingerprint(root)
             report = {**component_report(native, args.update, root), "status": "updated"}
+            if plan:
+                report["application_state"] = plan.complete(native, root, report)
             return {"agent": agent, "action": "update", "results": [complete_hooks(native, args, report, root, directory, installed_digest)]}
         if args.local is not None:
             root, data, entries, installed, _ = local_preflight(args, native)
@@ -461,8 +467,11 @@ def run(args, native=None):
             try:
                 package = local_package(root, entry)
                 expected = snapshot(package, agent, local=args.local is not None) if package else None
+                plan = None
                 if package:
-                    component_report(native, plugin_id, package)
+                    source_report = component_report(native, plugin_id, package)
+                    if args.local is not None:
+                        plan = prepare(native, root, expected, source_report)
                 prior_path = receipt(directory, plugin_id)
                 prior = read_json(prior_path) if prior_path.exists() else {}
                 if not isinstance(prior, dict):
@@ -478,7 +487,8 @@ def run(args, native=None):
                     if observed.payload_digest == prior.get("installed_digest") == expected.payload_digest:
                         verify_source(expected, agent, local=args.local is not None)
                         results.append({**component_report(native, plugin_id, observed_root), "status": "unchanged",
-                                        "_hook_root": observed_root, "_hook_digest": observed.payload_digest})
+                                        "_hook_root": observed_root, "_hook_digest": observed.payload_digest,
+                                        "_state_plan": plan})
                         continue
                 if migration:
                     migration.apply()
@@ -497,7 +507,8 @@ def run(args, native=None):
                     migration.finish()
                     if migration.backup:
                         report["migration_backup"] = str(migration.backup)
-                results.append({**report, "status": "installed", "_hook_root": installed_path, "_hook_digest": installed_digest})
+                results.append({**report, "status": "installed", "_hook_root": installed_path, "_hook_digest": installed_digest,
+                                "_state_plan": plan})
             except (InstallError, OSError, ValueError) as exc:
                 if migration and migration.applied:
                     # Reconcile native effects before restoring old registrations.
@@ -525,10 +536,78 @@ def run(args, native=None):
         for index, report in enumerate(results):
             hook_root = report.pop("_hook_root", None)
             hook_digest = report.pop("_hook_digest", None)
+            plan = report.pop("_state_plan", None)
+            if plan:
+                report["application_state"] = plan.complete(native, hook_root, report)
             if hook_root is not None:
                 results[index] = complete_hooks(native, args, report, hook_root, directory, hook_digest)
         return {"agent": agent, "action": "install", "results": results,
                 **({"shutdown": shutdown} if shutdown else {})}
+
+
+def operator_summary(output):
+    """Describe package outcomes without claiming unobserved runtime readiness."""
+    messages = {
+        "installed": "Package installed.",
+        "updated": "Package updated.",
+        "unchanged": "Package already matches the selected source.",
+        "removed": "Package removed; persistent data preserved.",
+        "already_absent": "Package already absent; no removal performed.",
+        "failed": "Package operation failed; inspect the JSON diagnostics for partial effects.",
+        "inspection_unavailable": "Inspection unavailable; package readiness is unknown.",
+        "native_builtin": "Host-managed builtin; no package changes made.",
+    }
+    # A reload affects the whole host, even if another package succeeded.
+    state_unresolved = any(
+        row.get("code") in MESSAGES
+        or row.get("application_state", {}).get("status") in {"incomplete", "not_authorized"}
+        for row in output["results"]
+    )
+    lines = []
+    for row in output["results"]:
+        status = row["status"]
+        message = messages.get(status, "Package outcome is unknown; inspect the JSON diagnostics.")
+        if output["action"] == "check" and status == "installed":
+            message = "Installed package inspected; no changes made."
+        if row.get("code") in MESSAGES:
+            message = "Application preflight blocked installation. " + MESSAGES[row["code"]]
+        state = row.get("application_state", {})
+        if state.get("status") == "incomplete":
+            message += " Application state incomplete. Package retained. " + MESSAGES[state["code"]]
+        elif state.get("status") == "not_authorized":
+            message += " Application state skipped. Review checkout trust and application approval."
+        elif state.get("status") == "upgraded":
+            message += f" Application state upgraded from {state['previous']} to {state['expected']}."
+        elif state.get("status") == "current":
+            message += f" Application state current at version {state['expected']}."
+        elif state.get("status") == "absent":
+            message += " Application state absent. No database created."
+        if status in {"installed", "updated", "unchanged"}:
+            message += " Runtime activation remains unverified."
+            if row.get("hook_completion") == "incomplete":
+                message += " Requested hook setup is incomplete; the package was retained."
+            missing = row.get("missing_mcp_dependencies", [])
+            if missing:
+                message += " Missing MCP launch dependencies: " + ", ".join(json.dumps(name) for name in missing) + "."
+            if row.get("reload") == "new_session_required" and state_unresolved:
+                message += " Verify application compatibility before reloading the host."
+            elif row.get("reload") == "new_session_required":
+                message += (
+                    " Start a fresh host session or use its supported reload, "
+                    "then verify the affected skills, MCP servers and hooks."
+                )
+        label = str(row["plugin"]).encode("unicode_escape").decode("ascii")
+        lines.append(label + ": " + message)
+    return "\n".join(lines)
+
+
+def emit_operator_summary(message):
+    """Human-readable delivery must not change the completed machine outcome."""
+    try:
+        if message:
+            print(message, file=sys.stderr)
+    except (OSError, ValueError):
+        pass
 
 
 def main(argv=None):
@@ -550,15 +629,20 @@ def main(argv=None):
                                         env={**os.environ, "INSTALL_PLUGINS_SNAPSHOT": str(stage)})
                 return result.returncode
         output = run(args)
-        print(json.dumps(output, indent=2))
+        print(json.dumps(output, indent=2), flush=True)
+        emit_operator_summary(operator_summary(output))
         return 1 if any(r["status"] in {"failed", "inspection_unavailable"}
-                        or r.get("hook_completion") == "incomplete" for r in output["results"]) else 0
+                        or r.get("hook_completion") == "incomplete"
+                        or r.get("application_state", {}).get("status") == "incomplete"
+                        for r in output["results"]) else 0
     except (InstallError, OSError, ValueError) as exc:
         failure = {"status": "failed", "code": getattr(exc, "code", "INSTALL_FAILED"),
                    "message": str(exc) if isinstance(exc, InstallError) else "Cannot inspect or modify the selected installation safely"}
         if isinstance(exc, InstallError) and exc.details:
             failure["details"] = exc.details
         print(json.dumps(failure))
+        emit_operator_summary(MESSAGES.get(failure["code"],
+                                            "Package operation failed; inspect the JSON diagnostics for partial effects."))
         return 1
 
 

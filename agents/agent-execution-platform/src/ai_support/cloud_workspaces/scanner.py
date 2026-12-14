@@ -27,6 +27,8 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
+from ai_support.upload_spool import VerifiedSpool
+
 from .scan_worker import BLOCKING_CODES, _unique, read_header
 from .upload_types import (
     IO_CHUNK_BYTES,
@@ -42,7 +44,6 @@ from .upload_types import (
     ScanIntent,
     ScanObservation,
     ScanStart,
-    VerifiedSpool,
 )
 
 COMMAND = (

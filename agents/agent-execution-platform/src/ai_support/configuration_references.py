@@ -11,7 +11,12 @@ from dataclasses import dataclass
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 
 from ai_support.configuration import _tool_definition_identities
+from ai_support.configuration_native_resources import (
+    NativeReviewDeclaration,
+    _check_native_resource_reviews,
+)
 from ai_support.configuration_project_models import _check_project_model_references
+from ai_support.configuration_workload_identity import _select_workload_identities
 from ai_support.contracts import canonical_json, strict_json
 
 _LIMIT = 1024 * 1024
@@ -28,14 +33,18 @@ class ConfigurationReferences:
     registry_content_sha256: str
     registry_artifact_id: str
     model_references: tuple[tuple[str, str], ...]
+    model_service_references: tuple[tuple[str, str], ...]
     artifact_references: tuple[tuple[str, str, str, str], ...]
     mcp_references: tuple[tuple[str, str, str], ...]
     mcp_artifact_references: tuple[tuple[str, str, str, str, str, str, str], ...]
     mirror_references: tuple[tuple[str, str, str, str, str | None, str | None], ...]
     unchecked_integration_profile_ids: tuple[str, ...]
-    scope: str = "model-wire-mcp-artifact-access-and-workload-identity-declaration-guard"
+    scope: str = (
+        "model-wire-mcp-artifact-access-workload-identity-and-native-review-declaration-guard"
+    )
     qualified_for_runtime: bool = False
     project_model_references: tuple[tuple[str, str, str], ...] = ()
+    native_review_declarations: tuple[NativeReviewDeclaration, ...] = ()
 
 
 def _digest(value: bytes) -> str:
@@ -52,30 +61,20 @@ def _index(rows, field):
     return result
 
 
-def _check_configuration_references(
-    *,
-    profile_bytes: bytes,
-    raw_manifest: bytes,
-    raw_registry: bytes,
-    schema_snapshot,
-    expected_environment_id: str,
-) -> ConfigurationReferences:
-    """Check bytes already authenticated by the owning verification facade.
+def _registry_correspondence(*, profile, manifest, raw_registry, schema):
+    """Check a retained registry's exact byte and declaration joins, without I/O.
 
-    The private schema snapshot is captured by that owner, never a public override.
-    This helper alone proves no authentication and performs no I/O.
+    Callers own authentication and the parsed profile/manifest schema checks.
+    The returned declarations establish neither role qualification nor authority.
     """
-    for value in (profile_bytes, raw_manifest, raw_registry):
-        if type(value) is not bytes or not 0 < len(value) <= _LIMIT:
-            raise ValueError("configuration_references_bytes")
+    if type(raw_registry) is not bytes or not 0 < len(raw_registry) <= _LIMIT:
+        raise ValueError("configuration_references_bytes")
     try:
-        profile = strict_json(profile_bytes)
-        manifest = strict_json(raw_manifest)
         registry = strict_json(raw_registry)
         if canonical_json(registry) != raw_registry:
             raise ValueError
         Draft202012Validator(
-            {**schema_snapshot[0], "$ref": "#/$defs/RegistryBundle"},
+            {**schema, "$ref": "#/$defs/RegistryBundle"},
             format_checker=FormatChecker(),
         ).validate(registry)
     except (ValueError, TypeError, RecursionError, UnicodeError, ValidationError):
@@ -109,8 +108,36 @@ def _check_configuration_references(
     )
     if registry["digest"] != inner or profile["spec"]["policy_bundle_digest"] != inner:
         raise ValueError("configuration_references_digest")
+    return registry, carrier, registry_digest, inner
+
+
+def _check_configuration_references(
+    *,
+    profile_bytes: bytes,
+    raw_manifest: bytes,
+    raw_registry: bytes,
+    schema_snapshot,
+    expected_environment_id: str,
+) -> ConfigurationReferences:
+    """Check bytes already authenticated by the owning verification facade.
+
+    The private schema snapshot is captured by that owner, never a public override.
+    This helper alone proves no authentication and performs no I/O.
+    """
+    for value in (profile_bytes, raw_manifest, raw_registry):
+        if type(value) is not bytes or not 0 < len(value) <= _LIMIT:
+            raise ValueError("configuration_references_bytes")
+    try:
+        profile = strict_json(profile_bytes)
+        manifest = strict_json(raw_manifest)
+    except (ValueError, TypeError, RecursionError, UnicodeError):
+        raise ValueError("configuration_references_registry") from None
+    registry, carrier, registry_digest, inner = _registry_correspondence(
+        profile=profile, manifest=manifest, raw_registry=raw_registry, schema=schema_snapshot[0]
+    )
 
     _workload_identity_declarations(profile["spec"], expected_environment_id)
+    _select_workload_identities(profile["spec"], registry, expected_environment_id)
     models = _index(profile["spec"]["model_profiles"], "profile_id")
     wires = _index(registry["model_wire_contracts"], "wire_contract_id")
     artifacts = _index(manifest["artifacts"], "artifact_id")
@@ -167,11 +194,27 @@ def _check_configuration_references(
             expected_environment_id=expected_environment_id,
             schema=schema_snapshot[0],
         ),
+        model_service_references=_model_service_references(models, profile["spec"]["services"]),
+        native_review_declarations=_check_native_resource_reviews(
+            profile, schema=schema_snapshot[0], expected_environment_id=expected_environment_id
+        ),
     )
 
 
+def _model_service_references(models, service_rows):
+    """Resolve exact declarations only, after every preceding reference check."""
+    services = _index(service_rows, "binding_id")
+    references = []
+    for identity, model in models.items():
+        binding_id = model["binding_id"]
+        if binding_id not in services:
+            raise ValueError("configuration_references_model_binding")
+        references.append((identity, binding_id))
+    return tuple(sorted(references))
+
+
 def _workload_identity_declarations(spec, expected_environment_id: str) -> None:
-    """Reject unsupported identity selection; empty inventory is exclusion only."""
+    """Check inventory shape before authenticated adapter and route resolution."""
     bindings = _index(spec["workload_identity_bindings"], "binding_id")
     services = _index(spec["services"], "binding_id")
     if any(row["environment_id"] != expected_environment_id for row in bindings.values()):
@@ -184,10 +227,6 @@ def _workload_identity_declarations(spec, expected_environment_id: str) -> None:
             raise ValueError("configuration_references_workload_identity_binding")
         if service["secret_refs"]:
             raise ValueError("configuration_references_workload_identity_mixed_auth")
-    # The current contracts define no authenticated adapter/configuration/evidence
-    # authority. Neither unused records nor plausible profile metadata qualify it.
-    if bindings:
-        raise ValueError("configuration_references_workload_identity_unresolved")
 
 
 def _artifact_access_references(profile, artifacts):

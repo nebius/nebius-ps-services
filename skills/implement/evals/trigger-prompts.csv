@@ -1,7 +1,30 @@
 id,should_trigger,prompt
+testing-feature,true,"$implement Add the agreed request deadline and cover retries and cancellation."
+testing-regression,true,"$implement Fix the duplicate reconciliation after a controller restart."
+testing-resume,true,"$implement continue after the regression test demonstrated the defect."
+testing-methodology,false,"Explain how the Implement skill handles test-driven development."
+testing-report,false,"Review the coverage report and list risky uncovered branches."
+testing-timing,false,"Measure why pytest fixture setup dominates this suite."
+queue-archive-continue,true,"$implement continue: cumulative queue history approaches its bound; establish quiescence and use the same owner's immutable archive without losing planning debt or resetting attempts."
+queue-archive-no-reclaim,true,"$implement continue: archive_no_reclaim refused before publication; preserve the queue and resolve the current obligation before declaring a new bounded archive request."
+queue-archive-explanation,false,"Explain immutable queue history and takeover roots without invoking Implement, changing state or dispatching workers."
+cycle-reconciliation-continue,true,"$implement continue: cycle_reconciliation_missing refused close-cycle without publication; obtain fresh actual observations after opening the cycle, preserve the request and reconcile before retrying at the current revision."
+cycle-reconciliation-explanation,false,"Explain why a reconciliation receipt carrying an observation from before open-cycle cannot satisfy close-cycle; do not start Implement, change state or dispatch workers."
+planning-area-conflict,true,"$implement continue: planning_area_assigned reports a returned plan that still owns its area; reconcile that plan and preserve its history before assigning another planner."
+planning-area-explanation,false,"Explain the planning_area_assigned rejection without starting Implement, changing the queue or dispatching workers."
+planner-unblock-preparation,true,"$implement continue: the ready queue is empty and lead-owned publication blockers cover every planning area; use spare planners for distinct prerequisite preparation and process their returned packets promptly."
+planner-unblock-explanation,false,"Explain why an empty ready queue with idle planners may indicate lead-owned publication debt; do not start or resume Implement."
+planner-submission-order,true,"$implement continue: deliver an already accepted planner result through its original proposal submission, preserve its history, then make the separate queue decision."
+planner-submission-explanation,false,"Explain why accepting a planner result before submitting its proposal can strand work; do not start or resume Implement."
+queue-blocker-revisit,true,"$implement continue: ready work is empty and old blocker actions cover planning areas; revisit the prerequisites and queue closed coding packets without repeating their planning."
+queue-never-started-retirement,true,"$implement continue: resolve an obsolete queued coding task that never launched, preserving its history and giving it no output or dependency credit."
+queue-retirement-advice,false,"Explain how an obsolete task queue entry could be retired safely; do not invoke Implement or change state."
+queue-output-continue,true,"Continue the accepted Implement task and review the protected queue; capture large tool results without shell redirection and reconcile exact receipts before retrying."
 explicit-plan,true,$implement
 explicit-request,true,$implement Add the requested bounded retry behavior.
 explicit-continue,true,$implement continue ./services/example
+continue-storage-pressure,true,$implement continue the accepted work while preserving retained queue history; report storage pressure separately from ready coding and worker capacity.
+implement-frozen-history-repair,true,$implement --continue the same open product slice after its frozen history merge; preserve the remaining acceptance repair and use the existing finite owner sequence.
 ordinary-edit,false,Fix this one typo.
 sdlc,false,$sdlc-start Build the accepted feature.
 review,false,Review the current changes without implementing them.
@@ -19,24 +42,47 @@ promotion-recovery,true,$implement continue ./project-a — promotion finished b
 implement-no-default-uat,true,Use $implement for this feature; I will perform UAT after the full application is ready.
 healthy-long-execution,true,$implement Build this application across sessions while preserving my baseline checkout and explicit limits.
 isolated-human-work,true,$implement the accepted feature while I continue editing and committing my baseline branch.
-frozen-nested-project,true,"$implement the accepted plan from this project; keep that target when commands later run from the repository root."
-explicit-repository-target,true,"$implement /repo for the accepted repository-wide plan including its skills and shared files."
-outside-recovery,true,"$implement --continue and reconcile the older outside-project skill changes into my current checkout without replaying them at final delivery."
-scope-explanation-only,false,"Explain the frozen-project isolation boundary and outside-project editing rule without starting implementation."
+frozen-nested-project,true,$implement the accepted plan from this project; keep that target when commands later run from the repository root.
+explicit-repository-target,true,$implement /repo for the accepted repository-wide plan including its skills and shared files.
+outside-recovery,true,$implement --continue and reconcile the older outside-project skill changes into my current checkout without replaying them at final delivery.
+scope-explanation-only,false,Explain the frozen-project isolation boundary and outside-project editing rule without starting implementation.
 manual-worktree-only,false,Create a worktree for me; do not implement anything.
 explicit-timed-status,true,$implement status with the host-local report time and time zone.
 clock-only,false,What time is it on this computer?
 explicit-repair-continuation,true,$implement continue and repair the confirmed helper defect within the accepted task.
 repair-procedure-design-only,false,Design a source-first skill repair procedure without implementing it.
-explicit-ready-queue,true,$implement continue; refill ready parallel tasks up to eight workers while serial dependencies wait.
-explicit-worker-count,true,$implement status with the current active worker count and soft limit.
-explicit-checkpoint,true,"$implement --checkpoint before I exit and upgrade the CLI."
-explicit-new-session,true,"$implement --continue in this project after restarting the session."
-implicit-checkpoint,false,"Write a generic handoff template for a project with no active Implement task."
-concise-seven-field-status,true,"$implement status with completed slices since the last report, active implementers, current and parked issues, current and next tasks, and any help needed."
+explicit-ready-queue,true,$implement continue; prepare ready serial and parallel coding work within four planning and sixteen implementation slots plus the lead when native admission permits.
+explicit-worker-count,true,$implement status with the current active worker count and queue admission limit.
+explicit-checkpoint,true,$implement --checkpoint before I exit and upgrade the CLI.
+explicit-new-session,true,$implement --continue --takeover in this project after opening a new session.
+implicit-checkpoint,false,Write a generic handoff template for a project with no active Implement task.
+concise-eight-field-status,true,"$implement status with accepted units since the last report, active implementers, ready queue count, current and parked issues, current and next tasks, and any help needed."
 refactor-reporting-skill,false,"Refactor the $implement skill progress-report format and reinstall it; this requests a skill edit, not a new implementation workflow."
 timestamped-status,true,"$implement status with the laptop local date, time, time zone and UTC offset measured at reporting time."
-explicit-default-heartbeat,true,$implement continue the accepted plan with the default dispatch heartbeat.
-explicit-heartbeat-interval,true,$implement continue; review ready-task dispatch every five minutes.
-heartbeat-explanation-only,false,Explain how the Implement dispatch heartbeat differs from its progress report; do not start work.
+explicit-default-heartbeat,true,$implement continue the accepted plan with the combined thirty-minute progress and dispatch heartbeat.
+explicit-heartbeat-interval,true,$implement continue; review progress and ready-task dispatch together every five minutes.
+heartbeat-explanation-only,false,Explain how the combined Implement heartbeat prompts progress reports and dispatch review; do not start work.
 heartbeat-design-only,false,Design a heartbeat scheduler without implementing or activating it.
+explicit-takeover,true,$implement --continue --takeover
+same-session-no-task,true,$implement --continue; this session has no task yet.
+takeover-design-only,false,Design how --continue --takeover should work; do not run Implement.
+takeover-explanation-only,false,Explain the difference between Implement --continue and --continue --takeover.
+explicit-ten-coding-ready,true,$implement --continue the accepted plan; scan beyond the current slice to prepare ten ready coding tasks and take a concrete planning or unblocking action for any shortfall.
+queue-advice-only,false,Would a lightweight queue with ten ready coding tasks and eight workers be a good design? Explain the options without invoking Implement or changing anything.
+explicit-serial-ready-buffer,true,"$implement --continue; keep ten prepared coding tasks including serial work, label task modes, and distinguish readiness from the shared batch under both pools and native capacity."
+explicit-queue-status-counts,true,"$implement status with planned, ready and dispatchable-now coding counts; show unknown readiness honestly and launch nothing."
+queue-report-design-only,false,"Design an eight-field progress report with planned, ready and dispatchable counts; do not run Implement or change files."
+explicit-worker-pools,true,"$implement continue with up to four planners and sixteen implementation workers including reviewers, plus one lead, respecting a lower native ceiling."
+explicit-pool-charge-status,true,"$implement status with planning and implementation active versus charged counts, lead and total counts, native open-slot usage and the x/10 ready coding buffer."
+pool-policy-advice-only,false,Explain whether separate planning and implementation pools would help; do not activate Implement or change anything.
+planning-loop-positive,true,Use $implement to continue the accepted backlog and refill an empty ready queue through accountable planning cycles.
+planning-loop-negative,false,Explain why a task can be ready but not dispatchable; do not start Implement.
+takeover-read-only-source,true,$implement --continue --takeover; the stopped source can communicate but cannot edit files.
+planner-capacity-coverage,true,"$implement continue: four useful independent planning areas, one active planner and spare capacity. Dispatch useful planning or explain each uncovered area."
+planner-finite-backlog,true,"$implement continue with one useful area and constrained native capacity; do not invent work to fill four planning slots."
+planner-event-coordination,true,"$implement continue with idle useful planners before the report deadline; restore ongoing coordination without a second timer."
+planner-result-publication,true,"$implement continue: completed plans await publication while the coding queue is empty; process them before lengthy unrelated lead work."
+worker-role-compatible-reuse,true,"$implement continue: reuse only an actually write-capable worker for coding; a read-only planner cannot change role through follow-up."
+queue-retained-storage,true,"$implement --continue: retained history filled the queue despite row deduplication; repair its source owner while preserving every receipt and without bypassing dispatch admission."
+planner-superseded-retirement,true,"$implement continue: a stale unassigned planning proposal has been superseded; review pinned evidence and use the existing retirement owner without fabricating assignment or acceptance."
+planner-assigned-retirement-order,true,"$implement continue: retire an assigned proposed planner only after actual submission and reject/correct decision; preserve all prior actions and undecided proposals."

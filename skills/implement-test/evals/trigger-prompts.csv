@@ -1,4 +1,6 @@
 id,should_trigger,prompt
+verification-stale-hook,true,"Use implement-test to check whether my selected installed heartbeat module matches the source."
+verification-app-coverage,false,"Measure branch coverage of the application tests written by Implement."
 task-test-positive-01,true,$implement-test
 task-test-negative-create,false,$implement-test --create
 task-test-negative-create-keep,false,$implement-test --create --keep

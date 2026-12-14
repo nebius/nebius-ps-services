@@ -23,7 +23,7 @@ import pytest
 
 from ai_support.contracts import canonical_json
 from ai_support.local_operators.custody import LocalCustody
-from ai_support.local_operators.inputs import LocalOperatorError, Scope
+from ai_support.local_operators.inputs import LocalOperatorError, RuntimeScope
 from ai_support.local_operators.journal import (
     ZERO,
     InstallationLocator,
@@ -145,17 +145,20 @@ def test_journal_peer_honors_expect_without_reading_body(inert_journal_peer):
 
 
 @pytest.mark.parametrize("cancel", [False, True])
-def test_cli_retains_exact_unreaped_owner_and_refuses_result(inputs, monkeypatch, capsys, cancel):
-    from ai_support.local_operators import __main__ as cli
-    from ai_support.local_operators import journal
+def test_cli_retains_exact_unreaped_owner_and_refuses_result(monkeypatch, capsys, cancel):
+    from contextlib import asynccontextmanager
+    from threading import Event
 
-    profile, scope, _ = inputs
+    from ai_support.deployment_control import migration_journal
+    from ai_support.deployment_control.journal_owner import OriginalJournalCleanupPending
+    from ai_support.local_operators import __main__ as cli
+    from ai_support.local_operators import original_inputs
+
     events = []
-    cleanup_started = asyncio.Event()
+    cleanup_started = Event()
 
     class Child:
-        def __init__(self):
-            self.attempts = 0
+        attempts = 0
 
     child = Child()
     children = SDKChildOwner()
@@ -164,75 +167,43 @@ def test_cli_retains_exact_unreaped_owner_and_refuses_result(inputs, monkeypatch
     def reap(exact):
         assert exact is child
         exact.attempts += 1
-        events.append("reap")
         cleanup_started.set()
         return exact.attempts >= 3
 
     monkeypatch.setattr(children, "_reap", reap)
-    owner = object.__new__(journal.LocalJournal)
-    owner._unsettled = [SimpleNamespace(close=children.close)]
+    owner = SimpleNamespace(close=children.close)
 
-    async def attach(_expires):
+    class Witness:
+        async def close(self):
+            events.append("witness_closed")
+
+    async def attach():
         return SimpleNamespace(record=lambda: {"state": "observed"})
 
-    owner.attach_journal = attach
+    @asynccontextmanager
+    async def factory(**_arguments):
+        yield SimpleNamespace(attach_journal=attach)
+        raise OriginalJournalCleanupPending(owner)
 
-    class Resolver:
-        def __init__(self, _runtime):
-            pass
-
-        async def close(self):
-            events.append("resolver_closed")
-
-    command = {
-        "deployment_id": scope.deployment_id,
-        "environment_id": scope.environment_id,
-        "deadline": (datetime.now(UTC) + timedelta(seconds=55)).isoformat(),
-    }
-    payloads = {
-        "command": canonical_json(command),
-        "profile": canonical_json(profile),
-        "runtime": canonical_json(
-            {
-                "api_origin": "https://example.invalid",
-                "namespace": scope.namespace,
-                "ca_file": "/unused-ca",
-                "token_file": "/unused-token",
-            }
-        ),
-        "binding": b"{}",
-        "database": b"unused",
-        "journal": b"{}",
-    }
-    monkeypatch.setattr(cli, "protected_read", lambda path, *_: payloads[str(path)])
+    monkeypatch.setattr(cli, "protected_read", lambda *_: canonical_json({}))
     monkeypatch.setattr(
-        cli,
-        "load_recovery_generation",
-        lambda _: PinnedRecoveryGeneration(scope.recovery_generation),
+        original_inputs,
+        "load_journal_migration_inputs",
+        lambda _: {
+            "cancel_event": Event(),
+            "witness": Witness(),
+        },
     )
-    monkeypatch.setattr(cli, "KubernetesCredentialResolver", Resolver)
-    monkeypatch.setattr(cli, "LocalCustody", lambda resolver: resolver)
-    monkeypatch.setattr(journal, "LocalJournal", lambda *args, **kwargs: owner)
+    monkeypatch.setattr(migration_journal, "original_journal_attachment", factory)
     args = SimpleNamespace(
-        action="journal-attach",
-        protected_key_file=None,
-        factor_file=None,
-        output_file=None,
-        journal_binding_file="journal",
-        journal_installation_file="installation",
-        command_file="command",
-        profile_file="profile",
-        recovery_generation_file="generation",
-        kubernetes_runtime_file="runtime",
-        binding_file="binding",
-        database_file="database",
+        action="journal-attach", command_file="command", installation_inputs_file="inputs"
     )
 
     async def execute():
         if not cancel:
             return await cli._journal_execute(args)
         task = asyncio.create_task(cli._journal_execute(args))
-        await cleanup_started.wait()
+        assert await asyncio.to_thread(cleanup_started.wait, 5)
         task.cancel()
         await asyncio.sleep(0)
         task.cancel()
@@ -240,29 +211,23 @@ def test_cli_retains_exact_unreaped_owner_and_refuses_result(inputs, monkeypatch
 
     with pytest.raises(asyncio.CancelledError if cancel else LocalOperatorError):
         asyncio.run(execute())
-    assert child.attempts == 3 and not children._unreaped and not owner._unsettled
-    assert "resolver_closed" in events
+    assert child.attempts == 3 and not children._unreaped
+    assert events == ["witness_closed"]
     assert capsys.readouterr().out == ""
 
 
-@pytest.mark.parametrize("failed_close", ["pool", "resolver", "both", "diagnostic"])
+@pytest.mark.parametrize("failed_close", ["witness", "diagnostic"])
 def test_cli_unrelated_close_failure_cannot_drop_child_owner(failed_close, capsys, monkeypatch):
+    from ai_support.deployment_control.journal_owner import OriginalJournalCleanupPending
     from ai_support.local_operators import __main__ as cli
-    from ai_support.local_operators.__main__ import _journal_cleanup
 
     events = []
 
-    class Pool:
-        def close(self):
-            events.append("pool")
-            if failed_close in {"pool", "both"}:
-                raise OSError("inert pool close failure")
-
-    class Resolver:
+    class Witness:
         async def close(self):
-            events.append("resolver")
-            if failed_close in {"resolver", "both"}:
-                raise OSError("inert resolver close failure")
+            events.append("witness")
+            if failed_close == "witness" and events.count("witness") == 1:
+                raise OSError("inert transient close failure")
 
     class Owner:
         def close(self):
@@ -277,12 +242,13 @@ def test_cli_unrelated_close_failure_cannot_drop_child_owner(failed_close, capsy
         monkeypatch.setattr(cli, "print", failed_print, raising=False)
 
     with pytest.raises(LocalOperatorError):
-        asyncio.run(_journal_cleanup(Owner(), Pool(), Resolver()))
-    assert events == ["pool", "resolver", "child", "child", "child"]
+        asyncio.run(cli._retain_operator_cleanup(OriginalJournalCleanupPending(Owner()), Witness()))
+    assert events[:3] == ["child", "child", "child"]
+    assert events[3:] == ["witness"] * (2 if failed_close == "witness" else 1)
     output = capsys.readouterr()
     assert output.out == ""
     assert output.err == (
-        "" if failed_close == "diagnostic" else "Local journal cleanup pending; result withheld.\n"
+        "" if failed_close == "diagnostic" else "Local operator cleanup pending; result withheld.\n"
     )
 
 
@@ -292,6 +258,7 @@ def test_one_shot_cli_signals_retain_cleanup_and_restore_handlers(signum):
         import asyncio
         import signal
         from ai_support.local_operators import __main__ as cli
+        from ai_support.deployment_control.journal_owner import OriginalJournalCleanupPending
 
         original = {number: signal.getsignal(number) for number in (signal.SIGINT, signal.SIGTERM)}
         class Owner:
@@ -314,7 +281,7 @@ def test_one_shot_cli_signals_retain_cleanup_and_restore_handlers(signum):
                 await asyncio.Event().wait()
             finally:
                 try:
-                    await cli._journal_cleanup(Owner(), None, Resolver())
+                    await cli._retain_operator_cleanup(OriginalJournalCleanupPending(Owner()), Resolver())
                 except ValueError:
                     pass
         cli._execute = execute
@@ -347,7 +314,7 @@ def test_one_shot_cli_signals_retain_cleanup_and_restore_handlers(signum):
         output, error = child.communicate(timeout=5)
         assert child.returncode == 128 + signum
         assert output.splitlines() == ["REAPED", "RESTORED"]
-        assert error == "Local journal cleanup pending; result withheld.\n"
+        assert error == "Local operator cleanup pending; result withheld.\n"
     finally:
         if child is not None:
             if child.poll() is None:
@@ -386,6 +353,7 @@ def test_cli_partial_signal_setup_restores_handlers_before_any_command(monkeypat
 
 
 def test_cli_closed_text_diagnostic_stream_still_reaps_exact_owner(monkeypatch):
+    from ai_support.deployment_control.journal_owner import OriginalJournalCleanupPending
     from ai_support.local_operators import __main__ as cli
 
     attempts = []
@@ -404,7 +372,9 @@ def test_cli_closed_text_diagnostic_stream_still_reaps_exact_owner(monkeypatch):
     with monkeypatch.context() as patch:
         patch.setattr(cli.sys, "stderr", stream)
         with pytest.raises(LocalOperatorError):
-            asyncio.run(cli._journal_cleanup(Owner(), None, Resolver()))
+            asyncio.run(
+                cli._retain_operator_cleanup(OriginalJournalCleanupPending(Owner()), Resolver())
+            )
     assert attempts == ["reap", "reap", "reap"]
 
 
@@ -462,7 +432,7 @@ def inputs():
     ]
     spec["recovery"]["journal_binding_id"] = "journal"
     raw = canonical_json(profile)
-    scope = Scope.from_profile(
+    scope = RuntimeScope.from_profile(
         raw,
         profile["metadata"]["name"],
         spec["configuration_repositories"][0]["environment_id"],
@@ -486,6 +456,25 @@ def inputs():
 def binding_for(inputs):
     profile, scope, binding = inputs
     return JournalBinding.from_profile(canonical_json(profile), scope, canonical_json(binding))
+
+
+def test_journal_runtime_profile_needs_no_bootstrap_reference(inputs):
+    profile, original, binding = inputs
+    profile["spec"]["human_access"]["bootstrap_secret_ref"] = None
+    raw = canonical_json(profile)
+    scope = RuntimeScope.from_profile(
+        raw,
+        original.deployment_id,
+        original.environment_id,
+        PinnedRecoveryGeneration(original.recovery_generation),
+    )
+    result = JournalBinding.from_profile(raw, scope, canonical_json(binding))
+    assert result.raw == canonical_json(binding)
+    assert identity(scope) == identity(original)
+    assert full_scope(scope)["profile_sha256"] == hashlib.sha256(raw).hexdigest()
+    assert scope.profile_sha256 != original.profile_sha256
+    with pytest.raises(LocalOperatorError):
+        JournalBinding.from_profile(raw, original, canonical_json(binding))
 
 
 def pin_for(scope, binding):

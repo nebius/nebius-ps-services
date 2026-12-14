@@ -19,9 +19,11 @@ def canonical_json(value: Any) -> bytes:
         raise ValueError("Unsupported canonical JSON") from exc
 
 
-def strict_json(content: bytes, *, max_bytes: int = 1024 * 1024) -> Any:
+def strict_json(content: bytes, *, max_bytes: int = 1024 * 1024, max_nodes: int = 100000) -> Any:
     if type(max_bytes) is not int or max_bytes < 1:
         raise ValueError("Invalid JSON limit")
+    if type(max_nodes) is not int or max_nodes < 1:
+        raise ValueError("Invalid JSON structure limit")
     if len(content) > max_bytes:
         raise ValueError("JSON exceeds limit")
 
@@ -44,7 +46,7 @@ def strict_json(content: bytes, *, max_bytes: int = 1024 * 1024) -> Any:
     while pending:
         item, depth = pending.pop()
         count += 1
-        if depth > 32 or count > 100000:
+        if depth > 32 or count > max_nodes:
             raise ValueError("JSON structure exceeds limit")
         if isinstance(item, dict):
             pending.extend((v, depth + 1) for v in item.values())
@@ -74,4 +76,21 @@ class ContractRegistry:
             self._validators[definition_name].validate(value)
         except ValidationError as exc:
             raise ValueError("Contract rejected") from exc
+        if definition_name == "RunCreate":
+            selections = value.get("repositories", [])
+            identifiers = [item["repository_id"] for item in selections]
+            if len(identifiers) != len(set(identifiers)):
+                raise ValueError("Duplicate repository selection")
+        if definition_name in {"RepositoryManifest", "RepositoryManifestEntry"}:
+            entries = value["entries"] if definition_name == "RepositoryManifest" else [value]
+            identifiers = [entry["selection"]["repository_id"] for entry in entries]
+            if len(identifiers) != len(set(identifiers)):
+                raise ValueError("Duplicate manifest repository")
+            for entry in entries:
+                selection = entry["selection"]
+                if entry["base_commit"] != selection["expected_base_commit"] or (
+                    selection["mode"] == "propose_changes"
+                    and entry["target_commit"] != selection["expected_target_commit"]
+                ):
+                    raise ValueError("Repository expectation mismatch")
         return value

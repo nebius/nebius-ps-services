@@ -250,6 +250,7 @@ def make_certificates(directory):
 
     now = datetime.now(UTC)
     ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    ca_subject_key_identifier = x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key())
     ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Owned OIDC fixture CA")])
     ca = (
         x509.CertificateBuilder()
@@ -260,6 +261,21 @@ def make_certificates(directory):
         .not_valid_before(now - timedelta(minutes=1))
         .not_valid_after(now + timedelta(hours=2))
         .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
+        .add_extension(ca_subject_key_identifier, critical=False)
+        .add_extension(
+            x509.KeyUsage(
+                digital_signature=False,
+                content_commitment=False,
+                key_encipherment=False,
+                data_encipherment=False,
+                key_agreement=False,
+                key_cert_sign=True,
+                crl_sign=True,
+                encipher_only=False,
+                decipher_only=False,
+            ),
+            critical=True,
+        )
         .sign(ca_key, hashes.SHA256())
     )
     # The CA signing key is never persisted; leaf keys remain private ephemeral files.
@@ -281,6 +297,12 @@ def make_certificates(directory):
             .not_valid_before(now - timedelta(minutes=1))
             .not_valid_after(now + timedelta(hours=2))
             .add_extension(x509.SubjectAlternativeName(sans), critical=False)
+            .add_extension(
+                x509.AuthorityKeyIdentifier.from_issuer_subject_key_identifier(
+                    ca_subject_key_identifier
+                ),
+                critical=False,
+            )
             .sign(ca_key, hashes.SHA256())
         )
         protected(directory / (name + ".pem"), leaf.public_bytes(serialization.Encoding.PEM))

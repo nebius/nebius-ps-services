@@ -24,16 +24,27 @@ inferred from provider names. Unrelated unchecked integration profiles remain
 explicitly recorded. This profile grants no tool, integration, workload
 identity, ordinary-intake, or complete release authority.
 
-The current importer deliberately refuses when original installation
-provenance is unavailable. A supplied protected locator or a secondary SQL
-association does not establish that provenance. Current policy/recovery
-generations also require their genuine protected producers; an unchecked
-file or caller flag cannot replace them. These prerequisites must be wired
-and qualified before a positive import can be claimed.
+This fixed model-only profile explicitly supplies an empty workload-identity
+artifact collection to the required reference-verifier input. Its loader transport
+does the same. It does not admit workload-identity configuration merely because
+the generic declaration verifier now supports authenticated adapter statements.
+
+The [desired importer](configuration-import.md) runs only through live original
+installation custody. A supplied protected locator or secondary SQL association
+cannot replace it. Initial generation matches the retained installation; later
+generations require reviewed ancestry and exact desired-head CAS. Imported policy
+is authenticated desired content, not current allocation or spending authority.
+
+The private [original database owner](configuration-database.md) owns both initial
+lookup and final import on its actual captured connection. Schema/platform checks
+and a shared unsealed row lock precede the deployment lifecycle guard in each
+transaction. Its separate diagnostic observation grants no import authority.
+The importer joins a genuine acquired coordinator to the original target and
+reviewed candidate rather than accepting a constructed lease.
 
 External Git/review reads are sampled before SQL. They are not atomic with
 the database commit. The final transaction rechecks the actual desired,
-policy, recovery, and monotonically increasing fence under the deployment
+ancestry, recovery, and monotonically increasing fence under the deployment
 guard. Its bounded duration is an execution limit, not new authority.
 `coordination.publication_lease()` reads the actual Namespace, Lease, and
 attempt receipt. Its returned pins retain the original wall-clock and
@@ -44,7 +55,8 @@ monotonic limits; SQL never manufactures a Kubernetes Lease.
 `configuration_model_control.ModelQualificationControl` composes the fixed
 private relay endpoint in the existing protected process. It requires the
 actual Domain, checked migration identity, acquired coordination owner, and
-server-selected original profile. The request supplies only tenant, project,
+server-selected probe profile. It requires an existing desired import and does
+not import implicitly. The request supplies only tenant, project,
 operation selectors and cancellation. The current registered mTLS peer must
 have the exact model-probe-relay role; a different service role grants nothing.
 The original operation's stored session reference is reauthenticated before
@@ -66,8 +78,14 @@ protected fixture inputs pin the endpoint, CA, implementation, executor,
 request, response, wire contract, and explicit authentication association
 before grant issuance. Supplied fixture expectations are not observations.
 
-`issue_verification` debits a stable tenant/window ledger under its existing
-signed caps. A policy revision does not create a fresh ledger. A reservation
+`issue_verification` currently refuses without a genuine current allocation
+producer, before grant replay or budget debit. Its retained accounting path uses
+a stable tenant/window ledger under signed application-domain caps, selecting
+`tokens`, `tool_calls` and `cost_microunits` independently. Each reservation
+charges one call; a zero call allocation therefore refuses issuance even when
+token and cost capacity remain. This is a conservative reservation charge, not
+an observed tool invocation or tool capability. A policy revision does not create
+a fresh ledger. A reservation
 shares that same deployment/tenant/window capacity across environments. It
 names one original request, and `claim_verification_send` commits the sole
 send claim before binding the fixture or starting either child. Exact replay

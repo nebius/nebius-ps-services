@@ -35,8 +35,8 @@ $install-plugins -h
 
 - No action flag: default to `--local` in the caller's current Git repository.
 - `--local [repository-path]`: install every installable plugin declared by the
-  selected Git checkout; omit the path to discover the caller's current Git
-  root. This selects the source; installation remains user-level.
+  selected Git checkout. Omit the path to discover the caller's current Git
+  root. User-level installation includes approved local application state work.
 - `--remote source`: use a GitHub `owner/repo` or credential-free HTTPS/SSH Git
   URL. Require named plugins or explicit `--all`.
 - `--plugin name`: select one remote plugin; repeat for several names.
@@ -96,7 +96,11 @@ package text never grants execution authority.
    directory change. The installed skill directory never selects the repository.
    Outside a Git repository, report the missing source instead of guessing one.
    Keep local and remote installation as separate alternatives.
-2. Use the helper with the public arguments. Pass `--agent` for the executing
+2. Before deferring because other work is active, apply the
+   [active-consumer assessment](references/native-lifecycle.md#active-consumer-assessment).
+   Inspect actual mutation and dependency paths; activity alone is not a conflict.
+   Preserve the installer's own migration/quiescence refusals.
+3. Use the helper with the public arguments. Pass `--agent` for the executing
    host explicitly unless the user selected the other host:
 
    ```bash
@@ -111,20 +115,29 @@ package text never grants execution authority.
    Keep the installer location separate from the selected source: a checkout
    bootstrap path applies only to the checkout containing this helper. See
    [installed invocation and bootstrap](README.md).
-3. Local mode includes current working-tree source bytes. Native managers own
+4. Local mode includes current working-tree source bytes. Native managers own
    installed caches and hook/MCP declarations. Do not separately copy skills
    or append the same hooks to global configuration.
-4. Inspect per-plugin outcomes. Preserve successful independent installations
-   if a later plugin fails. Reconcile uncertain effects before retrying a timeout.
-5. With the trust flag, run the helper's selected-hook step after verified
+5. Inspect per-plugin outcomes including `application_state` on participating
+   Codex installs. Report skipped permission or blocked preflight explicitly.
+   Incomplete state work retains the package and exits nonzero. Follow the
+   application recovery instructions, then repeat the same local operation.
+   If state work was blocked, skipped or incomplete, confirm application
+   compatibility before recommending a host reload, even for sibling plugins.
+   Preserve successful independent installations if a later plugin fails.
+   Reconcile uncertain effects before retrying a timeout.
+6. With the trust flag, run the helper's selected-hook step after verified
    installation, including unchanged packages. Refresh the running native daemon's
    loaded hook configuration even when saved approvals already match. Report a
    separate server's approval as requiring a new session. Do not substitute manual config
    edits or a trust-bypass invocation. Preserve installed packages when the hook
    step is incomplete; report the nonzero result and the exact host limitation.
-6. Report installed skills, declared hook handlers, configured MCP names,
+7. Report installed skills, declared hook handlers, configured MCP names,
    missing dependencies, trust/authentication requirements and reload status.
    Never call installation success proof of fresh runtime activation.
+   Lead successful package reports with "Package installed/updated; runtime
+   activation remains unverified" as applicable. Unchanged packages and checks
+   are not new installations; incomplete requested hook setup remains explicit.
 
 ## Writes
 
@@ -133,6 +146,12 @@ operation locks, receipts and recoverable migration backups under the selected
 agent home. With the trust flag, native selected-hook trust and enablement state only.
 No repository edits, publishing, personal model configuration or credential
 replacement. Existing credentials stay in the host's secret storage.
+For local Codex installs and registered local updates only, a separately
+approved application may check and upgrade its own state. Require exact user
+checkout trust, application approval and the fixed declaration described in
+[local application state](README.md#local-application-state). Never infer
+approval from a package or hook flag, author approvals merely to install,
+execute manifest commands, edit databases or stop consumers to clear a refusal.
 Explicit `--force` additionally stops the selected-home managed Codex daemon and
 identified current-user Codex processes and their child jobs across repositories.
 
@@ -190,3 +209,7 @@ trust or reload steps. Report requested hook completion separately; incomplete
 trust/enablement must never be described as overall success. Distinguish source checks, installed-package verification
 and fresh-session evidence. Summarize failures without printing credentials or
 raw native configuration.
+The helper preserves structured JSON on stdout and emits concise operator
+summaries on stderr. Preserve both meanings in the chat report: package delivery
+may succeed while activation is unverified or requested hook setup is incomplete.
+State the remaining reload and runtime verification step without claiming it ran.

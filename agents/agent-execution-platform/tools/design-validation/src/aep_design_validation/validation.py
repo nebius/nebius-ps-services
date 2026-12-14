@@ -25,7 +25,7 @@ from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
 from .family_runners import SUPPORTED
-from .snapshot import DEPLOYMENT_MODULES, InvalidInput, pointer
+from .snapshot import DEPLOYMENT_MODULES, InvalidInput, markdown_headings, pointer
 
 CONTRACTS = "docs/contracts/"
 REGISTRY = "tools/design-validation/src/aep_design_validation/fixture-registry.json"
@@ -528,23 +528,7 @@ class Validator:
         def headings(name):
             if name in cache:
                 return cache[name]
-            content = s.data[name].decode()
-            content = re.sub(r"```.*?```", "", content, flags=re.S)
-            found, seen, ordered = (
-                set(re.findall(r'(?:id|name)=["\']([^"\']+)', content)),
-                Counter(),
-                [],
-            )
-            for match in re.finditer(r"^(#{1,6})\s+(.+?)\s*#*$", content, re.M):
-                label = re.sub(r"[`*_]", "", match[2])
-                label = re.sub(r"<[^>]*>", "", label)
-                slug = re.sub(r"[^\w\- ]", "", label.lower()).replace(" ", "-")
-                number = seen[slug]
-                seen[slug] += 1
-                anchor = slug + (f"-{number}" if number else "")
-                found.add(anchor)
-                ordered.append((len(match[1]), anchor))
-            cache[name] = found, ordered
+            cache[name] = markdown_headings(s.data[name].decode())
             return cache[name]
 
         for name, data in s.data.items():
@@ -685,12 +669,18 @@ class Validator:
             "canonical pair",
         )
 
+    def delivery_coverage(self):
+        from .delivery_coverage import validate_delivery
+
+        validate_delivery(self.snapshot, self.check, self.counts)
+
     def run(self):
         for name, fn in [
             ("structures", self.structures),
             ("provenance", self.provenance),
             ("fixtures", self.fixtures),
             ("catalogs", self.catalogs),
+            ("delivery-coverage", self.delivery_coverage),
             ("navigation", self.navigation),
             ("quality-definitions", self.quality_definitions),
             ("predicates", self.predicates),

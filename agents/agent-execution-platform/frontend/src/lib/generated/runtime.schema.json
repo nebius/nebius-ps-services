@@ -151,6 +151,22 @@
       ],
       "additionalProperties": false
     },
+    "AccessProjectLifecycleCommand": {
+      "type": "object",
+      "properties": {
+        "expected_revision": { "type": "integer", "minimum": 0 },
+        "expected_authorization_revision": { "type": "integer", "minimum": 0 },
+        "operation": { "enum": ["suspend", "enable", "retry_provisioning"] },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 512 }
+      },
+      "required": [
+        "expected_revision",
+        "expected_authorization_revision",
+        "operation",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
     "AccessProjectPage": {
       "type": "object",
       "properties": {
@@ -335,9 +351,124 @@
                     "project.runs.pause",
                     "project.runs.resume"
                   ]
+                },
+                "maxItems": 44
+              },
+              "role_id": {
+                "not": {
+                  "enum": [
+                    "platform-administrator",
+                    "tenant-administrator",
+                    "agent-administrator",
+                    "user",
+                    "approver",
+                    "auditor",
+                    "project-creator",
+                    "project-administrator",
+                    "project-viewer",
+                    "run-operator",
+                    "project-agent-administrator",
+                    "model-administrator",
+                    "integration-administrator",
+                    "credential-administrator",
+                    "tool-administrator",
+                    "project-auditor",
+                    "tenant-model-administrator",
+                    "tenant-credential-administrator"
+                  ]
+                }
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": { "scope": { "const": "tenant" } },
+                  "required": ["scope"]
+                },
+                "then": {
+                  "properties": {
+                    "permissions": {
+                      "items": {
+                        "enum": [
+                          "tenant.agent.manage",
+                          "tenant.audit.read",
+                          "tenant.tools.manage",
+                          "tenant.models.manage",
+                          "tenant.credentials.manage"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": { "scope": { "const": "project" } },
+                  "required": ["scope"]
+                },
+                "then": {
+                  "properties": {
+                    "permissions": {
+                      "items": {
+                        "enum": [
+                          "chat.use",
+                          "task.start",
+                          "case.read",
+                          "case.contribute",
+                          "task.cancel",
+                          "approval.decide",
+                          "project.agents.read",
+                          "project.agents.manage",
+                          "project.models.read",
+                          "project.models.manage",
+                          "project.integrations.read",
+                          "project.integrations.manage",
+                          "project.credentials.manage",
+                          "project.audit.read",
+                          "project.view",
+                          "project.tools.install",
+                          "project.tools.manage",
+                          "project.runs.read",
+                          "project.runs.create",
+                          "project.runs.steer",
+                          "project.runs.cancel",
+                          "project.tools.read",
+                          "project.models.use",
+                          "project.repositories.read",
+                          "project.repositories.write",
+                          "project.repositories.merge",
+                          "project.builds.execute",
+                          "project.artifacts.read",
+                          "project.artifacts.publish",
+                          "project.releases.publish",
+                          "project.workspaces.read",
+                          "project.workspaces.create",
+                          "project.workspaces.write",
+                          "project.workspaces.tools.configure",
+                          "project.workspaces.agents.configure",
+                          "project.workspaces.authorize",
+                          "project.specifications.read",
+                          "project.specifications.write",
+                          "project.specifications.accept",
+                          "project.workspaces.share",
+                          "project.workspaces.manage",
+                          "project.workspaces.export",
+                          "project.automations.read",
+                          "project.automations.manage",
+                          "project.runs.pause",
+                          "project.runs.resume"
+                        ]
+                      }
+                    }
+                  }
                 }
               }
-            }
+            ]
           }
         },
         {
@@ -735,6 +866,161 @@
       "required": ["items", "next_cursor"],
       "additionalProperties": false
     },
+    "AccessRoleCreate": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "approval.decide",
+              "case.contribute",
+              "case.read",
+              "chat.use",
+              "project.agents.manage",
+              "project.agents.read",
+              "project.artifacts.publish",
+              "project.artifacts.read",
+              "project.audit.read",
+              "project.builds.execute",
+              "project.credentials.manage",
+              "project.integrations.manage",
+              "project.integrations.read",
+              "project.models.manage",
+              "project.models.read",
+              "project.models.use",
+              "project.releases.publish",
+              "project.repositories.merge",
+              "project.repositories.read",
+              "project.repositories.write",
+              "project.runs.cancel",
+              "project.runs.create",
+              "project.runs.read",
+              "project.runs.steer",
+              "project.tools.install",
+              "project.tools.manage",
+              "project.tools.read",
+              "project.view",
+              "project.workspaces.agents.configure",
+              "project.workspaces.authorize",
+              "project.workspaces.create",
+              "project.workspaces.read",
+              "project.workspaces.tools.configure",
+              "project.workspaces.write",
+              "task.cancel",
+              "task.start",
+              "tenant.agent.manage",
+              "tenant.audit.read",
+              "tenant.credentials.manage",
+              "tenant.models.manage",
+              "tenant.tools.manage",
+              "project.specifications.read",
+              "project.specifications.write",
+              "project.specifications.accept",
+              "project.workspaces.share",
+              "project.workspaces.manage",
+              "project.workspaces.export",
+              "project.automations.read",
+              "project.automations.manage",
+              "project.runs.pause",
+              "project.runs.resume"
+            ]
+          },
+          "maxItems": 44,
+          "uniqueItems": true
+        },
+        "scope": { "enum": ["tenant", "project"] }
+      },
+      "required": ["name", "permissions", "scope"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": { "scope": { "const": "tenant" } },
+            "required": ["scope"]
+          },
+          "then": {
+            "properties": {
+              "permissions": {
+                "items": {
+                  "enum": [
+                    "tenant.agent.manage",
+                    "tenant.audit.read",
+                    "tenant.tools.manage",
+                    "tenant.models.manage",
+                    "tenant.credentials.manage"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "scope": { "const": "project" } },
+            "required": ["scope"]
+          },
+          "then": {
+            "properties": {
+              "permissions": {
+                "items": {
+                  "enum": [
+                    "chat.use",
+                    "task.start",
+                    "case.read",
+                    "case.contribute",
+                    "task.cancel",
+                    "approval.decide",
+                    "project.agents.read",
+                    "project.agents.manage",
+                    "project.models.read",
+                    "project.models.manage",
+                    "project.integrations.read",
+                    "project.integrations.manage",
+                    "project.credentials.manage",
+                    "project.audit.read",
+                    "project.view",
+                    "project.tools.install",
+                    "project.tools.manage",
+                    "project.runs.read",
+                    "project.runs.create",
+                    "project.runs.steer",
+                    "project.runs.cancel",
+                    "project.tools.read",
+                    "project.models.use",
+                    "project.repositories.read",
+                    "project.repositories.write",
+                    "project.repositories.merge",
+                    "project.builds.execute",
+                    "project.artifacts.read",
+                    "project.artifacts.publish",
+                    "project.releases.publish",
+                    "project.workspaces.read",
+                    "project.workspaces.create",
+                    "project.workspaces.write",
+                    "project.workspaces.tools.configure",
+                    "project.workspaces.agents.configure",
+                    "project.workspaces.authorize",
+                    "project.specifications.read",
+                    "project.specifications.write",
+                    "project.specifications.accept",
+                    "project.workspaces.share",
+                    "project.workspaces.manage",
+                    "project.workspaces.export",
+                    "project.automations.read",
+                    "project.automations.manage",
+                    "project.runs.pause",
+                    "project.runs.resume"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
     "AccessRolePage": {
       "type": "object",
       "properties": {
@@ -753,6 +1039,162 @@
       },
       "required": ["items", "next_cursor"],
       "additionalProperties": false
+    },
+    "AccessRoleUpdate": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "tenant.agent.manage",
+              "tenant.audit.read",
+              "chat.use",
+              "task.start",
+              "case.read",
+              "case.contribute",
+              "task.cancel",
+              "approval.decide",
+              "project.agents.read",
+              "project.agents.manage",
+              "project.models.read",
+              "project.models.manage",
+              "project.integrations.read",
+              "project.integrations.manage",
+              "project.credentials.manage",
+              "project.audit.read",
+              "project.view",
+              "project.tools.install",
+              "project.tools.manage",
+              "tenant.tools.manage",
+              "project.runs.read",
+              "project.runs.create",
+              "project.runs.steer",
+              "project.runs.cancel",
+              "project.tools.read",
+              "project.models.use",
+              "tenant.models.manage",
+              "tenant.credentials.manage",
+              "project.repositories.read",
+              "project.repositories.write",
+              "project.repositories.merge",
+              "project.builds.execute",
+              "project.artifacts.read",
+              "project.artifacts.publish",
+              "project.releases.publish",
+              "project.workspaces.read",
+              "project.workspaces.create",
+              "project.workspaces.write",
+              "project.workspaces.tools.configure",
+              "project.workspaces.agents.configure",
+              "project.workspaces.authorize",
+              "project.specifications.read",
+              "project.specifications.write",
+              "project.specifications.accept",
+              "project.workspaces.share",
+              "project.workspaces.manage",
+              "project.workspaces.export",
+              "project.automations.read",
+              "project.automations.manage",
+              "project.runs.pause",
+              "project.runs.resume"
+            ]
+          },
+          "maxItems": 44,
+          "uniqueItems": true
+        },
+        "expected_revision": { "type": "integer", "minimum": 0 },
+        "scope": { "enum": ["tenant", "project"] }
+      },
+      "required": ["name", "permissions", "expected_revision", "scope"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": { "scope": { "const": "tenant" } },
+            "required": ["scope"]
+          },
+          "then": {
+            "properties": {
+              "permissions": {
+                "items": {
+                  "enum": [
+                    "tenant.agent.manage",
+                    "tenant.audit.read",
+                    "tenant.tools.manage",
+                    "tenant.models.manage",
+                    "tenant.credentials.manage"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "scope": { "const": "project" } },
+            "required": ["scope"]
+          },
+          "then": {
+            "properties": {
+              "permissions": {
+                "items": {
+                  "enum": [
+                    "chat.use",
+                    "task.start",
+                    "case.read",
+                    "case.contribute",
+                    "task.cancel",
+                    "approval.decide",
+                    "project.agents.read",
+                    "project.agents.manage",
+                    "project.models.read",
+                    "project.models.manage",
+                    "project.integrations.read",
+                    "project.integrations.manage",
+                    "project.credentials.manage",
+                    "project.audit.read",
+                    "project.view",
+                    "project.tools.install",
+                    "project.tools.manage",
+                    "project.runs.read",
+                    "project.runs.create",
+                    "project.runs.steer",
+                    "project.runs.cancel",
+                    "project.tools.read",
+                    "project.models.use",
+                    "project.repositories.read",
+                    "project.repositories.write",
+                    "project.repositories.merge",
+                    "project.builds.execute",
+                    "project.artifacts.read",
+                    "project.artifacts.publish",
+                    "project.releases.publish",
+                    "project.workspaces.read",
+                    "project.workspaces.create",
+                    "project.workspaces.write",
+                    "project.workspaces.tools.configure",
+                    "project.workspaces.agents.configure",
+                    "project.workspaces.authorize",
+                    "project.specifications.read",
+                    "project.specifications.write",
+                    "project.specifications.accept",
+                    "project.workspaces.share",
+                    "project.workspaces.manage",
+                    "project.workspaces.export",
+                    "project.automations.read",
+                    "project.automations.manage",
+                    "project.runs.pause",
+                    "project.runs.resume"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "AccessScope": {
       "type": "object",
@@ -779,6 +1221,111 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 512
+              }
+            }
+          }
+        }
+      ]
+    },
+    "AdminOperation": {
+      "type": "object",
+      "properties": {
+        "operation_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "environment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "resource_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "verify_connection",
+            "submit_credential",
+            "disconnect",
+            "validate_submission",
+            "review_submission",
+            "verify_native_resource",
+            "activate_native_resource",
+            "disable_native_resource",
+            "revoke_native_resource"
+          ]
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "accepted",
+            "running",
+            "succeeded",
+            "failed",
+            "reconciliation_required"
+          ]
+        },
+        "blocking_codes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "created_at": { "type": "string", "format": "date-time" },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "native_resource_kind": {
+          "type": "string",
+          "enum": [
+            "native_integration_profile",
+            "repository_binding",
+            "artifact_destination"
+          ]
+        },
+        "expected_revision": { "type": "integer", "minimum": 1 },
+        "smtp_test_receipt": { "$ref": "#/$defs/SmtpConnectionTestReceipt" }
+      },
+      "required": [
+        "operation_id",
+        "tenant_id",
+        "environment_id",
+        "resource_id",
+        "kind",
+        "state",
+        "blocking_codes",
+        "created_at",
+        "application_project_id"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "verify_native_resource",
+                  "activate_native_resource",
+                  "disable_native_resource",
+                  "revoke_native_resource"
+                ]
+              }
+            }
+          },
+          "then": { "required": ["native_resource_kind", "expected_revision"] },
+          "else": {
+            "properties": {
+              "native_resource_kind": false,
+              "expected_revision": false
+            }
+          }
+        },
+        {
+          "if": { "required": ["smtp_test_receipt"] },
+          "then": {
+            "properties": {
+              "kind": { "const": "verify_connection" },
+              "state": {
+                "enum": ["succeeded", "failed", "reconciliation_required"]
               }
             }
           }
@@ -1496,6 +2043,85 @@
       ],
       "additionalProperties": false
     },
+    "AgentToolInstallationReference": {
+      "type": "object",
+      "properties": {
+        "installation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": { "type": "integer", "minimum": 1 },
+        "package_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      },
+      "required": ["installation_id", "revision", "package_digest"],
+      "additionalProperties": false
+    },
+    "AgentToolSetupContext": {
+      "type": "object",
+      "properties": {
+        "agent_definition_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "expected_revision": { "type": "integer", "minimum": 1 },
+        "candidate_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "return_step": { "const": "tools_and_knowledge" },
+        "installation": {
+          "anyOf": [
+            { "$ref": "#/$defs/AgentToolInstallationReference" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": [
+        "agent_definition_id",
+        "expected_revision",
+        "candidate_digest",
+        "return_step",
+        "installation"
+      ],
+      "additionalProperties": false,
+      "description": "Exact draft and optional installed version returned by existing project Tools operations. A navigation/recovery reference, never authority or automatic agent selection."
+    },
+    "AgentToolSetupRecord": {
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "initiating_principal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "setup_revision": { "type": "integer", "minimum": 1 },
+        "context": { "$ref": "#/$defs/AgentToolSetupContext" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tenant_id",
+        "application_project_id",
+        "initiating_principal_id",
+        "setup_revision",
+        "context",
+        "updated_at"
+      ],
+      "additionalProperties": false
+    },
+    "AgentToolSetupWrite": {
+      "type": "object",
+      "properties": {
+        "expected_setup_revision": { "type": "integer", "minimum": 0 },
+        "context": { "$ref": "#/$defs/AgentToolSetupContext" }
+      },
+      "required": ["expected_setup_revision", "context"],
+      "additionalProperties": false
+    },
     "Artifact": {
       "type": "object",
       "properties": {
@@ -1651,6 +2277,68 @@
       "required": ["billing_class", "tokens"],
       "additionalProperties": false
     },
+    "CancellationReceipt": {
+      "type": "object",
+      "properties": {
+        "command": { "$ref": "#/$defs/CommandReceipt" },
+        "cancellation_generation": { "type": "integer", "minimum": 1 },
+        "fence_committed": { "const": true },
+        "cleanup_pending": { "type": "boolean" },
+        "admitted_effects_may_complete": { "const": true }
+      },
+      "required": [
+        "command",
+        "cancellation_generation",
+        "fence_committed",
+        "cleanup_pending",
+        "admitted_effects_may_complete"
+      ],
+      "additionalProperties": false
+    },
+    "CapabilityMetadata": {
+      "type": "object",
+      "properties": {
+        "owner": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "source_commit": {
+          "anyOf": [
+            { "type": "string", "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$" },
+            { "type": "null" }
+          ],
+          "description": "Exact source commit for repository-derived artifacts; null for uploads/endpoints with independent provenance_ref. Never fabricate repository provenance."
+        },
+        "license": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "provenance_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "compatibility_evidence_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "evaluation_evidence_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "revocation_key": { "type": "string", "minLength": 1, "maxLength": 512 }
+      },
+      "required": [
+        "owner",
+        "source_commit",
+        "license",
+        "provenance_ref",
+        "compatibility_evidence_ids",
+        "evaluation_evidence_ids",
+        "revocation_key"
+      ],
+      "additionalProperties": false
+    },
     "Case": {
       "type": "object",
       "properties": {
@@ -1791,6 +2479,17 @@
           }
         }
       ]
+    },
+    "CaseControl": {
+      "type": "object",
+      "properties": {
+        "generation": { "type": "integer", "minimum": 1 },
+        "expected_objective_revision": { "type": "integer", "minimum": 1 },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 16000 }
+      },
+      "required": ["generation", "expected_objective_revision", "reason"],
+      "additionalProperties": false,
+      "description": "Reopen identifies the sealed predecessor; its receipt identifies the new ticket generation without a Run or renewed execution allowance. Cancel targets the current ticket and any exact admitted investigation, retaining unknown/draining work."
     },
     "CaseCreate": {
       "type": "object",
@@ -1997,6 +2696,15 @@
         }
       ],
       "description": "One existing command journal: Case-owned commands have a real Case, positive generation and workflow binding, with nullable Run; standalone Run commands require a Run and null Case generation. Ownerless commands are forbidden. Current originating authority precedes replay."
+    },
+    "ConnectionCommand": {
+      "type": "object",
+      "properties": {
+        "expected_generation": { "type": "integer", "minimum": 1 },
+        "expected_authorization_generation": { "type": "integer", "minimum": 1 }
+      },
+      "required": ["expected_generation", "expected_authorization_generation"],
+      "additionalProperties": false
     },
     "ConnectionCreate": {
       "type": "object",
@@ -2417,7 +3125,17 @@
           }
         },
         {
-          "if": { "properties": { "state": { "const": "reserved" } } },
+          "if": {
+            "anyOf": [
+              { "properties": { "state": { "const": "reserved" } } },
+              {
+                "properties": {
+                  "state": { "const": "disconnected" },
+                  "approved_configuration_digest": { "type": "null" }
+                }
+              }
+            ]
+          },
           "then": {
             "properties": {
               "approved_configuration_digest": { "type": "null" },
@@ -2482,7 +3200,17 @@
                 }
               },
               {
-                "if": { "properties": { "state": { "const": "reserved" } } },
+                "if": {
+                  "anyOf": [
+                    { "properties": { "state": { "const": "reserved" } } },
+                    {
+                      "properties": {
+                        "state": { "const": "disconnected" },
+                        "approved_configuration_digest": { "type": "null" }
+                      }
+                    }
+                  ]
+                },
                 "then": {
                   "properties": {
                     "workload_identity_binding_id": { "type": "null" }
@@ -2645,6 +3373,32 @@
                 "minLength": 1,
                 "maxLength": 512
               }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": { "const": "disconnected" },
+              "approved_configuration_digest": { "type": "null" }
+            }
+          },
+          "then": {
+            "properties": {
+              "credential_generation": { "type": "null" },
+              "credential_ref": { "type": "null" },
+              "verified_subject": { "type": "null" },
+              "verified_provider_tenant": { "type": "null" },
+              "expires_at": { "type": "null" },
+              "last_verified_at": { "type": "null" },
+              "workload_identity_binding_id": { "type": "null" },
+              "owner_scope": { "const": "project" },
+              "generation": { "const": 1 },
+              "authorization_generation": { "const": 2 },
+              "granted_scopes": { "maxItems": 0 },
+              "refresh_supported": { "const": false },
+              "upstream_revocation": { "const": "not_requested" },
+              "blocking_codes": { "const": ["connection_disconnected"] }
             }
           }
         }
@@ -3338,6 +4092,609 @@
       "pattern": "^[A-Za-z0-9_-]+$",
       "description": "Opaque authenticated cursor bound to principal, tenant/project, stream kind and case or Run identity, committed sequence, visibility/recovery epoch and expiry. Never interchangeable across scopes; not an authorization credential."
     },
+    "ExtensionAccess": {
+      "type": "object",
+      "properties": {
+        "eligible_role_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "destination_binding_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "credential_connection_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "execution_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "eligible_role_ids",
+        "destination_binding_ids",
+        "credential_connection_ids",
+        "execution_profile_id"
+      ],
+      "additionalProperties": false
+    },
+    "ExtensionInstallRequest": {
+      "type": "object",
+      "properties": {
+        "source": { "$ref": "#/$defs/ExtensionSource" },
+        "kind": { "enum": ["mcp", "skill", "hook", "plugin"] },
+        "access": { "$ref": "#/$defs/ExtensionAccess" },
+        "expected_scope_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "external_manifest": { "$ref": "#/$defs/ExtensionPackage" }
+      },
+      "required": ["source", "kind", "access", "expected_scope_revision"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "source": { "properties": { "kind": { "const": "upload" } } }
+            }
+          },
+          "then": { "required": ["external_manifest"] },
+          "else": { "not": { "required": ["external_manifest"] } }
+        }
+      ]
+    },
+    "ExtensionInstallation": {
+      "type": "object",
+      "properties": {
+        "installation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "scope": { "enum": ["tenant", "project"] },
+        "kind": { "enum": ["mcp", "skill", "hook", "plugin"] },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "scope_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "state": {
+          "enum": [
+            "uploaded",
+            "validating",
+            "validated",
+            "building",
+            "testing",
+            "ready_to_activate",
+            "validation_failed",
+            "configuration_required",
+            "policy_denied",
+            "deployment_failed",
+            "installed_unavailable",
+            "ready",
+            "disabled",
+            "revoked",
+            "removing",
+            "removed"
+          ]
+        },
+        "package_digest": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            { "type": "null" }
+          ]
+        },
+        "bundle_digest": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            { "type": "null" }
+          ]
+        },
+        "policy_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "source": { "$ref": "#/$defs/ExtensionSource" },
+        "access": { "$ref": "#/$defs/ExtensionAccess" },
+        "mandatory": { "type": "boolean" },
+        "evidence_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "reason_code": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "version": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "component_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 500,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "installation_id",
+        "tenant_id",
+        "application_project_id",
+        "scope",
+        "kind",
+        "revision",
+        "scope_revision",
+        "state",
+        "package_digest",
+        "bundle_digest",
+        "policy_revision",
+        "source",
+        "access",
+        "mandatory",
+        "evidence_ids",
+        "reason_code",
+        "created_at",
+        "updated_at",
+        "display_name",
+        "version",
+        "component_ids"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "scope": { "const": "tenant" } } },
+          "then": {
+            "properties": {
+              "application_project_id": { "type": "null" },
+              "mandatory": { "const": true },
+              "access": {
+                "properties": {
+                  "credential_connection_ids": { "maxItems": 0 },
+                  "destination_binding_ids": { "maxItems": 0 }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "application_project_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "mandatory": { "const": false }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": { "enum": ["ready", "installed_unavailable"] }
+            }
+          },
+          "then": {
+            "properties": {
+              "package_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "bundle_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "version": { "type": "string", "minLength": 1, "maxLength": 512 },
+              "component_ids": { "minItems": 1 }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "state": { "const": "validated" } } },
+          "then": {
+            "properties": {
+              "package_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "bundle_digest": { "type": "null" },
+              "evidence_ids": { "maxItems": 0 },
+              "reason_code": { "const": "instruction_only_structure" },
+              "component_ids": { "minItems": 1 }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "state": { "const": "testing" } } },
+          "then": {
+            "properties": {
+              "package_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "bundle_digest": { "type": "null" },
+              "evidence_ids": { "maxItems": 0 },
+              "reason_code": { "const": "instruction_only_testing" },
+              "component_ids": { "minItems": 1 }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "state": { "const": "ready_to_activate" } } },
+          "then": {
+            "properties": {
+              "package_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "bundle_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "evidence_ids": {
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512,
+                  "pattern": "^[A-Za-z0-9_-]+$"
+                }
+              },
+              "reason_code": { "const": "instruction_only_qualified" },
+              "component_ids": { "minItems": 1 }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "validation_failed",
+                  "policy_denied",
+                  "deployment_failed"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "bundle_digest": { "type": "null" },
+              "evidence_ids": { "maxItems": 0 }
+            }
+          }
+        }
+      ]
+    },
+    "ExtensionInstallationPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ExtensionInstallation" },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "next_cursor": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "scope_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["items", "next_cursor", "scope_revision"],
+      "additionalProperties": false
+    },
+    "ExtensionLifecycleCommand": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["expected_revision"],
+      "additionalProperties": false
+    },
+    "ExtensionPackage": {
+      "type": "object",
+      "properties": {
+        "schema_version": { "const": 1 },
+        "namespace": {
+          "type": "string",
+          "pattern": "^(tenant|project)/[A-Za-z0-9_-]+$"
+        },
+        "name": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "version": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "source": { "$ref": "#/$defs/ExtensionSource" },
+        "artifact_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "provenance_artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "dependency_inventory_artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "components": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/SkillDefinition" },
+              { "$ref": "#/$defs/MCPServerDefinition" },
+              { "$ref": "#/$defs/HookManifest" }
+            ]
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "namespace",
+        "name",
+        "version",
+        "source",
+        "artifact_digest",
+        "provenance_artifact_id",
+        "dependency_inventory_artifact_id",
+        "components"
+      ],
+      "additionalProperties": false
+    },
+    "ExtensionQualificationEvidence": {
+      "description": "Historical server-owned qualification of one scoped instruction-only candidate and retained ZIP. This is not runtime, activation or current-retention authority.",
+      "type": "object",
+      "properties": {
+        "evidence_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "tenant_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "application_project_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            { "type": "null" }
+          ]
+        },
+        "installation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "validated_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "testing_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "qualified_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "package_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "bundle_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "inventory_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "order_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "file_count": { "type": "integer", "minimum": 1, "maximum": 500 },
+        "skill_count": { "type": "integer", "minimum": 1, "maximum": 500 },
+        "policy_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "profile": { "const": "instruction-only-v1" },
+        "scope": { "const": "instruction-only-content-qualification" },
+        "qualified_for_runtime": { "const": false },
+        "checks": {
+          "type": "array",
+          "const": [
+            "carrier_custody",
+            "archive_structure",
+            "complete_inventory",
+            "instruction_text",
+            "entrypoints",
+            "dependency_order"
+          ]
+        },
+        "not_applicable_checks": {
+          "type": "array",
+          "const": ["mcp_discovery", "script_execution", "hook_events"]
+        },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "evidence_id",
+        "tenant_id",
+        "application_project_id",
+        "installation_id",
+        "validated_revision",
+        "testing_revision",
+        "qualified_revision",
+        "package_digest",
+        "bundle_digest",
+        "inventory_digest",
+        "order_digest",
+        "file_count",
+        "skill_count",
+        "policy_revision",
+        "profile",
+        "scope",
+        "qualified_for_runtime",
+        "checks",
+        "not_applicable_checks",
+        "created_at"
+      ],
+      "additionalProperties": false
+    },
+    "ExtensionRevisionCommand": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "package_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "policy_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["expected_revision", "package_digest", "policy_revision"],
+      "additionalProperties": false
+    },
+    "ExtensionScopeView": {
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "scope_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["tenant_id", "application_project_id", "scope_revision"],
+      "additionalProperties": false
+    },
+    "ExtensionSource": {
+      "type": "object",
+      "properties": {
+        "kind": { "enum": ["upload", "repository", "mcp_endpoint", "catalog"] },
+        "reference": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "digest": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            { "type": "null" }
+          ]
+        },
+        "commit": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["kind", "reference", "digest", "commit"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "enum": ["upload", "catalog"] } } },
+          "then": {
+            "properties": {
+              "digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "repository" } } },
+          "then": {
+            "properties": {
+              "commit": {
+                "type": "string",
+                "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+              }
+            }
+          },
+          "else": { "properties": { "commit": { "type": "null" } } }
+        }
+      ]
+    },
+    "ExtensionUploadReceipt": {
+      "type": "object",
+      "properties": {
+        "artifact_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "size_bytes": { "type": "integer", "minimum": 1, "maximum": 52428800 },
+        "expires_at": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "artifact_id",
+        "tenant_id",
+        "application_project_id",
+        "sha256",
+        "size_bytes",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
     "FederationActivate": {
       "type": "object",
       "properties": {
@@ -3683,6 +5040,117 @@
         "expires_at": { "type": "string", "format": "date-time" }
       },
       "required": ["test_id", "redirect_url", "expires_at"],
+      "additionalProperties": false
+    },
+    "FoundationInstallRequest": {
+      "type": "object",
+      "properties": {
+        "source": { "$ref": "#/$defs/ExtensionSource" },
+        "kind": { "enum": ["mcp", "skill", "hook", "plugin"] },
+        "access": { "$ref": "#/$defs/ExtensionAccess" },
+        "expected_scope_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "external_manifest": { "$ref": "#/$defs/ExtensionPackage" }
+      },
+      "required": ["source", "kind", "access", "expected_scope_revision"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "properties": {
+            "access": {
+              "properties": {
+                "credential_connection_ids": { "maxItems": 0 },
+                "destination_binding_ids": { "maxItems": 0 }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source": { "properties": { "kind": { "const": "upload" } } }
+            }
+          },
+          "then": { "required": ["external_manifest"] },
+          "else": { "not": { "required": ["external_manifest"] } }
+        }
+      ]
+    },
+    "HookManifest": {
+      "type": "object",
+      "properties": {
+        "schema_version": { "const": 1 },
+        "hook_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "events": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "session-start",
+              "before-model",
+              "before-tool",
+              "after-tool",
+              "checkpoint",
+              "session-end"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 6,
+          "uniqueItems": true
+        },
+        "mode": { "enum": ["blocking", "observational"] },
+        "entrypoint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*[\\\\%])[A-Za-z0-9_./-]+$"
+        },
+        "dependency_bundle_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "timeout_ms": { "type": "integer", "minimum": 1, "maximum": 30000 },
+        "max_output_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65536
+        },
+        "max_retries": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "max_recursion_depth": { "const": 0 },
+        "eligible_role_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "input_schema_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "network_policy": { "const": "mediated-only" },
+        "external_effects": { "const": "domain-owner-only" },
+        "retry_policy": { "const": "reconcile-before-retry" }
+      },
+      "required": [
+        "schema_version",
+        "hook_id",
+        "events",
+        "mode",
+        "entrypoint",
+        "dependency_bundle_digest",
+        "timeout_ms",
+        "max_output_bytes",
+        "max_retries",
+        "max_recursion_depth",
+        "eligible_role_ids",
+        "input_schema_digest",
+        "network_policy",
+        "external_effects",
+        "retry_policy"
+      ],
       "additionalProperties": false
     },
     "Hypothesis": {
@@ -4076,6 +5544,105 @@
         }
       ]
     },
+    "MCPServerDefinition": {
+      "type": "object",
+      "properties": {
+        "server_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "version": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "metadata": { "$ref": "#/$defs/CapabilityMetadata" },
+        "deployment": {
+          "type": "string",
+          "enum": ["managed_stdio", "hosted_http"]
+        },
+        "transport": { "type": "string", "enum": ["stdio", "streamable_http"] },
+        "protocol_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "auth_profiles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "none",
+              "service_api_key",
+              "service_oauth",
+              "delegated_oauth",
+              "github_app",
+              "workload_identity"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "configuration_schema_artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "configuration_schema_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "adapter_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "capabilities": { "const": ["tools"] },
+        "executable_artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "executable_artifact_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "hosted_qualification_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "server_id",
+        "version",
+        "metadata",
+        "deployment",
+        "transport",
+        "protocol_revision",
+        "auth_profiles",
+        "configuration_schema_artifact_id",
+        "configuration_schema_digest",
+        "adapter_id",
+        "capabilities"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": { "deployment": { "const": "managed_stdio" } }
+          },
+          "then": {
+            "required": [
+              "executable_artifact_id",
+              "executable_artifact_digest"
+            ],
+            "properties": { "transport": { "const": "stdio" } },
+            "not": { "required": ["hosted_qualification_id"] }
+          },
+          "else": {
+            "required": ["hosted_qualification_id"],
+            "properties": { "transport": { "const": "streamable_http" } },
+            "not": {
+              "anyOf": [
+                { "required": ["executable_artifact_id"] },
+                { "required": ["executable_artifact_digest"] }
+              ]
+            }
+          }
+        }
+      ]
+    },
     "ModelBindingReference": {
       "type": "object",
       "properties": {
@@ -4084,6 +5651,83 @@
       },
       "required": ["binding_id", "binding_digest"],
       "additionalProperties": false
+    },
+    "ModelCatalogObservation": {
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "enum": ["observed", "http_rejected", "unknown", "not_sent"]
+        },
+        "attempted_sends": { "type": "integer", "minimum": 0, "maximum": 1 },
+        "http_status": {
+          "anyOf": [
+            { "type": "integer", "minimum": 100, "maximum": 599 },
+            { "type": "null" }
+          ]
+        },
+        "model_ids": {
+          "type": "array",
+          "maxItems": 1000,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9_./:+-]+$"
+          }
+        },
+        "credential_access": { "const": "unverified" },
+        "identity_and_billing": { "const": "unverified" },
+        "runtime_qualification": { "const": "required" },
+        "credential_promotion": { "const": "not_performed" }
+      },
+      "required": [
+        "outcome",
+        "attempted_sends",
+        "http_status",
+        "model_ids",
+        "credential_access",
+        "identity_and_billing",
+        "runtime_qualification",
+        "credential_promotion"
+      ],
+      "additionalProperties": false,
+      "description": "Sanitized historical catalog endpoint observation only. Never credential validity, provider identity/billing, inference access, model compatibility or activation evidence. Discovered IDs confer no model profile or capability.",
+      "allOf": [
+        {
+          "if": { "properties": { "outcome": { "const": "observed" } } },
+          "then": {
+            "properties": {
+              "attempted_sends": { "const": 1 },
+              "http_status": { "const": 200 }
+            }
+          },
+          "else": { "properties": { "model_ids": { "maxItems": 0 } } }
+        },
+        {
+          "if": { "properties": { "outcome": { "const": "not_sent" } } },
+          "then": {
+            "properties": {
+              "attempted_sends": { "const": 0 },
+              "http_status": { "type": "null" }
+            }
+          },
+          "else": { "properties": { "attempted_sends": { "const": 1 } } }
+        },
+        {
+          "if": { "properties": { "outcome": { "const": "http_rejected" } } },
+          "then": {
+            "properties": {
+              "http_status": {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 599,
+                "not": { "const": 200 }
+              }
+            }
+          }
+        }
+      ]
     },
     "ModelConnection": {
       "type": "object",
@@ -4206,7 +5850,8 @@
             "activate",
             "credentials",
             "disable",
-            "disconnect"
+            "disconnect",
+            "catalog_check"
           ]
         },
         "state": {
@@ -4225,7 +5870,23 @@
           "maxItems": 100,
           "uniqueItems": true
         },
-        "created_at": { "type": "string", "format": "date-time" }
+        "created_at": { "type": "string", "format": "date-time" },
+        "catalog_source_operation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "staged_credential_generation": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "catalog_observation": {
+          "anyOf": [
+            { "$ref": "#/$defs/ModelCatalogObservation" },
+            { "type": "null" }
+          ]
+        }
       },
       "required": [
         "operation_id",
@@ -4240,7 +5901,7 @@
         "created_at"
       ],
       "additionalProperties": false,
-      "description": "Safe model operation metadata. For kind=credentials, accepted/reconciliation_required/succeeded/failed describe staging only; succeeded proves exact material staged, never provider qualification, activation or promotion. Preserve connection state, active revision and promoted credential generation; proposed generations remain journal-only. Failed or expired eligibility never proves custody absence or permits replay.",
+      "description": "Safe model operation metadata. For kind=credentials, accepted/reconciliation_required/succeeded/failed describe staging only; succeeded proves exact material staged, never provider qualification, activation or promotion. Preserve connection state, active revision and promoted credential generation; proposed generations remain journal-only. Failed or expired eligibility never proves custody absence or permits replay. For kind=catalog_check, success means a bounded catalog observation only; all credential access, identity/billing and runtime qualification remain unverified or required. Exact source staging operation/generation are retained without Secret locators. Null catalog_observation means no completed observation.",
       "allOf": [
         {
           "if": {
@@ -4275,6 +5936,61 @@
                 "minLength": 1,
                 "maxLength": 512
               }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "catalog_check" } } },
+          "then": {
+            "required": [
+              "catalog_source_operation_id",
+              "staged_credential_generation",
+              "catalog_observation"
+            ],
+            "properties": { "owner_scope": { "const": "project" } },
+            "oneOf": [
+              {
+                "properties": {
+                  "state": { "enum": ["accepted", "running"] },
+                  "catalog_observation": { "type": "null" }
+                }
+              },
+              {
+                "properties": {
+                  "state": { "const": "succeeded" },
+                  "catalog_observation": {
+                    "type": "object",
+                    "properties": { "outcome": { "enum": ["observed"] } }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "state": { "const": "failed" },
+                  "catalog_observation": {
+                    "type": "object",
+                    "properties": {
+                      "outcome": { "enum": ["http_rejected", "not_sent"] }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "state": { "const": "reconciliation_required" },
+                  "catalog_observation": {
+                    "type": "object",
+                    "properties": { "outcome": { "enum": ["unknown"] } }
+                  }
+                }
+              }
+            ]
+          },
+          "else": {
+            "properties": {
+              "catalog_source_operation_id": false,
+              "staged_credential_generation": false,
+              "catalog_observation": false
             }
           }
         }
@@ -4843,6 +6559,14 @@
       "required": ["expected_revision", "configuration"],
       "additionalProperties": false
     },
+    "NativeResourceCommand": {
+      "type": "object",
+      "properties": {
+        "expected_revision": { "type": "integer", "minimum": 1 }
+      },
+      "required": ["expected_revision"],
+      "additionalProperties": false
+    },
     "PlatformFederationActivate": {
       "type": "object",
       "properties": {
@@ -4896,6 +6620,29 @@
       },
       "required": ["items"],
       "additionalProperties": false
+    },
+    "ProjectModelCatalogCheck": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "candidate_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "credential_operation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "expected_revision",
+        "candidate_digest",
+        "credential_operation_id"
+      ],
+      "additionalProperties": false,
+      "description": "Explicit project catalog observation using exactly one immutable staged credential operation. The owner derives and pins its generation and Secret UID; the browser supplies no Secret location, key, URL, header or provider-project override. Both current project.models.manage and project.credentials.manage are required. This is not an inference probe or credential verification."
     },
     "ProjectModelConfiguration": {
       "type": "object",
@@ -4961,6 +6708,15 @@
         "cache_options",
         "supported_settings"
       ],
+      "additionalProperties": false
+    },
+    "ProjectModelConfigurationCommand": {
+      "type": "object",
+      "properties": {
+        "expected_revision": { "type": "integer", "minimum": 1 },
+        "candidate_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      },
+      "required": ["expected_revision", "candidate_digest"],
       "additionalProperties": false
     },
     "ProjectModelConfigurationCreate": {
@@ -5034,6 +6790,65 @@
       ],
       "additionalProperties": false,
       "description": "Write-only model API-key ingress for approved staging only. Preserve 1–65,536 characters exactly, without trimming or normalization; enforce at most 262,144 UTF-8 bytes and 1 MiB JSON ingress. Before consuming material, recheck owner credential authority, contract identity, Origin/CSRF, operation key, retained custody and approval. Never replay secret bodies; recover metadata by the original key or operation ID."
+    },
+    "ProjectModelOperation": {
+      "type": "object",
+      "properties": {
+        "operation_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "configuration_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "revision": { "type": "integer", "minimum": 1 },
+        "candidate_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "kind": {
+          "enum": [
+            "credentials",
+            "validate",
+            "probe",
+            "submit_review",
+            "activate",
+            "disable",
+            "disconnect"
+          ]
+        },
+        "state": {
+          "enum": [
+            "accepted",
+            "running",
+            "succeeded",
+            "failed",
+            "reconciliation_required"
+          ]
+        },
+        "blocking_codes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "operation_id",
+        "tenant_id",
+        "application_project_id",
+        "configuration_id",
+        "revision",
+        "candidate_digest",
+        "kind",
+        "state",
+        "blocking_codes",
+        "created_at"
+      ],
+      "additionalProperties": false
     },
     "ProjectModelSettings": {
       "type": "object",
@@ -5479,6 +7294,364 @@
       "required": ["profile_id", "revision", "digest"],
       "additionalProperties": false
     },
+    "RepositoryCheckout": {
+      "type": "object",
+      "properties": {
+        "checkout_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "repository_manifest_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "repository_manifest_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "repository_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "assignment_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "binding": { "$ref": "#/$defs/Binding" },
+        "attempt_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "base_commit": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        },
+        "base_tree": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        },
+        "local_branch": { "$ref": "#/$defs/RepositoryTargetRef" },
+        "execution_workspace_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "cleanup_state": {
+          "enum": ["active", "cleanup_pending", "cleanup_unknown", "removed"]
+        }
+      },
+      "required": [
+        "checkout_id",
+        "repository_manifest_id",
+        "repository_manifest_digest",
+        "repository_id",
+        "assignment_digest",
+        "binding",
+        "attempt_id",
+        "base_commit",
+        "base_tree",
+        "local_branch",
+        "execution_workspace_id",
+        "cleanup_state"
+      ],
+      "additionalProperties": false,
+      "description": "Internal controller-owned attempt. Workspace identity is opaque, never a filesystem path. Removal requires independent quiescence and retained evidence; unknown cleanup retains custody."
+    },
+    "RepositoryIntegration": {
+      "type": "object",
+      "properties": {
+        "repository_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "run_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "target_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "base_commit": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        },
+        "expected_previous_head": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        },
+        "accepted_head": {
+          "anyOf": [
+            { "type": "string", "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$" },
+            { "type": "null" }
+          ]
+        },
+        "lease_epoch": { "type": "integer", "minimum": 1 },
+        "ordered_result_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 0,
+          "maxItems": 1000,
+          "uniqueItems": true
+        },
+        "validation_evidence_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "state": {
+          "enum": [
+            "pending",
+            "verifying",
+            "integrating",
+            "accepted",
+            "conflict",
+            "partial",
+            "failed",
+            "reconciliation_required"
+          ]
+        },
+        "repository_manifest_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "repository_id",
+        "run_id",
+        "target_id",
+        "base_commit",
+        "expected_previous_head",
+        "accepted_head",
+        "lease_epoch",
+        "ordered_result_ids",
+        "validation_evidence_ids",
+        "state",
+        "repository_manifest_id"
+      ],
+      "additionalProperties": false
+    },
+    "RepositoryManifest": {
+      "type": "object",
+      "properties": {
+        "repository_manifest_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "manifest_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "environment_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "run_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "entries": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/RepositoryManifestEntry" }
+        }
+      },
+      "required": [
+        "repository_manifest_id",
+        "manifest_digest",
+        "tenant_id",
+        "application_project_id",
+        "environment_id",
+        "run_id",
+        "entries"
+      ],
+      "additionalProperties": false,
+      "description": "Server-owned immutable Run input. Entries have unique repository IDs; resolved commits equal the submitted expectations. The digest binds canonical manifest content excluding the digest field itself. No credentials or filesystem paths."
+    },
+    "RepositoryManifestEntry": {
+      "type": "object",
+      "properties": {
+        "selection": { "$ref": "#/$defs/RunRepositorySelection" },
+        "repository_resource_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "repository_resource_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "connection_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "connection_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "object_format": { "enum": ["sha1", "sha256"] },
+        "base_commit": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        },
+        "base_tree": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        },
+        "target_commit": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        }
+      },
+      "required": [
+        "selection",
+        "repository_resource_id",
+        "repository_resource_revision",
+        "connection_id",
+        "connection_revision",
+        "object_format",
+        "base_commit",
+        "base_tree"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "object_format": { "const": "sha1" } } },
+          "then": {
+            "properties": {
+              "base_commit": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+              "base_tree": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+              "target_commit": { "type": "string", "pattern": "^[a-f0-9]{40}$" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "object_format": { "const": "sha256" } } },
+          "then": {
+            "properties": {
+              "base_commit": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+              "base_tree": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+              "target_commit": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "selection": {
+                "properties": { "mode": { "const": "propose_changes" } }
+              }
+            }
+          },
+          "then": { "required": ["target_commit"] },
+          "else": { "not": { "required": ["target_commit"] } }
+        },
+        {
+          "if": { "properties": { "object_format": { "const": "sha1" } } },
+          "then": {
+            "properties": {
+              "selection": {
+                "properties": {
+                  "expected_base_commit": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{40}$"
+                  },
+                  "expected_target_commit": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{40}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "object_format": { "const": "sha256" } } },
+          "then": {
+            "properties": {
+              "selection": {
+                "properties": {
+                  "expected_base_commit": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "expected_target_commit": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "RepositoryResolveRequest": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "base_ref": { "$ref": "#/$defs/RepositorySourceRef" },
+        "target_ref": { "$ref": "#/$defs/RepositoryTargetRef" }
+      },
+      "required": ["expected_revision", "base_ref"],
+      "additionalProperties": false
+    },
+    "RepositoryResolveResponse": {
+      "type": "object",
+      "properties": {
+        "repository_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "repository_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "object_format": { "enum": ["sha1", "sha256"] },
+        "base_commit": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        },
+        "base_tree": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        },
+        "target_commit": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        }
+      },
+      "required": [
+        "repository_id",
+        "repository_revision",
+        "object_format",
+        "base_commit",
+        "base_tree"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "object_format": { "const": "sha1" } } },
+          "then": {
+            "properties": {
+              "base_commit": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+              "base_tree": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+              "target_commit": { "type": "string", "pattern": "^[a-f0-9]{40}$" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "object_format": { "const": "sha256" } } },
+          "then": {
+            "properties": {
+              "base_commit": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+              "base_tree": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+              "target_commit": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+            }
+          }
+        }
+      ]
+    },
+    "RepositorySourceRef": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^(?![\\s\\S]*[\\x00-\\x20\\x7f~^:?*\\[\\\\])(?![\\s\\S]*\\.\\.)(?![\\s\\S]*//)(?![\\s\\S]*@\\{)(?![\\s\\S]*(?:^|/)\\.)(?![\\s\\S]*\\.lock(?:/|$))(?![\\s\\S]*[/.]$)refs/(?:heads|tags)/[\\s\\S]+$"
+    },
+    "RepositoryTargetRef": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^(?![\\s\\S]*[\\x00-\\x20\\x7f~^:?*\\[\\\\])(?![\\s\\S]*\\.\\.)(?![\\s\\S]*//)(?![\\s\\S]*@\\{)(?![\\s\\S]*(?:^|/)\\.)(?![\\s\\S]*\\.lock(?:/|$))(?![\\s\\S]*[/.]$)refs/heads/[\\s\\S]+$"
+    },
     "RepositoryTaskResult": {
       "type": "object",
       "properties": {
@@ -5525,7 +7698,8 @@
           "minLength": 1,
           "maxLength": 512
         },
-        "outcome": { "enum": ["change", "verified_no_change"] }
+        "outcome": { "enum": ["change", "verified_no_change"] },
+        "checkout_id": { "type": "string", "minLength": 1, "maxLength": 512 }
       },
       "required": [
         "repository_id",
@@ -5537,7 +7711,8 @@
         "artifact_digest",
         "validation_evidence_ids",
         "writer_quiescence_receipt_id",
-        "outcome"
+        "outcome",
+        "checkout_id"
       ],
       "additionalProperties": false,
       "allOf": [
@@ -6113,6 +8288,14 @@
         },
         "workspace": {
           "anyOf": [{ "$ref": "#/$defs/WorkspaceRunInput" }, { "type": "null" }]
+        },
+        "repositories": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/RunRepositorySelection" },
+          "description": "Explicit repository selections. Omission means none; repository IDs must be unique even when selection fields differ. Current authority and immutable ref expectations are checked by Run admission."
         }
       },
       "required": [
@@ -6338,6 +8521,50 @@
         "scorer_bindings"
       ],
       "additionalProperties": false
+    },
+    "RunRepositorySelection": {
+      "type": "object",
+      "properties": {
+        "repository_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "repository_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "base_ref": { "$ref": "#/$defs/RepositorySourceRef" },
+        "expected_base_commit": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        },
+        "mode": { "enum": ["inspect", "propose_changes"] },
+        "target_ref": { "$ref": "#/$defs/RepositoryTargetRef" },
+        "expected_target_commit": {
+          "type": "string",
+          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+        }
+      },
+      "required": [
+        "repository_id",
+        "repository_revision",
+        "base_ref",
+        "expected_base_commit",
+        "mode"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "mode": { "const": "propose_changes" } } },
+          "then": { "required": ["target_ref", "expected_target_commit"] },
+          "else": {
+            "not": {
+              "anyOf": [
+                { "required": ["target_ref"] },
+                { "required": ["expected_target_commit"] }
+              ]
+            }
+          }
+        }
+      ]
     },
     "ScorerSelection": {
       "type": "object",
@@ -6765,6 +8992,85 @@
         }
       ]
     },
+    "SkillDefinition": {
+      "type": "object",
+      "properties": {
+        "skill_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "version": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "metadata": { "$ref": "#/$defs/CapabilityMetadata" },
+        "artifact_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "artifact_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "entrypoint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*[\\\\%])[A-Za-z0-9_./-]+$"
+        },
+        "files": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SkillFile" },
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "depends_on_skill_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "required_tool_profile_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "allow_implicit_invocation": { "type": "boolean" },
+        "content_kind": { "enum": ["instruction_only", "executable"] },
+        "execution_profile_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "skill_id",
+        "version",
+        "metadata",
+        "artifact_id",
+        "artifact_digest",
+        "entrypoint",
+        "files",
+        "depends_on_skill_ids",
+        "required_tool_profile_ids",
+        "allow_implicit_invocation",
+        "content_kind"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "content_kind": { "const": "executable" } } },
+          "then": { "required": ["execution_profile_id"] },
+          "else": { "not": { "required": ["execution_profile_id"] } }
+        }
+      ]
+    },
+    "SkillFile": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*[\\\\%])[A-Za-z0-9_./-]+$"
+        },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      },
+      "required": ["path", "sha256"],
+      "additionalProperties": false
+    },
     "SmtpAuthentication": {
       "oneOf": [
         {
@@ -6818,6 +9124,53 @@
           "additionalProperties": false
         }
       ]
+    },
+    "SmtpConnectionTestReceipt": {
+      "type": "object",
+      "properties": {
+        "operation_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "connection_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "configuration_generation": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "credential_generation": {
+          "anyOf": [
+            { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+            { "type": "null" }
+          ]
+        },
+        "authorization_generation": { "type": "integer", "minimum": 0 },
+        "profile_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "result": { "type": "string", "enum": ["verified", "failed", "stale"] },
+        "verified_peer_identity": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "completed_at": { "type": "string", "format": "date-time" },
+        "reason_code": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": [
+        "operation_id",
+        "connection_id",
+        "configuration_generation",
+        "credential_generation",
+        "authorization_generation",
+        "profile_digest",
+        "result",
+        "verified_peer_identity",
+        "completed_at",
+        "reason_code"
+      ],
+      "additionalProperties": false
     },
     "SmtpSubmissionProfile": {
       "type": "object",
@@ -8469,6 +10822,75 @@
       ],
       "description": "Unknown maximum/output support and unknown capability digest are null only when unavailable. Qualified settings retain positive bounded maximum, non-null capability digest and qualification record. A configured draft ceiling is not observed model support."
     },
+    "TaskAssignment": {
+      "type": "object",
+      "properties": {
+        "binding": { "$ref": "#/$defs/Binding" },
+        "task_group_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "assignment_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "effective_bundle_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "dependencies": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 0,
+          "maxItems": 1000,
+          "uniqueItems": true
+        },
+        "objective": { "type": "string", "minLength": 1, "maxLength": 16000 },
+        "repository_manifest_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ],
+          "description": "Existing immutable Run manifest. The assignment digest binds its exact manifest digest and only the admitted repository entries and claims."
+        },
+        "write_claims": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 0,
+          "maxItems": 1000,
+          "uniqueItems": true
+        },
+        "conflict_domains": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "acceptance_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "result_schema": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "budget_reservation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "binding",
+        "task_group_id",
+        "assignment_digest",
+        "effective_bundle_digest",
+        "dependencies",
+        "objective",
+        "repository_manifest_id",
+        "write_claims",
+        "conflict_domains",
+        "acceptance_ids",
+        "result_schema",
+        "budget_reservation_id"
+      ],
+      "additionalProperties": false
+    },
     "TaskLaunch": {
       "type": "object",
       "properties": {
@@ -9234,6 +11656,82 @@
         }
       ]
     },
+    "WorkOperation": {
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "application_project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "operation_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "workspace_lifecycle",
+            "workspace_export",
+            "workspace_checkpoint",
+            "workspace_restore",
+            "workspace_adoption",
+            "automation_activation",
+            "automation_control"
+          ]
+        },
+        "target_id": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "originating_operation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "originating_principal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "accepted",
+            "running",
+            "waiting",
+            "succeeded",
+            "failed",
+            "canceled",
+            "reconciliation_required"
+          ]
+        },
+        "result_artifact_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "reason_code": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tenant_id",
+        "application_project_id",
+        "operation_id",
+        "kind",
+        "target_id",
+        "originating_operation_id",
+        "originating_principal_id",
+        "state",
+        "result_artifact_id",
+        "reason_code",
+        "created_at",
+        "updated_at"
+      ],
+      "additionalProperties": false
+    },
     "WorkSteeringState": {
       "type": "object",
       "properties": {
@@ -9615,6 +12113,33 @@
         }
       },
       "required": ["items", "next_cursor"],
+      "additionalProperties": false
+    },
+    "WorkspaceLifecycleCommand": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": ["suspend", "archive", "restore", "delete"]
+        },
+        "expected_head_revision_id": {
+          "anyOf": [
+            { "type": "string", "minLength": 1, "maxLength": 512 },
+            { "type": "null" }
+          ]
+        },
+        "expected_lifecycle_revision": { "type": "integer", "minimum": 0 },
+        "active_work_disposition": {
+          "type": "string",
+          "enum": ["reject_if_active", "cancel_and_drain"]
+        }
+      },
+      "required": [
+        "action",
+        "expected_head_revision_id",
+        "expected_lifecycle_revision",
+        "active_work_disposition"
+      ],
       "additionalProperties": false
     },
     "WorkspaceManifest": {

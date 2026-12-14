@@ -34,7 +34,10 @@ def qualified(tmp_path):
         copy(tmp_path, FIXTURE / relative)
     for relative in ("pyproject.toml", "uv.lock"):
         copy(tmp_path, relative)
-    return tmp_path, load(fixture / "identity.py", "current_historical_qualification")
+    module = load(fixture / "identity.py", "current_historical_qualification")
+    # Synthetic guard-branch testing, not historical interpreter qualification.
+    module.sys = SimpleNamespace(version_info=(3, 12, 0))
+    return tmp_path, module
 
 
 def test_exact_current_inputs_keep_original_manifest(qualified):
@@ -163,6 +166,8 @@ SHARED_CURRENT_CALLERS = (
     "tests/fixtures/foundation.py",
     "tests/integration/test_domain_storage_oracle.py",
     "tests/integration/test_foundation_oracle.py",
+    "tests/fixtures/oidc_login/full_runtime.py",
+    "tests/fixtures/oidc_profile.py",
 )
 
 
@@ -220,7 +225,13 @@ def test_reviewed_bootstrap_executes_only_bound_current_reader(inventory):
 
 
 @pytest.mark.parametrize(
-    "relative", ["tools/foundation-validation/check.py", "tests/fixtures/foundation.py"]
+    "relative",
+    [
+        "tools/foundation-validation/check.py",
+        "tests/fixtures/foundation.py",
+        "tests/fixtures/oidc_login/full_runtime.py",
+        "tests/fixtures/oidc_profile.py",
+    ],
 )
 def test_postimage_still_requires_its_original_row(inventory, monkeypatch, relative):
     root, sut, _ = inventory
@@ -238,11 +249,11 @@ def test_current_composition_accepts_only_reviewed_source_pair(qualified):
     root, sut = qualified
     assert sut.CURRENT_SOURCE_COMPOSITION == {
         "pyproject.toml": {
-            "sha256": "05307006b7e77112d08ac55ce1f9a7352086a8aef55ad2fe391d802b7ddb7de9",
+            "sha256": "49520ddb5f52ba09cf195a080b954e1c610d883fa807cd2686820a4704d8b277",
             "mode": 0o644,
         },
         "uv.lock": {
-            "sha256": "b8fa0e06ec7e54c757fd3f95e17f9ce542b2562583b0735512703954771a1d37",
+            "sha256": "f168fb1cd188db2b9e2a6f003d5da505a6af740cc3bd44076c062ccfe68a3231",
             "mode": 0o644,
         },
     }

@@ -172,12 +172,14 @@ export function validateGroup(value: unknown, scope: AccessScope): AccessGroup {
     throw new Error("Invalid project group ownership");
   return item;
 }
-export function validateRole(value: unknown): AccessRole {
+export function validateRole(value: unknown, scope: AccessScope): AccessRole {
   const item = validate("AccessRole", value);
   if (
-    item.kind !== "builtin" ||
+    !(
+      (item.kind === "builtin" && item.tenant_id === null) ||
+      (item.kind === "custom" && item.tenant_id === scope.tenant)
+    ) ||
     item.scope !== "project" ||
-    item.tenant_id !== null ||
     !opaqueIdentity(item.role_id) ||
     !revision(item.revision) ||
     !scalarText(item.name)
@@ -221,7 +223,7 @@ export function validateAccessPage(
   const page = validate(name, value);
   for (const item of page.items) {
     if (catalog === "groups") validateGroup(item, scope);
-    else if (catalog === "roles") validateRole(item);
+    else if (catalog === "roles") validateRole(item, scope);
     else validateAssignment(item, scope);
   }
   if (
@@ -253,7 +255,7 @@ export function grantCommand(
   role: AccessRole,
 ): AccessCommand {
   validateGroup(group, scope);
-  validateRole(role);
+  validateRole(role, scope);
   return {
     kind: "grant",
     body: validate("AccessRoleAssignmentCreate", {

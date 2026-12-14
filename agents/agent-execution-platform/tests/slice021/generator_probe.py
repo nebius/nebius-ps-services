@@ -59,7 +59,22 @@ def closure(copy, evidence):
                 values.extend(value.values())
             elif isinstance(value, list):
                 values.extend(value)
-    assert names == set(expected["transitive_definitions"]) and len(names) == 62
+    repository_selection = {"RunRepositorySelection", "RepositorySourceRef", "RepositoryTargetRef"}
+    assert len(expected["transitive_definitions"]) == 62
+    assert repository_selection.isdisjoint(expected["transitive_definitions"])
+    assert names == set(expected["transitive_definitions"]) | repository_selection
+    # Review only the selected Run input amendment; the original contract is
+    # reconstructed without it and remains digest-bound, never refreshed.
+    run_create = json.loads(json.dumps(domain["$defs"]["RunCreate"]))
+
+    def digest(value):
+        return hashlib.sha256(
+            json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+
+    assert digest(run_create) == "425a7dd2a22add6f2f579b50c4794deb6867175198cb9474adfdb97005a1b2ae"
+    del run_create["properties"]["repositories"]
+    assert digest(run_create) == "0e97047dc601f3069f4b4fcafa18f7797e519c472c81728bef583246ef452fe6"
     for name in names:
         assert actual["$defs"][name] == domain["$defs"][name]
     old = expected["previous_runtime_definitions"]
@@ -127,6 +142,7 @@ def closure(copy, evidence):
         },
         {
             "UploadAdmissionCreate",
+            "ExtensionUploadReceipt",
             "UploadAdmission",
             "UploadComplete",
             "WorkspaceRevisionCreate",
@@ -231,6 +247,107 @@ def closure(copy, evidence):
     extensions += ({"WorkspaceMembership", "WorkspaceCapabilitySelection"},)
     assert '"$ref"' not in json.dumps(domain["$defs"]["CaseMessage"])
     extensions += ({"CaseMessage"},)
+    extensions += (
+        {
+            "RepositoryCheckout",
+            "RepositoryIntegration",
+            "RepositoryManifest",
+            "RepositoryManifestEntry",
+            "RepositoryResolveRequest",
+            "RepositoryResolveResponse",
+            "TaskAssignment",
+        },
+    )
+    extensions += (
+        {"AccessProjectLifecycleCommand"},
+        {"AccessRoleCreate", "AccessRoleUpdate"},
+        {"ProjectModelConfigurationCommand", "ProjectModelOperation"},
+        {"NativeResourceCommand", "AdminOperation", "SmtpConnectionTestReceipt"},
+        {"ConnectionCommand"},
+        {"WorkspaceLifecycleCommand", "WorkOperation"},
+        {"CaseControl", "CancellationReceipt"},
+    )
+
+    # Current tool setup, catalog observations and extension lifecycle have
+    # independently reviewed closures; generated keys cannot enlarge them.
+    def reviewed_closure(roots):
+        found = set(roots)
+        pending = list(roots)
+        while pending:
+            values = [domain["$defs"][pending.pop()]]
+            while values:
+                value = values.pop()
+                if isinstance(value, dict):
+                    ref = value.get("$ref")
+                    if ref is not None:
+                        assert ref.startswith("#/$defs/")
+                        name = ref.removeprefix("#/$defs/")
+                        if name not in found:
+                            found.add(name)
+                            pending.append(name)
+                    values.extend(value.values())
+                elif isinstance(value, list):
+                    values.extend(value)
+        return found
+
+    tool_definitions = {
+        "AgentToolInstallationReference",
+        "AgentToolSetupContext",
+        "AgentToolSetupRecord",
+        "AgentToolSetupWrite",
+    }
+    catalog_definitions = {
+        "ModelCatalogObservation",
+        "ModelConnectionOperation",
+        "ProjectModelCatalogCheck",
+    }
+    extension_definitions = {
+        "CapabilityMetadata",
+        "ExtensionAccess",
+        "ExtensionInstallRequest",
+        "ExtensionInstallation",
+        "ExtensionInstallationPage",
+        "ExtensionLifecycleCommand",
+        "ExtensionPackage",
+        "ExtensionQualificationEvidence",
+        "ExtensionRevisionCommand",
+        "ExtensionScopeView",
+        "ExtensionSource",
+        "FoundationInstallRequest",
+        "HookManifest",
+        "MCPServerDefinition",
+        "SkillDefinition",
+        "SkillFile",
+    }
+    assert reviewed_closure({"AgentToolSetupWrite", "AgentToolSetupRecord"}) == tool_definitions
+    assert (
+        reviewed_closure({"ProjectModelCatalogCheck", "ModelConnectionOperation"})
+        == catalog_definitions
+    )
+    assert (
+        reviewed_closure(
+            {
+                "ExtensionPackage",
+                "ExtensionInstallRequest",
+                "FoundationInstallRequest",
+                "ExtensionInstallation",
+                "ExtensionInstallationPage",
+                "ExtensionScopeView",
+                "ExtensionLifecycleCommand",
+                "ExtensionRevisionCommand",
+                "ExtensionQualificationEvidence",
+            }
+        )
+        == extension_definitions
+    )
+    assert domain["$defs"]["ExtensionQualificationEvidence"]["properties"][
+        "qualified_for_runtime"
+    ] == {"const": False}
+    extensions += (
+        tool_definitions,
+        {"ProjectModelCatalogCheck", "ModelCatalogObservation"},
+        extension_definitions,
+    )
     for extension in extensions:
         assert extension.isdisjoint(accepted)
         for name in extension:
@@ -291,6 +408,23 @@ const current = currentSource.members;
 // Accepted federation metadata, unavailable capability fields and workspace upload projection.
 // Bind both sides; never refresh the original baseline or ignore arbitrary drift.
 const approvedChanges = {
+  'components.schemas.CredentialConnection': [
+    'a3e69741cc87042c7ce989fccd6ea72952f960a9f0f05ab78c1ce3b6d70e7580',
+    'b34f500da14d807a05dd4390e284fa3c9c29071e04220c9afe103c03742956ab',
+  ],
+  'components.schemas.AccessAuditEvent': [
+    'ac0f3908f6d3f1896fb29b2d1fc440ff0b632f3463463a5a76169e3a23ca24e5',
+    '04a910de2c29c64a927aa8b2b424cb653ae2d8565c105bfe15c1055b314ea764',
+  ],
+  // Selected repository input and checkout joins; preserve the original members.
+  'components.schemas.RunCreate': [
+    'e3281f0bb7fa03108059cd597c226e503975a6ea1d4ad0c663fd3b78aa4a8378',
+    '7b87a56adb0622bff82ccb47320d81d4e6fe23acc6893cffd7aa0ac8fdbcf4bd',
+  ],
+  'components.schemas.RepositoryTaskResult': [
+    'fe27666e519d423905a6313978ef97e59c676a3157d62a41db1a2c34512e83b2',
+    '63264bac198e9b1ea715218624750896cc7436ae8bdcdcbb000679ec270cfc33',
+  ],
   // Case conversation permits a null Run; keep the original member bound.
   'components.schemas.ConversationMessage': [
     'e790decf0df6e4303ec1137fbb460103261d8c678c79592b56a929c2c2006c1a',
@@ -359,7 +493,7 @@ const approvedChanges = {
   ],
   'components.schemas.ModelConnectionOperation': [
     '8e44f998b4deb3a54cccce3b63f671190fcd676f3c8cfa331c2145fba1c8ef88',
-    'f02614f8c2ee68d354fc0f19295ca5d0fe436f483f35880f871f3e88154d9acc',
+    '905e6a2c106160197d81b17b6500bfdea72392430ddb3fff6c4aecc51f27dc79',
   ],
   'operations.credentials_project_model_connection': [
     'd0c3fdc5934538c9eadd84545a6ddbce57eded6b2f14b74c0524f7361c3d3bf2',
@@ -461,8 +595,47 @@ const approvedChanges = {
     '4cdca34923032434b5d6300d2bc7ab3a4cec2b03c707aa426e23cb065522278a',
     'e80516eef17eeb41f217cefdf604f9d42817f8aaa2de44d9ecf910ce6e11272f',
   ],
+  // Reviewed installation qualification and tenant foundation contracts.
+  "paths.\"/v1/tenants/{tenant_id}/foundation/{id}/test\"": ["c7b593429a5ff35c5b5878cec9c1a59da2f5feff46cf70f221a7a9a4e65358e3", "fd685b5607ca4d9860d7ce23c3855baed0a1d6930d546baecf601fe415e7e15b"],
+  "paths.\"/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}/test\"": ["05c9fd1756a6331c22e94572974c3670818b5c2666a03b35851649f147681666", "4f191594067c55c9bf3b38dfedc648bc80657ccf209c53285540ce62874d21a4"],
+  "components.schemas.ExtensionInstallation": ["55927abbc0cc26bd03aa8cdf791bcfaee8570355f6f176a6abdd3f5b75e590b4", "c6b8ccb57b24cb44db6ad1546a69695185f80d58b647f9c9276f3a336f6584d2"],
+  "components.schemas.ExtensionInstallationPage": ["b9468e7de50f9ab14bdc7ce59ee20f40c6093426c8a9680e6096c94fffdb8406", "fcf7c2e42783f511f9c02e0433a31dad202149bf9e352c02946f5fe871e90052"],
+  "components.schemas.FoundationInstallRequest": ["ee5df6af738bfb5a3de48693d2f0643055de176a93ca86c57bd9cdbd8660a0ca", "1e531f12b05912d4611a44e8d661a8d5baa3ce84c4a8138946a7de4e5cbe89ff"],
+  "components.schemas.ExtensionInstallRequest": ["7f25b23304ee7348a0b24d764cbd01fe108d0b5ef09d6c19deabc6452406348f", "affa05c3cb527f05d4807320d1b183ac773a108f994328dd4e703f810f731452"],
+  "operations.test_tenant_extension": ["7b2ee6074c70346a5abba2d2535171c97b99de158e8c01b7edc7381b17cf0f49", "66ca20af5fe6d037c5e04d6fc18f41abdb517a6d068af0ccf18a925469e57ba4"],
+  "operations.test_project_extension": ["37eb778fc9b9beb21dd788e82464467e5b462474c852327cdf1a01a3623ae1ee", "6994ff0b36beaff1992c0ae3970c37ba1378be6ac4bfaf452b0872c677b6ac46"],
 };
 const additions = [
+  "components.schemas.ExtensionPackage",
+  "components.schemas.ExtensionQualificationEvidence",
+  "components.schemas.ExtensionScopeView",
+  "components.schemas.HookManifest",
+  "components.schemas.ModelCatalogObservation",
+  "components.schemas.ProjectModelCatalogCheck",
+  "operations.check_project_model_catalog",
+  "operations.get_project_extension_qualification_evidence",
+  "operations.get_project_extension_scope",
+  "operations.get_project_model_catalog_operation",
+  "operations.get_tenant_extension_qualification_evidence",
+  "operations.get_tenant_extension_scope",
+  "paths.\"/v1/tenants/{tenant_id}/foundation/scope\"",
+  "paths.\"/v1/tenants/{tenant_id}/foundation/{id}/evidence/{evidence_id}\"",
+  "paths.\"/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/credentials/catalog-checks\"",
+  "paths.\"/v1/tenants/{tenant_id}/projects/{application_project_id}/model-connections/{id}/credentials/catalog-checks/{operation_key}\"",
+  "paths.\"/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/scope\"",
+  "paths.\"/v1/tenants/{tenant_id}/projects/{application_project_id}/tools/{id}/evidence/{evidence_id}\"",
+  'components.schemas.RepositoryCheckout',
+  'components.schemas.RepositoryIntegration',
+  'components.schemas.RepositoryManifest',
+  'components.schemas.RepositoryManifestEntry',
+  'components.schemas.RepositoryResolveRequest',
+  'components.schemas.RepositoryResolveResponse',
+  'components.schemas.RepositorySourceRef',
+  'components.schemas.RepositoryTargetRef',
+  'components.schemas.RunRepositorySelection',
+  'components.schemas.TaskAssignment',
+  'operations.resolve_repository',
+  'paths."/v1/tenants/{tenant_id}/projects/{application_project_id}/repositories/{repository_id}/resolve"',
   'components.schemas.PlatformFederationActivate',
   'components.schemas.SpecificationReadinessPreview',
   'components.schemas.SpecificationReadinessAssessmentCreate',
@@ -517,7 +690,7 @@ if (JSON.stringify(added) !== JSON.stringify(additions)) throw new Error('Unexpe
 if (sha256(current['components.schemas.PlatformFederationActivate']) !==
     '7df1ee046fd346ccc13ab029e811592e3b9d70446d251132a3a5c5cf7238e44d')
   throw new Error('Approved added member binding changed: components.schemas.PlatformFederationActivate');
-console.log(JSON.stringify({prior_members: 1218, unchanged: 1177, reviewed_changes: 41, additions: 34, preserved: true}));
+console.log(JSON.stringify({prior_members: 1218, unchanged: 1165, reviewed_changes: 53, additions: 64, preserved: true}));
 """
     command(
         [

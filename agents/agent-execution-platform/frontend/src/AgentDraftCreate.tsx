@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { AgentDraftSteps } from "./AgentDraftSteps";
 import type { SessionView } from "./lib/contracts";
 import {
   ContractMismatchError,
@@ -307,9 +308,7 @@ function DraftEditor({
             </section>
           ) : (
             <>
-              <p aria-label="New draft steps">
-                Purpose → Capabilities → Review
-              </p>
+              <AgentDraftSteps step={step} label="New draft steps" />
               <fieldset disabled={locked}>
                 <legend>
                   {step === "purpose"

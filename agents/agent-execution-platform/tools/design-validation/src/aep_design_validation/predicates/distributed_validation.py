@@ -27,6 +27,23 @@ def snapshot_errors(snapshot):
     """Evaluate explicit authority and conservation predicates on a synthetic snapshot."""
     errors = set()
     groups = snapshot["groups"]
+    repositories = snapshot["repository_selection_ids"]
+    if len(repositories) != len(set(repositories)):
+        errors.add("DUPLICATE_REPOSITORY")
+    if any(
+        snapshot["result_" + field] != snapshot["current_" + field]
+        for field in ("checkout", "attempt", "recovery")
+    ):
+        errors.add("CHECKOUT_FENCE")
+    if snapshot["result_manifest"] != snapshot["current_manifest"]:
+        errors.add("MANIFEST_FENCE")
+    if snapshot["repository_mode"] == "inspect" and snapshot["repository_changed"]:
+        errors.add("REPOSITORY_MODE")
+    if (
+        snapshot["expected_base"] != snapshot["observed_base"]
+        or not snapshot["repository_source_authorized"]
+    ):
+        errors.add("REPOSITORY_SOURCE")
     if any(len(group["tasks"]) > 100 for group in groups):
         errors.add("GROUP_LIMIT")
     tasks = [task for group in groups for task in group["tasks"]]

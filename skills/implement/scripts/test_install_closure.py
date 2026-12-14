@@ -45,7 +45,10 @@ class InstalledImplementTests(unittest.TestCase):
                           f"import runpy; from pathlib import Path; m=runpy.run_path({str(catalog / 'global-context-management/scripts/hook_runtime.py')!r}); print(m['plugin_runtime'](Path({str(catalog)!r}), 'codex'))")
             hooks = Path(runtime.stdout.strip())
             self.assertEqual((unrelated / "SKILL.md").read_text(), "preserved\n")
-            for relative in ("commit/scripts/implement_local.py", "implement/references/worktree-cleanup.md"):
+            for relative in ("commit/scripts/implement_local.py", "implement/references/worktree-cleanup.md",
+                             "implement/assets/hooks/implement_ready_queue.py",
+                             "implement/assets/hooks/implement_heartbeat_state.py",
+                             "implement/references/ready-queue.md"):
                 self.assertEqual((catalog / relative).read_bytes(), (CATALOG / relative).read_bytes())
             project = base / "project"
             project.mkdir()

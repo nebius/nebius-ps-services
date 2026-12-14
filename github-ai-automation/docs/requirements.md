@@ -650,7 +650,7 @@ hosted automation, with meaningful status and independently justified issue clos
 - AC-001: Plain review assesses, safely repairs and labels; full lifecycle effects
   require explicit user intent or enrolled policy. Labels never grant authority.
 - AC-002: Use under-review, testing, being-fixed, manual-merge, blocked,
-  needs-information, closed and merged as reconciled lifecycle statuses.
+  closed and merged as primary statuses when supported.
 - AC-003: Preserve early usefulness assessment and independent closure proof.
   Route live failures through causal diagnosis, owner repair and fresh trials;
   known defects, intervention and pending cleanup cannot be waived.
@@ -664,6 +664,21 @@ hosted automation, with meaningful status and independently justified issue clos
   later human reopening, scope changes and objections; verify every effect.
 - AC-007: Reconcile terminal labels, comments and issues through narrow completion
   records without restarting implementation, admitting backlog work or remerging.
+
+- AC-008: Establish intent from frozen PR, discussion, issue and accepted
+  project evidence. Research material decisions, preserve equivalent solutions
+  and review the entire diff, callers, recovery and cross-project behavior.
+- AC-009: Keep required changes, material questions and external blockers
+  distinct. Advice cannot block. Missing essential evidence or failed required
+  validation prevents readiness. Reassess changed revisions and decisions.
+- AC-010: Use one verified primary status plus applicable blocked reasons
+  needs-information and needs-changes. Preserve unrelated labels and edited
+  comments. Reuse one contributor summary separately from passing evidence.
+  Report absent labels and partial writes without administering the catalog.
+- AC-011: Package the current issue adviser and research specialists.
+  Require structured assessments under the existing isolated launcher and
+  reconcile outcomes consistently through immediate and deferred reporting.
+  Preserve disabled defaults, permissions and independent protected gates.
 
 #### Negative Criteria
 

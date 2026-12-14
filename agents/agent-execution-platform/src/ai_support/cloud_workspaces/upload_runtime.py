@@ -14,7 +14,6 @@ from starlette.responses import StreamingResponse
 
 from ai_support.cloud_workspaces.upload_commands import UploadCommands
 from ai_support.cloud_workspaces.upload_gc import UploadCollector
-from ai_support.cloud_workspaces.upload_spool import Spool
 from ai_support.cloud_workspaces.upload_store import UploadStore, validate_admission
 from ai_support.cloud_workspaces.upload_types import (
     IO_CHUNK_BYTES,
@@ -27,6 +26,7 @@ from ai_support.cloud_workspaces.upload_types import (
     WriteIntent,
 )
 from ai_support.domain import fail, identifier
+from ai_support.upload_spool import Spool
 
 
 class DownloadResponse(StreamingResponse):

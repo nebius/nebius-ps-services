@@ -217,10 +217,10 @@ def _local_shell_reason(
         return danger
     try:
         effects = local_shell_effect_projection(command)
-        tokens = local_shell_words(effects)
+        tokens, python_literals = local_shell_words(effects)
     except ValueError:
         return "Local workflow shell input must be unambiguous."
-    git_reads = {"status", "diff", "log", "show", "ls-files", "ls-tree", "rev-parse", "grep", "blame", "check-ignore", "help"}
+    git_reads = {"--version", "--exec-path", "status", "diff", "log", "show", "ls-files", "ls-tree", "rev-parse", "grep", "blame", "check-ignore", "help"}
     for index, token in enumerate(tokens):
         if Path(token).name == "git":
             tail = tokens[index + 1:]
@@ -233,8 +233,15 @@ def _local_shell_reason(
                     tail = tail[1:]
                 else:
                     break
-            if tail and tail[0] in {",", "(", ")", "]"}:
-                return "Ambiguous inline Git reference; use a direct literal inspection command."
+            if tail and (tail[0] in {",", "(", ")", "]"}
+                         or (index != 0 and re.fullmatch(
+                             r"python(?:[0-9]+(?:\.[0-9]+)*)?", Path(tokens[0]).name))):
+                return ("Ambiguous inline Git reference; use a direct literal inspection command. "
+                        "For executable discovery use /usr/bin/which git, then a separate "
+                        "git --exec-path query; capture each tool result.")
+            if tail and tail[0] == "--exec-path" and len(tail) > 1 and tail[1] not in {
+                    ";", "\n", "&&", "||", "|", "&"}:
+                return "Git --exec-path inspection takes no path assignment or subcommand."
             if tail and tail[0] not in git_reads:
                 if not primary_lead:
                     return "Local workflow Git mutations and publication belong to the runner."
@@ -263,15 +270,15 @@ def _local_shell_reason(
         return "Local workers must use scoped file tools for explicit mutations, not workflow owners or inline writers."
     targets = []
     for index, token in enumerate(tokens[:-1]):
-        if ">" in token and set(token) <= set("<>&"):
+        if index not in python_literals and ">" in token and set(token) <= set("<>&"):
             destination = tokens[index + 1]
             if "&" in token and destination.isdigit():
                 continue
             if destination != "/dev/null":
                 targets.append(destination)
     segments: list[list[str]] = [[]]
-    for token in tokens:
-        if token in {";", "&&", "||", "|", "\n"}:
+    for index, token in enumerate(tokens):
+        if index not in python_literals and token in {";", "&&", "||", "|", "\n"}:
             segments.append([])
         else:
             segments[-1].append(token)
@@ -380,7 +387,7 @@ def _local_review_shell_reason(context: LocalContext, command: str, cwd: Path) -
             arguments = arguments[2:]
         paths = arguments[1:] if arguments[:1] == ["--"] else arguments
         projection = (1, count, executable == "tail")
-    elif executable == "sed" or (executable == "/usr/bin/sed" and _heartbeat_literal_inspection(command, words)):
+    elif executable == "sed" or (executable == "/usr/bin/sed" and _heartbeat_literal_inspection(command, words, cwd)):
         if len(arguments) != 3 or arguments[0] != "-n":
             return denied
         match = re.fullmatch(r"([1-9][0-9]{0,5})(?:,([1-9][0-9]{0,5}))?p", arguments[1])
@@ -444,6 +451,65 @@ def _local_review_shell_reason(context: LocalContext, command: str, cwd: Path) -
     return None
 
 
+def _unresolvable_string_search_patterns(tree):
+    """Recognize bounded search positions; resolvable paths are always screened."""
+    import ast
+    nodes = list(ast.walk(tree))
+    stores, shadowed = {}, set()
+    for node in nodes:
+        if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            stores[node.id] = stores.get(node.id, 0) + 1
+        elif isinstance(node, ast.arg):
+            shadowed.add(node.arg)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            shadowed.add(node.name)
+        elif isinstance(node, (ast.Global, ast.Nonlocal)):
+            shadowed.update(node.names)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            shadowed.update(alias.asname or alias.name.split('.')[0] for alias in node.names)
+        elif isinstance(node, ast.ExceptHandler) and node.name:
+            shadowed.add(node.name)
+        elif isinstance(node, (ast.MatchAs, ast.MatchStar)) and node.name:
+            shadowed.add(node.name)
+        elif isinstance(node, ast.MatchMapping) and node.rest:
+            shadowed.add(node.rest)
+    strings = {
+        node.targets[0].id for node in tree.body
+        if isinstance(node, ast.Assign) and len(node.targets) == 1
+        and isinstance(node.targets[0], ast.Name)
+        and stores.get(node.targets[0].id) == 1 and node.targets[0].id not in shadowed
+        and isinstance(node.value, ast.Constant) and type(node.value.value) is str
+    }
+    namespace_access = {"eval", "exec", "globals", "locals", "vars", "getattr",
+                        "setattr", "__dict__", "__builtins__"}
+    if any((isinstance(node, ast.Name) and node.id in namespace_access)
+           or (isinstance(node, ast.Attribute) and node.attr in namespace_access)
+           or (isinstance(node, ast.ImportFrom)
+               and any(alias.name in namespace_access | {"*"} for alias in node.names))
+           for node in nodes):
+        strings.clear()
+    patterns = set()
+    for node in nodes:
+        if (not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute)
+                or len(node.args) != 1 or node.keywords):
+            continue
+        receiver, pattern = node.func.value, node.args[0]
+        if node.func.attr in {"startswith", "endswith"}:
+            values = pattern.elts if isinstance(pattern, ast.Tuple) else [pattern]
+            if values and all(isinstance(value, ast.Constant) and type(value.value) is str
+                              for value in values):
+                patterns.update(id(value) for value in values)
+            continue
+        if node.func.attr != "count":
+            continue
+        literal_receiver = isinstance(receiver, ast.Constant) and type(receiver.value) is str
+        named_receiver = isinstance(receiver, ast.Name) and receiver.id in strings
+        if ((literal_receiver or named_receiver) and isinstance(pattern, ast.Constant)
+                and type(pattern.value) is str):
+            patterns.add(id(pattern))
+    return patterns
+
+
 def _commit_record_write_reason(command, cwd):
     """Protect explicit shell targets; this is not an arbitrary-code sandbox."""
     from agent_runtime import agent_home
@@ -467,9 +533,20 @@ def _commit_record_write_reason(command, cwd):
                 tree = ast.parse(words[index + 1])
             except (SyntaxError, ValueError):
                 continue
-            paths.extend(resolve_path(node.value, cwd) for node in ast.walk(tree)
-                         if isinstance(node, ast.Constant) and isinstance(node.value, str)
-                         and node.value.startswith(("/", "~", "./", "../")))
+            patterns = _unresolvable_string_search_patterns(tree)
+            for node in ast.walk(tree):
+                if (not isinstance(node, ast.Constant) or not isinstance(node.value, str)
+                        or not node.value.startswith(("/", "~", "./", "../"))):
+                    continue
+                candidate = Path(node.value)
+                try:
+                    candidate = candidate.expanduser()
+                except RuntimeError:
+                    if id(node) in patterns:
+                        continue
+                    raise
+                # Receiver inference never exempts a resolvable protected path.
+                paths.append(resolve_path(candidate, cwd))
     protected = agent_home() / "commit-transactions"
     if any(path.is_relative_to(protected) or path.resolve().is_relative_to(protected) for path in paths):
         return "Commit control records are writable only by their canonical transaction owner."
@@ -572,7 +649,7 @@ def _implement_command_reason(payload, command, cwd):
         return "Implement transaction commands must be direct and unambiguous."
     if len(words) > 1 and words[1] == "-B":
         words = [words[0], *words[2:]]
-    actions = {"implement-" + name for name in ("begin", "allocate", "resume", "register", "merge", "prepare", "execute", "status", "close")}
+    actions = {"implement-" + name for name in ("begin", "allocate", "resume", "register", "merge", "prepare", "execute", "discover", "status", "close")}
     if (len(words) < 3 or re.fullmatch(r"python(?:[0-9]+(?:\.[0-9]+)*)?", Path(words[0]).name) is None
             or words[1] != str(expected) or words[2] not in actions or not expected.is_file()
             or expected.is_symlink() or not (expected.parent / "implement_local.py").is_file()):
@@ -595,20 +672,87 @@ def _implement_command_reason(payload, command, cwd):
     return None
 
 
-def _heartbeat_literal_inspection(command, words):
-    """Recognize a literal sed projection, without granting workflow access."""
-    if (len(words) != 4 or words[0] != "/usr/bin/sed" or words[1] != "-n"
-            or any(char in command for char in "$`;|&<>()\n\r\0")
-            or words[3].startswith("-") or any(char in words[3] for char in "*?[]{}")):
+def _heartbeat_literal_inspection(command, words, cwd=None):
+    """Exclude bounded literal reads from invocation checks, never scope checks.
+
+    Quoted search patterns are data. Shell composition, expansion, executable
+    options and PATH scripts are not inspections, even when they contain a
+    protected helper name.
+    """
+    if (not words or words[0] not in {"/bin/cat", "/usr/bin/sed", "/usr/bin/grep", "/usr/bin/shasum"}
+            or len(command.encode("utf-8")) > 8192):
         return False
-    match = re.fullmatch(r"([1-9][0-9]{0,5})(?:,([1-9][0-9]{0,5}))?p", words[2])
-    if match is None or not int(match[1]) <= int(match[2] or match[1]) < int(match[1]) + 200:
+    quote = None
+    escaped = False
+    for char in command:
+        if char in "\n\r\0":
+            return False
+        if escaped:
+            escaped = False
+            continue
+        if char == "\\" and quote != "'":
+            escaped = True
+        elif char == quote:
+            quote = None
+        elif char in "\"'" and quote is None:
+            quote = char
+        elif quote != "'" and char in "$`":
+            return False
+        elif quote is None and char in ";|&<>()*?[]{}~":
+            return False
+    if quote or escaped:
+        return False
+    name = Path(words[0]).name
+    arguments = list(words[1:])
+    if name == "sed":
+        if len(arguments) != 3 or arguments[0] != "-n":
+            return False
+        match = re.fullmatch(r"([1-9][0-9]{0,5})(?:,([1-9][0-9]{0,5}))?p", arguments[1])
+        if match is None or not int(match[1]) <= int(match[2] or match[1]) < int(match[1]) + 200:
+            return False
+        paths = arguments[2:]
+    elif name == "cat":
+        paths = arguments[1:] if arguments[:1] == ["--"] else arguments
+    elif name == "shasum":
+        if arguments[:3] != ["-a", "256", "--"]:
+            return False
+        paths = arguments[3:]
+    elif words[0] == "/usr/bin/grep":
+        flags = {"-n", "--line-number", "-F", "--fixed-strings", "-i", "--ignore-case",
+                 "-E", "--extended-regexp", "-w", "--word-regexp", "-x", "--line-regexp"}
+        while arguments and arguments[0].startswith("-"):
+            option = arguments.pop(0)
+            if option == "--":
+                break
+            if option not in flags:
+                return False
+        if len(arguments) < 2 or len(arguments[0]) > 1024:
+            return False
+        paths = arguments[1:]
+    else:
+        return False
+    if not 1 <= len(paths) <= 8 or any(path.startswith("-") for path in paths):
         return False
     try:
-        expected = Path("/usr/bin/sed").resolve(strict=True)
+        expected = Path(words[0]).resolve(strict=True)
         info = expected.stat()
-        return (stat.S_ISREG(info.st_mode) and info.st_uid == 0
-                and not info.st_mode & 0o022 and bool(info.st_mode & 0o111))
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid not in {0, os.getuid()}
+                or info.st_mode & 0o022 or not info.st_mode & 0o111):
+            return False
+        system = Path({"cat": "/bin/cat", "sed": "/usr/bin/sed", "grep": "/usr/bin/grep",
+                       "shasum": "/usr/bin/shasum"}[name]).resolve(strict=True)
+        if expected != system or info.st_uid != 0:
+            return False
+        total = 0
+        for spelling in paths:
+            path = Path(spelling)
+            if not path.is_absolute():
+                path = (cwd or Path.cwd()) / path
+            source = path.lstat()
+            if not stat.S_ISREG(source.st_mode) or source.st_size > 2 * 1024 * 1024:
+                return False
+            total += source.st_size
+        return total <= 8 * 1024 * 1024
     except (OSError, ValueError):
         return False
 
@@ -698,25 +842,43 @@ def _heartbeat_source_removal(payload, command, words, cwd):
         return False
 
 
+_HEARTBEAT_DIRECT_COMMAND = (
+    "Implement heartbeat requires one direct command without shell composition, "
+    "expansion, or redirection. Capture the tool result instead."
+)
+_HEARTBEAT_DATA_HINT = (
+    " Inline code mentioning the helper cannot be proven data-only. For source hashes, "
+    "use /usr/bin/shasum -a 256 -- <literal-path>; prepare data separately."
+)
+
+
 def _implement_heartbeat_reason(payload, command, cwd):
     """Admit only the installed primary-session heartbeat's closed CLI surface."""
     try:
         words = shlex.split(command)
     except ValueError:
-        return ("Implement heartbeat commands must be direct and unambiguous."
+        return (_HEARTBEAT_DIRECT_COMMAND
                 if "implement_dispatch_heartbeat" in command else None)
     if "implement_dispatch_heartbeat" not in command and not any("implement_dispatch_heartbeat" in word for word in words):
         return None
-    if _heartbeat_literal_inspection(command, words):
+    if _heartbeat_literal_inspection(command, words, cwd):
         return None
-    from agent_runtime import installed_skills_dir, agent_name, native_session_id
+    if words and Path(words[0]).name in {"rg", "grep", "sed", "cat", "shasum"}:
+        return ("Protected heartbeat source inspection requires a fixed system reader; "
+                "PATH commands and reader execution options are not admitted. Use "
+                "/usr/bin/grep -n -E '<pattern>' <literal-path>, "
+                "/usr/bin/sed -n '1,150p' <literal-path>, or "
+                "/usr/bin/shasum -a 256 -- <literal-path>; capture the tool result.")
+    from agent_runtime import installed_skills_dir, agent_name, native_session_id, agent_home
     if (agent_name() != "codex" or os.environ.get("SKILLS_AGENT", "codex") != "codex"
             or any(payload.get(key) for key in ("agent_id", "is_subagent", "subagent_id", "parent_thread_id", "parent_session_id"))
             or str(payload.get("agent_type") or "root").lower() not in {"root", "primary"}
             or str(payload.get("role") or "root").lower() not in {"root", "primary"}):
         return "Only the native Codex primary may invoke the direct Implement heartbeat."
     if any(char in command for char in (";", "|", "&", "\n", "`", "$", ">", "<")):
-        return "Implement heartbeat commands must be direct and unambiguous."
+        inline = bool(words and re.fullmatch(r"python(?:[0-9]+(?:\.[0-9]+)*)?", Path(words[0]).name)
+                      and any(word in {"-", "-c"} for word in words[1:5]))
+        return _HEARTBEAT_DIRECT_COMMAND + (_HEARTBEAT_DATA_HINT if inline else "")
     if _heartbeat_source_removal(payload, command, words, cwd):
         return None
     if len(words) > 1 and words[1] == "-B":
@@ -753,8 +915,10 @@ def _implement_heartbeat_reason(payload, command, cwd):
         return "Implement heartbeat interpreter could not be verified."
     required = {
         "status": set(),
+        "queue-status": set(),
+        "queue-apply": {"--generation", "--expected-revision", "--request-file"},
         "start": {"--expected-epoch", "--expected-generation"},
-        "review-ack": {"--generation", "--token", "--outcome"},
+        "review-ack": {"--generation", "--token", "--cycle-id"},
         "stop": {"--generation"},
     }
     if len(words) < 7 or words[2] != "--origin-root" or words[4] != "--session-id":
@@ -774,15 +938,17 @@ def _implement_heartbeat_reason(payload, command, cwd):
         options[name] = value
     if not needed.issubset(options):
         return "Implement heartbeat requires its exact identity and action selectors."
-    for name in ("--expected-epoch", "--expected-generation", "--generation", "--token"):
+    for name in ("--expected-epoch", "--expected-generation", "--generation", "--token", "--cycle-id"):
         if name in options and not (name.startswith("--expected-") and options[name] == "absent"):
             if re.fullmatch(r"[0-9a-f]{32}", options[name]) is None:
                 return "Implement heartbeat generation and token selectors are invalid."
-    if "--outcome" in options and options["--outcome"] not in {"dispatched", "none"}:
-        return "Implement heartbeat review outcome must be dispatched or none."
     interval = options.get("--interval-minutes")
     if interval is not None and (re.fullmatch(r"[1-9][0-9]?", interval) is None or int(interval) > 60):
         return "Implement heartbeat interval must be an integer from 1 through 60 minutes."
+    revision = options.get("--expected-revision")
+    if revision is not None and (re.fullmatch(r"0|[1-9][0-9]{0,18}", revision) is None
+                                 or int(revision) >= 2**63):
+        return "Implement queue revision must be a bounded nonnegative integer."
     session = options["--session-id"]
     if (re.fullmatch(r"[A-Za-z0-9._-]{1,80}", session) is None or session in {".", ".."}
             or session != payload.get("session_id") or (native_session_id() and session != native_session_id())):
@@ -803,8 +969,56 @@ def _implement_heartbeat_reason(payload, command, cwd):
                 or Path(state.resolve_root(str(cwd))).resolve() != origin
                 or Path(state.resolve_root(str(resolve_path(execution, cwd)))).resolve() != origin):
             return "Implement heartbeat origin must match the original native workspace."
+        if action == "queue-apply":
+            request = Path(options["--request-file"])
+            session_dir = state.state_file_for_payload(
+                str(origin), {"session_id": session}, agent_home("codex"),
+            ).parent
+            if (not request.is_absolute() or str(request) != options["--request-file"]
+                    or request.parent != session_dir
+                    or request.resolve(strict=True) != request
+                    or re.fullmatch(r"implement-queue-request-[0-9a-f]{32}\.json", request.name) is None):
+                return "Implement queue request must be a protected current-session file."
+            info = request.lstat()
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                    or info.st_nlink != 1 or info.st_mode & 0o077
+                    or not 0 < info.st_size <= 512 * 1024):
+                return "Implement queue request must be a bounded private regular file."
     except (OSError, ValueError, ImportError):
         return "Implement heartbeat origin could not be verified."
+    return None
+
+
+def _native_worktree_reason(payload, context, cwd, tool_input):
+    """Classify one native local creation; grant no ownership or project writes."""
+    from agent_runtime import agent_name, native_session_id
+    from lib.sdlc_state import run_git
+    session = payload.get("session_id")
+    if (context.role != "root" or not context.quiescent or agent_name() != "codex"
+            or os.environ.get("SKILLS_AGENT", "codex") != "codex"
+            or any(payload.get(key) for key in ("agent_id", "is_subagent", "subagent_id",
+                       "parent_thread_id", "parent_session_id"))
+            or str(payload.get("agent_type") or "root").lower() not in {"root", "primary"}
+            or str(payload.get("role") or "root").lower() not in {"root", "primary"}
+            or not isinstance(session, str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", session)
+            or session in {".", ".."} or (native_session_id() and native_session_id() != session)):
+        return "Native worktree creation requires the current quiescent Codex primary."
+    if (type(tool_input) is not dict or set(tool_input) != {"allowAsync", "ref"}
+            or tool_input["allowAsync"] is not True or not isinstance(tool_input["ref"], str)
+            or re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", tool_input["ref"]) is None):
+        return "Native worktree creation requires allowAsync true and one full local commit ID."
+    try:
+        root = context.project_root
+        if (cwd.resolve(strict=True) != cwd or root.resolve(strict=True) != root
+                or not cwd.is_relative_to(root)):
+            return "Native worktree creation must use the current local project checkout."
+        repository = run_git(cwd, ["rev-parse", "--show-toplevel"])
+        if not repository or repository != run_git(root, ["rev-parse", "--show-toplevel"]):
+            return "Native worktree creation requires a verified local repository."
+        if run_git(cwd, ["cat-file", "-t", tool_input["ref"]]) != "commit":
+            return "Native worktree creation requires an existing local commit object."
+    except (OSError, ValueError):
+        return "Native worktree creation could not verify its local repository."
     return None
 
 
@@ -883,6 +1097,9 @@ def _evaluate_local(payload: dict[str, Any], context: LocalContext, cwd: Path,
     elif tool_name.startswith("mcp__"):
         if secret_finding(command):
             return deny("Blocked: MCP arguments appear to contain a secret.")
+        if tool_name == "mcp__codex_tui__create_worktree":
+            reason = _native_worktree_reason(payload, context, cwd, tool_input)
+            return deny(reason) if reason else allow()
         lower = tool_name.lower()
         if any(word in lower for word in ("write", "create", "update", "delete", "remove", "move", "rename", "patch", "edit", "dispatch", "approve", "merge", "push")):
             paths = extract_mcp_paths(tool_input, cwd)

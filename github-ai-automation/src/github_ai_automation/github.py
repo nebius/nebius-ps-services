@@ -201,26 +201,15 @@ class GitHub:
     def mark_fork(self, candidate):
         if not candidate.fork:
             return
-        label = self.request("labels/source%3Afork", absent=True)
-        if not label:
-            self.request(
-                "labels",
-                method="POST",
-                body={
-                    "name": "source:fork",
-                    "color": "d4c5f9",
-                    "description": "Contribution from a fork repository",
-                },
-            )
-        labels = self.pages(f"issues/{candidate.pr_number}/labels")
-        if not any(row["name"] == "source:fork" for row in labels):
-            self.request(
-                f"issues/{candidate.pr_number}/labels",
-                method="POST",
-                body={"labels": ["source:fork"]},
-            )
+        if not self.request("labels/source%3Afork", absent=True):
+            raise Blocked("FORK_LABEL_MISSING")
+        path = f"issues/{candidate.pr_number}/labels"
+        if not any(row["name"] == "source:fork" for row in self.pages(path)):
+            self.request(path, method="POST", body={"labels": ["source:fork"]})
+            if not any(row["name"] == "source:fork" for row in self.pages(path)):
+                raise Blocked("FORK_LABEL_NOT_VERIFIED")
 
-    def comment(self, number: int, code: str, *, detail=""):
+    def comment(self, number: int, code: str, *, detail="", guard=lambda: None):
         # Never include raw provider errors, model output or cloud target metadata.
         if not re.fullmatch(r"[A-Z][A-Z0-9_]+", code):
             raise Blocked("INVALID_PUBLIC_RESULT")
@@ -240,20 +229,67 @@ class GitHub:
                 + policy
                 + "Required branch changes must be applied by its contributor.\n\n"
             )
-        body = f"<!-- github-ai-automation -->\n{origin}Automation result: **{code}**.\n{detail}"
-        comments = self.pages(f"issues/{number}/comments")
-        existing = [
-            c
-            for c in comments
-            if c["user"].get("id") == 41898282
-            and c["body"].startswith("<!-- github-ai-automation -->")
-        ]
+        marker = "<!-- github-ai-automation -->"
+        text = f"{origin}Automation result: **{code}**.\n{detail}"
+        checksum = hashlib.sha256(text.encode()).hexdigest()
+        body = f"{marker}\n<!-- summary-sha256:{checksum} -->\n{text}"
+        path = f"issues/{number}/comments"
+
+        def summaries():
+            return [
+                c
+                for c in self.pages(path)
+                if c["user"].get("id") == 41898282 and c["body"].startswith(marker)
+            ]
+
+        existing = summaries()
+        if len(existing) > 1:
+            raise Blocked("COMMENT_OWNERSHIP_AMBIGUOUS")
+        target, method = path, "POST"
         if existing:
-            posted = self.request(
-                f"issues/comments/{existing[-1]['id']}", method="PATCH", body={"body": body}
-            )
-        else:
-            posted = self.request(f"issues/{number}/comments", method="POST", body={"body": body})
+            target, method = f"issues/comments/{existing[0]['id']}", "PATCH"
+            current = self.request(target)
+            prior = current["body"]
+            if current["user"].get("id") != 41898282 or prior != existing[0]["body"]:
+                raise Blocked("COMMENT_CHANGED")
+            if prior == body:
+                guard()
+                if self.request(target) != current:
+                    raise Blocked("COMMENT_CHANGED")
+                return
+            parts = prior.split("\n", 2)
+            if len(parts) != 3 or parts[1] != (
+                "<!-- summary-sha256:" + hashlib.sha256(parts[2].encode()).hexdigest() + " -->"
+            ):
+                raise Blocked("COMMENT_EDITED_OR_UNVERIFIED")
+            # A visible marker or checksum alone cannot authenticate a human edit.
+            node = self.graphql(
+                """query SummaryEditor($id: ID!) {
+                  node(id: $id) { ... on IssueComment {
+                    body author { login } editor { login } lastEditedAt
+                  } }
+                }""",
+                {"id": current["node_id"]},
+            )["node"]
+            if (
+                not node
+                or node["body"] != prior
+                or not node["author"]
+                or (node["lastEditedAt"] and node["editor"] != node["author"])
+            ):
+                raise Blocked("COMMENT_EDITED_OR_UNVERIFIED")
+        guard()
+        if existing and self.request(target) != current:
+            raise Blocked("COMMENT_CHANGED")
+        try:
+            posted = self.request(target, method=method, body={"body": body})
+        except Blocked as exc:
+            if exc.code != "GITHUB_OUTCOME_UNKNOWN":
+                raise
+            observed = summaries()
+            if len(observed) != 1 or observed[0]["body"] != body:
+                raise
+            posted = observed[0]
         observed = self.request(f"issues/comments/{posted['id']}")
         if observed.get("body") != body or observed.get("user", {}).get("id") != 41898282:
             raise Blocked("COMMENT_NOT_VERIFIED")

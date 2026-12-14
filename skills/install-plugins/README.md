@@ -114,3 +114,44 @@ in a running agent session.
 See [public usage](SKILL.md#public-usage), [native lifecycle](references/native-lifecycle.md)
 and [migration](references/migration.md). Reports distinguish installed files,
 hook trust, MCP dependencies/authentication, reload and observed activation.
+
+The helper writes structured JSON to stdout and a concise operator summary to
+stderr, for example: "Package installed. Runtime activation remains unverified."
+Host-managed builtins are identified without claiming package changes or activation.
+Confirm application compatibility before reloading the host. Then verify the
+affected skills, MCP servers and hooks. A successful check only inspects installed files;
+it does not prove runtime readiness. Incomplete requested hook setup retains the
+installed package and returns nonzero.
+
+## Local application state
+
+For participating Codex plugins, use the same `$skills:install-plugins --local`
+command. The default action, unchanged reinstall and `--update` from a registered
+local checkout use the same checks. This is separate from hook trust and
+migration of copied skills. No MCP server, worker or sign-in is required.
+
+First approve the plugin and MCP identity once per Codex home. Only do this
+for application code you trust to run with your user privileges. Create an
+owner-only file (mode 0600) outside any checkout at
+`<codex-home>/plugins/install-plugins/applications/<plugin>@<marketplace>.json`.
+Substitute the approved names in this example.
+
+```json
+{"schema":1,"plugin":"sample@local-market","server":"sample"}
+```
+
+Each selected checkout must also have an exact
+`projects."<absolute-git-root>".trust_level = "trusted"` entry in the user
+`config.toml`. Parent trust, checkout files, remote packages and hook consent
+cannot grant this permission. The plugin must declare the matching server in
+`plugin-state.json` and supply the [fixed state protocol](references/native-lifecycle.md#application-state-protocol).
+Remove the approval file to revoke future runs. Review trusted checkout changes
+before installing. Approving a family covers future versions of its code.
+
+The installer reports skipped authorization, blocked preflight, current or
+absent state, a verified upgrade, or incomplete work. On failure follow the
+reported application guidance before retrying. A post-install failure retains
+the delivered package and exits nonzero. Never downgrade data to undo an
+installation. If state work was skipped, use the application's health check
+before restarting. A reload affects all plugins, including any with unresolved
+state. Verify activation separately after starting a fresh host.

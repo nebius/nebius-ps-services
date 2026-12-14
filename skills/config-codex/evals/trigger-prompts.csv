@@ -21,3 +21,5 @@ config-codex-research-not-setup,false,Research the recovery guarantees and limit
 config-codex-tavily-static-safety,true,Use $config-codex to audit the selected Tavily bridge executable paths and native wiring without changing credentials.
 config-codex-memory-policy,true,$config-codex Add only the 4 GiB warning and 2 GiB stop memory policy to my existing global instructions.
 config-codex-memory-near-miss,false,Explain my current memory usage without changing any Codex setup.
+planning-loop-positive,true,Configure the managed spawned-thread limit to 30 and verify it without rewriting other settings.
+planning-loop-negative,false,Explain spawned versus lead capacity without changing configuration.

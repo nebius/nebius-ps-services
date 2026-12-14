@@ -21,6 +21,8 @@ import unittest
 TEST_SCRIPTS = (
     "implement/scripts/test_implement_contract.py",
     "implement/scripts/test_checkpoint.py",
+    "implement/scripts/test_ready_queue.py",
+    "implement/scripts/test_orchestration_cycle.py",
 )
 
 
@@ -59,6 +61,7 @@ def contract(source: Path) -> tuple[str, str]:
         "$implement <implementation request>",
         "$implement continue [project-folder]",
         "$implement --continue [project-folder]",
+        "$implement --continue --takeover [project-folder]",
         "$implement --checkpoint [project-folder]",
         "$implement status [project-folder]",
         "$implement pause [project-folder]",

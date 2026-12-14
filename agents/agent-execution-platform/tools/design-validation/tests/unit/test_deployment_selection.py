@@ -65,13 +65,39 @@ def add_target(documents, value, server, *, enable=True):
     if enable:
         workload = server + "-mcp"
         value["plan"]["enabled_workload_ids"].append(workload)
-        value["plan"]["instances"].append(
-            next(row for row in template["plan"]["instances"] if row["unit_id"] == workload)
+        value["plan"]["steps"].append(
+            next(row for row in template["plan"]["steps"] if row["unit_id"] == workload)
         )
+        value["plan"]["releases"].append(
+            next(
+                row
+                for row in template["plan"]["releases"]
+                if row["release_instance_id"] == workload
+            )
+        )
+        value["selection"]["release_owners"][workload] = template["selection"]["release_owners"][
+            workload
+        ]
         units = {row["id"]: row for row in documents["catalog"]["units"]}
-        for instance in value["plan"]["instances"]:
+        for instance in value["plan"]["steps"]:
             if workload in units[instance["unit_id"]]["optional_needs"]:
                 instance["needs"].append(workload)
+                release = next(
+                    (
+                        row
+                        for row in value["plan"]["releases"]
+                        if row["release_instance_id"] == instance["release_instance_id"]
+                    ),
+                    None,
+                )
+                if release and release["profile"] != "central":
+                    dependency = dict(
+                        kind="postcondition",
+                        step_id=workload,
+                        postcondition_id=units[workload]["postconditions"][0],
+                    )
+                    if dependency not in release["delivery_needs"]:
+                        release["delivery_needs"].append(dependency)
     return integration, binding
 
 
@@ -174,3 +200,25 @@ def test_design_validation_uses_the_installed_complete_plan_owner_directly():
     assert design_predicates.graph_errors is plan_owner.graph_errors
     assert design_predicates.upgrade_errors is plan_owner.upgrade_errors
     assert design_predicates.resource_key is plan_owner.resource_key
+
+
+def test_upstream_recipe_cannot_claim_product_chart(documents):
+    catalog, packaging = copy.deepcopy(documents["catalog"]), copy.deepcopy(documents["packaging"])
+    unit = next(row for row in catalog["units"] if row["id"] == "core")
+    unit.update(kind="release", release_profile="upstream")
+    assert "DEP_CHART_OWNER" in design_predicates.catalog_errors(catalog, packaging)
+
+
+@pytest.mark.parametrize("case", ["unpaired", "unsupported", "duplicate"])
+def test_catalog_shared_placement_grants_are_closed(documents, case):
+    catalog = copy.deepcopy(documents["catalog"])
+    unit = next(row for row in catalog["units"] if row["id"] == "foundation")
+    if case == "unpaired":
+        unit["shared_namespace_refs"] = []
+    elif case == "unsupported":
+        unit["shared_resource_gvks"][0]["kind"] = "Secret"
+    else:
+        unit["shared_resource_gvks"].append(copy.deepcopy(unit["shared_resource_gvks"][0]))
+    assert "DEP_RESOURCE_SHARING" in design_predicates.catalog_errors(
+        catalog, documents["packaging"]
+    )

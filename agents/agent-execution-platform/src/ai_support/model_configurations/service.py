@@ -103,12 +103,14 @@ class ModelConfigurations:
         # Protect the mutable head, then read the precise immutable revision in
         # a fresh READ COMMITTED statement after any concurrent writer finishes.
         head = self.db.execute(
-            "SELECT revision FROM aep.model_connections "
+            "SELECT revision,state FROM aep.model_connections "
             "WHERE tenant_id=%s AND owner_key=%s AND connection_id=%s FOR SHARE",
             (self.tenant, self.project, settings["connection_id"]),
         ).fetchone()
         if head is None:
             fail(404)
+        if head[1] in ("disabled", "revoked"):
+            fail(409)
         previous = self.db.execute(
             "SELECT settings,credential_connection_id FROM aep.model_connection_revisions "
             "WHERE tenant_id=%s AND owner_key=%s AND connection_id=%s AND revision=%s",
@@ -127,7 +129,7 @@ class ModelConfigurations:
         self.require("project.models.manage")
         settings = value["settings"]
         revising = identity is not None
-        revision, active, previous_binding = 1, None, None
+        revision, active, generation, previous_binding = 1, None, None, None
         if identity is None:
             identity, environment = identifier(), value["environment_id"]
         else:
@@ -152,13 +154,15 @@ class ModelConfigurations:
         connection = self.connection(settings, environment)
         if revising:
             head = self.db.execute(
-                "SELECT revision,environment_id,active_revision FROM aep.project_model_configurations "
+                "SELECT revision,environment_id,active_revision,state,credential_generation FROM aep.project_model_configurations "
                 "WHERE tenant_id=%s AND application_project_id=%s AND configuration_id=%s FOR UPDATE",
                 (self.tenant, self.project, identity),
             ).fetchone()
             if head is None:
                 fail(404)
             if head[0] != value["expected_revision"] or head[1] != environment:
+                fail(409)
+            if head[3] in ("disabled", "revoked"):
                 fail(409)
             previous = self.db.execute(
                 "SELECT source_pins FROM aep.project_model_revisions "
@@ -169,7 +173,7 @@ class ModelConfigurations:
             if previous is None:
                 raise ValueError("Model configuration head has no owned revision")
             previous_binding = previous[0]["effective_binding_sha256"]
-            revision, environment, active = head[0] + 1, head[1], head[2]
+            revision, environment, active, generation = head[0] + 1, head[1], head[2], head[4]
         if not exact_integer(revision, 1):
             fail(409)
         pins = source_pins(
@@ -202,7 +206,7 @@ class ModelConfigurations:
                 settings,
                 digest,
                 active,
-                None,
+                generation,
                 "draft",
                 ["configuration_not_checked"],
             )
@@ -423,6 +427,10 @@ def install_routes(
     @app.post(base + "/{id}/probe", operation_id="probe_project_model_configuration")
     async def probe(request: Request, tenant_id: str, application_project_id: str, id: str):
         return await operation(request, tenant_id, application_project_id, id, "probe")
+
+    @app.post(base + "/{id}/disable", operation_id="disable_project_model_configuration")
+    async def disable(request: Request, tenant_id: str, application_project_id: str, id: str):
+        return await operation(request, tenant_id, application_project_id, id, "disable")
 
     @app.get(base + "/operations/{id}", operation_id="get_project_model_operation")
     def operation_status(request: Request, tenant_id: str, application_project_id: str, id: str):

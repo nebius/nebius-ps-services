@@ -196,6 +196,11 @@ class VerifyTests(unittest.TestCase):
     def test_each_public_action_and_native_policy_is_required(self):
         skill = self.source / "implement/SKILL.md"
         original = skill.read_text()
+        takeover = "$implement --continue --takeover [project-folder]\n"
+        for replacement in ("", takeover * 2, "$implement --takeover [project-folder]\n"):
+            skill.write_text(original.replace(takeover, replacement))
+            self.assertEqual(verifier.contract(skill.parent)[0], "FAIL")
+        skill.write_text(original)
         for action in ("continue", "status", "pause", "cancel"):
             command = f"$implement {action} [project-folder]\n"
             for replacement in ("", command * 2):
@@ -258,6 +263,47 @@ class VerifyTests(unittest.TestCase):
         (self.source / relative).unlink()
         self.assertNotEqual(self.run_cli().returncode, 0)
 
+    def test_queue_code_and_reference_are_required_for_isolated_checks(self):
+        for relative in (
+            "implement/assets/hooks/implement_ready_queue.py",
+            "implement/scripts/test_ready_queue.py",
+            "implement/references/ready-queue.md",
+        ):
+            with self.subTest(relative=relative):
+                self.assertIn(relative, CATALOG.SOURCE_FILES)
+                path = self.source / relative
+                original = path.read_bytes()
+                path.unlink()
+                try:
+                    self.assertNotEqual(self.run_cli().returncode, 0)
+                finally:
+                    path.write_bytes(original)
+
+    def test_queue_code_is_bound_in_installed_parity(self):
+        installed = self.copy_catalog(self.root / "installed")
+        path = installed / "implement/assets/hooks/implement_ready_queue.py"
+        path.write_bytes(path.read_bytes() + b"\n# changed installed queue\n")
+        result = self.run_cli("--installed-root", str(installed / "implement"))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        summary = json.loads(result.stdout)
+        self.assertEqual(next(row["status"] for row in summary["stages"]
+                              if row["name"] == "installed parity"), "FAIL")
+
+    def test_stale_heartbeat_state_fails_parity_without_loading_hooks(self):
+        installed = self.copy_catalog(self.root / "installed")
+        hook = installed / "implement/assets/hooks/implement_heartbeat_state.py"
+        hook.write_text("raise AssertionError('never execute installed hook code')\n")
+        self.assertNotEqual(
+            CATALOG.snapshot(installed)["files"],
+            CATALOG.snapshot(self.source)["files"],
+            "stale heartbeat state was invisible to source comparison",
+        )
+        result = self.run_cli("--installed-root", str(installed / "implement"))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        stages = {row["name"]: row["status"] for row in json.loads(result.stdout)["stages"]}
+        self.assertEqual(stages["installed parity"], "FAIL")
+        for script in verifier.TEST_SCRIPTS:
+            self.assertEqual(stages[script], "NOT_RUN")
 
 
 if __name__ == "__main__":

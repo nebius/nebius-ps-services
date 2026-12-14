@@ -8,11 +8,18 @@ agent initiates review or merging; existing completion schedules recover only
 previously authorized operations.
 
 Read [checkout completion](checkout-completion.md) before intake and outer return.
-For issue-plan handoffs also read the shared
+Apply the [description check](pr-description.md) before publishing each
+reviewed candidate, including private repairs. Carry any trusted readback of
+the generated region with the same task. Refresh the description after repair
+and terminal validation and verify the final title and body before handoff.
+Preserve author text and report its gaps privately.
+Only for an authorized issue-plan handoff, follow the shared
 [issue-resolution contract](../../worktree/references/issue-resolution.md).
-After final readiness and before return/merge, verify concise issue comments and
-render/read back the eligible native closing references. Any later head change
-requires removing stale owned references before push and fresh validation.
+After final readiness and before return or merge, verify the authorized
+comments and render only eligible closing references against the latest
+verified body. Recheck the entire composition. For a later head change,
+verify removal of stale owned references before push and validate again.
+An ordinary related link alone needs no issue comment, rendering or PR edit.
 Keep the handoff identity with the existing outer operation; no new coordinator
 or implicit implementation/publication authority is introduced.
 

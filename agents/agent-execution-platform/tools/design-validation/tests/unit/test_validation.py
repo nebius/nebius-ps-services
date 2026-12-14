@@ -40,7 +40,7 @@ def test_registered_fixture_inventory(original):
     actual = fixture_inventory(original)
     assert len(actual) == 27
     assert (
-        sum(len(rows["case_ids"]) for groups in actual.values() for rows in groups.values()) == 3486
+        sum(len(rows["case_ids"]) for groups in actual.values() for rows in groups.values()) == 3550
     )
     assert {
         "UploadAdmission-ready-artifact-valid",
@@ -66,13 +66,22 @@ def test_corrupt_local_pointer(snapshot):
         Validator(snapshot).structures()
 
 
-@pytest.mark.parametrize("mutation", ["missing-file", "missing-case", "unknown-family", "new-file"])
+@pytest.mark.parametrize(
+    "mutation",
+    ["missing-file", "missing-case", "missing-disconnected-case", "unknown-family", "new-file"],
+)
 def test_fixture_registry_fails_closed(snapshot, mutation):
     name = CONTRACTS + "fixtures/alignment.json"
     if mutation == "missing-file":
         del snapshot.json[name]
     elif mutation == "missing-case":
         snapshot.json[name]["fixtures"].pop()
+    elif mutation == "missing-disconnected-case":
+        rows = snapshot.json[CONTRACTS + "fixtures/domain.json"]["fixtures"]
+        selected = "CredentialConnection-disconnected-never-enrolled-nebius-federated-oidc-v1"
+        matches = [row for row in rows if row["name"] == selected]
+        assert len(matches) == 1
+        rows.remove(matches[0])
     elif mutation == "unknown-family":
         snapshot.json[name]["unexpected_cases"] = [{"name": "unknown", "expected_codes": []}]
     else:
@@ -150,6 +159,44 @@ def test_credential_read_lookup_keeps_ingestion_guard(snapshot, remove_ingestion
     validator = Validator(snapshot)
     validate_human_access(snapshot.load, validator.check, validator.domain)
     assert ("Human secret ingestion persistence" in validator.errors) == remove_ingestion_guard
+
+
+@pytest.mark.parametrize("mutation", [None, "secret-field", "wrong-idempotency", "wrong-body"])
+def test_catalog_metadata_command_keeps_secret_ingestion_checks(snapshot, mutation):
+    from aep_design_validation.predicates.human_access_validation import validate_human_access
+
+    path = (
+        "/v1/tenants/{tenant_id}/projects/{application_project_id}"
+        "/model-connections/{id}/credentials/catalog-checks"
+    )
+    if mutation == "secret-field":
+
+        def mutate(document):
+            document["$defs"]["ProjectModelCatalogCheck"]["properties"]["secret_value"] = {
+                "type": "string",
+                "writeOnly": True,
+            }
+
+        change(snapshot, "schemas/domain.schema.json", mutate)
+    elif mutation == "wrong-idempotency":
+        change(
+            snapshot,
+            "openapi.json",
+            lambda d: d["paths"][path]["post"].update(
+                {"x-idempotency": "CREDENTIAL-INGEST-METADATA-ONLY"}
+            ),
+        )
+    elif mutation == "wrong-body":
+        change(
+            snapshot,
+            "openapi.json",
+            lambda d: d["paths"][path]["post"]["requestBody"]["content"]["application/json"].update(
+                {"schema": {"type": "object"}}
+            ),
+        )
+    validator = Validator(snapshot)
+    validate_human_access(snapshot.load, validator.check, validator.domain)
+    assert bool(validator.errors) == (mutation is not None)
 
 
 def test_early_slot_and_ineligible_parent():

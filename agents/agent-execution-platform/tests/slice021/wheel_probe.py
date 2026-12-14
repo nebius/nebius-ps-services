@@ -30,7 +30,7 @@ from common import (
     stable,
 )
 
-CURRENT_SMOKE_SHA256 = "71bfd0328f031584872707ee6a78d08045a0f6f910dd7a8979527d2b43c7f59b"
+CURRENT_SMOKE_SHA256 = "dc25b20ee1b8bab4b219afcb22fe951676a6faf57bc06e90c98f62f56e85cb42"
 HISTORICAL_SMOKE_SHA256 = "3f7dd5fec65f4b4785088d2c3bb11781635cf2a7be562022eb748105fb0c76e1"
 SDK_SOURCE_MEMBERS = {"scripts/agent_runtime_proof.py", "src/_aep_build.py", "uv.lock"}
 
@@ -114,6 +114,7 @@ def current_archive_owner(copy):
         owner["RUNTIME_LOCK"],
         *RESOURCES,
         "data/schemas/model-credential-approvals.schema.json",
+        "data/schemas/model-catalog-approvals.schema.json",
     )
     return owner
 

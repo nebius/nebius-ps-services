@@ -50,6 +50,28 @@ Stopped primary contexts require proven quiescence before lead Git/phase routing
 SQLite is loaded only for an actual retained database read, never as a new-entry
 import prerequisite. An unreadable matched retained context still fails closed.
 
+The inline Python commit-record check screens every resolvable path literal,
+including string-search arguments, regardless of inferred receiver identity.
+Only unresolved home-like search data may be exempted from home expansion.
+For `count`, the receiver must be a string literal or a single top-level
+string-literal binding without known reassignment or shadowing. Known namespace
+and reflection references disable that named-receiver recognition.
+For `startswith` and `endswith`, one positional literal string or a nonempty
+tuple containing only literal strings identifies the search position, including
+inside a function or loop. Receiver identity grants no path exemption: absolute,
+relative and resolvable home paths remain screened, including every tuple member.
+Other argument shapes, actual unresolved path targets and shell home operands
+retain their existing checks. This permits Markdown fence parsing without
+converting search data such as `~~~` into a home-directory lookup.
+This narrow lexical recognition neither executes Python nor supplies a general
+code sandbox; all other scope, mutation and secret guards remain active.
+
+The local shell classifier treats `git --version` as read-only inspection in
+retained root and worker contexts, matching Git's documented
+[version-reporting option](https://git-scm.com/docs/git). Other commands in the
+same shell input retain their mutation, publication and destination checks;
+a version query grants no additional authority.
+
 For source searches mentioning private Implement command names, the invocation
 guard recognizes one fixed system grep form:
 `/usr/bin/grep -n -m 200 -E 'literal-pattern' -- '/absolute/source-file'`.
@@ -59,23 +81,64 @@ users. Single-quoted pattern and path are data. Extra options, shell composition
 wrappers and alternate executables retain the transaction guard. This recognition
 grants no task scope and skips no secret, dangerous-shell or retained-owner checks.
 
+The native Implement heartbeat's closed helper interface also admits private
+queue status and revision-checked queue requests. Requests must be bounded,
+owner-private regular files directly inside the current native session directory.
+The installed owner validates their typed contents and active generation. The
+policy hook preserves primary/session/origin binding and rejects wrappers,
+extra options and delegated callers. This guards the helper entry point; it
+does not intercept native agent launches or establish a global worker count.
+See the [queue contract](../../../implement/references/ready-queue.md).
+
 Credential screening recognizes generated tuple assignments only in complete
 native Add-file source, with matched simple targets and runtime expressions.
 It rejects text and byte literals anywhere inside those expressions, including
 call and lookup wrappers. Partial edits and pasted patch text receive no such
 exemption. Dotted references are checked iteratively without executing source.
+The same complete native Add context permits simple-name keyword references
+and literal-free call values for `password`, `secret` and `token`, including
+multiline enclosing calls and multiline argument lists. Only the exact ASCII
+name or dotted callable span is exempted, with UTF-8 byte offsets mapped to
+source columns. Text, byte and formatted-string literals anywhere inside a call
+value prevent that exemption; adjacent matches and provider-specific patterns
+are still screened. This does not resolve callable identity or authorize
+execution. Update hunks, comments,
+strings, pasted patches and non-patch tools cannot supply this source context.
+The bounded line-level expression exemption likewise requires a literal-free
+call or subscript, including any surrounding attribute access. Numeric runtime
+generation and lookups through bound references remain supported. Matched
+expressions containing quoted environment keys or selectors fail closed: the
+detector cannot distinguish those identifiers from embedded credentials without
+resolving caller intent. Bind the key or selector separately and reference its
+name, for example `os.environ.get(credential_key)`. No callable name grants an
+exemption. Formatted strings, including interpolation without constant text,
+and template strings on Python versions that parse them prevent both exemptions.
+The generic lexical matcher also screens short quoted values prefixed with
+`b`, `r`, `br` or `rb` in either case, including bare and partial input. A prefix
+must immediately precede the quote; unquoted identifiers retain their complete
+spelling. The existing twelve-character contiguous-value threshold and provider
+rules remain unchanged. This is not comprehensive literal evaluation or secret
+detection: it does not decode escapes or reconstruct multiline values.
 
 The local shell guard parses a bounded, fully quoted Python stdin heredoc before
 shell tokenization. Literal strings, including single-line and multiline triple
 quotes, retain their exact decoded value as one token; prose apostrophes are not
-shell quotes. Original source still reaches dangerous-command, worker inline-write
+shell quotes. Greater-than comparisons, right shifts and return annotations in
+the parsed Python body do not become shell redirection targets. Actual shell
+redirections after the delimiter retain destination checks. Original source still
+reaches dangerous-command, worker inline-write
 and secret checks. Literal executable arguments and commands after the delimiter
 remain subject to the existing publication and destination guards. Inline Git or
 publication cannot acquire the authority of a direct command. Unquoted or expanded
-headers, dynamic f/template strings, combined or byte literals, malformed Python,
+headers, dynamic f/template strings, combined or nonempty byte literals, malformed Python,
 ambiguous shell tails and inputs over 1 MiB fail closed. This is bounded lexical
 screening, not a sandbox or general Python effect analysis. The separate retained
-path projection preserves its existing behavior.
+path projection preserves its existing behavior. Empty byte literals remain inert
+data after validation. The lexer also returns the positions of decoded Python
+literals. Shell target and command-separator classification consults that
+provenance, so strings such as `'>'`, `'|'` and a newline remain data. All literal
+values remain visible to executable/publication screening; actual shell syntax
+after the delimiter retains its original effect guards.
 
 For literal file authoring, the local effect classifier also recognizes leading
 `cat > literal-path <<'DELIMITER'` blocks, including consecutive blocks and fully
@@ -230,3 +293,30 @@ python3 -B install-plugins/scripts/install_plugins.py --local --agent claude
 
 Existing unrelated registrations and operator settings remain preserved. Source
 validation and installed parity do not prove fresh native-session activation.
+
+### Native worktree creation
+
+The exact Codex native `mcp__codex_tui__create_worktree` operation is local
+isolation preparation, even though its arguments contain no destination path.
+The retained local-context classifier admits it only for the current native
+primary with a quiescent local context, exactly `allowAsync: true` and a full
+existing local commit ID. The caller checkout must remain within the verified
+project repository. Unknown fields, symbolic refs, non-commit objects, delegated
+callers, foreign sessions and lookalike MCP names remain denied. This grants no
+old workflow authority, ownership transfer or project-write scope; native host
+creation/status and the ordinary Implement ownership procedure still apply.
+
+### Literal inspection boundary
+
+The private heartbeat invocation guard recognizes bounded absolute `/bin/cat`,
+`/usr/bin/sed -n` line projections, `/usr/bin/grep` with closed read flags, and
+`/usr/bin/shasum -a 256 --` for literal source hashes.
+Quoted regex operators are data; shell composition, substitution, redirection,
+wrappers and bare executable spellings remain outside this exception. File-size
+and operand bounds apply. Inspection still traverses scope, secret, mutation,
+Git and ownership guards. Ripgrep configuration can enable preprocessors, so a
+name or executable magic alone never establishes an inert inspection.
+Inline code carrying the helper name still needs the closed supported grammar;
+the diagnostic points to separate data preparation and literal source hashing.
+Actual helper execution still requires its direct canonical command and tool
+result capture. Never wrap execution or hide its name to evade this boundary.

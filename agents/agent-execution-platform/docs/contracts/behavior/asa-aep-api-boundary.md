@@ -516,6 +516,30 @@ their own owner and are never cleared by this transition. Reopening requires an
 applied original create receipt as well as the existing seal, authority and
 recovery checks; rejected/expired initialization requires a new corrected Case.
 
+### Committed Case detail reads
+
+The existing `get_case` operation reads the latest committed generation-one
+projection from the M30/M33 application head. Join that head and its exact
+tenant/project/Case/generation/binding/version projection in one SQL snapshot.
+Absence of application progress or a zero-version head retains the admitted
+projection; a missing positive projection, ambiguous head or inconsistent
+canonical association refuses. Pending and negative message outcomes do not
+advance the business projection. Receipt, transition and Event consistency
+remains enforced by the existing deferred storage constraints.
+
+Preserve current `case.read`, content eligibility, original source narrowing and
+creator/shared-output-audience access before reading. Recheck source expiry
+before publication and session expiry at the transaction boundary. Issue the
+existing opaque event cursor for the actual reader, current authorization and
+selected projection; stored cursor bytes are historical data. An authorized
+snapshot does not authorize a later event read or any mutation.
+
+This reader writes no application state, does not publish conversation entries
+or stream Events, and neither authenticates a worker nor grants runtime or
+reopen authority. Native reader trials may supply explicitly declared committed
+application tuples through fixture-owner SQL. Those prerequisites cannot count
+as proof of product-owned application or complete S029/W-02 acceptance.
+
 ### Private Case worker authority
 
 The trusted Activity uses one fixed private handler in the existing backend for
@@ -706,8 +730,9 @@ Run, execute a task or operate on another command kind.
 ### Initial pending Case-worker deployment target
 
 Implement the continuing worker prerequisite as one normal process in
-`image:aep-backend` and one separate `aep-workers` Deployment chart. The existing
-foundation chart and C-21 one-shot agent coordinator retain their owners.
+`image:aep-backend` and one Deployment per active build in the central `aep`
+release. The combined product chart owns placement; C-21 one-shot agent
+coordination and retained installation custody remain separate.
 This increment stays pending: successful enrollment alone never starts polling,
 changes readiness or calls the Case application API.
 
@@ -722,7 +747,7 @@ grace and ten-second Pod termination grace. Certificate presence cannot change
 the readiness result. Polling, I-09 admission and current C10 application are
 subsequent explicit implementation obligations, not simulated success paths.
 
-The chart emits one Deployment and a dedicated ServiceAccount, with no RBAC,
+The chart emits each Deployment using an explicitly supplied dedicated ServiceAccount, with no RBAC,
 service-account token, Service, ingress, init-container or sidecar. Use one
 `case-worker` container, UID/GID 65532, read-only root filesystem, no privilege
 escalation, all capabilities dropped and RuntimeDefault seccomp. Omit fsGroup:
@@ -738,15 +763,13 @@ init-container. The existing approved public-issuer ConfigMap supplies only
 profile. Exact Linux/Kubernetes ownership, link count and mode remain runtime
 qualification obligations.
 
-Add a narrow `compile_worker_values` adapter beside the existing foundation
-adapter. Consume the existing closed deployment-plan instance, DeploymentProfile,
-raw ReleaseManifest, explicit environment and resource-profile ID, dedicated
-service-account name and public-issuer ConfigMap name. Require unit_id=workers,
-install mode, no site binding, a nonempty build ID and matching deployment,
-owner, cluster and control-namespace coordinates. Bind the explicit bounded
-environment ID as unqualified rendering intent; these inputs contain no existing
-authoritative environment ID to compare. Current authenticated enrollment later
-verifies environment scope.
+Use the closed `pending_worker_runtime` handoff with the shared
+`compile_product_values` producer. Supply explicit environment and resource-profile
+IDs, dedicated service-account name, public-issuer ConfigMap and image-pull
+references. The release/step/build contract binds deployment, owner, cluster,
+control namespace, immutable image and original manifest/configuration. Environment
+identity remains unqualified rendering intent until authenticated enrollment
+verifies scope. No separate worker chart adapter or release exists.
 
 Select exactly one existing ResourceWorkloadProfile with `workload_class=control`.
 Reuse the C-21 adapter's selected-profile check pattern: consumed quantities are
@@ -758,11 +781,11 @@ to the deployment compiler. Require matching configuration/manifest digests and
 the plan artifact's actual ID to match the unique first-party OCI artifact whose
 catalog_id is `image:aep-backend`, digest_kind is `oci_manifest`, and platform is
 exactly Linux/amd64. Render only its immutable digest-addressed image reference.
-Use the plan release name as Deployment name. Emit canonical values and bound
+Derive each Deployment name from its release and build placement identity. Emit canonical values and bound
 input digests with `qualified_for_runtime=false`. No sizing defaults, namespace
 creation, live discovery, public-trust issuance or runtime authority are supplied.
-Extend deployment wheel inventories explicitly; preserve the foundation chart's
-existing exact members and checks.
+Keep the combined chart inventory explicit in the deployment wheel; preserve
+predecessor evidence without reviving its retired adapters.
 
 The selected initial Linux/amd64 Python base is
 `docker.io/library/python:3.12.16-slim-trixie@sha256:4a68d3169325c47e1bafbb86425220f03fbdff6f079a419e8d39407183288217`.

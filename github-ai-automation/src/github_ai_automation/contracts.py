@@ -97,9 +97,34 @@ class Finding(Contract):
     _path = field_validator("path")(safe_path)
 
 
+AssessmentText = Annotated[str, Field(min_length=1, max_length=2000, pattern=r"\S")]
+
+
+class RequiredChange(Finding):
+    impact: AssessmentText
+    rationale: AssessmentText
+    validation: AssessmentText
+
+
+class EngineeringAssessment(Contract):
+    intent: AssessmentText
+    solution: AssessmentText
+    implementation: AssessmentText
+    research: Literal["direct_check", "supported", "unavailable"]
+    evidence: Annotated[list[AssessmentText], Field(min_length=1, max_length=20)]
+    clarification: AssessmentText | None
+    external_blocker: AssessmentText | None
+    recommendations: Annotated[list[AssessmentText], Field(max_length=10)]
+
+    @property
+    def needs_information(self):
+        return bool(self.clarification or self.research == "unavailable")
+
+
 class Review(Contract):
+    assessment: EngineeringAssessment
     verdict: Literal["pass", "changes_requested", "inconclusive"]
-    findings: list[Finding]
+    findings: list[RequiredChange]
     reviewed_paths: list[str]
     summary: Annotated[str, Field(min_length=1, max_length=4000)]
     compatibility: Literal["compatible", "breaking", "uncertain"]
@@ -113,8 +138,19 @@ class Review(Contract):
 
     @model_validator(mode="after")
     def consistent(self):
-        if self.verdict == "pass" and self.findings:
-            raise ValueError("PASS_WITH_FINDINGS")
+        assessment = self.assessment
+        if self.compatibility != "compatible" and not (assessment.clarification or self.findings):
+            raise ValueError("COMPATIBILITY_EVIDENCE_REQUIRED")
+        if self.compatibility == "uncertain" and not assessment.clarification:
+            raise ValueError("COMPATIBILITY_QUESTION_REQUIRED")
+        if assessment.needs_information or assessment.external_blocker:
+            required = "inconclusive"
+        elif self.findings:
+            required = "changes_requested"
+        else:
+            required = "pass"
+        if self.verdict != required:
+            raise ValueError("REVIEW_VERDICT_INCONSISTENT")
         return self
 
 

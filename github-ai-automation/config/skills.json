@@ -24,8 +24,11 @@
     "terraform",
     "helmchart",
     "design",
-    "review-github-issues",
-    "research"
+    "github-issues",
+    "research",
+    "system-design-rules",
+    "publish-image",
+    "publish-helm"
   ],
   "hooks": [],
   "requires": {
@@ -43,9 +46,21 @@
       "container",
       "terraform",
       "helmchart",
-      "review-github-issues",
+      "github-issues",
       "test-live-on-nebius",
-      "troubleshoot"
+      "troubleshoot",
+      "research",
+      "system-design-rules",
+      "apply-security",
+      "align",
+      "design",
+      "python-project",
+      "nebius",
+      "shell-scripting",
+      "linter",
+      "publish-release",
+      "publish-image",
+      "publish-helm"
     ],
     "troubleshoot": [
       "design"
@@ -58,7 +73,7 @@
     "design": [
       "research"
     ],
-    "review-github-issues": [
+    "github-issues": [
       "research",
       "design"
     ]

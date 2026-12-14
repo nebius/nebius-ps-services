@@ -292,6 +292,7 @@ def resolve_pending_case_authority(db, domain, settings, command, payload) -> Pe
     try:
         # Establish identity and canonical input binding before trusting times.
         current_authority = resolve_initiating_authority(db, domain, command, payload)
+        require_uncanceled_case(db, command)
         reference = InitiatingAuthority.from_mapping(payload["initiating_authority"])
         require(command["deadline"] == payload["expires_at"])
         deadlines = (
@@ -357,6 +358,28 @@ def resolve_pending_case_authority(db, domain, settings, command, payload) -> Pe
         if deadlines is not None:
             _pending_time(db, deadlines)
         raise CurrentAuthorityError("unavailable") from None
+
+
+def require_uncanceled_case(db, command):
+    """Observe cancellation under the caller's existing Case lock, without effects."""
+    row = db.execute(
+        "SELECT record FROM aep.case_fences WHERE tenant_id=%s AND application_project_id=%s AND case_id=%s",
+        (command["tenant_id"], command["application_project_id"], command["case_id"]),
+    ).fetchone()
+    require(row is not None)
+    fence = row[0]
+    require(fence["case_id"] == command["case_id"] and fence["generation"] == command["generation"])
+    if fence.get("cancel_requested") is True:
+        require(
+            fence.get("cancellation_generation") == 1
+            and fence.get("effect_admission_generation") == 1
+        )
+        raise CurrentAuthorityError("denied")
+    require(
+        fence.get("cancel_requested") is False
+        and fence.get("cancellation_generation") == 0
+        and fence.get("effect_admission_generation") == 0
+    )
 
 
 def resolve_initiating_authority(db, domain, command, payload) -> CurrentProjectAuthority:

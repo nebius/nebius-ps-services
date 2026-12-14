@@ -1173,7 +1173,19 @@
           "hook state mutation rejected",
           "distributed-policy-valid",
           "distributed-policy-extra",
-          "distributed-policy-exceeds-release"
+          "distributed-policy-exceeds-release",
+          "repository inspection selection",
+          "repository immutable manifest",
+          "repository checkout attempt",
+          "repository-free Run retained",
+          "repository selection on Run",
+          "empty repository selection rejected",
+          "repository inspection target rejected",
+          "repository proposal needs target",
+          "repository source expression rejected",
+          "repository unsafe revision rejected",
+          "repository object format mismatch",
+          "repository checkout path disclosure rejected"
         ]
       },
       "/snapshots": {
@@ -1201,7 +1213,15 @@
           "foreign Run result",
           "changed assignment",
           "tenant hook reorder",
-          "group overflow"
+          "group overflow",
+          "duplicate repository identity",
+          "foreign checkout result",
+          "stale checkout attempt",
+          "foreign repository manifest",
+          "stale repository recovery",
+          "inspect cannot integrate changes",
+          "moved repository source",
+          "revoked repository source"
         ]
       },
       "/graph_cases": {
@@ -1866,7 +1886,36 @@
           "Command-investigate-registration-required",
           "Command-service-control-origin",
           "Command-service-approval-forbidden",
-          "Command-investigate-real-case-required"
+          "Command-investigate-real-case-required",
+          "WorkloadIdentityAdapterProfile-valid",
+          "WorkloadIdentityAdapterProfile-extra-field-invalid",
+          "WorkloadIdentityConsumer-valid",
+          "WorkloadIdentityConsumer-extra-field-invalid",
+          "WorkloadIdentityAdapterQualification-valid",
+          "WorkloadIdentityAdapterQualification-extra-field-invalid",
+          "CredentialConnection-disconnected-never-enrolled-valid",
+          "CredentialConnection-disconnected-never-enrolled-reject-generation",
+          "CredentialConnection-disconnected-never-enrolled-reject-authorization_generation",
+          "CredentialConnection-disconnected-never-enrolled-reject-credential_generation",
+          "CredentialConnection-disconnected-never-enrolled-reject-credential_ref",
+          "CredentialConnection-disconnected-never-enrolled-reject-verified_subject",
+          "CredentialConnection-disconnected-never-enrolled-reject-verified_provider_tenant",
+          "CredentialConnection-disconnected-never-enrolled-reject-expires_at",
+          "CredentialConnection-disconnected-never-enrolled-reject-last_verified_at",
+          "CredentialConnection-disconnected-never-enrolled-reject-workload_identity_binding_id",
+          "CredentialConnection-disconnected-never-enrolled-reject-granted_scopes",
+          "CredentialConnection-disconnected-never-enrolled-reject-refresh_supported",
+          "CredentialConnection-disconnected-never-enrolled-reject-upstream_revocation",
+          "CredentialConnection-disconnected-never-enrolled-reject-blocking_codes",
+          "CredentialConnection-disconnected-never-enrolled-reject-tenant-owner",
+          "CredentialConnection-disconnected-never-enrolled-nebius-federated-oidc-v1",
+          "CredentialConnection-disconnected-never-enrolled-nebius-federated-oidc-v1-reject-binding",
+          "CredentialConnection-disconnected-never-enrolled-nebius-compute-metadata-v1",
+          "CredentialConnection-disconnected-never-enrolled-nebius-compute-metadata-v1-reject-binding",
+          "GlobalBudgetCapacityPolicy-valid",
+          "GlobalBudgetCapacityPolicy-missing-dimension-invalid",
+          "GlobalBudgetCapacityPolicy-negative-limit-invalid",
+          "GlobalBudgetCapacityPolicy-unknown-identity-invalid"
         ]
       },
       "/http_fixtures": {
@@ -2880,7 +2929,22 @@
           "release-tag-not-tag-ref",
           "host-manifest-desktop-forbidden",
           "BuildRecord-verified-without-result",
-          "BuildRecord-queued-without-result"
+          "BuildRecord-queued-without-result",
+          "repository-review-valid",
+          "repository-review-wrong-kind",
+          "repository-review-embedded-environment",
+          "repository-review-extra",
+          "repository-review-unsafe-revision",
+          "repository-review-artifact-kind",
+          "artifact-review-oci-image",
+          "artifact-review-oci-chart",
+          "artifact-review-helm-chart",
+          "artifact-review-release-asset",
+          "artifact-review-wrong-kind",
+          "artifact-review-embedded-environment",
+          "artifact-review-forged-evidence",
+          "artifact-review-unsafe-revision",
+          "artifact-review-missing-intent"
         ]
       },
       "/connection/cases": {

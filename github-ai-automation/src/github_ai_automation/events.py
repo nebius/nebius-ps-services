@@ -15,6 +15,7 @@ from . import requests
 from .contracts import Admission, Blocked, Candidate, CIResult, GateAssessment, Producer, digest
 from .controller import Heartbeat
 from .policy import CONTROL_PATHS, policy_digest, read_policy
+from .stages import public_text
 from .state import Unconfirmed, acquire, effect
 
 
@@ -152,7 +153,7 @@ def collect_ci(api, store, root: Path, run_id: int):
                 candidate,
                 request_id,
                 "CANDIDATE_CI_FAILED",
-                "Candidate CI failed or was cancelled. Fix the failing checks and submit a new manual request.",
+                "Candidate CI failed or was cancelled. Diagnose the cause before retrying.",
             )
             return
         results = reconcile_ci(api, store, lease, root, candidate, request_id)
@@ -268,22 +269,32 @@ def publish_patch(
 
 
 def report(api, store, lease, candidate, request_id, code, detail="", *, terminal=True):
-    requests.require_capability(store, candidate, request_id, "comment")
+    operation = requests.require_capability(store, candidate, request_id, "comment")
+    from .evaluation import REVIEW_CODES
+
+    if code in REVIEW_CODES and operation.get("evaluation_code") != code:
+        raise Blocked("REVIEW_OUTCOME_CHANGED")
+    summary = operation.get("review_feedback")
+    if summary:
+        detail = summary if code in REVIEW_CODES else public_text(detail)[:400] + "\n\n" + summary
     current, pr = api.candidate(candidate.pr_number)
     if current != candidate or pr["state"] != "open":
         raise Blocked("PR_SNAPSHOT_CHANGED")
     requests.require_capability(store, candidate, request_id, "label")
-    api.mark_fork(candidate)
-    from .stages import public_text
-
     pending = requests.unsettled(store, candidate)
     from .lifecycle import publish
 
-    publish(
+    def guard():
+        lease.assert_owned()
+        for capability in ("label", "comment"):
+            requests.require_capability(store, candidate, request_id, capability)
+
+    observation = publish(
         api,
         candidate,
         code,
-        guard=lease.assert_owned,
+        decisions_sha256=operation.get("review_decisions_sha256"),
+        guard=guard,
         detail=public_text(detail)
         or (
             "A submitted operation is awaiting confirmation. Recovery will reconcile its outcome "
@@ -298,8 +309,28 @@ def report(api, store, lease, candidate, request_id, code, detail="", *, termina
     if terminal and not pending:
         op, revision = store.read(candidate.key + "/operation")
         op["detail"] = public_text(detail)
+        op["label_observation"] = observation
         store.put(candidate.key + "/operation", op, revision)
         requests.finish(store, lease, candidate, request_id, code)
+
+
+def verify_execution(store, candidate, record, run_id, attempt):
+    """An older completed workflow cannot publish against a successor's decisions."""
+    from .execution import execution_key
+
+    if record.get("active_execution") != {"run_id": run_id, "attempt": attempt}:
+        raise Blocked("CONTINUATION_EXECUTION_CHANGED")
+    receipt, _ = store.read(execution_key(candidate.repository_id, run_id, attempt))
+    if not receipt or receipt["status"] != "accepted":
+        raise Blocked("EVALUATION_NOT_ACCEPTED")
+    frozen = receipt["input"]
+    if (
+        receipt["input_sha256"] != digest(frozen)
+        or frozen["candidate"] != candidate.model_dump()
+        or frozen["request_id"] != record["id"]
+        or frozen["review_context"]["decisions_sha256"] != record["review_decisions_sha256"]
+    ):
+        raise Blocked("CONTINUATION_EVIDENCE_CHANGED")
 
 
 def continue_run(api, store, root: Path, run_id: int):
@@ -321,6 +352,10 @@ def continue_run(api, store, root: Path, run_id: int):
     with Heartbeat(lease):
         try:
             record = requests.active(store, candidate, request_id, operation=result["operation"])
+            from .review_context import refresh
+
+            verify_execution(store, candidate, record, run_id, run["run_attempt"])
+            refresh(api, candidate, pr, record.get("review_decisions_sha256"))
             if code == "CLOSURE_PREPARED":
                 from .closure import close
                 from .live import require_cleanup

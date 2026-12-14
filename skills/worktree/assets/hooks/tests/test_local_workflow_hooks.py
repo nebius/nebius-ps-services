@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import closing
+from dataclasses import replace
 
 import builtins
 import hashlib
@@ -688,6 +689,51 @@ class LocalHookTests(unittest.TestCase):
                 )))
         self.assertEqual(self.store.path.read_bytes(), before)
 
+    def native_worktree_fixture(self):
+        self.complete_root()
+        def git(*arguments):
+            return subprocess.check_output(
+                ["git", "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
+                 "-c", "user.name=Fixture", "-c", "user.email=fixture@example.com", *arguments],
+                cwd=self.project, text=True, stderr=subprocess.DEVNULL).strip()
+        git("init", "-q")
+        git("commit", "--allow-empty", "-qm", "fixture")
+        payload = self.payload("mcp__codex_tui__create_worktree", cwd=self.project,
+                               values={"allowAsync": True, "ref": git("rev-parse", "HEAD")})
+        payload.update(session_id="fixture-native", agent_type="root")
+        return payload, git
+
+    def test_native_worktree_creation_is_local_primary_preparation(self):
+        payload, git = self.native_worktree_fixture()
+        before = (git("worktree", "list", "--porcelain"), self.store.path.read_bytes())
+        self.assertEqual(PRE.evaluate(payload), {})
+        self.assertEqual((git("worktree", "list", "--porcelain"), self.store.path.read_bytes()), before)
+
+    def test_native_worktree_creation_preserves_closed_identity_and_ref_boundary(self):
+        payload, git = self.native_worktree_fixture()
+        for changes in ({"session_id": "foreign"}, {"session_id": None},
+                        {"agent_id": "worker"}, {"is_subagent": True},
+                        {"parent_thread_id": "parent"}, {"agent_type": "worker"}):
+            with self.subTest(changes=changes):
+                self.denied(PRE.evaluate({**payload, **changes}))
+        for values in ({"allowAsync": True}, {"allowAsync": 1, "ref": payload["tool_input"]["ref"]},
+                       {"allowAsync": True, "ref": "HEAD"}, {"allowAsync": True, "ref": "f" * 40},
+                       {"allowAsync": True, "ref": git("rev-parse", "HEAD^{tree}")},
+                       {**payload["tool_input"], "path": str(self.project / "outside")},
+                       {**payload["tool_input"], "force": True}):
+            with self.subTest(values=values):
+                self.denied(PRE.evaluate({**payload, "tool_input": values}))
+        for name in ("mcp__other__create_worktree", "mcp__codex_tui__create_worktree_extra",
+                     "mcp__github__create_worktree", "mcp__codex_tui__create_thread"):
+            self.denied(PRE.evaluate({**payload, "tool_name": name}))
+        with mock.patch.dict(os.environ, {"SKILLS_AGENT": "claude"}):
+            self.denied(PRE.evaluate(payload))
+        context = CONTEXT.lookup(self.project)
+        with mock.patch.object(PRE, "local_context", return_value=replace(context, quiescent=False)):
+            self.denied(PRE.evaluate(payload))
+        with mock.patch.object(PRE, "local_context", return_value=replace(context, role="worker")):
+            self.denied(PRE.evaluate(payload))
+
     def test_paused_root_requires_no_pending_or_unknown_operations(self):
         self.store.set_run_state("run", "paused")
         payload = self.payload("Bash", cwd=self.project, values={"command": "git add -A"})
@@ -718,6 +764,12 @@ class LocalHookTests(unittest.TestCase):
         payload.update(session_id="fixture-native", agent_type="root")
         with mock.patch.object(sys.modules["agent_runtime"], "installed_skills_dir", return_value=catalog):
             self.assertEqual(PRE.evaluate(payload), {})
+            discovery = command.replace("implement-status", "implement-discover").replace(
+                "--task fixture.json", "--project-scope task --include-foreign")
+            discovery_payload = {**payload, "tool_input": {"command": discovery}}
+            self.assertEqual(PRE.evaluate(discovery_payload), {})
+            for changes in ({"agent_type": "worker"}, {"is_subagent": True}, {"session_id": "other"}):
+                self.denied(PRE.evaluate({**discovery_payload, **changes}))
             with mock.patch.dict(os.environ):
                 os.environ.pop("CODEX_THREAD_ID", None)
                 self.assertEqual(PRE.evaluate(payload), {})
@@ -767,15 +819,30 @@ class LocalHookTests(unittest.TestCase):
         payload.update(session_id="fixture-native", agent_type="root")
         return helper, payload
 
+    def queue_request_fixture(self):
+        checkpoint = self.checkpoint_fixture()
+        for directory in (checkpoint.parent, *checkpoint.parent.parents):
+            if directory == self.home:
+                break
+            directory.chmod(0o700)
+        request = checkpoint.with_name("implement-queue-request-" + "c" * 32 + ".json")
+        request.write_text("{}")
+        request.chmod(0o600)
+        return request
+
     def test_heartbeat_closed_actions_and_primary_native_identity(self):
         self.complete_root()
         generation, token = "a" * 32, "b" * 32
+        request = self.queue_request_fixture()
         actions = (
             ("status",),
+            ("queue-status",),
+            ("queue-apply", "--generation", generation, "--expected-revision", "0",
+             "--request-file", str(request)),
             ("start", "--expected-epoch", "absent", "--expected-generation", "absent"),
             ("start", "--expected-epoch", generation, "--expected-generation", token, "--interval-minutes", "60"),
-            ("review-ack", "--generation", generation, "--token", token, "--outcome", "dispatched"),
-            ("review-ack", "--generation", generation, "--token", token, "--outcome", "none"),
+            ("review-ack", "--generation", generation, "--token", token, "--cycle-id", "e" * 32),
+            ("review-ack", "--generation", generation, "--token", token, "--cycle-id", "e" * 32),
             ("stop", "--generation", generation),
         )
         for action in actions:
@@ -798,6 +865,92 @@ class LocalHookTests(unittest.TestCase):
                     os.environ.pop("CODEX_THREAD_ID", None)
                     os.environ["SKILLS_AGENT"] = "claude"
                     self.denied(PRE.evaluate(payload))
+
+    def test_queue_request_custody_and_revision_are_checked_before_execution(self):
+        self.complete_root()
+        request = self.queue_request_fixture()
+
+        def payload(path=request, revision="0", generation="a" * 32):
+            return self.heartbeat_fixture(
+                "queue-apply", "--generation", generation,
+                "--expected-revision", revision, "--request-file", str(path),
+            )[1]
+
+        self.assertEqual(PRE.evaluate(payload()), {})
+        self.assertEqual(PRE.evaluate(payload(revision=str(2**63 - 1))), {})
+        for revision in ("-1", "01", "+1", "1.0", "true", str(2**63)):
+            with self.subTest(revision=revision):
+                self.denied(PRE.evaluate(payload(revision=revision)))
+        for generation in ("absent", "A" * 32, "short"):
+            with self.subTest(generation=generation):
+                self.denied(PRE.evaluate(payload(generation=generation)))
+        for target in (
+            request.with_name("request.json"),
+            request.with_name("implement-queue-request-" + "A" * 32 + ".json"),
+            request.parent / "nested" / request.name,
+            self.root / request.name,
+        ):
+            with self.subTest(path=target):
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("{}")
+                target.chmod(0o600)
+                self.denied(PRE.evaluate(payload(path=target)))
+        self.denied(PRE.evaluate(payload(path=request.parent / ".." / request.parent.name / request.name)))
+
+        original = request.read_bytes()
+        for kind in ("public", "symlink", "hardlink", "directory", "oversized"):
+            with self.subTest(kind=kind):
+                request.unlink()
+                if kind in {"symlink", "hardlink"}:
+                    target = self.root / ("queue-target-" + kind)
+                    target.write_bytes(original)
+                    target.chmod(0o600)
+                    if kind == "symlink":
+                        request.symlink_to(target)
+                    else:
+                        os.link(target, request)
+                elif kind == "directory":
+                    request.mkdir(mode=0o700)
+                else:
+                    request.write_bytes(b"x" * (512 * 1024 + 1) if kind == "oversized" else original)
+                    request.chmod(0o644 if kind == "public" else 0o600)
+                self.denied(PRE.evaluate(payload()))
+                if kind == "directory":
+                    request.rmdir()
+                else:
+                    request.unlink()
+                request.write_bytes(original)
+                request.chmod(0o600)
+
+        valid = payload()
+        command = valid["tool_input"]["command"]
+        for addition in (" --request-file " + str(request), " --expected-revision 0",
+                         " --generation " + "a" * 32, " --token " + "d" * 32):
+            self.denied(PRE.evaluate({**valid, "tool_input": {"command": command + addition}}))
+        _, status = self.heartbeat_fixture("queue-status", "--expected-revision", "0")
+        self.denied(PRE.evaluate(status))
+
+    def test_heartbeat_output_capture_requires_direct_tool_result(self):
+        self.complete_root()
+        request = self.queue_request_fixture()
+        _, payload = self.heartbeat_fixture(
+            "queue-apply", "--generation", "a" * 32,
+            "--expected-revision", "0", "--request-file", str(request),
+        )
+        command = payload["tool_input"]["command"]
+        self.assertEqual(PRE.evaluate({**payload, "tool_input": {
+            "command": command, "max_output_tokens": 500,
+        }}), {})
+        reason = ("Implement heartbeat requires one direct command without shell composition, "
+                  "expansion, or redirection. Capture the tool result instead.")
+        for suffix in (" > result.json", " >> result.json", " 2> error.log", " 2>&1",
+                       " < input.json", " | cat", " ; echo done", " && echo done",
+                       " $(echo ignored)", " `echo ignored`"):
+            with self.subTest(suffix=suffix):
+                decision = PRE.evaluate({**payload, "tool_input": {"command": command + suffix}})
+                self.denied(decision)
+                self.assertEqual(decision["hookSpecificOutput"]["permissionDecisionReason"], reason)
+        self.assertEqual(request.read_text(), "{}")
 
     def test_heartbeat_rejects_wrappers_paths_fake_hook_mode_and_extra_options(self):
         self.complete_root()
@@ -910,9 +1063,70 @@ class LocalHookTests(unittest.TestCase):
         payload = self.payload("Bash", cwd=self.task, values={"command": f"/usr/bin/sed -n '1,150p' {source}"})
         payload.update(agent_id="native-reviewer", agent_type="reviewer")
         self.assertEqual(PRE.evaluate(payload), {})
+        relative = "/usr/bin/sed -n '1,150p' src/implement_dispatch_heartbeat.py"
+        self.assertEqual(PRE.evaluate({**payload, "tool_input": {"command": relative}}), {})
         foreign = self.project / "implement_dispatch_heartbeat.py"
         foreign.write_text("# outside candidate\n")
         self.denied(PRE.evaluate({**payload, "tool_input": {"command": f"/usr/bin/sed -n '1,150p' {foreign}"}}))
+
+    def test_literal_heartbeat_search_is_data_but_execution_stays_guarded(self):
+        self.complete_root()
+        source = self.project / "implement_dispatch_heartbeat.py"
+        source.write_text("# source fixture\n")
+        commands = (
+            f"/usr/bin/shasum -a 256 -- {source}",
+            f"/usr/bin/grep -n -E '^class |^def |cycle|acknowledge|planning|receipt|report' {source}",
+            f"/usr/bin/grep -n 'implement_dispatch_heartbeat' {source}",
+            f"/bin/cat {source}",
+            f"/usr/bin/sed -n '1,150p' {source}",
+        )
+        for command in commands:
+            payload = self.payload("Bash", cwd=self.project, values={"command": command})
+            payload.update(session_id="fixture-native", agent_type="root")
+            for worker in ({}, {"agent_id": "native-reader", "agent_type": "repo_mapper"}):
+                with self.subTest(command=command, worker=worker):
+                    self.assertEqual(PRE.evaluate({**payload, **worker}), {})
+            for unsafe in (command + " ; true", command + " > output", command + " | cat",
+                           f"rg --pre=python3 pattern {source}", f"python3 {source}",
+                           f"rg -n \"$(touch output)\" {source}"):
+                with self.subTest(unsafe=unsafe):
+                    self.denied(PRE.evaluate({**payload, "tool_input": {"command": unsafe}}))
+
+    def test_literal_heartbeat_inspection_is_bounded(self):
+        self.complete_root()
+        source = self.project / "implement_dispatch_heartbeat.py"
+        source.write_bytes(b"x" * (2 * 1024 * 1024 + 1))
+        command = f"/bin/cat {source}"
+        payload = self.payload("Bash", cwd=self.project, values={"command": command})
+        payload.update(session_id="fixture-native", agent_type="root")
+        self.denied(PRE.evaluate(payload))
+
+    def test_unsupported_heartbeat_reader_explains_fixed_inspection_route(self):
+        self.complete_root()
+        source = self.project / "implement_dispatch_heartbeat.py"
+        source.write_text("# inert source\n")
+        for reader in ("rg -n", "grep -n", "cat"):
+            command = f"{reader} 'status|queue' {source}"
+            for identity in ({}, {"agent_id": "reader", "agent_type": "worker"}):
+                with self.subTest(reader=reader, identity=identity):
+                    result = PRE.evaluate({**self.payload("Bash", cwd=self.project,
+                        values={"command": command}), **identity})
+                    self.denied(result)
+                    self.assertIn("/usr/bin/grep", result["hookSpecificOutput"]["permissionDecisionReason"])
+                    self.assertIn("PATH", result["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_heartbeat_hashing_is_closed_and_inline_code_remains_unproven(self):
+        self.complete_root()
+        source = self.project / "implement_dispatch_heartbeat.py"
+        source.write_text("# inert source\n")
+        for command in (f"/usr/bin/shasum -a 1 -- {source}",
+                        f"/usr/bin/shasum --check {source}",
+                        f"/usr/bin/shasum -a 256 -- {source} > manifest",
+                        f"python3 -c 'print(\"{source}\")'",
+                        f"python3 -c 'exec(open(\"{source}\").read())'"):
+            payload = self.payload("Bash", cwd=self.project, values={"command": command})
+            payload.update(session_id="fixture-native", agent_type="root")
+            self.denied(PRE.evaluate(payload))
 
     def heartbeat_source_cleanup_fixture(self):
         """Real disposable Git topology; tests classify rm but never execute it."""
@@ -1125,7 +1339,7 @@ PY
             ("stop", "--generation", "absent"),
             ("stop", "--generation", "A" * 32),
             ("review-ack", "--generation", generation, "--token", token, "--outcome", "skipped"),
-            ("review-ack", "--generation", generation, "--token", "short", "--outcome", "none"),
+            ("review-ack", "--generation", generation, "--token", "short", "--cycle-id", "e" * 32),
         )
         for options in invalid:
             with self.subTest(options=options):
@@ -1218,7 +1432,7 @@ PY
         # Classification only: this unsupported writer is never executed.
         cases = (
             ("commit_transaction.py implement-status", "Implement transaction commands must be direct and unambiguous."),
-            ("implement_dispatch_heartbeat.py status", "Implement heartbeat commands must be direct and unambiguous."),
+            ("implement_dispatch_heartbeat.py status", "Implement heartbeat requires one direct command without shell composition, expansion, or redirection. Capture the tool result instead. Inline code mentioning the helper cannot be proven data-only. For source hashes, use /usr/bin/shasum -a 256 -- <literal-path>; prepare data separately."),
         )
         for literal, reason in cases:
             body = (
@@ -1790,6 +2004,68 @@ PY
                 self.payload("mcp__github__create_pull_request", values={"title": "x"})
             )
         )
+
+    def test_git_version_inspection_is_readonly_without_mutation_authority(self):
+        for cwd in (self.task, self.project):
+            for command in (
+                "git --version",
+                "git --no-pager --version",
+                f"git --no-optional-locks -C {self.task} --version",
+            ):
+                with self.subTest(cwd=cwd, command=command):
+                    self.assertEqual(
+                        PRE.evaluate(self.payload("Bash", cwd=cwd, values={"command": command})),
+                        {},
+                    )
+            for command in (
+                "git --version; git commit -am change",
+                "git --version && git push origin HEAD",
+                "git --version; gh pr create",
+                f"git --version; touch {self.state}/state.sqlite",
+            ):
+                with self.subTest(cwd=cwd, command=command):
+                    self.denied(
+                        PRE.evaluate(self.payload("Bash", cwd=cwd, values={"command": command}))
+                    )
+            # Root writes outside protected state are already permitted; worker
+            # writes remain confined. Version inspection must preserve both.
+            outside = PRE.evaluate(self.payload(
+                "Bash", cwd=cwd, values={"command": "git --version; touch ../outside.txt"}
+            ))
+            self.assertEqual(outside, PRE.evaluate(self.payload(
+                "Bash", cwd=cwd, values={"command": "git status; touch ../outside.txt"}
+            )))
+            if cwd == self.task:
+                self.denied(outside)
+            else:
+                self.assertEqual(outside, {})
+
+    def test_git_exec_path_query_is_readonly_but_not_a_command_prefix(self):
+        for cwd in (self.task, self.project):
+            for command in ("git --exec-path", "git --no-pager --exec-path",
+                            "/usr/bin/which git"):
+                with self.subTest(cwd=cwd, command=command):
+                    self.assertEqual(PRE.evaluate(self.payload("Bash", cwd=cwd,
+                        values={"command": command})), {})
+            for command in ("git --exec-path=/tmp commit -am change",
+                            "git --exec-path commit -am change",
+                            "git --exec-path; git push origin HEAD",
+                            "git --exec-path && gh pr create"):
+                with self.subTest(cwd=cwd, command=command):
+                    self.denied(PRE.evaluate(self.payload("Bash", cwd=cwd,
+                        values={"command": command})))
+
+    def test_inline_tool_identity_lookup_is_ambiguous_not_a_claimed_git_mutation(self):
+        command = ("python3 -B - <<'PY'\nfrom pathlib import Path\nimport shutil,json\n"
+                   "print(json.dumps({'git':str(Path(shutil.which('git')).resolve()),"
+                   "'docker':str(Path(shutil.which('docker')).resolve())}))\nPY")
+        for cwd in (self.task, self.project):
+            result = PRE.evaluate(self.payload("Bash", cwd=cwd, values={"command": command}))
+            self.denied(result)
+            reason = result["hookSpecificOutput"]["permissionDecisionReason"]
+            self.assertIn("Ambiguous inline Git reference", reason)
+            self.assertIn("/usr/bin/which git", reason)
+            self.assertNotIn("mutations and publication belong", reason)
 
     def test_root_readonly_git_options_accept_either_order_without_mutation_grant(self):
         for options in (

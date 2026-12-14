@@ -83,8 +83,10 @@ def test_replacement_manifest_oracle_has_an_exact_static_pin(driver):
     )
 
 
-def test_current_sources_satisfy_the_unchanged_frozen_input_guard(driver):
-    driver.immutable_inputs(driver.PROJECT)
+def test_current_sources_satisfy_reviewed_composition_and_not_historical_guard(driver):
+    driver.composition_inputs(driver.PROJECT)
+    with pytest.raises(driver.StageFailure, match="frozen-input-drift"):
+        driver.immutable_inputs(driver.PROJECT)
 
 
 @pytest.mark.parametrize(
@@ -97,6 +99,7 @@ def test_current_sources_satisfy_the_unchanged_frozen_input_guard(driver):
         "tests/integration/test_prompt_cache_contract_parity.py",
         "pyproject.toml",
         "uv.lock",
+        "docs/contracts/human-access.json",
     ],
 )
 def test_reviewed_upload_bindings_still_reject_any_byte_drift(driver, monkeypatch, relative):
@@ -107,8 +110,43 @@ def test_reviewed_upload_bindings_still_reject_any_byte_drift(driver, monkeypatc
         return value + b"\n" if path == driver.PROJECT / relative else value
 
     monkeypatch.setattr(driver, "stable_file", changed)
-    with pytest.raises(driver.StageFailure, match="frozen-input-drift"):
-        driver.immutable_inputs(driver.PROJECT)
+    with pytest.raises(driver.StageFailure, match="composition-input-drift"):
+        driver.composition_inputs(driver.PROJECT)
+
+
+@pytest.mark.parametrize("old_inputs", [("first", "second"), ("first",), ("second",), ()])
+def test_current_composition_rejects_historical_or_mixed_inputs(
+    driver, monkeypatch, tmp_path, old_inputs
+):
+    original = {name: ("historical-" + name).encode() for name in ("first", "second")}
+    current = {name: ("current-" + name).encode() for name in original}
+    monkeypatch.setattr(driver, "FROZEN_INPUTS", {k: driver.digest(v) for k, v in original.items()})
+    monkeypatch.setattr(
+        driver, "CURRENT_POSTIMAGES", {k: driver.digest(v) for k, v in current.items()}
+    )
+    extra = tmp_path / "docs/contracts/human-access.json"
+    extra.parent.mkdir(parents=True)
+    extra.write_bytes(b"current-access")
+    monkeypatch.setattr(
+        driver,
+        "CURRENT_ADDITIONAL_INPUTS",
+        {"docs/contracts/human-access.json": driver.digest(b"current-access")},
+    )
+    for name, content in current.items():
+        (tmp_path / name).write_bytes(original[name] if name in old_inputs else content)
+    if old_inputs:
+        with pytest.raises(driver.StageFailure, match="composition-input-drift"):
+            driver.composition_inputs(tmp_path)
+    else:
+        driver.composition_inputs(tmp_path)
+
+
+def test_current_composition_rejects_unreviewed_override_paths(driver, monkeypatch):
+    monkeypatch.setattr(
+        driver, "CURRENT_POSTIMAGES", {**driver.CURRENT_POSTIMAGES, "unreviewed": "0" * 64}
+    )
+    with pytest.raises(driver.StageFailure, match="unreviewed-composition-input"):
+        driver.composition_inputs(driver.PROJECT)
 
 
 def test_client_generation_obligation_names_the_actual_source_case(driver):
@@ -123,7 +161,7 @@ def test_client_generation_obligation_names_the_actual_source_case(driver):
         key: value for key, value in driver.CLIENT_REQUIRED.items() if "PC20-CLIENT-GEN-002" in key
     }
     assert actual == {expected: 1}
-    assert sum(driver.CLIENT_REQUIRED.values()) == 221
+    assert sum(driver.CLIENT_REQUIRED.values()) == 222
 
 
 def test_native_prerequisite_returns_only_the_explicit_tool(driver, executable, monkeypatch):
@@ -198,7 +236,7 @@ def test_snapshot_captures_native_prerequisite_before_sanitized_children(
     monkeypatch.setattr(driver, "PROJECT", source)
     monkeypatch.setattr(driver.tempfile, "tempdir", str(tmp_path))
     monkeypatch.setenv("AEP_COSIGN_EXECUTABLE", str(executable))
-    monkeypatch.setattr(driver, "immutable_inputs", lambda root: None)
+    monkeypatch.setattr(driver, "composition_inputs", lambda root: None)
     monkeypatch.setattr(
         driver,
         "load_module",

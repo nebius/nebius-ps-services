@@ -1,0 +1,261 @@
+"""Scripted loop/protocol controls; actual gateway delivery has separate native tests."""
+
+import asyncio
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+
+from ai_support.contracts import canonical_json
+from ai_support.model_connections.catalog_policy import CatalogApprovals
+from ai_support.model_connections.credential_custody import CustodyUncertain
+from ai_support.model_gateway.catalog_contracts import catalog_command
+from ai_support.model_gateway.catalog_executor import CatalogExecutor
+from ai_support.model_gateway.catalog_startup import run_catalog_gateway
+from ai_support.model_gateway.contracts import GatewayError
+
+
+def executor():
+    # Only exercise the loop and response parser here, without inventing a boot,
+    # custody receipt or runtime qualification. Native tests construct real owners.
+    value = object.__new__(CatalogExecutor)
+    value.designation, value.epoch, value.boot = 1, 1, "boot"
+    value.environment, value._running = "dev", False
+    value.approvals = SimpleNamespace(approved_scopes=lambda _env: (("tenant", "a"),))
+    return value
+
+
+def command():
+    return {
+        "tenant_id": "tenant",
+        "application_project_id": "a",
+        "expected_designation_revision": 1,
+        "boot_epoch": 1,
+        "boot_id": "boot",
+        "after_operation_id": None,
+    }
+
+
+def page(items, after=None):
+    return {
+        "tenant_id": "tenant",
+        "application_project_id": "a",
+        "after_operation_id": after,
+        "operation_ids": items,
+    }
+
+
+def test_discovery_command_is_closed_and_cannot_carry_claim_or_authority():
+    original = command()
+    assert catalog_command("discover", canonical_json(original)) == original
+    for field, value in (
+        ("claim_id", "claim"),
+        ("catalog_operation_id", "op"),
+        ("limit", 10000),
+        ("permission", True),
+        ("endpoint", "https://example.invalid"),
+        ("after_operation_id", []),
+        ("boot_epoch", True),
+    ):
+        with pytest.raises(GatewayError):
+            catalog_command("discover", canonical_json({**original, field: value}))
+    for field in original:
+        with pytest.raises(GatewayError):
+            catalog_command(
+                "discover", canonical_json({k: v for k, v in original.items() if k != field})
+            )
+
+
+def test_approved_scopes_and_digests_do_not_merge_environments_or_profiles():
+    rows = [
+        {
+            "selector": dict(
+                zip(
+                    (
+                        "tenant_id",
+                        "application_project_id",
+                        "environment_id",
+                        "provider_profile_id",
+                    ),
+                    values,
+                    strict=True,
+                )
+            )
+        }
+        for values in (
+            ("tenant", "a", "dev", "one"),
+            ("tenant", "a", "dev", "two"),
+            ("tenant", "b", "dev", "one"),
+            ("tenant", "a", "prod", "one"),
+            ("foreign", "a", "dev", "one"),
+        )
+    ]
+    approvals = CatalogApprovals(canonical_json(rows), b"fixture")
+    assert approvals.approved_scopes("dev") == (("foreign", "a"), ("tenant", "a"), ("tenant", "b"))
+    assert approvals.approved_scopes("missing") == ()
+    dev = approvals.scope_digests("tenant", "a", "dev")
+    assert len(dev) == 2 and len(set(dev)) == 2
+    assert not set(dev) & set(approvals.scope_digests("tenant", "a", "prod"))
+    assert not set(dev) & set(approvals.scope_digests("foreign", "a", "dev"))
+    assert approvals.scope_digests("tenant", "missing", "dev") == ()
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        page(["z", "y"], "a"),
+        page(["z", "z"], "a"),
+        page(["a"], "a"),
+        page([""], "a"),
+        page([None], "a"),
+        page([f"z{i}" for i in range(9)], "a"),
+        {**page(["z"], "a"), "tenant_id": "foreign"},
+        {**page(["z"], "a"), "application_project_id": "foreign"},
+        page(["z"], None),
+        {**page(["z"], "a"), "send_permitted": True},
+        page("z", "a"),
+        [],
+    ],
+)
+def test_discovery_rejects_foreign_unbounded_or_incoherent_pages(reply):
+    async def run():
+        owner = executor()
+        owner._call = AsyncMock(return_value=reply)
+        with pytest.raises(ValueError):
+            await owner.discover(
+                tenant_id="tenant", application_project_id="a", after_operation_id="a"
+            )
+        assert owner._call.await_count == 1
+
+    asyncio.run(run())
+
+
+def test_scopes_rotate_and_cursors_advance_past_refusals_then_see_lower_insert():
+    async def run():
+        owner, stop = executor(), asyncio.Event()
+        owner.approvals = SimpleNamespace(
+            approved_scopes=lambda _env: (("tenant", "a"), ("tenant", "b"))
+        )
+        visits, sends = [], []
+        first = True
+
+        async def discover(*, tenant_id, application_project_id, after_operation_id=None):
+            nonlocal first
+            visits.append((application_project_id, after_operation_id))
+            if application_project_id == "b":
+                return ["b0"] if after_operation_id is None else []
+            if after_operation_id is None:
+                if first:
+                    first = False
+                    return [f"a{i}" for i in range(8)]
+                return ["a-early"]
+            return ["a8"] if after_operation_id == "a7" else []
+
+        async def execute(*, tenant_id, application_project_id, operation_id):
+            sends.append(operation_id)
+            if operation_id == "a0":
+                raise GatewayError("refused")
+            if operation_id == "a1":
+                raise CustodyUncertain("unknown")
+            if operation_id == "a-early":
+                stop.set()
+
+        owner.discover, owner.execute = discover, execute
+        await asyncio.wait_for(owner.run(stop_event=stop, poll_interval_seconds=0.05), 2)
+        assert visits[:6] == [
+            ("a", None),
+            ("b", None),
+            ("a", "a7"),
+            ("b", "b0"),
+            ("a", "a8"),
+            ("b", None),
+        ]
+        assert visits[6] == ("a", None)
+        assert sends.count("a0") == sends.count("a1") == 1
+        assert sends[-1] == "a-early" and "a8" in sends
+        assert not owner._running
+
+    asyncio.run(run())
+
+
+def test_stop_joins_inflight_operation_and_does_not_start_next():
+    async def run():
+        owner, stop, entered, release = (
+            executor(),
+            asyncio.Event(),
+            asyncio.Event(),
+            asyncio.Event(),
+        )
+        owner.discover = AsyncMock(return_value=["first", "second"])
+        executed = []
+
+        async def execute(**kwargs):
+            executed.append(kwargs["operation_id"])
+            entered.set()
+            await release.wait()
+
+        owner.execute = execute
+        task = asyncio.create_task(owner.run(stop_event=stop, poll_interval_seconds=30))
+        try:
+            await asyncio.wait_for(entered.wait(), 1)
+            with pytest.raises(GatewayError):
+                await owner.run(stop_event=stop)
+            stop.set()
+            await asyncio.sleep(0)
+            assert not task.done()
+        finally:
+            release.set()
+            await asyncio.wait_for(task, 1)
+        assert executed == ["first"] and not owner._running
+
+    asyncio.run(run())
+
+
+def test_idle_stop_is_prompt_and_discovery_failure_is_not_retried():
+    async def run():
+        owner, stop, observed = executor(), asyncio.Event(), asyncio.Event()
+
+        async def empty(**_kwargs):
+            observed.set()
+            return []
+
+        owner.discover = AsyncMock(side_effect=empty)
+        owner.execute = AsyncMock()
+        task = asyncio.create_task(owner.run(stop_event=stop, poll_interval_seconds=30))
+        await observed.wait()
+        stop.set()
+        await asyncio.wait_for(task, 1)
+        assert owner.discover.await_count == 1 and owner.execute.await_count == 0
+        stop.clear()
+        owner.discover = AsyncMock(side_effect=GatewayError("control unavailable"))
+        with pytest.raises(GatewayError):
+            await owner.run(stop_event=stop)
+        assert owner.discover.await_count == 1 and not owner._running
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("interval", [False, None, "1", 0, 0.049, 31, float("nan"), float("inf")])
+def test_invalid_worker_inputs_never_boot(monkeypatch, interval):
+    boot = Mock(side_effect=AssertionError("invalid configuration reached boot"))
+    monkeypatch.setattr("ai_support.model_gateway.catalog_startup.catalog_gateway", boot)
+
+    async def run():
+        with pytest.raises(GatewayError):
+            await run_catalog_gateway(stop_event=asyncio.Event(), poll_interval_seconds=interval)
+
+    asyncio.run(run())
+    boot.assert_not_called()
+
+
+def test_stopped_worker_does_not_boot(monkeypatch):
+    boot = Mock(side_effect=AssertionError("stopped worker reached boot"))
+    monkeypatch.setattr("ai_support.model_gateway.catalog_startup.catalog_gateway", boot)
+
+    async def run():
+        stop = asyncio.Event()
+        stop.set()
+        await run_catalog_gateway(stop_event=stop)
+
+    asyncio.run(run())
+    boot.assert_not_called()

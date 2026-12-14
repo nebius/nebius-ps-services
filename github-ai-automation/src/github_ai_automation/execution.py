@@ -26,12 +26,14 @@ from .contracts import (
     digest,
 )
 from .controller import Heartbeat, process, trusted_runtime
+from .evaluation import REVIEW_CODES, feedback, review_code
 from .live import execute_live, require_cleanup
 from .policy import policy_digest, qualification, read_policy, validate_scenario
 from .qualification import ReadOnlyGitHub
+from .review_context import check_objections, context_digest, has_objections, snapshot_review
 from .rollout import key as rollout_key
 from .source import snapshot
-from .stages import human_context, public_text
+from .stages import public_text
 from .state import acquire
 
 
@@ -105,8 +107,11 @@ def prepare(api, store, root, number, operation, request_id, nonce, env=os.envir
         scheduler.bind(store, repo["id"], nonce, run_id, attempt)
     if (slot["run_id"], slot["attempt"]) != (run_id, attempt):
         return {"ready": False, "code": "EVALUATION_ALREADY_RESERVED"}
+    evidence = snapshot_review(api, candidate, pr)
     lease = acquire(store, candidate.key + "/lock")
     try:
+        if api.candidate(candidate.pr_number)[0] != candidate:
+            raise Blocked("PR_SNAPSHOT_CHANGED")
         record = requests.require_capability(store, candidate, request_id, "assess", env=env)
         owner = record.get("active_execution")
         if owner and owner != {"run_id": run_id, "attempt": attempt}:
@@ -119,7 +124,8 @@ def prepare(api, store, root, number, operation, request_id, nonce, env=os.envir
             **record,
             "candidate": candidate.model_dump(),
             "active_execution": {"run_id": run_id, "attempt": attempt},
-            "rationale_sha256": digest(human_context(api, number, pr)),
+            "rationale_sha256": digest(evidence["rationale_and_discussion"]),
+            "review_decisions_sha256": evidence["decisions_sha256"],
             "state_events": [
                 e
                 for e in api.pages(f"issues/{number}/events")
@@ -127,6 +133,7 @@ def prepare(api, store, root, number, operation, request_id, nonce, env=os.envir
             ],
         }
         _, operation_revision = store.read(candidate.key + "/operation")
+        lease.assert_owned()
         store.put(candidate.key + "/operation", record, operation_revision)
         values = {
             candidate.key + "/operation": record,
@@ -156,7 +163,7 @@ def prepare(api, store, root, number, operation, request_id, nonce, env=os.envir
         }
         from .issue_resolution import collect
 
-        issues = collect(api, number)
+        issues = list(evidence["linked_issues"])
         if record.get("adoption_parent"):
             issues += collect(api, record["adoption_parent"]["candidate"]["pr_number"])
             issues = list(
@@ -176,7 +183,7 @@ def prepare(api, store, root, number, operation, request_id, nonce, env=os.envir
             "workflow_sha": env["GITHUB_SHA"],
             "settings": settings,
             "state": values,
-            "rationale": human_context(api, number, pr),
+            "review_context": evidence,
             "policy_sha256": policy_digest(
                 root, read_policy(root / "github-ai-automation/config/policy.json")
             ),
@@ -188,6 +195,7 @@ def prepare(api, store, root, number, operation, request_id, nonce, env=os.envir
         if existing and existing["input"] != value:
             raise Blocked("EVALUATION_INPUT_CHANGED")
         if not existing:
+            lease.assert_owned()
             store.put(
                 path,
                 {"input": value, "input_sha256": digest(value), "status": "prepared"},
@@ -224,7 +232,7 @@ def evaluate(api, root, scratch, value, env=os.environ):
         candidate.pr_number,
         operation=value["operation"],
         request_id=value["request_id"],
-        rationale=value["rationale"],
+        review_context=value["review_context"],
         issue_snapshots=value["issues"],
         env=worker_env,
     )
@@ -272,6 +280,24 @@ def supervise(api, store, env=os.environ):
         time.sleep(15)
 
 
+def expected_stage(value, producer):
+    candidate = Candidate.model_validate(value["candidate"])
+    record = value["state"][candidate.key + "/operation"]
+    allowed = set(record["capabilities"]) & set(
+        requests.capabilities(candidate, value["operation"], value["settings"])
+    )
+    return {
+        "candidate": value["candidate"],
+        "request_id": value["request_id"],
+        "policy": producer.policy_sha256,
+        "skills": producer.skills_sha256,
+        "image": producer.runtime_image,
+        "model": producer.model,
+        "workflow_sha": producer.workflow_sha,
+        "context_sha256": context_digest(value["review_context"], value["issues"], record, allowed),
+    }
+
+
 def validate_evidence(path, row, value, producer):
     candidate = Candidate.model_validate(value["candidate"])
     start = candidate.key + "/requests/" + value["request_id"]
@@ -292,19 +318,8 @@ def validate_evidence(path, row, value, producer):
             raise Blocked("WORKER_PATCH_INVALID")
         return
     identity = row.get("identity", {})
-    expected = {
-        "candidate": value["candidate"],
-        "request_id": value["request_id"],
-        "policy": producer.policy_sha256,
-        "skills": producer.skills_sha256,
-        "image": producer.runtime_image,
-        "model": producer.model,
-        "workflow_sha": producer.workflow_sha,
-    }
     if (
-        set(identity) != {*expected, "context_sha256"}
-        or any(identity.get(k) != v for k, v in expected.items())
-        or not re.fullmatch(r"[a-f0-9]{64}", identity.get("context_sha256", ""))
+        identity != expected_stage(value, producer)
         or row.get("producer") != producer.model_dump()
         or not path.startswith(start + "/stages/" + digest(identity) + "/")
     ):
@@ -382,7 +397,15 @@ def accept(api, store, root, output, env=os.environ):
         result.get("candidate") != value["candidate"]
         or result.get("request_id") != value["request_id"]
         or result.get("operation") != value["operation"]
-        or result.get("code") == "MERGE_ELIGIBLE"
+        or result.get("code")
+        in {
+            "MERGE_ELIGIBLE",
+            "QUALIFIED_MERGE_DISABLED",
+            "MERGED",
+            "CLOSED",
+            "EXTERNALLY_CLOSED",
+            "ADOPTION_COMPLETE",
+        }
         or not re.fullmatch(r"[A-Z][A-Z0-9_]{0,79}", result.get("code", ""))
     ):
         raise Blocked("WORKER_RESULT_INVALID")
@@ -391,13 +414,45 @@ def accept(api, store, root, output, env=os.environ):
     )
     if "record" in result and result["record"] != expected_record:
         raise Blocked("WORKER_RECORD_INVALID")
-    if result["code"] in {"ASSESSMENT_READY", "MANUAL_MERGE", "LIVE_APPLICABILITY_UNCERTAIN"}:
+    for path, row in output["evidence"].items():
+        validate_evidence(path, row, value, producer)
+    combined = {**value["state"], **output["evidence"]}
+    passed = {
+        "ASSESSMENT_READY",
+        "MANUAL_MERGE",
+        "LIVE_APPLICABILITY_UNCERTAIN",
+        "CI_REQUIRED",
+        "REVIEW_COMPLETE",
+    }
+    review_detail = ""
+    if result["code"] in REVIEW_CODES | passed:
         stage_key = result.get("stage_key", "")
-        combined = {**value["state"], **output["evidence"]}
-        if not stage_key.startswith(
-            candidate.key + "/requests/" + value["request_id"] + "/stages/"
-        ):
+        prefix = candidate.key + "/requests/" + value["request_id"] + "/stages/"
+        # The worker can see cached rows from earlier executions of this request.
+        # Only the exact current decision inputs and candidate may supply checks.
+        if stage_key != prefix + digest(expected_stage(value, producer)):
             raise Blocked("WORKER_STAGE_KEY_INVALID")
+        raw = combined.get(stage_key + "/review", {}).get("result")
+        if not raw:
+            raise Blocked("WORKER_REVIEW_MISSING")
+        review = Review.model_validate(raw)
+        expected = "REVIEW_COMPLETE" if result["code"] in passed else result["code"]
+        if review_code(review) != expected:
+            raise Blocked("WORKER_REVIEW_OUTCOME_MISMATCH")
+        reviewed = set(api.paths(candidate))
+        if set(review.reviewed_paths) != reviewed or any(
+            f.path not in reviewed for f in review.findings
+        ):
+            raise Blocked("REVIEW_COVERAGE_INCOMPLETE")
+        review_detail = feedback(review)
+        if has_objections(value["review_context"]):
+            review_detail += "\n\nOutstanding review objections must also be resolved."
+        if result["code"] in REVIEW_CODES:
+            result = {**result, "detail": review_detail}
+    if result["code"] in passed:
+        from .policy import validate_review_stages
+
+        check_objections(value["review_context"])
         for name, stage in [("usefulness", "value"), ("review", "review")]:
             if result["checks"][name] != combined.get(stage_key + "/" + stage, {}).get("result"):
                 raise Blocked("WORKER_CHECKS_MISMATCH")
@@ -412,6 +467,7 @@ def accept(api, store, root, output, env=os.environ):
         ]
         if result["checks"]["alignment"]["checks"] not in receipts:
             raise Blocked("WORKER_CHECKS_MISMATCH")
+        validate_review_stages(review, reviewed, result["checks"])
         if result.get("scenario") is not None and result["scenario"] != combined.get(
             stage_key + "/scenario", {}
         ).get("result"):
@@ -445,8 +501,6 @@ def accept(api, store, root, output, env=os.environ):
             candidate.key + "/operation"
         ].get("live_failure"):
             raise Blocked("WORKER_MANUAL_MERGE_INVALID")
-    for path, row in output["evidence"].items():
-        validate_evidence(path, row, value, producer)
     if result["code"] in {"PATCH_PREPARED", "ADOPTION_PREPARED"}:
         suffix = "/adoption" if result["code"] == "ADOPTION_PREPARED" else "/patch"
         patch = output["evidence"].get(expected_record + suffix)
@@ -487,6 +541,8 @@ def accept(api, store, root, output, env=os.environ):
                 raise Blocked("WORKER_OUTPUT_CHANGED")
             return record["result"]
         current = requests.require_capability(store, candidate, value["request_id"], "assess")
+        if current.get("active_execution") != {"run_id": run_id, "attempt": attempt}:
+            raise Blocked("EVALUATION_SUPERSEDED")
         for path, row in output["evidence"].items():
             previous, etag = store.read(path)
             if previous is not None and previous != row:
@@ -516,6 +572,8 @@ def accept(api, store, root, output, env=os.environ):
                 current["attempts"] += 1
             current["last_evaluation"] = applied
         current["issue_evidence"] = issue_evidence
+        current["review_feedback"] = review_detail
+        current["evaluation_code"] = result["code"]
         current["stage"] = "waiting_ci" if result["code"] == "CI_REQUIRED" else "evaluated"
         _, etag = store.read(candidate.key + "/operation")
         lease.assert_owned()
@@ -738,7 +796,7 @@ def finalize(api, store, root, env=os.environ):
             if live and live.outcome == "unavailable" and not (waiver and waiver.active):
                 return {
                     **result,
-                    "code": "MANUAL_MERGE",
+                    "code": "LIVE_VALIDATION_UNAVAILABLE",
                     "detail": "Review and CI passed; live validation is unavailable. Maintainer qualification is required.",
                 }
             if result["code"] == "MANUAL_MERGE":

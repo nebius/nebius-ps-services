@@ -24,6 +24,14 @@ or discoverable:
   `pytest-opt-negative-09` must depend on explicit pytest-suite scope.
 - Ambiguous prompts should stay report-only until the user clearly asks for
   changes.
+- Exercise the comparison and ordinary development rows. Missing per-test
+  results may warrant a separate diagnostic for a pytest timing question.
+  Routine Implement testing and Align coverage checks do not trigger it.
+
+For output quality, use the paired cases in `evals.json` against the same
+inputs. Verify that the agent catches changed skips, stale baselines and
+missing shard members even when the headline time improves. Record separate
+results for fixture checks, trigger behavior and observed agent output.
 
 Report implicit activation as observed only after this check. Otherwise report
 routing readiness from metadata inspection and static validation.

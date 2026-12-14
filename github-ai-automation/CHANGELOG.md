@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+- Package the shared engineering review and current issue adviser. Bind
+  structured intent, solution, implementation and research evidence to the
+  frozen candidate. Preserve advisory feedback separately from corrections.
+- Reconcile primary status and blocker reasons across immediate and delayed
+  publication. Protect edited summaries and report absent or unverified labels.
+  Stop retrying withheld reasons when the primary label is unavailable. Keep
+  confirmed corrections visible during objections, withdraw stale manual
+  readiness and clear obsolete guidance after a merge or closure.
+  Missing mandatory live evidence blocks readiness without an eligible waiver.
+  Hosted automation stays disabled by default.
+
 - Install `libatomic1` in the final sandbox image so its copied Node 26 runtime
   can start the Codex launcher.
 

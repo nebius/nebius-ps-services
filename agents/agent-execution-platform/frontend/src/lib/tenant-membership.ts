@@ -221,10 +221,10 @@ export function validateMembers(
     throw new Error("Invalid tenant member page");
   return page;
 }
-function roleIdentity(role: AccessRole) {
+function roleIdentity(role: AccessRole, scope: TenantScope) {
   return (
-    role.kind === "builtin" &&
-    role.tenant_id === null &&
+    ((role.kind === "builtin" && role.tenant_id === null) ||
+      (role.kind === "custom" && role.tenant_id === scope.tenant)) &&
     (role.scope === "tenant" || role.scope === "project") &&
     opaqueIdentity(role.role_id) &&
     integer(role.revision) &&
@@ -254,10 +254,14 @@ function assignmentIdentity(assignment: AccessAssignment, scope: TenantScope) {
         opaqueIdentity(assignment.scope.application_project_id)))
   );
 }
-export function validateRoles(value: unknown, after: string | null) {
+export function validateRoles(
+  value: unknown,
+  scope: TenantScope,
+  after: string | null,
+) {
   const page = validate("AccessRolePage", value);
   if (
-    !page.items.every(roleIdentity) ||
+    !page.items.every((item) => roleIdentity(item, scope)) ||
     !pageIdentity(
       page.items.map((item) => item.role_id),
       page.next_cursor,
@@ -309,7 +313,7 @@ export function grantRoleCommand(
 ): Extract<TenantCommand, { kind: "grant" }> {
   validate("AccessGroup", group);
   validate("AccessRole", role);
-  if (!groupIdentity(group, scope) || !roleIdentity(role))
+  if (!groupIdentity(group, scope) || !roleIdentity(role, scope))
     throw new Error("Invalid named group or role");
   if (role.scope === "project") {
     if (!project) throw new Error("Select a current named project");

@@ -8400,7 +8400,7 @@ than verified until behavioral evidence is available.
 
 <!-- /FEATURE: FEAT-037 -->
 
-<!-- FEATURE: FEAT-038 reqs=REQ-039 status=ready delivery=implemented priority=P1 version=1 -->
+<!-- FEATURE: FEAT-038 reqs=REQ-039 status=ready delivery=implemented priority=P1 version=2 -->
 ### FEAT-038: Purpose-based Python testing and bounded pytest optimization
 
 #### Requirements Covered
@@ -8429,6 +8429,22 @@ only for measured benefit. A shared wheel helper uses locked runtime dependencie
 an exact built wheel and execution outside the checkout. Optimizer guidance
 preserves targets, safety settings, temporary artifacts and selected identities.
 
+The optimizer consumes matched baseline and candidate JSON records through
+a standard-library comparator. Check input identity, selection, execution
+multiplicity, test outcomes and project checks before accepting a timing gain.
+Treat changed selections and execution strategies as separate experiments.
+Require at least three valid wall times per side. Compare against a declared
+project threshold or require disjoint ranges. Report median, range and median
+absolute deviation. Preserve explicit reasons for rejection or uncertainty.
+
+Use supplied observations first. A separate, opt-in serial pytest invocation
+can record missing per-test evidence in private temporary storage. Keep raw
+logs, parameters and exception text out of the record. The recorder cannot
+supply primary timings or certify correctness. Reuse evidence only while its
+relevant inputs remain current. Coordinate resource limits across workers,
+compare shard membership to the intended selection and distinguish elapsed
+feedback time from aggregate compute cost.
+
 #### Selected Option
 
 Improve existing skills and templates with behavior-level executable checks.
@@ -8452,6 +8468,9 @@ changes, installed copies, live systems and Git publication are excluded.
 - TDD-001: Rendered tests expose old selection/network policy gaps.
 - TDD-002: Wheel checks fail for broken entrypoints and missing resources.
 - TDD-003: Optimizer fixtures expose empty-cache widening and coverage writes.
+- TDD-004: Reject misleading speedups, swapped skips, stale inputs, incomplete
+  runs and inconsistent shards. Preserve guard settings and existing artifacts
+  while recording real setup, call and teardown results.
 
 #### Validation Plan
 
@@ -8498,9 +8517,31 @@ Source-only validation dependencies, three executable check scripts, a Python
 3.11-3.13 CI job, trigger/output evals and catalog/changelog updates are present.
 Package-manager and coordinated-candidate ownership remain unchanged.
 
+The optimizer now provides `compare_runs.py` for offline decisions and
+`record_run.py` for optional serial observations. The existing measurement
+suite runs both helpers through the documented commands. No additional
+plugin, workflow job or dependency is required. Implement and Align retain
+their existing responsibilities.
+
 #### Verification Evidence
 
-Local macOS validation: 27 checks passed on each of Python 3.11, 3.12 and 3.13
+**Optimizer comparison revision.** All 30 optimizer tests passed locally on
+each of Python 3.11, 3.12 and 3.13 with pytest 9.1.1. Disposable tests checked
+project imports, interpreter isolation, skip identity, teardown failures,
+coverage losses, threshold boundaries, incomplete evidence and private output.
+Recorder checks rejected inherited targets before collection. The assembly
+example rejected duplicate fields, conflicting observations, symbolic links
+and pipes before creating a combined record.
+A separate synthetic control with 10,000 identities across four shards changed
+from improved to regressed after a pass and a skip traded places. Wall-time
+inputs were synthetic and establish no application speedup.
+
+Core, Codex and Claude structure checks passed. The pinned skills CLI verified
+discovery, repeat copy, parity and isolation in disposable projects. Static
+checks covered 32 routing and 6 quality definitions. Hosted CI, native skill
+activation and comparative agent output were not exercised.
+
+**Original scaffold and optimizer validation.** Local macOS validation: 27 checks passed on each of Python 3.11, 3.12 and 3.13
 (9 source contracts, 12 rendered-template/artifact tests, 6 executed optimizer
 examples). Coverage includes selection identities, socket guards and documented
 limits, external opt-in/preflight, importlib/XPASS, optional xdist, subprocess
@@ -8516,8 +8557,8 @@ warnings; pinned skills CLI 1.5.26 discovery, copy parity, repeat installation a
 isolation passed for both skills and both hosts. Invocation metadata is unchanged.
 Nested code-review and apply-security lanes found no remaining blockers.
 
-STATIC_PASS: deterministic source checks; trigger definitions total 18 cases for
-python-project and 25 for optimize-pytest, with 8 and 2 output-quality cases.
+The original static checks covered 18 trigger cases for python-project and
+25 for optimize-pytest, with 8 and 2 output-quality cases respectively.
 Native trigger runtime is NOT_RUN; comparative native output quality is
 UNAVAILABLE without isolated authenticated runners. Hosted CI and live external
 infrastructure were not run. Delivery remains implemented pending that separate
@@ -9167,7 +9208,7 @@ acceptance rather than inferred from deterministic tests.
 
 <!-- /FEATURE: FEAT-041 -->
 
-<!-- FEATURE: FEAT-042 reqs=REQ-043 status=ready delivery=implemented priority=P1 version=14 -->
+<!-- FEATURE: FEAT-042 reqs=REQ-043 status=ready delivery=implemented priority=P1 version=15 -->
 ### FEAT-042: Reviewed ordinary PR and publication completion
 
 #### Requirements Covered
@@ -9179,6 +9220,27 @@ acceptance rather than inferred from deterministic tests.
 The existing reviewed broker already requires operator dispatch, exact review evidence and protected merge. PR #223 exposed a duplicated setup-uv release hash in cxcli workflow tests and a latent Required CI self-gate: matrix-expanded orchestration check names miss name-only exclusions. The accepted revision separates default PR creation from explicit merge intent and repairs both causal owners.
 
 #### Design Details
+
+Revision 15 adds a description check to create-pr before publication and on
+each repair. Reuse the reviewed base and head, accepted task, project boundaries,
+linked requirements, issues, history and observed checks. Explain the problem
+before implementation details. Omit unsupported optional claims, name gaps and
+resolve material ambiguity from evidence before asking the author. Use concise
+prose for small changes and per-project outcomes and validation for shared work.
+
+Bundle one adaptive skill template. Commit summaries alone lose motivation and
+a repository-wide form would change manual PRs. Keep semantic judgment in the
+review workflow. An offline helper protects exact generated text during edits.
+Only a trusted prior readback in this operation or its continuation can establish
+ownership. Preserve other bytes and the separate issue-resolution section.
+Recheck live identity and text before edits, send private Markdown files and
+verify the result after each write. Reconcile drift before retrying. No new
+public flags, persistent ownership registry or publication authority.
+
+Compare prior and candidate descriptions with synthetic single and multi-project
+cases. Test human edits, uncertain writes, validation drift and closure ordering.
+Roll out via the native plugin owner and revert only this change if necessary.
+Keep existing descriptions intact when ownership evidence is unavailable.
 
 Approved historical recovery disposition:
 
@@ -9340,6 +9402,12 @@ Native-agent comparative quality probes on Codex and Claude were authentication-
 
 #### Implementation Evidence
 
+Revision 15 implements the create-pr description check, adaptive template,
+six examples and offline composition and title/body verification. Existing PR
+discovery precedes binding and stale issue-reference removal precedes repair
+pushes. The shared issue renderer now preserves mixed line endings. The
+workflow adapter CI job runs both description and issue-resolution tests.
+
 Revision 9 implements the shared fork-run resolver in the canonical merge gate. Empty embedded and commit associations now route through a unique encoded fork/ref selector, hydrated PR and complete run/head/time/check-suite validation. Discovery and readiness share that validator; API failures propagate, rejected validation retains its boolean contract, and discovery diagnostics stay on stderr. Added causal and negative regressions and aligned the operational docs and changelogs. Workflow triggers, permissions, merge authority and recovery scheduling are unchanged. Earlier revision evidence below remains historical.
 
 Implemented workflow rationalization locally: one hourly recovery, targeted PR CI start/completion aggregation, run-scoped completion discovery, early routing receipts and target-isolated blocked diagnostics. Preserved exact-result evidence and effect journals. Retained the fifteen workflow boundaries and seven CI identities, added inventory/filter/listener contracts and add-only reviewer routing. Shared publication helpers enforce original asset hashes, tag-object identity, digest equality and fail-closed retries. Image release/manual aliases are disjoint under one destination queue; manual builds freeze the helper from the workflow revision. An explicit main-only latest request reuses a verified existing manual digest under the same lock, then rechecks every tag; it never rebuilds immutable aliases. Helm retains package/anonymous-pull/digest qualification with structured duplicate-repository observation. Release/image YAML templates have one source owner. Updated docs and installed the five affected skills from source.
@@ -9349,6 +9417,15 @@ Implemented candidate diagnostic visibility in the deployed completion workflow 
 Revision 5 implements PR-only create-pr defaults, complete nested code-review before publication, early one-time combined review-and-merge delegation and mandatory parent-owned review-pr for every unmerged PR. Updated instructions, metadata, evaluations, direct release/image/Helm callers and documentation preserve receipts, grants, deadlines, publication checkpoints and SDLC isolation. Removed the redundant create-pr preparation flag and check-name exclusions. CI now resolves orchestration producer provenance; cxcli workflow tests enforce structural immutable action pinning without a golden release hash. Refreshed all eight affected installed skill payloads while preserving their owners. No commit, deployment, PR update or live merge was performed.
 
 #### Verification Evidence
+
+Revision 15 local checks passed for composition and readback (8 tests),
+issue resolution (20), commit contracts (7), and access and ordinary
+publication (22). Negative controls reproduced newline conversion, aliased
+snapshots and stale output reuse before correction. Standard fields, both
+native policy profiles, disposable distribution, rendering, workflow lint and
+focused review passed. The 29 trigger and 33 quality cases validate as inputs.
+Isolated native evaluation lacked authentication. Model output comparisons,
+hosted CI and live PR updates remain unverified.
 
 Implemented manual failed-result recovery in the completion helper, workflow and
 reusable template. Focused completion and merge-gate tests pass, including
@@ -16509,7 +16586,7 @@ installation, native activation and live product acceptance remain separate.
 <!-- /FEATURE: FEAT-076 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-077 reqs=REQ-078 status=ready delivery=implemented priority=P0 version=7 -->
+<!-- FEATURE: FEAT-077 reqs=REQ-078 status=ready delivery=implemented priority=P0 version=8 -->
 ### FEAT-077: Unified PR lifecycle and verified issue completion
 
 #### Requirements Covered
@@ -16535,8 +16612,8 @@ obligations, preserve successful merge truth and cannot resume candidate executi
 Live applicability and sanitized failure evidence bind the candidate and scenario.
 Diagnose before repair; design proven contract-changing remedies; preserve failed
 trials and quiesce/clean before fresh testing. A waiver never overrides a known
-failure or contamination. Unavailable testing can yield manual-merge only when
-review/CI have no known correctness blockers.
+failure or contamination. Unavailable mandatory testing blocks readiness unless the existing
+policy supplies a valid waiver for missing evidence.
 
 Large conflicts use one attributed replacement PR with an independently reviewed
 full-diff feature ledger, separate feature commits and one verified complete
@@ -16624,6 +16701,21 @@ closure-only intent never dispatches broader process or falls back locally.
 The instruction workflow and existing coordination records remain canonical;
 no executable helper, service, schema or hosted-runtime change is introduced.
 
+Use the shared review-pr assessment and contributor template. Separate stated
+intent, accepted constraints and inference. Compare the baseline, proposal and
+viable alternatives under identical criteria before read-only code review.
+Check real callers, base/candidate attribution and integration separately from
+project results. Ask one decisive question and continue independent checks.
+Keep optional live testing optional and withhold unsupported passing evidence.
+Freeze both revisions and material decisions, recheck before publication and
+verify each effect. Reconcile blocked reasons independently. Reserve manual
+merge for completed mandatory gates awaiting maintainer action.
+
+Both native agents follow the same explicit-only references. Test sparse and
+conflicting intent, alternatives, shared failure, live gates, attribution,
+revision drift, repetition and malicious content against frozen inputs.
+Keep machine passing attestations separate from contributor communication.
+
 #### Selected Option
 
 Extend existing owners with typed bounded handoffs and one status vocabulary.
@@ -16685,6 +16777,11 @@ qualification are reported separately, with remaining access limitations explici
 
 #### Implementation Evidence
 
+The shared review-pr instructions, contribution assessment, command reference,
+lifecycle table, feedback template and native metadata implement the engineering
+review. The enrolled authority reference excludes publishing dispatch for
+strict reports. Both hosts use the same source and explicit invocation policy.
+
 The linked-issue closure continuation is implemented in the review-pr contract,
 shared lifecycle and label-batch reference, issue-adviser caller boundary,
 enrolled authority reference, native metadata and affected READMEs/changelog.
@@ -16724,6 +16821,14 @@ lost successful issue-close responses settle through observation without another
 close request. Execution expiry alone does not revive or erase these obligations.
 
 #### Verification Evidence
+
+Engineering review changes pass both host structure checks, 7 commit checks,
+75 protected merge checks and the broader 150-test merge suite. The 72 quality
+and 34 trigger cases parse, including the sanitized typed-adapter recovery case.
+Disposable npx discovery, repeated installation and payload parity passed.
+The isolated native baseline and candidate comparisons and trigger probes lacked
+authentication on both hosts. These checks establish no model-quality, runtime
+activation or hosted qualification claim.
 
 Linked-issue closure revision: STATIC_PASS for all three skills under portable
 core and repository Codex/Claude structural checks, canonical trigger/quality
@@ -20557,7 +20662,7 @@ ASCII presentation does not depend on Mermaid support.
 
 <!-- /FEATURE: FEAT-091 -->
 
-<!-- FEATURE: FEAT-092 reqs=REQ-092 status=ready delivery=implemented priority=P1 version=1 -->
+<!-- FEATURE: FEAT-092 reqs=REQ-092 status=ready delivery=implemented priority=P1 version=4 -->
 ### FEAT-092: Controlled diagnosis and recovery after unresolved deferral
 
 #### Requirements Covered
@@ -20703,7 +20808,40 @@ bounded location and detector revision through the existing hook audit. Do not
 persist matched values, raw command text or unrestricted logs. Keep one canonical
 detector and update its callers rather than introducing a permissive alternative.
 Safe checkpoint content uses status fields, IDs and protected evidence references.
-Synthetic credential controls remain denied across supported tool inputs.
+Synthetic literal credential controls remain denied across supported tool inputs.
+Complete native Python Add-file bodies permit exact simple-name keyword
+references and literal-free callable prefixes for password, secret and token
+values, including multiline enclosing calls. The AST proves the exact ASCII
+reference span using UTF-8 source coordinates; it never evaluates source or
+exempts an entire line. Text or bytes constants nested in the call prevent this
+exemption. Comments, strings, partial Update hunks, bare text and other tool
+origins gain no source-context exception. Raw and bytes literal prefixes remain
+subject to the same generic assignment screening. Provider-specific rules and
+adjacent assignments are screened independently. This bounded lexical detector
+does not claim comprehensive secret discovery.
+
+One shared AST check also covers tuple-unpacking and line-level call,
+subscript and attribute expressions. Text, bytes, formatted strings and supported
+template strings anywhere inside those expressions prevent the exemption;
+numeric runtime generation and separately bound references remain eligible.
+Literal environment or selector keys do not create a special exception.
+
+Complete native Python Add-file bodies also permit exact one-line PEM delimiter
+literals, proven both by their lexical spelling and complete AST constant value.
+Key-bearing, adjacent, escaped or formatted strings, comments, fragments and
+other tool origins retain screening. Every matching marker on a line is checked;
+an earlier harmless delimiter cannot mask a later key-bearing literal. Chained
+cleanup assignments ending in literal None may exclude only exact intermediate
+Store-target spans. Literal final values and neighboring findings remain denied.
+Focused tests cover these boundaries and their actual native hook entry point;
+installation, trust/reload and resumed worker execution are separate evidence.
+
+The source repairs retain their original failing controls. The current suite
+passes 31 focused tests on both supported tested Python runtimes and 230 hook
+tests. The existing hook-suite diagnostic expectation remains aligned with its
+executable-discovery guidance without changing that guard. Independent scoped
+review found no remaining findings. Source checks and native installation,
+trust/reload and resumed worker execution remain separate evidence boundaries.
 
 Diagnostic harnesses record test phase, source location, exception class,
 operation/exit category and safe finding codes. Record exact runtime/tool and
@@ -21690,12 +21828,697 @@ Both native workers reported actual scoped execution starts and verified their a
 
 <!-- /FEATURE: FEAT-098 -->
 
-<!-- FEATURE: FEAT-099 reqs=REQ-099 status=ready delivery=implemented priority=P0 version=18 -->
+<!-- FEATURE: FEAT-099 reqs=REQ-099 status=ready delivery=implemented priority=P0 version=64 -->
 ### FEAT-099: Standalone Implement with deletion-independent support
 
 #### Requirements Covered
 
 - REQ-099: All current acceptance criteria.
+
+#### Embedded testing for long-running implementation
+
+Keep the test loop in the existing implementation procedure. A lead or worker
+selects the smallest check that proves the behavior, identifies affected tests
+and exercises the failure before the repair. The lead verifies combined results.
+Use existing assignment and verification references and the checkpoint summary.
+Avoid another workflow, service, always-loaded testing skill or persistent ledger.
+A planned failing assertion is development evidence, never a failed dispatch or
+a substitute for a passing retest. Resume at missing proof without reopening
+unaffected accepted work.
+
+Use project-native measurements at the relevant gate. Compare matching inputs
+and selections against the accepted base. Apply the changed-code floors to the
+candidate delta and protect existing components with an incremental floor up to
+the target. Review uncovered behavior and require meaningful assertions even at
+full coverage. Keep numerical enforcement in project checks and lead acceptance.
+Queue metadata alone cannot attest product results.
+
+Validate against focused instruction regressions and evaluation cases covering
+wrong failures, meaningful assertions, stale results, unsupported measurements,
+concurrent changes and interrupted work. Separate source checks, controlled
+examples, observed native behavior and sustained performance. Roll out only
+after separate operator installation and handoff. Keep the current installation
+and runtime state untouched during source validation.
+
+**Implementation.** The lead and workers use the same testing rules in
+`implement/references/implementation-loop.md`. Assignment, integration and
+handoff instructions carry the checks and outstanding proof. No new action,
+queue field or checkpoint format is needed. During coordination, an observer
+that misses the queue lock now yields without taking the state lock. The
+source verifier compares the heartbeat module as bytes and checks local
+section links against its declared documents. Repository tests cover
+protected storage and both directions of the link between Implement and Commit.
+
+**Verification.** The standalone source verifier passed 199 checks without
+skips. The repository suites passed 105 heartbeat, 28 archive, 17 verifier
+and 6 verifier contract tests. Controlled contention reproduced the lost
+notice before the repair and produced one notice at each tested point after
+it. The verifier rejected five isolated changes that broke testing links or
+renamed the coverage heading. All five passed before the link checks were
+strengthened. Twelve coverage examples checked the decision rules. In a disposable
+retry example, the new regression observed three attempts instead of two.
+The same assertions passed after the fix and refactor, including the terminal
+error check. These results do not establish installed behavior, native
+checkpoint recovery, application coverage or sustained throughput.
+
+#### Revision 47: planner submission ordering and delivery debt
+
+New ordinary acceptance of a planning result requires a submission for its
+exact latest attempt. The lead settles the result, submits its bounded proposal,
+accepts the planning output, then separately decides the proposal. Existing
+byte-identical acceptance replay remains readable.
+
+A previously accepted planning result can still lack its proposal. The canonical
+submission operation may record that missing delivery only when the latest
+attempt remains proposed and its settled evidence digest equals the accepted
+output digest. Preserve all current token, unique-assignment, one-submission,
+assigned-unit, payload, owner, seal and storage checks. Append only the ordinary
+submission receipt; leave the accepted task, attempts, output, assignments,
+budgets and prior receipts unchanged. Do not reset or recreate the task, add a
+second recovery owner, enqueue contracts or authorize dispatch through submission.
+Separate proposal acceptance still checks the current base and atomically queues
+contracts; native launches still require ordinary claim admission.
+
+Accepted results awaiting submission remain bounded coordination obligations
+and retain their planning area until delivery or disposition. Report missing
+delivery accurately without describing accepted output as unaccepted. Preserve
+this obligation across cycle closure so an empty ready queue cannot hide it or
+cause duplicate planning of the same area.
+
+Validation covers both original failures, premature acceptance without mutation,
+valid historical recovery with exact record preservation, exact and changed
+replays, duplicate submission, wrong kind/token/assignment/output linkage, unit
+bounds, sealed/inactive/storage refusal, stale-base decision refusal, visible
+debt and duplicate-area refusal. Normal submission, decision and claim behavior
+remain covered. Source, installed-helper execution and sustained throughput
+are separate evidence boundaries; none is inferred from a successful receipt.
+
+Delivery debt requires an existing planner assignment. Historical accepted tasks
+without an assignment do not acquire a proposal obligation retroactively. The
+canonical submission guard still refuses missing assignments. Retained-state
+inspection exposed this distinction after the first local installation; a focused
+negative control reproduces the false reminder and passes with the assigned-only
+projection. Existing assigned-but-undelivered results retain their obligations.
+
+Source delivery adds the exact-attempt acceptance guard, same-owner immutable
+late submission, visible delivery debt and retained area/cycle obligations.
+Five pre-repair negative controls fail against the original owner and pass with
+the correction. All 267 focused checks pass: 57 orchestration, 83 queue,
+93 heartbeat/store, 16 checkpoint and 18 Implement contracts. The neighboring
+queue fixture now exercises assignment and submission before acceptance and
+retains a premature-acceptance negative. Original failures remain retained.
+Scoped root code/security review, Ruff, Markdown, structural/trigger validation
+and isolated pinned npx copying pass. Native frontmatter extensions remain
+explicit; copied-file parity is not runtime activation. Installation and the
+original retained proposal retry remain separate verification steps.
+
+#### Revision 45: useful planning handoffs and visible blocked work
+
+The queue is actively used for reservations, bindings and result disposition,
+but those receipts do not establish a healthy ready buffer. Returned planning
+contracts already enter the coding queue atomically through `decide-plan`.
+Use that existing path for closed implementation packets, including work with
+explicit unaccepted prerequisites. Return genuine unresolved decisions as
+blockers; do not substitute a generic lead follow-up for an otherwise complete
+coding contract. The lead prepares execution lanes when dispatching, preserving
+the frozen contract and input boundary. Batch independent prepared bookkeeping
+through sequential checked owner calls, without shell composition or weakening
+reserve-before-launch, binding or current-revision checks.
+
+Extend only the existing private retirement transition to queued coding/review
+tasks with zero attempts. Require current ownership, revision, fresh complete
+roster and pinned disposition evidence. Preserve the spec, empty attempt list,
+replans and all earlier receipts. Its terminal result uses `output_sha256: null`;
+there was no output. Existing proposed-result retirement retains its actual
+output digest. Reject queued retries, planning, held and accepted tasks. Neither
+retirement shape satisfies dependencies, resets budgets or permits relaunch.
+No synthetic worker attempt, task deletion or graph rewrite is introduced.
+
+Derive an additional bounded `unblock` advisory category from an undersized
+ready buffer: queued coding holds or retired prerequisites, and eligible
+planning areas covered only by carried blocker actions rather than active or
+undecided planning. Keep these distinct from actionable planner assignments.
+Use the existing debt fingerprint and fair bounded action selection, and the
+same freshness boundary. Review is a lead obligation, not permission to clear
+a hold, claim work or repeat planning. No new durable queue fields, timer,
+scheduler, native call interception or model/provider selection is needed.
+
+Keeping all current behavior leaves never-started obsolete tasks without a
+terminal disposition and hides blocker-only areas from planning notices.
+Removing the queue would lose dependency, reservation and recovery evidence.
+The selected narrow changes retain those controls. Increasing planner capacity
+does not address delayed conversion; retain existing pool limits until measured
+useful work demonstrates a capacity bottleneck. Native subagent architecture and
+all product qualification boundaries remain unchanged.
+
+Validation must retain pre-fix failures for never-started retirement and hidden
+blocked-area debt. Cover exact history preservation, null versus actual output,
+ineligible states, stale ownership/roster, no dependency credit, terminal retry
+refusal and exact replay. Advisory tests cover fresh/stale observations, active
+and pending planners, blocked areas, resolved/removed blockers, fair bounded
+actions and deduplication. Existing atomic planning promotion remains covered.
+Run queue, orchestration and heartbeat suites plus scoped review and alignment.
+Install through the existing plugin owner with reviewed hook trust; observe
+installed parity, current-owner status and justified live dispositions separately.
+Do not roll back to readers that reject the new null-output retirement shape
+after using it. Preserve historical failures and report sustained utilization as
+unverified until measured.
+
+Source delivery extends the existing retirement transition and validation with
+honest null output for never-started coding/review tasks. The derived advisory
+adds bounded revisit actions, and coverage/advisory logic share all five accepted
+area blocker causes. Retained negative controls reproduce both original gaps and
+the review-discovered orchestration-failure omission. The corrected candidate
+passes 83 queue, 41 orchestration and 93 heartbeat tests; 18 Implement contract
+checks and scoped structural/Markdown checks also pass. Independent code/security/
+alignment review reports zero remaining findings. Original failures, preimages
+and intermediate candidates remain retained. This evidence establishes source
+behavior; installation, native delivery and sustained throughput are separate
+qualification boundaries, not inferred from these tests.
+
+#### Revision 36: bounded repeated-row storage
+
+Repeated cycle catalogs, acceptance units and carried actions exhausted the
+4-MiB store before its task or receipt limits. Preserve the entire logical queue
+and use one canonical JSON grammar with literal rows or strictly typed internal
+backward references. This deliberately supersedes revision 27's prohibition on
+compression; it does not increase the disk limit or create a migration service.
+
+Only persisted open-cycle `unit_catalog` and close-cycle `actions`/`units` rows
+may use `{"$repeat":[receipt-index,row-index]}`. Resolve within the same field to
+an earlier receipt's literal flat row. Reject chains, self/forward references,
+booleans, invalid indices, malformed literals and unknown locations. Canonical
+writing chooses the first identical literal only when its reference is smaller.
+Decoded dictionaries are independent. Requests never decode references; public
+results and request digests retain their exact logical values.
+
+Keep 4 MiB physical files/requests, 8,192 receipts, 1,024 tasks and all attempt/replan
+bounds. Add a 32 MiB logical serialized-state ceiling to bound expansion before
+copying referenced rows. Apply existing cleanup and conservative claim reserves
+to both byte budgets. Status exposes canonical encoded and logical byte usage;
+protected reads independently enforce actual file size. Exact replay and status
+never rewrite a literal historical snapshot. Only a successful normal owner
+mutation publishes the canonical encoding. Preserve raw sealed-source hashes,
+lineage, IDs, revisions, results, budgets and every historical record.
+
+Compared with increasing limits or retaining refusal indefinitely, typed row
+reuse removes the measured duplication while keeping finite storage. Whole-list
+reuse repeats all actions when one changes. Pruning, rollover, gzip and a second
+archive introduce unnecessary lifecycle or amplification risks and are excluded.
+The existing pure Python admission module owns encoding; the Store retains all
+custody, locks, atomicity and lifecycle checks. No new operation, scheduler,
+model or provider choice is introduced. Python 3.12's official
+[JSON](https://docs.python.org/3.12/library/json.html) and
+[copy](https://docs.python.org/3.12/library/copy.html) contracts inform bounded
+decoding and independent objects; actual roundtrip and cost need local proof.
+
+Validate repeated-report growth, malformed and oversized references, unchanged
+receipts/attempts/digests, exact replay and status nonmutation, storage reserves,
+sealed adoption with raw hashes and existing resource/native/serial denials.
+Run queue/orchestration/heartbeat suites and scoped alignment/security review.
+Install through the existing plugin owner after actual consumer assessment,
+then verify installed parity and an ordinary current-owner mutation separately.
+Old readers fail closed on references; do not roll back into mixed writers or
+manually expand/truncate history. Finite exhaustion remains an explicit hold.
+This revision is implemented. The repeated-report regression reproduced the
+original storage refusal. Review also reproduced a shared-list aliasing defect;
+the encoder now normalizes bounded JSON values before replacing rows. Source
+verification passes 184 queue, orchestration and heartbeat cases, including nine
+new storage controls, retained process races, raw-hash sealed adoption and
+status/replay nonmutation. A private copy of a large retained snapshot round-trips
+with every receipt, task and logical digest unchanged while using about half its
+original encoded space. Ruff and all three host structure profiles pass. Markdown
+review found no introduced issue; an existing duplicate changelog heading remains.
+Installation, actual owner publication and sustained native coordination are
+separate pending evidence; source checks grant no dispatch or product credit.
+
+#### Revision 35: terminal disposition of obsolete worker proposals
+
+Read-only diagnosis found that current-base acceptance, held-attempt settlement
+and immutable-contract replan offer no terminal disposition for a settled coding
+or review proposal. Base-only drift can use a real revalidation attempt; replaced
+contracts or exhausted budgets must not require a fabricated launch or acceptance.
+
+Add one private `retire` operation to the existing queue owner with exactly
+`task_id`, `evidence_ref` and `evidence_sha256`. Require the active current owner,
+revision and fresh complete roster. Admit only a coding/review task in `proposed`.
+Set its task state to `retired` and retain the pinned decision evidence plus the
+original proposed output digest in its task result. Leave the complete spec,
+attempts (including their original results), replans and prior receipts unchanged.
+The existing receipt journal records the transition and exact replay remains
+read-only. No separate store, timer, schema migration, agent call or alias is added.
+
+Retired tasks cannot launch, retry, replan or satisfy a dependency. They no longer
+have an undecided-result obligation; carried historical actions still require an
+explicit evidenced disposition during cycle closure. Planning keeps its existing
+`decide-plan` owner. The lead must not use new task identities to reset a policy
+budget, hide failures or replace incomplete accepted scope. Replacement work has
+its own genuine contract and retains any applicable cumulative issue budget.
+
+Compared with leaving obsolete proposals indefinitely pending, this makes the
+lead decision explicit and observable. A held replan can park work but is rejected
+as a terminal substitute; fake acceptance or a synthetic attempt would corrupt
+history. A general task-cancellation or graph-rewrite API is unnecessary and is
+excluded. Existing Python and queue boundaries suffice; no stack, provider or
+agent-topology change is involved. Lifecycle, replay, authority, dependency and
+storage checks are the relevant design review; full architecture reselection is
+not warranted for this private transition.
+
+Regression proof must cover stale-base and exhausted-budget proposals, exact
+preservation of history, current-owner/fresh-roster refusal, malformed evidence,
+all ineligible states/kinds, dependent non-readiness, exact receipt replay,
+terminal retry/replan refusal, sealing/adoption and removal of only the retired
+result's decision debt. Preserve a pre-repair failure. Run the queue, orchestration
+and heartbeat suites, scoped alignment and independent review before installation.
+Install only after affected consumers are quiescent; verify installed parity and
+an actual justified retirement separately. Existing three-duty scheduling and
+thirty-minute reporting remain unchanged. Source verification preserves the original failing oracle and passes 175 queue,
+orchestration and heartbeat cases, including eleven new regressions. Core,
+Codex and Claude structure checks, Ruff and Markdown checks pass. Independent
+review of all nine changed files found no issues. Installation, actual installed
+retirement and sustained native-loop qualification remain unverified; these
+source results do not erase historical coordination failures.
+
+#### Revision 33: bind returned-work notices to dispatch history
+
+Native continuation exposed a false returned-work notice immediately after
+reactivating an idle handle: the complete roster was still within its freshness
+window, but its quiescent observation preceded the new dispatch. Canonical
+settlement already rejected that evidence; the derived advisory omitted its
+floor check. Use the same active epoch/generation and strict observation-after-
+dispatch comparison when deriving settlement debt. Leave the queue, settlement
+owner, roster, report deadline and advisory record format unchanged.
+
+The regression retains the original failure, then verifies that a prelaunch
+idle observation and a subsequent active observation produce no returned-work
+debt, while post-dispatch quiescence does. All 164 queue, orchestration and
+heartbeat controls pass. This is a derived-notice correction, not new workflow
+authority or native completion proof. Source checks, installed parity, observed
+native delivery and sustained utilization retain separate evidence boundaries.
+
+#### Revision 32: three responsibilities, one coordinator
+
+The design review selects one active lead and canonical queue with three
+independently triggered responsibilities. Planning reacts to a short ready
+buffer, uncovered useful areas and returned plans; it decides results, publishes
+accepted contracts and uses up to four useful planning slots. Implementation
+dispatch reacts to ready work, free capacity and returned workers/reviews; it
+settles attempts, reviews results and reserves/binds compatible work up to the
+existing sixteen-worker ceiling. Reporting retains the existing thirty-minute
+token and eight-field report from the same current observations. None of these
+event-driven reviews retimes reporting.
+
+Service all actionable categories in bounded turns. Prompt result decisions do
+not require draining all historical acceptance debt before independent dispatch
+or planning. Returned plans retain their area until decided, avoiding duplicate
+planning. The advisory derives all categories together; its fingerprint is only
+notification deduplication, never proof that debt has been resolved. Real queue
+transitions, native binding and accepted results remain authoritative.
+
+Compared with the timer-only baseline, the existing PostToolUse advisory exposes
+debt before reporting is due. Three independently mutating schedulers would add
+ownership races, clocks and state without removing the native delivery limit;
+they are rejected. The selected extension is deterministic code within the
+existing owner, with no new model call, agent framework or cloud service. The
+existing bounded native lead/workers remain responsible for reasoning and action.
+Agent behavior and system-design reviews retain single ownership, explicit
+admission, fair service, bounded metadata and lifecycle revocation. Application,
+AI stack and provider choices are unchanged and need no new selection.
+
+Current official Codex documentation states that background-hook output is
+delivered after completion at a safe active-session boundary, not as an idle
+wakeup. The advisory must therefore finish promptly after emission; it cannot
+guarantee a hard dispatch/reporting deadline or model compliance. Preserve the
+existing periodic waiter and native registrations. See the
+[official background-hook contract](https://learn.chatgpt.com/docs/hooks#run-hooks-in-the-background).
+
+Source verification of Revision 31 passes 163 focused controls, including held
+timer/pre-deadline notices and simultaneous old-decision, independent-dispatch
+and useful-planning obligations. Preserve the original missing-notice failure.
+Independent review found no material issues; all fifteen reviewed source and
+installed pins match. Core/Codex/Claude stateful/eval checks, documentation lint
+and pinned npx discovery/copy/repeat/isolation checks pass. The canonical local
+installer verified eighteen trusted/enabled native hooks and requested active
+runtime reload. A real pre-deadline coordination notice was then delivered in
+an active session with its epoch/generation independently rechecked; the normal
+periodic reminder also arrived and was acknowledged through cycle closure.
+These observations qualify source installation and this native delivery path,
+not sustained multi-cycle utilization, which remains unverified. Any regression
+returns to source repair; do not reset queue history, authority, report clocks or
+attempt budgets. Revisit the topology only if observed native constraints cannot
+meet active-session coordination needs; no unattended scheduler is authorized.
+
+#### Revision 31: surface coordination debt between reports
+
+The prior closure check does not execute while a lead remains in lengthy work,
+and a timer-only reminder leaves returned plans and idle planning capacity
+unnoticed until the report interval. Keep the existing single async PostToolUse
+entry and reporting timer. Before attempting its timer lock, inspect bounded
+current queue metadata for stale observations, quiescent bound results awaiting
+settlement, proposed/planner results awaiting decisions, uncovered eligible
+planning areas with usable capacity, or ready work that can dispatch. Stale
+observations request reconciliation and never imply idle capacity. Preserve real
+resource, native, storage, serial and finite-backlog constraints.
+
+Emit one concise coordination instruction for a changed actionable observation,
+then return so native async completion can deliver it promptly. A separate
+protected owner-only advisory record deduplicates repeated unchanged notices;
+bind it to identity, active epoch and generation, with bounded fixed metadata
+and no prompts or task bodies. Use descriptor-relative protected I/O and the
+existing state lock. This record conveys no workflow authority and never changes
+the queue, pending report token, interval, next deadline, attempts or acceptance.
+Recheck active lifecycle identity before emission. Inactive, revoked, delegated,
+foreign, busy or unsafe observations cannot cause dispatch or resurrect work.
+An unavailable advisory must not disable the existing periodic timer. No new
+native hook registration, public command, background scheduler or model call is
+added. The lead still observes native results and owns every action.
+
+The notice prioritizes settling and deciding existing results, publishing usable
+contracts, dispatching compatible coding, then replenishing useful independent
+planning up to four. Repeating plans or naming a generic failed cycle cannot
+serve as evidence that the pipeline is healthy. A failed cycle remains
+recordable and retained; it does not clear derived coordination debt. Legitimate
+area blockers may explain fewer planners, but have an owner and concrete next
+action. The target is prepared implementation work, not permanent agent activity.
+
+Before reserving reuse, confirm the handle's actual role, tools and mode permit
+the assignment. Follow-up text cannot remove a permanent read-only role. After
+an actual refused start, retain and settle its exact attempt using observed
+quiescence, then reserve a compatible worker; never relabel it unlaunched or
+override restrictions. Planning and review may reuse read-only handles.
+
+Regression proof must show the pre-deadline missing notice with a held timer,
+then notice delivery without report retiming; unchanged-event deduplication;
+new debt after resolution; returned results and failed cycles; stale observations;
+full pools, finite backlog, serial/resource/storage/native holds; concurrent
+observers; unsafe advisory metadata; stop/revocation and delegated/foreign events.
+Source, installed parity, actual native delivery and sustained multi-cycle
+utilization remain separate evidence. Source implementation passes the 163 focused
+controls recorded in Revision 32; later proof boundaries remain explicitly open.
+No guarantee of uninterrupted four-planner activity is made.
+
+#### Revision 30: explain unused planning capacity
+
+The heartbeat and global-context prompt already request useful delegation.
+The demonstrated defect is narrower: a cycle could report planning underway
+with one active assigned planner while other eligible areas and planning slots
+remained unused. Require the lead to fill useful available planning capacity
+before lengthy serial work, or retain a `plan:<area-id>` action identifying each
+uncovered area's dependency, overdue acceptance, required correction, uncertainty
+or orchestration failure, with evidence, owner, next action and revisit condition.
+The helper checks that structure; the lead remains responsible for truthful
+semantic blockers and independent contracts.
+
+Use the existing admission context for native capacity, reusable handles,
+resources, uncertainty and storage. A full planning pool or held whole-pool
+serial task requires no additional planner. Do not force four agents when fewer
+useful independent areas exist, change the generic delegation hook into a fixed
+worker mandate, or let hooks call native tools. An explicitly failed refill cycle
+remains recordable without resetting history or blocking independent progress.
+The private request/state schemas, public skill actions, acceptance ownership,
+resource limits and retry budgets remain unchanged. Historical receipts replay
+without acquiring new dispatch authority.
+
+The original one-of-four regression failed before repair and passes afterward.
+Twenty orchestration tests, 61 queue tests and 63 heartbeat tests pass, covering
+area blockers, finite backlog, native and reusable capacity, unavailable
+observations, resource and storage pressure, serial exclusion and old acceptance
+backlogs. These are source checks. Installation, observed use of the repaired
+helper, native reminder activation and sustained loop qualification are separate;
+no automatic dispatch or throughput guarantee is claimed.
+
+#### Revision 29: separate release communication from execution
+
+Treat takeover as three distinct effects: source quiescence and durable-state
+preparation, a receiver-bound coordination declaration, and canonical ownership
+transfer by the authorized receiver. A read-only source with an already current
+handoff and sealed, settled queue can verify and communicate its release if its
+actual active instructions permit that communication. The declaration changes
+no source files, queue state, authority records or execution mode. Do not request
+redundant checkpoint writes solely to obtain a new receiver-bound declaration.
+Keep that native message as release evidence alongside the unchanged durable
+handoff, rather than representing the old handoff as a new release.
+
+Ask for the exact restricted effect before treating a mode label as a blocker.
+Source and receiver modes are independent. If cleanup, queue sealing or handoff
+updates are still necessary and forbidden, or release communication itself is
+forbidden, hold the affected transfer without overriding those restrictions.
+The receiver independently verifies current evidence, rereads the owner, and
+uses the existing genuine receipt and compare-and-set parent-then-child path.
+No release by inference, forced transfer, direct authority-file edits or new
+public action is introduced.
+
+The observed failure was an instruction interpretation error: a stopped source
+with unchanged durable evidence refused a coordination declaration as execution.
+The same source, still in its original mode, subsequently provided the explicit
+release after the distinction was clarified. The receiver verified the evidence,
+transferred the existing parent and active children, and adopted the exact sealed
+queue. This demonstrates the incident recovery, not installed instruction proof.
+Validate source guidance and contrasting evals for current sealed state, required
+source mutations, forbidden communication, and a restricted receiver; then
+install the reviewed package and observe consumption of the corrected reference.
+
+Revision 29 delivery: the entry, handoff reference, README, changelog and
+routing/behavior evals now distinguish the three effects. A focused instruction
+contract regression fails against the captured prior working bytes and passes
+after the correction. All 17 instruction contracts and 16 checkpoint tests pass;
+Ruff and whitespace checks pass. Core-standard, Codex and Claude structure/eval
+checks pass with the existing explicit-only native frontmatter extension retained.
+Pinned npx discovery, both-host copy parity, repeat installation and isolation
+pass. The four contrasting model cases are defined, not claimed as executed
+model-quality tests. Scoped code/security review preserved genuine mode denials,
+quiescence, receiver binding, current-owner CAS and parent-before-child transfer.
+The observed native incident recovery used the clarification before installation;
+fresh-session triggering and repeated transfer on this exact installed revision
+remain separate qualification.
+
+#### Revision 28: accountable continuous planning and implementation
+
+Extend the existing bounded standard-library queue and receipt journal, retaining
+all prior tasks, attempts, budgets, sealed queues and handoff evidence. Add typed
+planning assignments and bounded one-to-three-contract proposals with explicit
+lead decisions, and typed orchestration cycles binding queue revisions, native
+dispatch receipts, outstanding actions and the report reference. The accepted
+plan remains the sole backlog; references and digests do not duplicate it.
+Contracts include acceptance/verification references, frozen inputs, owned paths,
+work-area and acceptance-unit identities, dependencies and existing conflict
+keys. Derive execution mode from those declarations. Lead acceptance atomically
+queues contracts; completion alone never accepts prerequisites.
+
+At start/resume, results, dependency/resource changes, the single thirty-minute
+heartbeat, and before waiting or lengthy lead work: reconcile work and reviews,
+process planner results, allocate distinct uncovered areas against the shortfall,
+then dispatch compatible work immediately. Needed planning receives newly free
+capacity alongside implementation; preserve healthy work and all admission
+checks. Persist unfinished causes, owners, next actions and revisit conditions.
+Validate cycle evidence before consuming a heartbeat token, including pending
+acceptance and unexplained empty queues. No scheduler, second queue, native tool
+interception or idle-conversation wakeup is introduced.
+
+Preserve timestamp and eight report fields. Bind stable acceptance-unit states
+and deltas separately from throughput; report planning active/charged/4,
+implementation active/charged/16, lead one, observed native capacity and genuine
+queued ready/planned/dispatchable/pending counts. Paused/stale data stays unknown.
+Set managed Codex configuration/checks to thirty spawned threads excluding the
+primary, as confirmed by current official subagent configuration documentation;
+managed admission remains twenty workers plus lead and uses the lower observed
+runtime ceiling until fresh activation proves otherwise.
+
+Keep eighteen registrations and explicit event ownership. Align observer reads
+with the canonical 2 MiB limit and typed read failures. Recognize bounded literal
+inspection before invocation identity checks while leaving downstream safeguards
+intact. Test adversarial executable/write forms and shared cancellation/Stop.
+
+Validate focused state transitions, pressure, stale/unknown evidence, replay,
+storage and retained history; run scoped review, align-skill and Align. Install
+through the local trusted native plugin owner, verify parity and activation,
+then freeze a meaningful disposable trial. Six real thirty-minute cycles over
+at least three hours must show actual useful loop transitions, with a separate
+two-hour milestone. Preserve failed evidence and restart affected qualification
+after causal repair. AEP stays paused. Initial delivery and live qualification
+are pending; no preexisting test result certifies this revision.
+
+Revision 28 source evidence: eleven orchestration regressions cover empty-buffer
+planning, atomic batch acceptance, pending work, planner priority, duplicate
+results, correction, stable acceptance inventory, carried blockers, bounded
+identities, stale-cycle replacement and retry-area exclusion. The existing
+61 queue and 63 heartbeat checks pass, including retained history, resource
+pressure, uncertain starts, storage, pause, cancellation and race cases.
+Ninety workflow-hook, forty heredoc-policy, sixteen project-spec-observer,
+102 configuration, eighteen shared-report, seven independence, twenty-two plugin
+hook and one hook-registration checks pass. The isolated source verifier's
+sixteen tests pass with the new orchestration suite in its declared closure.
+Scoped Ruff, skill structures for both hosts, stateful profile, and disposable
+npx discovery/copy/repeat-install checks pass. Review reproduced and repaired
+seven cycle/accountability findings plus the literal-inspection trust issues;
+final bounded review found no blocking issue. These are source/static checks.
+Installation, fresh activation and the three-hour native qualification remain
+pending and must not be inferred from deterministic tests.
+
+#### Revision 27: retained-history storage and honest launch admission
+
+A sustained real workload exhausted the original 512-KiB growth budget while
+its valid queue still held fewer than 256 tasks. Atomic claim correctly refused
+publication, but the status projection still advertised dispatchable work and
+the CLI hid the storage cause behind a generic uncertainty message. This is a
+storage-capacity selection plus restoration of AC-032 reporting, not permission
+to discard history or bypass admission.
+
+Use one canonical bounded JSON store with at most 1,024 task references,
+8,192 operation receipts and 4 MiB of encoded state/request data. These are
+independent ceilings, not a promise that every maximum-width record fits at
+once. Preserve every existing record, digest, attempt ordinal, result, budget,
+request identity and revision without migration, reset, eviction, compression
+or a parallel store. Existing 32-KiB and 64-receipt cleanup reserves remain.
+The finite store may still exhaust; fail closed and report the exact capacity
+boundary rather than pretending an unlimited scheduler exists.
+
+Reserve a conservative 16-KiB serialized growth allowance and one receipt for
+each proposed claim. The bound covers a maximal attempt's 64 dependency pins,
+80-character task IDs, 160-character native target and fixed-width identities,
+clocks and receipt metadata. One shared storage calculation gates both actual
+claims and every member of the single compatible batch. Keep intrinsically
+ready tasks in the buffer while storage prevents launch. Expose bounded used
+bytes/receipts, hard limits, cleanup reserves and remaining claim slots; return
+queue_storage_headroom or batch_storage_headroom as applicable. The atomic
+post-mutation byte/receipt checks remain authoritative. Other operations still
+retain their original cleanup versus growth policy.
+
+Only a fixed queue-storage refusal raised before publication may return the
+sanitized rejected reason and dispatch_allowed=false. Unknown filesystem,
+identity, race or post-publication outcomes remain unconfirmed and require
+reconciliation. Do not print arbitrary exception contents or pretend that a
+receipt permits a native launch.
+
+The fixed deterministic Python/native-agent stack and storage owner are
+unchanged. Research uses the actual local serializer, field bounds, claim
+construction and native refusal; no new vendor behavior or technology choice
+is assumed. Keeping the old ceiling fails the sustained-work requirement;
+a service, SQLite migration, receipt pruning or automatic rollover adds an
+unneeded owner/lifecycle change. The chosen bounded expansion is reversible
+only while actual retained data fits the earlier limits; never truncate it for
+rollback. Revisit storage architecture when measured scale or cross-lead use
+requires it.
+
+Implement in the existing queue and heartbeat-state owner, focused tests,
+ready-queue reference and relevant README/Unreleased entries. Validate the
+original misleading-summary counterfactual, maximal claim growth, byte and
+receipt pressure, one-batch storage consumption, retained history, recovery
+reserve, bounded large-state cost and existing native/resource/serial denials.
+Install through the authorized local trusted plugin owner only at coordinated
+consumer boundaries. Verify the installed exact original request, actual native
+dispatch and historical-prefix preservation separately from source tests. The
+completed v26 two-hour observation keeps its original scope; post-repair
+observation must identify the new revision.
+
+Revision 27 source verification: 140 focused queue, heartbeat and contract
+checks pass, including the five retained process races. The prior summary
+failed the new byte-pressure control by advertising one dispatch after atomic
+claim denial; the repaired owner passes it. Controls cover receipt pressure,
+one storage batch across both pools, maximal dependency/target claim width,
+a protected 500-task store above the old byte limit, unchanged timer limits,
+original resource denials and unchanged receipt prefixes. Existing field and
+lifecycle validation remains effective. AST/whitespace, both host profiles and
+actual pinned npx discovery/copy/repeat-install/isolation checks pass. The
+changed-scope code and security review found no additional blocking issue.
+Installation, native repair continuation and post-repair monitoring are not
+established by these source checks; retain those as separate evidence.
+
+#### Revision 26: separate worker pools and observed native capacity
+
+Retain the native lead and Python standard-library admission owner. No new
+service, scheduler, AI framework or CPU/memory policy is introduced. Derive the
+planning pool from immutable task kind `planning`; derive implementation from
+`coding` and `review`. Pool limits are four and sixteen, managed total twenty,
+with one lead and a configured total of twenty-one. These are upper bounds, not
+reserved shares or a promise that the host can run twenty-one agents.
+
+Keep stored task, attempt and roster shapes unchanged. Add the canonical
+`observe-native-capacity` operation with an exact payload: roster observation
+ID, monotonic observed time, complete boolean, total native ceiling including
+lead, lead identity, unique open identities, and a pinned evidence reference.
+Complete true requires a positive exact bounded total and unique complete
+inventory including the lead and all occupants in that ceiling scope. Complete
+false requires null total, lead and open identities and explicitly replaces prior
+capacity evidence with unknown. Reject time regression in the same context. Store its
+strictly tagged result in the existing bounded receipt journal. Use the latest
+observation only when its roster, epoch and generation match and both readings
+are within sixty seconds after the context boundary. Missing, stale or unknown
+capacity denies claims. Record a lower ceiling even when existing occupancy
+exceeds it; do not keep using a previously higher ceiling. Preserve receipt and
+byte cleanup reserves; never prune history to create dispatch capacity.
+
+The sole new claim shape requires task ID and `worker_id`: null means a new
+spawn; a named identity means reactivation of a freshly observed quiescent open
+managed handle. The claim receipt retains `target_worker_id` beside its attempt
+token; the attempt's actual worker remains null until native bind. Reserve each
+target against competing claims and require an eventual named-target bind to
+match. An unlaunched reservation can still use the existing explicit settlement
+path. Native occupancy is open identities plus unbound spawn reservations and
+held identities absent from that observation, with conservative identity
+deduplication. Observed unassigned activity has unknown pool and holds admission.
+Historical unresolved starts lacking a target witness retain conservative slot
+charges until actual binding or settlement; they never become new launch grants.
+
+Validate bounded request headers and stored state, then permit only an exact
+recorded-request replay before validating the new payload shape. Historical
+receipts remain read-only with dispatch denied. Every new claim follows one
+canonical path; there is no legacy claim mode or queue reset. Reconciliation,
+inactive cleanup, sealed adoption, failures and attempt budgets retain history.
+Every claim checks its pool, managed total, native post-claim occupancy, current
+resource evidence, uncertainty, dependencies and conflicts atomically. Serial
+work excludes other obligations across both pools, never the lead itself.
+
+Expose bounded pool active/charged/limit counts, lead one, configured total and
+observed native ceiling/open-slot usage. Charged includes held reservations and
+unknown work after identity deduplication; it differs from observed active turns.
+Stale observations report unknown counts. Keep exactly eight report fields and
+the separate ten-ready-coding row. Planned dependency-waiting tasks and planning
+or review helpers do not fill that buffer. A lower native limit is reported
+explicitly; illustrative limit seventeen including the lead admits at most
+sixteen workers jointly. Reuse handles where supported without claiming that
+completed handles have closed. One priority/ID-ordered compatible batch covers all task kinds and simulates
+both pool limits, managed and native slots and unique reusable handles. Derive
+coding and pool views from that same batch so two lists cannot spend the same
+last slot. Each actual claim rechecks its target.
+
+Research coverage: user intent fixes 4/16/1/21 and the ten-ready objective; local
+source analysis establishes immutable kinds, strict roster validation, receipt
+replay and existing resource/serial controls. Current official
+[Codex subagent settings](https://learn.chatgpt.com/docs/agent-configuration/subagents#global-settings)
+confirm that the native setting caps open spawned threads and excludes the
+primary. Translate observed limits to the total convention, never assume a
+default from documentation. Existing graphlib/queue and deterministic-control
+research remains applicable. No organizational or provider-stack gap remains.
+The simpler constant-only change fails pool and idle-handle accounting; changing
+stored roster fields would require an unnecessary data conversion. The selected
+receipt extension preserves durable obligations with one admission policy.
+
+Implementation plan: update queue admission and summary, then heartbeat report
+text and current skill/reference/README/changelog guidance. Update focused queue,
+heartbeat, contract and behavior eval cases. Exercise fifth-planner and seventeenth
+implementer denial, reviewers, independent pool headroom, lower/missing native
+limits, reuse reservation races, bind matching, unknown starts, resource denial,
+serial exclusion, receipt replay and retained-state recovery. Run real atomic
+last-slot controls for pool and native limits. Review and Align the scoped change,
+publish delivery evidence, install the complete local trusted plugin and check
+installed parity. Observe real reserve-dispatch-bind-reconcile behavior. Restart
+the requested two-hour/four-review operational observation after installation;
+keep three-hour/six-expiration heartbeat qualification separate. Neither unit
+tests nor a lower-capacity host prove twenty-one-agent execution. Coordinate
+frozen consumers before installation and retain earlier observation evidence.
+
+Revision 26 source delivery implements the separate pools, native-capacity
+receipts, explicit spawn/reuse targets and single compatible batch. The focused
+queue, heartbeat and instruction suites pass 133 checks, including five process
+races. Regression controls exposed and repaired unknown-active total reporting
+and stale invocation metadata. Independent source review found no remaining
+material core finding; current design prescriptions and invocation metadata were
+aligned after review. Scoped structure, syntax, whitespace and disposable npx
+discovery/copy/repeat-install checks pass. Existing broader lint findings remain
+separate from this change. Native model evaluation was unavailable without an
+isolated credential; static checks do not establish model quality. Installation,
+actual native dispatch and the new two-hour observation remain pending.
 
 #### Context Evidence
 
@@ -21752,73 +22575,220 @@ Never replace a whole folder or replay seeded dirt. The former repository-wide
 isolation policy is superseded for ordinary Implement; retained registered
 workflows keep their explicit owners and controls.
 
-Use the accepted plan as the complete backlog; retain task IDs and links instead
-of copying the plan into another ledger. In the existing private checkpoint,
-keep a concise dispatch view of current task, prerequisites, observed state and
-owner, with a scarce resource or waiting reason only when it matters. Ready is
-computed from current prerequisite acceptance, ownership and resource admission;
-there is no fixed serial/parallel flag or stale stored readiness. An intended
-owner for queued work is not a conflicting active assignment. Queue tasks and
-accepted design slices are different reporting units. If durable task state is
-unavailable, use existing conversation/tool state and report that limitation;
-never create a fallback queue file or block otherwise eligible work.
+Use the accepted plan as the complete backlog. Version 24 replaces the former
+checkpoint-only dispatch view and whole-slice launch barrier with a bounded
+queue of references under the existing combined heartbeat owner. It does not
+copy the full plan or create a second execution owner. Earlier instruction and
+heartbeat evidence below retains its original scope and does not qualify this
+queue or the new preparation policy.
 
-The lead is the single assignment owner. Record assignment before launch and
-attach the returned native handle; reconcile an ambiguous launch or surviving
-job before reassigning the task. Completion frees a worker only after its owned
-jobs are quiescent; successors require the prerequisite's actual accepted proof
-boundary. Revisit affected dependencies on steering or invalidated acceptance.
-A missing prerequisite or cycle leaves those tasks waiting with a named reason,
-without blocking independent work or deleting a real dependency to fill slots.
-Preserve unaffected running work and frozen evidence. A cancelled or superseded
-assignment retains ownership until its jobs are demonstrably quiescent; steering
-does not silently relabel old results or release their resources.
+The fixed AI stack is the existing native Codex lead and coding/review workers.
+Decomposition and prioritization require bounded agent judgment; dependency
+validation, readiness, conflicts, admission and persistence are deterministic
+Python. Native tools perform dispatch and observation, and the lead retains
+acceptance and serial integration. No model provider, agent framework, SDK,
+service or independent dispatcher is added. The native hook requests lead
+attention; it cannot call subagent tools or keep an idle conversation running.
 
-For example, accept contract A before starting independent API B and UI C;
-finish both before combined check D. Independent documentation E may start
-alongside A. Task order alone does not create a dependency.
+Store versioned, bounded task references beside the existing session state.
+Bind the queue to the original workspace, native primary, accepted objective
+and plan digest. Each task records its stable plan identity, kind, priority,
+accepted scope and acceptance references, frozen base/input identities,
+predecessor IDs, owned lane, hierarchical read/write/resource conflict keys,
+explicit holds and cumulative attempt metadata. Store reservation token and
+native handle only for their exact attempt. Use identifiers and digests, never
+raw plan text, source, prompts, secrets or logs. Revision 27 bounds the queue to 1,024 task references, 8,192 receipts and
+4 MiB; exhaustion is explicit and never evicts unresolved or accepted history.
+A smaller accepted backlog remains valid.
 
-Research supports this small dependency-and-capacity model:
-[Python graphlib](https://docs.python.org/3/library/graphlib.html) separates ready
-nodes from processed prerequisites and reports cycles; the
-[GNU make parallel model](https://www.gnu.org/software/make/manual/html_node/Parallel.html)
-uses bounded job slots; [Airflow pools](https://airflow.apache.org/docs/apache-airflow/stable/administration-and-deployment/pools.html)
-queue ready work at a resource limit and refill as slots free. These are pattern
-references, not new dependencies. GCM retains measured CPU admission; GNU make's
-load-average policy is not adopted. A strict FIFO queue can delay unrelated
-ready work, while a new scheduler service adds state and operations the active
-lead does not need. Revisit a service only if separately requested unattended or
-multi-coordinator execution makes this session-owned approach insufficient.
+Treat the accepted plan as authority, the queue as admission bookkeeping and
+the checkpoint as a concise handoff. Queue references cannot authorize Git,
+specification publication, deployment, credentials, model calls or new scope.
+The existing owners retain those decisions and budgets. Queue mutation is a
+native-primary helper operation, not a worker capability or public skill flag.
 
-Use the existing task list and private checkpoint as the queue. At start/resume,
-steering, incoming results, completed review/integration, changed dependencies
-or resource availability, and before waiting or lengthy lead work, reassess
-ready tasks and actual owned activity. Ready means prerequisites accepted,
-ownership disjoint and required resources available. Skip blocked entries;
-prefer user priorities, dependency-unblocking work and necessary reviews, then
-older comparable ready work. Refill available capacity within the current slice without waiting for
-unrelated peers; the accepted slice boundary requires all its lanes to close. Worker quiescence permits unrelated reassignment while its
-previous result awaits acceptance; dependent work still requires that acceptance.
+Derive readiness on every review and claim. Reject a proposed revision with
+missing predecessors or a cycle before replacement; retain the prior valid
+queue and running work. Use deterministic priority and task-ID ordering after
+hard eligibility checks. A processed graph node is not accepted success.
+Prerequisites require their actual accepted proof boundary, not completion of
+an agent turn. Distinguish planning-ready work, coding preparation with sufficient
+accepted frozen inputs, and results eligible for serial integration. An
+unfinished shared interface remains a dependency even in separate worktrees.
+Reviewers receive frozen candidate inputs; later changes invalidate affected
+review evidence.
 
-The default soft ceiling is eight executing delegated agents, including readers,
-reviewers and agents supervising running jobs. Count descendants too; workers
-do not delegate by default. The lead is excluded from this worker count but
-uses native and host capacity. Idle/completed handles are not executing workers
-but may consume native slots. Unknown jobs are not free capacity. Reuse a
-quiescent handle through supported follow-up/resume controls; close unneeded
-handles when possible. Never bypass a lower runtime or resource limit.
+Canonical conflict keys cover directory/descendant overlap, shared generated
+outputs, lockfiles and scarce resources. Read/read overlap is compatible;
+read/write or write/write overlap conflicts. Isolation permits coding in distinct
+owned lanes but does not remove semantic prerequisites or external resource
+conflicts. Reconcile scopes and real ownership before assigning those keys; a
+model-provided path or a queued owner name is not an ownership grant.
 
-Serialize actual prerequisite edges, overlapping writes, integration and
-conflicting resource use, not entire features merely sharing an interface.
-Freeze an agreed interface for independent consumers where useful. Resource
-waits defer only affected launches; eligible light work follows the shared
-classification policy. Wait only for required results or when no useful ready
-work fits, rechecking at the next event or bounded foreground wait. No external scheduler, duplicate queue ledger, busy polling or artificial task
-splitting is added. The native dispatch heartbeat below adds a review trigger;
-the lead retains every readiness decision and launch.
-The active-session dispatch clarification is selected here; source validation
-and installed behavior are recorded separately after implementation. Skill repairs
-follow the selected-project routing boundary. Scoped
+Version 25 distinguishes the work buffer from the current launch batch.
+planned_coding counts queued coding references, including dependency-waiting
+work. ready_coding counts queued coding with accepted frozen prerequisites,
+current base, no hold and remaining attempts. Temporary live conflicts and
+capacity do not remove an intrinsically ready task from that buffer.
+dispatchable_coding counts a deterministic compatible batch limited by fresh
+complete roster, uncertainty, resources and free managed slots. Stale or sealed
+readiness is unknown, not zero. Never count planning, review, running, reserved
+or proposed work toward the ten-task ready target.
+
+Keep the existing stored spec schema. The reserved write key dispatch:serial
+declares whole-managed-pool serial execution. Derive execution_mode=serial from
+that exact case-insensitive key, otherwise parallel. Reject read-side or malformed
+uses of the dispatch namespace. Serial admission requires zero active, reserved
+or unknown managed work, including observed unbound workers and reviewers; while
+held it excludes all other claims. Ordinary conflict keys continue selective
+serialization. Parallel is conditional permission to overlap, never a bypass of
+dependencies, scope, resources or native capacity. Store no mutable ready flag.
+
+Expose bounded ordered task details beside IDs: kind, execution mode, derived
+readiness and dispatchability, readiness and launch-block reasons, unaccepted
+predecessors and conflicting held tasks. Limit lists to 32 entries, preserve
+exact aggregate counts and disclose truncation. Return no references, prompts,
+tokens, source contents or arbitrary errors. ready_ids describes the buffer;
+dispatchable_ids describes the compatible coding batch. eligible_ids remains
+the all-kind individually claim-eligible view before capacity, not authority.
+Atomic claim rechecks actual conditions even when the summary selected another
+compatible batch. Summary derivation never changes queue state or history.
+
+At start/resume, steering, incoming results, completed review/integration,
+changed prerequisites or resources, and before waiting or lengthy lead work,
+scan remaining accepted scope beyond the current slice and refill toward ten
+substantial ready coding tasks. Name and perform or queue the concrete planning
+or dependency-unblocking action when contracts are missing; planning does not
+count as coding-ready. Display queued dependency chains honestly. Do not stop
+at reporting a deficit or wait for the next timer when useful work is available.
+A finite objective may genuinely have fewer than ten tasks; explain that limit
+without padding, trivial splits or weakening accepted prerequisites. The hook
+requests this review but cannot plan or dispatch workers itself.
+
+Research for this revision verified Python 3.12 graph readiness against completed
+predecessors in [graphlib](https://docs.python.org/3.12/library/graphlib.html).
+The [queue module](https://docs.python.org/3.12/library/queue.html) provides thread
+synchronization and ordering, not this owner's durable acceptance and admission
+contract. Concurrency groups in
+[GitHub Actions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)
+illustrate queued versus simultaneous work; no GitHub dependency or cancellation
+policy is adopted. The native lead and deterministic Python owner remain fixed.
+Renaming labels alone leaves the buffer gap. A new service or mutable scheduling
+booleans add unnecessary state and migration risk. Revisit storage only if actual
+queue bounds or cross-lead requirements demand it.
+
+Before every spawn or reactivation, the sole lead obtains a complete native
+roster for its managed worker tree and records a fresh observation, including
+reviewers, descendants and owned jobs. Admission requires an observation no
+older than sixty seconds, with current heartbeat generation, base identity and
+resource-admission evidence. Incomplete, stale or ambiguous observations hold
+new admission. Count observed active native workers plus outstanding pending or
+unknown reservations; deduplicate reservations already bound to observed native
+worker IDs. Reviewers and agents supervising jobs consume capacity. The lead counts once toward the configured twenty-one-agent total and native
+capacity, but not toward managed-worker serial exclusion. Planning and research
+use at most four reservations; coding, testing and review share at most sixteen.
+Idle handles also consume native open-thread capacity.
+
+Atomically reserve a task, worker slot and its conflicts before using a native
+spawn or follow-up tool, then release the lock before the native call. At most
+twenty managed reservations may be admitted across the two pool limits, subject
+to lower observed native and host limits. Bind the returned native identity to the exact attempt token. A lost
+acknowledgment or interrupted launch remains reserved and unresolved; elapsed
+time or lease expiry never grants redispatch. A completed turn does not release
+capacity while owned jobs or descendants remain unproven. Explicit authoritative
+quiescence permits settlement as a proposed result, failure or cancellation;
+accepting success is a later lead-owned transition with current evidence.
+
+All managed launches, including reactivation and any necessary descendant,
+pass this one lead. Workers do not delegate independently. There is no supported
+Python API here that independently observes or intercepts every native launch.
+The hard invariant applies to queue admission using the lead's fresh complete
+observations; it is not global prevention of direct native calls. Unexpected
+unmanaged activity must be reconciled before another claim. Multiple independent
+leads cannot use this session queue as a shared global capacity authority.
+
+Keep one canonical local JSON store owned by the existing heartbeat module,
+with a stable separate queue lock and bounded schema validation. Reuse protected
+no-follow, owner, mode and link checks, same-directory temporary files, flush and
+fsync, atomic replacement and directory durability. Atomic replacement alone
+is not a read/modify/write transaction. Use a nonblocking generation-then-queue
+lock order and compare-and-set over the observed queue revision. Do not hold a
+lock across a model call, native dispatch, wait or external operation. The queue
+module must not import the heartbeat state owner back into a dependency cycle.
+
+Native lifecycle revocation continues to replace its independent epoch without
+waiting for either lock. Recheck epoch/generation before and after publication.
+A race may leave a retained but unconfirmed old-generation revision; never erase
+it or infer that no dispatch occurred. Old-generation state is inert for new
+admission until current-generation roster and ownership reconciliation. Preserve
+attempt identities, spent budgets, failures, holds and unresolved reservations
+through retries, plan edits, cancellation and restart. Replacing a task snapshot
+cannot silently reset these facts or make accepted history disappear.
+
+An ordinary checkpoint may leave retained queue obligations after heartbeat
+invalidation. Permit the same current native primary, bound to the original
+workspace and observed stored generation, to use the existing queue operation
+for recovery-only `reconcile`, late-handle `bind`, `settle` and `seal` while
+inactive. Require an existing queue: this path cannot create one or allow new
+`put`, `claim`, `retry`, `replan`, `adopt` or `accept` mutations. It never starts or rearms the
+heartbeat and grants no dispatch authority. Preserve generation-then-queue lock
+ordering and revocation-epoch checks before and after publication. Reconcile
+under the current revocation epoch, retaining original attempts and budgets;
+settlement and sealing need a fresh complete roster proving quiescence strictly
+after the recovery boundary and relevant claim or first binding. A later
+revocation invalidates that observation and requires reconciliation again.
+An exact already-recorded request may return its existing receipt while inactive,
+including recovery of a lost claim token. Match request ID, body and original
+expected revision; always return `dispatch_allowed: false` with no state write,
+creation, admission or native launch. This read-only replay does not permit any
+new mutation outside the recovery subset.
+
+A source session's queue is task evidence during takeover. An empty destination
+queue is not evidence that the transferred task has no prior workers or attempts.
+Before initializing another session queue, the lead must consult the prior
+queue reference in the existing task checkpoint. The supported handoff is
+explicit and bounded: the original primary seals its queue only after a fresh
+complete roster proves every worker, descendant and owned job quiescent and all
+attempts are settled. This may occur while active before stopping the heartbeat,
+or through the inactive recovery path after an ordinary checkpoint; never rearm
+just to finalize a handoff. Sealing is irreversible; that source queue rejects every
+later mutation. After the normal cooperative release and Implement owner
+transfer, the destination primary may adopt into an absent destination queue.
+Read the exact source session/revision through protected storage, check its raw
+SHA-256 and sealed state, and preserve task, attempt, result, objective, plan and
+budget history with source lineage. Bind the new owner and clear prior roster
+observations; require current-generation reconciliation before any claim.
+An unsealed or crashed source and any unresolved ownership hold new admission
+pending the existing owner's reconciliation. Do not reconstruct an empty queue
+from prose or treat this bounded adoption as global cross-session discovery,
+global uniqueness enforcement, forced transfer authority or native takeover
+qualification.
+
+Unreadable, malformed, exhausted or unavailable queue state holds new managed
+launches with a bounded reason. Existing safe work and communication may
+continue. Do not create a fallback queue, silently drop records, use a second
+store or bypass a lower native limit. Read-only queue status creates nothing
+and returns bounded identities, counts, reasons and revision; it does not expose
+prompts, credentials or grant execution authority.
+
+Research supports this selection: [Python 3.11 graphlib](https://docs.python.org/3.11/library/graphlib.html)
+provides graph validation and dependency ordering, but application acceptance and
+stable tie-breaking remain explicit. [Python locking](https://docs.python.org/3.12/library/fcntl.html)
+and [atomic replacement/fsync](https://docs.python.org/3.12/library/os.html#os.replace)
+support the existing local custody pattern. An embedded
+[SQLite store](https://docs.python.org/3.11/library/sqlite3.html) with short
+[transactions](https://www.sqlite.org/lang_transaction.html) is a viable alternative
+if multi-record updates outgrow the bounded JSON owner. It is not selected now:
+adding a second persistence engine would not supply native roster authority or
+better model dispatch. The no-queue baseline lacks durable atomic reservations;
+a service or new agent kernel adds operational and authority boundaries without
+a current requirement. Revisit only for separately accepted multi-coordinator or
+unattended execution. [Codex subagent settings](https://learn.chatgpt.com/docs/agent-configuration/subagents#global-settings)
+cap open spawned threads excluding the primary, which differs from this queue's
+active workers and uncertain reservations. These are documented capabilities,
+not measured throughput, fresh native activation or global enforcement.
+
+The accepted selected-project routing boundary remains unchanged. Scoped
 installation recognizes registered worktrees sharing the exact repository and
 relative source path while retaining refusal of unrelated or unmanaged owners.
 Retired specification ownership follows authenticated native worktrees with the
@@ -21853,30 +22823,139 @@ delivered paths and preserved branch/index before claiming delivery complete;
 retain worktrees and evidence while any part is undelivered. If no delivery was
 authorized, retain the local result and report that boundary.
 
-Progress reporting remains an instruction within the existing procedure, separate
-from the dispatch heartbeat. Give a concise full report about every 30 minutes
-of active work, at meaningful milestones, on request and at handoff. Prefix it
+Progress reporting and dispatch review share the existing Codex heartbeat, with
+one thirty-minute default interval and one pending review token. The lead uses
+the same current progress, prerequisite, worker and resource observations for
+dispatch decisions and one concise full report before acknowledgment. An explicit
+integer interval from one through sixty minutes controls both. Do not maintain a
+second procedural reporting clock while this heartbeat is active. Without
+supported delivery, use ordinary execution opportunities for reports about every
+30 minutes. Milestone, on-request and handoff reports remain immediate; an
+existing report can satisfy a simultaneous heartbeat review when it covers the
+same current observations. Urgent help and host updates remain prompt. Prefix it
 with Report time from a fresh laptop/workstation date, local time, zone and UTC
 offset; label unavailable clocks and never relabel a remote execution clock.
-Use exactly Done, Number of active workers, Issues at the moment that is being
-resolved, Issues have been parked for your review later, Current Task, Next Task
-and Any help from you needed. Done states cumulative accepted slices and changes
-since the last report. Preserve the accepted denominator and distinguish partial,
-review-pending and integration-pending work. Count actual implementing agents,
-including the lead when implementing and excluding read-only helpers. This is
-separate from the capacity count of all executing delegates. Do not add soft-limit
-figures, proof inventories or extra tables unless requested. Shorter host updates
-stay separate. Reporting creates no timer, ledger or execution gate; status is
-read-only and help remains tool-free.
+Use exactly eight fields: Done, Number of active workers, Num of tasks ready
+to dispatch in the queue, Current issues, Parked issues, Current Task, Next Task
+and Any help from you needed. The queue row shows x/10 ready, with planned and
+dispatchable-now counts and the concrete shortfall when useful. Listed task IDs
+carry [parallel] or [serial]; unknown readiness prints unknown/10. These counts
+never substitute for accepted product completion.
 
-Keep one persistent clean Implement baseline for selected-project work. Develop each slice
-in ephemeral candidate and worker trees from exact accepted commits; resolve
-conflicts serially in the candidate. The baseline remains at its last accepted
-commit while validation runs. A failed or drifted candidate is never promoted.
-After combined review/checks, commit locally through the canonical owner, advance
-the baseline to the exact candidate, quiesce workers and retire all slice trees
-and related branches before starting the next slice. Parallelism is inside a
-slice; this deliberate barrier bounds retained work and simplifies recovery.
+Choose the existing accepted plan's smallest useful completion unit with explicit
+acceptance conditions: a completion check, deliverable or slice. State that unit
+and full scope in Done. Reuse its identity, definition and evidence basis in the
+existing checkpoint, including candidate/profile where relevant; add no ledger
+or new schema. Deduplicate units across components and packages. Report complete,
+partial, blocked, not-started and unassessed as mutually exclusive counts when
+known. Complete requires all applicable conditions at the declared proof boundary;
+blocked takes precedence over partial for a known blocking dependency. Not-started
+requires affirmative evidence. Missing, stale or unresolved evidence is unassessed,
+not zero implementation. Known unfinished is partial + blocked + not-started;
+show unassessed separately. Report a numeric completion percentage only for a
+current, fully assessed finite scope with a positive total: `100 * accepted /
+total`, rounded to one decimal place. It measures accepted units, never effort, elapsed time or an ETA. Otherwise
+say percentage unavailable and show known counts. Small tasks without an existing
+plan need no invented unit inventory. Changing the reporting unit never changes
+product acceptance, workflow ownership or authority.
+
+Include changes since the last report and meaningful component progress without
+crediting a whole unit prematurely. Historical slice counts, component totals and
+runtime qualification retain separate proof boundaries; do not mix their
+numerators or denominators. Current Task states the active delivery stage
+(coding, validation, review, integration or delivery) and next unmet condition;
+waiting work is labeled waiting. Show active and charged reservations separately
+for planning (limit four) and implementation, including review (limit sixteen).
+Show one lead, configured total twenty-one, and the observed native ceiling and
+open-slot usage. Idle, queued and completed agents are not active; held attempts
+remain charged and idle open handles still consume native slots. Explain a
+material dependency or lower effective limit that constrains parallel work.
+Status remains read-only. Keep routine reports concise without extra proof
+inventories. Reuse existing
+checkpoint/timing context; reporting adds no second timer, tracker, mandatory
+historical audit or execution gate. Status is read-only and help remains tool-free.
+
+Version 21 implements this reporting contract in Implement's instructions,
+workflow reference, README and output-quality cases. The source-only verifier
+passed 28 existing contract/checkpoint tests. Core, Codex and Claude structure
+checks and disposable npx discovery/copy/repeat-install checks passed; recognized
+native frontmatter extensions retain their portability caveat. Review found no
+blocking correctness or security issue. Changed reporting prose passed Markdown
+checks; two unrelated pre-existing blank-line findings in the canonical specs
+remain outside this revision. Output-quality comparison is unavailable without
+fresh-home authentication; static checks do not establish native model behavior.
+Earlier workflow and heartbeat evidence below retains its original scope. Local
+plugin installation, hook trust/reload and fresh execution remain separate proof
+lanes; this source evidence does not claim them.
+
+Keep one persistent clean Implement baseline for selected-project work. Develop
+accepted preparation tasks in ephemeral candidate/worker lanes from exact
+accepted commits. Independent lanes may overlap logical slices when their
+contracts and frozen inputs are sufficient. Integrate one candidate at a time,
+resolve conflicts serially and validate against the current accepted baseline.
+An intervening promotion invalidates stale-base readiness and requires explicit
+reconciliation and affected checks before a prepared result is accepted.
+The baseline remains at its last accepted commit while validation runs; a failed
+or drifted candidate is never promoted. After combined review/checks, commit
+through the canonical owner, advance the baseline to the exact candidate, then
+retire that slice's quiescent, delivered resources. Preserve unrelated isolated
+preparation and its ownership. Unknown cleanup retains the exact affected
+resources and evidence; it does not excuse unbounded retained candidates.
+
+A frozen history-merge registration can precede discovery of a necessary
+acceptance repair outside its exact manifest. The existing owner correctly
+refuses expansion or a changed unselected remainder after merge planning.
+Keep that guard and use two finite owner operations inside the same open
+logical product slice: the recorded preparatory history merge, then a
+separately allocated repair from the still-active parent. This is a narrow
+continuation procedure for already recorded history, not a general policy
+of committing unvalidated partial features. Expanding the frozen manifest,
+abandoning the owner record or treating intermediate history as accepted
+would lose the existing scope or acceptance invariant and are rejected.
+
+Before any restoration, quiesce affected writers and retain the exact final
+candidate plus task-owned repair bytes, modes and original preimages. Restore
+only those proven preimages and require equality of the entire recorded
+unselected source/index remainder. Review the preparatory tree and normal
+hooks; the owner verifies exact parents, tree, index and remainder. Record
+its commit as history preparation only. Its terminal reservation must be
+released before a new finite child registers the same native worktree at
+the new HEAD with exactly the remaining repair paths, without the old merge
+parent. Never edit or reuse the terminal grant. Use genuine current intent
+and a distinct plan within the active parent scope; unavailable authority
+or an unproven remainder holds the operation without a bypass.
+
+Reapply retained repairs, compare the complete final candidate with its
+qualified snapshot and inspect hook/generated/HEAD-sensitive outputs. Reuse
+checks only for unchanged inputs at their declared proof boundary; rebuild
+and rerun affected checks after relevant changes. Complete the normal final
+acceptance commit, baseline promotion, delivery and retirement for that logical
+slice before closing its completed children. Independent accepted preparation
+may continue under the queue policy; preparatory history itself grants no new
+launch authority. Keep the parent active for remaining accepted work and close
+it last only when the whole task is complete. Respect explicit frozen-baseline
+or delivery limits. Commit authority and history-repair state stay in existing
+owner records and the checkpoint; the queue adds no exception to those owners. Version 23 implements this instruction clarification
+in Implement and Commit references, README guidance and scoped evals, preserving
+the existing runtime owner. A real-Git regression covers refusal preservation,
+the full recorded remainder, two normal-hook commits, exact parents/trees,
+distinct child reservations, old terminal replay and child-before-parent closure.
+Its first run exposed a fixture expectation mismatch: active MERGE_HEAD refuses
+before the later manifest-freeze guard. The corrected focused case and all 73
+neighboring owner cases pass; the original failure remains retained.
+
+Twelve Implement contract checks pass. Core, Codex and Claude structure/eval
+checks and applicable stateful profiles pass; native frontmatter extensions
+remain explicit. Independent test and instruction reviews found no confirmed
+issues. Scoped Python/Markdown/whitespace checks pass; two unchanged pre-existing
+canonical-document blank-line findings are outside this delta. Pinned skills CLI
+1.5.26 discovery, both-host copied payloads, repeat convergence and isolation pass.
+An initial portability invocation lacked the declared PyYAML dependency; the
+existing isolated validation environment passed without a source change.
+Clean native model-quality comparison is unavailable without authentication.
+These source checks do not establish installation, native activation, the actual
+product candidate's acceptance, HEAD-sensitive artifact rebinding, delivery or
+worktree retirement. Those operations retain their existing proof obligations.
 
 Extend existing checkpoint evidence with baseline/candidate/assignment identities,
 accepted commit, destination proof and pending cleanup disposition. Resume by
@@ -21914,21 +22993,34 @@ validation, ignored and nested content, active owners, source/ref drift and
 interruption at each integration/promotion/cleanup boundary. Native activation
 and real recovery remain unverified until execution provides exact evidence.
 
-#### Native dispatch heartbeat
+#### Combined progress and dispatch heartbeat
 
 Implement owns a direct Codex command-hook bundle and a private helper. Explicit
-start/continue arms a ten-minute interval; supported explicit intervals are
-integer minutes from one through sixty. PostToolUse starts a one-shot async
+start/continue arms a thirty-minute interval for both progress reports and
+dispatch reviews; supported explicit intervals are integer minutes from one
+through sixty. Ordinary coordination-point dispatch continues between reminders.
+The prompt asks the lead for progress, queue refill and dispatch from one
+review. Include only a bounded queue summary; never infer product completion or
+launch workers in the hook. Reuse the existing private state owner and helper
+interface; add no parallel reporting hook, timer or scheduler service. For an authorized interval change
+or rollout, stop the observed old generation, wait for actual timer-lock release,
+then start against fresh status with the new interval. Installation alone does
+not change a stored active generation; compaction never rearms it. PostToolUse starts a one-shot async
 waiter with a 3,660-second native timeout. Keep it outside the generic host
 adapter, whose bounded subprocess lifetime is unsuitable for this wait. Native
 async output reaches the next safe active model/tool boundary only after the
 waiter exits; it cannot restart an idle conversation. A long tool may delay
-context delivery. Native async-hook slots and the eight-worker ceiling are
-separate limits; lower native/resource limits remain binding.
+context delivery. Native async-hook slots, the four-planning and sixteen-
+implementation pool limits, and the observed native agent ceiling are separate
+limits. Lower native/resource limits remain binding.
 
 Use the existing selected-home, native-session and origin-workspace resolver.
-The exact installed CLI has private status, start, review-ack and stop actions;
-these do not extend the public skill interface. For helper execution, the native
+The exact installed CLI retains private status, start, review-ack and stop
+and adds queue-status plus queue-apply. Queue apply requires the observed stored
+generation, expected revision and a protected typed request file. Normal queue
+operations require active current-generation state; only the existing-queue
+recovery subset described above may run while inactive. It cannot call native
+agent tools. These actions do not extend the public skill interface. For helper execution, the native
 PreToolUse gate rejects all worker indicators, including agent_id, alternate
 helpers, wrappers and identity mismatches. Literal `/usr/bin/sed` may read bounded
 literal source ranges as data; downstream reviewer and path policies still run.
@@ -21944,15 +23036,25 @@ CLI identity. Bind the original workspace; a candidate cwd cannot relocate state
 Raw state writes receive no generic checkpoint exemption.
 
 Keep protected state and an independent revocation epoch beside the existing
-session checkpoint, plus stable timer/state lock files. No copied queue, prompt,
-credential, intent receipt or execution grant is stored. Use no-follow ownership,
+session checkpoint, plus stable timer/state/generation and queue lock files.
+The queue stores bounded accepted-plan references and attempt bookkeeping;
+no copied full plan, prompt, credential, intent receipt or execution grant is
+stored. Use no-follow ownership,
 mode and link checks with atomic updates. Status is read-only and creates nothing.
 A nonblocking OS timer flock admits one waiter; short state-lock sections never
 sleep. Persist one generation/token before output and recheck it immediately
-before emitting fixed additionalContext. The lead checks active state, reconciles
-actual tasks/jobs/resources, dispatches eligible work or explains why none fits,
-then acknowledges that exact generation/token. Pending state is not proof of
-review. Re-notify an unacknowledged token at most once per interval; never queue
+before emitting additionalContext. Read the bounded queue summary only after
+releasing the ordinary state lock, take the queue lock nonblocking, then recheck
+the current epoch/generation/token immediately before emission. A busy or invalid
+queue produces a bounded unavailable summary, not a delayed lifecycle stop.
+The lead checks active state, reconciles actual tasks/jobs/resources, refills
+coding preparation toward ten, dispatches eligible work or explains the shortfall,
+then emits the eight-field report with a fresh laptop timestamp and acknowledges
+that exact generation/token. A consumed or revoked token grants neither another
+report nor dispatch. If a report was sent but acknowledgment was lost, reconcile
+existing conversation/checkpoint evidence before retrying; do not invent a new
+report ledger or claim exactly-once effects. Pending state is not proof of
+review, report or dispatch. Re-notify an unacknowledged token at most once per interval; never queue
 catch-up bursts or claim exactly-once delivery across a stdout crash.
 
 Lifecycle invalidation atomically replaces the independent epoch without taking
@@ -21982,13 +23084,44 @@ proof boundaries; do not assume this thread reloads changed hooks.
 
 Validate duplicate events, clock/stall behavior, crash points, lost acknowledgment,
 held-lock invalidation, stale start/output/ack races, unsafe paths, genuine worker
-denial and unchanged help/status/reporting. Observe an installed fresh Codex
-qualification session for at least 3,600 monotonic seconds and six actual default
-interval expirations, native deliveries and lead reviews. Use a declared harmless
+denial and unchanged help/status authority. Cover checkpoint, invalidation, later
+same-owner recovery and sealing, followed by normal released takeover and sealed
+adoption. Reject every inactive admission or non-recovery mutation, absent-queue
+recovery, stale epoch observations and interrupted recovery publication; prove
+the heartbeat stays inactive throughout finalization. Verify the actual Store and CLI
+defaults are 1,800 seconds, one context requests both obligations, custom
+intervals apply to both and duplicate/stale tokens preserve the existing guards.
+Observe an installed fresh Codex qualification session for at least 10,800
+monotonic seconds and six actual thirty-minute expirations, native deliveries
+and combined lead reviews/reports. Earlier ten-minute trials retain their
+original scope and do not qualify this default. Use a declared harmless
 isolated backlog and independently correlate expiry, delivery, review and
 dispatch/no-dispatch. Accelerated tests remain separate; preserve failed trials
-and verify stop plus exact owned-process cleanup. The evidence below records
-source, installation and native observations separately.
+and verify stop plus exact owned-process cleanup.
+
+Version 22 implements one thirty-minute default and a combined fixed prompt in
+the existing state owner. Store and CLI defaults, combined obligations, duplicate
+acknowledgment, stale tokens, compaction preservation and each lifecycle event
+are covered by 37 passing heartbeat tests. Twelve Implement contract tests,
+21 native adapter tests, one plugin-registration test, 13 payload tests, 22 hook
+consent tests and 78 installer tests also passed (184 total). The focused suite
+now runs in skills CI. Core, Codex and Claude structure/eval checks passed;
+recognized native frontmatter extensions retain their portability caveat.
+Pinned skills CLI discovery, both copied payloads, repeat-install convergence
+and isolation passed in disposable homes. Ruff, changed-document Markdown and
+whitespace checks passed; two pre-existing blank-line findings elsewhere in the
+canonical pair remain outside this revision. Scoped code and security review
+found no blocking issue. Clean-home output-quality comparison is unavailable
+without authentication. Installation, trust/reload and native combined delivery
+remain separate proof lanes; no three-hour native qualification is claimed.
+
+The earlier version 22 change reused the deterministic timer and lead-owned
+agent procedure without changing model, provider, schema or authority boundaries.
+Version 24 deliberately adds queue metadata and atomic admission while retaining
+the native agent stack and the existing authority owners. Separate timers would duplicate status review and could issue
+competing reports; changing only the default would leave the reporting obligation
+unconnected. The combined prompt is the smallest coherent option. The evidence
+below records earlier source, installation and native observations separately.
 
 Evidence: [Codex native hooks](https://learn.chatgpt.com/docs/hooks) and
 [Claude native hooks](https://code.claude.com/docs/en/hooks). Baseline event-only
@@ -22000,22 +23133,107 @@ No model, AI framework, cloud service or application stack is added.
 
 #### Selected Option
 
-Active-session coding in isolated native Git worktrees, with optional native
-workers and existing tools. One lead owns decisions, serial integration and
-concise evidence-based progress in the same conversation.
+Active-session coding in isolated native Git worktrees, with a deterministic
+Python standard-library queue under the combined heartbeat owner. One native
+lead owns decomposition, queue-managed dispatch, serial acceptance/integration
+and concise evidence-based progress. Independent accepted preparation can
+pipeline across slices; the queue targets ten real ready coding tasks, including
+prepared serial work. It caps planning reservations at four and implementation
+reservations, including review, at sixteen: twenty managed workers plus one lead.
+The lower observed native ceiling remains binding. No service or agent runtime
+is added.
 
 #### Alternatives Considered
 
 A renamed shared loop still couples deletion and verification to SDLC. A new
 controller or fleet conflicts with the user's simplicity requirement. Free-form
 updates alone leave completion counts ambiguous; a separate reporting helper or
-ledger duplicates existing state without improving the evidence boundary.
+ledger duplicates product-completion evidence. The selected queue instead owns
+atomic dispatch reservations that the former checkpoint-only view cannot provide;
+it references accepted work rather than duplicating product acceptance.
+
+##### Same-session continuation and explicit takeover
+
+The selected interface is `$implement --continue --takeover [project-folder]`.
+The existing `continue` spellings use one same-session continuation path. Read
+only this session's task context and validated owner projection; if no owned
+resumable task is established, explain the two-flag invocation without native
+cross-session discovery or messaging. Takeover is a distinct explicit request,
+not a fallback from an unsuccessful ordinary continuation.
+
+Use the existing commit owner for bounded read-only task discovery and expose
+its validated current owner session digest. Match native thread IDs to that
+identity and verify the exact Git common directory, task and frozen project.
+Allowed scope prefixes and historical checkpoint session IDs are evidence,
+not sufficient exact-project authority. Do not choose by name or recency. A
+non-exact or multiple-task match needs explicit resolution. No new registry,
+scheduler, daemon, session database or source of commit authority is added.
+
+The receiving lead uses only exposed supported native messaging/observation
+controls. Ask the source to stop dispatch, reach a safe boundary, disarm its
+heartbeat, join owned jobs and save/reread a checkpoint. Its release names this
+requester, task, observed owner and checkpoint digest and remains stopped after
+repeated messages. Verify sources, indexes, worktrees, jobs and the durable
+handoff independently. The existing installed commit facade transfers the parent
+and then every active child with genuine current intent and compare-and-set
+owner digests; it does not stop arbitrary processes. Dispatch begins only after
+family reconciliation and fresh resource checks. Start only the receiver's
+heartbeat. An unavailable or unresponsive source has no forced-transfer path.
+
+On an uncertain reply, adopt only a proven transfer to this requester and finish
+remaining child transfers. On owner mismatch, rediscover and reconcile the new
+owner; never reuse the old release with a refreshed digest. Missing source
+visibility, incompatible scope or native capability blocks the affected step.
+No commit, push, cleanup, budget reset or widened task follows from handoff.
+The current native tools and official App Server lifecycle distinguish thread
+resumption from steering an active turn; tools actually exposed by the host,
+not documented RPC availability alone, define the supported coordination path.
+
+Implemented the instruction flow, current-owner status projection and bounded
+parent-task discovery in the existing commit helper. Default discovery filters
+by the current validated owner; explicit foreign discovery preserves original
+checkout binding and reports non-exact or multiple matches as ambiguous. The
+native-primary policy guard admits only the canonical helper. Existing
+explicit-only metadata, report fields and installation boundaries remain.
+
+Focused source checks passed: 52 commit-owner tests, 86 policy-hook tests,
+14 verifier tests, 12 instruction contracts, 16 checkpoint tests and one
+installation-closure test. These include current versus foreign ownership,
+transferred owner identity, immutable records, ambiguous scope, closed tasks,
+unsafe links, finite enumeration and native caller restrictions. Core, Codex
+and Claude structure checks, scoped Ruff/Markdown and whitespace checks passed.
+The required native frontmatter extension remains explicit. Pinned npx checks
+passed discovery, both-host copy parity, repeat installation and isolation.
+Independent code/security and instruction reviews found no remaining blocker.
+
+Native trigger and comparative output-quality lanes remain unavailable without
+isolated-runner API authentication. The actual automatic multi-session release,
+surviving-job refusal, concurrent-recipient and interrupted-family scenarios
+are defined evaluation obligations, not runtime-qualified by unit tests. Local
+plugin installation, trust/reload and observed native execution are separate
+operation evidence; source checks alone do not certify them.
+
+A subsequent complete Implement review reproduced an existing heartbeat race:
+a generation-bound stop could revoke a newer generation published after its
+identity check. A nonblocking generation lock now serializes explicit starts
+and generation-bound stops through publication. Native lifecycle invalidation
+bypasses generation and state locks. The state schema and public interface stay
+unchanged. The focused negative control failed before repair and passed after;
+36 heartbeat cases also cover held-lock revocation and stable lock identities.
+All 65 Implement tests and 14 verifier tests passed, with scoped lint, structure
+and disposable installer checks. The launcher prompt now states the takeover
+boundary, and continuation retains an already active heartbeat instead of
+rearming it twice. Final module review found no remaining confirmed finding;
+fresh native delivery and automatic takeover remain separate qualification.
 
 #### Implementation Boundaries
 
-Implement entry/resources, affected generic routing, selected installation,
-generic hook loading, ordinary spec publication and focused tests. Preserve
-unrelated SDLC behavior, historical records and other sessions.
+Implement entry/resources and queue module, the existing heartbeat state owner,
+trusted import closure, exact native CLI policy, selected installation, generic
+hook loading, ordinary spec publication and focused tests. Update relevant
+README, references, eval cases and Unreleased changelog. Preserve unrelated SDLC
+behavior, historical records, other sessions and frozen active trial inputs.
+The parent remains the only canonical spec publisher and native dispatcher.
 
 #### Test-First Success Criteria
 
@@ -22049,14 +23267,52 @@ unrelated SDLC behavior, historical records and other sessions.
   inputs, and is idempotent with exact scoped commit authority and no remote publication.
 
 - TDD-015: Mixed serial/parallel queues skip blocked heads, refill before
-  waiting, count reviewers and owned jobs within eight, respect lower native
-  limits, reuse idle handles and preserve dependent acceptance/serial writes.
+  waiting, count planning within four and coding/review within sixteen, and
+  include owned jobs and uncertain starts in charged capacity. Respect the lower
+  observed native limit, reserve idle handles exclusively and preserve dependent
+  acceptance/serial writes.
   No static case alone proves actual dispatch timing or throughput.
 
 - TDD-016: A fork/join plan runs independent ready branches together, respects
   scarce-resource conflicts, and resumes from actual ownership without duplicate
-  launches. Cycles, missing references and invalidated acceptance hold only
-  affected work; no new queue service or duplicate complete-plan ledger appears.
+  launches. Reject malformed graph revisions while the previous valid queue and
+  independent running work remain intact. Invalidated acceptance holds affected
+  successors; no queue service or duplicate complete-plan ledger appears.
+- TDD-017: Concurrent claims cannot admit a fifth planner, seventeenth
+  implementer, twenty-first managed reservation, or exceed the lower observed
+  native ceiling. Bound native IDs deduplicate, reviewers share implementation
+  capacity, and ambiguous starts retain capacity.
+  Stale/incomplete rosters, unsupported native observation and lower host limits
+  hold new admission without claiming global native-call interception.
+- TDD-018: Hierarchical directory, descendant, output, lockfile and resource keys
+  detect read/write and write/write conflicts; read/read overlap remains allowed.
+  The coding-ready buffer excludes other kinds and unresolved prerequisites or
+  stale bases, while temporary resource conflicts limit the launch batch. Count
+  ten prepared serial tasks as ten ready and at most one dispatchable; never
+  count running or proposed work as queued.
+- TDD-019: Lost acknowledgments, cancellation, stale leases, partial quiescence,
+  generation revocation, stale results and base changes cannot silently release
+  or replay ownership. Retries and plan changes preserve attempts and budgets.
+  An empty takeover queue cannot erase prior unresolved task ownership.
+- TDD-020: Private storage rejects malformed, linked, foreign, oversized or
+  exhausted state and stale compare-and-set updates. Failure retains evidence
+  and holds new managed launches; no fallback store or eviction appears.
+- TDD-021: The installed closed import set includes the queue module; the same
+  heartbeat safely reports bounded queue metadata with unchanged lifecycle
+  revocation and no native dispatch inside the hook.
+
+- TDD-022: Ten parallel tasks produce ten ready; current pool, native and
+  resource headroom bounds their dispatchable subset. A single compatible batch
+  supplies all pool and coding views without spending a slot twice. Ten serial
+  tasks produce ten ready and one dispatchable. Dependencies remain
+  blocked until acceptance. Active resource conflicts, full capacity, unavailable
+  resources, unknown workers and stale observations are distinguished. Serial
+  claims exclude every managed worker in either launch order, including unbound
+  observed workers, without rewriting prior task or attempt records.
+- TDD-023: Eight report labels, bounded task IDs/modes/blockers, exact aggregate
+  counts and truncation stay aligned across source and installed paths. Empty
+  queues trigger real backlog review and concrete replenishment/unblocking work;
+  deterministic fixtures do not establish continuous native replenishment.
 
 #### Validation Plan
 
@@ -22064,30 +23320,54 @@ Run focused contract, installation, publication and changed-surface checks. Use
 disposable Git scenarios and a bounded independent skill-use trial for isolation
 and serial integration. Keep instruction checks separate from native scheduling
 and activation evidence; no static assertion can prove prompt worker refill.
+Check source custody, invariant tests, installed closure/parity, native hook
+loading and actual managed dispatch as separate lanes. Review Python 3.11
+compatibility and validate this paired canonical contract before runtime edits.
 
 #### Test Plan
 
 Test both hosts, plugin/local hooks, absent source/install/cache directories,
-retained optional legacy files and exact preservation during migration.
+retained optional legacy files and exact preservation during migration. Add
+focused deterministic queue tests, concurrent claim and interruption fixtures,
+unsafe-storage checks, exact CLI admission tests, closure tests and instruction
+cases for truthful shortfalls and pipelined preparation. Keep active product
+trials frozen; queue tests use disposable local state.
 
 #### Evaluation Plan
 
-Separate fixture coverage, installed parity and fresh native behavior.
+Separate fixture coverage, installed parity and fresh native behavior. Observe
+one bounded native reserve/dispatch/bind/settle cycle and the same combined hook
+summary before claiming actual queue use. Acknowledgment is not execution and
+execution is not accepted success. Retain the separate three-hour default-timer
+qualification requirement; no accelerated test establishes it. Do not claim a
+throughput improvement or a global cap on calls outside managed admission.
 
 #### Rollout And Rollback
 
 Preserve current source and registrations, apply scoped changes, validate and
-install the reviewed closure. Keep old automation inactive. Restore only exact
-owned changed bytes if needed; never replace concurrent edits or old evidence.
+install the reviewed closure through the scoped installer using existing hook
+trust authorization. Coordinate active consumers; preserve frozen product-trial
+helpers. Stop the observed heartbeat generation and verify waiter release before
+reloading/rearming when required, preserving queue and attempt evidence. Require
+fresh current-generation roster reconciliation before new admission. Keep old
+automation inactive. Roll back only exact owned source bytes after quiescing
+queue consumers; preserve the versioned queue for recovery and never delete it
+to make an older runtime appear safe. If the runtime cannot read its state,
+new managed launches remain held. Never replace concurrent edits or old evidence.
 
 #### Done Definition
 
 Implement is usable without SDLC directories, independent tests pass, both host
 installations match reviewed source and the migration handoff reports limits.
 
-The selected-project routing revision is ready for implementation. Earlier
-repository-wide isolation and heartbeat results below remain historical and do
-not qualify this new routing behavior.
+Version 25 source implementation is complete; full verification remains open. Its completion
+requires the readiness/dispatch distinction, explicit serial admission, bounded
+task diagnostics, eight-field reports, real backlog refill, focused checks and
+scoped installation. Observe a fresh two-hour window with four real combined
+reviews after activation, including actual refill and dispatch evidence. This
+does not replace the separate three-hour formal qualification requirement. Earlier routing,
+instruction and heartbeat results below remain historical; they do not qualify
+the new queue, pipeline behavior or throughput.
 
 #### Implementation Evidence
 
@@ -22204,6 +23484,21 @@ Fresh-session automatic selection, native worker scheduling and long-running
 concurrency qualification remain separate from these bounded observations.
 Scoped lint and whitespace checks passed.
 
+#### Dynamic progress percentage revision evidence
+
+The Done field now uses placeholders populated from actual acceptance evidence
+and the full accepted plan, with a one-decimal percentage. Unknown counts and a
+zero total remain explicit; partial work and rounding do not establish acceptance.
+The existing report cadence, invocation policy and seven fields are preserved.
+
+Eleven existing Implement contract checks and Core, Codex and Claude structure
+checks passed. Existing eval cases now cover the percentage calculation alongside
+unknown totals, historical acceptance and reopened scope. Independent instruction
+and security review found no blocking issue. Changed Implement Markdown and the
+catalog README pass lint; three pre-existing lint findings elsewhere in the
+changelog and canonical pair remain unchanged. JSON and whitespace checks passed.
+Fresh-session report generation and timed delivery were not exercised.
+
 #### Lightweight progress revision evidence
 
 The final cadence is milestone/request reporting plus about every 30 minutes of
@@ -22289,8 +23584,9 @@ and all ephemeral lanes are retired. Verify terminal reservation release before
 removing its candidate; reconcile an interrupted release while the candidate
 still exists. A necessary cleanup repair may receive a new finite child allocation
 only inside the active parent's accepted scope, with a distinct plan and unused
-unit. Close completed repair children and then the parent last. This preserves
-standing task authority without reopening closed grants, widening application
+unit. Close completed repair children and keep the parent active for further
+accepted work; close it last only when the whole parent task is complete. This
+preserves standing task authority without reopening closed grants, widening application
 scope or reusing a consumed slice. Existing closed tasks remain closed.
 
 #### Native dispatch heartbeat revision evidence
@@ -22411,6 +23707,683 @@ than being bypassed. Claude settings and unrelated installations were preserved.
 The earlier hour-long heartbeat qualification remains bound to its own frozen
 revision and is not new activation evidence for this routing change. Delivery
 remains implemented rather than universally verified.
+
+#### Version 24 ready-queue implementation evidence
+
+The source implementation is complete for the bounded standard-library queue,
+managed admission, compatible coding-ready target, combined review and isolated
+preparation policy. The same protected owner includes exact sealed adoption and
+inactive original-primary finalization after checkpoint invalidation. Read-only
+receipt replay never grants dispatch; new inactive admission remains refused,
+and settlement or sealing requires post-recovery quiescence evidence.
+
+Source and fixture validation passed 193 checks. The root standalone verifier
+passed 16 checks, and a separate focused contract run passed five checks. These
+are separate execution results, not a claim of that many unique acceptance
+conditions or native model-quality outcomes. They establish the tested source
+and fixture boundaries, not installed behavior or actual worker dispatch.
+
+Scoped native installation, installed parity, current trust/loading and the
+requested two-hour observation with four real thirty-minute combined reviews
+remain pending for this revision. That observation does not replace the existing
+three-hour, six-expiration native qualification requirement. Earlier native trials
+remain bound to their recorded revisions. No throughput improvement, unattended
+continuation, global native enforcement or complete product acceptance is claimed.
+FEAT-099 therefore remains ready with delivery implemented; REQ-099 stays active
+until its covering verification obligations are satisfied.
+
+#### Version 25 readiness and reporting implementation evidence
+
+The queue separates planned coding, intrinsically ready coding and the compatible
+batch that can launch now. Prepared serial tasks count toward the ten-task buffer;
+serial admission excludes the whole managed pool. Stale readiness remains unknown.
+Bounded task projections expose modes and reasons without saved readiness flags,
+source content, request tokens or state mutation. Instructions require concrete
+backlog scanning and contract preparation when the buffer is short. The shared
+thirty-minute reminder now requests the exact eight-field progress report.
+
+Focused source suites passed 36 queue tests, 55 heartbeat/store tests and 14
+instruction-contract tests. Independent code and security review found no material
+runtime defect; stale Unreleased wording was corrected and checked. Portable,
+Codex and Claude stateful structure checks passed. The target has 92 behavioral
+cases and 51 trigger prompts; these are definitions, not model execution evidence.
+Pinned skills CLI 1.5.26 discovery, copied payload parity, repeat installation and
+isolation passed for both host layouts in disposable locations. Python correctness
+lint and whitespace checks passed; Markdown checks excluding the existing MD013
+line-length policy passed. Model routing and comparative quality were not run.
+
+A prior revision completed scoped native installation and the earlier requested
+two-hour observation. It does not qualify this changed revision. Version 25 still
+requires local trusted installation, installed parity, observed activation and a
+fresh two-hour/four-review observation of real replenishment and native dispatch.
+The separate three-hour/six-expiration qualification remains open. Source tests,
+planning reports and prepared candidates do not establish accepted product units,
+continuous autonomous progress, global dispatch interception or throughput gains.
+REQ-099 remains active and delivery is implemented, not universally verified.
+
+#### Stale ordinary contribution and current-base integration
+
+An immutable ordinary registration can outlive its original baseline while its
+contribution remains needed. Retargeting its predecessor or adding a merge parent
+would change the frozen authority and remains refused. The selected repair adds
+only a narrow procedure through existing commit-owner operations, separate from
+the earlier frozen-merge repair route.
+
+Review the exact original contribution, predecessor, index intent and entire
+unselected remainder. Preserve failed evidence and use ordinary hooks for one
+preparatory commit with that original parent. Record history preservation with
+product acceptance pending; do not promote, deliver or retire the lane. After
+terminal reservation release, allocate a distinct finite integration with genuine
+current intent. Start its clean candidate at the independently reverified current
+accepted base and bind the exact contribution commit as its merge parent. The
+existing scoped merge owner preserves destination content outside the project;
+reconcile supported project conflicts and fully qualify the combined result,
+including affected generated and HEAD-sensitive outputs, before acceptance.
+
+An unavailable ordinary hook, missing prerequisite, changed input/remainder or
+unsupported conflict holds the affected operation. No new CAS amendment, command,
+journal schema, compatibility path or exception to production owner checks is
+introduced. Interrupted work resumes from observed owner records and the first
+incomplete transition; terminal replay cannot create another commit or release a
+newer reservation. Explicit frozen-baseline and no-commit restrictions remain.
+
+The new real-Git regression covers a stale ordinary registration with no initial
+merge parent, rejected amendment without effects, hook failure, remainder drift,
+one-parent history preservation and a distinct current-base two-parent integration
+that retains prerequisites and the destination's unrelated content. All 83 related
+owner tests and 18 instruction tests pass; independent scoped review found no
+material issue. Six pre-existing lint findings remain unchanged. These source and
+fixture results do not establish installed consumption or native product acceptance.
+
+#### Protected heartbeat output handling evidence
+
+Direct helper commands retain their existing closed shell grammar and all owner,
+interpreter, origin, request and downstream write checks. The hook now identifies
+shell composition, expansion or redirection and directs the caller to capture the
+tool result. Queue/heartbeat references document output controls, separately scoped
+evidence writes and exact-receipt reconciliation after truncated output. The
+original diagnostic oracle failed in ten prohibited-form controls; the corrected
+whole local-workflow suite passes 91 tests, including an unchanged direct queue
+positive. Existing hook policy/test lint baselines remain unchanged with no new
+diagnostics. Independent scoped review reports zero findings. This repairs caller
+guidance and diagnostics; no shell admission or workflow authority is broadened.
+
+#### Coordination throughput and command preparation
+
+The lead session remains the only coordinator. Four planning reservations and
+sixteen implementation reservations remain the managed ceilings, plus one lead.
+A ready-buffer shortfall does not itself justify more planners: first distinguish
+planning saturation from returned work awaiting lead decisions and publication.
+Planner deliveries include reviewable publication deltas, finite contracts,
+dependency pins and precise undecided choices. Track result-to-decision and
+accepted-contract-to-dispatch delays before changing concurrency.
+
+The native PostToolUse owner skips only its redundant coordination scan for a
+closed direct queue-apply command from the current lead identity. It retains the
+periodic waiter and all lifecycle handling; the next ordinary tool event checks
+debt again. No advisory record or obligation is consumed by this suppression.
+Other notices include up to eight actionable identifiers, rotating settlement,
+decisions, dispatch and planning and exposing both recent results and old debt.
+Per-observation storage accounting is reused only within the same immutable
+snapshot; all candidate validation, physical/logical limits and cleanup reserves
+remain enforced. There is no persistent cache or new scheduler.
+
+Known allowlisted validation failures before publication return sanitized
+structured rejection with dispatch denied. The queue owner marks this phase at
+the pure transition and the two queue-operation lock acquisition sites, before
+snapshot publication. Invalid bounded lists, an unobserved dependency-shortfall
+claim and those lock refusals have fixed reasons. Lifecycle lock failures,
+revocation, unknown errors and failures after publication remain unconfirmed,
+even when their text matches an allowlisted validation message. No raw exception
+content reaches diagnostics. Inspect receipts and status before an uncertain
+retry; exact receipt replay never authorizes another launch.
+
+The local repair retains original failing evidence and 163 distinct passing
+checks, including both held queue locks, unchanged queue/request bytes and
+post-write uncertainty. Independent scoped review found no blocking issue.
+Six existing test-lint findings remain; the hook source is lint-clean. These
+checks do not establish the cause of a historical transient. Installation,
+native trust/reload and observed runtime behavior remain separate evidence.
+
+The heartbeat guard admits only closed system SHA256 inspection for literal
+source paths in addition to its existing bounded readers. Scope and mutation
+guards still evaluate the original command. Actual heartbeat execution remains
+direct and canonical, with tool-result capture and no shell composition or
+redirection. Ambiguous inline code receives specific data-preparation guidance;
+the repair does not broadly permit interpreters or hidden helper invocation.
+
+Unsupported PATH-resolved source readers receive a specific fixed-system-reader
+hint, without gaining execution authority. Direct `/usr/bin/grep` and
+`/usr/bin/sed` literal inspection and system SHA256 pinning retain the closed
+reader grammar. Inline Python executable lookups containing Git references
+remain conservatively refused as ambiguous, rather than reported as observed
+Git mutations. Use direct `/usr/bin/which git`, then a separate literal
+`git --exec-path` query; the query admits no path assignment or appended
+subcommand. Existing native identity, scope and mutation checks still apply.
+
+Three failing regression tests established the diagnostic/query gaps; the final
+97-test local hook suite passes with worker/lead, composition and mutation
+controls. These are scoped source results, not full workflow or fresh-session
+activation evidence. Canonical installation and runtime observation are recorded
+separately.
+
+Focused regressions reproduce the prior refusal and redundant advisory, check
+original queue bytes for deterministic rejection, and retain uncertain-write
+and replay controls. Source checks, native installation/trust, fresh hook
+behavior and end-to-end implementation throughput remain separate proof lanes.
+No universal throughput improvement or uninterrupted planner activity is claimed.
+
+#### Advisory snapshot lock scope
+
+Protected queue observers capture one validated file snapshot while holding the
+queue lock, then release that lock before deriving the advisory summary. The
+summary describes its captured revision. It grants no dispatch authority: every
+mutation retains the generation lock, queue lock, current revision and complete
+admission checks. A held writer lock still produces unavailable observation.
+
+A deterministic interleaving reproduced a valid owner mutation refused while
+the old summary held the writer lock. The repaired interleaving and held-lock
+control pass, along with all 88 heartbeat/store tests. This restores the existing
+report-only boundary without a retry loop, new scheduler, state migration or
+weaker admission. Installation, native loading and broader throughput remain
+separate evidence; legitimate writer contention can still refuse an operation.
+
+#### Native local worktree preparation
+
+The retained local-context hook recognizes the exact host operation
+`mcp__codex_tui__create_worktree` as local isolation preparation rather than an
+external write with a missing path. Require the current Codex primary identity,
+a quiescent retained local context, a caller checkout within its verified Git
+repository, exactly `allowAsync: true` and one full existing local commit ID.
+Reject delegated/foreign callers, symbolic refs, non-commit objects, extra
+arguments and lookalike tool names. Keep secret screening and every unrelated
+MCP write rule. This classification grants no historical workflow authority,
+ownership transfer, child launch or subsequent project-write permission.
+
+The lead first inspects existing attachments, preserves frozen candidates and
+polls native creation status before using a returned path. An omitted ref is
+not substituted for the accepted base. Fixture tests reproduce the old false
+denial and verify allowed classification without creating a worktree; negative
+identity/ref/scope controls stay separate from actual host creation and ownership
+qualification. Native delivery must be observed after installation and trust.
+
+#### Bounded queue lock acquisition
+
+Protected queue mutations share one monotonic acquisition deadline of one second across their
+generation and queue locks. Short observer snapshot holds can finish within this window instead
+of immediately refusing every competing mutation. Persistent contention still returns queue_busy
+before publication. Default observers and all other lock callers stay nonblocking; native
+lifecycle invalidation remains independent. Once acquired, original identity, generation,
+revocation, revision and admission checks still govern the transition. The deadline bounds
+acquisition waiting, not command execution or operating-system scheduling. Two new regression
+tests reproduce transient generation/queue refusal and verify revocation during a wait prevents
+publication; all 90 heartbeat tests pass. Existing snapshot-lock release, persistent-lock
+refusal and immediate-stop controls remain green. Direct-command, trust, storage and ownership
+guards are unchanged. Installation and the original live queue retry require separate
+observation.
+
+#### Bounded whole-snapshot storage encoding
+
+Implemented in the storage owner: after the existing flat-row encoding, canonical snapshots
+of at least 1 MiB use a closed zlib/Base64 frame only when it is smaller. Small or
+incompressible snapshots retain literal row JSON. This is one storage encoding owner,
+not a second queue, migration command, archive or workflow authority. Physical,
+logical, task, receipt, cleanup and claim limits remain independently enforced. Every logical
+receipt, task, attempt, evidence reference and digest must survive byte-equivalent
+canonical JSON roundtrip. No history is pruned or rewritten by status or exact replay;
+the next ordinary protected mutation publishes the selected encoding.
+
+Decode one strict Base64 payload and one bounded zlib stream; reject unknown/extra frame
+fields, malformed or truncated streams, trailing/concatenated streams, recursive frames,
+noncanonical inner JSON and either decompressed or row-expanded logical overflow. Reject
+before publication with the existing fixed diagnostics. Preserve locks, revocation,
+revision checks, exact raw sealed-source hashes and request/public-result schemas.
+
+Keeping the uncompressed baseline would preserve the current launch refusal; increasing
+limits or deleting history would violate the selected bounds. The lossless frame recovers
+physical headroom at bounded codec CPU/memory cost, without claiming unlimited execution.
+Revisit only on measured logical/receipt exhaustion or codec latency affecting existing
+operation deadlines. Python standard-library bounded decompression and strict Base64
+validation are the fixed implementation; no dependency or service is added. Validation
+must reproduce exhausted claim reserve, preserve exact history/replay and independent
+rows, reject malformed/bomb inputs, verify normal owner publication and compare actual
+retained state without manual migration. Source tests, installed parity and native
+continuation are distinct proof boundaries.
+
+The exhausted-reserve regression failed before the implementation and passes after it.
+All 205 focused queue, orchestration and heartbeat/store tests pass, including malformed
+frames, bounded expansion, raw-hash adoption, replay and ordinary protected publication.
+The large-file reader test explicitly retains an uncompressed fixture so its physical
+read-limit assertion still executes. A read-only retained-queue comparison preserves the
+complete canonical logical bytes while reducing storage and recovering claim reserve.
+Core/Codex/Claude stateful validation and isolated pinned skills CLI copy checks pass.
+Scoped review finds no new blocking issue; existing test/Markdown lint debt is retained.
+These are source and component checks. Trusted installation and actual native queue
+continuation remain separately observed effects.
+
+#### Lead-owned blocker preparation
+
+A carried planning-area blocker owned by the lead remains an actionable preparation
+opportunity when the coding buffer is short and admitted planner capacity is spare.
+The advisory selects uncovered unblocked areas first, then bounded lead-owned areas
+for prepare-unblock-plan advice. Useful work includes a publication-ready decision,
+exact input or generator closure, or acceptance-evidence preparation. Do not repeat
+an already closed packet; prepare its actual missing prerequisite and return it for
+a prompt lead decision. When no independent preparation is possible, retain the
+specific external input or serial dependency and perform the next authorized lead action.
+
+External-owner blockers remain revisit-only. Active and undecided plans retain their
+area; fresh observations, pool/native/resource/storage limits and serial exclusions
+still govern advice and dispatch. The advisory never clears a hold, accepts a dependency,
+mutates the canonical queue, grants authority or changes the reporting clock. The lead
+alone publishes, accepts and dispatches through the existing operations. This corrects
+the previous blanket exclusion of every carried blocker from planner-refill advice;
+it adds no scheduler, timer, store, public flag or state migration.
+
+The original regression returned zero preparation actions for two lead-owned areas
+with spare capacity; it passes after repair while preserving the full queue. Focused
+queue and protected-store checks cover external owners, active/pending results, pool
+limits, stale/native/resource/storage/serial constraints, notice deduplication and an
+unchanged reporting deadline. Source proof, installed parity, actual native dispatch
+and sustained utilization or throughput remain distinct. The repair cannot guarantee
+that useful independent preparation exists or that a lead will never delay a decision.
+
+#### Nonblocking coordination derivation
+
+Coordination advice captures its queue under the queue and heartbeat state locks,
+then releases both before scanning retained history. It reacquires the locks and
+discards the result if the queue snapshot, active epoch/generation, pending report
+or deadline changed. Only then does it update the deduplication record and emit
+the bounded advisory. This preserves current claim and cancellation authority
+without making dispatch wait for advisory calculation. The one-second writer
+acquisition bound and periodic reporting clock remain unchanged.
+
+A protected-store interleaving control reproduces a refused writer while advice
+is calculated under the old lock. The repaired path allows that mutation and
+suppresses its now-stale notice. A second control revokes execution during
+derivation and verifies that no advisory record is published. All 96 heartbeat
+checks pass, including concurrent notice deduplication and busy-lock neutrality.
+Source checks do not establish installed parity or sustained utilization.
+
+#### Compact orchestration acknowledgments
+
+The private CLI projects orchestration results to status, operation, revision,
+replayed and false dispatch permission. Full action and completion-unit payloads
+remain in the canonical receipt. Projection occurs only after the store has
+completed its existing mutation or exact replay; stored bytes, admission, claim
+tokens and claim dispatch decisions are unchanged. No alternate output mode,
+state schema, migration, public flag or compatibility branch is introduced.
+
+The original protected-store regression returned 35,385 bytes for a 134-unit
+cycle acknowledgment. The repaired acknowledgment is below 512 bytes while the
+canonical receipt retains every unit. Exact replay stays bounded, leaves queue
+bytes unchanged and denies dispatch. A real claim still returns its actual
+reservation token and dispatch permission; its replay never authorizes a launch.
+All 98 heartbeat tests pass. Source proof is separate from installed parity,
+actual native continuation and sustained implementation throughput.
+
+#### Bounded logical-history capacity
+
+Set the decoded logical-state ceiling to 32 MiB. Retained complete cycle ledgers
+can exhaust the former 16 MiB ceiling while the encoded file, receipt count and
+task count have substantial room. A measured long-running journal occupied
+about 16 MiB logically and 1.5 MiB physically at roughly 5,800 receipts. Its
+observed average record size projects to about 23 MiB at the existing 8,192
+receipt cap. The selected 32 MiB ceiling provides finite headroom for that
+observed workload; it does not promise that every independent limit fits at
+maximum record width or that continuation is unlimited.
+
+Keep the 4 MiB physical file/request limit, 8,192 receipts, 1,024 tasks, 32 KiB
+cleanup reserves, 64 cleanup receipts and 16 KiB claim allowance. Apply the same
+32 MiB bound before decompression output and during literal-row expansion,
+encoding, admission and atomic publication. No history is removed, no budget or
+attempt is reset, and the state format, authority and current owner are unchanged.
+The next ordinary owner operation uses the same encoding; no migration or manual
+state edit is required. Deployment uses the reviewed native plugin installer.
+
+Increasing only physical compression cannot recover logical headroom. A new
+segmented archive would add custody, replay and recovery machinery beyond this
+capacity adjustment. Retain explicit storage holds at every finite limit and
+revisit archival design only with a separately reviewed ownership contract.
+Validate a history above 16 MiB with byte-equivalent roundtrip and independent
+decoded rows, both expansion bounds, cleanup/claim reserves, malformed streams,
+exact replay and protected owner operations. Measure retained-state parity and
+headroom without writing it. Source checks, installed parity and native effects
+remain distinct; no sustained-throughput or unlimited-capacity claim follows.
+
+Source verification: the above-16-MiB history regression failed at the former
+encoding bound and passed with the selected limit. All 60 orchestration, 83 queue
+and 98 heartbeat tests pass, including malformed and excessive streams, row
+expansion, reserve accounting, protected owner operations and exact replay.
+Read-only comparison of the retained journal preserves identical decoded content
+and encoded bytes while recovering storage headroom. Core, Codex and Claude
+structure checks, isolated pinned installer parity, scoped Ruff and Markdown
+checks pass. Scoped code/security review found no remaining findings. Native
+installation and resumed owner operations are separate verification boundaries.
+
+#### Bounded action rejection and obligation preservation
+
+An oversized orchestration action list is a confirmed prepublication refusal.
+Separate its count error from malformed-list errors and expose only the fixed
+sanitized action_limit_exceeded reason through the existing pure-transition
+exception boundary. Preserve unknown-error uncertainty and every failure during
+or after publication; matching exception text outside that boundary does not
+prove an unchanged queue. Exact replay remains nonauthorizing.
+
+Keep both action and resolution lists bounded at 128. The lead counts each list
+before submitting it, reuses stable obligation IDs and resolves completed work
+against evidence. Consolidate only genuinely duplicate tracking with explicit
+old-ID resolutions and pinned successor obligations carrying all unfinished
+requirements. Do not truncate debt, reset history or raise a limit merely to
+fit a request. A genuinely larger unresolved set requires a separate design
+decision. The helper checks structure; semantic correspondence remains the
+lead's responsibility.
+
+The original count/classification regressions fail before this repair. All 245
+queue, heartbeat and orchestration tests pass after it, including 128 accepted
+actions, 129/133 rejected actions, unchanged state/request bytes and receipts,
+unknown-error sanitization, postpublication uncertainty and exact replay.
+Evidenced consolidation retains the successor obligation and explicit old-ID
+resolutions. Core, Codex and Claude static skill checks pass. Nine existing lint
+findings are unchanged, with no new findings. These source checks do not prove
+installation, native activation or sustained orchestration throughput.
+
+#### Planner assignment before dispatch
+
+Require the exact planning task's current area and acceptance-unit assignment
+before its claim can create a dispatch token. The same readiness check excludes
+unassigned planning tasks from dispatch projections. Coding and review admission,
+capacity limits, serialization, historical records and result acceptance retain
+their existing rules. A missing assignment is reported through the existing
+sanitized task-not-ready boundary; the lead assigns the task before dispatch.
+
+Source regressions cover unassigned claims and projections, exact-task assignment,
+and unchanged coding/review and historical behavior. All 253 combined queue,
+heartbeat and orchestration tests pass after live fixtures use real assignments.
+Historical unassigned accepted state remains an inert pinned fixture; loading it
+does not invoke current admission. Independent review found no confirmed issue
+in the six changed files. Source results do not establish native activation or
+sustained planner throughput; installation and affected-runtime proof stay separate.
+
+#### Literal provenance in local shell classification
+
+Retain the positions of validated Python string literals alongside decoded words
+in the existing bounded quoted-heredoc lexer. A literal Markdown quote marker or
+command separator is data, not shell redirection or composition. The local guard
+uses this provenance only for redirection and separator classification; decoded
+executable arguments remain visible to existing Git/publication checks. Preserve
+actual shell-tail destination checks, worker inline-write restrictions, secret
+and dangerous-command screening, native identity and all scope boundaries.
+
+The narrow regression distinguishes a read-only Markdown prefix check from an
+actual shell-tail write. This restores the existing lexical-screening contract;
+it introduces no execution capability, legacy lexer path or authority exception.
+Source tests, installed parity, trust/reload and observed native behavior remain
+separate evidence boundaries.
+
+The heartbeat CLI classifies an occupied planning area as the fixed
+`planning_area_assigned` refusal only when the pure queue transition rejects it
+before publication. Existing assignments, including proposed results awaiting
+submission or decision, retain ownership. The lead reconciles their actual
+contracts and decisions before assigning another planner. Queue bytes, request
+bytes and receipts remain unchanged by this refusal; it grants no dispatch.
+Unknown exception content and the same message after a write remain sanitized
+and unconfirmed. A real queued/proposed assignment regression and the focused
+queue/heartbeat suite pass; broader activation remains separately observed.
+
+The cycle-close prepublication freshness refusal has the fixed diagnostic
+cycle_reconciliation_missing. A valid close requires both a later complete roster
+observation and native-capacity evidence bound to that observation. Reconcile the
+same cycle with fresh actual facts before retrying; never relax the guard or
+assume a generic unconfirmed result proves no publication. Both real refusal
+branches have unchanged queue/request/no-receipt regression coverage. Unknown,
+contaminated and postpublication errors remain sanitized and unconfirmed.
+The source queue/heartbeat suite passes 196 distinct tests; installation and
+fresh native activation remain separate evidence.
+
+#### Superseded planning disposition
+
+Use the existing retirement operation for every eligible task kind, including
+planning. An unassigned proposed planner may retire against pinned supersession
+evidence. An assigned proposed planner must first submit its actual result and
+receive a reject or correct decision. Any undecided submission prevents
+retirement; accepted tasks remain terminal. Queued tasks remain eligible only
+with zero attempts. Stale base and exhausted work budgets do not prevent this
+non-executing disposition; ownership, revision, fresh roster and storage guards
+still apply.
+
+Preserve the original specification, attempts, output digest, result evidence,
+budgets and receipts. Retirement grants no accepted dependency, execution or
+product-completion credit. It releases planning-area occupancy while carried
+proposal, correction and blocker actions still require explicit evidenced
+resolution. For an unassigned proposed planner, coordination recommends
+supersession review instead of an impossible submission.
+
+Independent review found no confirmed issue in the ten-file repair. All 266
+affected queue, orchestration and heartbeat tests pass, plus two controls using
+exact historical task shapes. Original-owner counterfactuals retain refusal and
+impossible advice; repaired-owner controls preserve the complete task history.
+Earlier failing checks and baseline lint findings remain retained. These checks
+prove source behavior; installation, native disposition and hook activation
+remain separate evidence boundaries.
+
+#### Immutable history continuation
+
+Select explicit archival continuation within the existing protected queue owner.
+The session queue file remains the sole mutable authority; immutable segment
+objects and three digest-bound membership indexes retain historical receipts,
+terminal tasks and attempt identities. This selection replaces the earlier
+cumulative-only interpretation of the queue bounds. Existing state is preserved
+as the input to a one-way owner-controlled transition, never an empty reset.
+
+Keep current receipt, reference, physical/logical byte and cleanup limits. No
+service, database dependency, timer, scheduler, public flag, authority bypass or
+automatic archive deletion is introduced. Unresolved work and every carried
+obligation remain explicit; archival grants no acceptance or worker dispatch.
+
+The bounded radix index is selected over plain keyed files because missing
+historical task/token files must not be mistaken for unused identities. A
+B+tree adds balancing machinery unnecessary for these bounded keys. Keeping the
+current format alone leaves finite exhaustion unresolved; embedded SQLite would
+change the selected storage, migration and backup contract without being needed
+for this single-owner transition. The existing file-owner trust model remains.
+
+##### Private operation and admission
+
+Add `archive` to the existing `queue-apply` operation table with exactly:
+
+```json
+{
+  "source_sha256": "<exact current queue-file digest>",
+  "evidence_ref": "<existing reference grammar>",
+  "evidence_sha256": "<digest>"
+}
+```
+
+Existing request identity, native binding, generation, expected revision, locks and revocation checks remain mandatory. Require an active generation, fresh complete roster, no held attempts and every observed worker quiescent. This is the same attestation boundary as sealing; it does not independently prove external-job absence.
+
+The owner chooses the archival set; callers cannot supply replacement state, records, roots or limits. Each call archives at most the next **512 receipt revisions** and **64 eligible terminal tasks**. It must reduce current receipt/reference occupancy or return a fixed prepublication `archive_no_reclaim` refusal. Result:
+
+```json
+{"status":"archived","revision":R+1,"dispatch_allowed":false}
+```
+
+Permit this maintenance transition within cleanup headroom, while enforcing all existing bounds on the resulting state. Exact replay creates no files and grants no launch.
+
+##### Current projection and immutable storage
+
+The selected version-2 format retains existing identity, objective, plan, revision, epoch, generation, roster, task, seal and lineage semantics. Add:
+
+- `history`: family identity, archived receipt high-water revision, three index
+  roots and the current archival `checkpoint` reference.
+- `carry`: exact original receipts still required by current semantics.
+- `dependencies`: compact terminal witnesses for direct archived prerequisites.
+
+`receipts` contains the contiguous unarchived suffix, including the new archive receipt. `carry` contains only earlier original receipts, deduplicated by request ID and ordered by original revision. Never rewrite their digests, expected revisions, results or timestamps.
+
+Existing **8,192 receipts** applies to `carry + receipts`; existing **1,024 task references** applies to full current tasks plus dependency witnesses. Existing physical/logical byte, attempt, replan and cleanup bounds remain. Global revision and cumulative attempts never restart.
+
+Place immutable families below the existing protected workspace task-state bucket:
+
+```text
+<workspace-state-dir>/implement-queue-archives/<family-id>/segments/<segment-id>/
+```
+
+This directory contains no `current.md`, executable queue head or mutable family pointer. The existing session queue file remains authoritative. Derive family identity once from canonical root, originating session, objective and first archive request ID using the existing canonical encoder and SHA-256.
+
+Each segment retains:
+
+- Exact predecessor queue-file bytes.
+- Canonically encoded original receipts and terminal task rows.
+- Newly constructed index nodes.
+- A closed checkpoint descriptor binding predecessor identity/revision/raw digest, receipt interval, new roots and projected-state digest.
+
+Object references have exactly `{segment_id, kind, sha256, bytes}`. Derive paths solely from validated identifiers. Use existing canonical JSON encoding; preserve the predecessor snapshot as opaque exact bytes. Split records exceeding 4 MiB into bounded chunks with a digest-bound descriptor; decoded records remain bounded by the existing 32-MiB ceiling.
+
+##### Noncircular checkpoint binding
+
+The new head's `history.checkpoint` references the newly written checkpoint
+descriptor. The descriptor's `previous_checkpoint` is the prior head's
+`history.checkpoint`, or null for first conversion. Its
+`projected_state_sha256` hashes the canonical candidate with exactly
+`history.checkpoint` replaced by null; keep that field present and every other
+candidate field unchanged. This avoids a digest containing its own reference.
+
+Validate this preimage at archive publication. Later ordinary mutations retain
+the immutable checkpoint but must not compare their evolved state with its old
+cutover digest. The descriptor's index roots match the head's archive roots
+until the next archive. The existing sole-head publication and failure rules
+remain unchanged. Verify this first-cutover binding and subsequent ordinary
+mutation in focused controls; no implementation proof is asserted here.
+
+##### Minimal membership index
+
+Three immutable indexes serve request IDs, terminal task IDs and archived attempt tokens.
+
+- Encode original ASCII keys as lowercase hexadecimal followed by an end-of-key symbol.
+- Leaf: closed schema, family/namespace, common prefix and at most 32 sorted unique key/reference entries.
+- Branch: closed schema, family/namespace, common prefix and 2–17 distinct next-symbol child references.
+- Leaves are at most 16 KiB; branches at most 4 KiB.
+- Prefixes must strictly advance along a path. No cycles, chains masquerading as values, balancing or deletion.
+- Split an overflowing leaf at its first differing symbol. Insertions copy only the affected path; unchanged nodes remain referenced.
+
+Lookup is bounded by key length: at most 66 nodes for request/attempt tokens and 162 for task IDs. These bounds
+include hexadecimal encoding of the original ASCII key and an end marker;
+request/token keys are 32 ASCII characters and task IDs are at most 80. Ordinary operations never enumerate segments or traverse checkpoint history.
+
+**Why plain fixed-key files are insufficient:** deleting an archived task/token file makes `ENOENT` indistinguishable from an unused identity. A current-revision `put` or generated token could then reuse history. A digest-bound membership path establishes absence or reports missing/corrupt data. A B+tree adds balancing machinery without helping this bounded-key workload.
+
+##### Exact semantic closure
+
+Introduce one pure merged-receipt accessor and replace direct historical scans consistently. The retained set must include:
+
+- All claim receipts for retained attempts, plus each claim’s original native-capacity witness.
+- Assignment, submission and decision receipts for retained planners; every undecided proposal forces retention of its owner task.
+- Every unclosed cycle opener, the latest catalog opener, the last two closed cycles and their openers.
+- **Every intervening receipt after the current-generation open cycle**, with every task/attempt needed to reconstruct its binding evidence.
+- The latest native observation and current roster reconciliation receipt.
+- The open/close pair needed for the heartbeat’s last acknowledgment replay.
+- Submission/blocker evidence newer than the latest closed cycle.
+
+Correct the action reducer to start from the latest closed cycle’s exact `actions`, then incorporate subsequent submission blockers. Scanning an incomplete selection of older submissions would otherwise resurrect resolved actions or lose obligations. Keep original receipts; do not fabricate summary receipts.
+
+For every live cutover, compare the complete outstanding-action map before and after—every entry and field, not just the count. Preserve the current RESULT opener, heartbeat token, report timing, acceptance units and close-cycle evidence.
+
+Archive only accepted/retired tasks with no unresolved planner obligation or required executable receipt reference. Failed/cancelled tasks remain current because retry/replan is still possible. Archive dependencies before dependents; an archived terminal subgraph must not point back to mutable current tasks.
+
+Direct archived prerequisites become immutable witnesses bound to the actual archived task row and captured predecessor. Accepted witnesses expose their original output digest; retired witnesses never satisfy readiness. They cannot be retried, replanned or reactivated. Identical `put` of an archived specification remains a no-op; changed reuse rejects.
+
+##### Bounded ordinary verification
+
+Ordinary dependency verification authenticates the membership path, exact
+archived task object and predecessor reference/hash bound by the compact witness.
+It does not load every referenced raw predecessor snapshot. Verify the newly
+captured raw predecessor before archival publication, and verify raw snapshots
+when an explicit recovery or audit consumes them. Retain those snapshots; missing
+or corrupt objects required by the current lookup still refuse the operation.
+
+Bound the per-operation raw-object cache to the existing 4 MiB physical limit.
+Do not cache predecessor or chunk bytes. Process required task records one at a
+time under the existing object and 32 MiB logical bounds; do not accumulate all
+decoded histories. Preserve exact hash, identity, kind, ownership and file-safety
+checks. This prevents retained memory from growing with all historical snapshot
+bytes while keeping lookup tied to actual current dependencies.
+
+Measure required reads, bytes and cache retention across distinct predecessor
+references and oversized records. Test corruption of required task/index objects
+separately from non-consumed forensic snapshots. These controls establish bounded
+mechanics; they do not assert sustained native throughput or power-loss durability.
+
+##### Replay, validators and adoption
+
+`Store.queue_apply` must consult current receipts **and the archived request index before pending-token checks or new-operation validation**. Historical replay checks the original request digest and expected revision and returns the original result with replay/no-dispatch flags.
+
+`put` and accepted-plan insertion check historical task membership. Claim token allocation checks both current attempts and archived token membership. Missing referenced objects, hash mismatches, wrong family/kind, malformed nodes and unsafe files are unavailable/corrupt history—not absence.
+
+Update `_graph`, readiness, claim dependency pins, acceptance, planner debt, coordination, close-cycle evidence and acknowledgment to use the same projection/resolution interface. Keep policy pure; Store supplies verified lookup results. Do not introduce implicit filesystem access into `implement_ready_queue.py`.
+
+Adoption retains the exact sealed-source raw digest, family roots, projection, budgets and global revision. It references the same immutable archive without copying or scanning it. Source ownership release and canonical transfer remain independent prerequisites. Referenced archives stay retained after old-session cleanup; no automatic archive deletion is introduced.
+
+##### Atomic publication and recovery
+
+Under existing generation→queue locks:
+
+- Verify request, source digest, current identity/revision and quiescence.
+- Build files in a new private, uniquely named segment. Write with exclusive creation; flush/fsync files and created directories. Never overwrite an existing segment/object.
+- Validate the candidate projection, complete insertion set and newly referenced objects.
+- Recheck epoch/generation/current predecessor.
+- Replace the **one existing queue file**, then sync its directory and perform the existing postpublication revocation check.
+
+Before replacement, failure leaves the old queue authoritative. Unreferenced segments are inert retained staging evidence. After replacement, uncertainty requires ordinary reconciliation and exact replay. Never choose an older head automatically.
+
+This design has **no pending-index phase**: all reachable objects exist before the sole head publication. Status remains read-only; missing archive data cannot trigger repair or an empty replacement queue.
+
+Python documents atomic successful replacement and buffered-file flush/fsync ordering. POSIX distinguishes rename visibility from storage durability; hardware/power-loss guarantees remain platform qualification limits, not claims from unit tests. [Python `os`](https://docs.python.org/3.12/library/os.html#os.replace), [POSIX rename](https://pubs.opengroup.org/onlinepubs/9799919799/functions/rename.html), [POSIX fsync](https://pubs.opengroup.org/onlinepubs/9799919799/functions/fsync.html).
+
+##### Verification and rollout
+
+Implement inside the existing queue and Store modules so the trusted runtime
+group does not expand. Validate repeated cutovers beyond the former cumulative
+limits; exact and changed replay; task/token collisions; missing/corrupt history
+versus authenticated absence; unsafe files; every publication failure boundary;
+revocation and concurrent requests; accepted versus retired dependencies; all
+attempt/replan history; sealed adoption and acknowledgment replay. Preserve open
+cycle evidence and compare every carried action before and after. Count reads
+and bytes to verify bounded lookup; benchmark latency separately.
+
+Before installation, complete independent code/security review and source tests.
+Install through the existing native plugin owner and verify exact parity. The
+first live archival operation requires fresh quiescence and a pinned predecessor;
+verify reclaimed headroom, historical replay and unchanged debt independently.
+If the actual current closure cannot fit, refuse without mutation; the lead may
+close an open cycle normally before reconsidering. Failed/interrupted trials
+remain evidence. Source tests, installation, native continuation, durability and
+sustained throughput are distinct claims.
+
+##### Source implementation and verification
+
+The queue and Store owners implement immutable history, authenticated membership,
+bounded current projection, exact replay, sealed adoption and atomic publication.
+The source suite passed 292 test methods plus one separate retained-history
+control. That control preserves every field of 114 carried actions, an open
+report cycle and 1,020 task histories in an explicitly synthetic successor; it
+does not establish live quiescence or native authority.
+
+Independent review found and closed missing inherited-prefix validation during
+index insertion. Insertion now checks index kind, parent-edge prefix progression
+and the same namespace depth bounds as lookup, including compressed-path splits.
+Two malformed insertion regressions failed before repair; all 28 archive tests
+passed afterward, including three new methods. Repeated cohorts are not additional
+coverage. Independent code, alignment and security review reports no remaining
+confirmed findings within this source scope.
+
+The resource control verifies ordinary dependencies without loading distinct raw
+predecessor snapshots, caps the cache at 4 MiB and still rejects required-object
+corruption. Original failures and synthetic controls remain retained. Earlier
+intermediate candidates have hashes and logs rather than complete source copies;
+the original baseline and final reviewed source remain available. Package parity,
+native cutover, sustained throughput and power-loss durability require their own
+observed evidence and are not inferred from these source tests.
 
 <!-- /FEATURE: FEAT-099 -->
 
@@ -22967,7 +24940,7 @@ user data; semantic eligibility and maintained quiescence remain agent-owned.
 <!-- /FEATURE: FEAT-103 -->
 
 <!-- markdownlint-disable-next-line MD013 -->
-<!-- FEATURE: FEAT-104 reqs=REQ-001,REQ-005,REQ-030,REQ-104 status=ready delivery=verified priority=P0 version=11 -->
+<!-- FEATURE: FEAT-104 reqs=REQ-001,REQ-005,REQ-030,REQ-104 status=ready delivery=implemented priority=P0 version=14 -->
 ### FEAT-104: Native plugin lifecycle and owned-copy migration
 
 #### Requirements Covered
@@ -23015,6 +24988,54 @@ version checks. Re-read inventory and installed bytes before reporting success.
 Preserve global hook disabling, managed constraints, unselected hooks and native
 content-trust semantics. Missing, duplicate or ambiguous inventory is incomplete,
 never proof that a package has no hooks. Do not use a trust-bypass invocation.
+
+Emit operator-facing completion prose on stderr after the structured JSON on
+stdout, without changing its schema or lifecycle exit codes. Derive wording from
+both action and per-plugin status: inspection is not installation, unchanged is
+not an update, and removal/failure never imply activation. Successful package
+outcomes explicitly state that runtime activation remains unverified and name
+the separate host reload/verification step. Incomplete requested hook setup and
+missing declared launch commands remain visible. Render only after the inner
+frozen invocation completes to avoid duplicate parent/child summaries. This
+reporting refinement performs no MCP launch, authentication or application-state
+inspection/migration; operator-owned recovery remains separate.
+
+Support application state checks on local Codex installs and registered local
+updates, including unchanged packages. Only an owner-approved plugin and MCP
+identity, exact trusted checkout in user-level Codex configuration and matching
+versioned plugin-state.json declaration together enable the fixed
+scripts/plugin_state.py protocol. Do not accept commands in manifests, inherit
+parent trust or infer permission from a hook flag. Keep the application in
+charge of its own data and restrict output to validated state transitions.
+Run a read-only preflight against the selected source before replacement.
+Recheck trust and source, verify native package parity and run the application
+step from that package. Preserve delivered packages on incomplete state work,
+return nonzero and distinguish an uncertain outcome from a confirmed upgrade.
+Checks, removal, remote sources and other hosts cannot trigger this step.
+Exercise trust denial, blocked upgrades, payload changes, repeats and recovery
+with disposable homes. Revoking application approval disables future runs.
+
+The local installer now implements the application protocol in plugin_state.py
+and coordinates it in install_plugins.py. The installer suite passes 139 tests.
+A disposable Codex home verified blocked preflight, install, unchanged state
+and read-only inspection. With a synthetic idle process inventory, real file
+locks and SQLite, the native installer also exercised a version upgrade and
+recovery on unchanged reinstall. These checks establish local coordination.
+They do not establish runtime activation or remote authentication.
+
+The reporting refinement passes 108 focused lifecycle, hook and operator-report
+tests. Coverage includes action/status distinctions, mixed outcomes, incomplete
+hooks, host-managed builtin inspection, unchanged JSON and exit codes, escaped
+untrusted labels and unavailable
+stderr without corrupting the machine outcome. The builtin inspection regression
+failed before explicit wording replaced the misleading unknown-outcome fallback.
+CI invokes the new report test
+module. Core, Codex and Claude structural/eval validation and isolated pinned npx
+discovery, copied-payload parity, repeat installation and isolation checks pass.
+Scoped Python/Markdown checks pass; an existing duplicate changelog heading is
+outside this change. Read-only re-review found no remaining scoped findings.
+Behavioral eval cases are definitions, not observed model quality. These checks
+prove source/package behavior, not native skills, MCP or hook runtime activation.
 
 Keep hook completion outside installation/migration rollback. Report successful
 installation separately and return nonzero for incomplete requested hook work.
@@ -23313,8 +25334,49 @@ rollback path ran on macOS; Linux runtime qualification and fresh native
 hook trust/activation remain unobserved. Existing shared installations were not
 refreshed while their consumers remain active.
 
-<!-- /FEATURE: FEAT-104 -->
+#### Active-consumer assessment before installation
 
+The agent, not a new scheduler or process scanner, owns the dependency assessment
+before deferring an authorized installation. The canonical procedure belongs in
+`install-plugins/references/native-lifecycle.md`; entry-point and shared repair
+instructions route there. Inspect selected package replacement, copied-runtime
+migration and native registration/reload effects independently. Compare resolved
+paths and frozen originals with actual consumer reads and reload behavior. Include
+future subprocess imports and behavior-changing hook reloads; already imported
+code or an absent path match alone does not prove independence.
+
+Independent pinned source/private environments may continue while the supported
+installer refreshes a disjoint cache, after verifying actual pins and effects.
+A real overlapping consumer uses its owner's safe boundary. Unknown coverage is
+reported precisely and inspected before deciding. Any deferral records the exact
+consumer/dependency or missing evidence, affected stage and next safe action.
+This is not authority to override the helper's conservative migration refusal,
+ignore native locks, add force, alter frozen criteria or claim automatic reload.
+
+The proven defect was an agent inference from active work, not a failure of the
+installer's quiescence code. Preserve that executable safety boundary. Add an
+offline lifecycle regression for an authorized native refresh with independent
+pinned source/private-environment sentinels and the existing conflicting-copy
+negative controls. Add behavioral eval definitions for independent, overlapping
+and unknown consumers, distinguishing definitions from observed model behavior.
+Source tests, installed parity, reread guidance and actual corrected operation
+are separate evidence; none promises that reasoning can never recur.
+
+#### Consumer-assessment delivery evidence
+
+The installer entry point and native-lifecycle reference now require assessment
+of actual replacement/reload effects before an activity-based deferral. Shared
+repair guidance points to this single procedure. Four focused offline lifecycle
+tests pass, including the new independent-source/private-environment preservation
+case and existing conflicting-copy controls. Three behavioral evaluation cases
+are defined; model routing/output execution remains unrun. Core, Codex and Claude
+structure/eval checks pass for the four affected skills. Scoped Markdown and
+whitespace checks pass; the installer test file's 21 existing lint diagnostics
+are unchanged, with no introduced diagnostics. Independent review of the combined
+17-file repair reports zero findings. Installation, reread guidance and actual
+native activation are separate operational evidence, not implied by these checks.
+
+<!-- /FEATURE: FEAT-104 -->
 
 <!-- FEATURE: FEAT-105 reqs=REQ-105 status=ready delivery=verified priority=P1 version=5 -->
 ### FEAT-105: Repository packaging alignment and safe discovery aliases

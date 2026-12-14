@@ -1,4 +1,5 @@
 id,should_trigger,prompt
+worktree-python-quote-inspection-no-workflow,false,"Inspect Markdown quote prefixes with a read-only Python startswith('>') check; do not start a Worktree workflow or authorize shell writes."
 worktree-source-search-no-workflow,false,Search the commit helper source for private Implement action names without invoking a transaction or changing a worktree.
 worktree-current-retention,true,Qualify the exact current-generation stopped and integrated failed workers for protected retention before delivery; preserve their failed history and capacity charges.
 worktree-helper-composition-supersession,true,Supersede this quiescent successful composition after a counted and reviewed helper-only repair; retain the original receipt and require fresh candidate and aggregate validation.
@@ -71,3 +72,5 @@ worktree-staged-acceptance-positive,true,Prepare a current v3 task graph with co
 worktree-staged-acceptance-negative,false,Use a passing component-wave receipt as full delivery acceptance or silently convert an old locked validation plan.
 worktree-delivery-handoff-true,true,Use worktree integrate for this explicitly selected manual child; retain its original-source semantics.
 worktree-delivery-handoff-false,false,Configure a fresh-default delivery target for an active automatic run without invoking public Worktree integration.
+planning-loop-positive,true,Use $worktree to inspect the owned task tree with bounded absolute system commands.
+planning-loop-negative,false,Run the Implement heartbeat coordinator without a primary owner.

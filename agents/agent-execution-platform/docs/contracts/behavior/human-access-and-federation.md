@@ -86,6 +86,28 @@ The portal's local login is explicit and independent of Entra availability. A sa
 
 Local operator sessions expire after one hour, with a 15-minute idle limit. Require password plus MFA reauthentication within five minutes for platform recovery or federation activation. A recovery-code login is restricted to second-factor recovery until MFA is re-enrolled through the protected ceremony; consume the code atomically and revoke other sessions. There is no email-only reset. Protect backup availability of MFA custody and the independent recovery authority; document and qualify recovery without Entra. Tenant SSO admins use organization-enforced MFA/Conditional Access and recent OIDC reauthentication for sensitive changes; a client-supplied MFA claim is not evidence.
 
+The deployment profile requires `human_access.local_binding_key_ref` separately
+from `bootstrap_secret_ref`. Its control-namespace Secret belongs to the
+`local-authentication` consumer and retains exactly 32 random bytes beyond
+bootstrap removal. Preserve the existing deployment/environment-scoped HMAC
+identity through ordinary operation; replacement, rotation or same-name Secret
+adoption is not authorized by an observation. The
+[original key borrower](../../development/installation-local-key.md) verifies
+original profile and Secret/Namespace identities before exposing a bounded HMAC
+handle. The [protected operator lifecycle](../../development/installation-local-operators.md)
+now requires this concrete custody and checks schema/original anchor/journal pin
+inside each transaction. Only initial prepare reads bootstrap material; later
+management retains original profile and recovery provenance. Confirmation obtains
+fresh protected factor input after original authentication. Fresh schema
+postconditions version 3 permit named runtime metadata reads, including the
+irreversible [local mutation seal](local-operator-journal.md). Original operator
+and authentication children refuse state changes after that seal. A private
+transaction-local predicate checks the runtime login/effective identity, schema,
+original anchor and exact journal pin without switching roles or loading migration
+credentials. Its caller must still authenticate originals and own cancellation
+and commit. Runtime authentication integration, workload permissions and recovery
+qualification remain unfinished.
+
 ## Sensitive authentication proof
 
 Federation activation (tenant or platform route) and protected platform recovery
@@ -485,6 +507,30 @@ Issuer changes, and client or sector changes affecting pairwise subject identity
 OIDC authenticates users; OAuth 2.0 supplies the authorization flow. Corporate users who also use Nebius sign into this product through a separate registration at their corporate IdP. Nebius permissions and application permissions remain independent. Direct sign-in using only Nebius-native credentials is unqualified; do not reuse the CLI client identity. Workload federation is a separate machine-identity mechanism.
 
 Local logout revokes the application session. An upstream IdP cannot directly invalidate our cookie; disablement becomes effective through bounded identity revalidation and provider propagation, not an instantaneous guarantee. Provider-wide logout is a separately qualified capability. New authentication does not prove fresh MFA or automatically resume tasks. See [research](../research/project-isolation-and-federation-2026-10-31.md) and [project boundaries](tenancy-and-projects.md).
+
+## Browser idle implementation
+
+The current API enforces the ordinary browser's 30-minute idle deadline through
+application migration 49. Original login or sensitive rotation creates a
+tenant-qualified activity row atomically with its session, capped by the
+unchanged identity lease. Upgrade creates no historical activity; prior sessions
+must authenticate again. Forced RLS and a session foreign key apply, with runtime
+updates restricted to the deadline column.
+
+One authenticated browser request may advance an unexpired idle deadline in a
+short transaction before the application transaction. The existing connection
+is reused and the activity lock is released before command/resource waits.
+Current authorization is independently resolved again. Repeated in-request
+checks, streaming requests and background authority observations cannot renew
+activity. Current-session resolution and application commit reject missing or
+expired idle evidence, including expiry after waits. No activity update renews
+identity, changes grants or creates recent-authentication proof.
+
+Local signed-issuer/HTTPS/PostgreSQL trials cover expiry, two API processes,
+renewal, rollback, RLS and existing concurrent logout/rotation behavior. The
+[implementation guide](../../development/browser-session-idle.md) records the
+fixture and migration boundaries. Selected-provider propagation, SSE transport,
+deployment and complete OIDC-04 qualification remain open.
 
 ## Machine identity separation
 

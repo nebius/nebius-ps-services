@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -304,6 +305,70 @@ function save() {
 function checkConfiguration() {
   fireEvent.click(screen.getByRole("button", { name: "Check configuration" }));
 }
+
+it("leaves focus on saved draft controls while background choices arrive and on invalid navigation", async () => {
+  let resolveOptions!: (response: Response) => void;
+  const result = await setup({
+    authoring: () =>
+      new Promise<Response>((resolve) => {
+        resolveOptions = resolve;
+      }),
+  });
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Review capabilities" }));
+  const back = screen.getByRole("button", { name: "Back to purpose" });
+  back.focus();
+  await act(async () => {
+    resolveOptions(json(choices()));
+  });
+  expect(back).toHaveFocus();
+  fireEvent.click(back);
+  const name = screen.getByRole("textbox", { name: "Agent name" });
+  fireEvent.change(name, { target: { value: "   " } });
+  const next = screen.getByRole("button", { name: "Review capabilities" });
+  next.focus();
+  fireEvent.click(next);
+  expect(next).toHaveFocus();
+  expect(
+    screen.getByRole("heading", { name: "Purpose (step 1 of 3)" }),
+  ).toBeVisible();
+  expect(result.writes).toHaveLength(0);
+  expect(result.checks).toHaveLength(0);
+});
+
+it("moves keyboard focus through saved draft steps without saving or losing edits", async () => {
+  const result = await setup();
+  await open();
+  fireEvent.change(screen.getByRole("textbox", { name: "Agent name" }), {
+    target: { value: "Keyboard revision" },
+  });
+  const next = screen.getByRole("button", { name: "Review capabilities" });
+  next.focus();
+  fireEvent.click(next);
+  expect(
+    screen.getByRole("heading", { name: "Capabilities (step 2 of 3)" }),
+  ).toHaveFocus();
+  const reviewButton = screen.getByRole("button", { name: "Review draft" });
+  reviewButton.focus();
+  fireEvent.click(reviewButton);
+  expect(
+    screen.getByRole("heading", { name: "Review (step 3 of 3)" }),
+  ).toHaveFocus();
+  expect(
+    screen
+      .getByRole("list", { name: "Draft authoring steps" })
+      .querySelector('[aria-current="step"]'),
+  ).toHaveTextContent("Review");
+  fireEvent.click(screen.getByRole("button", { name: "Back to purpose" }));
+  expect(
+    screen.getByRole("heading", { name: "Purpose (step 1 of 3)" }),
+  ).toHaveFocus();
+  expect(screen.getByRole("textbox", { name: "Agent name" })).toHaveValue(
+    "Keyboard revision",
+  );
+  expect(result.writes).toHaveLength(0);
+  expect(result.checks).toHaveLength(0);
+});
 
 it("checks only the exact saved candidate and preserves settings and active predecessor", async () => {
   const initial = { ...draft(), revision: 3, active_revision: 2 };

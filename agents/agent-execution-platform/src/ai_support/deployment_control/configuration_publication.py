@@ -1,8 +1,8 @@
 """Protected C10 producer and one atomic whole-publication cutover.
 
 No public route, runtime database grant, supplied eligibility flag or verifier
-callback. Original-input I/O precedes bounded SQL transactions. The existing
-protected control owner supplies its checked migration connection.
+callback. Original-input I/O precedes bounded SQL transactions. Desired import uses the live original
+connection owner; later publication retains its separate protected control boundary.
 """
 
 from __future__ import annotations
@@ -277,9 +277,8 @@ async def _verify_originals_joined(original, capture, observed, *, model_profile
         raise
 
 
-async def import_revision(
-    connection,
-    binding,
+async def _import_revision(
+    owner,
     *,
     operation_id,
     review_evidence_id,
@@ -292,9 +291,14 @@ async def import_revision(
 ):
     """Authenticate original component inputs and import by desired-head CAS.
 
-    Installation origin remains a required separate genuine producer. Until it
-    exists, verification work may be inspected but no successful import is seeded.
+    Only the live original connection owner calls this fixed orchestration.
+    Desired policy content grants no current allocation or execution authority.
     """
+    from .configuration_database import _ConfigurationDatabase
+
+    require(type(owner) is _ConfigurationDatabase and owner._busy)
+    require(cancel_event is owner._cancel)
+    owner._local()
     check_cancellation(cancel_event)
     capture = capture_originals(
         original,
@@ -302,8 +306,7 @@ async def import_revision(
         review_evidence_id=review_evidence_id,
         evidence_artifact_id=evidence_artifact_id,
     )
-    assembly, review, _blobs, semantic, input_request, _artifacts, _paths = capture
-    deployment, environment = semantic["deployment_id"], semantic["environment_id"]
+    assembly, review, _blobs, _semantic, input_request, _artifacts, _paths = capture
     request = digest(
         canonical_json(
             {
@@ -313,27 +316,19 @@ async def import_revision(
                 "registry": digest(original.raw_registry),
                 "permissions": digest(original.raw_permission_catalog),
                 "budget": digest(original.raw_tenant_budget_policy),
+                "global_budget": digest(original.raw_global_budget_policy),
                 "artifacts": {key: digest(raw) for key, raw in capture[5].items()},
             }
         )
     )
-    with _transaction(connection, binding):
-        _guard(connection, deployment, environment)
-        prior = _same_operation(
-            connection.execute(
-                "SELECT request_sha256,record,record_sha256 FROM aep.configuration_publication_imports WHERE operation_id=%s",
-                (operation_id,),
-            ).fetchone(),
-            request,
-        )
-        if prior is not None:
-            return prior
-        head = _head(connection, deployment, environment)
-        previous = (
-            _import(connection, deployment, environment, head["desired_generation"])[0].record
-            if head
-            else None
-        )
+    _import_scope(owner, capture)
+    await owner._refresh()
+    prior, previous = await asyncio.to_thread(
+        _lookup_import, owner, capture, operation_id, request, expected_prior_generation
+    )
+    owner._local()
+    if prior is not None:
+        return prior
     require(
         review["prior_desired_commit_sha"]
         == (previous["desired_revision"]["commit_sha"] if previous else None)
@@ -345,15 +340,140 @@ async def import_revision(
         original, capture, observed, model_profile_id=model_profile_id, cancel_event=cancel_event
     )
     check_cancellation(cancel_event)
+    _join_coordination(owner, coordination_owner, capture, verified)
     lease = await coordination_owner.publication_lease()
+    _join_lease(owner, lease)
     check_cancellation(cancel_event)
     desired = strict_json(assembly["raw_revision"])
     inputs = loader_inputs(original, capture)
-    # This name is a fixed product prerequisite, not an injectable authority.
-    # Existing journal attachment authenticates a supplied locator, but cannot
-    # manufacture original installation provenance. Keep that missing join shut.
-    _require_installation_origin(connection, binding, deployment, environment)
-    with _transaction(connection, binding):
+    await owner._refresh()
+    record = await asyncio.to_thread(
+        _commit_import,
+        owner,
+        capture=capture,
+        operation_id=operation_id,
+        request=request,
+        original=original,
+        desired=desired,
+        inputs=inputs,
+        expected_prior_generation=expected_prior_generation,
+        lease=lease,
+        verified=verified,
+        evidence=evidence,
+        verification=verification,
+        selected=selected,
+        closure=closure,
+        cancel_event=cancel_event,
+    )
+    owner._local()
+    return record
+
+
+def _import_scope(owner, capture):
+    """Join candidate scope to the authenticated original before any SQL lookup."""
+    semantic = capture[3]
+    authority = owner._lineage.originals.journal.installation.value
+    initial = authority["intent"]
+    require(
+        (semantic["deployment_id"], semantic["environment_id"])
+        == (initial["deployment_id"], initial["environment_id"]),
+        "configuration_original_scope_changed",
+    )
+    pins = dict(authority["input_sha256"])
+    require(
+        digest(canonical_json(semantic["repository_binding_id"]))
+        == pins["original.expected_repository_binding_id"],
+        "configuration_original_scope_changed",
+    )
+    return semantic["deployment_id"], semantic["environment_id"]
+
+
+def _join_coordination(owner, coordinator, capture, verified):
+    from .coordination import _Coordinator
+
+    require(type(coordinator) is _Coordinator, "configuration_lease_unavailable")
+    authority = owner._lineage.originals.journal.installation.value
+    target = authority["target"]
+    assembly, _review, _blobs, semantic, *_rest = capture
+    profile = strict_json(verified.profile_bytes)
+    expected = {
+        "deployment_id": semantic["deployment_id"],
+        "environment_id": semantic["environment_id"],
+        "operation_id": semantic["operation_id"],
+        "owner_id": profile["metadata"]["owner"],
+        "cluster_binding": profile["spec"]["cluster_binding"],
+        "control_namespace": target["control_namespace"]["name"],
+        "api_origin": target["api_origin"],
+        "ca_sha256": target["ca_sha256"],
+        "configuration_manifest_sha256": digest(assembly["raw_revision"]),
+        "configuration_sha256": verified.configuration.payload_sha256,
+        "profile_sha256": verified.profile_sha256,
+        "release_manifest_sha256": verified.release.manifest.manifest_sha256,
+    }
+    require(profile["spec"]["namespace_bindings"]["control"] == expected["control_namespace"])
+    require(coordinator._value == coordinator._intent.value())
+    require(all(coordinator._value[key] == value for key, value in expected.items()))
+    runtime = coordinator._reader.runtime
+    require(
+        (runtime.api_origin, runtime.namespace)
+        == (expected["api_origin"], expected["control_namespace"])
+    )
+    owner._local()
+
+
+def _join_lease(owner, lease):
+    require(type(lease) is PublicationLease, "configuration_lease_unavailable")
+    target = owner._lineage.originals.journal.installation.value["target"]
+    require(
+        lease.namespace_uid == target["control_namespace"]["uid"],
+        "configuration_original_scope_changed",
+    )
+    owner._local()
+
+
+def _lookup_import(owner, capture, operation_id, request, expected_prior_generation):
+    deployment, environment = _import_scope(owner, capture)
+    with owner._original_transaction() as connection:
+        _guard(connection, deployment, environment)
+        prior = _same_operation(
+            connection.execute(
+                "SELECT request_sha256,record,record_sha256 FROM aep.configuration_publication_imports WHERE operation_id=%s",
+                (operation_id,),
+            ).fetchone(),
+            request,
+        )
+        if prior is not None:
+            return prior, None
+        head = _head(connection, deployment, environment)
+        _next_import(head, strict_json(capture[0]["raw_revision"]), expected_prior_generation)
+        previous = (
+            _import(connection, deployment, environment, head["desired_generation"])[0].record
+            if head
+            else None
+        )
+    return None, previous
+
+
+def _commit_import(
+    owner,
+    *,
+    capture,
+    operation_id,
+    request,
+    original,
+    desired,
+    inputs,
+    expected_prior_generation,
+    lease,
+    verified,
+    evidence,
+    verification,
+    selected,
+    closure,
+    cancel_event,
+):
+    deployment, environment = _import_scope(owner, capture)
+    with owner._original_transaction() as connection:
         _guard(connection, deployment, environment)
         prior = _same_operation(
             connection.execute(
@@ -366,6 +486,24 @@ async def import_revision(
             return prior
         head = _lease_current(connection, lease, deployment, environment)
         fence = _next_import(head, desired, expected_prior_generation)
+        previous = (
+            _import(connection, deployment, environment, head["desired_generation"])[0].record
+            if head
+            else None
+        )
+        require(
+            capture[1]["prior_desired_commit_sha"]
+            == (previous["desired_revision"]["commit_sha"] if previous else None),
+            "configuration_ancestry_changed",
+        )
+        if head is None:
+            initial = owner._lineage.originals.journal.installation.value["intent"]
+            require(
+                desired["commit_sha"] == initial["source_revision"]
+                and desired["configuration_digest"] == initial["configuration_sha256"]
+                and verified.release.manifest.manifest_sha256 == initial["release_sha256"],
+                "configuration_initial_original_changed",
+            )
         recovery = connection.execute(
             "SELECT recovery_generation FROM aep.local_platforms WHERE deployment_id=%s AND environment_id=%s",
             (deployment, environment),
@@ -449,11 +587,6 @@ async def import_revision(
         lease.check(_clock(connection))
         check_cancellation(cancel_event)
     return record
-
-
-def _require_installation_origin(connection, binding, deployment, environment):
-    """Do not promote a protected-file assertion or secondary SQL locator to origin."""
-    require(False, "configuration_installation_origin_unavailable")
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -983,7 +1116,11 @@ async def activate_publication(
     from ai_support.model_configurations import qualification_publication as models
     from ai_support.model_gateway import publication as gateway
 
-    from .configuration_verification import _read_completed_verification, _read_verification_grant
+    from .configuration_verification import (
+        _read_completed_verification,
+        _read_verification_grant,
+        _require_current_policy,
+    )
 
     identity(operation_id)
     with _transaction(connection, binding):
@@ -1045,6 +1182,7 @@ async def activate_publication(
             # Historical receipt never rewinds global, model or loaded state.
             models.lock_project_authorities(connection, publisher, scopes)
             return prior
+        _require_current_policy()
         require(head is not None and head["desired_generation"] == value["desired_generation"])
         require(head["recovery_generation"] == value["recovery_generation"])
         require(lease.lease_name == value["deployment_lock_id"])

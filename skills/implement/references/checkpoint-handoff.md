@@ -27,13 +27,24 @@ outside Git. Checkpointing never changes these write destinations.
 
 ## Checkpoint sequence
 
-1. Stop dispatch and new implementation work. Disarm the
-   [dispatch heartbeat](dispatch-heartbeat.md) through its fenced stop action;
-   report uncertain invalidation rather than assuming timer cleanup. Tell assigned
-   workers to reach a safe boundary and return their exact results and job ownership. Reconcile
-   actual agents and jobs, including children, browsers, containers, monitors
-   and remote operations. Use normal owner cleanup; never kill by name, touch
-   unrelated processes or repeat uncertain operations merely to simplify exit.
+1. Stop dispatch and new implementation work. Tell assigned workers to reach a
+   safe boundary and return exact results and ownership. Reconcile agents and
+   jobs, including descendants, browsers, containers, monitors and remote work.
+   Settle only attempts with verified quiescence through the
+   [queue](ready-queue.md). For an explicit cross-session release while active,
+   seal the fully quiescent queue before disarming; an ordinary same-session
+   checkpoint does not seal irreversibly. Then stop the observed
+   [heartbeat](dispatch-heartbeat.md) generation and verify the outcome. Native
+   interruption remains immediate: never delay a user stop or rearm solely to
+   finish bookkeeping. Preserve an unsealed or uncertain queue. For a later
+   requested handoff, the same primary can finalize that existing inactive queue
+   using recovery-only reconciliation, late-handle binding, settlement and
+   sealing. Require the observed stored generation and current revocation epoch;
+   collect a fresh complete roster strictly after the recovery boundary before
+   settling or sealing. An initial reconciliation may establish that boundary
+   and need a second observation. This grants no new work or heartbeat restart.
+   Use normal owner cleanup; never kill by name,
+   affect unrelated processes or repeat uncertain effects merely to simplify exit.
 2. Classify quiescence as `verified`, `running` or `unknown`, with observation
    time and evidence in the handoff. A written file or idle agent handle is not
    proof that its external jobs stopped. Report **safe to exit** only for verified
@@ -77,8 +88,14 @@ outside Git. Checkpointing never changes these write destinations.
   remaining local-commit allowances and original delivery/cleanup authority.
 - Unintegrated candidates and their assignment bases/deltas; completed checks,
   failed checks, missing/transient evidence and exact retained paths.
+- For outstanding behaviors, summarize criterion, risk, test identity, red
+  evidence or exception, green retest, regression and coverage results, input
+  identity, gaps and next check. Reference existing proof without copying logs.
 - Dependency-ready next actions, held tasks and concrete blockers; preserve
-  attempt/time budgets and prior uncertain effects.
+  attempt/time budgets and prior uncertain effects. Record the queue's source
+  session, objective, revision, exact digest and sealed/unsealed state, including
+  pending attempts and any unavailable observation. Keep references, not a copied
+  plan or alternate queue snapshot in Markdown.
 - Quiescence evidence and cleanup disposition; stale agent/job IDs are context,
   not live ownership proof in a new session.
 - Source/install version or digest for changed skills, applicable instructions,
@@ -107,22 +124,152 @@ replacement; it keeps no task queue, database, native-session registration or
 background process. The explicit handoff is intentionally persistent; do not
 clean it up while accepted work remains or delete it automatically on resume.
 
-## Continue in a new session
+A version-2 ready queue additionally binds immutable archive-family roots and
+its checkpoint. Seal and adopt the exact source queue-file bytes through the
+existing owner. Preserve the global revision, cumulative attempts, carried
+actions, archived membership and direct prerequisite witnesses. Adoption does
+not copy or scan the family and does not make old observations current. Shared
+`implement-queue-archives` objects outlive the old session: do not delete them
+as session cleanup or create another executable queue head. Missing or corrupt
+archive evidence blocks use; never repair it by declaring an empty history.
+
+## Continue in the same session
+
+`continue` and `--continue` only resume a task already owned by this native
+session. Read the injected current-session task state and its recorded task path;
+verify current ownership with the installed commit owner's status projection.
+When needed, its private discovery defaults to current-owner tasks only. Never
+list, inspect or contact other native sessions in this mode. If no resumable
+same-session task is established, say: "Use `$implement --continue --takeover`
+to find and take over the existing task from another session." Do not start a
+replacement task or silently enable takeover. A session restart retaining the
+same native identity is still the same session; a new thread is not.
+
+After ownership is verified, use the existing reconciliation and continuation
+steps below without discovery or transfer from another session.
+
+## Explicit takeover into this session
+
+The sole takeover form is `$implement --continue --takeover [project-folder]`.
+It requires no source-session argument. `--takeover` alone or combined with
+status/help/pause/cancel is not an execution request; help remains tool-free.
+This explicit request authorizes contacting the identified source through exposed
+native session controls and arranging its safe handoff. Ordinary continuation,
+quoted examples and skill-design requests grant no such messaging authority.
+
+1. Resolve the exact Git common directory, selected project and original human
+   checkout from available task context. Use the existing checkpoint list and
+   canonical commit owner's bounded `implement-discover` with `--include-foreign`.
+   It exposes validated current owner session digests; match these to hashes of
+   native thread IDs returned by supported inventory. A historical checkpoint's
+   source session, native cwd, title or timestamp alone never selects an owner.
+   Preserve the commit helper's original-checkout binding and direct native-call
+   requirements; a linked worktree is not interchangeable with that origin.
+2. Correlate the task path, exact repository/project and current owner. Discovery
+   returns `ambiguous` for multiple tasks or scope-prefix matches that need a
+   checkpoint. An allowed path prefix is not a frozen-project declaration. Read
+   existing exact task/project linkage to resolve it; if it remains ambiguous,
+   show concise task choices and ask once. Do not choose the newest task, contact
+   several owners speculatively or broaden the selected project. Root-project
+   and multi-scope records require this same explicit binding check.
+3. Ask the identified source to stop dispatch, reach a safe boundary and join
+   workers and exact owned jobs. It reconciles and settles all queue attempts,
+   seals the queue using a fresh complete quiescent roster, then disarms its own
+   active heartbeat and saves/rereads its canonical checkpoint. If an earlier
+   checkpoint already invalidated the heartbeat, that same primary instead uses
+   the existing inactive queue's recovery-only path; it must not rearm. Recover
+   an uncertain request from its exact recorded receipt read-only, with no
+   dispatch permission. Refresh the roster after the recovery boundary and any
+   relevant claim or first binding. Normal ownership release is still required;
+   inactive finalization does not transfer ownership. Its release names the
+   sealed queue revision and raw digest as well as the receiving session, task, current
+   owner digest and exact handoff digest. The source remains released after
+   duplicate messages; it does not resume merely because the receiver is delayed.
+   An already released source may use its verified release without being woken.
+   If these source effects are already complete and the durable handoff and
+   sealed queue remain current, reread them and request only the receiver-bound
+   coordination declaration. Do not require redundant checkpoint or queue writes.
+   Apply the effect distinctions below when either session has a restricted mode.
+4. Independently verify the durable handoff, current source/index/worktree
+   identities, released native owner, workers, child jobs and external resources.
+   Idle/completed handles, missing PIDs and timeout alone do not prove quiescence.
+   Unknown/unresponsive ownership or missing native controls blocks transfer;
+   never create replacement IPC, kill unrelated jobs, forge authority or force it.
+5. Re-read the owner immediately before the canonical installed parent resume,
+   using this session's genuine current root receipt and expected owner digest.
+   Resume every active child afterward. The commit facade fences its own effects;
+   it does not revoke arbitrary old processes. Do not dispatch until the complete
+   family and release evidence agree. Preserve allowances, scope, failed trials,
+   budgets, concurrent human work and frozen-baseline instructions.
+6. On an uncertain reply, reconcile actual ownership first. If this session
+   demonstrably owns the exact transferred parent, finish its remaining child
+   transfers; do not repeat a successful transition. If another session owns it,
+   the prior release is stale: restart discovery and quiescence for that owner,
+   never retry with a refreshed digest and the old release. Competing receivers
+   must not steal a winner's active task. Cancellation stops new transfer steps,
+   preserves completed transitions and checkpoints the partial state.
+7. Update only the receiver's injected task state and arm only its own heartbeat.
+   If a prior queue exists, adopt its exact sealed source session/revision/digest
+   through the protected queue owner into an absent destination queue after normal
+   task transfer. Preserve tasks, results, attempts, budgets and lineage; clear
+   stale roster observations and reconcile current resources before admission.
+   An empty destination does not prove no prior work. Unsealed or unresolved
+   source state holds new managed launches; no forced adoption or global discovery
+   is implied. Continue the first incomplete transition without task recreation,
+   commit, cleanup or widened permission. The checkpoint is evidence, not a grant.
+
+### Release communication and session modes
+
+Separate three effects: source cleanup and durable-state preparation, the
+source's nonmutating coordination release, and the receiver's canonical ownership
+transfer. A release message commits the source to remain stopped; it does not
+edit authority files, seal a queue, save a checkpoint or resume implementation.
+
+When the existing handoff and sealed, settled queue are current, its heartbeat
+is inactive and all owned writers and jobs are verified quiescent, ask the source
+to reread that evidence and send its release through supported native messaging.
+A source in Plan Mode
+or another read-only mode may do this when its actual instructions permit
+inspection and communication. Do not infer the receiver's mode from the source's
+mode or require the source to leave its mode solely for that declaration.
+Retain the native receiver-bound declaration alongside the unchanged handoff;
+the handoff alone is not a new release. The receiver records the resulting
+handoff context in its own private task state after canonical transfer.
+
+If the source cites a mode restriction, identify the exact prohibited effect.
+If source cleanup, queue settlement/sealing or a handoff update is still required
+and prohibited, hold the affected transfer. A real prohibition on release
+communication also remains binding. A restricted receiver must not perform
+canonical transfer or implementation merely because the source released it.
+Never change another session's mode, override higher-priority instructions,
+forge release, edit authority records manually or force takeover. Report the
+specific remaining effect and its owner, not a blanket request for repeated
+authorization or a mode change when communication already suffices.
+
+Native coordination is capability-based. Codex's exposed session inventory,
+read, send and wait tools can support this sequence; do not assume they exist
+on every Codex or Claude surface. Use only actual supported controls. An absent
+control remains a capability limitation; no new service or scheduler is added.
+
+### Reconcile retained work after same-session continuation or takeover
 
 Continuation is an action request. Discovery and a status report are the first
 steps, never the completed response while eligible accepted work remains.
 Resume the same objective and its first incomplete transition: reconcile
-integration, validate, commit, promote, clean up, then start the next slice.
+integration, validation, commit, promotion and cleanup while retaining any
+independent accepted preparation under the queue policy.
 If the result was already committed or promoted, verify that exact result before
 retrying; finish interrupted cleanup instead of creating replacement lanes.
-The persistent baseline stays clean and all ephemeral lanes retire at each
-slice boundary. Transfer the commit owner's task with the current genuine root
-receipt, expected owner digest and independently verified prior quiescence;
-never rewrite grants, broaden allowances or reset budgets. A checkpoint alone
+The persistent baseline stays clean and each completed slice's ephemeral lanes
+retire without removing unrelated preparation. Same-session continuation verifies existing ownership. Explicit
+takeover completes the parent and child transfers above once, with the current
+genuine root receipt, expected owner digest and verified prior quiescence; never
+repeat a completed transfer, rewrite grants, broaden allowances or reset budgets.
+A checkpoint alone
 does not authorize effects beyond the accepted task.
 
-1. Use the explicit project folder or current project for read-only discovery,
-   then restore the selected handoff's frozen project boundary. A different cwd,
+1. Use the explicit project folder or current project for scoped task verification,
+   then preserve the selected handoff's frozen project boundary. A different cwd,
    sibling folder or repair location does not retarget the existing task; resolve
    a conflicting explicit target before dependent writes. Read applicable
    instructions. Also consider the injected rolling state, but never
@@ -137,17 +284,25 @@ does not authorize effects beyond the accepted task.
    Do not revive stale handles, steal live ownership or infer quiescence from a
    missing process. Source drift or missing temporary evidence invalidates only
    affected claims/tasks; reconstruct or revalidate them before dependent work.
+   Resume at the first unverified testing step. Preserve current evidence and
+   prior failures. If the fix already exists, do not undo it to recreate red
+   evidence. Use a safe original snapshot or document alternative proof.
    For outside-project work, inspect the current human-checkout bytes and pending
    older deltas. Recover authorized undelivered changes promptly against their
    actual task inputs; never replay delivered files or use stale worktree copies
    as repair or installation source. Revalidate relevant drift without freezing
    unrelated human work.
-4. Carry accepted scope, budgets and evidence into the newly injected task-state
+4. Carry accepted scope, budgets and evidence into the current injected task-state
    file; never rewrite the old session's state. Continue the existing task, not a
    new plan or reset attempt budget. Reuse valid evidence and dispatch only after
-   the existing Implement checks. On Codex, explicitly arm a new heartbeat
-   generation through the private helper after those checks. Startup/resume
-   invalidates prior timing; compaction alone preserves it. Stored handoff or
+   the existing Implement checks. On Codex, reconcile heartbeat status after
+   those checks. Preserve an already active generation owned by this session,
+   including one started by takeover above; do not start it a second time.
+   Arm a new generation only when inactive. Preserve the queue and unresolved
+   reservations; a new generation requires fresh roster reconciliation. Consult
+   the recorded prior queue before initialization or adoption; never infer an
+   empty backlog from a new session. Startup/resume invalidates prior timing;
+   compaction alone preserves it. Stored handoff or
    timer files never rearm work. No commit or remote authority is added.
 
 If discovery is unavailable, report it and inspect a user-selected existing

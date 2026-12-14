@@ -30,6 +30,8 @@ const specialistNames = [
   "AgentDefinitionCommand",
   "AgentDefinition",
   "AgentDefinitionPage",
+  "AgentToolSetupWrite",
+  "AgentToolSetupRecord",
   "AgentProfileReference",
   "AgentProfile",
   "AgentProfilePage",
@@ -52,6 +54,16 @@ const specialistNames = [
   "TaskLaunch",
   "TaskResult",
 ];
+const repositoryNames = [
+  "RepositoryResolveRequest",
+  "RepositoryResolveResponse",
+  "RunRepositorySelection",
+  "RepositoryManifest",
+  "RepositoryCheckout",
+  "TaskAssignment",
+  "RepositoryTaskResult",
+  "RepositoryIntegration",
+];
 
 const source = new URL("../../../docs/contracts/openapi.json", import.meta.url);
 const schema = new URL(
@@ -61,6 +73,10 @@ const schema = new URL(
 const destination = new URL("../../src/lib/generated/", import.meta.url);
 const bytes = await readFile(source);
 const domain = await readFile(schema);
+const permissionBytes = await readFile(
+  new URL("../../../docs/contracts/human-access.json", import.meta.url),
+);
+const permissions = JSON.parse(permissionBytes.toString()).permissions;
 const formatting = JSON.parse(
   await readFile(new URL("../../.prettierrc.json", import.meta.url), "utf8"),
 );
@@ -70,6 +86,7 @@ const names = new Set([
   "SessionView",
   "AccessProject",
   "AccessProjectPage",
+  "AccessProjectLifecycleCommand",
   "ProjectProvisioningReceipt",
   "ModelConnection",
   "ModelConnectionPage",
@@ -84,6 +101,8 @@ const names = new Set([
   "FederationActivate",
   "PlatformFederationActivate",
   "AccessRevisionCommand",
+  "AccessRoleCreate",
+  "AccessRoleUpdate",
   "AccessGroup",
   "AccessGroupCreate",
   "AccessGroupUpdate",
@@ -100,9 +119,21 @@ const names = new Set([
   "CloudWorkspace",
   "CloudWorkspaceCreate",
   "CloudWorkspacePage",
+  "WorkspaceLifecycleCommand",
+  "WorkOperation",
   "WorkspaceMembership",
   "WorkspaceCapabilitySelection",
   "UploadAdmissionCreate",
+  "ExtensionUploadReceipt",
+  "ExtensionPackage",
+  "ExtensionInstallRequest",
+  "FoundationInstallRequest",
+  "ExtensionInstallation",
+  "ExtensionInstallationPage",
+  "ExtensionScopeView",
+  "ExtensionLifecycleCommand",
+  "ExtensionRevisionCommand",
+  "ExtensionQualificationEvidence",
   "UploadAdmission",
   "UploadComplete",
   "WorkspaceRevisionCreate",
@@ -118,27 +149,36 @@ const names = new Set([
   "ModelConnectionOperation",
   "ModelConnectionCommand",
   "ProjectModelCredentialSubmission",
+  "ProjectModelCatalogCheck",
   "AgentAuthoringOptions",
   "ProjectModelConfiguration",
   "ProjectModelConfigurationPage",
   "ProjectModelConfigurationCreate",
   "ProjectModelConfigurationRevision",
+  "ProjectModelConfigurationCommand",
+  "ProjectModelOperation",
   "NativeIntegrationProfile",
   "NativeIntegrationProfileCreate",
   "NativeIntegrationProfileRevision",
   "NativeIntegrationProfilePage",
+  "NativeResourceCommand",
+  "AdminOperation",
   "IntegrationIdentityRequest",
   "IntegrationIdentity",
   "IntegrationIdentityPage",
   "ConnectionCreate",
+  "ConnectionCommand",
   "CredentialConnection",
   "CredentialConnectionPage",
   "CaseCreate",
   "CaseMessage",
+  "CaseControl",
+  "CancellationReceipt",
   "Case",
   "CommandReceipt",
   ...cacheNames,
   ...specialistNames,
+  ...repositoryNames,
 ]);
 const pending = [...names];
 while (pending.length) {
@@ -167,6 +207,7 @@ document.components.schemas = {
   ...Object.fromEntries(
     [
       ...cacheNames,
+      ...repositoryNames,
       "DecisionTaskResult",
       "TroubleshootingTaskResult",
       "JudgeTaskResult",
@@ -181,6 +222,17 @@ const sha = (value) => createHash("sha256").update(value).digest("hex");
 const json = (value) =>
   format(JSON.stringify(value), { ...formatting, parser: "json" });
 const outputs = {
+  "custom-role-permissions.json": await json({
+    source_sha256: sha(permissionBytes),
+    tenant: permissions
+      .filter((p) => p.custom_assignable && p.scope === "tenant")
+      .map((p) => p.key)
+      .sort(),
+    project: permissions
+      .filter((p) => p.custom_assignable && p.scope === "project")
+      .map((p) => p.key)
+      .sort(),
+  }),
   "api.ts": await format(astToString(ast), {
     ...formatting,
     parser: "typescript",

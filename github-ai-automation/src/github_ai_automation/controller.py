@@ -108,13 +108,13 @@ def process(
     *,
     operation="process",
     request_id="",
-    rationale=None,
+    review_context=None,
     issue_snapshots=None,
     env=os.environ,
 ):
     from . import requests
     from .source import baseline_context
-    from .stages import Stages, human_context, no_benefit, public_text
+    from .stages import Stages, no_benefit, public_text
 
     trusted_runtime(api, env)
     mode = env.get("AI_AUTOMATION_PR_REVIEW", "disabled")
@@ -198,10 +198,19 @@ def process(
                     "timeout": min(policy["stage_timeout_seconds"], remaining),
                 }
 
-            from .issue_resolution import assess, collect
+            from .issue_resolution import assess
+            from .review_context import (
+                check_objections,
+                context_digest,
+                has_objections,
+                snapshot_review,
+            )
 
-            issue_snapshots = collect(api, number) if issue_snapshots is None else issue_snapshots
-            rationale = human_context(api, number, pr) if rationale is None else rationale
+            if review_context is None:
+                review_context = snapshot_review(api, candidate, pr)
+            if issue_snapshots is None:
+                issue_snapshots = review_context["linked_issues"]
+            rationale = review_context["rationale_and_discussion"]
             adoption_proposal = None
             if record.get("adoption_parent"):
                 binding = record["adoption_parent"]
@@ -213,7 +222,8 @@ def process(
                     "candidate": candidate.model_dump(),
                     "changed_paths": paths,
                     "diff": (scratch / "candidate/diff.txt").read_text(errors="replace"),
-                    "rationale_and_discussion": rationale,
+                    **review_context,
+                    "permitted_capabilities": sorted(allowed),
                     "linked_issues": issue_snapshots,
                     "live_failure": record.get("live_failure"),
                     "adoption_plan": adoption_proposal["plan"] if adoption_proposal else None,
@@ -229,7 +239,7 @@ def process(
                 source,
                 scratch,
                 stage_options,
-                digest(context),
+                context_digest(review_context, issue_snapshots, record, allowed),
             )
             record_key = (
                 candidate.key
@@ -407,14 +417,17 @@ def process(
                     merge_base=candidate.base_sha,
                 )
 
-            from .evaluation import review_candidate
+            from .evaluation import review_candidate, review_code
 
             review = review_candidate(stages, context, paths, source)
+            envelope["stage_key"] = stages.key
             if review.verdict != "pass":
                 if (
                     review.verdict == "changes_requested"
+                    and review.compatibility == "compatible"
                     and "repair" in allowed
                     and record["attempts"] < policy["max_fix_attempts"]
+                    and not has_objections(review_context)
                 ):
                     run_agent(
                         **stage_options(fix=True),
@@ -445,9 +458,9 @@ def process(
                     )
                 return {
                     **envelope,
-                    "code": "REVIEW_NOT_PASSED",
-                    "detail": public_text(review.summary),
+                    "code": review_code(review),
                 }
+            check_objections(review_context)
             if record.get("adoption_parent"):
                 binding = record["adoption_parent"]
                 proposal, _ = store.read(binding["record"] + "/adoption")
@@ -477,7 +490,7 @@ def process(
                 return {
                     **envelope,
                     "code": "REVIEW_COMPLETE",
-                    "detail": public_text(review.summary),
+                    "checks": checks,
                 }
             registry = json.loads(
                 (root / "github-ai-automation/config/release-projects.json").read_text()
@@ -529,6 +542,7 @@ def process(
                 return {
                     **envelope,
                     "code": "CI_REQUIRED",
+                    "checks": checks,
                     "record": record_key,
                     "expected_ci": expected,
                     "producer": producer.model_dump(),

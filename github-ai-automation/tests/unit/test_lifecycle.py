@@ -37,7 +37,7 @@ class API:
             "state": "open",
             "merged": False,
             "head": {"sha": candidate.head_sha},
-            "base": {"repo": {"id": 1}},
+            "base": {"repo": {"id": 1}, "sha": candidate.base_sha},
             "merge_commit_sha": "d" * 40,
         }
         self.issue = {
@@ -48,7 +48,7 @@ class API:
             "state_reason": None,
         }
         self.comments, self.events, self.writes = [], [], []
-        self.labels, self.catalog = {"bug", "testing"}, {"testing"}
+        self.labels, self.catalog = {"bug", "testing"}, set(lifecycle.LABELS)
         self.tip, self.tree = "d" * 40, candidate.tree_sha
         self.comment_crash = False
 
@@ -119,7 +119,8 @@ class API:
             return None
         raise AssertionError(path)
 
-    def comment(self, number, code, detail=""):
+    def comment(self, number, code, detail="", guard=lambda: None):
+        guard()
         self.writes.append(("pr-comment", code, detail))
 
 
@@ -233,7 +234,13 @@ def test_lost_lease_between_comment_and_close_blocks_issue_write(candidate):
     api.request = request
     with pytest.raises(Blocked, match="LEASE_LOST"):
         issue_resolution.complete_issues(
-            api, store, lease, "completion", candidate, api.pr, proof,
+            api,
+            store,
+            lease,
+            "completion",
+            candidate,
+            api.pr,
+            proof,
             authorize=lambda *_: lease.assert_owned(),
         )
     assert api.issue["state"] == "open"
@@ -336,10 +343,21 @@ def test_completion_rechecks_effect_capabilities(candidate, monkeypatch, restric
     if restriction in {"no_close", "no_label"}:
         caps.remove("close" if restriction == "no_close" else "label")
     scope, revision = store.read(rollout.key(1))
-    store.put(rollout.key(1), {**scope, "phase": "qualification", "prs": [{
-        "candidate": candidate.model_dump(), "capabilities": caps,
-        "expires_at": int(time.time()) + (-1 if restriction == "expired" else 1000),
-    }]}, revision)
+    store.put(
+        rollout.key(1),
+        {
+            **scope,
+            "phase": "qualification",
+            "prs": [
+                {
+                    "candidate": candidate.model_dump(),
+                    "capabilities": caps,
+                    "expires_at": int(time.time()) + (-1 if restriction == "expired" else 1000),
+                }
+            ],
+        },
+        revision,
+    )
     if restriction == "request_close":
         op, revision = store.read(candidate.key + "/operation")
         op["capabilities"].remove("close")
@@ -377,7 +395,9 @@ def test_completion_rechecks_authority_between_issue_comment_and_close(candidate
 
 
 @pytest.mark.parametrize("effect_name", ["comment", "close"])
-def test_permission_revoked_after_intent_is_known_not_submitted(candidate, monkeypatch, effect_name):
+def test_permission_revoked_after_intent_is_known_not_submitted(
+    candidate, monkeypatch, effect_name
+):
     monkeypatch.setenv("AI_AUTOMATION_PR_REVIEW", "merge")
     api, store, key = merged_completion(candidate)
     original = store.put
@@ -430,3 +450,266 @@ def test_lost_close_response_reconciles_receipt_without_second_write(candidate):
     complete(api, candidate, proof, store)
     assert len(api.writes) == before
     assert not requests.unsettled(store, candidate)
+
+
+@pytest.mark.parametrize("delayed", [True, False])
+def test_both_blocker_reasons_reconcile_and_clear(candidate, monkeypatch, delayed):
+    monkeypatch.setenv("AI_AUTOMATION_PR_REVIEW", "merge")
+    api, store = API(candidate), MemoryStore()
+    api.labels.update({"dependencies", "related:1", "reviewed"})
+    code = "REVIEW_CORRECTION_AND_CLARIFICATION"
+    if delayed:
+        admitted(store, candidate)
+        lease = acquire(store, candidate.key + "/lock")
+        requests.finish(store, lease, candidate, REQUEST_ID, code)
+        lease.release()
+        value = lifecycle.reconcile(api, store, candidate.key + "/completions/" + REQUEST_ID)
+        assert value["observations"]["label"] == "blocked"
+    else:
+        lifecycle.publish(api, candidate, code)
+    untouched = {"bug", "reviewed", "dependencies", "related:1"}
+    assert api.labels == untouched | {"blocked", "needs-changes", "needs-information"}
+    lifecycle.publish(api, candidate, "REVIEW_EXTERNAL_BLOCKER")
+    assert api.labels == untouched | {"blocked"}
+    lifecycle.publish(api, candidate, "REVIEW_STARTED")
+    assert api.labels == untouched | {"under-review"}
+
+
+def test_catalog_gaps_and_partial_effects_are_visible(candidate):
+    api = API(candidate)
+    api.catalog.remove("needs-changes")
+    result = lifecycle.publish(api, candidate, "REVIEW_CORRECTION_REQUIRED")
+    assert api.labels == {"bug", "blocked"} and result["missing"] == ["needs-changes"]
+    assert "needs-changes" in api.writes[-1][-1]
+    assert not any(path == "labels" for path, *_ in api.writes)
+    original = api.request
+
+    def request(path, **kwargs):
+        if kwargs.get("method") == "DELETE":
+            raise Blocked("GITHUB_WRITE_NOT_SUBMITTED")
+        return original(path, **kwargs)
+
+    api.request = request
+    result = lifecycle.publish(api, candidate, "CI_REQUIRED")
+    assert result["unverified"] == ["blocked"]
+    assert "Unverified" in api.writes[-1][-1]
+
+
+def test_missing_closed_label_never_fabricates_merge(candidate):
+    api = API(candidate)
+    api.pr.update(state="closed")
+    api.catalog.remove("closed")
+    result = lifecycle.publish(api, candidate, "CLOSED", expected_state="closed")
+    assert result["missing"] == ["closed"] and api.labels == {"bug"}
+    with pytest.raises(Blocked, match="DISPOSITION_STATE_MISMATCH"):
+        lifecycle.publish(api, candidate, "MERGED", expected_state="closed")
+
+
+def test_missing_primary_withholds_reasons_without_retrying_catalog_gap(candidate, monkeypatch):
+    monkeypatch.setenv("AI_AUTOMATION_PR_REVIEW", "merge")
+    api, store = API(candidate), MemoryStore()
+    api.catalog.remove("blocked")
+    api.labels.update({"needs-information", "dependencies"})
+    admitted(store, candidate)
+    lease = acquire(store, candidate.key + "/lock")
+    requests.finish(store, lease, candidate, REQUEST_ID, "REVIEW_CORRECTION_AND_CLARIFICATION")
+    lease.release()
+    value = lifecycle.reconcile(api, store, candidate.key + "/completions/" + REQUEST_ID)
+    assert api.labels == {"bug", "dependencies"}
+    assert value["observations"]["labels"]["missing"] == ["blocked"]
+    assert value["observations"]["labels"]["unverified"] == []
+    assert value["status"] == "waiting_terminal"
+    assert lifecycle.reconcile_all(api, store) == 0
+
+
+def test_terminal_transition_does_not_republish_old_readiness(candidate, monkeypatch):
+    monkeypatch.setenv("AI_AUTOMATION_PR_REVIEW", "merge")
+    api, store = API(candidate), MemoryStore()
+    op = admitted(store, candidate)
+    op["detail"] = "Waiting for a maintainer to merge."
+    lease = acquire(store, candidate.key + "/lock")
+    lifecycle.record_completion(store, lease, candidate, op, "MANUAL_MERGE")
+    requests.finish(store, lease, candidate, REQUEST_ID, "MERGED")
+    lease.release()
+    api.pr.update(state="closed", merged=True)
+    value = lifecycle.reconcile(api, store, candidate.key + "/completions/" + REQUEST_ID)
+    assert value["status"] == "complete"
+    assert api.writes[-1] == ("pr-comment", "MERGED", "")
+
+
+@pytest.mark.parametrize("side", ["base", "head", "discussion"])
+def test_stale_review_withheld_immediately_and_on_delayed_reconciliation(
+    candidate, monkeypatch, side
+):
+    monkeypatch.setenv("AI_AUTOMATION_PR_REVIEW", "merge")
+    api, store = API(candidate), MemoryStore()
+    op = admitted(store, candidate)
+    op["review_decisions_sha256"] = digest("original")
+    monkeypatch.setattr("github_ai_automation.review_context.decisions", lambda *_: "changed")
+    lease = acquire(store, candidate.key + "/lock")
+    lifecycle.record_completion(store, lease, candidate, op, "REVIEW_COMPLETE")
+    lease.release()
+    if side != "discussion":
+        api.pr[side]["sha"] = "d" * 40
+    reason = "REVIEW_DECISIONS_CHANGED" if side == "discussion" else "PR_SNAPSHOT_CHANGED"
+    with pytest.raises(Blocked, match=reason):
+        lifecycle.publish(
+            api, candidate, "REVIEW_COMPLETE", decisions_sha256=op["review_decisions_sha256"]
+        )
+    outcome = lifecycle.reconcile(api, store, candidate.key + "/completions/" + REQUEST_ID)
+    assert outcome["status"] == "superseded" and api.writes == []
+    assert outcome["reason"] == reason
+    assert lifecycle.reconcile_all(api, store) == 0
+
+
+@pytest.mark.parametrize("delayed", [False, True])
+@pytest.mark.parametrize("drift", ["discussion", "head", "base", "draft"])
+def test_drift_between_label_and_summary_withdraws_manual_merge(
+    candidate, monkeypatch, delayed, drift
+):
+    monkeypatch.setenv("AI_AUTOMATION_PR_REVIEW", "merge")
+    api, store = API(candidate), MemoryStore()
+    decisions = {"objections": []}
+    expected = digest(decisions)
+    monkeypatch.setattr("github_ai_automation.review_context.decisions", lambda *_: decisions)
+    original = api.comment
+
+    def comment(*args, **kwargs):
+        assert "manual-merge" in api.labels
+        if drift == "discussion":
+            decisions["objections"].append("Please address the regression.")
+        elif drift == "draft":
+            api.pr["draft"] = True
+        else:
+            api.pr[drift]["sha"] = "e" * 40
+        original(*args, **kwargs)
+
+    api.comment = comment
+    if delayed:
+        op = admitted(store, candidate)
+        op["review_decisions_sha256"] = expected
+        lease = acquire(store, candidate.key + "/lock")
+        lifecycle.record_completion(store, lease, candidate, op, "MANUAL_MERGE")
+        lease.release()
+        key = candidate.key + "/completions/" + REQUEST_ID
+        if drift != "discussion":
+            with pytest.raises(Blocked, match="PR_SNAPSHOT_CHANGED"):
+                lifecycle.reconcile(api, store, key)
+        value = lifecycle.reconcile(api, store, key)
+        assert value["status"] == "superseded"
+    else:
+        reason = "REVIEW_DECISIONS_CHANGED" if drift == "discussion" else "PR_SNAPSHOT_CHANGED"
+        with pytest.raises(Blocked, match=reason):
+            lifecycle.publish(api, candidate, "MANUAL_MERGE", decisions_sha256=expected)
+    assert api.labels == {"bug"}
+    assert not any(path == "pr-comment" for path, *_ in api.writes)
+
+
+@pytest.mark.parametrize("change", ["revoked", "new_head", "other_pr", "closed"])
+def test_readiness_withdrawal_requires_current_authority_and_stable_open_pr(candidate, change):
+    api = API(candidate)
+    api.labels.add("manual-merge")
+    if change == "closed":
+        api.pr.update(state="closed", merged=True)
+    snapshot = copy.deepcopy(api.pr)
+
+    def guard():
+        if change == "revoked":
+            raise Blocked("REQUEST_CAPABILITY_DENIED")
+        if change == "new_head":
+            api.pr["head"]["sha"] = "f" * 40
+        if change == "other_pr":
+            api.pr["id"] += 1
+
+    if change == "closed":
+        lifecycle.withdraw_manual_merge(api, candidate, snapshot, guard)
+    else:
+        reason = {
+            "revoked": "REQUEST_CAPABILITY_DENIED",
+            "new_head": "PR_SNAPSHOT_CHANGED",
+            "other_pr": "DISPOSITION_IDENTITY_CHANGED",
+        }[change]
+        with pytest.raises(Blocked, match=reason):
+            lifecycle.withdraw_manual_merge(api, candidate, snapshot, guard)
+    assert not api.writes
+
+
+@pytest.mark.parametrize("drift", ["base", "discussion"])
+@pytest.mark.parametrize("stage", ["initial", "partial", "waiting"])
+def test_sweeper_withdraws_verified_manual_status_after_drift(candidate, monkeypatch, drift, stage):
+    monkeypatch.setenv("AI_AUTOMATION_PR_REVIEW", "merge")
+    api, store = API(candidate), MemoryStore()
+    op = admitted(store, candidate)
+    decisions = {"objections": []}
+    op["review_decisions_sha256"] = digest(decisions)
+    monkeypatch.setattr("github_ai_automation.review_context.decisions", lambda *_: decisions)
+    key = candidate.key + "/completions/" + REQUEST_ID
+    lease = acquire(store, candidate.key + "/lock")
+    if stage == "initial":
+        op["label_observation"] = lifecycle.publish(api, candidate, "MANUAL_MERGE")
+    lifecycle.record_completion(store, lease, candidate, op, "MANUAL_MERGE")
+    lease.release()
+    if stage == "partial":
+        original = api.request
+
+        def request(path, **kwargs):
+            if kwargs.get("method") == "DELETE":
+                raise Blocked("GITHUB_WRITE_NOT_SUBMITTED")
+            return original(path, **kwargs)
+
+        api.request = request
+        assert lifecycle.reconcile(api, store, key)["status"] == "pending"
+        api.request = original
+    elif stage == "waiting":
+        assert lifecycle.reconcile(api, store, key)["status"] == "waiting_terminal"
+    assert "manual-merge" in api.labels
+    if drift == "base":
+        api.pr["base"]["sha"] = "e" * 40
+    else:
+        decisions["objections"].append("Please address the regression.")
+    assert lifecycle.reconcile_all(api, store) == 1
+    assert store.read(key)[0]["status"] == "superseded"
+    assert api.labels == ({"bug", "testing"} if stage == "partial" else {"bug"})
+
+
+def test_live_report_and_completion_publish_same_validated_summary(candidate, monkeypatch):
+    from github_ai_automation import events
+
+    monkeypatch.setenv("AI_AUTOMATION_PR_REVIEW", "merge")
+    api, store = API(candidate), MemoryStore()
+    api.candidate = lambda _: (candidate, copy.deepcopy(api.pr))
+    admitted(store, candidate)
+    op, version = store.read(candidate.key + "/operation")
+    op.update(
+        review_feedback="Confirmed typed mismatch. Use the existing adapter.",
+        evaluation_code="REVIEW_CORRECTION_REQUIRED",
+    )
+    store.put(candidate.key + "/operation", op, version)
+    lease = acquire(store, candidate.key + "/lock")
+    events.report(
+        api, store, lease, candidate, REQUEST_ID, op["evaluation_code"], "Untrusted alternative"
+    )
+    lease.release()
+    assert api.writes[-1][2] == op["review_feedback"]
+    assert api.labels == {"blocked", "needs-changes", "bug"}
+    key = candidate.key + "/completions/" + REQUEST_ID
+    value = lifecycle.reconcile(api, store, key)
+    assert value["observations"]["labels"]["observed"] == ["blocked", "needs-changes"]
+    assert api.writes[-1][2] == op["review_feedback"]
+
+
+def test_check_failure_keeps_review_summary_without_blame(candidate, monkeypatch):
+    from github_ai_automation import events
+
+    monkeypatch.setenv("AI_AUTOMATION_PR_REVIEW", "merge")
+    api, store = API(candidate), MemoryStore()
+    api.candidate = lambda _: (candidate, copy.deepcopy(api.pr))
+    admitted(store, candidate)
+    op, version = store.read(candidate.key + "/operation")
+    op.update(review_feedback="Consider optional migration.", evaluation_code="CI_REQUIRED")
+    store.put(candidate.key + "/operation", op, version)
+    lease = acquire(store, candidate.key + "/lock")
+    events.report(api, store, lease, candidate, REQUEST_ID, "CANDIDATE_CI_FAILED", "Diagnose CI.")
+    lease.release()
+    assert api.writes[-1][2] == "Diagnose CI.\n\nConsider optional migration."
+    assert api.labels == {"blocked", "bug"}

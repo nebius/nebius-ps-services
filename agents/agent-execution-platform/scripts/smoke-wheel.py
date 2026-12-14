@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import runpy
 import stat
 import subprocess
 import sys
@@ -19,18 +20,26 @@ from zipfile import ZipFile
 
 PACKAGE = "ai_support"
 RUNTIME_LOCK = "data/agent-runtime.uv.lock"
+SUPPORT_INSTRUCTIONS = "data/support-agent-skills/skills/"
+CATALOG_SOURCES = (
+    "agent-templates.json",
+    "capabilities.json",
+    "support-agent-skills/catalog.json",
+)
 RESOURCES: tuple[str, ...] = (
     RUNTIME_LOCK,
+    "data/application-migrations.json",
     "data/human-access.json",
-    "data/agent-templates.json",
+    *("data/" + name for name in CATALOG_SOURCES),
     "data/schemas/capabilities.schema.json",
     "data/schemas/domain.schema.json",
     "data/schemas/role-catalog.schema.json",
     "data/schemas/model-credential-approvals.schema.json",
+    "data/schemas/model-catalog-approvals.schema.json",
 )
 
-VERIFY = """
-import importlib, importlib.metadata, importlib.resources, inspect, json, pathlib, sys
+VERIFY = r"""
+import importlib, importlib.metadata, importlib.resources, json, pathlib, sys
 package, name, version, resources = json.loads(sys.argv[1])
 module = importlib.import_module(package)
 locations = list(getattr(module, '__path__', ()))
@@ -42,7 +51,16 @@ assert all(pathlib.Path(p).resolve().is_relative_to(pathlib.Path(sys.prefix).res
 assert importlib.metadata.version(name) == version, 'distribution version mismatch'
 for resource in resources:
     assert importlib.resources.files(package).joinpath(resource).is_file(), resource
+import inspect
 from ai_support.agent_profiles import install_routes
+from ai_support.project_lifecycle import suspend_project
+assert callable(suspend_project)
+from ai_support.access.user_sessions import revoke_sessions
+from ai_support.access.user_session_migration import migrate_user_sessions
+assert callable(revoke_sessions) and callable(migrate_user_sessions)
+from ai_support.federation_drafts.disablement import FederationDisablement
+from ai_support.federation_drafts.disablement_migration import migrate_federation_disablement
+assert callable(FederationDisablement) and callable(migrate_federation_disablement)
 from ai_support.agents.service import install_routes as install_agent_routes
 from ai_support.agents.migration import migrate_agents
 from ai_support.specialist_contracts import SpecialistContracts
@@ -61,6 +79,24 @@ assert callable(install_model_routes) and callable(migrate_models)
 assert callable(compile_agent_configuration) and callable(verify_role_artifact)
 assert callable(verify_release_manifest)
 from ai_support.release_inventory import verify_release_inventory
+from ai_support.deployment_control.installation_intent import reserve_intent
+from ai_support.deployment_control import installation_git, installation_intent_state
+from ai_support.deployment_control import _installation_git_child
+from ai_support.deployment_control import installation_originals
+from ai_support.deployment_control import installation_target
+from ai_support.deployment_control import installation_issuer
+from ai_support.deployment_control import installation_journal
+assert callable(reserve_intent) and callable(installation_git.InstallationGit)
+assert callable(installation_intent_state.original_state)
+assert callable(installation_originals.review_installation_originals)
+assert callable(installation_target.observe_installation_target)
+assert callable(installation_issuer.issue_installation_intent)
+assert callable(installation_journal.initialize_installation_journal)
+for installed in (
+    installation_git, installation_intent_state, _installation_git_child,
+    installation_originals, installation_target, installation_issuer, installation_journal,
+):
+    assert pathlib.Path(installed.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())
 from ai_support.federation_drafts.service import install_routes as install_federation_routes
 from ai_support.federation_drafts.migration import migrate_federation
 from ai_support.federation_drafts.policy import approved_profiles
@@ -94,7 +130,64 @@ assert callable(install_credentials) and callable(migrate_federation_credentials
 from ai_support.cloud_workspaces.service import install_routes as install_workspace_routes
 from ai_support.cloud_workspaces.migration import migrate_cloud_workspaces
 assert callable(install_workspace_routes) and callable(migrate_cloud_workspaces)
+from ai_support.resource_measurements import read_cgroup_measurements, compare_cgroup_counters
+assert callable(read_cgroup_measurements) and callable(compare_cgroup_counters)
+from ai_support.resource_reservations import inputs, migration, store, transitions
+for installed in (inputs, migration, store, transitions):
+    assert pathlib.Path(installed.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())
+assert len(inputs.physical_pool_id('node', 'fixture-platform', 'fixture-node', 'memory_bytes')) == 64
+assert callable(migration.migrate_resource_reservations) and callable(store.reserve)
+assert callable(store.retain) and callable(store.release)
+from ai_support.resource_measurement_process import CgroupMeasurementProcess
+import tempfile
+with tempfile.TemporaryDirectory(prefix='measurement-wheel-') as folder:
+    scope = pathlib.Path(folder).resolve()
+    files = {
+        'cgroup.type': 'domain', 'memory.max': '1024', 'pids.max': '32',
+        'cpu.max': '200000 100000', 'cpuset.cpus.effective': '0-1',
+        'memory.current': '700', 'pids.current': '4',
+        'memory.events': 'low 0\nhigh 0\nmax 0\noom 0\noom_kill 0',
+        'memory.stat': 'anon 500\nfile 200\nkernel 0\nshmem 0',
+        'cpu.stat': 'usage_usec 1\nuser_usec 1\nsystem_usec 0\nnr_periods 1\nnr_throttled 0\nthrottled_usec 0',
+        'pids.events': 'max 0', 'cgroup.events': 'populated 1\nfrozen 0',
+    }
+    for name, value in files.items():
+        (scope / name).write_text(value + '\n')
+    identity = (scope.stat().st_dev, scope.stat().st_ino)
+    owner = CgroupMeasurementProcess(str(scope), expected_identity=identity)
+    try:
+        measurement = owner.capture()
+        assert measurement.memory_bytes == 700 and measurement.directory_identity == identity
+        assert measurement.completeness == 'partial' and not measurement.qualified_for_runtime
+        assert owner.quiescent
+    finally:
+        assert owner.stop(cleanup_timeout_ms=1000)
 from ai_support.contracts import ContractRegistry
+from ai_support.extensions.bundle_candidates import BundleCandidateExpectations, inspect_bundle_candidate
+expectations = BundleCandidateExpectations('fixture-tenant', 'fixture-project', 1, 1, 1, 1)
+selected, previous = [], []
+for origin in ('platform', 'tenant', 'project'):
+    identity = origin + '/opaque/component'
+    selected.append({
+        'component_id': identity, 'origin': origin, 'kind': 'skill',
+        'artifact_digest': 'a' * 64, 'version': 'v1', 'mandatory': origin == 'tenant',
+        'dependency_ids': previous, 'eligible_role_ids': ['diagnostician'],
+    })
+    previous = [identity]
+candidate = {
+    'tenant_id': 'fixture-tenant', 'application_project_id': 'fixture-project',
+    'tenant_revision': 1, 'project_revision': 1, 'policy_revision': 1,
+    'project_authorization_revision': 1, 'bundle_digest': 'd' * 64,
+    'created_at': '2026-12-06T00:00:00Z', 'components': selected,
+}
+inspected = inspect_bundle_candidate(
+    json.dumps(candidate).encode(), expectations=expectations,
+    platform_components=json.dumps(selected[:1]).encode(),
+    tenant_components=json.dumps(selected[1:2]).encode(),
+    project_components=json.dumps(selected[2:]).encode(),
+)
+assert len(inspected.component_order) == 3
+assert not inspected.qualified_for_runtime and not inspected.declared_digest_verified
 from ai_support.model_connections.credential_policy import load_approvals
 try:
     load_approvals({}, None, ContractRegistry())
@@ -102,6 +195,39 @@ except ValueError as error:
     assert str(error) == 'Invalid model credential approvals'
 else:
     raise AssertionError('malformed model credential approvals were admitted')
+from ai_support.model_connections.catalog_policy import load_catalog_approvals
+from ai_support.model_gateway.catalog_executor import CatalogExecutor
+from ai_support.model_gateway.catalog_startup import catalog_control_config, catalog_gateway, run_catalog_gateway
+assert callable(CatalogExecutor) and callable(catalog_control_config) and callable(catalog_gateway)
+assert callable(run_catalog_gateway)
+try:
+    load_catalog_approvals({}, None, ContractRegistry(), None)
+except ValueError as error:
+    assert str(error) == 'Invalid catalog approvals'
+else:
+    raise AssertionError('malformed catalog approvals were admitted')
+import os as catalog_os
+import subprocess as catalog_subprocess
+from ai_support.model_gateway.cli import main as catalog_main
+assert callable(catalog_main)
+catalog_environment = {
+    key: catalog_os.environ[key] for key in ('PATH', 'SYSTEMROOT', 'TMPDIR', 'LANG')
+    if key in catalog_os.environ
+}
+catalog_help = catalog_subprocess.run(
+    [sys.executable, '-I', '-B', '-m', 'ai_support.model_gateway', '--help'],
+    capture_output=True, text=True, timeout=10, env=catalog_environment,
+)
+assert catalog_help.returncode == 0 and not catalog_help.stderr
+assert 'catalog' in catalog_help.stdout and '--config' in catalog_help.stdout
+catalog_refusal = catalog_subprocess.run(
+    [sys.executable, '-I', '-B', '-m', 'ai_support.model_gateway', 'catalog',
+     '--config', 'relative-startup.json'],
+    capture_output=True, text=True, timeout=10, env=catalog_environment,
+)
+assert catalog_refusal.returncode != 0
+assert 'relative-startup.json' not in catalog_refusal.stdout + catalog_refusal.stderr
+assert 'Traceback' not in catalog_refusal.stdout + catalog_refusal.stderr
 """
 
 VERIFY_LOCK = """
@@ -120,6 +246,52 @@ pathlib.Path(report_file).write_text(json.dumps(report, sort_keys=True) + '\\n')
 print(json.dumps(report, sort_keys=True))
 """
 
+VERIFY_CATALOGS = """
+import hashlib, importlib.resources, json, pathlib, sys
+package, expected_files, report_file = json.loads(sys.argv[1])
+report = {}
+for name, expected_file in expected_files.items():
+    location = importlib.resources.files(package).joinpath('data', *name.split('/'))
+    path = pathlib.Path(str(location))
+    prefix = pathlib.Path(sys.prefix).resolve()
+    assert path.resolve().is_relative_to(prefix), 'catalog resource escaped environment'
+    assert not any(parent.is_symlink() for parent in (path, *path.parents)
+                   if parent.is_relative_to(prefix)), 'catalog resource is a link'
+    with location.open('rb') as stream:
+        actual = stream.read(1024 * 1024 + 1)
+    expected = pathlib.Path(expected_file).read_bytes()
+    assert 0 < len(actual) <= 1024 * 1024 and actual == expected, 'catalog source mismatch'
+    report[name] = {'sha256': hashlib.sha256(actual).hexdigest(), 'size': len(actual)}
+pathlib.Path(report_file).write_text(json.dumps(report, sort_keys=True) + '\\n')
+print(json.dumps(report, sort_keys=True))
+"""
+
+VERIFY_SUPPORT_INSTRUCTIONS = """
+import hashlib, importlib.resources, json, os, pathlib, stat, sys
+package, expected_files, report_file = json.loads(sys.argv[1])
+base = pathlib.Path(str(importlib.resources.files(package).joinpath('data', 'support-agent-skills')))
+root = base / 'skills'
+assert root.resolve().is_relative_to(pathlib.Path(sys.prefix).resolve()), 'foreign support resources'
+assert not any(path.is_symlink() for path in (root, *root.parents)), 'linked support resources'
+assert root.is_dir(), 'missing support resources'
+actual_paths = set()
+for directory, folders, files in os.walk(root, followlinks=False):
+    assert not any((pathlib.Path(directory) / name).is_symlink() for name in (*folders, *files)), 'linked instruction'
+    actual_paths.update(str((pathlib.Path(directory) / name).relative_to(base)) for name in files)
+assert actual_paths == set(expected_files), 'support instruction inventory mismatch'
+report = {}
+for name, expected_file in expected_files.items():
+    path = base / name
+    mode = path.stat(follow_symlinks=False).st_mode
+    assert stat.S_ISREG(mode) and not mode & 0o111, 'non-instruction resource'
+    with path.open('rb') as stream:
+        actual = stream.read(1024 * 1024 + 1)
+    assert 0 < len(actual) <= 1024 * 1024 and actual == pathlib.Path(expected_file).read_bytes(), 'instruction bytes differ'
+    report[name] = {'sha256': hashlib.sha256(actual).hexdigest(), 'size': len(actual)}
+pathlib.Path(report_file).write_text(json.dumps(report, sort_keys=True) + '\\n')
+print(json.dumps(report, sort_keys=True))
+"""
+
 
 def run(args: list[str], *, cwd: Path, env: dict[str, str]) -> None:
     subprocess.run(args, cwd=cwd, env=env, check=True, timeout=180)
@@ -127,7 +299,11 @@ def run(args: list[str], *, cwd: Path, env: dict[str, str]) -> None:
 
 def package_member(path: PurePosixPath) -> bool:
     return not any(part.startswith(".") or part == "__pycache__" for part in path.parts) and (
-        path.suffix in {".py", ".pyi"} or path.name == "py.typed" or path.as_posix() in RESOURCES
+        path.suffix in {".py", ".pyi"}
+        or path.name == "py.typed"
+        or path.as_posix() in RESOURCES
+        or path.as_posix().startswith(SUPPORT_INSTRUCTIONS)
+        and path.suffix == ".md"
     )
 
 
@@ -215,6 +391,159 @@ def verify_lock_archives(source: Path, wheel: Path, expected: bytes) -> dict[str
     }
 
 
+def catalog_source_bytes(project: Path) -> dict[str, bytes]:
+    expected = {}
+    for name in CATALOG_SOURCES:
+        content = (project / "docs/contracts" / name).read_bytes()
+        if not 0 < len(content) <= 1024 * 1024:
+            raise RuntimeError("catalog source size")
+        if (project / "src" / PACKAGE / "data" / name).read_bytes() != content:
+            raise RuntimeError("catalog source projection")
+        expected[name] = content
+    return expected
+
+
+def verify_catalog_archives(
+    source: Path, wheel: Path, expected: dict[str, bytes]
+) -> dict[str, dict[str, str | int]]:
+    """Require each canonical source exactly once and byte-identical in both archives."""
+    if set(expected) != set(CATALOG_SOURCES) or any(
+        type(content) is not bytes or not 0 < len(content) <= 1024 * 1024
+        for content in expected.values()
+    ):
+        raise RuntimeError("catalog source inputs")
+    with tarfile.open(source) as archive, ZipFile(wheel) as installed:
+        members = archive.getmembers()
+        roots = {PurePosixPath(member.name).parts[0] for member in members}
+        if len(roots) != 1:
+            raise RuntimeError("catalog source archive")
+        root = roots.pop()
+        for name, content in expected.items():
+            relative = f"{PACKAGE}/data/{name}"
+            matches = [member for member in members if member.name == f"{root}/src/{relative}"]
+            if len(matches) != 1 or not matches[0].isfile() or matches[0].size != len(content):
+                raise RuntimeError("catalog source archive")
+            stream = archive.extractfile(matches[0])
+            assert stream is not None
+            with stream:
+                if stream.read(len(content) + 1) != content:
+                    raise RuntimeError("catalog source archive")
+            if (
+                installed.namelist().count(relative) != 1
+                or installed.getinfo(relative).file_size != len(content)
+                or installed.read(relative) != content
+            ):
+                raise RuntimeError("catalog wheel archive")
+    return {
+        name: {
+            "source_sha256": hashlib.sha256(content).hexdigest(),
+            "sdist_sha256": hashlib.sha256(content).hexdigest(),
+            "wheel_sha256": hashlib.sha256(content).hexdigest(),
+            "size": len(content),
+        }
+        for name, content in expected.items()
+    }
+
+
+def support_instruction_source_bytes(project: Path) -> dict[str, bytes]:
+    generator = runpy.run_path(str(project / "tools/specialist-contracts/generate.py"))
+    sources = generator["source_bytes"](project)
+    prefix = "support-agent-skills/"
+    expected = {
+        name.removeprefix(prefix): content
+        for name, content in sources.items()
+        if name.startswith(prefix + "skills/")
+    }
+    data = project / "src" / PACKAGE / "data"
+    actual = generator["projected_instruction_paths"](data)
+    if actual != {prefix + name for name in expected}:
+        raise RuntimeError("support instruction source inventory")
+    for name, content in expected.items():
+        if generator["read_instruction"](data / prefix / name) != content:
+            raise RuntimeError("support instruction source bytes")
+    return expected
+
+
+def verify_support_instruction_archives(
+    source: Path, wheel: Path, expected: dict[str, bytes]
+) -> dict[str, dict[str, str | int]]:
+    if (
+        not expected
+        or len(expected) > 64
+        or any(
+            not name.startswith("skills/")
+            or not name.endswith(".md")
+            or ".." in PurePosixPath(name).parts
+            or type(content) is not bytes
+            or not 0 < len(content) <= 1024 * 1024
+            for name, content in expected.items()
+        )
+        or sum(map(len, expected.values())) > 8 * 1024 * 1024
+    ):
+        raise RuntimeError("support instruction source inputs")
+    with tarfile.open(source) as archive, ZipFile(wheel) as installed:
+        members = archive.getmembers()
+        roots = {PurePosixPath(member.name).parts[0] for member in members}
+        if len(roots) != 1:
+            raise RuntimeError("support instruction source archive")
+        source_prefix = roots.pop() + f"/src/{PACKAGE}/data/support-agent-skills/"
+        wheel_prefix = f"{PACKAGE}/data/support-agent-skills/"
+        if any(
+            member.filename.startswith(wheel_prefix + "skills/")
+            and member.is_dir()
+            and stat.S_IFMT(member.external_attr >> 16) not in {0, stat.S_IFDIR}
+            for member in installed.infolist()
+        ):
+            raise RuntimeError("support instruction wheel directory")
+        source_members = [
+            member
+            for member in members
+            if member.name.startswith(source_prefix + "skills/") and not member.isdir()
+        ]
+        wheel_members = [
+            member
+            for member in installed.infolist()
+            if member.filename.startswith(wheel_prefix + "skills/") and not member.is_dir()
+        ]
+        if (
+            len(source_members) != len(expected)
+            or len(wheel_members) != len(expected)
+            or {member.name.removeprefix(source_prefix) for member in source_members}
+            != set(expected)
+            or {member.filename.removeprefix(wheel_prefix) for member in wheel_members}
+            != set(expected)
+        ):
+            raise RuntimeError("support instruction archive inventory")
+        for member in source_members:
+            content = expected[member.name.removeprefix(source_prefix)]
+            if not member.isfile() or member.mode & 0o111 or member.size != len(content):
+                raise RuntimeError("support instruction source archive")
+            stream = archive.extractfile(member)
+            assert stream is not None
+            with stream:
+                if stream.read(len(content) + 1) != content:
+                    raise RuntimeError("support instruction source archive")
+        for member in wheel_members:
+            content = expected[member.filename.removeprefix(wheel_prefix)]
+            mode = member.external_attr >> 16
+            if (
+                stat.S_IFMT(mode) not in {0, stat.S_IFREG}
+                or mode & 0o111
+                or member.file_size != len(content)
+                or installed.read(member) != content
+            ):
+                raise RuntimeError("support instruction wheel archive")
+    return {
+        name: {
+            "source_sha256": hashlib.sha256(content).hexdigest(),
+            "sdist_sha256": hashlib.sha256(content).hexdigest(),
+            "wheel_sha256": hashlib.sha256(content).hexdigest(),
+            "size": len(content),
+        }
+        for name, content in expected.items()
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -224,6 +553,8 @@ def main() -> None:
     )
     args = parser.parse_args()
     project = Path(__file__).resolve().parents[1]
+    source_catalogs = catalog_source_bytes(project)
+    source_instructions = support_instruction_source_bytes(project)
     descriptor = os.open(project / "uv.lock", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(descriptor, "rb") as stream:
         info = os.fstat(stream.fileno())
@@ -280,10 +611,25 @@ def main() -> None:
         if len(wheels) != 1:
             raise RuntimeError("Expected exactly one freshly built wheel")
         lock_identity = verify_lock_archives(sources[0], wheels[0], source_lock)
+        catalog_identity = verify_catalog_archives(sources[0], wheels[0], source_catalogs)
+        instruction_identity = verify_support_instruction_archives(
+            sources[0], wheels[0], source_instructions
+        )
         print(json.dumps({"runtime_lock_archives": lock_identity}, sort_keys=True), flush=True)
+        print(json.dumps({"catalog_source_archives": catalog_identity}, sort_keys=True), flush=True)
+        print(
+            json.dumps({"support_instruction_archives": instruction_identity}, sort_keys=True),
+            flush=True,
+        )
         if evidence is not None:
             (evidence / "runtime-lock-archives.json").write_text(
                 json.dumps(lock_identity, sort_keys=True) + "\n"
+            )
+            (evidence / "catalog-source-archives.json").write_text(
+                json.dumps(catalog_identity, sort_keys=True) + "\n"
+            )
+            (evidence / "support-instruction-archives.json").write_text(
+                json.dumps(instruction_identity, sort_keys=True) + "\n"
             )
         with ZipFile(wheels[0]) as archive:
             entries = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
@@ -399,6 +745,56 @@ def main() -> None:
                 "-c",
                 VERIFY_LOCK,
                 json.dumps([PACKAGE, RUNTIME_LOCK, str(expected_lock), str(lock_report)]),
+            ],
+            cwd=temporary,
+            env=env,
+        )
+        expected_catalogs = {}
+        for name, content in source_catalogs.items():
+            expected_file = temporary / "expected-catalogs" / name
+            expected_file.parent.mkdir(parents=True, exist_ok=True)
+            expected_file.write_bytes(content)
+            expected_catalogs[name] = str(expected_file)
+        run(
+            [
+                *(sandbox if args.agent_runtime else []),
+                str(python),
+                "-I",
+                "-B",
+                "-c",
+                VERIFY_CATALOGS,
+                json.dumps(
+                    [
+                        PACKAGE,
+                        expected_catalogs,
+                        str((evidence or temporary) / "catalog-source-installed.json"),
+                    ]
+                ),
+            ],
+            cwd=temporary,
+            env=env,
+        )
+        expected_instructions = {}
+        for name, content in source_instructions.items():
+            expected_file = temporary / "expected-instructions" / name
+            expected_file.parent.mkdir(parents=True, exist_ok=True)
+            expected_file.write_bytes(content)
+            expected_instructions[name] = str(expected_file)
+        run(
+            [
+                *(sandbox if args.agent_runtime else []),
+                str(python),
+                "-I",
+                "-B",
+                "-c",
+                VERIFY_SUPPORT_INSTRUCTIONS,
+                json.dumps(
+                    [
+                        PACKAGE,
+                        expected_instructions,
+                        str((evidence or temporary) / "support-instruction-installed.json"),
+                    ]
+                ),
             ],
             cwd=temporary,
             env=env,

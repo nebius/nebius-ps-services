@@ -8,6 +8,7 @@ from pathlib import Path
 from types import MappingProxyType
 
 import pytest
+from tests.unit.ownership_fixture_adapter import adapt_ownership_fixture
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "slice008"
 
@@ -77,6 +78,8 @@ def _run(case_id, tmp_path, monkeypatch):
     assert len(selected) == 1
     case = selected[0]
     inputs, expected = _load_bound(case["input"]), _load_bound(case["expected"])
+    # Adapt only after verifying both historical files against their frozen hashes.
+    inputs, expected = adapt_ownership_fixture(inputs, expected)
     scope_rows = inputs["rendered"]["kind_scopes"]
     scopes = {(row["api_group"], row["version"], row["kind"]): row["scope"] for row in scope_rows}
     assert len(scopes) == len(scope_rows)
@@ -98,16 +101,16 @@ def _run(case_id, tmp_path, monkeypatch):
     before_fixtures = _tree(_FIXTURES)
 
     # Collection never imports product modules. A missing implementation is red.
-    from aep_deployment.plan import normalize_owned_resources
+    from aep_deployment.plan import normalize_installation_resources
 
     if "exception" in expected:
         assert expected["exception"] == "ValueError"
         with pytest.raises(ValueError) as caught:
-            normalize_owned_resources(**args)
+            normalize_installation_resources(**args)
         assert type(caught.value) is ValueError
         assert str(caught.value) == expected["code"]
     else:
-        result = normalize_owned_resources(**args)
+        result = normalize_installation_resources(**args)
         assert isinstance(result, tuple)
         assert _plain(result) == expected["return"]
         _assert_immutable(result)
@@ -176,3 +179,26 @@ def test_own_site_target(tmp_path, monkeypatch):
 def test_own_operator_cluster_grant(tmp_path, monkeypatch):
     _run("OWN-OPERATOR-CLUSTER", tmp_path, monkeypatch)
     _run("OWN-OPERATOR-NO-GRANT", tmp_path, monkeypatch)
+
+
+@pytest.mark.parametrize(
+    "case,code",
+    [
+        ("duplicate", "historical_fixture_shape"),
+        ("shape", "historical_fixture_shape"),
+        ("unit", "historical_fixture_unit"),
+    ],
+)
+def test_historical_projection_rejects_ambiguous_or_unknown_inputs(case, code):
+    import copy
+
+    index = json.loads((_FIXTURES / "ownership/cases.json").read_bytes())
+    value = _load_bound(index["cases"][0]["input"])
+    if case == "duplicate":
+        value["instances"].append(copy.deepcopy(value["instances"][0]))
+    elif case == "shape":
+        value["instances"][0]["unexpected"] = True
+    else:
+        value["instances"][0]["unit_id"] = "unknown"
+    with pytest.raises(ValueError, match="^" + code + "$"):
+        adapt_ownership_fixture(value)

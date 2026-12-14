@@ -1,0 +1,10 @@
+apiVersion: v2
+name: aep
+description: Combined Agent Execution Platform product chart with closed installation profiles
+type: application
+version: 0.1.0-dev.1
+appVersion: "development"
+keywords:
+  - agents
+  - execution
+  - installation

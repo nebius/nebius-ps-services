@@ -1,7 +1,6 @@
 """Actual PostgreSQL storage with fixture writes, never worker application proof."""
 
 import copy
-import importlib
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
@@ -19,6 +18,7 @@ from psycopg.errors import (
 from psycopg.types.json import Jsonb
 from tests.integration.backend import test_case_application_storage as initial
 from tests.integration.backend import test_case_messages as messages
+from tests.integration.migration_support import migration_module
 
 from ai_support.cases.authority import sha
 from ai_support.cases.message_application_migration import migrate_case_message_application
@@ -32,13 +32,102 @@ REJECT = (CheckViolation, ForeignKeyViolation, UniqueViolation, RaiseException)
 
 @pytest.fixture(scope="module")
 def database():
-    migrator = importlib.import_module("ai_support.db.migrate")
     with ExitStack() as resources:
         with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(migrator, "migrate_case_message_application", lambda *_: None)
-            patch.setattr(migrator, "migrate_configuration_publication", lambda *_: None)
-            patch.setattr(migrator, "migrate_model_qualifications", lambda *_: None)
-            patch.setattr(migrator, "migrate_model_gateway", lambda *_: None)
+            patch.setattr(
+                migration_module("migrate_case_message_application"),
+                "migrate_case_message_application",
+                lambda *_: None,
+            )
+            patch.setattr(
+                migration_module("migrate_configuration_publication"),
+                "migrate_configuration_publication",
+                lambda *_: None,
+            )
+            patch.setattr(
+                migration_module("migrate_model_qualifications"),
+                "migrate_model_qualifications",
+                lambda *_: None,
+            )
+            patch.setattr(
+                migration_module("migrate_model_gateway"), "migrate_model_gateway", lambda *_: None
+            )
+            patch.setattr(
+                migration_module("migrate_user_sessions"), "migrate_user_sessions", lambda *_: None
+            )
+            patch.setattr(
+                migration_module("migrate_federation_disablement"),
+                "migrate_federation_disablement",
+                lambda *_: None,
+            )
+            patch.setattr(
+                migration_module("migrate_custom_roles"), "migrate_custom_roles", lambda *_: None
+            )
+            patch.setattr(
+                migration_module("migrate_model_disablement"),
+                "migrate_model_disablement",
+                lambda *_: None,
+            )
+            patch.setattr(
+                migration_module("migrate_native_profile_disablement"),
+                "migrate_native_profile_disablement",
+                lambda *_: None,
+            )
+            patch.setattr(
+                migration_module("migrate_connection_disconnection"),
+                "migrate_connection_disconnection",
+                lambda *_: None,
+            )
+            patch.setattr(
+                migration_module("migrate_model_connection_disablement"),
+                "migrate_model_connection_disablement",
+                lambda *_: None,
+            )
+            patch.setattr(
+                migration_module("migrate_workspace_lifecycle"),
+                "migrate_workspace_lifecycle",
+                lambda *_: None,
+            )
+            patch.setattr(
+                migration_module("migrate_case_cancellation"),
+                "migrate_case_cancellation",
+                lambda *_: None,
+            )
+            patch.setattr(
+                migration_module("migrate_extension_uploads"),
+                "migrate_extension_uploads",
+                lambda *_: None,
+            )
+            patch.setattr(
+                migration_module("migrate_resource_reservations"),
+                "migrate_resource_reservations",
+                lambda *_: None,
+            )
+            patch.setattr(
+                migration_module("migrate_retained_workspace_lifecycle"),
+                "migrate_retained_workspace_lifecycle",
+                lambda *_: None,
+            )
+            patch.setattr(
+                migration_module("migrate_agent_tool_setup"),
+                "migrate_agent_tool_setup",
+                lambda *_: None,
+            )
+            patch.setattr(
+                migration_module("migrate_task_graphs"), "migrate_task_graphs", lambda *_: None
+            )
+            patch.setattr(
+                migration_module("migrate_model_catalog_checks"),
+                "migrate_model_catalog_checks",
+                lambda *_: None,
+            )
+            patch.setattr(
+                migration_module("migrate_original_database"),
+                "migrate_original_database",
+                lambda *_: None,
+            )
+            # Current HTTPS setup keeps independent session-activity migration 49.
+            # This trial qualifies the target-table predecessor, not an old release.
             result = resources.enter_context(intake.connections.ObservedDatabase())
         yield result
 
@@ -57,9 +146,9 @@ def protocol(database):
         binding = database.bindings["application"]
         ledger = sql.Identifier(*binding["migration_ledger"].split("."))
         with database.connect() as db:
-            assert db.execute(sql.SQL("SELECT max(version) FROM {}").format(ledger)).fetchone() == (
-                32,
-            )
+            assert db.execute(
+                sql.SQL("SELECT max(version) FROM {} WHERE version<>49").format(ledger)
+            ).fetchone() == (32,)
             migrate_case_message_application(db, ledger, binding["runtime_role"])
         result.upgrade_receipts = (created, pending)
         result.upgrade_before = before
@@ -282,7 +371,7 @@ def commit(protocol, candidate):
 
 def test_populated32_upgrade_preserves_original_seed_and_application_history(protocol):
     created, pending = protocol.upgrade_receipts
-    assert protocol.upgrade_ledger[-1][0] == 33
+    assert [row[0] for row in protocol.upgrade_ledger[-2:]] == [33, 49]
     assert seed_bytes(protocol, created) == protocol.upgrade_seed
     after = snapshot(protocol, created)
     assert {k: v for k, v in after.items() if k != "case_messages"} == {
@@ -294,7 +383,7 @@ def test_populated32_upgrade_preserves_original_seed_and_application_history(pro
         seed[key] is None for key in ("command_id", "workflow_binding_id", "transition_sequence")
     )
     assert commit(protocol, message_rows(protocol, pending))
-    assert protocol.client.get("/v1/cases/" + created["case_id"]).json()["projection_version"] == 0
+    assert protocol.client.get("/v1/cases/" + created["case_id"]).json()["projection_version"] == 2
 
 
 def test_applied_negative_applied_keep_distinct_sequences_and_saved_receipt_versions(protocol):

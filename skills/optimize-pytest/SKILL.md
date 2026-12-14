@@ -58,6 +58,8 @@ cost, apply the smallest justified change, and prove a like-for-like result.
   this skill has defined the test-performance requirements.
 - Do not use this skill merely to run a feature's tests or profile production
   code when pytest-suite speed is not the primary objective.
+- Keep ordinary Implement testing and Align validation independent. Use this
+  skill on demand when there is a pytest performance question or measured cost.
 
 ## Inputs
 
@@ -78,6 +80,8 @@ commands, CI lanes, and artifact ignore rules.
 Read:
 
 - `references/safe-measurement.md` before running any measurement or profiler.
+- [Evidence comparison](references/comparison.md) before recording outcomes
+  or judging a speedup with the optional helpers.
 - `references/optimization-playbook.md` when diagnosing or changing suite
   structure, fixtures, imports, data, or test classification.
 - `references/scaling-and-ci.md` before recommending or adopting parallelism,
@@ -112,22 +116,25 @@ introducing a dependency.
    artifact is required.
 4. Capture the baseline context and invariants: source identity, dirty state,
    exact command, interpreter, pytest/plugins/config, cache policy, exact selected node IDs, collected
-   and deselected counts, outcome counts, exit status, raw samples, median, and
-   spread.
+   and deselected counts, per-test outcomes, exit status, raw samples, median
+   and spread. Reuse supplied evidence first. On resume, recheck relevant
+   inputs and refresh only affected measurements.
 5. Measure startup/collection and setup/call/teardown with the least intrusive
    tool that answers the question. Keep wall-time baselines separate from
    instrumented, coverage, profiling, disabled-plugin, or parallel runs.
-6. Diagnose cumulative cost, not only the single slowest test. Rank findings by
-   per-invocation cost multiplied by invocation count, confidence, risk, and
-   expected benefit.
+6. Rank cumulative savings by execution frequency and time saved per run.
+   Distinguish feedback latency from total compute. Account for contention
+   across concurrent coding tasks, pytest workers and CI jobs.
 7. In report-only mode, return recommendations and the proof required before
    each change. In implementation mode, apply the smallest focused change and
    update tests, configuration, CI, docs, and changelog only where the changed
    contract requires it.
-8. Re-run the equivalent measurement and correctness checks. Claim a speedup
-   only when selected node identities, outcomes, environment, and measurement method remain
-   comparable. Treat selection, sharding, and affected-test workflows as
-   separate feedback architectures rather than like-for-like speedups.
+8. Repeat equivalent measurements and independent correctness checks. Compare
+   every occurrence of each test, including phase outcomes and skip reasons.
+   Verify assertions, fixture isolation, applicable coverage and project gates.
+   Use `scripts/compare_runs.py` for normalized records. Use the optional
+   `scripts/record_run.py` only for missing serial diagnostic evidence.
+   Report changed selections or worker topology as separate experiments.
 
 ## Failure Handling
 
@@ -136,8 +143,10 @@ introducing a dependency.
 - If collection or a test unexpectedly reaches an external system, stop the
   run, report the boundary, and require a safer selection or explicit
   environment authorization.
-- If samples are noisy or overlap, increase evidence quality or report the
-  result as inconclusive; do not promote a marginal median difference.
+- Report invalid or stale evidence as `NOT_COMPARABLE`. Use the predeclared
+  project threshold. Without one, require disjoint ranges. Report ties and
+  insufficient separation as `INCONCLUSIVE`. Investigate unstable conditions
+  before accepting a result.
 - If a candidate changes collected, deselected, passed, failed, skipped,
   xfailed, or rerun counts unexpectedly, treat it as a correctness regression,
   not a performance improvement.
@@ -190,6 +199,8 @@ Return:
 - Ranked cumulative contributors with evidence, risk, and expected benefit.
 - Recommendations or changes made.
 - Before/after selection and outcome invariants plus timing evidence.
+- For comparisons, give the verdict, reasons, median gain and applicable
+  threshold or range rule. Keep correctness losses visible even when faster.
 - Correctness validation completed, skipped, or blocked.
 - Remaining uncertainty, external-safety boundaries, and next escalation.
 

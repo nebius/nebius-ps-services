@@ -10,13 +10,26 @@ import uuid
 import pytest
 from psycopg import sql
 from psycopg.errors import CheckViolation, ForeignKeyViolation, InsufficientPrivilege
+from tests.integration.backend.test_credential_connections import ObservedDatabase
 from tests.integration.backend.test_project_model_configurations import create, scoped
-from tests.integration.backend.test_project_model_configurations import database as database
 from tests.integration.backend.test_project_model_configurations import protocol as protocol
+from tests.integration.migration_support import migration_module
 
 from ai_support.model_gateway.migration import migrate_model_gateway
 
 pytestmark = pytest.mark.local_network
+
+
+@pytest.fixture(scope="module")
+def database(request):
+
+    with pytest.MonkeyPatch.context() as patch:
+        if getattr(request, "param", None) == "pre-gateway":
+            patch.setattr(
+                migration_module("migrate_model_gateway"), "migrate_model_gateway", lambda *_: None
+            )
+        with ObservedDatabase() as value:
+            yield value
 
 
 def model(protocol):
@@ -186,15 +199,160 @@ def test_migration_rejects_preexisting_hidden_orphan_without_adoption(protocol):
             db.execute(
                 sql.SQL("DROP TABLE {}").format(sql.Identifier("aep", "model_gateway_" + table))
             )
-        db.execute(sql.SQL("DELETE FROM {} WHERE version=36").format(ledger))
+        assert db.execute(sql.SQL("DELETE FROM {} WHERE version=36").format(ledger)).rowcount == 1
+        assert (
+            db.execute(sql.SQL("SELECT version FROM {} WHERE version=36").format(ledger)).fetchone()
+            is None
+        )
         update_model(db, configuration, active=True)
+        assert db.execute(
+            "SELECT active_revision,environment_id FROM aep.project_model_configurations "
+            "WHERE configuration_id=%s",
+            (configuration,),
+        ).fetchone() == (1, "environment")
         db.execute("SELECT set_config('aep.tenant_id','unrelated',true)")
         db.execute("SELECT set_config('aep.project_id','unrelated',true)")
         assert db.execute("SELECT count(*) FROM aep.project_model_configurations").fetchone() == (
             0,
         )
-        migrate_model_gateway(db, ledger, binding["runtime_role"])
+        try:
+            migrate_model_gateway(db, ledger, binding["runtime_role"])
+            assert db.execute(
+                "SELECT convalidated FROM pg_constraint WHERE conname='project_model_gateway_active_fk'"
+            ).fetchone() == (True,)
+            db.execute("SET CONSTRAINTS aep.project_model_gateway_active_fk IMMEDIATE")
+        finally:
+            db.rollback()
     assert protocol.database.observe(
         "SELECT active_revision FROM aep.project_model_configurations WHERE configuration_id=%s",
         (configuration,),
     ) == [(None,)]
+
+
+@pytest.mark.parametrize("database", ["pre-gateway"], indirect=True)
+def test_original_upgrade_rejects_committed_hidden_active_orphan(protocol):
+    """M36 is absent at bootstrap; commit the deliberately invalid predecessor."""
+    configuration = model(protocol)
+    binding = protocol.database.bindings["application"]
+    ledger = sql.Identifier(*binding["migration_ledger"].split("."))
+    with protocol.database.connect() as db:
+        scoped(db, protocol)
+        assert (
+            db.execute(sql.SQL("SELECT version FROM {} WHERE version=36").format(ledger)).fetchone()
+            is None
+        )
+        assert db.execute("SELECT to_regclass('aep.model_gateway_load_heads')").fetchone() == (
+            None,
+        )
+        update_model(db, configuration, active=True)
+    assert protocol.database.observe(
+        "SELECT active_revision,environment_id FROM aep.project_model_configurations WHERE configuration_id=%s",
+        (configuration,),
+    ) == [(1, "environment")]
+    with pytest.raises(ForeignKeyViolation), protocol.database.connect() as db:
+        db.execute("SELECT set_config('aep.tenant_id','unrelated',true)")
+        db.execute("SELECT set_config('aep.project_id','unrelated',true)")
+        assert db.execute("SELECT count(*) FROM aep.project_model_configurations").fetchone() == (
+            0,
+        )
+        try:
+            migrate_model_gateway(db, ledger, binding["runtime_role"])
+        finally:
+            db.rollback()
+    assert protocol.database.observe("SELECT to_regclass('aep.model_gateway_load_heads')") == [
+        (None,)
+    ]
+
+
+def test_migration_replay_restores_forced_rls_and_refuses_autocommit(database):
+    binding = database.bindings["application"]
+    ledger = sql.Identifier(*binding["migration_ledger"].split("."))
+    with database.connect() as db:
+        before = db.execute(
+            "SELECT oid FROM pg_class WHERE oid='aep.model_gateway_load_heads'::regclass"
+        ).fetchone()
+        migrate_model_gateway(db, ledger, binding["runtime_role"])
+        assert (
+            db.execute(
+                "SELECT oid FROM pg_class WHERE oid='aep.model_gateway_load_heads'::regclass"
+            ).fetchone()
+            == before
+        )
+        assert db.execute(
+            "SELECT relforcerowsecurity FROM pg_class WHERE oid='aep.project_model_configurations'::regclass"
+        ).fetchone() == (True,)
+    with database.connect() as db:
+        db.commit()
+        db.autocommit = True
+        with pytest.raises(ValueError, match="explicit transaction"):
+            migrate_model_gateway(db, ledger, binding["runtime_role"])
+    assert database.observe(
+        "SELECT relforcerowsecurity FROM pg_class WHERE oid='aep.project_model_configurations'::regclass"
+    ) == [(True,)]
+
+
+def test_recorded_migration_rejects_an_older_hidden_orphan_without_adoption(protocol):
+    configuration = model(protocol)
+    binding = protocol.database.bindings["application"]
+    ledger = sql.Identifier(*binding["migration_ledger"].split("."))
+    with pytest.raises(ForeignKeyViolation), protocol.database.connect() as db:
+        scoped(db, protocol)
+        db.execute(
+            "ALTER TABLE aep.project_model_configurations DROP CONSTRAINT project_model_gateway_active_fk"
+        )
+        update_model(db, configuration, active=True)
+        db.execute("SELECT set_config('aep.tenant_id','unrelated',true)")
+        db.execute("SELECT set_config('aep.project_id','unrelated',true)")
+        # Reconstruct the old recorded M36 initial-validation defect only.
+        db.execute("""
+            ALTER TABLE aep.project_model_configurations ADD CONSTRAINT project_model_gateway_active_fk
+            FOREIGN KEY(tenant_id,application_project_id,configuration_id,environment_id,active_revision)
+            REFERENCES aep.model_gateway_load_heads
+              (tenant_id,application_project_id,configuration_id,environment_id,configuration_revision)
+            DEFERRABLE INITIALLY DEFERRED
+        """)
+        assert db.execute(
+            sql.SQL("SELECT version FROM {} WHERE version=36").format(ledger)
+        ).fetchone() == (36,)
+        try:
+            migrate_model_gateway(db, ledger, binding["runtime_role"])
+        finally:
+            db.rollback()
+    assert protocol.database.observe(
+        "SELECT active_revision FROM aep.project_model_configurations WHERE configuration_id=%s",
+        (configuration,),
+    ) == [(None,)]
+    assert protocol.database.observe(
+        "SELECT relforcerowsecurity FROM pg_class WHERE oid='aep.project_model_configurations'::regclass"
+    ) == [(True,)]
+
+
+@pytest.mark.parametrize("database", ["pre-gateway"], indirect=True)
+def test_fresh_migration_refuses_autocommit_before_any_ddl(database):
+    binding = database.bindings["application"]
+    ledger = sql.Identifier(*binding["migration_ledger"].split("."))
+    before = database.observe(
+        "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname='lifecycle_registrations_service_role_check'"
+    )
+    with database.connect() as db:
+        db.commit()
+        db.autocommit = True
+        with pytest.raises(ValueError, match="explicit transaction"):
+            migrate_model_gateway(db, ledger, binding["runtime_role"])
+        assert (
+            db.execute(sql.SQL("SELECT version FROM {} WHERE version=36").format(ledger)).fetchone()
+            is None
+        )
+    assert database.observe(
+        "SELECT count(*) FROM pg_class WHERE relnamespace='aep'::regnamespace AND relname LIKE %s",
+        ("model_gateway_%",),
+    ) == [(0,)]
+    assert (
+        database.observe(
+            "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname='lifecycle_registrations_service_role_check'"
+        )
+        == before
+    )
+    assert database.observe(
+        "SELECT relforcerowsecurity FROM pg_class WHERE oid='aep.project_model_configurations'::regclass"
+    ) == [(True,)]

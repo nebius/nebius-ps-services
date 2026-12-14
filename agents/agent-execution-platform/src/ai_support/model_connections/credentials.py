@@ -94,11 +94,6 @@ class ModelCredentialCommands:
         permission = owner + ".credentials.manage"
         if mutation:
             key = self.domain.mutation(request, session, permission, self.origin)
-            if (
-                len(request.headers.getlist("idempotency-key")) != 1
-                or re.fullmatch(r"[A-Za-z0-9_-]{16,128}", key) is None
-            ):
-                fail(422)
         else:
             permissions = (
                 session["governance_permissions"]
@@ -112,7 +107,8 @@ class ModelCredentialCommands:
             fail(401)
         return key
 
-    def head(self, db, tenant, project, identity, *, lock=False):
+    @staticmethod
+    def head(db, tenant, project, identity, *, lock=False):
         validate_identity(identity)
         row = db.execute(
             "SELECT revision,active_revision,credential_generation,state,blocking_codes FROM aep.model_connections "
@@ -136,6 +132,7 @@ class ModelCredentialCommands:
         ).fetchone()[0]
         return {
             "revision": row[0],
+            "state": row[3],
             "promoted_generation": row[2],
             "settings": revision[0],
             "candidate_digest": revision[1],
@@ -191,6 +188,8 @@ class ModelCredentialCommands:
         with self.domain.session(request, project, tenant, content=True) as (db, session, _):
             key = self.authorize(request, session, project, mutation=True)
             head = self.head(db, tenant, project, identity)
+            if head["state"] in ("disabled", "revoked"):
+                fail(409)
             self.duplicate(db, tenant, project, identity, session["principal_id"], key)
             return self.context(db, session, request, tenant, project, identity, head)
 
@@ -235,6 +234,8 @@ class ModelCredentialCommands:
         ) as (db, session, _):
             key = self.authorize(request, session, project, mutation=True)
             head = self.head(db, tenant, project, identity, lock=True)
+            if head["state"] in ("disabled", "revoked"):
+                fail(409)
             self.duplicate(db, tenant, project, identity, session["principal_id"], key)
             current = self.context(db, session, request, tenant, project, identity, head)
             if (
